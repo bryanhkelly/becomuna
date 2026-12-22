@@ -5,6 +5,7 @@ import {
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import { ApiError } from '../../foundation/errors.js';
+import { isBrowserPushEndpoint } from './web-push.js';
 import {
   errorSchema,
   idempotencyKeySchema,
@@ -166,6 +167,13 @@ export function registerPushRoutes(
         );
       }
       const body = request.body as SaveInput;
+      if (!isBrowserPushEndpoint(body.endpoint)) {
+        throw new ApiError(
+          400,
+          'invalid_request',
+          'The push endpoint is not a browser push service.',
+        );
+      }
       return withCommandAttributionBoundary(
         database,
         bearerCredential(request.headers.authorization),

@@ -2053,7 +2053,7 @@ void test(
       });
 
       await test('REF-04d web push subscriptions', async () => {
-        const endpoint = 'https://push.example.test/send/ref-04d';
+        const endpoint = 'https://fcm.googleapis.com/fcm/send/ref-04d';
         const keys = { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) };
         await signIn('learner-a');
         const listed = await client.GET('/api/v1/me/push-subscriptions');

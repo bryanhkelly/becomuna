@@ -83381,4 +83381,1163 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.claim_native_meeting_recordings(uuid,int
   becomuna_auth.complete_native_meeting_recording(uuid,uuid,text,timestamptz,timestamptz,bigint,bigint,text)
   TO becomuna_realtime_worker;
 
+-- forward/0175-learning-requirement-automation.sql
+-- 0175-learning-requirement-automation: learning requirements follow
+-- enrollments and class outcomes.
+--
+-- 0087 and 0090 meant to provision a program enrollment's learning
+-- requirements and to apply class outcomes to them automatically. A December
+-- 15 checksum correction reduced both forward artifacts to a comment, so none
+-- of it reached a database: provision_enrollment_learning_requirements calls a
+-- helper that was never created, enrolling assigns nothing, and completing a
+-- class or finalizing a period grade meets nothing until someone reconciles by
+-- hand. This restores the behavior with triggers instead of replacing
+-- ensure_program_enrollment, record_class_completion and
+-- finalize_teacher_period_grade, so every path that enrolls a learner or
+-- records an outcome is covered and later changes to those commands stay.
+
+-- ---------------------------------------------------------------------------
+-- 1. Provision an enrollment's requirements (no session gate; callers gate).
+-- ---------------------------------------------------------------------------
+
+-- As candidates/learning-requirement-provision-core.sql. A pending or active
+-- program enrollment gets one live assignment per requirement of its
+-- offering version; an existing live assignment is kept and returned.
+CREATE OR REPLACE FUNCTION becomuna_auth.provision_learning_requirements_for_enrollment(
+  p_enrollment uuid, p_assigned_by uuid
+) RETURNS TABLE (assignment_id uuid, requirement_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  en enrollments%ROWTYPE;
+  dep deployments%ROWTYPE;
+  req_id uuid;
+  prior learner_requirement_assignments%ROWTYPE;
+  new_id uuid;
+BEGIN
+  SELECT * INTO en FROM enrollments WHERE id = p_enrollment FOR UPDATE;
+  IF en.id IS NULL OR en.state NOT IN ('pending', 'active') THEN
+    RETURN;
+  END IF;
+  SELECT * INTO dep FROM deployments WHERE id = en.deployment_id;
+  FOR req_id IN
+    SELECT lr.id FROM learning_requirements lr
+    WHERE lr.offering_version_id = dep.offering_version_id
+    ORDER BY lr.id
+  LOOP
+    SELECT * INTO prior FROM learner_requirement_assignments
+    WHERE enrollment_id = en.id
+      AND requirement_id = req_id
+      AND state NOT IN ('cancelled', 'expired')
+    ORDER BY created_at DESC, id DESC
+    LIMIT 1;
+    IF FOUND THEN
+      RETURN QUERY SELECT prior.id, prior.requirement_id, prior.state;
+      CONTINUE;
+    END IF;
+    new_id := gen_random_uuid();
+    INSERT INTO learner_requirement_assignments(
+      id, enrollment_id, requirement_id, assigned_by, due_at, state)
+    VALUES (new_id, en.id, req_id, p_assigned_by, NULL, 'assigned');
+    RETURN QUERY SELECT new_id, req_id, 'assigned'::text;
+  END LOOP;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.provision_learning_requirements_for_enrollment(uuid,uuid)
+  FROM PUBLIC;
+
+-- ---------------------------------------------------------------------------
+-- 2. A new program enrollment is assigned its offering's requirements.
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION becomuna_auth.provision_learning_requirements_on_enrollment()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.provision_learning_requirements_for_enrollment(NEW.id, NULL);
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.provision_learning_requirements_on_enrollment() FROM PUBLIC;
+
+CREATE TRIGGER provision_learning_requirements_on_enrollment
+AFTER INSERT ON public.enrollments
+FOR EACH ROW WHEN (NEW.state IN ('pending', 'active'))
+EXECUTE FUNCTION becomuna_auth.provision_learning_requirements_on_enrollment();
+
+-- ---------------------------------------------------------------------------
+-- 3. A new current class outcome meets the requirements it matches.
+-- ---------------------------------------------------------------------------
+
+-- apply_outcome_to_learner_requirements (0085) only moves assigned
+-- requirements of the learner's program enrollment to satisfied, and
+-- satisfies linked admission offer conditions (0173), so it is safe to run on
+-- every current outcome, including class completions and finalized grades.
+CREATE OR REPLACE FUNCTION becomuna_auth.apply_learning_requirements_on_outcome()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.apply_outcome_to_learner_requirements(NEW.id);
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.apply_learning_requirements_on_outcome() FROM PUBLIC;
+
+CREATE TRIGGER apply_learning_requirements_on_outcome
+AFTER INSERT ON public.class_outcomes
+FOR EACH ROW WHEN (NEW.is_current)
+EXECUTE FUNCTION becomuna_auth.apply_learning_requirements_on_outcome();
+
+-- ---------------------------------------------------------------------------
+-- 4. Backfill what the triggers would have done.
+-- ---------------------------------------------------------------------------
+
+DO $backfill$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN SELECT id FROM enrollments WHERE state IN ('pending', 'active') ORDER BY id LOOP
+    PERFORM becomuna_auth.provision_learning_requirements_for_enrollment(r.id, NULL);
+  END LOOP;
+  FOR r IN SELECT id FROM class_outcomes WHERE is_current ORDER BY decided_at, id LOOP
+    PERFORM becomuna_auth.apply_outcome_to_learner_requirements(r.id);
+  END LOOP;
+END
+$backfill$;
+
+-- forward/0176-website-design-catalog.sql
+-- 0176-website-design-catalog: the website design catalog ships with the release.
+--
+-- Registers the 11 becomuna-website-pack/v2 design packs of the pinned
+-- website-templates-reference 1.17.0 release (manifest 3aac4173,
+-- source 2ccf1ac2) as published templates, so Launch Studio's
+-- Choose Wireframe step offers them without a separate install. Each pack is the
+-- contract the install route accepts, generated by scripts/website-design-catalog.mjs,
+-- and must pass ws06_trusted_template_release. As in ws06_register_installed_template_pack
+-- (0108), a pack already published for the same file, renderer and release is left as it
+-- is, so a later install of this release replays; a newly registered version retires
+-- the pack's other published becomuna-website-pack/v2 versions. Ids derive from the
+-- pack and its contract. No existing row is removed.
+
+DO $$
+DECLARE
+  pack record;
+  template uuid;
+  next_revision integer;
+BEGIN
+  FOR pack IN
+    SELECT * FROM jsonb_to_recordset($catalog$[{"code":"atlas","displayName":"Atlas","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.17.0","bundleManifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","adapterSha256":"5584a335cd10b756244b2d5483f05310fb5c172e713232f9ecd9025f55b91f70","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.17.0","sourceRevision":"2ccf1ac2ace1f0824f1a5d01f057e051bf7895c7","manifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","fileSha256":"a57ffc353a2805df54758d17dda25bb14c21ae00462185c5d83f23ca035ad8a5"},"pack":{"format":"website-templates-pack/v1","id":"atlas","version":"1.1.0","displayName":"Atlas","principle":"Discovery and retrieval","origin":"extension","patterns":{"home":"home-atlas","landing":"landing-conversion","category":"category-index","collection":"collection-list","detail":"detail-structured","editorial":"editorial-longform","directory":"directory-list","contact":"contact-directory","form":"form-single","schedule":"schedule-agenda","search":"search-scoped","comparison":"comparison-matrix","multimedia":"multimedia-library","information":"information-faq","campaign":"campaign-seasonal"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["practical","restrained"],"priorities":["discovery","wayfinding","decision"],"conversionGoals":["informational","enrollment"]},"presentation":{"fonts":["Inter","Inter"],"masthead":"search","heroTone":"discovery","card":"rows","radius":"6px","spacing":"1","displayScale":"1","variants":{"search":"prominent","heroHeading":"compact","list":"centered"}}},"packSha256":"f5dbdb57338faaf8ce622f2edb125845e459cd76875026d6ce0196897779a84a"}},{"code":"bright","displayName":"Bright Futures","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.17.0","bundleManifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","adapterSha256":"5584a335cd10b756244b2d5483f05310fb5c172e713232f9ecd9025f55b91f70","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.17.0","sourceRevision":"2ccf1ac2ace1f0824f1a5d01f057e051bf7895c7","manifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","fileSha256":"c164c78aae0125d05260fc728fa746abf13b4a461d89c99e8abebda70b593477"},"pack":{"format":"website-templates-pack/v1","id":"bright","version":"1.1.0","displayName":"Bright Futures","principle":"Expressive and approachable","origin":"incumbent-inspired","patterns":{"home":"home-bright","landing":"landing-split","category":"category-tiles","collection":"collection-grid","detail":"detail-split","editorial":"editorial-feature","directory":"directory-portrait","contact":"contact-split","form":"form-single","schedule":"schedule-agenda","search":"search-scoped","comparison":"comparison-cards","multimedia":"multimedia-library","information":"information-faq","campaign":"campaign-seasonal"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["welcoming","expressive","energetic"],"priorities":["participation","discovery"],"conversionGoals":["participation","enrollment","inquiry"]},"presentation":{"fonts":["Fredoka","Inter"],"masthead":"expressive","heroTone":"playful","card":"tiles","radius":"24px","spacing":"1.25","displayScale":"1.12","variants":{"button":"pill-accent","heroHeading":"large","cardSurface":"elevated"}}},"packSha256":"048fbb4b6df1b0a1b12a522820bac6fe398db1625e71840b17c650fe4b6a1575"}},{"code":"campus","displayName":"Campus","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.17.0","bundleManifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","adapterSha256":"5584a335cd10b756244b2d5483f05310fb5c172e713232f9ecd9025f55b91f70","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.17.0","sourceRevision":"2ccf1ac2ace1f0824f1a5d01f057e051bf7895c7","manifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","fileSha256":"9b41a8df550e6d49b7cf1e9b6ce208c4858d0d21fbbd3cbe2b7d6cdb15aa0581"},"pack":{"format":"website-templates-pack/v1","id":"campus","version":"1.1.0","displayName":"Campus","principle":"Visual journal","origin":"incumbent-inspired","patterns":{"home":"home-campus","landing":"landing-narrative","category":"category-editorial","collection":"collection-editorial","detail":"detail-editorial","editorial":"editorial-magazine","directory":"directory-portrait","contact":"contact-location","form":"form-single","schedule":"schedule-calendar","search":"search-unified","comparison":"comparison-cards","multimedia":"multimedia-library","information":"information-resource","campaign":"campaign-seasonal"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["welcoming","expressive"],"priorities":["storytelling","media","reading"],"conversionGoals":["informational","participation"]},"presentation":{"fonts":["Merriweather","Lato"],"masthead":"journal","heroTone":"mosaic","card":"mosaic","radius":"8px","spacing":"1.1","displayScale":"1.06","variants":{"width":"journal","heroGrid":"balanced","collection":"mosaic"}}},"packSha256":"28cd0b01e3e2604c09ff84f40961f639d2dbd544c8d361a25638914a5b3acde0"}},{"code":"classic","displayName":"Classic","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.17.0","bundleManifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","adapterSha256":"5584a335cd10b756244b2d5483f05310fb5c172e713232f9ecd9025f55b91f70","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.17.0","sourceRevision":"2ccf1ac2ace1f0824f1a5d01f057e051bf7895c7","manifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","fileSha256":"2e0dbab29e6ccfc1bdc14db0b45f5d76cfcb252ade11ccedbe148a3c756a1af6"},"pack":{"format":"website-templates-pack/v1","id":"classic","version":"1.1.0","displayName":"Classic","principle":"Formal and structured","origin":"incumbent-inspired","patterns":{"home":"home-classic","landing":"landing-conversion","category":"category-index","collection":"collection-grouped","detail":"detail-structured","editorial":"editorial-longform","directory":"directory-grouped","contact":"contact-directory","form":"form-single","schedule":"schedule-calendar","search":"search-scoped","comparison":"comparison-matrix","multimedia":"multimedia-library","information":"information-resource","campaign":"campaign-impact"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["formal","scholarly","restrained"],"priorities":["credibility","wayfinding"],"conversionGoals":["informational","inquiry","enrollment"]},"presentation":{"fonts":["Libre Baskerville","Libre Franklin"],"masthead":"classic","heroTone":"institutional","card":"pillars","radius":"4px","spacing":"1.05","displayScale":"1.02","variants":{"mastheadEdge":"accent","intro":"centered-ruled","pillar":"centered"}}},"packSha256":"c8c7c4b684264ca4da1a42ad4e442a7195af973b0a5ed80f14b79217db6e28fd"}},{"code":"commons","displayName":"Commons","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.17.0","bundleManifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","adapterSha256":"5584a335cd10b756244b2d5483f05310fb5c172e713232f9ecd9025f55b91f70","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.17.0","sourceRevision":"2ccf1ac2ace1f0824f1a5d01f057e051bf7895c7","manifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","fileSha256":"5169aeedb636035caf6bbbc9886877fd5b691bff315b0a2c902adbf7f14367d0"},"pack":{"format":"website-templates-pack/v1","id":"commons","version":"1.1.0","displayName":"Commons","principle":"Destinations and hierarchy","origin":"extension","patterns":{"home":"home-commons","landing":"landing-split","category":"category-index","collection":"collection-grouped","detail":"detail-structured","editorial":"editorial-magazine","directory":"directory-grouped","contact":"contact-location","form":"form-split","schedule":"schedule-calendar","search":"search-unified","comparison":"comparison-cards","multimedia":"multimedia-library","information":"information-resource","campaign":"campaign-impact"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["welcoming","practical"],"priorities":["wayfinding","discovery","participation"],"conversionGoals":["participation","inquiry","informational"]},"presentation":{"fonts":["Public Sans","Public Sans"],"masthead":"hub","heroTone":"hub","card":"destinations","radius":"12px","spacing":"1.15","displayScale":"1.03","variants":{"support":"destination","collection":"grouped-grid"}}},"packSha256":"e7d8f1edb256f15f174e386531e8b6c76f7f83a3a4f78c80c251df91a4bac011"}},{"code":"community","displayName":"Community","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.17.0","bundleManifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","adapterSha256":"5584a335cd10b756244b2d5483f05310fb5c172e713232f9ecd9025f55b91f70","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.17.0","sourceRevision":"2ccf1ac2ace1f0824f1a5d01f057e051bf7895c7","manifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","fileSha256":"6921a12d573e007be608b50da694ba052cc51b6a1216c27914ea78390d89ddce"},"pack":{"format":"website-templates-pack/v1","id":"community","version":"1.1.0","displayName":"Community","principle":"Relational and welcoming","origin":"incumbent-inspired","patterns":{"home":"home-community","landing":"landing-narrative","category":"category-featured","collection":"collection-grouped","detail":"detail-split","editorial":"editorial-feature","directory":"directory-featured","contact":"contact-split","form":"form-split","schedule":"schedule-agenda","search":"search-unified","comparison":"comparison-cards","multimedia":"multimedia-library","information":"information-faq","campaign":"campaign-impact"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["welcoming","expressive"],"priorities":["participation","storytelling"],"conversionGoals":["participation","inquiry","enrollment"]},"presentation":{"fonts":["Nunito Sans","Nunito"],"masthead":"community","heroTone":"warm","card":"soft","radius":"16px","spacing":"1.2","displayScale":"1.05","variants":{"alignment":"centered","cardSurface":"tinted"}}},"packSha256":"3d30fc4dbe69da5ed3556da959ba68b9ee2524b12473c3f64650b2b1aa17e096"}},{"code":"focus","displayName":"Focus","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.17.0","bundleManifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","adapterSha256":"5584a335cd10b756244b2d5483f05310fb5c172e713232f9ecd9025f55b91f70","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.17.0","sourceRevision":"2ccf1ac2ace1f0824f1a5d01f057e051bf7895c7","manifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","fileSha256":"434eb566c06212e5c918bf2e7f546609e6dc9be935836d485d69a6636dc1c2e0"},"pack":{"format":"website-templates-pack/v1","id":"focus","version":"1.1.0","displayName":"Focus","principle":"Decision and action","origin":"extension","patterns":{"home":"home-focus","landing":"landing-conversion","category":"category-tiles","collection":"collection-grid","detail":"detail-product","editorial":"editorial-multimedia","directory":"directory-featured","contact":"contact-split","form":"form-guided","schedule":"schedule-agenda","search":"search-scoped","comparison":"comparison-matrix","multimedia":"multimedia-player","information":"information-faq","campaign":"campaign-seasonal"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["practical","energetic"],"priorities":["decision","participation","discovery"],"conversionGoals":["enrollment","participation","inquiry"]},"presentation":{"fonts":["DM Sans","DM Sans"],"masthead":"action","heroTone":"offering","card":"product","radius":"8px","spacing":"1","displayScale":"1.04","variants":{"detail":"top-aligned","button":"block","factSurface":"accent"}}},"packSha256":"08543a5effdbb329cc917ab7c519d71e60596829f7f3f7f7d6ab2b8a643de228"}},{"code":"folio","displayName":"Folio","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.17.0","bundleManifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","adapterSha256":"5584a335cd10b756244b2d5483f05310fb5c172e713232f9ecd9025f55b91f70","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.17.0","sourceRevision":"2ccf1ac2ace1f0824f1a5d01f057e051bf7895c7","manifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","fileSha256":"52fa5d57c64f04f700c9eb75b06e809bb5475d2603f72cf6d23976b01c4d1209"},"pack":{"format":"website-templates-pack/v1","id":"folio","version":"1.1.0","displayName":"Folio","principle":"Reading and curation","origin":"extension","patterns":{"home":"home-folio","landing":"landing-narrative","category":"category-editorial","collection":"collection-editorial","detail":"detail-editorial","editorial":"editorial-longform","directory":"directory-list","contact":"contact-directory","form":"form-single","schedule":"schedule-agenda","search":"search-unified","comparison":"comparison-cards","multimedia":"multimedia-library","information":"information-resource","campaign":"campaign-impact"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["scholarly","restrained"],"priorities":["reading","storytelling","credibility"],"conversionGoals":["informational","inquiry"]},"presentation":{"fonts":["Newsreader","Inter"],"masthead":"minimal","heroTone":"typographic","card":"typographic","radius":"0","spacing":"1.2","displayScale":"1.1","variants":{"width":"reading","article":"reading","itemHeading":"display"}}},"packSha256":"862fe987c9d5316c82b314a288cfa284cf03505d48224f063c24109cdc5aa593"}},{"code":"heritage","displayName":"Heritage","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.17.0","bundleManifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","adapterSha256":"5584a335cd10b756244b2d5483f05310fb5c172e713232f9ecd9025f55b91f70","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.17.0","sourceRevision":"2ccf1ac2ace1f0824f1a5d01f057e051bf7895c7","manifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","fileSha256":"6cd02180e068f5609fcd477ccd1201899d72fd1d1205b6ba1bf08f1040959e57"},"pack":{"format":"website-templates-pack/v1","id":"heritage","version":"1.1.0","displayName":"Heritage","principle":"Editorial institutional","origin":"incumbent-inspired","patterns":{"home":"home-heritage","landing":"landing-split","category":"category-editorial","collection":"collection-editorial","detail":"detail-editorial","editorial":"editorial-longform","directory":"directory-featured","contact":"contact-split","form":"form-single","schedule":"schedule-agenda","search":"search-unified","comparison":"comparison-cards","multimedia":"multimedia-library","information":"information-resource","campaign":"campaign-impact"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["formal","scholarly","restrained"],"priorities":["credibility","storytelling","reading"],"conversionGoals":["informational","inquiry","enrollment"]},"presentation":{"fonts":["Lora","Source Sans 3"],"masthead":"heritage","heroTone":"editorial","card":"editorial","radius":"2px","spacing":"1.15","displayScale":"1.08","variants":{"width":"editorial","heroGrid":"ruled","display":"semibold","cardSurface":"accent-edge"}}},"packSha256":"f5554838df7089ce0eb224ff06637606c784f0a549122010c36501112fc4c40d"}},{"code":"modern","displayName":"Modern","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.17.0","bundleManifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","adapterSha256":"5584a335cd10b756244b2d5483f05310fb5c172e713232f9ecd9025f55b91f70","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.17.0","sourceRevision":"2ccf1ac2ace1f0824f1a5d01f057e051bf7895c7","manifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","fileSha256":"a7db1248ecb597fa074d8a0af74b0c1a3e6484d95f8f834524e6835c1a6604b1"},"pack":{"format":"website-templates-pack/v1","id":"modern","version":"1.1.0","displayName":"Modern","principle":"Task-first workspace","origin":"incumbent-inspired","patterns":{"home":"home-modern","landing":"landing-conversion","category":"category-index","collection":"collection-faceted","detail":"detail-structured","editorial":"editorial-multimedia","directory":"directory-list","contact":"contact-directory","form":"form-guided","schedule":"schedule-calendar","search":"search-scoped","comparison":"comparison-matrix","multimedia":"multimedia-player","information":"information-resource","campaign":"campaign-seasonal"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["practical","energetic"],"priorities":["discovery","decision","wayfinding"],"conversionGoals":["informational","enrollment"]},"presentation":{"fonts":["IBM Plex Sans","IBM Plex Sans"],"masthead":"compact","heroTone":"workspace","card":"dense","radius":"4px","spacing":"1","displayScale":"1","variants":{"width":"wide","heroGrid":"sidebar","support":"three-column","itemSurface":"outlined"}}},"packSha256":"7cd78f012517cbe758fca5c68641c34976d988bdba2ae640cbc8b2a4209995de"}},{"code":"summit","displayName":"Summit","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.17.0","bundleManifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","adapterSha256":"5584a335cd10b756244b2d5483f05310fb5c172e713232f9ecd9025f55b91f70","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.17.0","sourceRevision":"2ccf1ac2ace1f0824f1a5d01f057e051bf7895c7","manifestSha256":"3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791","fileSha256":"f9258482c1dc9cf36e0c9aab5f1c45c8a2da46fcf2e435e00a5c7e7f29916544"},"pack":{"format":"website-templates-pack/v1","id":"summit","version":"1.1.0","displayName":"Summit","principle":"Immersive narrative","origin":"incumbent-inspired","patterns":{"home":"home-summit","landing":"landing-immersive","category":"category-featured","collection":"collection-cinematic","detail":"detail-immersive","editorial":"editorial-feature","directory":"directory-featured","contact":"contact-location","form":"form-split","schedule":"schedule-agenda","search":"search-unified","comparison":"comparison-cards","multimedia":"multimedia-player","information":"information-faq","campaign":"campaign-impact"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["aspirational","expressive"],"priorities":["storytelling","media","credibility"],"conversionGoals":["participation","enrollment"]},"presentation":{"fonts":["Playfair Display","Inter"],"masthead":"immersive","heroTone":"cinematic","card":"cinematic","radius":"0","spacing":"1.1","displayScale":"1.15","variants":{"width":"bleed","heroFrame":"immersive"}}},"packSha256":"7cbabc6856088923366cb7ad89d9df5b73a98ab17d93589d87046c2b5918176e"}}]$catalog$::jsonb)
+      AS p(code text, "displayName" text, contract jsonb)
+  LOOP
+    IF NOT becomuna_auth.ws06_trusted_template_release(pack.contract)
+      OR pack.contract->'pack'->>'id' IS DISTINCT FROM pack.code THEN
+      RAISE EXCEPTION 'untrusted design pack %', pack.code USING ERRCODE = '23514';
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM website_template_versions v
+      JOIN website_templates t ON t.id = v.template_id
+      WHERE t.code = pack.code AND v.state = 'published'
+        AND v.contract->'release'->>'fileSha256' = pack.contract->'release'->>'fileSha256'
+        AND v.contract->'renderer' = pack.contract->'renderer'
+        AND v.contract->'release' = pack.contract->'release'
+    ) THEN
+      CONTINUE;
+    END IF;
+    INSERT INTO website_templates(id, code, name)
+    VALUES (md5('becomuna-design:' || pack.code)::uuid, pack.code, pack."displayName")
+    ON CONFLICT (code) DO NOTHING;
+    SELECT id INTO template FROM website_templates WHERE code = pack.code;
+    SELECT coalesce(max(revision), 0) + 1 INTO next_revision
+    FROM website_template_versions WHERE template_id = template;
+    INSERT INTO website_template_versions(id, template_id, revision, contract, state)
+    VALUES (
+      md5('becomuna-design:' || pack.code || ':' || md5(pack.contract::text))::uuid,
+      template, next_revision, pack.contract, 'published'
+    );
+    UPDATE website_template_versions v
+    SET state = 'retired'
+    WHERE v.template_id = template
+      AND v.id <> md5('becomuna-design:' || pack.code || ':' || md5(pack.contract::text))::uuid
+      AND v.state = 'published'
+      AND v.contract->>'kind' = 'becomuna-website-pack/v2';
+  END LOOP;
+END
+$$;
+
+-- forward/0177-site-website-studio-read.sql
+-- 0177: the site website studio read (WS-06).
+-- An authorized site editor reads the site's websites and each website's
+-- revisions, newest first, with the template version, brand version and
+-- tokens, content and publication state, so the six-step studio reopens a
+-- saved draft and lists saved revisions without typing a reference.
+--
+-- A site editor also saves the website's brand. Brands belong to the
+-- organization, and publishing one required organization management, so a
+-- site leader could create the website but not save its colors. The brand
+-- command keeps that path for organization managers; an editor who manages
+-- only the site may publish a new brand, or a new version of a brand that only
+-- this site's websites use. A brand any other site's website uses stays with
+-- the organization's managers. Nothing that was allowed is refused.
+
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_list_site_websites(
+  p_organization uuid, p_operation uuid, p_site uuid,
+  p_limit integer, p_after uuid
+) RETURNS TABLE(
+  id uuid, name text, status text, created_at timestamptz,
+  latest_revision integer, published_revision integer
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+DECLARE target uuid;
+BEGIN
+  target := becomuna_auth.ws06_launch_scope(p_organization,p_operation,p_site);
+  RETURN QUERY
+  SELECT w.id,w.name,w.status,w.created_at,
+    (SELECT max(r.revision) FROM website_revisions r WHERE r.website_id=w.id),
+    (SELECT r.revision FROM website_publications p
+       JOIN website_revisions r ON r.id=p.website_revision_id
+      WHERE p.website_id=w.id AND p.withdrawn_at IS NULL
+      ORDER BY p.published_at DESC LIMIT 1)
+  FROM websites w JOIN website_bindings b ON b.website_id=w.id
+  WHERE w.owner_id=p_organization AND b.entity_id=target
+    AND (p_after IS NULL OR w.id>p_after)
+  ORDER BY w.id
+  LIMIT least(greatest(p_limit,1),100);
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_list_website_revisions(
+  p_organization uuid, p_operation uuid, p_site uuid, p_website uuid,
+  p_limit integer, p_after uuid
+) RETURNS TABLE(
+  id uuid, revision integer, state text, created_at timestamptz,
+  template_version_id uuid, brand_version_id uuid, brand_tokens jsonb,
+  content jsonb, published boolean
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+DECLARE target uuid; before_revision integer;
+BEGIN
+  target := becomuna_auth.ws06_launch_scope(p_organization,p_operation,p_site);
+  IF NOT EXISTS (
+    SELECT 1 FROM websites w JOIN website_bindings b ON b.website_id=w.id
+    WHERE w.id=p_website AND w.owner_id=p_organization AND b.entity_id=target
+  ) THEN
+    RAISE EXCEPTION 'website not found' USING ERRCODE='42501';
+  END IF;
+  IF p_after IS NOT NULL THEN
+    SELECT r.revision INTO before_revision FROM website_revisions r
+    WHERE r.id=p_after AND r.website_id=p_website;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'invalid revision cursor' USING ERRCODE='22023';
+    END IF;
+  END IF;
+  RETURN QUERY
+  SELECT r.id,r.revision,r.state,r.created_at,r.template_version_id,
+    r.brand_version_id,bv.tokens,r.content,
+    EXISTS (
+      SELECT 1 FROM website_publications p
+      WHERE p.website_revision_id=r.id AND p.withdrawn_at IS NULL
+    )
+  FROM website_revisions r
+  JOIN brand_versions bv ON bv.id=r.brand_version_id
+  WHERE r.website_id=p_website
+    AND (before_revision IS NULL OR r.revision<before_revision)
+  ORDER BY r.revision DESC
+  LIMIT least(greatest(p_limit,1),100);
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_list_site_websites(uuid,uuid,uuid,integer,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_list_website_revisions(uuid,uuid,uuid,uuid,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_list_site_websites(uuid,uuid,uuid,integer,uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_list_website_revisions(uuid,uuid,uuid,uuid,integer,uuid) TO becomuna_app;
+
+-- The brand command for an editor who manages the site but not the
+-- organization. p_target is the site reference the caller already resolved
+-- with ws06_launch_scope; this function is private to the command below.
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_publish_site_brand(
+  p_session uuid, p_digest text, p_organization uuid, p_target uuid,
+  p_brand uuid, p_version uuid, p_name text, p_tokens jsonb, p_parent uuid
+) RETURNS TABLE(id uuid, version_id uuid, revision integer, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+DECLARE brand brands%ROWTYPE; version brand_versions%ROWTYPE; scope_ref uuid;
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+  IF btrim(coalesce(p_name,''))='' OR coalesce(p_tokens,'null'::jsonb)='null'::jsonb THEN
+    RAISE EXCEPTION 'invalid brand' USING ERRCODE='23514';
+  END IF;
+  SELECT * INTO brand FROM brands b WHERE b.owner_id=p_organization AND b.name=btrim(p_name);
+  IF FOUND THEN
+    IF EXISTS (
+      SELECT 1 FROM brand_versions bv
+      JOIN website_revisions r ON r.brand_version_id=bv.id
+      WHERE bv.brand_id=brand.id
+        AND NOT EXISTS (
+          SELECT 1 FROM website_bindings wb
+          WHERE wb.website_id=r.website_id AND wb.entity_id=p_target
+        )
+    ) THEN
+      RAISE EXCEPTION 'organization access denied' USING ERRCODE='42501';
+    END IF;
+  ELSE
+    IF EXISTS (SELECT 1 FROM brands b WHERE b.id=p_brand) THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE='23505';
+    END IF;
+    INSERT INTO brands(id,owner_id,name) VALUES(p_brand,p_organization,btrim(p_name)) RETURNING * INTO brand;
+  END IF;
+  SELECT * INTO version FROM brand_versions bv WHERE bv.id=p_version;
+  IF FOUND THEN
+    IF version.brand_id IS DISTINCT FROM brand.id
+      OR version.tokens IS DISTINCT FROM p_tokens OR version.parent_version_id IS DISTINCT FROM p_parent THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE='23505';
+    END IF;
+  ELSE
+    IF EXISTS (
+      SELECT 1 FROM brand_versions bv
+      WHERE bv.id=p_parent AND bv.brand_id=brand.id AND bv.state='published'
+    ) IS DISTINCT FROM (p_parent IS NOT NULL) THEN
+      RAISE EXCEPTION 'invalid brand predecessor' USING ERRCODE='23514';
+    END IF;
+    INSERT INTO brand_versions(id,brand_id,revision,parent_version_id,tokens,state)
+    VALUES(
+      p_version,brand.id,
+      (SELECT coalesce(max(bv.revision),0)+1 FROM brand_versions bv WHERE bv.brand_id=brand.id),
+      p_parent,p_tokens,'published'
+    ) RETURNING * INTO version;
+    SELECT r.id INTO scope_ref FROM entity_refs r
+    WHERE r.kind='organization' AND r.organization_id=p_organization;
+    PERFORM becomuna_auth.ws06_record_event(
+      p_session,scope_ref,'brand_version.published','brand_version',version.id,
+      jsonb_build_object('brandId',brand.id,'revision',version.revision,'tokens',version.tokens)
+    );
+  END IF;
+  RETURN QUERY SELECT brand.id,version.id,version.revision,version.state;
+END $$;
+
+-- As in 0022, with the site editor's path: organization managers publish
+-- through ws06_publish_brand unchanged; an editor who manages only the site
+-- publishes through ws06_publish_site_brand.
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_publish_brand_with_media(
+  p_session uuid, p_digest text, p_organization uuid, p_operation uuid,
+  p_site uuid, p_brand uuid, p_version uuid, p_name text, p_tokens jsonb,
+  p_parent uuid, p_media jsonb
+) RETURNS TABLE(id uuid, version_id uuid, revision integer, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor uuid; target uuid; existed boolean; result record;
+BEGIN
+  actor:=becomuna_auth.require_command_actor(p_session,p_digest);
+  target:=becomuna_auth.ws06_launch_scope(p_organization,p_operation,p_site);
+  PERFORM becomuna_auth.require_site_media(actor,p_organization,p_operation,p_media);
+  PERFORM pg_advisory_xact_lock(hashtextextended('site-media:brand:'||p_version::text,0));
+  -- Serialize with the legacy authoring command, including no-media callers.
+  PERFORM pg_advisory_xact_lock(hashtextextended('ws06:brand:' || p_organization::text || ':' || p_name,0));
+  SELECT EXISTS(SELECT 1 FROM brand_versions bv WHERE bv.id=p_version) INTO existed;
+  IF becomuna_auth.actor_has_organization_permission(p_organization,'manage_organization') THEN
+    SELECT * INTO STRICT result FROM becomuna_auth.ws06_publish_brand(
+      p_session,p_digest,p_organization,p_brand,p_version,p_name,p_tokens,p_parent
+    );
+  ELSE
+    SELECT * INTO STRICT result FROM becomuna_auth.ws06_publish_site_brand(
+      p_session,p_digest,p_organization,target,p_brand,p_version,p_name,p_tokens,p_parent
+    );
+  END IF;
+  IF existed THEN
+    IF (SELECT coalesce(jsonb_agg(jsonb_build_array(a.purpose,a.asset_id) ORDER BY a.purpose),'[]'::jsonb)
+        FROM brand_assets a WHERE a.brand_version_id=p_version)
+       IS DISTINCT FROM
+       (SELECT coalesce(jsonb_agg(jsonb_build_array(m->>'purpose',(m->>'uploadId')::uuid)
+         ORDER BY m->>'purpose'),'[]'::jsonb) FROM jsonb_array_elements(p_media) m)
+    THEN RAISE EXCEPTION 'media payload conflict' USING ERRCODE='23505'; END IF;
+  ELSE
+    INSERT INTO brand_assets(id,brand_version_id,asset_id,purpose)
+      SELECT gen_random_uuid(),p_version,(m->>'uploadId')::uuid,m->>'purpose'
+      FROM jsonb_array_elements(p_media) m;
+  END IF;
+  RETURN QUERY SELECT result.id,result.version_id,result.revision,result.state;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_publish_site_brand(uuid,text,uuid,uuid,uuid,uuid,text,jsonb,uuid) FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_publish_brand_with_media(uuid,text,uuid,uuid,uuid,uuid,uuid,text,jsonb,uuid,jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_publish_brand_with_media(uuid,text,uuid,uuid,uuid,uuid,uuid,text,jsonb,uuid,jsonb) TO becomuna_app;
+
+-- forward/0178-review-recording-attendance.sql
+-- 0178-review-recording-attendance: three fixes from the December 22 code
+-- review. Signatures and grants of the replaced functions are unchanged.
+
+-- ---------------------------------------------------------------------------
+-- 1. A recording that is still running is not abandoned.
+-- ---------------------------------------------------------------------------
+-- claim_native_meeting_recordings stops claiming a recording after 200
+-- attempts, and only a completed recording reset the count. The worker checks
+-- every 15 to 30 seconds, so a recording longer than about 50 minutes was
+-- never stopped, never became available and never expired. A successful check
+-- (still recording, or stopping) now resets the count; attempts count
+-- failures in a row.
+CREATE OR REPLACE FUNCTION becomuna_auth.complete_native_meeting_recording(
+  p_provider_connection uuid,p_recording uuid,p_outcome text,
+  p_started_at timestamptz,p_ended_at timestamptz,p_size bigint,p_duration_ms bigint,p_failure text
+) RETURNS text
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_now timestamptz := clock_timestamp();
+  v_state text;
+BEGIN
+  IF p_outcome IS NULL OR p_outcome NOT IN ('active','stopping','complete','failed','deleted') THEN
+    RAISE EXCEPTION 'Invalid native meeting recording outcome' USING ERRCODE='22023';
+  END IF;
+  SELECT r.state INTO v_state FROM public.native_meeting_recordings r
+   WHERE r.id=p_recording AND r.provider_connection_id=p_provider_connection FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Invalid native meeting recording' USING ERRCODE='22023';
+  END IF;
+  IF p_outcome='deleted' THEN
+    IF v_state<>'available' THEN
+      RAISE EXCEPTION 'Invalid native meeting recording outcome' USING ERRCODE='22023';
+    END IF;
+    UPDATE public.native_meeting_recordings SET state='expired',deleted_at=v_now,leased_until=NULL
+     WHERE id=p_recording;
+    RETURN 'expired';
+  END IF;
+  IF v_state NOT IN ('recording','stopping') THEN
+    -- A finished recording stays as it is; a repeated report is harmless.
+    RETURN v_state;
+  END IF;
+  IF p_outcome='active' THEN
+    UPDATE public.native_meeting_recordings
+       SET recording_started_at=coalesce(recording_started_at,p_started_at),
+           leased_until=v_now + interval '15 seconds',attempts=0
+     WHERE id=p_recording;
+    RETURN v_state;
+  ELSIF p_outcome='stopping' THEN
+    UPDATE public.native_meeting_recordings
+       SET state='stopping',leased_until=v_now + interval '15 seconds',attempts=0
+     WHERE id=p_recording;
+    RETURN 'stopping';
+  ELSIF p_outcome='complete' THEN
+    UPDATE public.native_meeting_recordings
+       SET state='available',recording_started_at=coalesce(recording_started_at,p_started_at),
+           ended_at=coalesce(p_ended_at,v_now),size_bytes=p_size,duration_ms=p_duration_ms,
+           expires_at=coalesce(p_ended_at,v_now) + interval '90 days',leased_until=NULL,attempts=0
+     WHERE id=p_recording;
+    RETURN 'available';
+  END IF;
+  UPDATE public.native_meeting_recordings
+     SET state='failed',ended_at=coalesce(p_ended_at,v_now),
+         failure=coalesce(nullif(left(btrim(coalesce(p_failure,'')),200),''),'The recording failed.'),
+         leased_until=NULL
+   WHERE id=p_recording;
+  RETURN 'failed';
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 2. Daily attendance uses the presence's local date.
+-- ---------------------------------------------------------------------------
+-- A presence is dated in the time zone of the site where it was recorded, as
+-- expected_daily_attendance already does, not the database session's (UTC on
+-- primary): an evening arrival after midnight UTC was dated the next day, so
+-- the roster showed no evidence and recording the decision was refused as an
+-- evidence mismatch. The roster's enrollment dates and "not in the future"
+-- tolerate every time zone, as the operation has none of its own.
+CREATE OR REPLACE FUNCTION becomuna_auth.daily_attendance_recording_roster(
+  p_operation uuid,
+  p_date date,
+  p_limit integer DEFAULT 50,
+  p_after uuid DEFAULT NULL
+) RETURNS TABLE(
+  enrollment_id uuid,
+  learner_id uuid,
+  given_name text,
+  family_name text,
+  deployment_id uuid,
+  deployment_name text,
+  attendance_id uuid,
+  attendance_state text,
+  presence_ids uuid[]
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT e.id,e.person_id,p.given_name,p.family_name,d.id,d.name,
+    a.id,a.state,COALESCE(evidence.ids,ARRAY[]::uuid[])
+  FROM enrollments e
+  JOIN deployments d ON d.id=e.deployment_id
+  JOIN persons p ON p.id=e.person_id
+  LEFT JOIN daily_attendance a ON a.enrollment_id=e.id
+    AND a.attendance_date=p_date AND a.is_current
+  LEFT JOIN LATERAL (
+    SELECT array_agg(pr.id ORDER BY pr.id) AS ids
+    FROM physical_presence pr
+    WHERE pr.enrollment_id=e.id AND pr.person_id=e.person_id
+      AND (SELECT (pr.arrived_at AT TIME ZONE site.timezone)::date
+        FROM supervision_blocks sb
+        JOIN spaces sp ON sp.id=sb.space_id
+        JOIN sites site ON site.id=sp.site_id
+        WHERE sb.id=pr.block_id)=p_date
+  ) evidence ON true
+  WHERE p_date IS NOT NULL
+    -- Not in the future anywhere: the earliest time zone is UTC+14.
+    AND p_date<=(now() AT TIME ZONE 'Etc/GMT-14')::date
+    AND d.operation_id=p_operation
+    AND becomuna_auth.require_workspace_operation(p_operation)=p_operation
+    AND e.state='active'
+    -- The enrollment overlaps p_date in some time zone (UTC-12 to UTC+14).
+    AND e.starts_at<((p_date+1)::timestamp AT TIME ZONE 'Etc/GMT+12')
+    AND (e.ends_at IS NULL OR e.ends_at>=(p_date::timestamp AT TIME ZONE 'Etc/GMT-14'))
+    AND becomuna_auth.has_role_permission(
+      p_operation,d.id,NULL,'read_attendance'
+    )
+    AND (p_after IS NULL OR e.id>p_after)
+  ORDER BY e.id
+  LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.record_daily_attendance_decision(
+  p_session uuid,
+  p_digest text,
+  p_attendance uuid,
+  p_enrollment uuid,
+  p_date date,
+  p_state text,
+  p_prior uuid,
+  p_presence uuid[]
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  enrollment enrollments%ROWTYPE;
+  deployment deployments%ROWTYPE;
+  prior daily_attendance%ROWTYPE;
+  existing daily_attendance%ROWTYPE;
+BEGIN
+  SELECT * INTO enrollment FROM enrollments WHERE id = p_enrollment;
+  SELECT * INTO deployment FROM deployments WHERE id = enrollment.deployment_id;
+  actor_id := becomuna_auth.require_operation_actor(
+    p_session, p_digest, deployment.operation_id, deployment.id, NULL, 'write_attendance'
+  );
+  IF enrollment.id IS NULL OR enrollment.state <> 'active'
+    OR p_attendance IS NULL OR p_date IS NULL OR p_state IS NULL
+    OR p_state NOT IN ('present', 'absent', 'late', 'excused', 'partial')
+    OR (p_state IN ('present', 'late', 'partial') AND coalesce(array_length(p_presence, 1), 0) = 0)
+    OR (p_state IN ('absent', 'excused') AND coalesce(array_length(p_presence, 1), 0) > 0)
+  THEN
+    RAISE EXCEPTION 'daily attendance is invalid' USING ERRCODE='check_violation';
+  END IF;
+  -- Serialize both identical command IDs and competing decisions for a day.
+  -- Separate namespaces avoid relying on a unique-index exception for replay.
+  PERFORM pg_advisory_xact_lock(hashtextextended('attendance-id:' || p_attendance::text,0));
+  PERFORM pg_advisory_xact_lock(hashtextextended('attendance-day:' || p_enrollment::text || ':' || p_date::text,0));
+  SELECT * INTO existing FROM daily_attendance WHERE id = p_attendance;
+  IF FOUND THEN
+    IF existing.recorded_by IS DISTINCT FROM actor_id
+      OR existing.enrollment_id IS DISTINCT FROM p_enrollment
+      OR existing.attendance_date IS DISTINCT FROM p_date
+      OR existing.state IS DISTINCT FROM p_state
+      OR existing.supersedes_id IS DISTINCT FROM p_prior
+    THEN
+      RAISE EXCEPTION 'attendance command payload conflict'
+        USING ERRCODE='unique_violation';
+    END IF;
+    IF (
+      SELECT coalesce(array_agg(pin.presence_id ORDER BY pin.presence_id), ARRAY[]::uuid[])
+      FROM daily_attendance_presence_pins pin
+      WHERE pin.attendance_id = p_attendance
+    ) IS DISTINCT FROM (
+      SELECT coalesce(array_agg(value ORDER BY value), ARRAY[]::uuid[])
+      FROM unnest(coalesce(p_presence, ARRAY[]::uuid[])) AS value
+    ) THEN
+      RAISE EXCEPTION 'attendance evidence payload conflict'
+        USING ERRCODE='unique_violation';
+    END IF;
+    RETURN existing.id;
+  END IF;
+
+  IF p_prior IS NULL AND EXISTS (
+    SELECT 1 FROM daily_attendance
+    WHERE enrollment_id = p_enrollment AND attendance_date = p_date AND is_current
+  ) THEN
+    RAISE EXCEPTION 'current attendance already exists' USING ERRCODE='check_violation';
+  END IF;
+  IF p_prior IS NOT NULL THEN
+    SELECT * INTO prior FROM daily_attendance
+    WHERE id = p_prior AND enrollment_id = p_enrollment AND attendance_date = p_date
+    FOR UPDATE;
+    IF prior.id IS NULL OR NOT prior.is_current THEN
+      RAISE EXCEPTION 'attendance correction source is unavailable'
+        USING ERRCODE='check_violation';
+    END IF;
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM unnest(coalesce(p_presence, ARRAY[]::uuid[])) AS requested(value)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM physical_presence presence
+      WHERE presence.id = requested.value
+        AND presence.enrollment_id = p_enrollment
+        AND presence.person_id = enrollment.person_id
+        AND (
+          SELECT (presence.arrived_at AT TIME ZONE site.timezone)::date
+          FROM supervision_blocks sb
+          JOIN spaces sp ON sp.id = sb.space_id
+          JOIN sites site ON site.id = sp.site_id
+          WHERE sb.id = presence.block_id
+        ) = p_date
+    )
+  ) THEN
+    RAISE EXCEPTION 'attendance presence evidence mismatch'
+      USING ERRCODE='check_violation';
+  END IF;
+
+  IF p_prior IS NOT NULL THEN
+    UPDATE daily_attendance SET is_current = false WHERE id = p_prior;
+  END IF;
+  INSERT INTO daily_attendance(
+    id, enrollment_id, attendance_date, state, recorded_by, supersedes_id, is_current
+  ) VALUES (
+    p_attendance, p_enrollment, p_date, p_state, actor_id, p_prior, true
+  );
+  INSERT INTO daily_attendance_presence_pins(
+    id, attendance_id, presence_id, enrollment_id, person_id
+  )
+  SELECT md5('attendance-pin:' || p_attendance::text || ':' || value::text)::uuid,
+    p_attendance, value, p_enrollment, enrollment.person_id
+  FROM unnest(coalesce(p_presence, ARRAY[]::uuid[])) AS value;
+  RETURN p_attendance;
+END
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 3. An internal helper is not executable by the application role.
+-- ---------------------------------------------------------------------------
+-- instruction_materialize_session_activities writes session activities without
+-- checking the caller; only definer commands that check first call it.
+REVOKE ALL ON FUNCTION becomuna_auth.instruction_materialize_session_activities(uuid,uuid,uuid,timestamptz)
+  FROM PUBLIC, becomuna_app;
+
+-- forward/0179-site-launch-approval.sql
+-- Site launch approval by platform administrators.
+--
+-- A site's own leaders ask for launch approval; a person holding the platform
+-- permission approve_site_launch (granted to platform_operator) approves or
+-- declines it. Approval records the qualification decision and grants the
+-- operation an institutional operating authorization issued by the approver's
+-- platform organization, which is what placing Classes requires.
+--
+-- An organization can no longer approve its own qualification or grant its own
+-- operating authorization: ws06_decide_qualification and
+-- ws06_grant_operating_authorization now require approve_site_launch. This
+-- changes how existing commands behave, so the API that stops offering
+-- self-approval must be released before this is applied to primary.
+
+DO $$
+DECLARE platform_role uuid;
+BEGIN
+  PERFORM becomuna_auth.ensure_permission('approve_site_launch');
+  platform_role := becomuna_auth.ensure_role(
+    'platform_operator', 'Platform Super Administrator'
+  );
+  PERFORM becomuna_auth.ensure_role_permission(platform_role, 'approve_site_launch');
+END
+$$;
+
+ALTER TABLE public.qualification_decisions ADD COLUMN IF NOT EXISTS note text;
+ALTER TABLE public.qualification_decisions
+  ADD CONSTRAINT qualification_decisions_note_length
+  CHECK (note IS NULL OR char_length(note) BETWEEN 1 AND 2000);
+
+-- The platform organization in which the actor holds approve_site_launch.
+CREATE OR REPLACE FUNCTION becomuna_auth.site_launch_approver_organization()
+RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+  SELECT r.organization_id
+  FROM role_assignments ra
+  JOIN role_permissions rp ON rp.role_id = ra.role_id
+  JOIN permissions perm ON perm.id = rp.permission_id
+  JOIN entity_refs r ON r.id = ra.scope_id AND r.kind = 'organization'
+  WHERE ra.person_id = becomuna_auth.actor()
+    AND perm.code = 'approve_site_launch'
+    AND ra.revoked_at IS NULL
+    AND ra.valid_from <= now()
+    AND (ra.valid_to IS NULL OR ra.valid_to > now())
+  ORDER BY ra.valid_from, ra.id
+  LIMIT 1
+$$;
+
+-- One site's launch approval as JSON, or NULL when the site is unknown.
+CREATE OR REPLACE FUNCTION becomuna_auth.site_launch_approval_json(p_site uuid)
+RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+  WITH site AS (
+    SELECT s.id, s.name, s.kind, s.timezone, s.owner_id, o.name AS organization_name,
+           r.id AS ref_id,
+           (SELECT l.operation_id FROM operation_sites l
+            WHERE l.site_id = s.id AND l.valid_from <= now()
+              AND (l.valid_to IS NULL OR l.valid_to > now())
+            ORDER BY l.valid_from, l.id LIMIT 1) AS operation_id
+    FROM sites s
+    JOIN organizations o ON o.id = s.owner_id
+    JOIN entity_refs r ON r.kind = 'site' AND r.site_id = s.id
+    WHERE s.id = p_site
+  ), application AS (
+    SELECT a.*
+    FROM qualification_applications a
+    JOIN qualification_versions v ON v.id = a.version_id
+    JOIN qualification_definitions d ON d.id = v.definition_id
+    JOIN site ON a.subject_id = site.ref_id AND a.applicant_id = site.owner_id
+    WHERE d.code = 'site-launch' AND d.owner_id = site.owner_id
+      AND a.state IN ('submitted', 'in_review', 'decided')
+    ORDER BY a.submitted_at DESC NULLS LAST, a.created_at DESC, a.id DESC
+    LIMIT 1
+  ), decision AS (
+    SELECT d.*, trim(p.given_name || ' ' || p.family_name) AS reviewer_name
+    FROM qualification_decisions d
+    JOIN application ON application.id = d.application_id
+    JOIN persons p ON p.id = d.reviewer_id
+    WHERE d.is_current
+    ORDER BY d.decided_at DESC, d.id DESC
+    LIMIT 1
+  ), requested AS (
+    SELECT e.occurred_at, trim(p.given_name || ' ' || p.family_name) AS requester_name
+    FROM audit_events e
+    JOIN application ON application.id = e.object_id
+    LEFT JOIN persons p ON p.id = e.actor_id
+    WHERE e.action = 'site_launch.requested' AND e.object_type = 'qualification_application'
+    ORDER BY e.occurred_at DESC
+    LIMIT 1
+  ), authorization_row AS (
+    SELECT a.id, a.state, a.valid_from, a.valid_to, o.name AS issuer_name
+    FROM operating_authorizations a
+    JOIN decision ON decision.id = a.qualification_decision_id
+    JOIN organizations o ON o.id = a.issuer_id
+    ORDER BY a.valid_from DESC, a.id DESC
+    LIMIT 1
+  )
+  SELECT jsonb_build_object(
+    'siteId', site.id,
+    'siteName', site.name,
+    'siteKind', site.kind,
+    'timezone', site.timezone,
+    'organizationId', site.owner_id,
+    'organizationName', site.organization_name,
+    'operationId', site.operation_id,
+    'state', CASE
+      WHEN application.id IS NULL THEN 'not_requested'
+      WHEN decision.id IS NULL THEN 'pending'
+      WHEN decision.decision = 'approved'
+        AND authorization_row.state = 'approved'
+        AND (authorization_row.valid_to IS NULL OR authorization_row.valid_to > now())
+        THEN 'approved'
+      WHEN decision.decision = 'approved' THEN 'expired'
+      ELSE 'declined'
+    END,
+    'applicationId', application.id,
+    'requestedAt', coalesce(requested.occurred_at, application.submitted_at),
+    'requestedBy', requested.requester_name,
+    'decidedAt', decision.decided_at,
+    'decidedBy', decision.reviewer_name,
+    'note', decision.note,
+    'authorization', CASE WHEN authorization_row.id IS NULL THEN NULL ELSE jsonb_build_object(
+      'id', authorization_row.id,
+      'state', authorization_row.state,
+      'issuer', authorization_row.issuer_name,
+      'validFrom', authorization_row.valid_from,
+      'validTo', authorization_row.valid_to
+    ) END
+  )
+  FROM site
+  LEFT JOIN application ON true
+  LEFT JOIN decision ON true
+  LEFT JOIN requested ON true
+  LEFT JOIN authorization_row ON true
+$$;
+
+-- Read: the launch approval of a site, for the site organization's managers and
+-- for launch approvers. Anyone else is refused.
+CREATE OR REPLACE FUNCTION becomuna_auth.get_site_launch_approval(
+  p_organization uuid, p_site uuid
+) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+DECLARE result jsonb;
+BEGIN
+  IF becomuna_auth.actor() IS NULL THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT becomuna_auth.actor_has_permission('approve_site_launch')
+    AND NOT becomuna_auth.actor_has_organization_permission(p_organization, 'manage_organization') THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM sites s WHERE s.id = p_site AND s.owner_id = p_organization) THEN
+    RAISE EXCEPTION 'site not found' USING ERRCODE = 'no_data_found';
+  END IF;
+  result := becomuna_auth.site_launch_approval_json(p_site);
+  RETURN result;
+END $$;
+
+-- Read: the launch approval queue, for launch approvers only.
+-- p_state: 'pending' (default), 'approved', 'declined' or 'all'.
+CREATE OR REPLACE FUNCTION becomuna_auth.list_site_launch_approvals(
+  p_state text, p_limit integer
+) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+DECLARE wanted text := coalesce(p_state, 'pending'); capped integer := least(greatest(coalesce(p_limit, 50), 1), 200);
+BEGIN
+  IF NOT becomuna_auth.actor_has_permission('approve_site_launch') THEN
+    RAISE EXCEPTION 'launch approval access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF wanted NOT IN ('pending', 'approved', 'declined', 'all') THEN
+    RAISE EXCEPTION 'invalid launch approval state' USING ERRCODE = '22023';
+  END IF;
+  RETURN coalesce((
+    SELECT jsonb_agg(item ORDER BY (item->>'requestedAt') ASC NULLS LAST, item->>'siteId')
+    FROM (
+      SELECT becomuna_auth.site_launch_approval_json(s.id) AS item
+      FROM sites s
+      WHERE EXISTS (
+        SELECT 1 FROM qualification_applications a
+        JOIN qualification_versions v ON v.id = a.version_id
+        JOIN qualification_definitions d ON d.id = v.definition_id
+        JOIN entity_refs r ON r.id = a.subject_id AND r.kind = 'site'
+        WHERE r.site_id = s.id AND d.code = 'site-launch' AND d.owner_id = s.owner_id
+          AND a.applicant_id = s.owner_id
+          AND a.state IN ('submitted', 'in_review', 'decided')
+      )
+    ) queued
+    WHERE wanted = 'all' OR item->>'state' = wanted
+      OR (wanted = 'declined' AND item->>'state' = 'expired')
+    LIMIT capped
+  ), '[]'::jsonb);
+END $$;
+
+-- Command: a manager of the site's organization asks for launch approval.
+-- Replays by p_command; an open request is returned instead of a second one.
+CREATE OR REPLACE FUNCTION becomuna_auth.request_site_launch_approval(
+  p_session uuid, p_digest text, p_organization uuid, p_operation uuid,
+  p_site uuid, p_command uuid
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+DECLARE
+  target uuid;
+  definition qualification_definitions%ROWTYPE;
+  version qualification_versions%ROWTYPE;
+  latest qualification_applications%ROWTYPE;
+  current_state text;
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+  target := becomuna_auth.ws06_launch_scope(p_organization, p_operation, p_site);
+  PERFORM becomuna_auth.require_manager(p_organization);
+
+  IF EXISTS (SELECT 1 FROM qualification_applications a WHERE a.id = p_command) THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM qualification_applications a
+      WHERE a.id = p_command AND a.subject_id = target AND a.applicant_id = p_organization
+    ) THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = '23505';
+    END IF;
+    RETURN becomuna_auth.site_launch_approval_json(p_site);
+  END IF;
+
+  current_state := becomuna_auth.site_launch_approval_json(p_site)->>'state';
+  IF current_state IN ('pending', 'approved') THEN
+    RETURN becomuna_auth.site_launch_approval_json(p_site);
+  END IF;
+
+  SELECT * INTO definition FROM qualification_definitions d
+  WHERE d.owner_id = p_organization AND d.code = 'site-launch';
+  IF NOT FOUND THEN
+    INSERT INTO qualification_definitions(id, owner_id, code, title)
+    VALUES (gen_random_uuid(), p_organization, 'site-launch', 'Site launch')
+    RETURNING * INTO definition;
+  END IF;
+  SELECT * INTO version FROM qualification_versions v
+  WHERE v.definition_id = definition.id AND v.state = 'published' AND v.purpose = 'base'
+  ORDER BY v.revision DESC LIMIT 1;
+  IF NOT FOUND THEN
+    INSERT INTO qualification_versions(id, definition_id, revision, survey_version_id, state, purpose)
+    VALUES (
+      gen_random_uuid(), definition.id,
+      (SELECT coalesce(max(v.revision), 0) + 1 FROM qualification_versions v WHERE v.definition_id = definition.id),
+      NULL, 'published', 'base'
+    ) RETURNING * INTO version;
+  END IF;
+
+  SELECT a.* INTO latest FROM qualification_applications a
+  WHERE a.subject_id = target AND a.applicant_id = p_organization AND a.version_id IN (
+    SELECT v.id FROM qualification_versions v WHERE v.definition_id = definition.id
+  )
+  ORDER BY a.submitted_at DESC NULLS LAST, a.created_at DESC, a.id DESC LIMIT 1;
+
+  INSERT INTO qualification_applications(
+    id, version_id, subject_id, applicant_id, state, submitted_at, previous_application_id
+  ) VALUES (
+    p_command, version.id, target, p_organization, 'submitted', clock_timestamp(), latest.id
+  );
+  PERFORM becomuna_auth.ws06_record_event(
+    p_session, target, 'site_launch.requested', 'qualification_application', p_command,
+    jsonb_build_object('siteId', p_site, 'operationId', p_operation)
+  );
+  RETURN becomuna_auth.site_launch_approval_json(p_site);
+END $$;
+
+-- Command: a launch approver approves or declines a pending request.
+-- Approval grants the operation an institutional operating authorization issued
+-- by the approver's platform organization. Replays by p_command.
+CREATE OR REPLACE FUNCTION becomuna_auth.decide_site_launch_approval(
+  p_session uuid, p_digest text, p_application uuid, p_decision text,
+  p_note text, p_command uuid
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+DECLARE
+  actor uuid;
+  issuer uuid;
+  app qualification_applications%ROWTYPE;
+  v_site uuid;
+  v_operation uuid;
+  existing qualification_decisions%ROWTYPE;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+BEGIN
+  actor := becomuna_auth.require_command_actor(p_session, p_digest);
+  IF NOT becomuna_auth.actor_has_permission('approve_site_launch') THEN
+    RAISE EXCEPTION 'launch approval access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_decision NOT IN ('approved', 'denied') THEN
+    RAISE EXCEPTION 'invalid launch approval decision' USING ERRCODE = '23514';
+  END IF;
+  IF p_decision = 'denied' AND v_note IS NULL THEN
+    RAISE EXCEPTION 'a declined launch needs a note' USING ERRCODE = '23514';
+  END IF;
+
+  SELECT a.* INTO app FROM qualification_applications a
+  JOIN qualification_versions v ON v.id = a.version_id
+  JOIN qualification_definitions d ON d.id = v.definition_id
+  WHERE a.id = p_application AND d.code = 'site-launch' AND d.owner_id = a.applicant_id
+  FOR UPDATE OF a;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'launch approval request not found' USING ERRCODE = 'no_data_found';
+  END IF;
+  SELECT r.site_id INTO v_site FROM entity_refs r WHERE r.id = app.subject_id AND r.kind = 'site';
+
+  SELECT * INTO existing FROM qualification_decisions d WHERE d.id = p_command;
+  IF FOUND THEN
+    IF existing.application_id IS DISTINCT FROM p_application
+      OR existing.reviewer_id IS DISTINCT FROM actor
+      OR existing.decision IS DISTINCT FROM p_decision
+      OR existing.note IS DISTINCT FROM v_note THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = '23505';
+    END IF;
+    RETURN becomuna_auth.site_launch_approval_json(v_site);
+  END IF;
+  IF app.state NOT IN ('submitted', 'in_review') THEN
+    RAISE EXCEPTION 'launch approval request is already decided' USING ERRCODE = '23514';
+  END IF;
+
+  SELECT l.operation_id INTO v_operation FROM operation_sites l
+  JOIN operations o ON o.id = l.operation_id
+  WHERE l.site_id = v_site AND o.operator_id = app.applicant_id
+    AND l.valid_from <= now() AND (l.valid_to IS NULL OR l.valid_to > now())
+  ORDER BY l.valid_from, l.id LIMIT 1;
+  IF v_operation IS NULL THEN
+    RAISE EXCEPTION 'site has no current operation' USING ERRCODE = '23514';
+  END IF;
+
+  IF p_decision = 'approved' THEN
+    issuer := becomuna_auth.site_launch_approver_organization();
+    IF issuer IS NULL THEN
+      RAISE EXCEPTION 'approver has no platform organization' USING ERRCODE = '23514';
+    END IF;
+  END IF;
+
+  INSERT INTO qualification_decisions(
+    id, application_id, reviewer_id, decision, conditions, decided_at, valid_to,
+    supersedes_id, is_current, note
+  ) VALUES (
+    p_command, app.id, actor, p_decision, '[]'::jsonb, clock_timestamp(), NULL,
+    NULL, true, v_note
+  );
+  UPDATE qualification_applications a SET state = 'decided' WHERE a.id = app.id;
+
+  IF p_decision = 'approved' THEN
+    INSERT INTO operating_authorizations(
+      id, operation_id, issuer_id, jurisdiction_id, kind, valid_from, valid_to,
+      state, deployment_id, qualification_decision_id
+    ) VALUES (
+      gen_random_uuid(), v_operation, issuer, NULL, 'institutional', clock_timestamp(), NULL,
+      'approved', NULL, p_command
+    );
+  END IF;
+
+  PERFORM becomuna_auth.ws06_record_event(
+    p_session, app.subject_id,
+    CASE p_decision WHEN 'approved' THEN 'site_launch.approved' ELSE 'site_launch.declined' END,
+    'qualification_decision', p_command,
+    jsonb_build_object('applicationId', app.id, 'siteId', v_site, 'operationId', v_operation)
+  );
+  RETURN becomuna_auth.site_launch_approval_json(v_site);
+END $$;
+
+-- Self-approval is removed: deciding a qualification and granting an operating
+-- authorization need the platform permission approve_site_launch.
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_require_launch_approver()
+RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+BEGIN
+  IF NOT becomuna_auth.actor_has_permission('approve_site_launch') THEN
+    RAISE EXCEPTION 'launch approval access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_decide_qualification(
+  p_session uuid, p_digest text, p_organization uuid, p_operation uuid,
+  p_site uuid, p_application uuid, p_decision_id uuid, p_decision text,
+  p_conditions jsonb, p_condition_requirements uuid[], p_valid_to timestamptz,
+  p_evidence_ids uuid[], p_supersedes uuid
+) RETURNS TABLE(id uuid, decision text, is_current boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+DECLARE actor uuid; target uuid; app qualification_applications%ROWTYPE; existing qualification_decisions%ROWTYPE; evidence uuid; requirement uuid;
+BEGIN
+  actor := becomuna_auth.require_command_actor(p_session,p_digest);
+  target := becomuna_auth.ws06_launch_scope(p_organization,p_operation,p_site);
+  PERFORM becomuna_auth.require_manager(p_organization);
+  PERFORM becomuna_auth.ws06_require_launch_approver();
+  SELECT * INTO app FROM qualification_applications a
+  WHERE a.id=p_application AND a.subject_id=target AND a.applicant_id=p_organization FOR UPDATE;
+  IF NOT FOUND OR app.state NOT IN ('submitted','in_review','decided')
+    OR p_decision NOT IN ('approved','conditional','denied','revoked')
+    OR (p_decision='conditional' AND coalesce(p_conditions,'{}'::jsonb)='{}'::jsonb
+      AND coalesce(array_length(p_condition_requirements,1),0)=0) THEN
+    RAISE EXCEPTION 'invalid qualification decision' USING ERRCODE='23514';
+  END IF;
+  SELECT * INTO existing FROM qualification_decisions d WHERE d.id=p_decision_id;
+  IF FOUND THEN
+    IF existing.application_id IS DISTINCT FROM p_application
+      OR existing.reviewer_id IS DISTINCT FROM actor
+      OR existing.decision IS DISTINCT FROM p_decision
+      OR existing.conditions IS DISTINCT FROM coalesce(p_conditions,'[]'::jsonb)
+      OR existing.valid_to IS DISTINCT FROM p_valid_to
+      OR existing.supersedes_id IS DISTINCT FROM p_supersedes
+      OR ARRAY(
+        SELECT evidence_id FROM qualification_decision_evidence
+        WHERE decision_id=existing.id ORDER BY evidence_id
+      ) IS DISTINCT FROM ARRAY(
+        SELECT value FROM unnest(coalesce(p_evidence_ids,ARRAY[]::uuid[])) value
+        ORDER BY value
+      )
+      OR ARRAY(
+        SELECT requirement_id FROM qualification_decision_conditions
+        WHERE decision_id=existing.id ORDER BY requirement_id
+      ) IS DISTINCT FROM ARRAY(
+        SELECT value
+        FROM unnest(coalesce(p_condition_requirements,ARRAY[]::uuid[])) value
+        ORDER BY value
+      )
+    THEN
+      RAISE EXCEPTION 'qualification decision payload conflict'
+        USING ERRCODE='23505';
+    END IF;
+  ELSE
+    IF p_supersedes IS NULL AND EXISTS (
+      SELECT 1 FROM qualification_decisions WHERE application_id=p_application
+    ) THEN
+      RAISE EXCEPTION 'revision predecessor required' USING ERRCODE='23514';
+    END IF;
+    IF p_supersedes IS NOT NULL AND NOT EXISTS (
+      SELECT 1 FROM qualification_decisions d
+      WHERE d.id=p_supersedes AND d.application_id=p_application AND d.is_current
+    ) THEN
+      RAISE EXCEPTION 'invalid qualification predecessor' USING ERRCODE='23514';
+    END IF;
+    UPDATE qualification_decisions d SET is_current=false
+    WHERE d.application_id=p_application AND d.is_current;
+    INSERT INTO qualification_decisions(
+      id,application_id,reviewer_id,decision,conditions,decided_at,valid_to,supersedes_id,is_current
+    ) VALUES(
+      p_decision_id,p_application,actor,p_decision,coalesce(p_conditions,'[]'::jsonb),
+      clock_timestamp(),p_valid_to,p_supersedes,true
+    ) RETURNING * INTO existing;
+    FOREACH evidence IN ARRAY coalesce(p_evidence_ids,ARRAY[]::uuid[]) LOOP
+      IF NOT EXISTS (
+        SELECT 1 FROM qualification_review_evidence e
+        JOIN qualification_evidence_requests q ON q.id=e.request_id
+        WHERE e.id=evidence AND q.application_id=p_application
+      ) THEN
+        RAISE EXCEPTION 'qualification evidence does not belong to application' USING ERRCODE='23514';
+      END IF;
+      INSERT INTO qualification_decision_evidence(id,decision_id,evidence_id)
+      VALUES(gen_random_uuid(),existing.id,evidence);
+    END LOOP;
+    FOREACH requirement IN ARRAY coalesce(p_condition_requirements,ARRAY[]::uuid[]) LOOP
+      IF NOT EXISTS (
+        SELECT 1 FROM qualification_requirements q
+        WHERE q.id=requirement AND q.qualification_version_id=app.version_id
+      ) THEN
+        RAISE EXCEPTION 'qualification condition is invalid' USING ERRCODE='23514';
+      END IF;
+      INSERT INTO qualification_decision_conditions(
+        id,decision_id,requirement_id,due_at,state
+      ) VALUES(gen_random_uuid(),existing.id,requirement,p_valid_to,'open');
+    END LOOP;
+    UPDATE qualification_applications a
+    SET state='decided' WHERE a.id=p_application;
+  END IF;
+  RETURN QUERY SELECT existing.id,existing.decision,existing.is_current;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_grant_operating_authorization(
+  p_session uuid, p_digest text, p_organization uuid, p_operation uuid,
+  p_site uuid, p_id uuid, p_jurisdiction uuid, p_kind text,
+  p_deployment uuid, p_qualification_decision uuid, p_valid_to timestamptz
+) RETURNS TABLE(id uuid, state text, qualification_decision_id uuid)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+DECLARE existing operating_authorizations%ROWTYPE; decision qualification_decisions%ROWTYPE;
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM becomuna_auth.ws06_launch_scope(p_organization,p_operation,p_site);
+  PERFORM becomuna_auth.require_manager(p_organization);
+  PERFORM becomuna_auth.ws06_require_launch_approver();
+  SELECT d.* INTO decision
+  FROM qualification_decisions d JOIN qualification_applications a ON a.id=d.application_id
+  JOIN entity_refs s ON s.id=a.subject_id
+  WHERE d.id=p_qualification_decision AND d.is_current AND d.decision='approved'
+    AND (d.valid_to IS NULL OR d.valid_to>clock_timestamp())
+    AND s.site_id=p_site AND a.applicant_id=p_organization;
+  IF NOT FOUND OR p_kind NOT IN ('institutional','regulatory','facility','program','other')
+    OR (p_kind='program' AND p_deployment IS NULL)
+    OR (p_deployment IS NOT NULL AND NOT EXISTS (
+      SELECT 1 FROM deployments deployment
+      WHERE deployment.id=p_deployment AND deployment.operation_id=p_operation
+    ))
+    OR (p_valid_to IS NOT NULL AND p_valid_to<=clock_timestamp()) THEN
+    RAISE EXCEPTION 'operating authorization prerequisites are unmet' USING ERRCODE='23514';
+  END IF;
+  SELECT * INTO existing FROM operating_authorizations a WHERE a.id=p_id;
+  IF NOT FOUND THEN
+    INSERT INTO operating_authorizations(
+      id,operation_id,issuer_id,jurisdiction_id,kind,valid_from,valid_to,state,
+      deployment_id,qualification_decision_id
+    ) VALUES(
+      p_id,p_operation,p_organization,p_jurisdiction,p_kind,clock_timestamp(),
+      p_valid_to,'approved',p_deployment,p_qualification_decision
+    ) RETURNING * INTO existing;
+  ELSIF existing.operation_id IS DISTINCT FROM p_operation
+    OR existing.qualification_decision_id IS DISTINCT FROM p_qualification_decision
+    OR existing.kind IS DISTINCT FROM p_kind THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE='23505';
+  END IF;
+  RETURN QUERY SELECT existing.id,existing.state,existing.qualification_decision_id;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.site_launch_approver_organization() FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.site_launch_approval_json(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_require_launch_approver() FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.get_site_launch_approval(uuid,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.list_site_launch_approvals(text,integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.request_site_launch_approval(uuid,text,uuid,uuid,uuid,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.decide_site_launch_approval(uuid,text,uuid,text,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.get_site_launch_approval(uuid,uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_site_launch_approvals(text,integer) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.request_site_launch_approval(uuid,text,uuid,uuid,uuid,uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.decide_site_launch_approval(uuid,text,uuid,text,text,uuid) TO becomuna_app;
+
 COMMIT;

@@ -99,6 +99,10 @@ export interface SellerTransferRequest {
   destination: string;
   amountMinor: number;
   currency: string;
+  /** What Becomuna holds of the payment after the refunds and lost disputes
+   * it has recorded. A transfer is refused while the provider shows less kept
+   * on the charge: a refund made outside Becomuna. */
+  grossMinor: number;
 }
 
 /** The seller share of a refund, or of a dispute lost after the transfer,

@@ -594,6 +594,58 @@ export function requestWebsiteDomain(
   );
 }
 
+export function listSiteWebsites(
+  sql: Sql,
+  scope: LaunchScope,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<{
+    id: string;
+    name: string;
+    status: string;
+    created_at: Date;
+    latest_revision: number | null;
+    published_revision: number | null;
+  }>('SELECT * FROM becomuna_auth.ws06_list_site_websites($1,$2,$3,$4,$5)', [
+    scope.organizationId,
+    scope.operationId,
+    scope.siteId,
+    limit,
+    after,
+  ]);
+}
+
+export function listWebsiteRevisions(
+  sql: Sql,
+  scope: LaunchScope,
+  websiteId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<{
+    id: string;
+    revision: number;
+    state: string;
+    created_at: Date;
+    template_version_id: string;
+    brand_version_id: string;
+    brand_tokens: Record<string, unknown>;
+    content: Record<string, unknown>;
+    published: boolean;
+  }>(
+    'SELECT * FROM becomuna_auth.ws06_list_website_revisions($1,$2,$3,$4,$5,$6)',
+    [
+      scope.organizationId,
+      scope.operationId,
+      scope.siteId,
+      websiteId,
+      limit,
+      after,
+    ],
+  );
+}
+
 export function listWebsitePublications(
   sql: Sql,
   scope: LaunchScope,

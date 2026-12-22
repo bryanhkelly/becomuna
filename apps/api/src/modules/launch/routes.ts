@@ -530,6 +530,94 @@ export function registerLaunchRoutes(
       ),
   );
   app.get<{
+    Params: LaunchScope;
+    Querystring: { limit?: number; cursor?: string };
+  }>(
+    '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites',
+    {
+      schema: {
+        operationId: 'listSiteWebsites',
+        tags,
+        security,
+        params: record(scope),
+        querystring: pageQuerySchema,
+        response: {
+          200: record({
+            items: {
+              type: 'array',
+              items: record({
+                id: uuidSchema,
+                name: { type: 'string' },
+                status: { type: 'string' },
+                createdAt: { type: 'string', format: 'date-time' },
+                latestRevision: {
+                  type: 'integer',
+                  minimum: 1,
+                  nullable: true,
+                },
+                publishedRevision: {
+                  type: 'integer',
+                  minimum: 1,
+                  nullable: true,
+                },
+              }),
+            },
+            nextCursor: { type: 'string', nullable: true },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.listSiteWebsites(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.query,
+      ),
+  );
+  app.get<{
+    Params: LaunchScope & { websiteId: string };
+    Querystring: { limit?: number; cursor?: string };
+  }>(
+    '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/revisions',
+    {
+      schema: {
+        operationId: 'listWebsiteRevisions',
+        tags,
+        security,
+        params: record({ ...scope, websiteId: uuidSchema }),
+        querystring: pageQuerySchema,
+        response: {
+          200: record({
+            items: {
+              type: 'array',
+              items: record({
+                id: uuidSchema,
+                revision: { type: 'integer', minimum: 1 },
+                state: { type: 'string' },
+                createdAt: { type: 'string', format: 'date-time' },
+                templateVersionId: uuidSchema,
+                brandVersionId: uuidSchema,
+                brandTokens: objectValue,
+                content: objectValue,
+                published: { type: 'boolean' },
+              }),
+            },
+            nextCursor: { type: 'string', nullable: true },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.listWebsiteRevisions(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.params.websiteId,
+        request.query,
+      ),
+  );
+  app.get<{
     Params: LaunchScope & { websiteId: string };
     Querystring: { limit?: number; cursor?: string };
   }>(

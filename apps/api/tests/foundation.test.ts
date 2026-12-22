@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { loadConfig } from '../src/config.js';
+import Fastify from 'fastify';
+import { loadConfig, proxyTrust } from '../src/config.js';
 import {
   ApiError,
   requireMutationResult,
@@ -38,6 +39,51 @@ void test('keeps contract generation config valid without credentials', () => {
   assert.equal(config.DATABASE_URL, undefined);
   assert.equal(config.OIDC_ISSUER, undefined);
   assert.equal(config.RUNTIME_ROLE, 'becomuna_api_runtime');
+});
+
+void test('trusts the configured proxies for the client address', async () => {
+  const base = { NODE_ENV: 'test', LOG_LEVEL: 'fatal' } as const;
+  assert.equal(proxyTrust(loadConfig(base)), false);
+  assert.throws(
+    () => loadConfig({ ...base, TRUST_PROXY: 'yes' }),
+    /TRUST_PROXY/,
+  );
+  assert.deepEqual(
+    proxyTrust(loadConfig({ ...base, TRUST_PROXY: '10.0.0.0/8, 127.0.0.1' })),
+    ['10.0.0.0/8', '127.0.0.1'],
+  );
+  const addressFor = async (trust: ReturnType<typeof proxyTrust>) => {
+    const app = Fastify({ trustProxy: trust });
+    app.get('/ip', (request) => ({ ip: request.ip }));
+    const response = await app.inject({
+      url: '/ip',
+      remoteAddress: '10.1.1.1',
+      headers: { 'x-forwarded-for': '203.0.113.9, 198.51.100.4' },
+    });
+    await app.close();
+    return response.json<{ ip: string }>().ip;
+  };
+  // Render alone: one proxy; the client cannot choose its address by
+  // prefixing X-Forwarded-For.
+  assert.equal(
+    await addressFor(proxyTrust(loadConfig({ ...base, RENDER: 'true' }))),
+    '198.51.100.4',
+  );
+  assert.equal(
+    await addressFor(proxyTrust(loadConfig({ ...base, TRUST_PROXY: '2' }))),
+    '203.0.113.9',
+  );
+  assert.equal(await addressFor(proxyTrust(loadConfig(base))), '10.1.1.1');
+});
+
+void test('keeps the original failure behind a server error', () => {
+  const failure = new TypeError('cannot read properties of undefined');
+  const translated = translateDatabaseError(failure);
+  assert.equal(translated.statusCode, 500);
+  assert.equal(translated.message.includes('undefined'), false);
+  assert.equal(translated.cause, failure);
+  const forbidden = translateDatabaseError({ code: '42501', message: 'x' });
+  assert.equal(forbidden.cause, undefined);
 });
 
 void test('translates database failures without echoing database text', () => {

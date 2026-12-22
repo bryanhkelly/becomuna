@@ -40,7 +40,8 @@ export function ClassroomSessionPlanPanel({
   const [error, setError] = useState<string>();
 
   const plan = useSdkQuery(
-    `${scopeKey}:session-activity-plan:${occurrenceId}`,
+    // Same key as the facilitator page's plan read, gate included.
+    `${scopeKey}:session-activity-plan:${occurrenceId}:${enabled ? 'on' : 'off'}`,
     async (signal) => {
       if (!enabled) return null;
       return unwrap(

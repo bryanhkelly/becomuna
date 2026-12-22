@@ -134,6 +134,12 @@ const chargeOfPaymentSchema = z.object({
   latest_charge: id,
 });
 
+const chargeBalanceSchema = z.object({
+  id,
+  amount,
+  amount_refunded: z.number().int().nonnegative(),
+});
+
 const transferSchema = z.object({
   id,
   amount,
@@ -143,6 +149,14 @@ const transferSchema = z.object({
 });
 
 const transferReversalSchema = z.object({ id, amount, transfer: id });
+
+const existingTransfersSchema = z.object({
+  data: z.array(
+    transferSchema.extend({
+      metadata: z.record(z.string(), z.string()).optional(),
+    }),
+  ),
+});
 
 function httpsUrl(value: string): URL {
   const url = new URL(value);
@@ -424,6 +438,7 @@ export function createStripeProvider(
           !/^pi_[A-Za-z0-9_]{1,252}$/.test(input.paymentReference) ||
           !accountPattern.test(input.destination) ||
           !validAmount(input.amountMinor) ||
+          !validAmount(input.grossMinor) ||
           !currency.safeParse(input.currency).success
         ) {
           throw new PaymentProviderError('invalid');
@@ -453,13 +468,54 @@ export function createStripeProvider(
         // A sale pays at most one seller and one supplier transfer.
         const supplier = input.recipient === 'supplier';
         if (supplier) form.set('metadata[becomuna_recipient]', 'supplier');
-        const result = transferSchema.safeParse(
+        // The idempotency key lasts 24 hours at Stripe. A transfer sent before
+        // a record that kept failing for longer is found again here instead
+        // of being sent twice.
+        const sent = existingTransfersSchema.safeParse(
           await call(
-            'transfers',
-            form,
-            (supplier ? 'supplier-transfer/' : 'transfer/') + input.paymentId,
+            'transfers?' +
+              new URLSearchParams({
+                transfer_group: input.paymentReference,
+                limit: '100',
+              }).toString(),
           ),
         );
+        if (!sent.success) throw new PaymentProviderError('unconfirmed');
+        const earlier = sent.data.data.find(
+          (transfer) =>
+            transfer.metadata?.['becomuna_payment_id'] === input.paymentId &&
+            (transfer.metadata?.['becomuna_recipient'] === 'supplier') ===
+              supplier,
+        );
+        if (!earlier) {
+          // A refund made outside Becomuna is not in the recorded gross; the
+          // sale is held for finance instead of paying out refunded money.
+          const charge = chargeBalanceSchema.safeParse(
+            await call('charges/' + payment.data.latest_charge),
+          );
+          if (
+            !charge.success ||
+            charge.data.id !== payment.data.latest_charge
+          ) {
+            throw new PaymentProviderError('unconfirmed');
+          }
+          if (
+            charge.data.amount - charge.data.amount_refunded <
+            input.grossMinor
+          ) {
+            throw new PaymentProviderError('rejected');
+          }
+        }
+        const result = earlier
+          ? transferSchema.safeParse(earlier)
+          : transferSchema.safeParse(
+              await call(
+                'transfers',
+                form,
+                (supplier ? 'supplier-transfer/' : 'transfer/') +
+                  input.paymentId,
+              ),
+            );
         if (
           !result.success ||
           !/^tr_[A-Za-z0-9_]+$/.test(result.data.id) ||

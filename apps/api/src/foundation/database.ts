@@ -41,7 +41,14 @@ export interface Database {
  * migration versions and error codes, never connection details or messages.
  */
 export type Readiness =
-  | { ok: true }
+  | {
+      ok: true;
+      /**
+       * Release-first catalog migrations not yet applied: the API may serve
+       * before them, and whoever applies migrations still has to.
+       */
+      awaitingMigrations?: string[];
+    }
   | {
       ok: false;
       reason: string;
@@ -64,29 +71,44 @@ function failureCode(error: unknown): { errorCode?: string } {
     : {};
 }
 
-/** Catalog versions the ledger lacks or records with different checksums. */
-export function pendingMigrationVersions(
+/**
+ * Compares the catalog with the migration ledger. `pending` names catalog
+ * versions the ledger lacks or records with different checksums, which make
+ * the API unready. `awaiting` names the exception: a trailing run of
+ * release-first migrations the ledger does not record at all, which the
+ * register applies only after the API that lists them is released.
+ */
+export function migrationLedgerState(
   catalog: readonly MigrationPin[],
   ledger: readonly {
     version: string;
     model_sha256: string;
     schema_sha256: string;
   }[],
-): string[] {
+): { pending: string[]; awaiting: string[] } {
+  const recordedVersions = new Set(ledger.map((row) => row.version));
   const recorded = new Set(
     ledger.map(
       (row) => `${row.version}|${row.model_sha256}|${row.schema_sha256}`,
     ),
   );
-  return catalog
-    .filter(
-      (migration) =>
-        !recorded.has(
-          `${migration.version}|${migration.modelSha256}|${migration.schemaSha256}`,
-        ),
-    )
-    .map((migration) => migration.version)
-    .slice(0, PENDING_MIGRATIONS_REPORTED);
+  let tail = catalog.length;
+  for (let last = catalog.at(-1); last; last = catalog[tail - 1]) {
+    if (last.releaseFirst !== true || recordedVersions.has(last.version)) break;
+    tail -= 1;
+  }
+  const missing = (migration: MigrationPin) =>
+    !recorded.has(
+      `${migration.version}|${migration.modelSha256}|${migration.schemaSha256}`,
+    );
+  return {
+    pending: catalog
+      .slice(0, tail)
+      .filter(missing)
+      .map((migration) => migration.version)
+      .slice(0, PENDING_MIGRATIONS_REPORTED),
+    awaiting: catalog.slice(tail).map((migration) => migration.version),
+  };
 }
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
@@ -261,22 +283,21 @@ export function createDatabase(target: DatabaseTarget): Database {
         await assertRuntimeSession(client, target);
         await client.query('BEGIN');
         await client.query(`SET LOCAL ROLE ${target.appRole}`);
-        const catalog = migrationCatalog();
-        const migrationChecks = catalog
-          .map(
-            (_migration, index) =>
-              `(SELECT count(*) FROM becomuna_migration_history
-                 WHERE version = $${index * 3 + 1}
-                   AND model_sha256 = $${index * 3 + 2}
-                   AND schema_sha256 = $${index * 3 + 3}) = 1`,
-          )
-          .join('\n             AND ');
-        const roleIndex = catalog.length * 3;
+        const ledger = await client.query<{
+          version: string;
+          model_sha256: string;
+          schema_sha256: string;
+        }>(
+          'SELECT version, model_sha256, schema_sha256 FROM becomuna_migration_history',
+        );
+        const { pending, awaiting } = migrationLedgerState(
+          migrationCatalog(),
+          ledger.rows,
+        );
         const probe = await client.query<{ ready: boolean }>(
           `SELECT
-             ${migrationChecks}
-             AND session_user = $${roleIndex + 1}
-             AND current_user = $${roleIndex + 2}
+             session_user = $1
+             AND current_user = $2
              AND (
                COALESCE(has_function_privilege(current_user,
                  to_regprocedure('becomuna_auth.open_native_session(text,text,text,timestamptz,uuid,uuid)'), 'EXECUTE'), false)
@@ -285,38 +306,23 @@ export function createDatabase(target: DatabaseTarget): Database {
              )
              AND NOT has_table_privilege(current_user, 'public.persons', 'INSERT')
              AS ready`,
-          [
-            ...catalog.flatMap((migration) => [
-              migration.version,
-              migration.modelSha256,
-              migration.schemaSha256,
-            ]),
-            target.runtimeRole,
-            target.appRole,
-          ],
+          [target.runtimeRole, target.appRole],
         );
-        const ready = probe.rows[0]?.ready === true;
-        let pendingMigrations: string[] = [];
-        if (!ready) {
-          const ledger = await client.query<{
-            version: string;
-            model_sha256: string;
-            schema_sha256: string;
-          }>(
-            'SELECT version, model_sha256, schema_sha256 FROM becomuna_migration_history',
-          );
-          pendingMigrations = pendingMigrationVersions(catalog, ledger.rows);
-        }
+        const ready = pending.length === 0 && probe.rows[0]?.ready === true;
         await client.query('ROLLBACK');
         if (!(await pooledClean(client))) {
           discardNow(new Error('readiness cleanup failed'));
           return { ok: false, reason: 'database' };
         }
         releaseHealthy();
-        if (ready) return { ok: true };
+        if (ready) {
+          return awaiting.length === 0
+            ? { ok: true }
+            : { ok: true, awaitingMigrations: awaiting };
+        }
         // An empty list means every migration is recorded and the runtime
         // role or its privileges are what fail the probe.
-        return { ok: false, reason: 'schema', pendingMigrations };
+        return { ok: false, reason: 'schema', pendingMigrations: pending };
       } catch (error) {
         try {
           await client.query('ROLLBACK');

@@ -112,7 +112,7 @@ jobs:
       - run: npm run db:verify
       - name: Check migration wrappers, checksums and register
         run: |
-          node --test scripts/check-migrations.test.mjs
+          node --test scripts/check-migrations.test.mjs scripts/website-design-catalog.test.mjs
           npm run migrations:check
       - name: Verify canonical repository inventory
         run: npm run status:repo

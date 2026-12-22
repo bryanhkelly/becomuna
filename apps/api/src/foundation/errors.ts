@@ -61,7 +61,20 @@ function pgLike(error: unknown): PgLike | undefined {
   };
 }
 
+/**
+ * The client-safe error for a failure inside a database transaction. A
+ * server fault keeps the original as its cause, so the error handler can log
+ * what happened while the client sees only the generic message.
+ */
 export function translateDatabaseError(error: unknown): ApiError {
+  const translated = translateKnownDatabaseError(error);
+  if (translated.statusCode >= 500 && translated.cause === undefined) {
+    translated.cause = error;
+  }
+  return translated;
+}
+
+function translateKnownDatabaseError(error: unknown): ApiError {
   const pgError = pgLike(error);
   const code = pgError?.code ?? '';
   const message = pgError?.message ?? '';

@@ -1,3 +1,4 @@
+import { openInNewTab } from '../lib/open-in-new-tab.js';
 import {
   ActionDialog,
   Button,
@@ -327,18 +328,20 @@ export function SubmissionReviewItem({
 
   async function download(assetId: string) {
     try {
-      const result = unwrap(
-        await client.POST(
-          '/api/v1/classes/{classId}/submission-revisions/{revisionId}/files/{assetId}/download',
-          {
-            headers,
-            params: {
-              path: { classId, revisionId: submissionRevisionId, assetId },
-            },
-          },
-        ),
+      await openInNewTab(
+        async () =>
+          unwrap(
+            await client.POST(
+              '/api/v1/classes/{classId}/submission-revisions/{revisionId}/files/{assetId}/download',
+              {
+                headers,
+                params: {
+                  path: { classId, revisionId: submissionRevisionId, assetId },
+                },
+              },
+            ),
+          ).url,
       );
-      window.open(result.url, '_blank', 'noopener,noreferrer');
     } catch (cause) {
       setError(messageOf(cause) || 'The attachment could not be opened.');
     }

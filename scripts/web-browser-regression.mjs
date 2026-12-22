@@ -2704,6 +2704,86 @@ try {
         coverage.push({ persona: persona.key, destination: siteDestination });
         visited.add(settingsDestination);
         visited.add(siteDestination);
+        // Launch Studio's website step (0176, 0177) is the six-step studio
+        // over the seeded designs. The site leader, who manages this site but
+        // not the organization, chooses a design, writes the content, saves
+        // the website's brand and a revision through the canonical API, and
+        // reopens it from the persisted revision.
+        const studioPage = page;
+        const studioFailures = [];
+        const recordStudioFailure = async (response) => {
+          if (response.url().includes('/api/v1/') && response.status() >= 400)
+            studioFailures.push(
+              `${response.request().method()} ${new URL(response.url()).pathname} ${response.status()} ${(await response.text().catch(() => '')).slice(0, 300)}`,
+            );
+        };
+        studioPage.on('response', recordStudioFailure);
+        const websiteDestination = `/organizations/${scope.organizationId}/operations/${scope.operationId}/sites/${scope.siteId}/website`;
+        await studioPage.goto(new URL(websiteDestination, webUrl).toString());
+        await studioPage
+          .getByRole('heading', { name: 'Website & Brand', exact: true })
+          .waitFor();
+        const step = (name) =>
+          studioPage
+            .getByRole('button', { name: new RegExp(name) })
+            .first()
+            .click();
+        await studioPage.getByRole('radio', { name: /^Atlas/ }).check();
+        await step('Brand Identity');
+        await studioPage
+          .getByRole('textbox', { name: /^Site identity/ })
+          .fill('Harbor Learning Collective');
+        await step('Your Content');
+        await studioPage.getByRole('radio', { name: /^About us/ }).check();
+        await studioPage
+          .getByRole('textbox', { name: /^About/ })
+          .fill('Community-rooted learning for adults and families.');
+        await studioPage.getByRole('radio', { name: /^Contact/ }).check();
+        await studioPage
+          .getByRole('textbox', { name: /^Public contact/ })
+          .fill('learning@example.org');
+        await step('Review & Finish');
+        await studioPage
+          .getByRole('button', { name: 'Save website revision', exact: true })
+          .click();
+        await studioPage
+          .getByText('Website revision saved.')
+          .waitFor()
+          .catch(async (error) => {
+            const visible = await studioPage
+              .locator('main')
+              .innerText()
+              .catch(() => '');
+            throw new Error(
+              `The website studio save did not complete.\nAPI failures:\n${studioFailures.join('\n') || 'none'}\nPage:\n${visible.slice(0, 2000)}`,
+              { cause: error },
+            );
+          });
+        studioPage.off('response', recordStudioFailure);
+        await studioPage
+          .getByRole('button', { name: 'Create preview grant', exact: true })
+          .waitFor();
+        await studioPage.reload();
+        await studioPage
+          .getByRole('heading', { name: 'Website & Brand', exact: true })
+          .waitFor();
+        await step('Review & Finish');
+        await studioPage
+          .getByText('All changes saved', { exact: true })
+          .waitFor();
+        await step('Choose Wireframe');
+        assert.equal(
+          await studioPage.getByRole('radio', { name: /^Atlas/ }).isChecked(),
+          true,
+          'The saved design reopens from the persisted revision',
+        );
+        await inspect(studioPage, 'Website studio', 1440);
+        coverage.push({
+          persona: persona.key,
+          destination: websiteDestination,
+          check: 'website-studio-save-reload',
+        });
+        visited.add(websiteDestination);
         const created = await opened.client.POST(
           '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches',
           {
@@ -3323,6 +3403,12 @@ try {
         });
       }
       if (persona.key === 'platform-administrator') {
+        // The pinned website designs ship with the release (0176): the
+        // template list offers them without an install.
+        await page.goto(new URL('/website-templates', webUrl).toString());
+        for (const design of ['Atlas', 'Folio', 'Summit']) {
+          await page.getByText(design, { exact: true }).first().waitFor();
+        }
         // Program Studio: an organization administrator creates a program
         // from a blank start, then says who it's for and what learners earn,
         // each saved through the canonical API.

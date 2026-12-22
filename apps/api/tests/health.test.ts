@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createApp, deployedRevision } from '../src/app.js';
+import {
+  createApp,
+  deployedRevision,
+  emailCodeConfigurationProblem,
+  urlForLog,
+} from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 
 const config = loadConfig({
@@ -123,4 +128,45 @@ void test('account recovery preflight allows only the configured browser origin'
   } finally {
     await app.close();
   }
+});
+
+void test('request logs leave out secret links', () => {
+  const token = 'a'.repeat(43);
+  assert.equal(
+    urlForLog(`/api/v1/public/calendar-feeds/${token}`),
+    '/api/v1/public/calendar-feeds/[redacted]',
+  );
+  assert.equal(
+    urlForLog(`/api/v1/public/notification-unsubscribes/${token}?x=1`),
+    '/api/v1/public/notification-unsubscribes/[redacted]?x=1',
+  );
+  assert.equal(
+    urlForLog(`/api/v1/public/campaign-unsubscribes/${token}`),
+    '/api/v1/public/campaign-unsubscribes/[redacted]',
+  );
+  assert.equal(
+    urlForLog('/api/v1/auth/callback?code=secret&state=s&page=2'),
+    '/api/v1/auth/callback?code=%5Bredacted%5D&state=%5Bredacted%5D&page=2',
+  );
+  assert.equal(
+    urlForLog('/api/v1/classes/1?limit=5'),
+    '/api/v1/classes/1?limit=5',
+  );
+  assert.equal(urlForLog('/api/v1/go/abc'), '/api/v1/go/abc');
+});
+
+void test('names why email codes are off when they were meant to be on', () => {
+  assert.equal(emailCodeConfigurationProblem({}), undefined);
+  assert.match(
+    emailCodeConfigurationProblem({
+      AUTH_EMAIL_FROM: 'Becomuna <no-reply@example.test>',
+      AUTH_EMAIL_CODE_SECRET: 'short',
+    }) ?? '',
+    /AUTH_EMAIL_CODE_SECRET/,
+  );
+  assert.match(
+    emailCodeConfigurationProblem({ AUTH_EMAIL_CODE_SECRET: 'x'.repeat(40) }) ??
+      '',
+    /AUTH_EMAIL_FROM/,
+  );
 });

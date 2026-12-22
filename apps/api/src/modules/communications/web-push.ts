@@ -228,6 +228,37 @@ export function pushRequest(
   };
 }
 
+/** Hosts of the browsers' push services (Chrome, Firefox, Safari, Edge). */
+const pushServiceHosts = [
+  'fcm.googleapis.com',
+  'android.googleapis.com',
+  'updates.push.services.mozilla.com',
+  'push.services.mozilla.com',
+  'web.push.apple.com',
+  'push.apple.com',
+  'notify.windows.com',
+];
+
+/**
+ * Whether an endpoint belongs to a browser push service. The worker posts to
+ * stored endpoints and records whether they answered, so any other address
+ * would let a signed-in person probe hosts the worker can reach.
+ */
+export function isBrowserPushEndpoint(endpoint: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) return false;
+  if (url.port !== '' && url.port !== '443') return false;
+  const host = url.hostname.toLowerCase();
+  return pushServiceHosts.some(
+    (allowed) => host === allowed || host.endsWith(`.${allowed}`),
+  );
+}
+
 export type PushOutcome = 'accepted' | 'gone' | 'failed';
 
 /** How a push service's answer is recorded (RFC 8030 section 5). */

@@ -1129,6 +1129,77 @@ export function createLaunchService(
         },
       );
     },
+    listSiteWebsites(
+      credential: string,
+      scope: LaunchScope,
+      query: { limit?: number; cursor?: string },
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireLaunchScope(principal, scope);
+          const { limit, fetchLimit, after } = pageInput(query);
+          const result = await repository.listSiteWebsites(
+            sql,
+            scope,
+            fetchLimit,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (item) => item.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              name: row.name,
+              status: row.status,
+              createdAt: row.created_at.toISOString(),
+              latestRevision: row.latest_revision,
+              publishedRevision: row.published_revision,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    listWebsiteRevisions(
+      credential: string,
+      scope: LaunchScope,
+      websiteId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireLaunchScope(principal, scope);
+          const { limit, fetchLimit, after } = pageInput(query);
+          const result = await repository.listWebsiteRevisions(
+            sql,
+            scope,
+            websiteId,
+            fetchLimit,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (item) => item.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              revision: row.revision,
+              state: row.state,
+              createdAt: row.created_at.toISOString(),
+              templateVersionId: row.template_version_id,
+              brandVersionId: row.brand_version_id,
+              brandTokens: row.brand_tokens,
+              content: row.content,
+              published: row.published,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
     listWebsitePublications(
       credential: string,
       scope: LaunchScope,

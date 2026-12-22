@@ -89,28 +89,52 @@ export function ClassDetailPage() {
       params: { path: { classId } },
       headers: apiHeaders(context),
     };
+    // Every page of a list, or null when the caller may not read it.
+    const allPages = async <T,>(
+      load: (cursor: string | null) => Promise<{
+        data?: { items: T[]; nextCursor: string | null };
+        error?: unknown;
+        response: Response;
+      }>,
+    ) => {
+      let restricted = false;
+      const result = await iterateCollection<T>(
+        async (cursor) => {
+          const page = unwrapOptional(await load(cursor));
+          if (page === null) restricted = true;
+          return page ?? { items: [], nextCursor: null };
+        },
+        { maxPages: 20, signal },
+      );
+      return restricted ? null : result;
+    };
+    const page = (cursor: string | null) => ({
+      ...common,
+      params: {
+        ...common.params,
+        query: { limit: 50, ...(cursor ? { cursor } : {}) },
+      },
+    });
     const [registration, curriculum, roster, tracks, schedule] =
       await Promise.all([
         api.GET('/api/v1/classes/{classId}/registration', common),
         api.GET('/api/v1/classes/{classId}/curriculum', common),
-        api.GET('/api/v1/classes/{classId}/roster', {
-          ...common,
-          params: { ...common.params, query: { limit: 99 } },
-        }),
+        allPages((cursor) =>
+          api.GET('/api/v1/classes/{classId}/roster', page(cursor)),
+        ),
         api.GET('/api/v1/classes/{classId}/instructional-tracks', common),
-        api.GET('/api/v1/classes/{classId}/schedule', {
-          ...common,
-          params: { ...common.params, query: { limit: 99 } },
-        }),
+        allPages((cursor) =>
+          api.GET('/api/v1/classes/{classId}/schedule', page(cursor)),
+        ),
       ]);
     return {
       registration: unwrap(registration),
       curriculum: unwrapOptional(curriculum),
       // Roster and schedule reads are narrower than the Class itself: a
       // Class manager without learner access still manages the Class.
-      roster: unwrapOptional(roster),
+      roster,
       tracks: unwrap(tracks),
-      schedule: unwrapOptional(schedule),
+      schedule,
     };
   });
   useRecordRecentDestination(
@@ -811,7 +835,9 @@ export function ClassDetailPage() {
                     description:
                       'Enrollment facts only. No inferred attendance, grade, completion, or academic award.',
                     caption:
-                      'People currently returned by the authoritative Class roster projection.',
+                      data.roster?.complete === false
+                        ? 'Only the first 1,000 people of the Class roster are shown.'
+                        : 'People currently returned by the authoritative Class roster projection.',
                     ...(data.roster === null
                       ? {
                           restricted:
@@ -841,7 +867,9 @@ export function ClassDetailPage() {
                     description:
                       "Planned and actual Class-session records. Times are displayed in this browser's local timezone.",
                     caption:
-                      'Authoritative occurrence state and timing for the current Class.',
+                      data.schedule?.complete === false
+                        ? 'Only the first 1,000 sessions of the Class are shown.'
+                        : 'Authoritative occurrence state and timing for the current Class.',
                     ...(data.schedule === null
                       ? {
                           restricted:

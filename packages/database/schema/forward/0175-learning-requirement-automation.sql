@@ -1,4 +1,5 @@
--- 0175: learning requirements follow enrollments and class outcomes.
+-- 0175-learning-requirement-automation: learning requirements follow
+-- enrollments and class outcomes.
 --
 -- 0087 and 0090 meant to provision a program enrollment's learning
 -- requirements and to apply class outcomes to them automatically. A December

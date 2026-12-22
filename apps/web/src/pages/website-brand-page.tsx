@@ -1,13 +1,15 @@
 import {
   WebsiteBrandPage as WebsiteBrandView,
+  type WebsiteBrandDraft,
   type WebsiteBrandPreview,
+  type WebsiteBrandStudioAuthoring,
   type WebsiteBrandVersionDraft,
   type WebsiteBrandWebsite,
   type WebsiteBrandWorkspace,
   type WebsiteRevisionDraft,
 } from '@becomuna/brentwood';
 import { useMemo, useRef, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { WebsiteContent } from '../components/website-content.js';
 import {
   VersionedBrandForm,
@@ -34,6 +36,19 @@ import { useSession } from '../lib/session.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { launchReturnHref } from '../lib/launch-setup.js';
+import {
+  compileStudioWebsite,
+  designChoice,
+  initialStudioDraft,
+  isDesignPack,
+  restoreStudioDraft,
+  studioBrandTokens,
+  studioPages,
+  studioPaletteChoices,
+  studioPalettes,
+  studioTypography,
+  validStudioDraft,
+} from '../lib/website-studio.js';
 
 type SiteScope = {
   organizationId: string;
@@ -205,17 +220,38 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
     },
   });
 
+  const designs = available
+    .filter((template) => isDesignPack(template.contract))
+    .map(designChoice);
+  const navigate = useNavigate();
+  const studio = useWebsiteStudio({
+    scope,
+    designs,
+    websiteId,
+    onWebsite: setWebsiteId,
+    ...(returnToLaunchHref
+      ? { onReturn: () => void navigate(returnToLaunchHref) }
+      : {}),
+  });
+  const activeWebsiteId = designs.length ? studio.websiteId : websiteId;
+
   const website = useWebsiteRevision({
     scope,
     launchId,
-    websiteId,
+    websiteId: activeWebsiteId,
+    savedRevisionId: designs.length ? studio.savedRevisionId : '',
     brandVersionId,
     versionedBrandId,
     briefRevision: websiteBrief.data?.briefRevision ?? 0,
     briefGenerationReady: websiteBrief.data?.generation?.ready ?? false,
-    versionedTemplates,
+    versionedTemplates: designs.length ? [] : versionedTemplates,
     templates: available
-      .filter((template) => !isVersionedWebsiteTemplate(template.contract))
+      .filter(
+        (template) =>
+          !designs.length &&
+          !isVersionedWebsiteTemplate(template.contract) &&
+          !isDesignPack(template.contract),
+      )
       .map((template) => ({
         value: template.versionId,
         label: template.name,
@@ -223,6 +259,7 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
   });
 
   const workspace: WebsiteBrandWorkspace = {
+    ...(designs.length ? { studio: studio.authoring } : {}),
     links: {
       siteLaunchHref: `/organizations/${scope.organizationId}/sites/${scope.siteId}/launch`,
       ...(launchId
@@ -242,7 +279,7 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
       : {}),
     createWebsiteForm,
     openWebsiteForm,
-    ...(websiteId ? { website } : {}),
+    ...(activeWebsiteId ? { website } : {}),
     templates: queryView(templates, 'Loading templates.'),
     templateCount: templates.data?.length ?? 0,
     onRetryTemplates: () => void templates.refetch(),
@@ -265,6 +302,7 @@ function useWebsiteRevision({
   scope,
   launchId,
   websiteId,
+  savedRevisionId,
   brandVersionId,
   versionedBrandId,
   briefRevision,
@@ -275,6 +313,8 @@ function useWebsiteRevision({
   scope: SiteScope;
   launchId: string;
   websiteId: string;
+  /** The latest saved revision, which the review and publication forms start from. */
+  savedRevisionId: string;
   brandVersionId: string;
   versionedBrandId: string;
   briefRevision: number;
@@ -285,7 +325,10 @@ function useWebsiteRevision({
   const { client, scopeKey } = useScopedSdk();
   const headers = { 'x-becomuna-organization': scope.organizationId };
   const path = { ...scope, websiteId };
-  const [revisionId, setRevisionId] = useKeyedState(websiteId, '');
+  const [revisionId, setRevisionId] = useKeyedState(
+    `${websiteId}:${savedRevisionId}`,
+    savedRevisionId,
+  );
   const publications = useSdkQuery(
     `${scopeKey}:website:${websiteId}:publications`,
     async (signal) =>
@@ -494,6 +537,179 @@ function useWebsiteRevision({
     publicationsIncomplete: !!publications.data?.nextCursor,
     onRetryPublications: () => void publications.refetch(),
     withdrawForm,
+  };
+}
+
+type DesignChoice = ReturnType<typeof designChoice>;
+
+/**
+ * The six-step studio over the site's latest website: its latest revision
+ * reopens as the draft, and saving creates the website on first save, a brand
+ * version when the palette or typography changed, then a revision whose
+ * content is the compiled website for the chosen design pack.
+ */
+function useWebsiteStudio({
+  scope,
+  designs,
+  websiteId: createdWebsiteId,
+  onWebsite,
+  onReturn,
+}: {
+  scope: SiteScope;
+  designs: DesignChoice[];
+  websiteId: string;
+  onWebsite: (websiteId: string) => void;
+  onReturn?: () => void;
+}): {
+  websiteId: string;
+  savedRevisionId: string;
+  authoring: WebsiteBrandStudioAuthoring;
+} {
+  const { client, scopeKey } = useScopedSdk();
+  const headers = { 'x-becomuna-organization': scope.organizationId };
+  const enabled = designs.length > 0;
+  const websites = useSdkQuery(
+    `${scopeKey}:site-websites:${enabled}`,
+    async (signal) =>
+      enabled
+        ? unwrap(
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites',
+              {
+                headers,
+                signal,
+                params: { path: scope, query: { limit: 50 } },
+              },
+            ),
+          )
+        : null,
+  );
+  const latestWebsite = [...(websites.data?.items ?? [])].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  )[0];
+  const websiteId = createdWebsiteId || latestWebsite?.id || '';
+  const revisions = useSdkQuery(
+    `${scopeKey}:website:${websiteId}:revisions`,
+    async (signal) =>
+      websiteId
+        ? unwrap(
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions',
+              {
+                headers,
+                signal,
+                params: {
+                  path: { ...scope, websiteId },
+                  query: { limit: 20 },
+                },
+              },
+            ),
+          )
+        : null,
+  );
+  const latest = revisions.data?.items[0];
+  const saved =
+    latest && designs.some((design) => design.id === latest.templateVersionId)
+      ? restoreStudioDraft(
+          latest.content,
+          latest.brandTokens,
+          latest.templateVersionId,
+        )
+      : null;
+  const baseline =
+    saved ??
+    initialStudioDraft(latestWebsite?.name ?? '', designs[0]?.id ?? '');
+  const [draft, setDraft] = useKeyedState<WebsiteBrandDraft>(
+    `${websiteId}:${latest?.id ?? 'new'}:${designs[0]?.id ?? ''}`,
+    baseline,
+  );
+  const changed = JSON.stringify(draft) !== JSON.stringify(baseline);
+  const save = useSdkMutation<{ websiteId: string; revisionId: string }>();
+
+  const onSave = () =>
+    void save.execute(
+      async (idempotencyKey) => {
+        let id = websiteId;
+        // The brand is named after the website, which keeps its name, so a
+        // later save continues the same brand even when the identity changes.
+        const websiteName = latestWebsite?.name ?? draft.identity.trim();
+        if (!id) {
+          id = unwrap(
+            await client.POST(
+              '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites',
+              {
+                headers,
+                params: { path: scope },
+                body: {
+                  name: websiteName,
+                  idempotencyKey: idempotencyKey + ':website',
+                },
+              },
+            ),
+          ).id;
+        }
+        const tokens = studioBrandTokens(draft, id);
+        const brandVersionId =
+          latest &&
+          JSON.stringify(latest.brandTokens) === JSON.stringify(tokens)
+            ? latest.brandVersionId
+            : unwrap(
+                await client.POST(
+                  '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/brands',
+                  {
+                    headers,
+                    params: { path: scope },
+                    body: {
+                      name: websiteName + ' website',
+                      tokens,
+                      parentVersionId: latest?.brandVersionId ?? null,
+                      idempotencyKey: idempotencyKey + ':brand',
+                    },
+                  },
+                ),
+              ).versionId;
+        const revision = unwrap(
+          await client.POST(
+            '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions',
+            {
+              headers,
+              params: { path: { ...scope, websiteId: id } },
+              body: {
+                templateVersionId: draft.designId,
+                brandVersionId,
+                content: compileStudioWebsite(draft, id),
+                idempotencyKey: idempotencyKey + ':revision',
+              },
+            },
+          ),
+        );
+        return { websiteId: id, revisionId: revision.id };
+      },
+      {
+        intent: JSON.stringify([websiteId, draft]),
+        onAccepted: (result) => onWebsite(result.websiteId),
+        refresh: [websites.refetch, revisions.refetch],
+      },
+    );
+
+  return {
+    websiteId,
+    savedRevisionId: latest?.id ?? '',
+    authoring: {
+      draft,
+      onDraftChange: setDraft,
+      designs,
+      palettes: studioPalettes.map((palette) => palette.id),
+      paletteChoices: studioPaletteChoices,
+      typographyOptions: studioTypography,
+      pageChoices: [...studioPages],
+      faculty: '',
+      canSave: changed && validStudioDraft(draft),
+      draftChanged: changed,
+      onSave,
+      ...(onReturn ? { onReturn } : {}),
+      save: commandState(save, 'Website revision saved.'),
+    },
   };
 }
 

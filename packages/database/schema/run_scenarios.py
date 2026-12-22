@@ -48,6 +48,8 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "program_calendar.sql",
     ROOT / "schema" / "scenarios" / "program_admission_pricing.sql",
     ROOT / "schema" / "scenarios" / "program_publication.sql",
+    ROOT / "schema" / "scenarios" / "website_design_catalog.sql",
+    ROOT / "schema" / "scenarios" / "website_site_brand.sql",
     ROOT / "schema" / "scenarios" / "site_device_administration.sql",
     ROOT / "schema" / "scenarios" / "assessed_delivery.sql",
     ROOT / "schema" / "scenarios" / "academic_issuance.sql",
@@ -71,6 +73,8 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "ai_job_execution_durability.sql",
     ROOT / "schema" / "scenarios" / "launch_foundation.sql",
     ROOT / "schema" / "scenarios" / "learner_journey_notifications.sql",
+    ROOT / "schema" / "scenarios" / "learning_requirement_automation.sql",
+    ROOT / "schema" / "scenarios" / "review_recording_attendance.sql",
     ROOT / "schema" / "scenarios" / "site_launch_approval.sql",
 ]
 
