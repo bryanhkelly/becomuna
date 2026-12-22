@@ -11,6 +11,8 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import type { RequestNativeMediaCredential } from '../lib/use-native-media-room.js';
 import { MeetingLaunchButton } from './meeting-launch-button.js';
 import { MutationNotice } from './mutation-notice.js';
+import { useMeetingRecording } from '../lib/use-meeting-recording.js';
+import { EventRecordingList, EventRecordingStatus } from './event-recording.js';
 import { NativeMediaRoom } from './native-media-room.js';
 
 /**
@@ -81,6 +83,12 @@ function OnlineMeeting({
   );
 
   const meeting = status.data;
+  const native = meeting?.meetingKind === 'native';
+  const recording = useMeetingRecording(
+    { kind: 'session', occurrenceId },
+    native,
+    Boolean(meeting?.canManage),
+  );
 
   function provision() {
     void change.execute(
@@ -122,6 +130,7 @@ function OnlineMeeting({
     >
       {meeting ? (
         <div className="page-stack">
+          {native ? <EventRecordingStatus recording={recording} /> : null}
           {meeting.meetingKind === 'native' && meeting.canJoin ? (
             <NativeMediaRoom requestCredential={requestCredential} />
           ) : null}
@@ -164,6 +173,13 @@ function OnlineMeeting({
                 Remove online video
               </Button>
             </div>
+          ) : null}
+          {recording.recordings ? (
+            <EventRecordingList
+              recordings={recording.recordings}
+              pending={recording.change.pending}
+              onDownload={recording.download}
+            />
           ) : null}
           <MutationNotice
             error={change.error}

@@ -19,7 +19,7 @@ import {
 import { EventOnlineNotice } from '../components/event-video.js';
 import { EventVideoParticipantList } from '../components/event-video-participant-list.js';
 import { useEventOnline } from '../lib/use-event-online.js';
-import { useEventRecording } from '../lib/use-event-recording.js';
+import { useMeetingRecording } from '../lib/use-meeting-recording.js';
 import {
   EventRecordingList,
   EventRecordingStatus,
@@ -186,8 +186,10 @@ export function OrganizationEventPage() {
   const open =
     event?.state === 'scheduled' && Date.parse(event.endsAt) > Date.now();
   const online = useEventOnline(event?.calendarEventId ?? null);
-  const recording = useEventRecording(
-    event?.calendarEventId ?? null,
+  const recording = useMeetingRecording(
+    event?.calendarEventId
+      ? { kind: 'event', eventId: event.calendarEventId }
+      : null,
     online.mode === 'native',
     Boolean(online.video?.canManage),
   );

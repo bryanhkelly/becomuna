@@ -1728,6 +1728,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0173-learner-journey-notifications and recorded its artifact checksum",
       "skippedMessage": "skipped 0173-learner-journey-notifications; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0174-native-meeting-recording",
+      "sql": "0174-native-meeting-recording.sql",
+      "modelSha256": "4f262e5c87658e7785f944b356742bcce10b36884f20fd50389c536e617b10e2",
+      "schemaSha256": "48865497afd959eb771582bd024e835bae25aa281c54b4be2f64c05e0773d07c",
+      "artifact": "../forward/0174-native-meeting-recording.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0174-native-meeting-recording and recorded its artifact checksum",
+      "skippedMessage": "skipped 0174-native-meeting-recording; recorded checksum matches the forward artifact"
     }
   ]
 }

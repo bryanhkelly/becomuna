@@ -8,7 +8,7 @@ import { registerClassSessionNativeMediaJoinRoute } from './native-meeting-join-
 import { createNativeMediaService } from './native-media-service.js';
 import { registerOrganizationEventVideoRoutes } from './organization-event-video.js';
 import { registerAppointmentVideoRoutes } from './appointment-video.js';
-import { registerOrganizationEventRecordingRoutes } from './organization-event-recording.js';
+import { registerMeetingRecordingRoutes } from './meeting-recording.js';
 
 const record = (properties: Record<string, object>) => ({
   type: 'object',
@@ -75,7 +75,7 @@ export function registerNativeMediaRoutes(
   registerClassSessionNativeMediaJoinRoute(app, database, resolveAccount);
   registerOrganizationEventVideoRoutes(app, database, binding, resolveAccount);
   registerAppointmentVideoRoutes(app, database, binding, resolveAccount);
-  registerOrganizationEventRecordingRoutes(app, database, binding);
+  registerMeetingRecordingRoutes(app, database, binding);
 
   app.get<{ Params: { occurrenceId: string } }>(
     '/api/v1/class-sessions/:occurrenceId/meeting',

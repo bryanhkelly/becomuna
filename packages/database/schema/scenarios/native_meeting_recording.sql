@@ -7,13 +7,15 @@ DO $$
 BEGIN
   IF has_table_privilege('becomuna_app','public.native_meeting_recordings','SELECT')
     OR has_table_privilege('becomuna_realtime_worker','public.native_meeting_recordings','SELECT')
-    OR has_function_privilege('becomuna_app','becomuna_auth.organization_event_open_native_room(uuid)','EXECUTE')
+    OR has_function_privilege('becomuna_app','becomuna_auth.native_recording_open_room(uuid)','EXECUTE')
+    OR has_function_privilege('becomuna_app','becomuna_auth.native_recording_access(uuid,text,uuid,uuid,uuid,uuid)','EXECUTE')
+    OR has_function_privilege('becomuna_app','becomuna_auth.require_native_recording_access(uuid,text,text,uuid,uuid,uuid,uuid,boolean)','EXECUTE')
     OR has_function_privilege('becomuna_app','becomuna_auth.claim_native_meeting_recordings(uuid,integer)','EXECUTE')
     OR has_function_privilege('becomuna_app','becomuna_auth.complete_native_meeting_recording(uuid,uuid,text,timestamptz,timestamptz,bigint,bigint,text)','EXECUTE')
-    OR has_function_privilege('becomuna_realtime_worker','becomuna_auth.begin_organization_event_recording(uuid,text,uuid,uuid)','EXECUTE')
+    OR has_function_privilege('becomuna_realtime_worker','becomuna_auth.begin_meeting_recording(uuid,text,text,uuid,uuid,uuid,uuid,uuid)','EXECUTE')
     OR NOT has_function_privilege('becomuna_realtime_worker','becomuna_auth.claim_native_meeting_recordings(uuid,integer)','EXECUTE')
-    OR NOT has_function_privilege('becomuna_app','becomuna_auth.begin_organization_event_recording(uuid,text,uuid,uuid)','EXECUTE')
-    OR NOT has_function_privilege('becomuna_app','becomuna_auth.authorize_organization_event_recording_download(uuid,text,uuid,uuid)','EXECUTE') THEN
+    OR NOT has_function_privilege('becomuna_app','becomuna_auth.begin_meeting_recording(uuid,text,text,uuid,uuid,uuid,uuid,uuid)','EXECUTE')
+    OR NOT has_function_privilege('becomuna_app','becomuna_auth.authorize_meeting_recording_download(uuid,text,text,uuid,uuid,uuid,uuid,uuid)','EXECUTE') THEN
     RAISE EXCEPTION 'native meeting recording privileges mismatch';
   END IF;
 END $$;
@@ -35,23 +37,22 @@ BEGIN
   PERFORM becomuna_auth.provision_organization_event_native_meeting(
     'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000140');
   -- Nothing to record until somebody opens the room.
-  SELECT * INTO r FROM becomuna_auth.organization_event_recording_state(
-    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000140');
+  SELECT * INTO r FROM becomuna_auth.meeting_recording_state(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','event','f3200000-0000-4000-8000-000000000140',NULL,NULL,NULL);
   IF r.recording OR r.can_record THEN
     RAISE EXCEPTION 'recording state before the room mismatch';
   END IF;
   BEGIN
-    PERFORM becomuna_auth.begin_organization_event_recording(
-      'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000140',
-      'f3200000-0000-4000-8000-000000000142');
+    PERFORM becomuna_auth.begin_meeting_recording(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','event','f3200000-0000-4000-8000-000000000140',NULL,NULL,NULL,'f3200000-0000-4000-8000-000000000142');
     RAISE EXCEPTION 'recording without a room was accepted';
   EXCEPTION WHEN check_violation THEN NULL;
   END;
   PERFORM becomuna_auth.authorize_organization_event_meeting_join(
     'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000140',
     'f3200000-0000-4000-8000-000000000143');
-  SELECT * INTO r FROM becomuna_auth.organization_event_recording_state(
-    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000140');
+  SELECT * INTO r FROM becomuna_auth.meeting_recording_state(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','event','f3200000-0000-4000-8000-000000000140',NULL,NULL,NULL);
   IF r.recording OR NOT r.can_record THEN
     RAISE EXCEPTION 'organizer recording state mismatch';
   END IF;
@@ -63,21 +64,20 @@ DO $$
 DECLARE
   r record;
 BEGIN
-  SELECT * INTO r FROM becomuna_auth.organization_event_recording_state(
-    'f3200000-0000-4000-8000-000000000040','fixture-resource-5','f3200000-0000-4000-8000-000000000140');
+  SELECT * INTO r FROM becomuna_auth.meeting_recording_state(
+    'f3200000-0000-4000-8000-000000000040','fixture-resource-5','event','f3200000-0000-4000-8000-000000000140',NULL,NULL,NULL);
   IF r.recording OR r.can_record THEN
     RAISE EXCEPTION 'invitee recording state mismatch';
   END IF;
   BEGIN
-    PERFORM becomuna_auth.begin_organization_event_recording(
-      'f3200000-0000-4000-8000-000000000040','fixture-resource-5','f3200000-0000-4000-8000-000000000140',
-      'f3200000-0000-4000-8000-000000000144');
+    PERFORM becomuna_auth.begin_meeting_recording(
+    'f3200000-0000-4000-8000-000000000040','fixture-resource-5','event','f3200000-0000-4000-8000-000000000140',NULL,NULL,NULL,'f3200000-0000-4000-8000-000000000144');
     RAISE EXCEPTION 'invitee started a recording';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   BEGIN
-    PERFORM becomuna_auth.organization_event_recordings(
-      'f3200000-0000-4000-8000-000000000040','fixture-resource-5','f3200000-0000-4000-8000-000000000140');
+    PERFORM becomuna_auth.meeting_recordings(
+    'f3200000-0000-4000-8000-000000000040','fixture-resource-5','event','f3200000-0000-4000-8000-000000000140',NULL,NULL,NULL);
     RAISE EXCEPTION 'invitee listed recordings';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
@@ -85,8 +85,8 @@ END $$;
 SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000003',true);
 DO $$
 BEGIN
-  PERFORM becomuna_auth.organization_event_recording_state(
-    'f3200000-0000-4000-8000-000000000032','fixture-resource-3','f3200000-0000-4000-8000-000000000140');
+  PERFORM becomuna_auth.meeting_recording_state(
+    'f3200000-0000-4000-8000-000000000032','fixture-resource-3','event','f3200000-0000-4000-8000-000000000140',NULL,NULL,NULL);
   RAISE EXCEPTION 'outsider read the recording state';
 EXCEPTION WHEN insufficient_privilege THEN NULL;
 END $$;
@@ -97,49 +97,43 @@ DO $$
 DECLARE
   r record;
 BEGIN
-  SELECT * INTO r FROM becomuna_auth.begin_organization_event_recording(
-    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000140',
-    'f3200000-0000-4000-8000-000000000145');
+  SELECT * INTO r FROM becomuna_auth.begin_meeting_recording(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','event','f3200000-0000-4000-8000-000000000140',NULL,NULL,NULL,'f3200000-0000-4000-8000-000000000145');
   IF r.recording_id<>'f3200000-0000-4000-8000-000000000145' OR r.state<>'starting'
     OR r.object_key<>'recordings/f3200000-0000-4000-8000-000000000002/f3200000-0000-4000-8000-000000000145.mp4'
     OR r.provider_room_name !~ '^bc-room-[a-f0-9]{64}$' THEN
     RAISE EXCEPTION 'begin recording mismatch: %',row_to_json(r);
   END IF;
   -- The same command again returns the same recording.
-  IF (SELECT count(*) FROM becomuna_auth.begin_organization_event_recording(
-      'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000140',
-      'f3200000-0000-4000-8000-000000000145') x WHERE x.state='starting')<>1 THEN
+  IF (SELECT count(*) FROM becomuna_auth.begin_meeting_recording(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','event','f3200000-0000-4000-8000-000000000140',NULL,NULL,NULL,'f3200000-0000-4000-8000-000000000145') x WHERE x.state='starting')<>1 THEN
     RAISE EXCEPTION 'begin recording replay mismatch';
   END IF;
   BEGIN
-    PERFORM becomuna_auth.begin_organization_event_recording(
-      'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000140',
-      'f3200000-0000-4000-8000-000000000146');
+    PERFORM becomuna_auth.begin_meeting_recording(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','event','f3200000-0000-4000-8000-000000000140',NULL,NULL,NULL,'f3200000-0000-4000-8000-000000000146');
     RAISE EXCEPTION 'a second recording was started';
   EXCEPTION WHEN unique_violation THEN NULL;
   END;
   BEGIN
-    PERFORM becomuna_auth.confirm_organization_event_recording(
-      'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000140',
-      'f3200000-0000-4000-8000-000000000145','not-an-egress');
+    PERFORM becomuna_auth.confirm_meeting_recording(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000145','not-an-egress');
     RAISE EXCEPTION 'invalid egress accepted';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
-  IF becomuna_auth.confirm_organization_event_recording(
-      'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000140',
-      'f3200000-0000-4000-8000-000000000145','EG_fixture145')<>'recording' THEN
+  IF becomuna_auth.confirm_meeting_recording(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000145','EG_fixture145')<>'recording' THEN
     RAISE EXCEPTION 'confirm recording mismatch';
   END IF;
-  IF (SELECT count(*) FROM becomuna_auth.organization_event_recordings(
-      'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000140') x
+  IF (SELECT count(*) FROM becomuna_auth.meeting_recordings(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','event','f3200000-0000-4000-8000-000000000140',NULL,NULL,NULL) x
       WHERE x.state='recording' AND x.started_by_name IS NOT NULL)<>1 THEN
     RAISE EXCEPTION 'organizer recordings mismatch';
   END IF;
   -- A recording is downloadable only once it is available.
   BEGIN
-    PERFORM becomuna_auth.authorize_organization_event_recording_download(
-      'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000140',
-      'f3200000-0000-4000-8000-000000000145');
+    PERFORM becomuna_auth.authorize_meeting_recording_download(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','event','f3200000-0000-4000-8000-000000000140',NULL,NULL,NULL,'f3200000-0000-4000-8000-000000000145');
     RAISE EXCEPTION 'a running recording was downloadable';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
@@ -149,8 +143,8 @@ END $$;
 SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000005',true);
 DO $$
 BEGIN
-  IF NOT (SELECT recording FROM becomuna_auth.organization_event_recording_state(
-      'f3200000-0000-4000-8000-000000000040','fixture-resource-5','f3200000-0000-4000-8000-000000000140')) THEN
+  IF NOT (SELECT recording FROM becomuna_auth.meeting_recording_state(
+    'f3200000-0000-4000-8000-000000000040','fixture-resource-5','event','f3200000-0000-4000-8000-000000000140',NULL,NULL,NULL)) THEN
     RAISE EXCEPTION 'invitee was not told of the recording';
   END IF;
 END $$;
@@ -207,8 +201,8 @@ DO $$
 DECLARE
   r record;
 BEGIN
-  SELECT * INTO STRICT r FROM becomuna_auth.stop_organization_event_recording(
-    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000140');
+  SELECT * INTO STRICT r FROM becomuna_auth.stop_meeting_recording(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','event','f3200000-0000-4000-8000-000000000140',NULL,NULL,NULL);
   IF r.recording_id<>'f3200000-0000-4000-8000-000000000145' OR r.egress_id<>'EG_fixture145' THEN
     RAISE EXCEPTION 'stop recording mismatch';
   END IF;
@@ -250,9 +244,8 @@ SET LOCAL ROLE becomuna_app;
 SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000004',true);
 DO $$
 BEGIN
-  IF becomuna_auth.authorize_organization_event_recording_download(
-      'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000140',
-      'f3200000-0000-4000-8000-000000000145')
+  IF becomuna_auth.authorize_meeting_recording_download(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','event','f3200000-0000-4000-8000-000000000140',NULL,NULL,NULL,'f3200000-0000-4000-8000-000000000145')
     <>'recordings/f3200000-0000-4000-8000-000000000002/f3200000-0000-4000-8000-000000000145.mp4' THEN
     RAISE EXCEPTION 'download key mismatch';
   END IF;
@@ -260,9 +253,8 @@ END $$;
 SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000005',true);
 DO $$
 BEGIN
-  PERFORM becomuna_auth.authorize_organization_event_recording_download(
-    'f3200000-0000-4000-8000-000000000040','fixture-resource-5','f3200000-0000-4000-8000-000000000140',
-    'f3200000-0000-4000-8000-000000000145');
+  PERFORM becomuna_auth.authorize_meeting_recording_download(
+    'f3200000-0000-4000-8000-000000000040','fixture-resource-5','event','f3200000-0000-4000-8000-000000000140',NULL,NULL,NULL,'f3200000-0000-4000-8000-000000000145');
   RAISE EXCEPTION 'invitee downloaded a recording';
 EXCEPTION WHEN insufficient_privilege THEN NULL;
 END $$;
@@ -271,12 +263,10 @@ END $$;
 SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000004',true);
 DO $$
 BEGIN
-  PERFORM becomuna_auth.begin_organization_event_recording(
-    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000140',
-    'f3200000-0000-4000-8000-000000000147');
-  PERFORM becomuna_auth.confirm_organization_event_recording(
-    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000140',
-    'f3200000-0000-4000-8000-000000000147','EG_fixture147');
+  PERFORM becomuna_auth.begin_meeting_recording(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','event','f3200000-0000-4000-8000-000000000140',NULL,NULL,NULL,'f3200000-0000-4000-8000-000000000147');
+  PERFORM becomuna_auth.confirm_meeting_recording(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000147','EG_fixture147');
   PERFORM becomuna_auth.detach_organization_event_native_meeting(
     'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000140');
 END $$;
@@ -337,6 +327,190 @@ BEGIN
       AND action IN ('meeting.native.recording.started','meeting.native.recording.stopped',
         'meeting.native.recording.downloaded'))<>4 THEN
     RAISE EXCEPTION 'recording audit mismatch';
+  END IF;
+END $$;
+
+-- Appointments: the owner records; an invitee who accepted is told; one who
+-- declined is not part of it. Calendar 130 belongs to person 4
+-- (appointment_video.sql).
+INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state) VALUES
+  ('f3200000-0000-4000-8000-000000000150','f3200000-0000-4000-8000-000000000130','Recorded advising','meeting',
+   now()-interval '1 minute',now()+interval '1 hour','scheduled');
+INSERT INTO calendar_participants(id,event_id,person_id,role,response_state,responded_at) VALUES
+  ('f3200000-0000-4000-8000-000000000151','f3200000-0000-4000-8000-000000000150',
+   'f3200000-0000-4000-8000-000000000004','organizer',NULL,NULL),
+  ('f3200000-0000-4000-8000-000000000152','f3200000-0000-4000-8000-000000000150',
+   'f3200000-0000-4000-8000-000000000003','invitee','accepted',now()),
+  ('f3200000-0000-4000-8000-000000000153','f3200000-0000-4000-8000-000000000150',
+   'f3200000-0000-4000-8000-000000000005','invitee','declined',now());
+SET LOCAL ROLE becomuna_app;
+SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000004',true);
+DO $$
+DECLARE
+  r record;
+BEGIN
+  PERFORM becomuna_auth.provision_appointment_native_meeting(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000150');
+  PERFORM * FROM becomuna_auth.authorize_appointment_meeting_join(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000150',
+    'f3200000-0000-4000-8000-000000000154');
+  SELECT * INTO STRICT r FROM becomuna_auth.begin_meeting_recording(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','appointment','f3200000-0000-4000-8000-000000000150',
+    NULL,NULL,NULL,'f3200000-0000-4000-8000-000000000155');
+  IF r.state<>'starting'
+    OR r.object_key<>'recordings/f3200000-0000-4000-8000-000000000002/f3200000-0000-4000-8000-000000000155.mp4' THEN
+    RAISE EXCEPTION 'appointment recording mismatch: %',row_to_json(r);
+  END IF;
+  PERFORM becomuna_auth.confirm_meeting_recording(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000155','EG_fixture155');
+  -- An appointment is not an organization event, and the reverse.
+  BEGIN
+    PERFORM becomuna_auth.meeting_recording_state(
+      'f3200000-0000-4000-8000-000000000036','fixture-resource-4','event','f3200000-0000-4000-8000-000000000150',
+      NULL,NULL,NULL);
+    RAISE EXCEPTION 'an appointment was read as an organization event';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM becomuna_auth.meeting_recording_state(
+      'f3200000-0000-4000-8000-000000000036','fixture-resource-4','appointment','f3200000-0000-4000-8000-000000000140',
+      NULL,NULL,NULL);
+    RAISE EXCEPTION 'an organization event was read as an appointment';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM becomuna_auth.meeting_recording_state(
+      'f3200000-0000-4000-8000-000000000036','fixture-resource-4','webinar','f3200000-0000-4000-8000-000000000150',
+      NULL,NULL,NULL);
+    RAISE EXCEPTION 'an unknown meeting kind was accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+END $$;
+SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000003',true);
+DO $$
+DECLARE
+  r record;
+BEGIN
+  SELECT * INTO STRICT r FROM becomuna_auth.meeting_recording_state(
+    'f3200000-0000-4000-8000-000000000032','fixture-resource-3','appointment','f3200000-0000-4000-8000-000000000150',
+    NULL,NULL,NULL);
+  IF NOT r.recording OR r.can_record THEN
+    RAISE EXCEPTION 'appointment invitee recording state mismatch';
+  END IF;
+  BEGIN
+    PERFORM becomuna_auth.stop_meeting_recording(
+      'f3200000-0000-4000-8000-000000000032','fixture-resource-3','appointment','f3200000-0000-4000-8000-000000000150',
+      NULL,NULL,NULL);
+    RAISE EXCEPTION 'appointment invitee stopped the recording';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000005',true);
+DO $$
+BEGIN
+  PERFORM becomuna_auth.meeting_recording_state(
+    'f3200000-0000-4000-8000-000000000040','fixture-resource-5','appointment','f3200000-0000-4000-8000-000000000150',
+    NULL,NULL,NULL);
+  RAISE EXCEPTION 'a declined invitee read the recording state';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END $$;
+SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000004',true);
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM becomuna_auth.stop_meeting_recording(
+      'f3200000-0000-4000-8000-000000000036','fixture-resource-4','appointment','f3200000-0000-4000-8000-000000000150',
+      NULL,NULL,NULL) x WHERE x.recording_id='f3200000-0000-4000-8000-000000000155' AND x.egress_id='EG_fixture155')<>1 THEN
+    RAISE EXCEPTION 'appointment stop mismatch';
+  END IF;
+END $$;
+
+-- Class Sessions: session managers record in their selected workspace; the
+-- enrolled learner is told. Occurrence 060 (calendar event 018) is taught by
+-- person 4; person 5 is enrolled (native_meeting_join.sql).
+DO $$
+BEGIN
+  PERFORM becomuna_auth.provision_class_session_native_meeting(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000060',
+    'f3200000-0000-4000-8000-000000000002','f3200000-0000-4000-8000-000000000014',NULL);
+END $$;
+SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000005',true);
+DO $$
+DECLARE
+  r record;
+BEGIN
+  PERFORM * FROM becomuna_auth.authorize_native_class_session_media_join(
+    'f3200000-0000-4000-8000-000000000040','fixture-resource-5','f3200000-0000-4000-8000-000000000060',
+    'f3200000-0000-4000-8000-000000000002','f3200000-0000-4000-8000-000000000014',NULL,
+    'f3200000-0000-4000-8000-000000000156');
+  SELECT * INTO STRICT r FROM becomuna_auth.meeting_recording_state(
+    'f3200000-0000-4000-8000-000000000040','fixture-resource-5','session','f3200000-0000-4000-8000-000000000060',
+    'f3200000-0000-4000-8000-000000000002','f3200000-0000-4000-8000-000000000014',NULL);
+  IF r.recording OR r.can_record THEN
+    RAISE EXCEPTION 'learner recording state mismatch';
+  END IF;
+  BEGIN
+    PERFORM becomuna_auth.begin_meeting_recording(
+      'f3200000-0000-4000-8000-000000000040','fixture-resource-5','session','f3200000-0000-4000-8000-000000000060',
+      'f3200000-0000-4000-8000-000000000002','f3200000-0000-4000-8000-000000000014',NULL,
+      'f3200000-0000-4000-8000-000000000157');
+    RAISE EXCEPTION 'a learner started a recording';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000004',true);
+DO $$
+DECLARE
+  r record;
+BEGIN
+  -- Another organization's workspace is not this session's.
+  BEGIN
+    PERFORM becomuna_auth.begin_meeting_recording(
+      'f3200000-0000-4000-8000-000000000036','fixture-resource-4','session','f3200000-0000-4000-8000-000000000060',
+      'f3200000-0000-4000-8000-000000000003','f3200000-0000-4000-8000-000000000014',NULL,
+      'f3200000-0000-4000-8000-000000000158');
+    RAISE EXCEPTION 'a session was recorded from another workspace';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  SELECT * INTO STRICT r FROM becomuna_auth.begin_meeting_recording(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','session','f3200000-0000-4000-8000-000000000060',
+    'f3200000-0000-4000-8000-000000000002','f3200000-0000-4000-8000-000000000014',NULL,
+    'f3200000-0000-4000-8000-000000000159');
+  IF r.state<>'starting' OR r.provider_connection_id<>'f3200000-0000-4000-8000-000000000074'
+    OR r.object_key<>'recordings/f3200000-0000-4000-8000-000000000002/f3200000-0000-4000-8000-000000000159.mp4' THEN
+    RAISE EXCEPTION 'session recording mismatch: %',row_to_json(r);
+  END IF;
+  PERFORM becomuna_auth.confirm_meeting_recording(
+    'f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000159','EG_fixture159');
+  IF (SELECT count(*) FROM becomuna_auth.meeting_recordings(
+      'f3200000-0000-4000-8000-000000000036','fixture-resource-4','session','f3200000-0000-4000-8000-000000000060',
+      'f3200000-0000-4000-8000-000000000002','f3200000-0000-4000-8000-000000000014',NULL) x
+      WHERE x.recording_id='f3200000-0000-4000-8000-000000000159' AND x.state='recording')<>1 THEN
+    RAISE EXCEPTION 'session recordings mismatch';
+  END IF;
+END $$;
+SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000005',true);
+DO $$
+BEGIN
+  IF NOT (SELECT recording FROM becomuna_auth.meeting_recording_state(
+      'f3200000-0000-4000-8000-000000000040','fixture-resource-5','session','f3200000-0000-4000-8000-000000000060',
+      'f3200000-0000-4000-8000-000000000002','f3200000-0000-4000-8000-000000000014',NULL)) THEN
+    RAISE EXCEPTION 'learner was not told of the recording';
+  END IF;
+  BEGIN
+    PERFORM becomuna_auth.meeting_recordings(
+      'f3200000-0000-4000-8000-000000000040','fixture-resource-5','session','f3200000-0000-4000-8000-000000000060',
+      'f3200000-0000-4000-8000-000000000002','f3200000-0000-4000-8000-000000000014',NULL);
+    RAISE EXCEPTION 'a learner listed recordings';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM audit_events WHERE action='meeting.native.recording.started'
+      AND object_id IN ('f3200000-0000-4000-8000-000000000150','f3200000-0000-4000-8000-000000000018')
+      AND details->>'kind' IN ('appointment','session'))<>2 THEN
+    RAISE EXCEPTION 'appointment and session recording audit mismatch';
   END IF;
 END $$;
 

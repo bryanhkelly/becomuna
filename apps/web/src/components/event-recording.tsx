@@ -6,7 +6,7 @@ import {
   StatusBadge,
 } from '@becomuna/brentwood';
 import { formatDateTime } from '../lib/format.js';
-import type { EventRecordingControls } from '../lib/use-event-recording.js';
+import type { MeetingRecordingControls } from '../lib/use-meeting-recording.js';
 import { MutationNotice } from './mutation-notice.js';
 
 export interface EventRecording {
@@ -154,7 +154,7 @@ export function EventRecordingList({
 export function EventRecordingStatus({
   recording,
 }: {
-  recording: EventRecordingControls;
+  recording: MeetingRecordingControls;
 }) {
   const control = (
     <EventRecordingControl

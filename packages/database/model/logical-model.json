@@ -46206,7 +46206,7 @@
     },
     "native_meeting_recordings": {
       "domain": "01 Foundation",
-      "meaning": "Organizer-started recording of a native event meeting: the provider egress, the stored file and its 90-day expiry; not attendance",
+      "meaning": "Recording of a native meeting (organization event, appointment or Class Session) started by its organizers: the provider egress, the stored file and its 90-day expiry; not attendance",
       "introduced_by_forward": "0174-native-meeting-recording.sql",
       "columns": [
         {
@@ -46454,11 +46454,11 @@
         }
       ],
       "constraints": [
-        "One active recording per room instance; only organizers start, stop, list or download; files are kept 90 days from when they end."
+        "One active recording per room instance; only the people who may record a meeting (event organizers, the appointment's owner, a Class Session's managers) start, stop, list or download its recordings; files are kept 90 days from when they end."
       ],
       "index_candidates": [],
       "structured_indexes": [],
-      "verbs": "Started, confirmed and stopped by event organizers through the API; followed, stopped, completed and expired by the restricted realtime worker",
+      "verbs": "Started, confirmed and stopped by the meeting's organizers through the API; followed, stopped, completed and expired by the restricted realtime worker",
       "history": "Expired recordings keep their row with the file deleted",
       "security": "Application and worker execute their commands only; no table access for either"
     }
