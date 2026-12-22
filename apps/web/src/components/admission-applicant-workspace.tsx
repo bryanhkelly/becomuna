@@ -74,7 +74,6 @@ export function AdmissionApplicantWorkspace({
             <AdmissionApplicantRecord
               key={application.applicationId}
               application={application}
-              history={applications}
               applicantName={applicantName}
               opportunity={opportunity}
               submissionOpen={submissionOpen}

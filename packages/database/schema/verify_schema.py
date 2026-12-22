@@ -119,6 +119,14 @@ PRIVATE_EVIDENCE = {
     "launch_conversation_turns",
 }
 EXPECTED_TRIGGERS = {
+    # Forward 0173 learner journey and admissions notifications.
+    ("applications", "notify_admission_application_submitted"),
+    ("admission_decisions", "notify_admission_decision"),
+    ("admission_offers", "notify_admission_offer_change"),
+    ("admission_application_review_items", "notify_admission_information_request"),
+    ("learner_requirement_assignments", "notify_learner_requirement_change"),
+    ("assessment_scoring_assignments", "notify_assessment_scorer_appointed"),
+    ("assessment_access_grants", "notify_assessment_access_granted"),
     # Forward 0159 keeps a site compliance upload to the site and document it was reserved for.
     ("file_upload_intents", "site_compliance_upload_guard"),
     # Forward 0074 durable generation lineage guards.

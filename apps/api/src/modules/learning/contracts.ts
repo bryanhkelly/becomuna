@@ -20,6 +20,22 @@ const awardKind = {
 } as const;
 
 export const learningProjections = {
+  classRoleCandidates: collectionSchemaOf(
+    recordSchemaOf({
+      assignmentId: uuidSchema,
+      personId: uuidSchema,
+      givenName: text,
+      familyName: text,
+      roleCode: text,
+      scopeKind: text,
+      scopeId: uuidSchema,
+      state: text,
+      validFrom: nullableInstant,
+      validTo: nullableInstant,
+      revokedAt: nullableInstant,
+      classStaffRole: text,
+    }),
+  ),
   teacherPeriodCheckpoints: collectionSchemaOf(
     recordSchemaOf({
       id: uuidSchema,

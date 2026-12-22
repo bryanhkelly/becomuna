@@ -36,7 +36,7 @@ export function AssessmentResultGovernance({
   classId?: string | undefined;
 }) {
   const { client, headers, session } = useScopedSdk();
-  const roles = useRoleAssignments(organizationId);
+  const roles = useRoleAssignments(organizationId, classId);
   const own = roleAssignmentOptions(roles.rows, session?.personId ?? '');
   const [review, setReview] = useState<Review>();
   const options = results.map((item) => ({

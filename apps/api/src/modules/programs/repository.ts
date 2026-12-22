@@ -2299,3 +2299,123 @@ export function publicProgramPage(sql: Sql, programId: string) {
     [programId],
   );
 }
+
+export interface MyAdmissionApplicationRow extends RegistrarAdmissionRow {
+  is_self: boolean;
+  open_information_requests: number;
+}
+
+/** The actor's and their dependents' applications across opportunities. */
+export function myAdmissionApplications(
+  sql: Sql,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<MyAdmissionApplicationRow>(
+    `SELECT application_id, deployment_id, deployment_name, person_id,
+            given_name, family_name, is_self, application_state, submitted_at,
+            decision, decided_at, NULL::text AS decision_reason, offer_id,
+            offer_state, offer_expires_at, open_information_requests
+     FROM becomuna_auth.my_admission_applications($1,$2)`,
+    [limit, after],
+  );
+}
+
+/** One registrar queue row, under the queue's authority. */
+export function registrarAdmissionApplication(
+  sql: Sql,
+  operationId: string,
+  applicationId: string,
+) {
+  return sql.query<RegistrarAdmissionRow>(
+    `SELECT application_id, deployment_id, deployment_name, person_id,
+            given_name, family_name, application_state, submitted_at,
+            decision, decided_at, decision_reason, offer_id, offer_state,
+            offer_expires_at
+     FROM becomuna_auth.registrar_admission_application($1,$2)`,
+    [operationId, applicationId],
+  );
+}
+
+export interface MyProgramEnrollmentRow extends QueryResultRow {
+  enrollment_id: string;
+  person_id: string;
+  given_name: string;
+  family_name: string;
+  is_self: boolean;
+  deployment_id: string;
+  deployment_name: string;
+  offering_title: string;
+  offering_version_id: string;
+  state: string;
+  starts_at: Date;
+  ends_at: Date | null;
+  class_placements: number;
+}
+
+/** Program enrollments of the actor and their dependents. */
+export function myProgramEnrollments(
+  sql: Sql,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<MyProgramEnrollmentRow>(
+    `SELECT enrollment_id, person_id, given_name, family_name, is_self,
+            deployment_id, deployment_name, offering_title, offering_version_id,
+            state, starts_at, ends_at, class_placements
+     FROM becomuna_auth.my_program_enrollments($1,$2)`,
+    [limit, after],
+  );
+}
+
+export interface EnrollmentRequirementRow extends QueryResultRow {
+  assignment_id: string;
+  enrollment_id: string;
+  requirement_id: string;
+  rule: Record<string, unknown>;
+  course_version_id: string | null;
+  competency_version_id: string | null;
+  required_course_version_id: string | null;
+  refresh_after_days: number | null;
+  due_at: Date | null;
+  state: string;
+  outcome_id: string | null;
+  outcome_decided_at: Date | null;
+  created_at: Date;
+}
+
+/** An enrollment's requirements with the rule its author wrote. */
+export function enrollmentRequirements(
+  sql: Sql,
+  enrollmentId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<EnrollmentRequirementRow>(
+    `SELECT assignment_id, enrollment_id, requirement_id, rule,
+            course_version_id, competency_version_id, required_course_version_id,
+            refresh_after_days, due_at, state, outcome_id, outcome_decided_at,
+            created_at
+     FROM becomuna_auth.my_enrollment_requirements($1,$2,$3)`,
+    [enrollmentId, limit, after],
+  );
+}
+
+export interface EnrollmentOutcomeOptionRow extends QueryResultRow {
+  outcome_id: string;
+  class_id: string;
+  class_title: string;
+  kind: string;
+  decided_at: Date;
+  meets_assignment_ids: string[];
+}
+
+/** Current outcomes that a learner or guardian may cite for a requirement. */
+export function enrollmentOutcomeOptions(sql: Sql, enrollmentId: string) {
+  return sql.query<EnrollmentOutcomeOptionRow>(
+    `SELECT outcome_id, class_id, class_title, kind, decided_at,
+            meets_assignment_ids
+     FROM becomuna_auth.my_enrollment_outcome_options($1)`,
+    [enrollmentId],
+  );
+}

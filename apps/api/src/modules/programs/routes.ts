@@ -1245,6 +1245,38 @@ export function registerProgramsRoutes(
   );
 
   app.post(
+    '/api/v1/applications/:applicationId/submission',
+    {
+      schema: {
+        operationId: 'resubmitApplication',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['applicationId'],
+          properties: { applicationId: uuidSchema },
+        },
+        response: {
+          200: programResponses.resubmitApplication,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { applicationId: string };
+      return service.resubmitApplication(
+        credential(request.headers.authorization),
+        params.applicationId,
+      );
+    },
+  );
+
+  app.post(
     '/api/v1/applications/:applicationId/reviews',
     {
       schema: {
