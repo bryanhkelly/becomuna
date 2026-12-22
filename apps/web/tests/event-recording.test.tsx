@@ -2,27 +2,66 @@ import assert from 'node:assert/strict';
 import { after, afterEach, test } from 'node:test';
 import { installTestDom } from './dom.js';
 import {
-  EventRecordingControl,
   EventRecordingList,
-  EventRecordingNotice,
   type EventRecording,
 } from '../src/components/event-recording.js';
+import {
+  EventVideoPanel,
+  type EventVideoRecording,
+  type EventVideoStatus,
+} from '../src/components/event-video-panel.js';
 
 const dom = installTestDom();
 const { cleanup, fireEvent, render } = await import('@testing-library/react');
 afterEach(cleanup);
 after(() => dom.window.close());
 
+const now = Date.parse('2026-12-21T18:00:00Z');
+const noCredential = () => Promise.reject(new Error('not requested'));
+
+function meeting(
+  more: Partial<EventVideoStatus>,
+  recording: EventVideoRecording,
+) {
+  return render(
+    <EventVideoPanel
+      video={{
+        meetingKind: 'native',
+        canJoin: true,
+        canManage: true,
+        nativeAvailable: true,
+        startsAt: '2026-12-21T17:50:00Z',
+        endsAt: '2026-12-21T19:00:00Z',
+        admissionRequired: false,
+        admission: 'none',
+        participation: 'presenter',
+        ...more,
+      }}
+      pending={false}
+      controls={false}
+      requestCredential={noCredential}
+      recording={recording}
+      now={now}
+    />,
+  );
+}
+
 function control(recording: boolean, canRecord: boolean) {
   const calls: string[] = [];
-  const view = render(
-    <EventRecordingControl
-      recording={recording}
-      canRecord={canRecord}
-      pending={false}
-      onStart={() => calls.push('start')}
-      onStop={() => calls.push('stop')}
-    />,
+  const view = meeting(
+    {},
+    {
+      recording,
+      ...(canRecord
+        ? {
+            control: {
+              recording,
+              onStart: () => calls.push('start'),
+              onStop: () => calls.push('stop'),
+            },
+          }
+        : {}),
+    },
   );
   return { calls, view };
 }
@@ -37,13 +76,25 @@ void test('organizers record and stop; others get no control', () => {
   assert.deepEqual(live.calls, ['stop']);
   cleanup();
   const attendee = control(true, false);
-  assert.equal(attendee.view.queryByRole('button'), null);
+  assert.equal(attendee.view.queryByRole('button', { name: /record/i }), null);
 });
 
-void test('everyone is told the meeting is being recorded', () => {
-  const view = render(<EventRecordingNotice />);
-  assert.ok(view.getByText(/This meeting is being recorded/));
-  assert.ok(view.getByText(/you agree to be recorded/));
+void test('everyone who may join is told the meeting is being recorded', () => {
+  const inside = meeting({ canManage: false }, { recording: true });
+  assert.ok(inside.getByText(/This meeting is being recorded/));
+  assert.ok(inside.getByText(/you agree to be recorded/));
+  cleanup();
+  const waiting = meeting(
+    {
+      canJoin: false,
+      canManage: false,
+      admissionRequired: true,
+      admission: 'waiting',
+    },
+    { recording: true },
+  );
+  assert.ok(waiting.getByText(/You are in the waiting room/));
+  assert.ok(waiting.getByText(/This meeting is being recorded/));
 });
 
 void test('organizers download only finished recordings', () => {
