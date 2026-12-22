@@ -1749,6 +1749,26 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0175-learning-requirement-automation and recorded its artifact checksum",
       "skippedMessage": "skipped 0175-learning-requirement-automation; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0176-website-design-catalog",
+      "sql": "0176-website-design-catalog.sql",
+      "modelSha256": "8fa80a3124e9a59c25c6e365d577976e439e149ba8ca587c4874d5e00f124f4b",
+      "schemaSha256": "253d26622b3c38961eb856d158371a8d20f409af260a7c958ab875984364daa1",
+      "artifact": "../forward/0176-website-design-catalog.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0176-website-design-catalog and recorded its artifact checksum",
+      "skippedMessage": "skipped 0176-website-design-catalog; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0177-site-website-studio-read",
+      "sql": "0177-site-website-studio-read.sql",
+      "modelSha256": "8fa80a3124e9a59c25c6e365d577976e439e149ba8ca587c4874d5e00f124f4b",
+      "schemaSha256": "cb90b1cb5a08b01d5f141a2ec0f167123a5651fa6445502756f936f69f15d94a",
+      "artifact": "../forward/0177-site-website-studio-read.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0177-site-website-studio-read and recorded its artifact checksum",
+      "skippedMessage": "skipped 0177-site-website-studio-read; recorded checksum matches the forward artifact"
     }
   ]
 }
