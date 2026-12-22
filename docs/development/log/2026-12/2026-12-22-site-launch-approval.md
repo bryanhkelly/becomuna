@@ -2,7 +2,7 @@
 
 Date: 2026-12-22. Product owner directed: "build the screen", after finding that Test.01 could not place Classes without an approved operating authorization and that only the site's own organization could grant one. The owner chose platform administrators as the approvers and the screen in both Launch Studio and site settings. Work record: [LAUNCH-STUDIO](../../work/LAUNCH-STUDIO.md).
 
-Status: **implemented on branch `work/launch-approval` (Becomuna) and `work/launch-approval` (Brentwood `2d78fe38`); not merged, not pushed, not applied to primary.**
+Status: **implemented on Becomuna branch `work/launch-approval`; Brentwood merged to its main (`9fa08bcf`) and pinned. Becomuna not merged or pushed; not applied to primary.**
 
 ## Meaningful changes
 
