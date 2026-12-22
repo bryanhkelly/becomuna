@@ -9,7 +9,7 @@ BEGIN
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0176-website-design-catalog'
       AND model_sha256='8fa80a3124e9a59c25c6e365d577976e439e149ba8ca587c4874d5e00f124f4b'
-      AND schema_sha256='253d26622b3c38961eb856d158371a8d20f409af260a7c958ab875984364daa1'
+      AND schema_sha256='60401f7f73b63f6144f8644db9622598e4af22504fa6339fad6c01c6fe0d4b1a'
   ) THEN
     RAISE EXCEPTION '0177-site-website-studio-read requires the 0176-website-design-catalog ledger row';
   END IF;
