@@ -8,8 +8,15 @@ import type {
   ProgramOutcomesDraft,
   ProgramPricingDraft,
   ProgramRegistrationWindowDraft,
+  ProgramReviewDraft,
   ProgramRulesDraft,
   ProgramStudioFieldRule,
+  ProgramStudioObligation,
+  ProgramStudioReviewSection,
+  ProgramStudioWebsiteFact,
+  ProgramWebsiteDraft,
+  ProgramWebsiteQuestionDraft,
+  ProgramWebsiteSectionDraft,
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { formErrors } from './administration-form.js';
@@ -989,3 +996,303 @@ export const unitOptions = (options: Options | undefined) =>
     value,
     label: unitLabels[value] ?? value,
   }));
+
+// Website (step 8): the page's own words; facts come from the answers.
+
+export function savedPage(
+  settings: Settings | null | undefined,
+  configuration: Pick<Configuration, 'title' | 'description'> | undefined,
+): ProgramWebsiteDraft {
+  const page = settings?.page;
+  if (page?.headline != null) {
+    return {
+      headline: page.headline,
+      summary: page.summary ?? '',
+      highlights: [...page.highlights],
+      sections: page.sections.map((item) => ({ ...item })),
+      questions: page.questions.map((item) => ({ ...item })),
+    };
+  }
+  // A new page starts from the program's name and description.
+  return {
+    headline: configuration?.title ?? '',
+    summary: configuration?.description ?? '',
+    highlights: [],
+    sections: [],
+    questions: [],
+  };
+}
+
+export function pageCheck(draft: ProgramWebsiteDraft) {
+  const sectionErrors: Record<
+    number,
+    Partial<Record<keyof ProgramWebsiteSectionDraft, string>>
+  > = {};
+  draft.sections.forEach((item, index) => {
+    const missing: Partial<Record<keyof ProgramWebsiteSectionDraft, string>> =
+      {};
+    if (!item.heading.trim()) missing.heading = 'Write the heading.';
+    else if (item.heading.trim().length > 120)
+      missing.heading = 'Use 120 characters or fewer.';
+    if (!item.body.trim()) missing.body = 'Write the text.';
+    else if (item.body.trim().length > 4000)
+      missing.body = 'Use 4000 characters or fewer.';
+    if (Object.keys(missing).length) sectionErrors[index] = missing;
+  });
+  const questionErrors: Record<
+    number,
+    Partial<Record<keyof ProgramWebsiteQuestionDraft, string>>
+  > = {};
+  draft.questions.forEach((item, index) => {
+    const missing: Partial<Record<keyof ProgramWebsiteQuestionDraft, string>> =
+      {};
+    if (!item.question.trim()) missing.question = 'Write the question.';
+    else if (item.question.trim().length > 200)
+      missing.question = 'Use 200 characters or fewer.';
+    if (!item.answer.trim()) missing.answer = 'Write the answer.';
+    else if (item.answer.trim().length > 2000)
+      missing.answer = 'Use 2000 characters or fewer.';
+    if (Object.keys(missing).length) questionErrors[index] = missing;
+  });
+  const headline = draft.headline.trim();
+  const summary = draft.summary.trim();
+  const errors = formErrors<ProgramWebsiteDraft>({
+    headline: !headline
+      ? 'Write the headline.'
+      : headline.length > 120
+        ? 'Use 120 characters or fewer.'
+        : undefined,
+    summary: !summary
+      ? 'Write a summary families see first.'
+      : summary.length > 400
+        ? 'Use 400 characters or fewer.'
+        : undefined,
+    highlights:
+      draft.highlights.length > 6
+        ? 'Add at most 6 highlights.'
+        : draft.highlights.some(
+              (item) => !item.trim() || item.trim().length > 120,
+            )
+          ? 'Write each highlight in 120 characters or fewer, or remove it.'
+          : undefined,
+    sections:
+      draft.sections.length > 8
+        ? 'Add at most 8 sections.'
+        : Object.keys(sectionErrors).length
+          ? 'Some sections need more details.'
+          : undefined,
+    questions:
+      draft.questions.length > 12
+        ? 'Add at most 12 questions.'
+        : Object.keys(questionErrors).length
+          ? 'Some questions need an answer.'
+          : undefined,
+  });
+  return { errors, sectionErrors, questionErrors };
+}
+
+export function pageBody(draft: ProgramWebsiteDraft) {
+  return {
+    headline: draft.headline.trim(),
+    summary: draft.summary.trim(),
+    highlights: draft.highlights.map((item) => item.trim()),
+    sections: draft.sections.map((item) => ({
+      heading: item.heading.trim(),
+      body: item.body.trim(),
+    })),
+    questions: draft.questions.map((item) => ({
+      question: item.question.trim(),
+      answer: item.answer.trim(),
+    })),
+  };
+}
+
+const labelOf = (
+  items: readonly { key: string; label: string }[] | undefined,
+  key: string | null | undefined,
+) => items?.find((item) => item.key === key)?.label ?? key ?? '';
+
+const clockText = (value: string | null) => {
+  if (!value) return '';
+  const [hour = 0, minute = 0] = value.split(':').map(Number);
+  return new Date(Date.UTC(2000, 0, 1, hour, minute)).toLocaleTimeString(
+    'en-US',
+    { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' },
+  );
+};
+
+/** What the other steps answered, as the page and the review show it. */
+export function programFacts(
+  settings: Settings | null | undefined,
+  options: Options | undefined,
+  choices: CalendarChoices | undefined,
+): ProgramStudioWebsiteFact[] {
+  if (!settings) return [];
+  const facts: ProgramStudioWebsiteFact[] = [];
+  const add = (step: string, label: string, value: string) => {
+    if (value) facts.push({ step, label, value });
+  };
+  const { audience, outcomes, rules, calendar, admission, pricing } = settings;
+  add(
+    'audience',
+    'Ages',
+    audience.maxAge == null
+      ? `${audience.minAge} and up`
+      : `${audience.minAge} to ${audience.maxAge}`,
+  );
+  add(
+    'outcomes',
+    'Learners earn',
+    [
+      outcomes.isCredit ? 'Credit' : '',
+      outcomes.isCertificate ? 'A certificate' : '',
+    ]
+      .filter(Boolean)
+      .join(' and ') || (outcomes.isCredit === false ? 'No credit' : ''),
+  );
+  add(
+    'rules',
+    'Attendance',
+    rules.attendanceStyle === 'per_session'
+      ? 'Taken each session'
+      : rules.attendanceStyle === 'daily_sign_in_out'
+        ? 'Daily sign in and out'
+        : '',
+  );
+  if (calendar.startsOn)
+    add(
+      'calendar',
+      'Dates',
+      calendar.ongoing
+        ? `From ${longDate(calendar.startsOn)}, ongoing`
+        : calendar.endsOn
+          ? `${longDate(calendar.startsOn)} to ${longDate(calendar.endsOn)}`
+          : longDate(calendar.startsOn),
+    );
+  const days = calendar.daysOfWeek
+    .map((day) => weekdayLabels[day] ?? day)
+    .join(', ');
+  const times =
+    calendar.startTime && calendar.endTime
+      ? `${clockText(calendar.startTime)} to ${clockText(calendar.endTime)}`
+      : '';
+  add(
+    'calendar',
+    'Schedule',
+    calendar.pattern === 'weekly'
+      ? [days, times].filter(Boolean).join(', ')
+      : [labelOf(options?.meetingPatterns, calendar.pattern), times]
+          .filter(Boolean)
+          .join(', '),
+  );
+  add(
+    'calendar',
+    'Delivery',
+    labelOf(options?.deliveryModes, calendar.deliveryMode),
+  );
+  add(
+    'calendar',
+    'Where',
+    choices?.sites.find((site) => site.siteId === calendar.siteId)?.name ?? '',
+  );
+  add(
+    'admission',
+    'Admission',
+    labelOf(options?.admissions, admission.admission),
+  );
+  if (admission.capacity != null)
+    add(
+      'admission',
+      'Places',
+      `${admission.capacity} learners${admission.waitlist ? ', then a waitlist' : ''}`,
+    );
+  const per =
+    pricing.priceModel === 'per_session'
+      ? ' per session'
+      : pricing.priceModel === 'subscription'
+        ? pricing.billingInterval === 'year'
+          ? ' a year'
+          : ' a month'
+        : '';
+  add(
+    'pricing',
+    'Price',
+    pricing.amount && pricing.currency
+      ? `${new Intl.NumberFormat('en-US', { style: 'currency', currency: pricing.currency }).format(Number(pricing.amount))}${per}`
+      : labelOf(options?.priceModels, pricing.priceModel),
+  );
+  if (pricing.fundingSources.length)
+    add(
+      'pricing',
+      'Families can pay with',
+      pricing.fundingSources
+        .map((key) => labelOf(options?.fundingSources, key))
+        .join(', '),
+    );
+  return facts;
+}
+
+// Review (step 9): every answer, what follows from them, confirmation.
+
+export const reviewPath =
+  `${organizationPath}/program-versions/{programVersionId}/review` as const;
+export type Review =
+  paths[typeof reviewPath]['get']['responses'][200]['content']['application/json'];
+
+/** Each finished step's answers, in studio order. */
+export function reviewSections(
+  steps: readonly (readonly [string, string, string])[],
+  complete: readonly string[],
+  facts: readonly ProgramStudioWebsiteFact[],
+  settings: Settings | null | undefined,
+): ProgramStudioReviewSection[] {
+  return steps
+    .filter(([id]) => !['start', 'review', 'publish'].includes(id))
+    .map(([id, title]) => ({
+      step: id,
+      title,
+      complete: complete.includes(id),
+      answers:
+        id === 'website'
+          ? settings?.page.headline
+            ? [{ label: 'Headline', value: settings.page.headline }]
+            : []
+          : facts
+              .filter((fact) => fact.step === id)
+              .map(({ label, value }) => ({ label, value })),
+    }));
+}
+
+export const obligations = (
+  items: Review['organization'] | undefined,
+): ProgramStudioObligation[] =>
+  (items ?? []).map((item) => ({
+    id: item.id,
+    label: item.label,
+    reason: item.reason,
+    state: item.state,
+    ...(item.source ? { source: item.source } : {}),
+  }));
+
+export function savedReview(
+  settings: Settings | null | undefined,
+): ProgramReviewDraft {
+  return {
+    jurisdictionId: settings?.review.jurisdictionId ?? '',
+    confirmed: false,
+  };
+}
+
+export function reviewCheck(
+  draft: ProgramReviewDraft,
+  unfinished: readonly string[],
+) {
+  return formErrors<ProgramReviewDraft>({
+    jurisdictionId: undefined,
+    confirmed: unfinished.length
+      ? `Finish ${unfinished.join(', ')} first.`
+      : draft.confirmed
+        ? undefined
+        : 'Confirm you have reviewed the answers and what follows from them.',
+  });
+}

@@ -6,6 +6,7 @@ import type {
   ProgramCalendarDraft,
   ProgramPricingDraft,
   ProgramRulesDraft,
+  ProgramWebsiteDraft,
 } from '@becomuna/brentwood';
 import {
   admissionBody,
@@ -19,12 +20,17 @@ import {
   calendarRules,
   credentialBody,
   outcomesCheck,
+  pageBody,
+  pageCheck,
   pricingBody,
   pricingCheck,
   rulesBody,
   rulesCheck,
+  reviewCheck,
+  reviewSections,
   rulesFor,
   savedCalendar,
+  savedPage,
   savedOutcomes,
   savedPricing,
   savedRules,
@@ -631,4 +637,107 @@ void test('pricing keeps only what the price model uses', () => {
     null,
   );
   assert.equal(savedPricing(null, undefined).currency, 'USD');
+});
+
+const pageDraft: ProgramWebsiteDraft = {
+  headline: '  Build robots after school  ',
+  summary: 'Weekly robotics for ages 8 to 10.',
+  highlights: [' Small groups '],
+  sections: [{ heading: 'What we do', body: 'Design, build and test.' }],
+  questions: [{ question: 'What should they bring?', answer: 'Nothing.' }],
+};
+
+void test('the page needs a headline and summary and complete sections and questions', () => {
+  assert.deepEqual(pageCheck(pageDraft).errors, {});
+  const blank = pageCheck({
+    ...pageDraft,
+    headline: ' ',
+    summary: '',
+    highlights: ['x'.repeat(121)],
+    sections: [{ heading: 'Only a heading', body: ' ' }],
+    questions: [{ question: '', answer: 'An answer' }],
+  });
+  assert.equal(blank.errors.headline, 'Write the headline.');
+  assert.equal(blank.errors.summary, 'Write a summary families see first.');
+  assert.match(blank.errors.highlights ?? '', /120 characters/);
+  assert.deepEqual(blank.sectionErrors, { 0: { body: 'Write the text.' } });
+  assert.deepEqual(blank.questionErrors, {
+    0: { question: 'Write the question.' },
+  });
+  assert.equal(
+    pageCheck({ ...pageDraft, highlights: Array(7).fill('Yes') }).errors
+      .highlights,
+    'Add at most 6 highlights.',
+  );
+});
+
+void test('the page body is trimmed, and a new page starts from the program', () => {
+  assert.deepEqual(pageBody(pageDraft), {
+    headline: 'Build robots after school',
+    summary: 'Weekly robotics for ages 8 to 10.',
+    highlights: ['Small groups'],
+    sections: [{ heading: 'What we do', body: 'Design, build and test.' }],
+    questions: [{ question: 'What should they bring?', answer: 'Nothing.' }],
+  });
+  assert.deepEqual(
+    savedPage(null, { title: 'Robotics Club', description: 'Build robots.' }),
+    {
+      headline: 'Robotics Club',
+      summary: 'Build robots.',
+      highlights: [],
+      sections: [],
+      questions: [],
+    },
+  );
+});
+
+void test('the review needs every earlier step and a confirmation', () => {
+  assert.equal(
+    reviewCheck({ jurisdictionId: '', confirmed: true }, [
+      'Calendar',
+      'Website',
+    ]).confirmed,
+    'Finish Calendar, Website first.',
+  );
+  assert.match(
+    reviewCheck({ jurisdictionId: '', confirmed: false }, []).confirmed ?? '',
+    /^Confirm you have reviewed/,
+  );
+  assert.deepEqual(
+    reviewCheck({ jurisdictionId: '', confirmed: true }, []),
+    {},
+  );
+});
+
+void test('review sections list each answered step with its facts', () => {
+  const sections = reviewSections(
+    [
+      ['start', 'Start from', ''],
+      ['audience', "Who it's for", ''],
+      ['pricing', 'Pricing', ''],
+      ['website', 'Website', ''],
+      ['review', 'Review', ''],
+    ],
+    ['audience'],
+    [
+      { step: 'audience', label: 'Ages', value: '8 to 10' },
+      { step: 'pricing', label: 'Price', value: '$240.00' },
+    ],
+    null,
+  );
+  assert.deepEqual(sections, [
+    {
+      step: 'audience',
+      title: "Who it's for",
+      complete: true,
+      answers: [{ label: 'Ages', value: '8 to 10' }],
+    },
+    {
+      step: 'pricing',
+      title: 'Pricing',
+      complete: false,
+      answers: [{ label: 'Price', value: '$240.00' }],
+    },
+    { step: 'website', title: 'Website', complete: false, answers: [] },
+  ]);
 });

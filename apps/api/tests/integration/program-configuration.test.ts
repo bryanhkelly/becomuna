@@ -606,6 +606,8 @@ void test(
       // Calendar: dates, the calendar it follows, meetings, delivery and site.
       const yearId = randomUUID();
       const outsiderYearId = randomUUID();
+      const calendarId = randomUUID();
+      const closureId = randomUUID();
       psql(
         database,
         `INSERT INTO academic_years(id, operation_id, name, starts_on, ends_on)
@@ -613,8 +615,13 @@ void test(
                   ('${outsiderYearId}', '${outsider.site.operationId}', '2027-28', '2027-08-16', '2028-05-26');
          INSERT INTO academic_terms(id, year_id, name, starts_on, ends_on)
            VALUES ('${randomUUID()}', '${yearId}', 'Fall', '2027-08-16', '2027-12-17');
-         INSERT INTO operation_closures(id, operation_id, name, kind, starts_on, ends_on)
-           VALUES ('${randomUUID()}', '${founder.site.operationId}', 'Thanksgiving', 'holiday', '2027-11-25', '2027-11-26');`,
+         INSERT INTO calendars(id, operation_id, name, timezone)
+           VALUES ('${calendarId}', '${founder.site.operationId}', 'School calendar', 'America/Chicago');
+         INSERT INTO calendar_events(id, calendar_id, title, kind, starts_at, ends_at, state)
+           VALUES ('${closureId}', '${calendarId}', 'Thanksgiving', 'other', '2027-11-25 00:00-06', '2027-11-27 00:00-06', 'scheduled');
+         INSERT INTO operation_closures(id, operation_id, event_id, name, kind, starts_on, ends_on, declared_by, cancelled_sessions)
+           VALUES ('${closureId}', '${founder.site.operationId}', '${closureId}', 'Thanksgiving', 'holiday', '2027-11-25', '2027-11-26',
+                   (SELECT id FROM persons ORDER BY created_at LIMIT 1), 0);`,
       );
       const choices = await client.GET(
         '/api/v1/organizations/{organizationId}/program-calendar-choices',
