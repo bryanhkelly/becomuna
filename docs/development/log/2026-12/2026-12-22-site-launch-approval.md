@@ -12,7 +12,7 @@ Status: **implemented on branch `work/launch-approval` (Becomuna) and `work/laun
   - Commands `request_site_launch_approval` (organization managers; a per-organization `site-launch` base qualification, one open request, replay by command id) and `decide_site_launch_approval` (approvers; approve, or decline with a required note; approval grants the operation an institutional operating authorization issued by the approver's platform organization).
   - `ws06_decide_qualification` and `ws06_grant_operating_authorization` now also require `approve_site_launch`: an organization can no longer approve itself. This changes existing commands, so the API is released before the migration reaches primary.
 - **API** (OpenAPI and SDK regenerated): `GET …/sites/{siteId}/launch-approval`, `POST …/launch-approval/requests`, `GET /api/v1/platform/launch-approvals`, `POST /api/v1/platform/launch-approvals/{applicationId}/decision`.
-- **Brentwood** (`2d78fe38`, branch `work/launch-approval`): `LaunchApprovalPanel`, `LaunchApprovalsPage`, an `approval` prop on `LaunchStudioPage` and an `approval` section on `SiteSettingsPage`, with stories and the page catalog entry `administration.launch-approvals`.
+- **Brentwood** (main `9fa08bcf`): `LaunchApprovalPanel`, `LaunchApprovalsPage`, an `approval` prop on `LaunchStudioPage` and an `approval` section on `SiteSettingsPage`, with stories and the page catalog entry `administration.launch-approvals`.
 - **Web:** the Approval panel in Launch Studio (forms and assistant), the Launch approval section in site settings (organization managers ask; site-confined leaders read), and `/platform/launch-approvals` with a Launch approvals menu entry for holders of `approve_site_launch`.
 
 ## Verification
@@ -24,7 +24,7 @@ Status: **implemented on branch `work/launch-approval` (Becomuna) and `work/laun
 
 ## Remaining work
 
-- Merge the Brentwood branch to Brentwood main, rebuild the package from that commit, and repin (Becomuna's `ecosystem:check` requires the pinned revision on Brentwood main).
+- Brentwood is merged (main `9fa08bcf`) and pinned; `ecosystem:check` passes.
 - Register `0175` after `0174-native-meeting-recording` is registered: wrapper guarding the `0174` ledger row, manifest entry and checksums.
 - Both canonical CI jobs on one revision; merge; release the API; then apply `0175` to primary with the owner's authorization.
 - Withdrawing an approval is not offered yet.
