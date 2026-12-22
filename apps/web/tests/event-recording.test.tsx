@@ -2,16 +2,43 @@ import assert from 'node:assert/strict';
 import { after, afterEach, test } from 'node:test';
 import { installTestDom } from './dom.js';
 import {
-  EventRecordingControl,
   EventRecordingList,
-  EventRecordingNotice,
+  MeetingRecordingStatus,
   type EventRecording,
 } from '../src/components/event-recording.js';
+import { EventVideoPanel } from '../src/components/event-video-panel.js';
+import { eventVideoRecording } from '../src/components/event-recording.js';
+import type { MeetingRecordingControls } from '../src/lib/use-meeting-recording.js';
 
 const dom = installTestDom();
 const { cleanup, fireEvent, render } = await import('@testing-library/react');
 afterEach(cleanup);
 after(() => dom.window.close());
+
+const now = Date.parse('2026-12-21T18:00:00Z');
+const noCredential = () => Promise.reject(new Error('not requested'));
+
+/** The recording hook's state, as an organizer or attendee gets it. */
+function controls(
+  more: Partial<MeetingRecordingControls>,
+  calls: string[] = [],
+): MeetingRecordingControls {
+  return {
+    recording: false,
+    mode: null,
+    canRecord: true,
+    canRecordMeeting: true,
+    host: 'Avery Host',
+    recordsSelf: false,
+    recordings: null,
+    refresh: async () => {},
+    change: { pending: false, error: null, refreshError: null, accepted: null },
+    start: (mode: 'room' | 'host') => calls.push(`start:${mode}`),
+    stop: () => calls.push('stop'),
+    download: () => {},
+    ...more,
+  } as unknown as MeetingRecordingControls;
+}
 
 function control(
   recording: boolean,
@@ -20,15 +47,17 @@ function control(
 ) {
   const calls: string[] = [];
   const view = render(
-    <EventRecordingControl
-      recording={recording}
-      canRecord={canRecord}
-      canRecordMeeting={options.canRecordMeeting ?? true}
-      host="Avery Host"
-      recordsSelf={options.recordsSelf ?? false}
-      pending={false}
-      onStart={(mode) => calls.push(`start:${mode}`)}
-      onStop={() => calls.push('stop')}
+    <MeetingRecordingStatus
+      recording={controls(
+        {
+          recording,
+          mode: recording ? 'room' : null,
+          canRecord,
+          canRecordMeeting: options.canRecordMeeting ?? true,
+          recordsSelf: options.recordsSelf ?? false,
+        },
+        calls,
+      )}
     />,
   );
   return { calls, view };
@@ -63,14 +92,46 @@ void test('organizers record the host or the whole meeting, and stop; others get
   assert.equal(attendee.view.queryByRole('button'), null);
 });
 
-void test('everyone is told the meeting is being recorded', () => {
-  const view = render(<EventRecordingNotice mode="room" host="Avery Host" />);
-  assert.ok(view.getByText(/This meeting is being recorded/));
-  assert.ok(view.getByText(/you agree to be recorded/));
+void test('everyone who may join is told what is recorded, before the room', () => {
+  const panel = (mode: 'room' | 'host', more: Record<string, unknown> = {}) =>
+    render(
+      <EventVideoPanel
+        video={{
+          meetingKind: 'native',
+          canJoin: true,
+          canManage: false,
+          nativeAvailable: true,
+          startsAt: '2026-12-21T17:50:00Z',
+          endsAt: '2026-12-21T19:00:00Z',
+          admissionRequired: false,
+          admission: 'none',
+          participation: 'participant',
+          ...more,
+        }}
+        pending={false}
+        controls={false}
+        requestCredential={noCredential}
+        recording={eventVideoRecording(
+          controls({ recording: true, mode, canRecord: false }),
+        )}
+        now={now}
+      />,
+    );
+  const room = panel('room');
+  assert.ok(room.getByText(/This meeting is being recorded/));
+  assert.ok(room.getByText(/you agree to be recorded/));
   cleanup();
-  const host = render(<EventRecordingNotice mode="host" host="Avery Host" />);
+  const host = panel('host');
   assert.ok(host.getByText(/Avery Host, the host, is being recorded/));
   assert.ok(host.getByText(/Nobody else is recorded/));
+  cleanup();
+  const waiting = panel('room', {
+    canJoin: false,
+    admissionRequired: true,
+    admission: 'waiting',
+  });
+  assert.ok(waiting.getByText(/You are in the waiting room/));
+  assert.ok(waiting.getByText(/This meeting is being recorded/));
 });
 
 void test('organizers download only finished recordings', () => {

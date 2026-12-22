@@ -7,7 +7,7 @@ import type { RequestNativeMediaCredential } from '../lib/use-native-media-room.
 import { MutationNotice } from './mutation-notice.js';
 import { EventVideoPanel } from './event-video-panel.js';
 import { useMeetingRecording } from '../lib/use-meeting-recording.js';
-import { EventRecordingList, EventRecordingStatus } from './event-recording.js';
+import { EventRecordingList, eventVideoRecording } from './event-recording.js';
 
 /**
  * Becomuna-hosted video of a person's appointment. Its owner adds, removes
@@ -89,24 +89,24 @@ export function AppointmentVideo({ eventId }: { eventId: string }) {
       onRemove={remove}
       requestCredential={requestCredential}
       audience="Invitees who have not declined"
-      notice={
-        <>
-          <EventRecordingStatus recording={recording} />
-          {recording.recordings ? (
-            <EventRecordingList
-              recordings={recording.recordings}
-              pending={recording.change.pending}
-              onDownload={recording.download}
-            />
-          ) : null}
-          <MutationNotice
-            error={change.error}
-            refreshError={change.refreshError}
-            accepted={
-              change.accepted ? 'The online video change was saved.' : null
-            }
+      recording={eventVideoRecording(recording)}
+      recordings={
+        recording.recordings ? (
+          <EventRecordingList
+            recordings={recording.recordings}
+            pending={recording.change.pending}
+            onDownload={recording.download}
           />
-        </>
+        ) : null
+      }
+      notice={
+        <MutationNotice
+          error={change.error}
+          refreshError={change.refreshError}
+          accepted={
+            change.accepted ? 'The online video change was saved.' : null
+          }
+        />
       }
     />
   );

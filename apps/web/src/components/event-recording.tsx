@@ -1,12 +1,10 @@
 import {
-  Button,
-  Notice,
-  RecordList,
-  RecordRow,
-  StatusBadge,
+  OnlineMeetingRecordingList,
+  OnlineMeetingRecordingStatus,
 } from '@becomuna/brentwood';
 import { formatDateTime } from '../lib/format.js';
 import type { MeetingRecordingControls } from '../lib/use-meeting-recording.js';
+import type { EventVideoRecording } from './event-video-panel.js';
 import { MutationNotice } from './mutation-notice.js';
 
 export interface EventRecording {
@@ -24,120 +22,7 @@ export interface EventRecording {
   recorded: string | null;
 }
 
-/** Told to everyone who may join while the meeting is recorded: the whole
- * meeting, or only its host. */
-export function EventRecordingNotice({
-  mode,
-  host,
-}: {
-  mode: 'room' | 'host' | null;
-  host: string | null;
-}) {
-  if (mode === 'host') {
-    return (
-      <Notice tone="attention">
-        {host ? `${host}, the host,` : 'The host'} is being recorded, with their
-        shared screen. Nobody else is recorded. Organizers can see the
-        recording.
-      </Notice>
-    );
-  }
-  return (
-    <Notice tone="attention">
-      This meeting is being recorded. Organizers can see the recording. By
-      joining or staying, you agree to be recorded.
-    </Notice>
-  );
-}
-
-/** An organizer's Record (only the host, or the whole meeting) or Stop
- * recording commands; nothing for others. */
-export function EventRecordingControl({
-  recording,
-  canRecord,
-  canRecordMeeting,
-  host,
-  recordsSelf,
-  pending,
-  onStart,
-  onStop,
-}: {
-  recording: boolean;
-  canRecord: boolean;
-  canRecordMeeting: boolean;
-  host: string | null;
-  recordsSelf: boolean;
-  pending: boolean;
-  onStart: (mode: 'room' | 'host') => void;
-  onStop: () => void;
-}) {
-  if (!canRecord) return null;
-  if (recording) {
-    return (
-      <Button
-        type="button"
-        variant="outline"
-        loading={pending}
-        disabled={pending}
-        onClick={onStop}
-      >
-        Stop recording
-      </Button>
-    );
-  }
-  const hostLabel = recordsSelf
-    ? 'Record only me'
-    : host
-      ? `Record only ${host}`
-      : 'Record only the host';
-  return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        loading={pending}
-        disabled={pending}
-        onClick={() => onStart('host')}
-      >
-        {hostLabel}
-      </Button>
-      {canRecordMeeting ? (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={pending}
-          onClick={() => onStart('room')}
-        >
-          Record whole meeting
-        </Button>
-      ) : null}
-    </>
-  );
-}
-
-function length(ms: number | null) {
-  if (ms === null) return null;
-  const minutes = Math.max(1, Math.round(ms / 60_000));
-  return minutes === 1 ? '1 minute' : `${minutes} minutes`;
-}
-
-function badge(state: EventRecording['state']) {
-  switch (state) {
-    case 'starting':
-    case 'recording':
-      return <StatusBadge tone="attention">Recording</StatusBadge>;
-    case 'stopping':
-      return <StatusBadge tone="info">Saving</StatusBadge>;
-    case 'available':
-      return <StatusBadge tone="success">Ready</StatusBadge>;
-    case 'failed':
-      return <StatusBadge tone="danger">Failed</StatusBadge>;
-    default:
-      return <StatusBadge tone="neutral">Deleted</StatusBadge>;
-  }
-}
-
-/** An event's recordings, for its organizers. Files are kept 90 days. */
+/** A meeting's recordings, for its organizers. Files are kept 90 days. */
 export function EventRecordingList({
   recordings,
   pending,
@@ -148,82 +33,70 @@ export function EventRecordingList({
   onDownload: (recordingId: string) => void;
 }) {
   return (
-    <RecordList
-      label="Recordings"
-      headingLevel="h3"
-      presentation="plain"
-      empty="This meeting has not been recorded."
-    >
-      {recordings.map((item) => {
-        const facts = [
-          item.mode === 'host'
-            ? `Only ${item.recorded ?? 'the host'}`
-            : 'Whole meeting',
-          `Started by ${item.startedBy}`,
-          length(item.durationMs),
-          item.state === 'available' && item.expiresAt
-            ? `Kept until ${formatDateTime(item.expiresAt)}`
-            : null,
-          item.state === 'failed' ? item.failure : null,
-        ].filter(Boolean);
-        return (
-          <RecordRow
-            key={item.recordingId}
-            title={formatDateTime(item.requestedAt)}
-            detail={facts.join(' · ')}
-            status={badge(item.state)}
-            {...(item.state === 'available'
-              ? {
-                  actions: (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={pending}
-                      onClick={() => onDownload(item.recordingId)}
-                    >
-                      Download
-                    </Button>
-                  ),
-                }
-              : {})}
-          />
-        );
-      })}
-    </RecordList>
+    <OnlineMeetingRecordingList
+      recordings={recordings.map((item) => ({
+        recordingId: item.recordingId,
+        state: item.state,
+        requestedLabel: formatDateTime(item.requestedAt),
+        startedBy: item.startedBy,
+        durationMs: item.durationMs,
+        keptUntilLabel: item.expiresAt ? formatDateTime(item.expiresAt) : null,
+        failure: item.failure,
+        mode: item.mode,
+        recorded: item.recorded,
+      }))}
+      pending={pending}
+      onDownload={onDownload}
+    />
   );
 }
 
-/** The recording notice everyone sees, the organizer's command and its
- * outcome, for the meeting on the event's overview. */
-export function EventRecordingStatus({
-  recording,
-}: {
-  recording: MeetingRecordingControls;
-}) {
-  const control = (
-    <EventRecordingControl
-      recording={recording.recording}
-      canRecord={recording.canRecord}
-      canRecordMeeting={recording.canRecordMeeting}
-      host={recording.host}
-      recordsSelf={recording.recordsSelf}
-      pending={recording.change.pending}
-      onStart={recording.start}
-      onStop={recording.stop}
-    />
-  );
-  return (
-    <>
-      {recording.recording ? (
-        <EventRecordingNotice mode={recording.mode} host={recording.host} />
-      ) : null}
-      {recording.canRecord ? <div className="action-row">{control}</div> : null}
+/** The recording notice everyone sees (the whole meeting or only its host),
+ * the organizer's Record only the host, Record whole meeting or Stop
+ * recording commands and their outcome, for the Brentwood meeting pattern. */
+export function eventVideoRecording(
+  recording: MeetingRecordingControls,
+): EventVideoRecording {
+  return {
+    state: recording.recording
+      ? { mode: recording.mode ?? 'room', host: recording.host }
+      : null,
+    ...(recording.canRecord
+      ? {
+          control: {
+            recording: recording.recording,
+            onStart: recording.start,
+            onStop: recording.stop,
+            host: recording.host,
+            recordsSelf: recording.recordsSelf,
+            canRecordMeeting: recording.canRecordMeeting,
+            pending: recording.change.pending,
+          },
+        }
+      : {}),
+    notice: (
       <MutationNotice
         error={recording.change.error}
         refreshError={recording.change.refreshError}
         accepted={null}
       />
-    </>
+    ),
+  };
+}
+
+/** The recording region alone, where a meeting is shown by another page
+ * region, such as a Class Session. */
+export function MeetingRecordingStatus({
+  recording,
+}: {
+  recording: MeetingRecordingControls;
+}) {
+  const view = eventVideoRecording(recording);
+  return (
+    <OnlineMeetingRecordingStatus
+      recording={view.state}
+      {...(view.control ? { control: view.control } : {})}
+      notice={view.notice}
+    />
   );
 }

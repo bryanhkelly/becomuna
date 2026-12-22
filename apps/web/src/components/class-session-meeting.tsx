@@ -12,7 +12,10 @@ import type { RequestNativeMediaCredential } from '../lib/use-native-media-room.
 import { MeetingLaunchButton } from './meeting-launch-button.js';
 import { MutationNotice } from './mutation-notice.js';
 import { useMeetingRecording } from '../lib/use-meeting-recording.js';
-import { EventRecordingList, EventRecordingStatus } from './event-recording.js';
+import {
+  EventRecordingList,
+  MeetingRecordingStatus,
+} from './event-recording.js';
 import { NativeMediaRoom } from './native-media-room.js';
 
 /**
@@ -130,7 +133,7 @@ function OnlineMeeting({
     >
       {meeting ? (
         <div className="page-stack">
-          {native ? <EventRecordingStatus recording={recording} /> : null}
+          {native ? <MeetingRecordingStatus recording={recording} /> : null}
           {meeting.meetingKind === 'native' && meeting.canJoin ? (
             <NativeMediaRoom requestCredential={requestCredential} />
           ) : null}
