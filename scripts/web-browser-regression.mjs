@@ -3329,6 +3329,58 @@ try {
         for (const design of ['Atlas', 'Folio', 'Summit']) {
           await page.getByText(design, { exact: true }).first().waitFor();
         }
+        // Launch Studio's website step is the six-step studio over those
+        // designs: choose one, write the content, save a revision through
+        // the canonical API, and reopen it from the persisted revision.
+        await page.goto(
+          new URL(
+            `/organizations/${persona.organizationId}/operations/10000000-0000-4000-8000-000000003001/sites/10000000-0000-4000-8000-000000002001/website`,
+            webUrl,
+          ).toString(),
+        );
+        await page
+          .getByRole('heading', { name: 'Website & Brand', exact: true })
+          .waitFor();
+        const step = (name) =>
+          page
+            .getByRole('button', { name: new RegExp(name) })
+            .first()
+            .click();
+        await page.getByRole('radio', { name: /^Atlas/ }).check();
+        await step('Brand Identity');
+        await page
+          .getByRole('textbox', { name: /^Site identity/ })
+          .fill('Harbor Learning Collective');
+        await step('Your Content');
+        await page.getByRole('radio', { name: /^About us/ }).check();
+        await page
+          .getByRole('textbox', { name: /^About/ })
+          .fill('Community-rooted learning for adults and families.');
+        await page.getByRole('radio', { name: /^Contact/ }).check();
+        await page
+          .getByRole('textbox', { name: /^Public contact/ })
+          .fill('learning@example.org');
+        await step('Review & Finish');
+        await page
+          .getByRole('button', { name: 'Save website revision', exact: true })
+          .click();
+        await page.getByText('Website revision saved.').waitFor();
+        await page
+          .getByRole('button', { name: 'Create preview grant', exact: true })
+          .waitFor();
+        await page.reload();
+        await page
+          .getByRole('heading', { name: 'Website & Brand', exact: true })
+          .waitFor();
+        await step('Review & Finish');
+        await page.getByText('All changes saved', { exact: true }).waitFor();
+        await step('Choose Wireframe');
+        assert.equal(
+          await page.getByRole('radio', { name: /^Atlas/ }).isChecked(),
+          true,
+          'The saved design reopens from the persisted revision',
+        );
+        await inspect(page, 'Website studio', 1440);
         // Program Studio: an organization administrator creates a program
         // from a blank start, then says who it's for and what learners earn,
         // each saved through the canonical API.

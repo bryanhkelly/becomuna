@@ -537,6 +537,42 @@ void test(
       }
       assert.equal(published.length, 11);
 
+      // The studio read: the site's websites and a website's saved revisions.
+      const sites = await client.GET(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites',
+        { params: { path, query: { limit: 50 } }, headers },
+      );
+      assert.equal(sites.response.status, 200);
+      for (const item of published) {
+        const listed = sites.data?.items.find((entry) => entry.id === item.id);
+        assert.equal(listed?.latestRevision, 1, item.code);
+        assert.equal(listed?.publishedRevision, 1, item.code);
+      }
+      const revisions = await client.GET(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions',
+        { params: { path: { ...path, websiteId: published[0]!.id } }, headers },
+      );
+      assert.equal(revisions.response.status, 200);
+      assert.equal(revisions.data?.items.length, 1);
+      const saved = revisions.data!.items[0]!;
+      assert.equal(saved.revision, 1);
+      assert.equal(saved.published, true);
+      assert.equal(saved.brandVersionId, brandVersionId);
+      assert.deepEqual(saved.content, { website });
+      assert.deepEqual(saved.brandTokens, brandTokens);
+      await signIn('learner-a');
+      const deniedRevisions = await client.GET(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions',
+        { params: { path: { ...path, websiteId: published[0]!.id } }, headers },
+      );
+      assert.equal(deniedRevisions.response.status, 403);
+      const deniedSites = await client.GET(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites',
+        { params: { path }, headers },
+      );
+      assert.equal(deniedSites.response.status, 403);
+      await signIn('staff-a');
+
       // Controlled domain-verification fixture, not a live DNS assertion.
       psql(
         DATABASE,
