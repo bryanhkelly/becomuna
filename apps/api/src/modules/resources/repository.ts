@@ -628,65 +628,96 @@ export function authorizeAppointmentMeetingJoin(
   );
 }
 
-// Organizer-started recordings of an organization event's native video
-// (0174).
-export function beginOrganizationEventRecording(
+// Recordings of a native meeting (0174): an organization event or appointment
+// by its calendar event id, or a Class Session by its occurrence id in the
+// selected workspace.
+export interface RecordingTarget {
+  kind: 'event' | 'appointment' | 'session';
+  subjectId: string;
+  organizationId: string | null;
+  operationId: string | null;
+  siteId: string | null;
+}
+
+function targetArguments(target: RecordingTarget) {
+  return [
+    target.kind,
+    target.subjectId,
+    target.organizationId,
+    target.operationId,
+    target.siteId,
+  ];
+}
+
+export function beginMeetingRecording(
   sql: Sql,
   command: EventCommand,
-  eventId: string,
+  target: RecordingTarget,
   recordingId: string,
+  mode: RecordingMode,
 ) {
   return sql.query<{
     recording_id: string;
-    state:
-      | 'starting'
-      | 'recording'
-      | 'stopping'
-      | 'available'
-      | 'failed'
-      | 'expired';
+    state: OrganizationEventRecordingRow['state'];
     provider_room_name: string;
     object_key: string;
+    provider_connection_id: string;
+    mode: RecordingMode;
+    provider_identity: string | null;
   }>(
-    'SELECT * FROM becomuna_auth.begin_organization_event_recording($1,$2,$3,$4)',
-    [command.sessionId, command.digest, eventId, recordingId],
+    'SELECT * FROM becomuna_auth.begin_meeting_recording($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+    [
+      command.sessionId,
+      command.digest,
+      ...targetArguments(target),
+      recordingId,
+      mode,
+    ],
   );
 }
 
-export function confirmOrganizationEventRecording(
+export function confirmMeetingRecording(
   sql: Sql,
   command: EventCommand,
-  eventId: string,
   recordingId: string,
   egressId: string,
 ) {
   return sql.query<{ state: string }>(
-    'SELECT becomuna_auth.confirm_organization_event_recording($1,$2,$3,$4,$5) AS state',
-    [command.sessionId, command.digest, eventId, recordingId, egressId],
+    'SELECT becomuna_auth.confirm_meeting_recording($1,$2,$3,$4) AS state',
+    [command.sessionId, command.digest, recordingId, egressId],
   );
 }
 
-export function stopOrganizationEventRecording(
+export function stopMeetingRecording(
   sql: Sql,
   command: EventCommand,
-  eventId: string,
+  target: RecordingTarget,
 ) {
   return sql.query<{ recording_id: string; egress_id: string | null }>(
-    'SELECT * FROM becomuna_auth.stop_organization_event_recording($1,$2,$3)',
-    [command.sessionId, command.digest, eventId],
+    'SELECT * FROM becomuna_auth.stop_meeting_recording($1,$2,$3,$4,$5,$6,$7)',
+    [command.sessionId, command.digest, ...targetArguments(target)],
   );
 }
 
-export function organizationEventRecordingState(
+export function meetingRecordingState(
   sql: Sql,
   command: EventCommand,
-  eventId: string,
+  target: RecordingTarget,
 ) {
-  return sql.query<{ recording: boolean; can_record: boolean }>(
-    'SELECT * FROM becomuna_auth.organization_event_recording_state($1,$2,$3)',
-    [command.sessionId, command.digest, eventId],
+  return sql.query<{
+    recording: boolean;
+    can_record: boolean;
+    mode: RecordingMode | null;
+    room_allowed: boolean;
+    host_name: string | null;
+  }>(
+    'SELECT * FROM becomuna_auth.meeting_recording_state($1,$2,$3,$4,$5,$6,$7)',
+    [command.sessionId, command.digest, ...targetArguments(target)],
   );
 }
+
+/** The whole meeting, or only its host. */
+export type RecordingMode = 'room' | 'host';
 
 export interface OrganizationEventRecordingRow {
   recording_id: string;
@@ -699,27 +730,34 @@ export interface OrganizationEventRecordingRow {
   size_bytes: string | number | null;
   expires_at: Date | null;
   failure: string | null;
+  mode: RecordingMode;
+  recorded_name: string | null;
 }
 
-export function organizationEventRecordings(
+export function meetingRecordings(
   sql: Sql,
   command: EventCommand,
-  eventId: string,
+  target: RecordingTarget,
 ) {
   return sql.query<OrganizationEventRecordingRow>(
-    'SELECT * FROM becomuna_auth.organization_event_recordings($1,$2,$3)',
-    [command.sessionId, command.digest, eventId],
+    'SELECT * FROM becomuna_auth.meeting_recordings($1,$2,$3,$4,$5,$6,$7)',
+    [command.sessionId, command.digest, ...targetArguments(target)],
   );
 }
 
-export function authorizeOrganizationEventRecordingDownload(
+export function authorizeMeetingRecordingDownload(
   sql: Sql,
   command: EventCommand,
-  eventId: string,
+  target: RecordingTarget,
   recordingId: string,
 ) {
   return sql.query<{ object_key: string }>(
-    'SELECT becomuna_auth.authorize_organization_event_recording_download($1,$2,$3,$4) AS object_key',
-    [command.sessionId, command.digest, eventId, recordingId],
+    'SELECT becomuna_auth.authorize_meeting_recording_download($1,$2,$3,$4,$5,$6,$7,$8) AS object_key',
+    [
+      command.sessionId,
+      command.digest,
+      ...targetArguments(target),
+      recordingId,
+    ],
   );
 }

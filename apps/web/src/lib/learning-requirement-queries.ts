@@ -1,4 +1,4 @@
-import { iterateCollection } from '@becomuna/sdk';
+import { iterateCollection, type paths } from '@becomuna/sdk';
 import { unwrap } from './api.js';
 import { formatDate } from './format.js';
 import type {
@@ -183,5 +183,59 @@ export function useLearnerOutcomes(
       }
       return options;
     },
+  );
+}
+
+export type EnrollmentRequirementDetail =
+  paths['/api/v1/enrollments/{enrollmentId}/requirements']['get']['responses'][200]['content']['application/json']['items'][number];
+export type EnrollmentOutcomeOption =
+  paths['/api/v1/enrollments/{enrollmentId}/outcome-options']['get']['responses'][200]['content']['application/json']['items'][number];
+
+/**
+ * An enrollment's requirements with the titles their author wrote, readable
+ * by the learner, their guardians and enrollment staff without catalog access.
+ */
+export function useEnrollmentRequirementDetails(enrollmentId: string) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  return useSdkQuery(
+    `${scopeKey}:enrollment:${enrollmentId}:requirement-details`,
+    (signal) =>
+      iterateCollection<EnrollmentRequirementDetail>(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/enrollments/{enrollmentId}/requirements',
+              {
+                headers,
+                signal,
+                params: { path: { enrollmentId }, query: page(cursor) },
+              },
+            ),
+          ),
+        { signal },
+      ),
+  );
+}
+
+/**
+ * The learner's current class outcomes in the enrollment's program, each with
+ * the open requirements it meets, for a learner or guardian to cite.
+ */
+export function useEnrollmentOutcomeOptions(
+  enrollmentId: string,
+  enabled: boolean,
+) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  return useOptionalSdkQuery(
+    enabled,
+    `${scopeKey}:enrollment:${enrollmentId}:outcome-options`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/enrollments/{enrollmentId}/outcome-options', {
+          headers,
+          signal,
+          params: { path: { enrollmentId } },
+        }),
+      ).items,
   );
 }

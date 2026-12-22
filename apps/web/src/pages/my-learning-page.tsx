@@ -18,8 +18,9 @@ import { queryFailure } from '../lib/collection-view.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useUrlChoice } from '../lib/url-state.js';
+import { MyApplications } from '../components/my-applications.js';
 
-const sections = ['overview', 'classes', 'programs'] as const;
+const sections = ['overview', 'classes', 'programs', 'applications'] as const;
 
 export function MyLearningPage() {
   const { client, context, scopeKey, session } = useScopedSdk();
@@ -88,6 +89,21 @@ export function MyLearningPage() {
                 headingLevel="h3"
               >
                 <ProgramProgress />
+              </PageSection>
+            ) : null,
+        },
+        {
+          id: 'applications',
+          label: 'Applications',
+          // Applications read only while their section is open.
+          content:
+            section === 'applications' ? (
+              <PageSection
+                title="Applications"
+                description="Your applications to learning opportunities and what each one needs next."
+                headingLevel="h3"
+              >
+                <MyApplications />
               </PageSection>
             ) : null,
         },

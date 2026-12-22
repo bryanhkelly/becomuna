@@ -473,6 +473,29 @@ void test(
       );
       assert.equal(submittedHistory.data?.items[0]?.state, 'submitted');
       assert.equal(submittedHistory.data?.items[0]?.offerId, null);
+      // Applications across opportunities, named for the applicant.
+      const myApplications = await client.GET('/api/v1/me/applications');
+      assert.equal(myApplications.response.status, 200);
+      const mine = myApplications.data?.items.find(
+        (item) => item.applicationId === applicationId,
+      );
+      assert.ok(mine, 'applicant reads the application across opportunities');
+      assert.equal(mine.state, 'submitted');
+      assert.ok(mine.deploymentName);
+      assert.equal(Object.hasOwn(mine, 'decisionReason'), false);
+      assert.ok(
+        Number(
+          read(
+            `SELECT count(*) FROM notifications WHERE payload->>'event' = 'admission.application.submitted' AND payload->>'applicationId' = '${applicationId}'`,
+          ),
+        ) > 0,
+        'enrollment staff are told about a submitted application',
+      );
+      const deniedSingle = await client.GET(
+        '/api/v1/operations/{operationId}/applications/{applicationId}',
+        { params: { path: { operationId: HARBOR, applicationId } } },
+      );
+      assert.equal(deniedSingle.response.status, 404);
       const deniedQueue = await client.GET(
         '/api/v1/operations/{operationId}/applications',
         { params: { path: { operationId: HARBOR } } },
@@ -492,6 +515,13 @@ void test(
       assert.equal(submittedQueue.data?.items.length, 1);
       assert.equal(submittedQueue.data?.items[0]?.applicationId, applicationId);
       assert.equal(submittedQueue.data?.items[0]?.personId, UMA);
+      const singleApplication = await client.GET(
+        '/api/v1/operations/{operationId}/applications/{applicationId}',
+        { params: { path: { operationId: HARBOR, applicationId } } },
+      );
+      assert.equal(singleApplication.response.status, 200);
+      assert.equal(singleApplication.data?.applicationId, applicationId);
+      assert.equal(singleApplication.data?.personId, UMA);
       const applicationReview = await client.POST(
         '/api/v1/applications/{applicationId}/reviews',
         { params: { path: { applicationId } } },
@@ -511,6 +541,13 @@ void test(
       );
       assert.equal(prop(decision.data, 'decision'), 'admit');
       const offerId = text(decision.data, 'offerId');
+      assert.equal(
+        read(
+          `SELECT count(*) FROM notifications WHERE person_id = '${UMA}' AND payload->>'event' = 'admission.decided' AND payload->>'applicationId' = '${applicationId}'`,
+        ),
+        '1',
+        'the applicant is told about the decision',
+      );
       const decidedQueue = await client.GET(
         '/api/v1/operations/{operationId}/applications',
         {
@@ -563,6 +600,17 @@ void test(
       });
       assert.equal(withdrawDraft.response.status, 200);
       const withdrawApplicationId = text(withdrawDraft.data, 'applicationId');
+      // A draft is submitted by its own id, whatever key created it.
+      const resubmitted = await client.POST(
+        '/api/v1/applications/{applicationId}/submission',
+        { params: { path: { applicationId: withdrawApplicationId } } },
+      );
+      assert.equal(resubmitted.response.status, 200);
+      assert.equal(text(resubmitted.data, 'state'), 'submitted');
+      assert.equal(
+        text(resubmitted.data, 'applicationId'),
+        withdrawApplicationId,
+      );
       const applicationWithdrawn = await client.POST(
         '/api/v1/applications/{applicationId}/withdrawal',
         { params: { path: { applicationId: withdrawApplicationId } } },
@@ -576,6 +624,15 @@ void test(
       );
       assert.equal(unrelatedHistory.response.status, 200);
       assert.deepEqual(unrelatedHistory.data?.items, []);
+      const unrelatedMine = await client.GET('/api/v1/me/applications');
+      assert.equal(unrelatedMine.response.status, 200);
+      assert.equal(
+        unrelatedMine.data?.items.some(
+          (item) => item.applicationId === applicationId,
+        ),
+        false,
+        'an unrelated person does not read the application',
+      );
       await signIn('staff-a');
       const enrolled = await client.POST('/api/v1/class-enrollments', {
         body: {

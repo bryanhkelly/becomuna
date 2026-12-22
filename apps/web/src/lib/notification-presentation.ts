@@ -7,6 +7,7 @@ import {
   type paths,
 } from '@becomuna/sdk';
 import type { NotificationItem } from '@becomuna/brentwood';
+import { learnerAssessmentPath, scoringPath } from './assessment-governance.js';
 import { recordPath } from './record-routes.js';
 
 export type StoredNotification =
@@ -62,6 +63,23 @@ export function notificationDestination(
       });
       return `/messages?${query.toString()}`;
     }
+    case 'admission_submitted':
+    case 'admission_offer_responded':
+      return `/enrollments?application=${encodeURIComponent(subject.applicationId)}`;
+    case 'admission_decided':
+    case 'admission_offer_changed':
+    case 'admission_information_requested':
+      return subject.family
+        ? '/family?section=applications'
+        : '/learning?section=applications';
+    case 'requirement_changed':
+      return subject.family
+        ? '/family?section=programs'
+        : '/learning?section=programs';
+    case 'assessment_scorer_appointed':
+      return scoringPath(subject.scoringAssignmentId, subject.classId);
+    case 'assessment_access_granted':
+      return learnerAssessmentPath(subject.classId, subject.administrationId);
     case 'purchase_fulfilled':
     case 'purchase_refunded':
       return '/me/settings/purchases';
@@ -147,6 +165,32 @@ function notificationBody(subject: NotificationSubject | undefined): string {
         : 'Your enrollment changed.';
     case 'private_class_message':
       return 'You have a new message in a Class conversation.';
+    case 'admission_submitted':
+      return 'An application is ready for review.';
+    case 'admission_offer_responded':
+      return subject.state === 'accepted'
+        ? 'An applicant accepted their admission offer.'
+        : 'An applicant declined their admission offer.';
+    case 'admission_decided':
+      return subject.family
+        ? 'A decision was made on an application for a learner you support.'
+        : 'A decision was made on your application.';
+    case 'admission_offer_changed':
+      return subject.family
+        ? 'An admission offer for a learner you support is no longer open.'
+        : 'Your admission offer is no longer open.';
+    case 'admission_information_requested':
+      return subject.family
+        ? 'The registrar needs more information for an application of a learner you support.'
+        : 'The registrar needs more information for your application.';
+    case 'requirement_changed':
+      return subject.family
+        ? 'A program requirement for a learner you support changed.'
+        : 'A program requirement changed.';
+    case 'assessment_scorer_appointed':
+      return 'You were appointed to score an assessment.';
+    case 'assessment_access_granted':
+      return 'An assessment is open for you to take.';
     case 'purchase_fulfilled':
       return 'Your purchase is complete and your access is active.';
     case 'purchase_refunded':
@@ -227,6 +271,20 @@ function actionLabel(subject: NotificationSubject): string {
       return subject.family ? 'Open family' : 'Open learning';
     case 'private_class_message':
       return 'Open conversation';
+    case 'admission_submitted':
+    case 'admission_offer_responded':
+      return 'Review application';
+    case 'admission_decided':
+    case 'admission_offer_changed':
+      return 'View application';
+    case 'admission_information_requested':
+      return 'Update application';
+    case 'requirement_changed':
+      return 'View program progress';
+    case 'assessment_scorer_appointed':
+      return 'Open scoring assignment';
+    case 'assessment_access_granted':
+      return 'Take assessment';
     case 'purchase_fulfilled':
     case 'purchase_refunded':
       return 'View purchases';

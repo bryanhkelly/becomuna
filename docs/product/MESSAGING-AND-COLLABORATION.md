@@ -16,7 +16,7 @@ Threads, replies, read state, contextual Class/lesson/Study Group correspondence
 
 ## Business rules
 
-One message engine. Study Groups own membership and lifecycle, not separate message storage. Explicit recipients and dynamic membership are distinct. Organization access alone does not authorize correspondence. Notification intent is not provider delivery.
+One message engine. Study Groups own membership and lifecycle, not separate message storage. Explicit recipients and dynamic membership are distinct. Organization access alone does not authorize correspondence. Notification intent is not provider delivery. Optional notification email and digests carry a one-click unsubscribe link to a public page as well as the unsubscribe headers.
 
 ## Lifecycle
 

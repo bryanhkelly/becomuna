@@ -70,6 +70,7 @@ SCENARIOS = [
     ROOT / "schema" / "closure" / "curriculum-plan-scaffold-scenario.sql",
     ROOT / "schema" / "scenarios" / "ai_job_execution_durability.sql",
     ROOT / "schema" / "scenarios" / "launch_foundation.sql",
+    ROOT / "schema" / "scenarios" / "learner_journey_notifications.sql",
 ]
 
 

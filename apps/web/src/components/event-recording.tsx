@@ -1,6 +1,9 @@
-import { OnlineMeetingRecordingList } from '@becomuna/brentwood';
+import {
+  OnlineMeetingRecordingList,
+  OnlineMeetingRecordingStatus,
+} from '@becomuna/brentwood';
 import { formatDateTime } from '../lib/format.js';
-import type { EventRecordingControls } from '../lib/use-event-recording.js';
+import type { MeetingRecordingControls } from '../lib/use-meeting-recording.js';
 import type { EventVideoRecording } from './event-video-panel.js';
 import { MutationNotice } from './mutation-notice.js';
 
@@ -15,9 +18,11 @@ export interface EventRecording {
   sizeBytes: number | null;
   expiresAt: string | null;
   failure: string | null;
+  mode: 'room' | 'host';
+  recorded: string | null;
 }
 
-/** An event's recordings, for its organizers. Files are kept 90 days. */
+/** A meeting's recordings, for its organizers. Files are kept 90 days. */
 export function EventRecordingList({
   recordings,
   pending,
@@ -37,6 +42,8 @@ export function EventRecordingList({
         durationMs: item.durationMs,
         keptUntilLabel: item.expiresAt ? formatDateTime(item.expiresAt) : null,
         failure: item.failure,
+        mode: item.mode,
+        recorded: item.recorded,
       }))}
       pending={pending}
       onDownload={onDownload}
@@ -44,19 +51,25 @@ export function EventRecordingList({
   );
 }
 
-/** The recording notice everyone sees, the organizer's Record or Stop
- * recording command and its outcome, for the Brentwood meeting pattern. */
+/** The recording notice everyone sees (the whole meeting or only its host),
+ * the organizer's Record only the host, Record whole meeting or Stop
+ * recording commands and their outcome, for the Brentwood meeting pattern. */
 export function eventVideoRecording(
-  recording: EventRecordingControls,
+  recording: MeetingRecordingControls,
 ): EventVideoRecording {
   return {
-    recording: recording.recording,
+    state: recording.recording
+      ? { mode: recording.mode ?? 'room', host: recording.host }
+      : null,
     ...(recording.canRecord
       ? {
           control: {
             recording: recording.recording,
             onStart: recording.start,
             onStop: recording.stop,
+            host: recording.host,
+            recordsSelf: recording.recordsSelf,
+            canRecordMeeting: recording.canRecordMeeting,
             pending: recording.change.pending,
           },
         }
@@ -69,4 +82,21 @@ export function eventVideoRecording(
       />
     ),
   };
+}
+
+/** The recording region alone, where a meeting is shown by another page
+ * region, such as a Class Session. */
+export function MeetingRecordingStatus({
+  recording,
+}: {
+  recording: MeetingRecordingControls;
+}) {
+  const view = eventVideoRecording(recording);
+  return (
+    <OnlineMeetingRecordingStatus
+      recording={view.state}
+      {...(view.control ? { control: view.control } : {})}
+      notice={view.notice}
+    />
+  );
 }

@@ -41,7 +41,7 @@ export function ClassAssessmentsTab({
   const { session } = useScopedSdk();
   const [lifecycle, setLifecycle] =
     useState<AssessmentLifecycle>(emptyLifecycle);
-  const roles = useRoleAssignments(organizationId);
+  const roles = useRoleAssignments(organizationId, classId);
   const workspace = session?.workspace;
   const canAuthor = Boolean(workspace?.capabilities.includes('write_catalog'));
   const owner = workspace?.organizationId ?? '';

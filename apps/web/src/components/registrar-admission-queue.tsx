@@ -10,7 +10,9 @@ import {
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  useRegistrarAdmissionApplication,
   useRegistrarAdmissionQueue,
+  useRegistrarDeploymentApplications,
   type RegistrarApplication,
 } from '../lib/admission-queries.js';
 import { formatDateTime } from '../lib/format.js';
@@ -121,7 +123,7 @@ function AdmissionQueue({
   const opportunity = review ? search.get('deploymentId') : null;
   const [dismissed, setDismissed] = useState(false);
   const byApplicant = Boolean(applicant && opportunity && !dismissed);
-  const selected = selectedKey
+  const onPage = selectedKey
     ? rows.find((item) => item.applicationId === selectedKey)
     : byApplicant
       ? rows.find(
@@ -131,6 +133,24 @@ function AdmissionQueue({
             isOpenOrDecided(item.state),
         )
       : undefined;
+  // A deep link to an application on another page of the queue is read on
+  // its own, so the drawer opens wherever the application is.
+  const direct = useRegistrarAdmissionApplication(
+    operationId,
+    selectedKey && !onPage && !query.loading ? selectedKey : null,
+  );
+  const forOpportunity = useRegistrarDeploymentApplications(
+    operationId,
+    byApplicant && !onPage && !query.loading ? opportunity : null,
+  );
+  const selected =
+    onPage ??
+    (selectedKey
+      ? (direct.data ?? undefined)
+      : forOpportunity.data?.items.find(
+          (item) => item.personId === applicant && isOpenOrDecided(item.state),
+        ));
+  const resolving = direct.loading || forOpportunity.loading;
   function select(applicationId: string | null) {
     if (!applicationId) setDismissed(true);
     setSearch(
@@ -185,10 +205,13 @@ function AdmissionQueue({
           }
         />
         {review ? (
-          (selectedKey || byApplicant) && !selected && !query.loading ? (
+          (selectedKey || byApplicant) &&
+          !selected &&
+          !query.loading &&
+          !resolving ? (
             <Notice tone="attention">
-              The selected application is not on this page of the queue. Choose
-              another page or select it from the table.
+              The selected application was not found, or you cannot review it in
+              this workspace.
             </Notice>
           ) : null
         ) : (

@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 6cf34613861dfaadf6d23d1afec5beae442d7e10cd7699c501b38db6c625b64a
+-- SHA256: 8fa80a3124e9a59c25c6e365d577976e439e149ba8ca587c4874d5e00f124f4b
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -81887,14 +81887,876 @@ $$;
 REVOKE ALL ON FUNCTION becomuna_auth.public_program_page(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.public_program_page(uuid) TO becomuna_app;
 
+-- forward/0173-learner-journey-notifications.sql
+-- Learner, family and registrar journeys (product owner directed, December 21:
+-- "do c and d"). Closes the gaps recorded by the admissions, requirements and
+-- assessments screens:
+--
+-- 1. Reads a learner or guardian needs without catalog or deployment access:
+--    their applications across opportunities, their program enrollments with
+--    or without a class placement (naming the learner), the requirements of an
+--    enrollment with their titles, and the outcomes that can meet them.
+-- 2. One application in the registrar queue by id, so a deep link opens past
+--    the first page.
+-- 3. Class role candidates for a teacher who cannot read the organization
+--    directory: the people on the Class staff whose role assignments may
+--    score or review its assessments.
+-- 4. A learner or guardian may record a requirement as met only with an
+--    outcome that actually meets it. Staff keep their wider choice.
+-- 5. An information request no longer clears the submission time, and
+--    cancelling the last open request returns the application to review.
+-- 6. Notifications: admission decisions, offers, information requests and
+--    submissions; requirement changes; scorer appointments; assessment
+--    access. Each is a trigger on the table every writer goes through, so a
+--    replayed command writes nothing new. Payloads carry identifiers and
+--    states only, never names, reasons or message text.
+--
+-- No table or column changes; existing commands behave as before except the
+-- two in item 5 and the outcome check in item 4.
+
+-- ---------------------------------------------------------------------------
+-- 1. Reads for learners and guardians.
+-- ---------------------------------------------------------------------------
+
+-- True for the person themselves or a guardian with current enrollment
+-- authority. Unlike enrollment_actor_may_represent, staff are not included:
+-- these are the person's own reads.
+CREATE FUNCTION becomuna_auth.actor_is_self_or_enrollment_guardian(p_person uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT becomuna_auth.actor() IS NOT NULL AND p_person IS NOT NULL AND (
+    p_person = becomuna_auth.actor()
+    OR EXISTS (
+      SELECT 1 FROM guardian_authorities g
+      WHERE g.guardian_id = becomuna_auth.actor()
+        AND g.dependent_id = p_person
+        AND g.revoked_at IS NULL
+        AND g.valid_from <= now()
+        AND (g.valid_to IS NULL OR g.valid_to > now())
+        AND g.scope @> '{"enrollment":true}'::jsonb
+    )
+  );
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.actor_is_self_or_enrollment_guardian(uuid) FROM PUBLIC;
+
+-- Every application of the actor and of the dependents they hold enrollment
+-- authority for, across opportunities. No decision reason or review notes.
+CREATE FUNCTION becomuna_auth.my_admission_applications(p_limit integer, p_after uuid)
+RETURNS TABLE (
+  application_id uuid, deployment_id uuid, deployment_name text,
+  person_id uuid, given_name text, family_name text, is_self boolean,
+  application_state text, submitted_at timestamptz,
+  decision text, decided_at timestamptz,
+  offer_id uuid, offer_state text, offer_expires_at timestamptz,
+  open_information_requests integer
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT a.id, dep.id, dep.name, a.person_id, person.given_name,
+         person.family_name, a.person_id = becomuna_auth.actor(),
+         a.state, a.submitted_at,
+         decision.decision, decision.decided_at,
+         offer.id, offer.state, offer.expires_at,
+         (SELECT count(*)::integer FROM admission_application_review_items i
+           WHERE i.application_id = a.id AND i.item_kind = 'information_request'
+             AND i.state = 'open')
+  FROM applications a
+  JOIN deployments dep ON dep.id = a.deployment_id
+  JOIN persons person ON person.id = a.person_id
+  LEFT JOIN LATERAL (
+    SELECT d.id, d.decision, d.decided_at
+    FROM admission_decisions d
+    WHERE d.application_id = a.id
+    ORDER BY d.decided_at DESC, d.id DESC LIMIT 1
+  ) decision ON true
+  LEFT JOIN LATERAL (
+    SELECT o.id, o.state, o.expires_at
+    FROM admission_offers o
+    WHERE o.decision_id = decision.id AND decision.decision = 'admit'
+    ORDER BY o.created_at DESC, o.id DESC LIMIT 1
+  ) offer ON true
+  WHERE becomuna_auth.actor_is_self_or_enrollment_guardian(a.person_id)
+    AND (p_after IS NULL OR a.id > p_after)
+  ORDER BY a.id
+  LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 101);
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.my_admission_applications(integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_admission_applications(integer,uuid) TO becomuna_app;
+
+-- Program enrollments of the actor and their dependents, with or without a
+-- class placement, naming the learner and the opportunity.
+CREATE FUNCTION becomuna_auth.my_program_enrollments(p_limit integer, p_after uuid)
+RETURNS TABLE (
+  enrollment_id uuid, person_id uuid, given_name text, family_name text,
+  is_self boolean, deployment_id uuid, deployment_name text,
+  offering_title text, offering_version_id uuid, state text,
+  starts_at timestamptz, ends_at timestamptz, class_placements integer
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT en.id, en.person_id, person.given_name, person.family_name,
+         en.person_id = becomuna_auth.actor(),
+         dep.id, dep.name, off.title, dep.offering_version_id, en.state,
+         en.starts_at, en.ends_at,
+         (SELECT count(*)::integer FROM class_enrollments ce WHERE ce.enrollment_id = en.id)
+  FROM enrollments en
+  JOIN deployments dep ON dep.id = en.deployment_id
+  JOIN offering_versions ov ON ov.id = dep.offering_version_id
+  JOIN offerings off ON off.id = ov.offering_id
+  JOIN persons person ON person.id = en.person_id
+  WHERE becomuna_auth.actor_is_self_or_enrollment_guardian(en.person_id)
+    AND (p_after IS NULL OR en.id > p_after)
+  ORDER BY en.id
+  LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 101);
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.my_program_enrollments(integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_program_enrollments(integer,uuid) TO becomuna_app;
+
+-- Whether a current class outcome meets a requirement: the same match the
+-- automatic reconciliation applies (apply_outcome_to_learner_requirements).
+CREATE FUNCTION becomuna_auth.outcome_meets_learning_requirement(p_outcome uuid, p_requirement uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM class_outcomes co
+    JOIN class_enrollments ce ON ce.id = co.class_enrollment_id
+    JOIN classes c ON c.id = ce.class_id
+    JOIN deployments dep ON dep.id = c.deployment_id
+    JOIN learning_requirements r ON r.id = p_requirement
+      AND r.offering_version_id = dep.offering_version_id
+    LEFT JOIN LATERAL (
+      SELECT ca.course_version_id
+      FROM class_curriculum_adoptions cca
+      JOIN course_adoptions ca ON ca.id = cca.adoption_id
+      WHERE cca.class_id = ce.class_id
+        AND cca.valid_from <= co.decided_at
+        AND (cca.valid_to IS NULL OR cca.valid_to > co.decided_at)
+      ORDER BY cca.valid_from DESC, cca.id DESC
+      LIMIT 1
+    ) adopted ON true
+    WHERE co.id = p_outcome AND co.is_current
+      AND (
+        (r.required_course_version_id IS NOT NULL AND adopted.course_version_id IS NOT NULL
+          AND r.required_course_version_id = adopted.course_version_id
+          AND (r.course_version_id IS NULL OR r.course_version_id = adopted.course_version_id))
+        OR (r.competency_version_id IS NOT NULL
+          AND co.result ? 'competencyVersionId'
+          AND (co.result->>'competencyVersionId')::uuid = r.competency_version_id)
+      )
+  );
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.outcome_meets_learning_requirement(uuid,uuid) FROM PUBLIC;
+
+-- The requirements of one program enrollment with their titles, for the
+-- learner, their guardians and enrollment staff. The rule carries the title
+-- and description the program author wrote.
+CREATE FUNCTION becomuna_auth.my_enrollment_requirements(
+  p_enrollment uuid, p_limit integer, p_after uuid
+) RETURNS TABLE (
+  assignment_id uuid, enrollment_id uuid, requirement_id uuid,
+  rule jsonb, course_version_id uuid, competency_version_id uuid,
+  required_course_version_id uuid, refresh_after_days integer,
+  due_at timestamptz, state text, outcome_id uuid, outcome_decided_at timestamptz,
+  created_at timestamptz
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT a.id, a.enrollment_id, a.requirement_id, r.rule, r.course_version_id,
+         r.competency_version_id, r.required_course_version_id, r.refresh_after_days,
+         a.due_at, a.state, a.outcome_id, co.decided_at, a.created_at
+  FROM learner_requirement_assignments a
+  JOIN learning_requirements r ON r.id = a.requirement_id
+  JOIN enrollments en ON en.id = a.enrollment_id
+  JOIN deployments dep ON dep.id = en.deployment_id
+  JOIN entity_refs scope ON scope.kind = 'operation' AND scope.operation_id = dep.operation_id
+  LEFT JOIN class_outcomes co ON co.id = a.outcome_id
+  WHERE a.enrollment_id = p_enrollment
+    AND (
+      becomuna_auth.actor_is_self_or_enrollment_guardian(en.person_id)
+      OR becomuna_auth.actor_covers(scope.id, 'write_enrollment')
+    )
+    AND (p_after IS NULL OR a.id > p_after)
+  ORDER BY a.id
+  LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 101);
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.my_enrollment_requirements(uuid,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_enrollment_requirements(uuid,integer,uuid) TO becomuna_app;
+
+-- Current class outcomes of the enrolled learner in classes of the
+-- enrollment's deployment, with the open requirements each one meets. A
+-- learner or guardian records a requirement as met from this list.
+CREATE FUNCTION becomuna_auth.my_enrollment_outcome_options(p_enrollment uuid)
+RETURNS TABLE (
+  outcome_id uuid, class_id uuid, class_title text, kind text,
+  decided_at timestamptz, meets_assignment_ids uuid[]
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT co.id, c.id, c.title, co.kind, co.decided_at,
+         COALESCE(ARRAY(
+           SELECT a.id FROM learner_requirement_assignments a
+           WHERE a.enrollment_id = en.id AND a.state = 'assigned'
+             AND becomuna_auth.outcome_meets_learning_requirement(co.id, a.requirement_id)
+           ORDER BY a.id), '{}'::uuid[])
+  FROM enrollments en
+  JOIN class_enrollments ce ON ce.person_id = en.person_id
+  JOIN classes c ON c.id = ce.class_id AND c.deployment_id = en.deployment_id
+  JOIN class_outcomes co ON co.class_enrollment_id = ce.id AND co.is_current
+  WHERE en.id = p_enrollment
+    AND becomuna_auth.actor_is_self_or_enrollment_guardian(en.person_id)
+  ORDER BY co.decided_at DESC, co.id
+  LIMIT 100;
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.my_enrollment_outcome_options(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_enrollment_outcome_options(uuid) TO becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- 2. One application in the registrar queue.
+-- ---------------------------------------------------------------------------
+
+-- The queue row for one application, under the same authority as the queue.
+CREATE FUNCTION becomuna_auth.registrar_admission_application(
+  p_operation uuid, p_application uuid
+) RETURNS TABLE (
+  application_id uuid, deployment_id uuid, deployment_name text,
+  person_id uuid, given_name text, family_name text,
+  application_state text, submitted_at timestamptz,
+  decision text, decided_at timestamptz, decision_reason text,
+  offer_id uuid, offer_state text, offer_expires_at timestamptz
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT a.id, dep.id, dep.name, a.person_id, person.given_name,
+         person.family_name, a.state, a.submitted_at,
+         decision.decision, decision.decided_at, decision.reason,
+         offer.id, offer.state, offer.expires_at
+  FROM public.applications a
+  JOIN public.deployments dep ON dep.id = a.deployment_id
+  JOIN public.operations op ON op.id = dep.operation_id
+  JOIN public.persons person ON person.id = a.person_id
+  JOIN public.entity_refs scope ON scope.kind = 'operation'
+    AND scope.operation_id = op.id
+  LEFT JOIN LATERAL (
+    SELECT d.id, d.decision, d.decided_at, d.reason
+    FROM public.admission_decisions d
+    WHERE d.application_id = a.id
+    ORDER BY d.decided_at DESC, d.id DESC LIMIT 1
+  ) decision ON true
+  LEFT JOIN LATERAL (
+    SELECT o.id, o.state, o.expires_at
+    FROM public.admission_offers o
+    WHERE o.decision_id = decision.id AND decision.decision = 'admit'
+    ORDER BY o.created_at DESC, o.id DESC LIMIT 1
+  ) offer ON true
+  WHERE op.id = p_operation AND op.status = 'active'
+    AND a.id = p_application
+    AND becomuna_auth.actor() IS NOT NULL
+    AND becomuna_auth.actor_covers(scope.id, 'write_enrollment');
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.registrar_admission_application(uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.registrar_admission_application(uuid,uuid) TO becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- 3. Class role candidates for scorer appointment and result review.
+-- ---------------------------------------------------------------------------
+
+-- Current role assignments that apply to the Class (scope_matches, as the
+-- appointment command checks) held by people on the Class staff, for a
+-- teacher of the Class. No organization directory access is needed, and
+-- people outside the Class staff are not listed.
+CREATE FUNCTION becomuna_auth.list_class_role_candidates(
+  p_session uuid, p_digest text, p_class uuid, p_limit integer, p_after uuid
+) RETURNS TABLE (
+  assignment_id uuid, person_id uuid, given_name text, family_name text,
+  role_code text, scope_kind text, scope_id uuid, state text,
+  valid_from timestamptz, valid_to timestamptz, revoked_at timestamptz,
+  class_staff_role text
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE c classes%ROWTYPE; d deployments%ROWTYPE;
+BEGIN
+  PERFORM becomuna_auth.require_learning_staff(p_session, p_digest, p_class);
+  SELECT * INTO c FROM classes WHERE id = p_class;
+  SELECT * INTO d FROM deployments WHERE id = c.deployment_id;
+  RETURN QUERY
+  SELECT ra.id, person.id, person.given_name, person.family_name, role_row.code, scope.kind,
+         COALESCE(scope.organization_id, scope.operation_id, scope.site_id, scope.network_id, scope.class_id),
+         'active'::text, ra.valid_from, ra.valid_to, ra.revoked_at, staff.role
+  FROM role_assignments ra
+  JOIN persons person ON person.id = ra.person_id
+  JOIN roles role_row ON role_row.id = ra.role_id
+  JOIN entity_refs scope ON scope.id = ra.scope_id
+  JOIN LATERAL (
+    SELECT ca.role FROM class_staff_assignments ca
+    WHERE ca.class_id = c.id AND ca.person_id = ra.person_id
+      AND ca.valid_from <= now() AND (ca.valid_to IS NULL OR ca.valid_to > now())
+    ORDER BY ca.valid_from DESC, ca.id DESC LIMIT 1
+  ) staff ON true
+  WHERE ra.revoked_at IS NULL
+    AND ra.valid_from <> 'infinity'::timestamptz
+    AND ra.valid_from <= now() AND (ra.valid_to IS NULL OR ra.valid_to > now())
+    AND becomuna_auth.scope_matches(ra.scope_id, d.operation_id, d.id, c.id)
+    AND (p_after IS NULL OR ra.id > p_after)
+  ORDER BY ra.id
+  LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 101);
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.list_class_role_candidates(uuid,text,uuid,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_class_role_candidates(uuid,text,uuid,integer,uuid) TO becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- 4. A learner or guardian meets a requirement only with a matching outcome.
+-- ---------------------------------------------------------------------------
+
+-- Meeting a requirement satisfies the open offer conditions linked to it
+-- (admission_offer_conditions.learning_requirement_id). 0090 added the column
+-- but its forward artifact never created this function, although
+-- transition_learner_requirement_assignment and
+-- apply_outcome_to_learner_requirements call it, so meeting a requirement
+-- failed. As candidates/admission-offer-condition-learning-link.sql.
+CREATE OR REPLACE FUNCTION becomuna_auth.satisfy_admission_offer_conditions_for_learning_requirement(
+  p_person uuid, p_offering_version uuid, p_requirement uuid
+) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  UPDATE admission_offer_conditions AS c
+  SET state = 'satisfied', satisfied_at = clock_timestamp()
+  FROM admission_offers AS ao
+  JOIN admission_decisions AS ad ON ad.id = ao.decision_id
+  JOIN applications AS app ON app.id = ad.application_id
+  JOIN deployments AS dep ON dep.id = app.deployment_id
+  WHERE c.offer_id = ao.id
+    AND c.learning_requirement_id = p_requirement
+    AND c.state = 'open'
+    AND ao.state = 'pending'
+    AND app.person_id = p_person
+    AND dep.offering_version_id = p_offering_version;
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.satisfy_admission_offer_conditions_for_learning_requirement(
+  uuid,uuid,uuid) FROM PUBLIC;
+
+-- As candidates/learning-requirements-lifecycle.sql, with one change: an
+-- actor without write_enrollment may record a requirement as met only with an
+-- outcome that meets it (outcome_meets_learning_requirement).
+CREATE OR REPLACE FUNCTION becomuna_auth.transition_learner_requirement_assignment(
+  p_session uuid, p_digest text, p_assignment uuid,
+  p_expected_state text, p_next_state text, p_outcome uuid
+) RETURNS TABLE (assignment_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE
+  actor_id uuid;
+  row_a learner_requirement_assignments%ROWTYPE;
+  en enrollments%ROWTYPE;
+  dep deployments%ROWTYPE;
+  staff boolean;
+BEGIN
+  SELECT * INTO row_a FROM learner_requirement_assignments WHERE id = p_assignment FOR UPDATE;
+  SELECT * INTO en FROM enrollments WHERE id = row_a.enrollment_id;
+  SELECT * INTO dep FROM deployments WHERE id = en.deployment_id;
+  IF row_a.id IS NULL OR row_a.state <> p_expected_state THEN
+    RAISE EXCEPTION 'stale learner requirement state' USING ERRCODE = 'serialization_failure';
+  END IF;
+  IF p_expected_state <> 'assigned'
+    OR p_next_state NOT IN ('satisfied', 'waived', 'cancelled')
+    OR (p_next_state = 'satisfied' AND p_outcome IS NULL)
+    OR (p_next_state <> 'satisfied' AND p_outcome IS NOT NULL)
+  THEN
+    RAISE EXCEPTION 'invalid learner requirement transition' USING ERRCODE = 'check_violation';
+  END IF;
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  staff := becomuna_auth.has_role_permission(
+    dep.operation_id, dep.id, NULL, 'write_enrollment');
+  IF p_next_state = 'satisfied' THEN
+    IF NOT becomuna_auth.enrollment_actor_may_represent(
+      actor_id, en.person_id, dep.operation_id, dep.id, NULL)
+      AND NOT staff
+    THEN
+      RAISE EXCEPTION 'learner requirement transition unavailable'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1
+      FROM class_outcomes co
+      JOIN class_enrollments ce ON ce.id = co.class_enrollment_id
+      JOIN classes c ON c.id = ce.class_id
+      WHERE co.id = p_outcome AND co.is_current
+        AND ce.person_id = en.person_id
+        AND c.deployment_id = dep.id
+    ) OR (
+      NOT staff
+      AND NOT becomuna_auth.outcome_meets_learning_requirement(p_outcome, row_a.requirement_id)
+    ) THEN
+      RAISE EXCEPTION 'outcome evidence is unavailable' USING ERRCODE = 'check_violation';
+    END IF;
+    UPDATE learner_requirement_assignments
+    SET state = 'satisfied', outcome_id = p_outcome
+    WHERE id = row_a.id AND state = p_expected_state;
+    PERFORM becomuna_auth.satisfy_admission_offer_conditions_for_learning_requirement(
+      en.person_id, dep.offering_version_id, row_a.requirement_id);
+  ELSE
+    IF NOT staff THEN
+      RAISE EXCEPTION 'learner requirement transition unavailable'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    UPDATE learner_requirement_assignments
+    SET state = p_next_state, outcome_id = NULL
+    WHERE id = row_a.id AND state = p_expected_state;
+  END IF;
+  RETURN QUERY SELECT row_a.id, (SELECT state FROM learner_requirement_assignments WHERE id = row_a.id);
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 5. Information requests keep the submission time; cancelling the last one
+--    returns the application to review.
+-- ---------------------------------------------------------------------------
+
+-- As candidates/admission-application-review.sql, except submitted_at is kept
+-- when the application returns to the applicant, so a cancellation can
+-- restore it. A resubmission still sets a new submission time.
+CREATE OR REPLACE FUNCTION becomuna_auth.request_admission_application_information(
+  p_session uuid, p_digest text, p_application uuid, p_request_id uuid, p_message text
+) RETURNS TABLE (application_id uuid, request_id uuid, application_state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE
+  actor_id uuid;
+  app applications%ROWTYPE;
+  dep deployments%ROWTYPE;
+  prior admission_application_review_items%ROWTYPE;
+  trimmed text;
+BEGIN
+  trimmed := btrim(coalesce(p_message, ''));
+  SELECT * INTO app FROM applications WHERE id = p_application FOR UPDATE;
+  SELECT * INTO dep FROM deployments WHERE id = app.deployment_id;
+  IF app.id IS NULL OR app.state <> 'under_review' OR char_length(trimmed) NOT BETWEEN 1 AND 4000 THEN
+    RAISE EXCEPTION 'application is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  actor_id := becomuna_auth.require_operation_actor(
+    p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_enrollment');
+  INSERT INTO admission_application_review_items(
+    id, application_id, item_kind, audience, body, state, created_by)
+  VALUES (p_request_id, app.id, 'information_request', 'applicant', trimmed, 'open', actor_id)
+  ON CONFLICT (id) DO NOTHING;
+  SELECT * INTO prior FROM admission_application_review_items WHERE id = p_request_id;
+  IF prior.application_id IS DISTINCT FROM app.id
+    OR prior.item_kind <> 'information_request'
+    OR prior.audience <> 'applicant'
+    OR prior.body IS DISTINCT FROM trimmed
+    OR prior.created_by IS DISTINCT FROM actor_id
+  THEN
+    RAISE EXCEPTION 'information request replay mismatch' USING ERRCODE = 'unique_violation';
+  END IF;
+  UPDATE applications SET state = 'draft'
+  WHERE id = app.id AND state = 'under_review';
+  RETURN QUERY
+  SELECT app.id, p_request_id, (SELECT state FROM applications WHERE id = app.id);
+END $$;
+
+-- As candidates/admission-information-request-cancel.sql, with the
+-- application locked first and returned to under_review when no open request
+-- is left and it is still a draft. An application whose submission time an
+-- earlier request cleared takes the time of its latest information request.
+CREATE OR REPLACE FUNCTION becomuna_auth.cancel_admission_application_information_request(
+  p_session uuid, p_digest text, p_request uuid
+) RETURNS TABLE (application_id uuid, request_id uuid, application_state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE
+  actor_id uuid;
+  row_i admission_application_review_items%ROWTYPE;
+  app applications%ROWTYPE;
+  dep deployments%ROWTYPE;
+BEGIN
+  SELECT * INTO row_i FROM admission_application_review_items WHERE id = p_request;
+  SELECT * INTO app FROM applications WHERE id = row_i.application_id FOR UPDATE;
+  SELECT * INTO row_i FROM admission_application_review_items WHERE id = p_request FOR UPDATE;
+  SELECT * INTO dep FROM deployments WHERE id = app.deployment_id;
+  IF row_i.id IS NULL OR row_i.item_kind <> 'information_request'
+    OR row_i.state <> 'open' OR app.id IS NULL
+  THEN
+    RAISE EXCEPTION 'information request is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  actor_id := becomuna_auth.require_operation_actor(
+    p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_enrollment');
+  UPDATE admission_application_review_items
+  SET state = 'cancelled'
+  WHERE id = row_i.id AND state = 'open';
+  IF app.state = 'draft' AND NOT EXISTS (
+    SELECT 1 FROM admission_application_review_items i
+    WHERE i.application_id = app.id AND i.item_kind = 'information_request'
+      AND i.state = 'open'
+  ) THEN
+    UPDATE applications
+    SET state = 'under_review',
+        submitted_at = COALESCE(submitted_at, (
+          SELECT max(i.created_at) FROM admission_application_review_items i
+          WHERE i.application_id = app.id AND i.item_kind = 'information_request'))
+    WHERE id = app.id AND state = 'draft';
+  END IF;
+  RETURN QUERY SELECT app.id, row_i.id, (SELECT state FROM applications WHERE id = app.id);
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 6. Notifications.
+-- ---------------------------------------------------------------------------
+
+-- People who hold write_enrollment over an operation: the registrars an
+-- application or offer response is for.
+CREATE FUNCTION becomuna_auth.notification_enrollment_staff(p_operation uuid)
+RETURNS SETOF uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT DISTINCT ra.person_id
+  FROM public.entity_refs er
+  JOIN public.role_assignments ra ON ra.revoked_at IS NULL
+    AND ra.valid_from <= transaction_timestamp()
+    AND (ra.valid_to IS NULL OR ra.valid_to > transaction_timestamp())
+    AND becomuna_auth.scope_covers(ra.scope_id, er.id)
+  JOIN public.role_permissions rp ON rp.role_id = ra.role_id
+  JOIN public.permissions perm ON perm.id = rp.permission_id AND perm.code = 'write_enrollment'
+  WHERE p_operation IS NOT NULL AND er.kind = 'operation' AND er.operation_id = p_operation
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.notification_enrollment_staff(uuid) FROM PUBLIC;
+
+-- A learner and their guardians with enrollment authority in the operation.
+CREATE FUNCTION becomuna_auth.notification_learner_and_guardians(p_person uuid, p_operation uuid)
+RETURNS SETOF uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT p_person WHERE p_person IS NOT NULL
+  UNION
+  SELECT becomuna_auth.notification_guardians(p_person, p_operation, 'enrollment')
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.notification_learner_and_guardians(uuid,uuid) FROM PUBLIC;
+
+-- An application reaching submitted (first submission or a resubmission after
+-- an information request) tells the registrars.
+CREATE FUNCTION becomuna_auth.notify_admission_application_submitted()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v_operation uuid; v_recipient uuid; v_key text;
+BEGIN
+  IF NEW.state <> 'submitted' OR (TG_OP = 'UPDATE' AND OLD.state = 'submitted') THEN
+    RETURN NEW;
+  END IF;
+  -- A resubmission has a new submission time, so it notifies again.
+  v_key := 'admission-submitted:'||NEW.id::text||':'||COALESCE(NEW.submitted_at, transaction_timestamp())::text;
+  SELECT dep.operation_id INTO v_operation FROM public.deployments dep WHERE dep.id = NEW.deployment_id;
+  FOR v_recipient IN
+    SELECT s FROM becomuna_auth.notification_enrollment_staff(v_operation) s
+    WHERE s IS DISTINCT FROM NEW.person_id
+  LOOP
+    INSERT INTO public.notifications(id, person_id, kind, payload, state)
+    VALUES (md5(v_key||':'||v_recipient::text)::uuid, v_recipient, 'workflow',
+      jsonb_build_object('event', 'admission.application.submitted',
+        'applicationId', NEW.id::text, 'deploymentId', NEW.deployment_id::text,
+        'operationId', v_operation::text), 'unread')
+    ON CONFLICT (id) DO NOTHING;
+  END LOOP;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER notify_admission_application_submitted
+AFTER INSERT OR UPDATE OF state ON public.applications
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.notify_admission_application_submitted();
+
+-- A decision tells the applicant and their guardians. The reason is never
+-- sent; the decision value is shown in the product only.
+CREATE FUNCTION becomuna_auth.notify_admission_decision()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE app public.applications%ROWTYPE; v_operation uuid; v_recipient uuid;
+BEGIN
+  SELECT * INTO app FROM public.applications WHERE id = NEW.application_id;
+  SELECT dep.operation_id INTO v_operation FROM public.deployments dep WHERE dep.id = app.deployment_id;
+  FOR v_recipient IN
+    SELECT becomuna_auth.notification_learner_and_guardians(app.person_id, v_operation)
+  LOOP
+    INSERT INTO public.notifications(id, person_id, kind, payload, state)
+    VALUES (md5('admission-decision:'||NEW.id::text||':'||v_recipient::text)::uuid, v_recipient, 'workflow',
+      jsonb_build_object('event', 'admission.decided', 'applicationId', app.id::text,
+        'deploymentId', app.deployment_id::text, 'decision', NEW.decision,
+        'family', v_recipient <> app.person_id), 'unread')
+    ON CONFLICT (id) DO NOTHING;
+  END LOOP;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER notify_admission_decision AFTER INSERT ON public.admission_decisions
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.notify_admission_decision();
+
+-- An offer response tells the registrars; an offer that expires or is
+-- withdrawn tells the applicant and their guardians.
+CREATE FUNCTION becomuna_auth.notify_admission_offer_change()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE app public.applications%ROWTYPE; v_operation uuid; v_recipient uuid;
+BEGIN
+  IF OLD.state IS NOT DISTINCT FROM NEW.state THEN RETURN NEW; END IF;
+  SELECT a.* INTO app FROM public.admission_decisions d
+  JOIN public.applications a ON a.id = d.application_id
+  WHERE d.id = NEW.decision_id;
+  SELECT dep.operation_id INTO v_operation FROM public.deployments dep WHERE dep.id = app.deployment_id;
+  IF NEW.state IN ('accepted', 'declined') THEN
+    FOR v_recipient IN
+      SELECT s FROM becomuna_auth.notification_enrollment_staff(v_operation) s
+      WHERE s IS DISTINCT FROM app.person_id
+    LOOP
+      INSERT INTO public.notifications(id, person_id, kind, payload, state)
+      VALUES (md5('admission-offer:'||NEW.id::text||':'||NEW.state||':'||v_recipient::text)::uuid, v_recipient, 'workflow',
+        jsonb_build_object('event', 'admission.offer.responded', 'applicationId', app.id::text,
+          'offerId', NEW.id::text, 'operationId', v_operation::text, 'state', NEW.state), 'unread')
+      ON CONFLICT (id) DO NOTHING;
+    END LOOP;
+  ELSIF NEW.state IN ('expired', 'withdrawn') THEN
+    FOR v_recipient IN
+      SELECT becomuna_auth.notification_learner_and_guardians(app.person_id, v_operation)
+    LOOP
+      INSERT INTO public.notifications(id, person_id, kind, payload, state)
+      VALUES (md5('admission-offer:'||NEW.id::text||':'||NEW.state||':'||v_recipient::text)::uuid, v_recipient, 'workflow',
+        jsonb_build_object('event', 'admission.offer.changed', 'applicationId', app.id::text,
+          'deploymentId', app.deployment_id::text, 'offerId', NEW.id::text, 'state', NEW.state,
+          'family', v_recipient <> app.person_id), 'unread')
+      ON CONFLICT (id) DO NOTHING;
+    END LOOP;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER notify_admission_offer_change AFTER UPDATE OF state ON public.admission_offers
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.notify_admission_offer_change();
+
+-- An information request tells the applicant and their guardians. The
+-- request text stays in the product.
+CREATE FUNCTION becomuna_auth.notify_admission_information_request()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE app public.applications%ROWTYPE; v_operation uuid; v_recipient uuid;
+BEGIN
+  IF NEW.item_kind <> 'information_request' THEN RETURN NEW; END IF;
+  SELECT * INTO app FROM public.applications WHERE id = NEW.application_id;
+  SELECT dep.operation_id INTO v_operation FROM public.deployments dep WHERE dep.id = app.deployment_id;
+  FOR v_recipient IN
+    SELECT becomuna_auth.notification_learner_and_guardians(app.person_id, v_operation)
+  LOOP
+    INSERT INTO public.notifications(id, person_id, kind, payload, state)
+    VALUES (md5('admission-information:'||NEW.id::text||':'||v_recipient::text)::uuid, v_recipient, 'workflow',
+      jsonb_build_object('event', 'admission.information.requested', 'applicationId', app.id::text,
+        'deploymentId', app.deployment_id::text, 'requestId', NEW.id::text,
+        'family', v_recipient <> app.person_id), 'unread')
+    ON CONFLICT (id) DO NOTHING;
+  END LOOP;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER notify_admission_information_request
+AFTER INSERT ON public.admission_application_review_items
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.notify_admission_information_request();
+
+-- A requirement that is met, waived, cancelled or expired tells the learner
+-- and their guardians, whichever command or reconciliation changed it.
+CREATE FUNCTION becomuna_auth.notify_learner_requirement_change()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE en public.enrollments%ROWTYPE; v_operation uuid; v_recipient uuid;
+BEGIN
+  IF OLD.state IS NOT DISTINCT FROM NEW.state
+     OR NEW.state NOT IN ('satisfied', 'waived', 'cancelled', 'expired') THEN
+    RETURN NEW;
+  END IF;
+  SELECT * INTO en FROM public.enrollments WHERE id = NEW.enrollment_id;
+  SELECT dep.operation_id INTO v_operation FROM public.deployments dep WHERE dep.id = en.deployment_id;
+  FOR v_recipient IN
+    SELECT becomuna_auth.notification_learner_and_guardians(en.person_id, v_operation)
+  LOOP
+    INSERT INTO public.notifications(id, person_id, kind, payload, state)
+    VALUES (md5('requirement-notification:'||NEW.id::text||':'||NEW.state||':'||v_recipient::text)::uuid, v_recipient, 'workflow',
+      jsonb_build_object('event', 'requirement.changed', 'assignmentId', NEW.id::text,
+        'enrollmentId', NEW.enrollment_id::text, 'requirementId', NEW.requirement_id::text,
+        'state', NEW.state, 'family', v_recipient <> en.person_id), 'unread')
+    ON CONFLICT (id) DO NOTHING;
+  END LOOP;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER notify_learner_requirement_change
+AFTER UPDATE OF state ON public.learner_requirement_assignments
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.notify_learner_requirement_change();
+
+-- A scorer appointment tells the scorer, unless they appointed themself.
+CREATE FUNCTION becomuna_auth.notify_assessment_scorer_appointed()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v_class uuid;
+BEGIN
+  IF NEW.scorer_id = NEW.appointed_by THEN RETURN NEW; END IF;
+  SELECT ad.class_id INTO v_class FROM public.assessment_administrations ad WHERE ad.id = NEW.administration_id;
+  INSERT INTO public.notifications(id, person_id, kind, payload, state)
+  VALUES (md5('assessment-scorer:'||NEW.id::text||':'||NEW.scorer_id::text)::uuid, NEW.scorer_id,
+    'workflow', jsonb_build_object('event', 'assessment.scorer.appointed',
+      'scoringAssignmentId', NEW.id::text, 'administrationId', NEW.administration_id::text,
+      'classId', v_class::text), 'unread')
+  ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER notify_assessment_scorer_appointed AFTER INSERT ON public.assessment_scoring_assignments
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.notify_assessment_scorer_appointed();
+
+-- An access grant tells the learner that the assessment is open to them.
+CREATE FUNCTION becomuna_auth.notify_assessment_access_granted()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v_person uuid;
+BEGIN
+  SELECT ce.person_id INTO v_person FROM public.class_enrollments ce WHERE ce.id = NEW.class_enrollment_id;
+  IF v_person IS NULL THEN RETURN NEW; END IF;
+  INSERT INTO public.notifications(id, person_id, kind, payload, state)
+  VALUES (md5('assessment-access:'||NEW.id::text||':'||v_person::text)::uuid, v_person,
+    'workflow', jsonb_build_object('event', 'assessment.access.granted',
+      'grantId', NEW.id::text, 'administrationId', NEW.administration_id::text,
+      'classId', NEW.class_id::text), 'unread')
+  ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER notify_assessment_access_granted AFTER INSERT ON public.assessment_access_grants
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.notify_assessment_access_granted();
+
+REVOKE ALL ON FUNCTION becomuna_auth.notify_admission_application_submitted(),
+  becomuna_auth.notify_admission_decision(),
+  becomuna_auth.notify_admission_offer_change(),
+  becomuna_auth.notify_admission_information_request(),
+  becomuna_auth.notify_learner_requirement_change(),
+  becomuna_auth.notify_assessment_scorer_appointed(),
+  becomuna_auth.notify_assessment_access_granted() FROM PUBLIC;
+
+-- Notification vocabulary (the SDK vocabulary must agree). As 0159 with the
+-- admission, requirement and assessment events added: what someone must act
+-- on is action_required, a record of what happened is transactional, and all
+-- of it is learning email.
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_class(p_kind text,p_payload jsonb)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
+  SELECT CASE
+    WHEN p_kind='other' AND p_payload->>'event' IN (
+      'account.sign_in.new_device','account.sessions.revoked_by_administrator')
+      THEN 'security'
+    WHEN p_kind='academic' AND p_payload->>'source'='grade' THEN
+      CASE WHEN p_payload->>'event'='missing' THEN 'action_required' ELSE 'activity' END
+    WHEN p_kind='academic' AND p_payload->>'source' IN ('report_card','learning_credential')
+      THEN 'transactional'
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'transactional'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN 'action_required'
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'action_required'
+    WHEN p_kind='reminder' AND p_payload->>'source'='site_compliance' THEN 'action_required'
+    WHEN p_kind='message' AND p_payload->>'source'='private_class_message' THEN 'activity'
+    WHEN p_kind='announcement' AND p_payload->>'source'='class_announcement' THEN 'activity'
+    WHEN p_kind='safety' AND p_payload->>'source'='organization_alert' THEN 'emergency'
+    WHEN p_kind='workflow' THEN CASE p_payload->>'event'
+      WHEN 'calendar.event.changed' THEN 'action_required'
+      WHEN 'attendance.absence.recorded' THEN 'action_required'
+      WHEN 'attendance.excuse.reviewed' THEN 'transactional'
+      WHEN 'attendance.notice.acknowledged' THEN 'transactional'
+      WHEN 'enrollment.changed' THEN 'transactional'
+      WHEN 'purchase.fulfilled' THEN 'transactional'
+      WHEN 'purchase.refunded' THEN 'transactional'
+      WHEN 'admission.application.submitted' THEN 'action_required'
+      WHEN 'admission.decided' THEN 'transactional'
+      WHEN 'admission.offer.responded' THEN 'action_required'
+      WHEN 'admission.offer.changed' THEN 'transactional'
+      WHEN 'admission.information.requested' THEN 'action_required'
+      WHEN 'requirement.changed' THEN 'transactional'
+      WHEN 'assessment.scorer.appointed' THEN 'action_required'
+      WHEN 'assessment.access.granted' THEN 'action_required'
+      END
+  END
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_email_purpose(p_kind text,p_payload jsonb)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
+  SELECT CASE
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'learning'
+    WHEN p_kind='reminder' AND p_payload->>'source'='site_compliance' THEN 'schedule'
+    WHEN p_kind='workflow' AND p_payload->>'event'='calendar.event.changed' THEN 'schedule'
+    WHEN p_kind='message' AND p_payload->>'source'='private_class_message' THEN 'communications'
+    WHEN p_kind='announcement' AND p_payload->>'source'='class_announcement' THEN 'communications'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN ('purchase.fulfilled','purchase.refunded') THEN 'purchases'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN (
+      'attendance.excuse.reviewed','attendance.notice.acknowledged',
+      'attendance.absence.recorded','enrollment.changed',
+      'admission.application.submitted','admission.decided','admission.offer.responded',
+      'admission.offer.changed','admission.information.requested','requirement.changed',
+      'assessment.scorer.appointed','assessment.access.granted') THEN 'learning'
+    WHEN p_kind='academic' AND p_payload->>'source' IN (
+      'report_card','learning_credential','grade') THEN 'learning'
+  END
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_email_title(p_kind text,p_payload jsonb)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
+  SELECT CASE
+    WHEN p_kind='other' AND p_payload->>'event'='account.sign_in.new_device' THEN 'New sign-in to your account'
+    WHEN p_kind='other' AND p_payload->>'event'='account.sessions.revoked_by_administrator' THEN 'Signed out by an administrator'
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'Conference booked'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN CASE p_payload->>'context'
+      WHEN 'appointment' THEN 'Upcoming appointment'
+      WHEN 'class_session' THEN 'Upcoming class session'
+      WHEN 'organization_event' THEN 'Upcoming event' END
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'Assignment due tomorrow'
+    WHEN p_kind='reminder' AND p_payload->>'source'='site_compliance' THEN CASE p_payload->>'stage'
+      WHEN 'expiring' THEN 'Site document expiring soon'
+      WHEN 'expired' THEN 'Site document expired' END
+    WHEN p_kind='message' AND p_payload->>'source'='private_class_message' THEN 'New message'
+    WHEN p_kind='announcement' AND p_payload->>'source'='class_announcement' THEN 'New class announcement'
+    WHEN p_kind='safety' AND p_payload->>'source'='organization_alert' THEN 'Urgent notice'
+    WHEN p_kind='workflow' AND p_payload->>'event'='purchase.fulfilled' THEN 'Purchase complete'
+    WHEN p_kind='workflow' AND p_payload->>'event'='purchase.refunded' THEN 'Refund issued'
+    WHEN p_kind='workflow' THEN CASE p_payload->>'event'
+      WHEN 'calendar.event.changed' THEN CASE p_payload->>'context'||'.'||(p_payload->>'change')
+        WHEN 'appointment.rescheduled' THEN 'Appointment rescheduled'
+        WHEN 'appointment.cancelled' THEN 'Appointment cancelled'
+        WHEN 'class_session.rescheduled' THEN 'Class session rescheduled'
+        WHEN 'class_session.cancelled' THEN 'Class session cancelled'
+        WHEN 'organization_event.rescheduled' THEN 'Event rescheduled'
+        WHEN 'organization_event.cancelled' THEN 'Event cancelled'
+        WHEN 'organization_event.invited' THEN 'Event invitation' END
+      WHEN 'attendance.excuse.reviewed' THEN CASE p_payload->>'decision'
+        WHEN 'approved' THEN 'Absence excuse approved'
+        WHEN 'denied' THEN 'Absence excuse declined' END
+      WHEN 'attendance.notice.acknowledged' THEN 'Absence notice acknowledged'
+      WHEN 'attendance.absence.recorded' THEN 'Absence recorded'
+      WHEN 'enrollment.changed' THEN CASE p_payload->>'state'
+        WHEN 'active' THEN 'Enrollment confirmed'
+        WHEN 'withdrawn' THEN 'Enrollment withdrawn'
+        WHEN 'transferred' THEN 'Enrollment transferred'
+        WHEN 'completed' THEN 'Enrollment completed'
+        WHEN 'cancelled' THEN 'Enrollment cancelled' END
+      WHEN 'admission.application.submitted' THEN 'New application to review'
+      WHEN 'admission.decided' THEN 'Admission decision'
+      WHEN 'admission.offer.responded' THEN CASE p_payload->>'state'
+        WHEN 'accepted' THEN 'Admission offer accepted'
+        WHEN 'declined' THEN 'Admission offer declined' END
+      WHEN 'admission.offer.changed' THEN CASE p_payload->>'state'
+        WHEN 'expired' THEN 'Admission offer expired'
+        WHEN 'withdrawn' THEN 'Admission offer withdrawn' END
+      WHEN 'admission.information.requested' THEN 'More information needed for an application'
+      WHEN 'requirement.changed' THEN CASE p_payload->>'state'
+        WHEN 'satisfied' THEN 'Program requirement met'
+        WHEN 'waived' THEN 'Program requirement waived'
+        WHEN 'cancelled' THEN 'Program requirement removed'
+        WHEN 'expired' THEN 'Program requirement expired' END
+      WHEN 'assessment.scorer.appointed' THEN 'You were asked to score an assessment'
+      WHEN 'assessment.access.granted' THEN 'An assessment is open to you'
+      END
+    WHEN p_kind='academic' THEN CASE p_payload->>'source'
+      WHEN 'report_card' THEN CASE p_payload->>'event'
+        WHEN 'published' THEN 'Report card published'
+        WHEN 'corrected' THEN 'Report card corrected' END
+      WHEN 'learning_credential' THEN CASE p_payload->>'event'
+        WHEN 'issued' THEN 'Credential issued'
+        WHEN 'reissued' THEN 'Credential replaced'
+        WHEN 'revoked' THEN 'Credential revoked' END
+      WHEN 'grade' THEN CASE p_payload->>'event'
+        WHEN 'feedback' THEN 'New feedback'
+        WHEN 'missing' THEN 'Missing work'
+        WHEN 'corrected' THEN 'Grade updated'
+        WHEN 'released' THEN CASE WHEN p_payload->>'hasFeedback'='true'
+          THEN 'Grade and feedback released' ELSE 'Grade released' END
+        END
+      END
+  END
+$$;
+
 -- forward/0174-native-meeting-recording.sql
 -- 0174-native-meeting-recording (WS-REALTIME).
--- Organizers record an organization event's Becomuna-hosted video. The
--- product owner decided: only organizers start or stop a recording; everyone
--- in the meeting is told while it records, and joining after that notice is
--- consent; recordings are stored privately in the recordings folder of the
--- deployment's storage bucket, visible only to the event's organizers, and
--- kept 90 days.
+-- Recording Becomuna-hosted video: organization events, appointments and
+-- Class Sessions. The product owner decided: only organizers start or stop a
+-- recording (for an appointment its owner, for a Class Session its session
+-- managers); everyone in the meeting is told while it records, and joining
+-- after that notice is consent; recordings are stored privately in the
+-- recordings folder of the deployment's storage bucket, visible only to the
+-- people who may record, and kept 90 days.
 --
 -- LiveKit Egress records the room and uploads the file itself. The API
 -- records a recording and calls the provider in one transaction, so a start
@@ -81902,7 +82764,15 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.public_program_page(uuid) TO becomuna_ap
 -- worker then follows each recording at the provider, stops one whose
 -- meeting is over, and deletes the stored file once it expires.
 --
--- No existing table or function changes.
+-- An organization event has a meeting host, assigned when the event is
+-- created (by default the organizer who creates it) and changeable by its
+-- organizers. The host runs the meeting like an organizer. A recording is of
+-- the whole meeting or of the host only: LiveKit then records just the host's
+-- camera, microphone and screen share. A Class Session records only the
+-- person recording it, until a consent rule for minors exists.
+--
+-- Changes one existing function: organization_event_meeting_access (0169)
+-- now counts the event's meeting host as an organizer.
 
 CREATE TABLE public.native_meeting_recordings (
   id uuid PRIMARY KEY,
@@ -81916,6 +82786,8 @@ CREATE TABLE public.native_meeting_recordings (
     CHECK (state IN ('starting','recording','stopping','available','failed','expired')),
   egress_id text CHECK (egress_id ~ '^EG_[A-Za-z0-9]{1,64}$'),
   started_by uuid NOT NULL REFERENCES public.persons(id),
+  mode text NOT NULL CHECK (mode IN ('room','host')),
+  recorded_person_id uuid REFERENCES public.persons(id),
   requested_at timestamptz NOT NULL,
   stopped_by uuid REFERENCES public.persons(id),
   stop_requested_at timestamptz,
@@ -81935,17 +82807,187 @@ CREATE TABLE public.native_meeting_recordings (
   CONSTRAINT native_meeting_recordings_expired_check CHECK (
     (state = 'expired') = (deleted_at IS NOT NULL)),
   CONSTRAINT native_meeting_recordings_stop_check CHECK (
-    (stopped_by IS NULL) = (stop_requested_at IS NULL))
+    (stopped_by IS NULL) = (stop_requested_at IS NULL)),
+  CONSTRAINT native_meeting_recordings_host_check CHECK (
+    (mode = 'host') = (recorded_person_id IS NOT NULL))
 );
 COMMENT ON TABLE public.native_meeting_recordings IS
-  'Organizer-started recordings of a native event meeting: provider egress, stored file and its 90-day expiry. Not attendance.';
+  'Recordings of a native meeting (organization event, appointment or Class Session) started by its organizers: provider egress, stored file and its 90-day expiry. Not attendance.';
 CREATE UNIQUE INDEX native_meeting_recordings_one_active
   ON public.native_meeting_recordings(room_instance_id)
   WHERE state IN ('starting','recording','stopping');
 REVOKE ALL ON TABLE public.native_meeting_recordings FROM PUBLIC,becomuna_app,becomuna_realtime_worker;
 
--- The event's current open native room: the one being recorded.
-CREATE FUNCTION becomuna_auth.organization_event_open_native_room(p_event uuid)
+-- The person who hosts an organization event's online meeting, when it is
+-- not the organizer who created the event.
+CREATE TABLE public.organization_event_meeting_hosts (
+  calendar_event_id uuid PRIMARY KEY REFERENCES public.calendar_events(id),
+  person_id uuid NOT NULL REFERENCES public.persons(id),
+  assigned_by uuid NOT NULL REFERENCES public.persons(id),
+  assigned_at timestamptz NOT NULL
+);
+COMMENT ON TABLE public.organization_event_meeting_hosts IS
+  'The meeting host of an organization event, assigned by its organizers; without a row the organizer who created the event hosts.';
+REVOKE ALL ON TABLE public.organization_event_meeting_hosts FROM PUBLIC,becomuna_app,becomuna_realtime_worker;
+
+-- An organization event's meeting host, by its calendar event.
+CREATE FUNCTION becomuna_auth.organization_event_meeting_host(p_event uuid)
+RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT COALESCE(h.person_id,i.organizer_person_id)
+    FROM public.interest_events i
+    LEFT JOIN public.organization_event_meeting_hosts h ON h.calendar_event_id=i.event_id
+   WHERE i.event_id=p_event
+   ORDER BY i.id LIMIT 1
+$$;
+
+-- 0169's meeting access, with the meeting host counted as an organizer.
+CREATE OR REPLACE FUNCTION becomuna_auth.organization_event_meeting_access(p_actor uuid,p_event uuid)
+RETURNS TABLE(calendar_event_id uuid,interest_event_id uuid,operation_id uuid,
+  organization_id uuid,event_state text,publication_state text,
+  starts_at timestamptz,ends_at timestamptz,organizer boolean,attendee boolean,
+  admission_required boolean,admission text,presenter boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT s.calendar_event_id,s.interest_event_id,s.operation_id,s.organization_id,
+    s.event_state,s.publication_state,s.starts_at,s.ends_at,
+    COALESCE(becomuna_auth.organization_event_authorized(s.operation_id),false)
+      OR p_actor IS NOT DISTINCT FROM COALESCE(h.person_id,i.organizer_person_id),
+    s.publication_state='published' AND (
+      becomuna_auth.organization_event_meeting_attendee(
+        p_actor,s.calendar_event_id,s.interest_event_id,s.organization_id)
+      OR (i.visibility='members' AND EXISTS(
+        SELECT 1 FROM becomuna_auth.actor_organizations() o
+        WHERE o.organization_id=s.organization_id))),
+    COALESCE(st.admission_required,false),
+    a.state,
+    COALESCE(a.presenter,false)
+  FROM becomuna_auth.organization_event_media_scope(p_event) s
+  JOIN public.interest_events i ON i.id=s.interest_event_id
+  LEFT JOIN public.organization_event_meeting_hosts h ON h.calendar_event_id=s.calendar_event_id
+  LEFT JOIN public.organization_event_meeting_settings st ON st.calendar_event_id=s.calendar_event_id
+  LEFT JOIN public.organization_event_meeting_admissions a
+    ON a.calendar_event_id=s.calendar_event_id AND a.person_id=p_actor
+$$;
+
+-- The meeting host of an organization event, for its organizers.
+CREATE FUNCTION becomuna_auth.organization_event_meeting_host_of(p_event uuid)
+RETURNS TABLE(person_id uuid,display_name text,assigned boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  ev becomuna_auth.organization_event;
+BEGIN
+  SELECT * INTO ev FROM becomuna_auth.organization_event_record(p_event);
+  IF ev.event_id IS NULL THEN
+    RETURN;
+  END IF;
+  PERFORM becomuna_auth.require_workspace_operation(ev.operation_id);
+  IF becomuna_auth.organization_event_authorized(ev.operation_id) IS NOT TRUE THEN
+    RETURN;
+  END IF;
+  RETURN QUERY SELECT p.id,
+      COALESCE(NULLIF(btrim(p.preferred_name),''),btrim(concat_ws(' ',p.given_name,p.family_name))),
+      h.person_id IS NOT NULL
+    FROM public.persons p
+    LEFT JOIN public.organization_event_meeting_hosts h ON h.calendar_event_id=ev.calendar_event_id
+   WHERE p.id=becomuna_auth.organization_event_meeting_host(ev.calendar_event_id);
+END $$;
+
+-- An organizer assigns the event's meeting host: an active person taking
+-- part in the event's operation, as for invitees, or the organizer who
+-- created the event, which returns to the default.
+CREATE FUNCTION becomuna_auth.set_organization_event_meeting_host(
+  p_session uuid,p_digest text,p_event uuid,p_person uuid
+) RETURNS TABLE(person_id uuid,display_name text,assigned boolean)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  v_actor uuid;
+  ev becomuna_auth.organization_event;
+  v_now timestamptz := clock_timestamp();
+BEGIN
+  v_actor:=becomuna_auth.lock_organization_event(p_session,p_digest,p_event);
+  SELECT * INTO ev FROM becomuna_auth.organization_event_record(p_event);
+  IF ev.event_state<>'scheduled' OR ev.ends_at<=v_now THEN
+    RAISE EXCEPTION 'organization event is closed' USING ERRCODE='check_violation';
+  END IF;
+  IF p_person IS NULL OR (p_person IS DISTINCT FROM ev.organizer_person_id AND (
+      NOT EXISTS (SELECT 1 FROM public.persons p WHERE p.id=p_person AND p.status='active')
+      OR becomuna_auth.personal_calendar_operation_person(ev.operation_id,p_person) IS NOT TRUE)) THEN
+    RAISE EXCEPTION 'meeting host is not part of the operation' USING ERRCODE='check_violation';
+  END IF;
+  IF becomuna_auth.organization_event_meeting_host(ev.calendar_event_id) IS DISTINCT FROM p_person THEN
+    IF p_person=ev.organizer_person_id THEN
+      DELETE FROM public.organization_event_meeting_hosts h WHERE h.calendar_event_id=ev.calendar_event_id;
+    ELSE
+      INSERT INTO public.organization_event_meeting_hosts(calendar_event_id,person_id,assigned_by,assigned_at)
+        VALUES(ev.calendar_event_id,p_person,v_actor,v_now)
+        ON CONFLICT (calendar_event_id) DO UPDATE
+          SET person_id=EXCLUDED.person_id,assigned_by=EXCLUDED.assigned_by,assigned_at=EXCLUDED.assigned_at;
+    END IF;
+    INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+      VALUES(gen_random_uuid(),v_actor,p_session,'organization_event.meeting_host_assigned','calendar_event',
+        ev.calendar_event_id,v_now,jsonb_build_object('personId',p_person));
+  END IF;
+  RETURN QUERY SELECT * FROM becomuna_auth.organization_event_meeting_host_of(p_event);
+END $$;
+
+-- Who may record a meeting and who is told it is recorded, for the three
+-- kinds of native video:
+--  * event: an organization event; its organizers record, its attendees are
+--    told (0164, 0169);
+--  * appointment: a person's appointment; its owner records, invitees who
+--    have not declined are told (0171);
+--  * session: a Class Session; its session managers (assigned teaching staff
+--    or people who manage delivery) record, enrolled learners are told
+--    (0132). Its organization, operation and site must be the workspace the
+--    caller selected.
+-- The host is who a host-only recording records: the event's meeting host,
+-- the appointment's owner; none for a Class Session, where the person
+-- recording records themselves.
+CREATE FUNCTION becomuna_auth.native_recording_access(
+  p_actor uuid,p_kind text,p_subject uuid,p_organization uuid,p_operation uuid,p_site uuid
+) RETURNS TABLE(calendar_event_id uuid,organization_id uuid,event_state text,
+  starts_at timestamptz,ends_at timestamptz,recorder boolean,attendee boolean,host_person_id uuid)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  v_scope record;
+  v_now timestamptz := clock_timestamp();
+BEGIN
+  IF p_kind='event' THEN
+    RETURN QUERY SELECT a.calendar_event_id,a.organization_id,a.event_state,a.starts_at,a.ends_at,
+        a.organizer,a.attendee,becomuna_auth.organization_event_meeting_host(a.calendar_event_id)
+      FROM becomuna_auth.organization_event_meeting_access(p_actor,p_subject) a;
+  ELSIF p_kind='appointment' THEN
+    RETURN QUERY SELECT a.calendar_event_id,a.organization_id,a.event_state,a.starts_at,a.ends_at,
+        a.owner,a.attendee,s.owner_person_id
+      FROM becomuna_auth.appointment_meeting_access(p_actor,p_subject) a
+      JOIN becomuna_auth.appointment_meeting_scope(p_subject) s ON s.calendar_event_id=a.calendar_event_id;
+  ELSIF p_kind='session' THEN
+    SELECT * INTO v_scope FROM becomuna_auth.instruction_resource_scope('occurrence',p_subject);
+    IF NOT FOUND OR v_scope.organization_id IS DISTINCT FROM p_organization
+      OR (p_operation IS NOT NULL AND v_scope.operation_id IS DISTINCT FROM p_operation)
+      OR (p_site IS NOT NULL AND v_scope.site_id IS DISTINCT FROM p_site) THEN
+      RETURN;
+    END IF;
+    RETURN QUERY SELECT e.id,v_scope.organization_id,e.state,e.starts_at,e.ends_at,
+        becomuna_auth.class_session_native_meeting_manager(p_actor,s.id,v_scope.operation_id),
+        EXISTS(SELECT 1 FROM public.class_enrollments ce
+          JOIN public.enrollments en ON en.id=ce.enrollment_id
+          WHERE ce.class_id=s.class_id AND ce.person_id=p_actor AND ce.state='active'
+            AND ce.starts_at<=v_now AND (ce.ends_at IS NULL OR ce.ends_at>v_now)
+            AND en.state='active' AND en.starts_at<=v_now AND (en.ends_at IS NULL OR en.ends_at>v_now)),
+        NULL::uuid
+      FROM public.class_sessions s
+      JOIN public.calendar_events e ON e.id=s.event_id
+     WHERE s.id=p_subject;
+  ELSE
+    RAISE EXCEPTION 'Invalid recording' USING ERRCODE='22023';
+  END IF;
+END $$;
+
+-- The meeting's current open native room: the one being recorded.
+CREATE FUNCTION becomuna_auth.native_recording_open_room(p_event uuid)
 RETURNS TABLE(room_instance_id uuid,provider_room_name text,provider_connection_id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   SELECT mr.id,mr.provider_room_name,mr.provider_connection_id
@@ -81958,171 +83000,231 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
    LIMIT 1
 $$;
 
--- An organizer starts recording the meeting while it is open: from 15
--- minutes before the event starts until it ends. Returns what the API sends
--- the provider; the same id twice returns the same recording.
-CREATE FUNCTION becomuna_auth.begin_organization_event_recording(
-  p_session uuid,p_digest text,p_event uuid,p_recording uuid
-) RETURNS TABLE(recording_id uuid,state text,provider_room_name text,object_key text)
+-- The caller's access, refused (42501) unless they record or, when
+-- p_recorder is false, may at least be told.
+CREATE FUNCTION becomuna_auth.require_native_recording_access(
+  p_session uuid,p_digest text,p_kind text,p_subject uuid,
+  p_organization uuid,p_operation uuid,p_site uuid,p_recorder boolean
+) RETURNS TABLE(actor_id uuid,calendar_event_id uuid,organization_id uuid,event_state text,
+  starts_at timestamptz,ends_at timestamptz,recorder boolean,host_person_id uuid)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE
-  v_lock record;
-  v_event record;
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_access record;
+BEGIN
+  SELECT * INTO v_access FROM becomuna_auth.native_recording_access(
+    v_actor,p_kind,p_subject,p_organization,p_operation,p_site);
+  IF NOT FOUND OR NOT (v_access.recorder OR (NOT p_recorder AND v_access.attendee)) THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  RETURN QUERY SELECT v_actor,v_access.calendar_event_id,v_access.organization_id,v_access.event_state,
+    v_access.starts_at,v_access.ends_at,v_access.recorder,
+    CASE WHEN p_kind='session' THEN v_actor ELSE v_access.host_person_id END;
+END $$;
+
+-- A recorder starts recording the meeting while it is open: from 15 minutes
+-- before it starts until it ends, of the whole meeting ('room') or of the
+-- host only ('host'), who must then be connected. A Class Session records
+-- only the host. Returns what the API sends the provider, with the host's
+-- provider identity for a host recording; the same id twice returns the
+-- same recording.
+CREATE FUNCTION becomuna_auth.begin_meeting_recording(
+  p_session uuid,p_digest text,p_kind text,p_subject uuid,
+  p_organization uuid,p_operation uuid,p_site uuid,p_recording uuid,p_mode text
+) RETURNS TABLE(recording_id uuid,state text,provider_room_name text,object_key text,
+  provider_connection_id uuid,mode text,provider_identity text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  v_access record;
   v_room record;
   v_now timestamptz := clock_timestamp();
   v_key text;
+  v_identity text;
 BEGIN
-  IF p_recording IS NULL THEN
+  IF p_recording IS NULL OR p_mode IS NULL OR p_mode NOT IN ('room','host') THEN
     RAISE EXCEPTION 'Invalid recording' USING ERRCODE='22023';
   END IF;
-  SELECT * INTO STRICT v_lock FROM becomuna_auth.lock_organization_event_meeting_participation(p_session,p_digest,p_event);
+  SELECT * INTO STRICT v_access FROM becomuna_auth.require_native_recording_access(
+    p_session,p_digest,p_kind,p_subject,p_organization,p_operation,p_site,true);
+  PERFORM 1 FROM public.calendar_events e WHERE e.id=v_access.calendar_event_id FOR UPDATE;
   IF EXISTS(SELECT 1 FROM public.native_meeting_recordings r WHERE r.id=p_recording) THEN
-    RETURN QUERY SELECT r.id,r.state,mr.provider_room_name,r.object_key
+    RETURN QUERY SELECT r.id,r.state,mr.provider_room_name,r.object_key,r.provider_connection_id,
+        r.mode,mc.provider_identity
       FROM public.native_meeting_recordings r
       JOIN public.native_meeting_room_instances mr ON mr.id=r.room_instance_id
-     WHERE r.id=p_recording AND r.calendar_event_id=v_lock.calendar_event_id
-       AND r.started_by=v_lock.actor_id;
+      LEFT JOIN LATERAL (SELECT c.provider_identity FROM public.native_meeting_connections c
+        WHERE c.room_instance_id=r.room_instance_id AND c.actor_person_id=r.recorded_person_id
+        ORDER BY c.authorized_at DESC,c.id LIMIT 1) mc ON true
+     WHERE r.id=p_recording AND r.calendar_event_id=v_access.calendar_event_id
+       AND r.started_by=v_access.actor_id AND r.mode=p_mode;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'Invalid recording' USING ERRCODE='22023';
     END IF;
     RETURN;
   END IF;
-  SELECT e.state,e.starts_at,e.ends_at INTO v_event FROM public.calendar_events e WHERE e.id=v_lock.calendar_event_id;
-  IF v_event.state<>'scheduled' OR v_event.ends_at<=v_now OR v_event.starts_at-interval '15 minutes'>v_now THEN
+  IF p_kind='session' AND p_mode<>'host' THEN
+    RAISE EXCEPTION 'A Class Session records only the host' USING ERRCODE='check_violation';
+  END IF;
+  IF v_access.event_state<>'scheduled' OR v_access.ends_at<=v_now
+    OR v_access.starts_at-interval '15 minutes'>v_now THEN
     RAISE EXCEPTION 'The meeting is not open for recording' USING ERRCODE='check_violation';
   END IF;
-  SELECT * INTO v_room FROM becomuna_auth.organization_event_open_native_room(v_lock.calendar_event_id);
+  SELECT * INTO v_room FROM becomuna_auth.native_recording_open_room(v_access.calendar_event_id);
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'The event has no online video to record' USING ERRCODE='check_violation';
+    RAISE EXCEPTION 'The meeting has no open online video to record' USING ERRCODE='check_violation';
   END IF;
   IF EXISTS(SELECT 1 FROM public.native_meeting_recordings r
      WHERE r.room_instance_id=v_room.room_instance_id AND r.state IN ('starting','recording','stopping')) THEN
     RAISE EXCEPTION 'The meeting is already being recorded' USING ERRCODE='23505';
   END IF;
-  v_key := 'recordings/'||v_lock.organization_id::text||'/'||p_recording::text||'.mp4';
+  IF p_mode='host' THEN
+    -- The host's connection the provider last saw join and not leave.
+    SELECT c.provider_identity INTO v_identity
+      FROM public.native_meeting_connections c
+     WHERE c.room_instance_id=v_room.room_instance_id AND c.actor_person_id=v_access.host_person_id
+       AND c.revoked_at IS NULL
+       AND (SELECT count(*) FILTER (WHERE o.event_kind='participant_joined')
+              > count(*) FILTER (WHERE o.event_kind<>'participant_joined')
+              FROM public.native_media_observations o WHERE o.connection_id=c.id)
+     ORDER BY c.authorized_at DESC,c.id LIMIT 1;
+    IF v_identity IS NULL THEN
+      RAISE EXCEPTION 'The host is not in the meeting' USING ERRCODE='check_violation';
+    END IF;
+  END IF;
+  v_key := 'recordings/'||v_access.organization_id::text||'/'||p_recording::text||'.mp4';
   INSERT INTO public.native_meeting_recordings(id,organization_id,calendar_event_id,room_instance_id,
-      provider_connection_id,object_key,state,started_by,requested_at)
-    VALUES(p_recording,v_lock.organization_id,v_lock.calendar_event_id,v_room.room_instance_id,
-      v_room.provider_connection_id,v_key,'starting',v_lock.actor_id,v_now);
+      provider_connection_id,object_key,state,started_by,mode,recorded_person_id,requested_at)
+    VALUES(p_recording,v_access.organization_id,v_access.calendar_event_id,v_room.room_instance_id,
+      v_room.provider_connection_id,v_key,'starting',v_access.actor_id,p_mode,
+      CASE WHEN p_mode='host' THEN v_access.host_person_id END,v_now);
   INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
-    VALUES(gen_random_uuid(),v_lock.actor_id,p_session,'meeting.native.recording.started','calendar_event',
-      v_lock.calendar_event_id,v_now,jsonb_build_object('recordingId',p_recording));
-  RETURN QUERY SELECT p_recording,'starting'::text,v_room.provider_room_name,v_key;
+    VALUES(gen_random_uuid(),v_access.actor_id,p_session,'meeting.native.recording.started','calendar_event',
+      v_access.calendar_event_id,v_now,jsonb_build_object('recordingId',p_recording,'kind',p_kind,'mode',p_mode));
+  RETURN QUERY SELECT p_recording,'starting'::text,v_room.provider_room_name,v_key,v_room.provider_connection_id,
+    p_mode,v_identity;
 END $$;
 
--- The provider accepted the recording: it is now recording.
-CREATE FUNCTION becomuna_auth.confirm_organization_event_recording(
-  p_session uuid,p_digest text,p_event uuid,p_recording uuid,p_egress text
+-- The provider accepted the recording: it is now recording. Only the person
+-- who began it confirms it.
+CREATE FUNCTION becomuna_auth.confirm_meeting_recording(
+  p_session uuid,p_digest text,p_recording uuid,p_egress text
 ) RETURNS text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE
-  v_lock record;
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
 BEGIN
   IF p_egress IS NULL OR p_egress !~ '^EG_[A-Za-z0-9]{1,64}$' THEN
     RAISE EXCEPTION 'Invalid recording' USING ERRCODE='22023';
   END IF;
-  SELECT * INTO STRICT v_lock FROM becomuna_auth.lock_organization_event_meeting_participation(p_session,p_digest,p_event);
   UPDATE public.native_meeting_recordings r SET state='recording',egress_id=p_egress
-   WHERE r.id=p_recording AND r.calendar_event_id=v_lock.calendar_event_id
-     AND r.started_by=v_lock.actor_id AND r.state='starting';
+   WHERE r.id=p_recording AND r.started_by=v_actor AND r.state='starting';
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Invalid recording' USING ERRCODE='22023';
   END IF;
   RETURN 'recording';
 END $$;
 
--- An organizer stops the meeting's recording. Returns what the API tells the
+-- A recorder stops the meeting's recording. Returns what the API tells the
 -- provider; no row when nothing is being recorded.
-CREATE FUNCTION becomuna_auth.stop_organization_event_recording(
-  p_session uuid,p_digest text,p_event uuid
+CREATE FUNCTION becomuna_auth.stop_meeting_recording(
+  p_session uuid,p_digest text,p_kind text,p_subject uuid,
+  p_organization uuid,p_operation uuid,p_site uuid
 ) RETURNS TABLE(recording_id uuid,egress_id text)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE
-  v_lock record;
+  v_access record;
   v_now timestamptz := clock_timestamp();
   v_recording record;
 BEGIN
-  SELECT * INTO STRICT v_lock FROM becomuna_auth.lock_organization_event_meeting_participation(p_session,p_digest,p_event);
+  SELECT * INTO STRICT v_access FROM becomuna_auth.require_native_recording_access(
+    p_session,p_digest,p_kind,p_subject,p_organization,p_operation,p_site,true);
+  PERFORM 1 FROM public.calendar_events e WHERE e.id=v_access.calendar_event_id FOR UPDATE;
   SELECT r.id,r.egress_id,r.state INTO v_recording FROM public.native_meeting_recordings r
-   WHERE r.calendar_event_id=v_lock.calendar_event_id AND r.state IN ('recording','stopping')
+   WHERE r.calendar_event_id=v_access.calendar_event_id AND r.state IN ('recording','stopping')
    ORDER BY r.requested_at DESC,r.id LIMIT 1 FOR UPDATE;
   IF NOT FOUND THEN
     RETURN;
   END IF;
   IF v_recording.state='recording' THEN
     UPDATE public.native_meeting_recordings r
-       SET state='stopping',stopped_by=v_lock.actor_id,stop_requested_at=v_now
+       SET state='stopping',stopped_by=v_access.actor_id,stop_requested_at=v_now
      WHERE r.id=v_recording.id;
     INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
-      VALUES(gen_random_uuid(),v_lock.actor_id,p_session,'meeting.native.recording.stopped','calendar_event',
-        v_lock.calendar_event_id,v_now,jsonb_build_object('recordingId',v_recording.id));
+      VALUES(gen_random_uuid(),v_access.actor_id,p_session,'meeting.native.recording.stopped','calendar_event',
+        v_access.calendar_event_id,v_now,jsonb_build_object('recordingId',v_recording.id,'kind',p_kind));
   END IF;
   RETURN QUERY SELECT v_recording.id,v_recording.egress_id;
 END $$;
 
--- Whether the meeting is being recorded, for everyone who may join it, and
--- whether this person may start or stop recording.
-CREATE FUNCTION becomuna_auth.organization_event_recording_state(
-  p_session uuid,p_digest text,p_event uuid
-) RETURNS TABLE(recording boolean,can_record boolean)
+-- Whether the meeting is being recorded and how (the whole meeting or the
+-- host only), for everyone who may join it; whether this person may start
+-- or stop recording now, and whether they may record the whole meeting.
+CREATE FUNCTION becomuna_auth.meeting_recording_state(
+  p_session uuid,p_digest text,p_kind text,p_subject uuid,
+  p_organization uuid,p_operation uuid,p_site uuid
+) RETURNS TABLE(recording boolean,can_record boolean,mode text,room_allowed boolean,host_name text)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE
-  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
   v_access record;
 BEGIN
-  SELECT * INTO v_access FROM becomuna_auth.organization_event_meeting_access(v_actor,p_event);
-  IF NOT FOUND OR NOT (v_access.organizer OR v_access.attendee) THEN
-    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
-  END IF;
+  SELECT * INTO STRICT v_access FROM becomuna_auth.require_native_recording_access(
+    p_session,p_digest,p_kind,p_subject,p_organization,p_operation,p_site,false);
   RETURN QUERY SELECT
-    EXISTS(SELECT 1 FROM public.native_meeting_recordings r
-      WHERE r.calendar_event_id=v_access.calendar_event_id AND r.state IN ('starting','recording','stopping')),
-    v_access.organizer AND EXISTS(SELECT 1 FROM becomuna_auth.organization_event_open_native_room(v_access.calendar_event_id));
+    active.id IS NOT NULL,
+    v_access.recorder AND EXISTS(SELECT 1 FROM becomuna_auth.native_recording_open_room(v_access.calendar_event_id)),
+    active.mode,
+    v_access.recorder AND p_kind<>'session',
+    (SELECT COALESCE(NULLIF(btrim(p.preferred_name),''),btrim(concat_ws(' ',p.given_name,p.family_name)))
+       FROM public.persons p WHERE p.id=v_access.host_person_id)
+    FROM (SELECT 1) one
+    LEFT JOIN LATERAL (SELECT r.id,r.mode FROM public.native_meeting_recordings r
+      WHERE r.calendar_event_id=v_access.calendar_event_id AND r.state IN ('starting','recording','stopping')
+      ORDER BY r.requested_at DESC,r.id LIMIT 1) active ON true;
 END $$;
 
--- The event's recordings, for its organizers, newest first.
-CREATE FUNCTION becomuna_auth.organization_event_recordings(
-  p_session uuid,p_digest text,p_event uuid
+-- The meeting's recordings, for its recorders, newest first.
+CREATE FUNCTION becomuna_auth.meeting_recordings(
+  p_session uuid,p_digest text,p_kind text,p_subject uuid,
+  p_organization uuid,p_operation uuid,p_site uuid
 ) RETURNS TABLE(recording_id uuid,state text,started_by_name text,requested_at timestamptz,
-  ended_at timestamptz,duration_ms bigint,size_bytes bigint,expires_at timestamptz,failure text)
+  ended_at timestamptz,duration_ms bigint,size_bytes bigint,expires_at timestamptz,failure text,
+  mode text,recorded_name text)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE
-  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
   v_access record;
 BEGIN
-  SELECT * INTO v_access FROM becomuna_auth.organization_event_meeting_access(v_actor,p_event);
-  IF NOT FOUND OR NOT v_access.organizer THEN
-    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
-  END IF;
+  SELECT * INTO STRICT v_access FROM becomuna_auth.require_native_recording_access(
+    p_session,p_digest,p_kind,p_subject,p_organization,p_operation,p_site,true);
   RETURN QUERY SELECT r.id,r.state,
       COALESCE(NULLIF(btrim(p.preferred_name),''),btrim(concat_ws(' ',p.given_name,p.family_name))),
-      r.requested_at,r.ended_at,r.duration_ms,r.size_bytes,r.expires_at,r.failure
+      r.requested_at,r.ended_at,r.duration_ms,r.size_bytes,r.expires_at,r.failure,r.mode,
+      COALESCE(NULLIF(btrim(h.preferred_name),''),btrim(concat_ws(' ',h.given_name,h.family_name)))
     FROM public.native_meeting_recordings r
     JOIN public.persons p ON p.id=r.started_by
+    LEFT JOIN public.persons h ON h.id=r.recorded_person_id
    WHERE r.calendar_event_id=v_access.calendar_event_id
    ORDER BY r.requested_at DESC,r.id
    LIMIT 100;
 END $$;
 
--- An organizer downloads an available recording: the stored file's key, for
--- a short-lived signed address.
-CREATE FUNCTION becomuna_auth.authorize_organization_event_recording_download(
-  p_session uuid,p_digest text,p_event uuid,p_recording uuid
+-- A recorder downloads an available recording: the stored file's key, for a
+-- short-lived signed address.
+CREATE FUNCTION becomuna_auth.authorize_meeting_recording_download(
+  p_session uuid,p_digest text,p_kind text,p_subject uuid,
+  p_organization uuid,p_operation uuid,p_site uuid,p_recording uuid
 ) RETURNS text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE
-  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
   v_access record;
   v_key text;
 BEGIN
-  SELECT * INTO v_access FROM becomuna_auth.organization_event_meeting_access(v_actor,p_event);
-  IF NOT FOUND OR NOT v_access.organizer THEN
-    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
-  END IF;
+  SELECT * INTO STRICT v_access FROM becomuna_auth.require_native_recording_access(
+    p_session,p_digest,p_kind,p_subject,p_organization,p_operation,p_site,true);
   SELECT r.object_key INTO v_key FROM public.native_meeting_recordings r
    WHERE r.id=p_recording AND r.calendar_event_id=v_access.calendar_event_id
      AND r.state='available' AND r.expires_at>clock_timestamp();
@@ -82130,8 +83232,8 @@ BEGIN
     RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
   END IF;
   INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
-    VALUES(gen_random_uuid(),v_actor,p_session,'meeting.native.recording.downloaded','calendar_event',
-      v_access.calendar_event_id,clock_timestamp(),jsonb_build_object('recordingId',p_recording));
+    VALUES(gen_random_uuid(),v_access.actor_id,p_session,'meeting.native.recording.downloaded','calendar_event',
+      v_access.calendar_event_id,clock_timestamp(),jsonb_build_object('recordingId',p_recording,'kind',p_kind));
   RETURN v_key;
 END $$;
 
@@ -82248,22 +83350,32 @@ BEGIN
   RETURN 'failed';
 END $$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.organization_event_open_native_room(uuid) FROM PUBLIC,becomuna_app;
-REVOKE ALL ON FUNCTION becomuna_auth.begin_organization_event_recording(uuid,text,uuid,uuid),
-  becomuna_auth.confirm_organization_event_recording(uuid,text,uuid,uuid,text),
-  becomuna_auth.stop_organization_event_recording(uuid,text,uuid),
-  becomuna_auth.organization_event_recording_state(uuid,text,uuid),
-  becomuna_auth.organization_event_recordings(uuid,text,uuid),
-  becomuna_auth.authorize_organization_event_recording_download(uuid,text,uuid,uuid),
+REVOKE ALL ON FUNCTION becomuna_auth.native_recording_access(uuid,text,uuid,uuid,uuid,uuid),
+  becomuna_auth.native_recording_open_room(uuid),
+  becomuna_auth.require_native_recording_access(uuid,text,text,uuid,uuid,uuid,uuid,boolean),
+  becomuna_auth.organization_event_meeting_host(uuid)
+  FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.organization_event_meeting_host_of(uuid),
+  becomuna_auth.set_organization_event_meeting_host(uuid,text,uuid,uuid)
+  FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.organization_event_meeting_host_of(uuid),
+  becomuna_auth.set_organization_event_meeting_host(uuid,text,uuid,uuid)
+  TO becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.begin_meeting_recording(uuid,text,text,uuid,uuid,uuid,uuid,uuid,text),
+  becomuna_auth.confirm_meeting_recording(uuid,text,uuid,text),
+  becomuna_auth.stop_meeting_recording(uuid,text,text,uuid,uuid,uuid,uuid),
+  becomuna_auth.meeting_recording_state(uuid,text,text,uuid,uuid,uuid,uuid),
+  becomuna_auth.meeting_recordings(uuid,text,text,uuid,uuid,uuid,uuid),
+  becomuna_auth.authorize_meeting_recording_download(uuid,text,text,uuid,uuid,uuid,uuid,uuid),
   becomuna_auth.claim_native_meeting_recordings(uuid,integer),
   becomuna_auth.complete_native_meeting_recording(uuid,uuid,text,timestamptz,timestamptz,bigint,bigint,text)
   FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION becomuna_auth.begin_organization_event_recording(uuid,text,uuid,uuid),
-  becomuna_auth.confirm_organization_event_recording(uuid,text,uuid,uuid,text),
-  becomuna_auth.stop_organization_event_recording(uuid,text,uuid),
-  becomuna_auth.organization_event_recording_state(uuid,text,uuid),
-  becomuna_auth.organization_event_recordings(uuid,text,uuid),
-  becomuna_auth.authorize_organization_event_recording_download(uuid,text,uuid,uuid)
+GRANT EXECUTE ON FUNCTION becomuna_auth.begin_meeting_recording(uuid,text,text,uuid,uuid,uuid,uuid,uuid,text),
+  becomuna_auth.confirm_meeting_recording(uuid,text,uuid,text),
+  becomuna_auth.stop_meeting_recording(uuid,text,text,uuid,uuid,uuid,uuid),
+  becomuna_auth.meeting_recording_state(uuid,text,text,uuid,uuid,uuid,uuid),
+  becomuna_auth.meeting_recordings(uuid,text,text,uuid,uuid,uuid,uuid),
+  becomuna_auth.authorize_meeting_recording_download(uuid,text,text,uuid,uuid,uuid,uuid,uuid)
   TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.claim_native_meeting_recordings(uuid,integer),
   becomuna_auth.complete_native_meeting_recording(uuid,uuid,text,timestamptz,timestamptz,bigint,bigint,text)

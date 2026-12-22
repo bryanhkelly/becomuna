@@ -1,6 +1,7 @@
 import {
   OnlineMeetingPanel,
   type OnlineMeetingRecordingControl,
+  type OnlineMeetingRecordingState,
   type OnlineMeetingView,
   type OnlineMeetingWaitReason,
 } from '@becomuna/brentwood';
@@ -61,7 +62,8 @@ export function eventVideoView(
 
 /** Recording, as the event video panel shows it to everyone and organizers. */
 export interface EventVideoRecording {
-  recording: boolean;
+  /** The recording in progress, or none. */
+  state: OnlineMeetingRecordingState | null;
   control?: OnlineMeetingRecordingControl;
   notice?: ReactNode;
 }
@@ -80,6 +82,7 @@ export function EventVideoPanel({
   requestCredential,
   participants,
   recording,
+  recordings,
   notice,
   title = 'Online video',
   audience = 'Invited and registered people',
@@ -96,6 +99,8 @@ export function EventVideoPanel({
   requestCredential: RequestNativeMediaCredential;
   participants?: ReactNode;
   recording?: EventVideoRecording;
+  /** The meeting's recordings, for those who manage it. */
+  recordings?: ReactNode;
   notice?: ReactNode;
   title?: string;
   /** Who joins, as organizers read it. */
@@ -129,7 +134,7 @@ export function EventVideoPanel({
       meeting={eventVideoView(video, now)}
       room={<NativeMediaRoom requestCredential={requestCredential} />}
       pending={pending}
-      recording={recording?.recording ?? false}
+      recording={recording?.state ?? null}
       {...(recording?.control ? { recordingControl: recording.control } : {})}
       {...(recording?.notice ? { recordingNotice: recording.notice } : {})}
       {...(canAsk ? { onAskToJoin: onRequestAdmission } : {})}
@@ -144,6 +149,7 @@ export function EventVideoPanel({
           }
         : {})}
       {...(manage && native && participants ? { participants } : {})}
+      {...(video.canManage && native && recordings ? { recordings } : {})}
       notice={notice}
     />
   );

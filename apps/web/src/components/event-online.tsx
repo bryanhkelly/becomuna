@@ -99,6 +99,7 @@ export function EventOnlineSettings({
   recording,
   recordings,
   participants,
+  meetingHost,
   notice,
 }: {
   mode: EventOnlineMode;
@@ -111,6 +112,8 @@ export function EventOnlineSettings({
   recording?: EventVideoRecording;
   recordings?: ReactNode;
   participants?: ReactNode;
+  /** Who hosts the Becomuna video, for organizers. */
+  meetingHost?: ReactNode;
   notice?: ReactNode;
 }) {
   const nativeVideo =
@@ -137,11 +140,12 @@ export function EventOnlineSettings({
             },
           }
         : {})}
-      recording={recording?.recording ?? false}
+      recording={recording?.state ?? null}
       {...(recording?.control ? { recordingControl: recording.control } : {})}
       {...(recording?.notice ? { recordingNotice: recording.notice } : {})}
       recordings={recordings}
       participants={participants}
+      meetingHost={meetingHost}
     />
   );
 }

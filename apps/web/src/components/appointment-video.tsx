@@ -6,12 +6,15 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import type { RequestNativeMediaCredential } from '../lib/use-native-media-room.js';
 import { MutationNotice } from './mutation-notice.js';
 import { EventVideoPanel } from './event-video-panel.js';
+import { useMeetingRecording } from '../lib/use-meeting-recording.js';
+import { EventRecordingList, eventVideoRecording } from './event-recording.js';
 
 /**
  * Becomuna-hosted video of a person's appointment. Its owner adds, removes
  * and presents; invitees who have not declined join from 15 minutes before
- * it starts. For an organization event, or anyone the appointment does not
- * involve, the API answers 404 and nothing is shown.
+ * it starts. The owner can record it; everyone in it is told. For an
+ * organization event, or anyone the appointment does not involve, the API
+ * answers 404 and nothing is shown.
  */
 export function AppointmentVideo({ eventId }: { eventId: string }) {
   const { client, scopeKey } = useScopedSdk();
@@ -40,6 +43,11 @@ export function AppointmentVideo({ eventId }: { eventId: string }) {
   );
 
   const video = status.data;
+  const recording = useMeetingRecording(
+    { kind: 'appointment', eventId },
+    video?.meetingKind === 'native',
+    Boolean(video?.canManage),
+  );
   if (!video) return null;
 
   const add = () =>
@@ -81,6 +89,16 @@ export function AppointmentVideo({ eventId }: { eventId: string }) {
       onRemove={remove}
       requestCredential={requestCredential}
       audience="Invitees who have not declined"
+      recording={eventVideoRecording(recording)}
+      recordings={
+        recording.recordings ? (
+          <EventRecordingList
+            recordings={recording.recordings}
+            pending={recording.change.pending}
+            onDownload={recording.download}
+          />
+        ) : null
+      }
       notice={
         <MutationNotice
           error={change.error}

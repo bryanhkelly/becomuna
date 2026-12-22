@@ -1656,3 +1656,38 @@ export function finalizeTeacherPeriodGrade(
     ],
   );
 }
+
+export interface ClassRoleCandidateRow extends QueryResultRow {
+  assignment_id: string;
+  person_id: string;
+  given_name: string;
+  family_name: string;
+  role_code: string;
+  scope_kind: string;
+  scope_id: string;
+  state: string;
+  valid_from: Date;
+  valid_to: Date | null;
+  revoked_at: Date | null;
+  class_staff_role: string;
+}
+
+/**
+ * Role assignments that apply to a Class held by its current staff: the
+ * people a teacher may appoint as scorers or name as reviewers.
+ */
+export function classRoleCandidates(
+  sql: Sql,
+  input: { sessionId: string; digest: string },
+  classId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<ClassRoleCandidateRow>(
+    `SELECT assignment_id, person_id, given_name, family_name, role_code,
+            scope_kind, scope_id, state, valid_from, valid_to, revoked_at,
+            class_staff_role
+     FROM becomuna_auth.list_class_role_candidates($1,$2,$3,$4,$5)`,
+    [input.sessionId, input.digest, classId, limit, after],
+  );
+}

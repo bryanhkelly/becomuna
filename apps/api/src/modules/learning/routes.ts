@@ -2346,6 +2346,39 @@ export function registerLearningRoutes(
     },
   );
 
+  app.get(
+    '/api/v1/classes/:classId/role-candidates',
+    {
+      schema: {
+        operationId: 'listClassRoleCandidates',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId'],
+          properties: { classId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: learningProjections.classRoleCandidates,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { classId } = request.params as { classId: string };
+      return service.classRoleCandidates(
+        bearerCredential(request.headers.authorization),
+        classId,
+        request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+
   app.post(
     '/api/v1/assessment-administrations/:administrationId/scorers',
     {
