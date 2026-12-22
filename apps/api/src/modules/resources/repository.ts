@@ -654,6 +654,7 @@ export function beginMeetingRecording(
   command: EventCommand,
   target: RecordingTarget,
   recordingId: string,
+  mode: RecordingMode,
 ) {
   return sql.query<{
     recording_id: string;
@@ -661,13 +662,16 @@ export function beginMeetingRecording(
     provider_room_name: string;
     object_key: string;
     provider_connection_id: string;
+    mode: RecordingMode;
+    provider_identity: string | null;
   }>(
-    'SELECT * FROM becomuna_auth.begin_meeting_recording($1,$2,$3,$4,$5,$6,$7,$8)',
+    'SELECT * FROM becomuna_auth.begin_meeting_recording($1,$2,$3,$4,$5,$6,$7,$8,$9)',
     [
       command.sessionId,
       command.digest,
       ...targetArguments(target),
       recordingId,
+      mode,
     ],
   );
 }
@@ -700,11 +704,20 @@ export function meetingRecordingState(
   command: EventCommand,
   target: RecordingTarget,
 ) {
-  return sql.query<{ recording: boolean; can_record: boolean }>(
+  return sql.query<{
+    recording: boolean;
+    can_record: boolean;
+    mode: RecordingMode | null;
+    room_allowed: boolean;
+    host_name: string | null;
+  }>(
     'SELECT * FROM becomuna_auth.meeting_recording_state($1,$2,$3,$4,$5,$6,$7)',
     [command.sessionId, command.digest, ...targetArguments(target)],
   );
 }
+
+/** The whole meeting, or only its host. */
+export type RecordingMode = 'room' | 'host';
 
 export interface OrganizationEventRecordingRow {
   recording_id: string;
@@ -717,6 +730,8 @@ export interface OrganizationEventRecordingRow {
   size_bytes: string | number | null;
   expires_at: Date | null;
   failure: string | null;
+  mode: RecordingMode;
+  recorded_name: string | null;
 }
 
 export function meetingRecordings(

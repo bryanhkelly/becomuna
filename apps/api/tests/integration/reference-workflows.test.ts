@@ -4806,11 +4806,15 @@ void test(
         const recordingState = await client.GET(recordingPath, appointment);
         assert.equal(recordingState.data?.recording, false);
         assert.equal(recordingState.data?.canRecord, false);
+        assert.equal(recordingState.data?.mode, null);
         assert.equal(
           (
             await client.POST(recordingPath, {
               ...appointment,
-              body: { idempotencyKey: 'appointment-recording-01' },
+              body: {
+                idempotencyKey: 'appointment-recording-01',
+                mode: 'room',
+              },
             })
           ).response.status,
           503,

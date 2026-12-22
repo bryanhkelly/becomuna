@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 4f262e5c87658e7785f944b356742bcce10b36884f20fd50389c536e617b10e2
+-- SHA256: 8fa80a3124e9a59c25c6e365d577976e439e149ba8ca587c4874d5e00f124f4b
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -82764,7 +82764,15 @@ $$;
 -- worker then follows each recording at the provider, stops one whose
 -- meeting is over, and deletes the stored file once it expires.
 --
--- No existing table or function changes.
+-- An organization event has a meeting host, assigned when the event is
+-- created (by default the organizer who creates it) and changeable by its
+-- organizers. The host runs the meeting like an organizer. A recording is of
+-- the whole meeting or of the host only: LiveKit then records just the host's
+-- camera, microphone and screen share. A Class Session records only the
+-- person recording it, until a consent rule for minors exists.
+--
+-- Changes one existing function: organization_event_meeting_access (0169)
+-- now counts the event's meeting host as an organizer.
 
 CREATE TABLE public.native_meeting_recordings (
   id uuid PRIMARY KEY,
@@ -82778,6 +82786,8 @@ CREATE TABLE public.native_meeting_recordings (
     CHECK (state IN ('starting','recording','stopping','available','failed','expired')),
   egress_id text CHECK (egress_id ~ '^EG_[A-Za-z0-9]{1,64}$'),
   started_by uuid NOT NULL REFERENCES public.persons(id),
+  mode text NOT NULL CHECK (mode IN ('room','host')),
+  recorded_person_id uuid REFERENCES public.persons(id),
   requested_at timestamptz NOT NULL,
   stopped_by uuid REFERENCES public.persons(id),
   stop_requested_at timestamptz,
@@ -82797,7 +82807,9 @@ CREATE TABLE public.native_meeting_recordings (
   CONSTRAINT native_meeting_recordings_expired_check CHECK (
     (state = 'expired') = (deleted_at IS NOT NULL)),
   CONSTRAINT native_meeting_recordings_stop_check CHECK (
-    (stopped_by IS NULL) = (stop_requested_at IS NULL))
+    (stopped_by IS NULL) = (stop_requested_at IS NULL)),
+  CONSTRAINT native_meeting_recordings_host_check CHECK (
+    (mode = 'host') = (recorded_person_id IS NOT NULL))
 );
 COMMENT ON TABLE public.native_meeting_recordings IS
   'Recordings of a native meeting (organization event, appointment or Class Session) started by its organizers: provider egress, stored file and its 90-day expiry. Not attendance.';
@@ -82805,6 +82817,119 @@ CREATE UNIQUE INDEX native_meeting_recordings_one_active
   ON public.native_meeting_recordings(room_instance_id)
   WHERE state IN ('starting','recording','stopping');
 REVOKE ALL ON TABLE public.native_meeting_recordings FROM PUBLIC,becomuna_app,becomuna_realtime_worker;
+
+-- The person who hosts an organization event's online meeting, when it is
+-- not the organizer who created the event.
+CREATE TABLE public.organization_event_meeting_hosts (
+  calendar_event_id uuid PRIMARY KEY REFERENCES public.calendar_events(id),
+  person_id uuid NOT NULL REFERENCES public.persons(id),
+  assigned_by uuid NOT NULL REFERENCES public.persons(id),
+  assigned_at timestamptz NOT NULL
+);
+COMMENT ON TABLE public.organization_event_meeting_hosts IS
+  'The meeting host of an organization event, assigned by its organizers; without a row the organizer who created the event hosts.';
+REVOKE ALL ON TABLE public.organization_event_meeting_hosts FROM PUBLIC,becomuna_app,becomuna_realtime_worker;
+
+-- An organization event's meeting host, by its calendar event.
+CREATE FUNCTION becomuna_auth.organization_event_meeting_host(p_event uuid)
+RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT COALESCE(h.person_id,i.organizer_person_id)
+    FROM public.interest_events i
+    LEFT JOIN public.organization_event_meeting_hosts h ON h.calendar_event_id=i.event_id
+   WHERE i.event_id=p_event
+   ORDER BY i.id LIMIT 1
+$$;
+
+-- 0169's meeting access, with the meeting host counted as an organizer.
+CREATE OR REPLACE FUNCTION becomuna_auth.organization_event_meeting_access(p_actor uuid,p_event uuid)
+RETURNS TABLE(calendar_event_id uuid,interest_event_id uuid,operation_id uuid,
+  organization_id uuid,event_state text,publication_state text,
+  starts_at timestamptz,ends_at timestamptz,organizer boolean,attendee boolean,
+  admission_required boolean,admission text,presenter boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT s.calendar_event_id,s.interest_event_id,s.operation_id,s.organization_id,
+    s.event_state,s.publication_state,s.starts_at,s.ends_at,
+    COALESCE(becomuna_auth.organization_event_authorized(s.operation_id),false)
+      OR p_actor IS NOT DISTINCT FROM COALESCE(h.person_id,i.organizer_person_id),
+    s.publication_state='published' AND (
+      becomuna_auth.organization_event_meeting_attendee(
+        p_actor,s.calendar_event_id,s.interest_event_id,s.organization_id)
+      OR (i.visibility='members' AND EXISTS(
+        SELECT 1 FROM becomuna_auth.actor_organizations() o
+        WHERE o.organization_id=s.organization_id))),
+    COALESCE(st.admission_required,false),
+    a.state,
+    COALESCE(a.presenter,false)
+  FROM becomuna_auth.organization_event_media_scope(p_event) s
+  JOIN public.interest_events i ON i.id=s.interest_event_id
+  LEFT JOIN public.organization_event_meeting_hosts h ON h.calendar_event_id=s.calendar_event_id
+  LEFT JOIN public.organization_event_meeting_settings st ON st.calendar_event_id=s.calendar_event_id
+  LEFT JOIN public.organization_event_meeting_admissions a
+    ON a.calendar_event_id=s.calendar_event_id AND a.person_id=p_actor
+$$;
+
+-- The meeting host of an organization event, for its organizers.
+CREATE FUNCTION becomuna_auth.organization_event_meeting_host_of(p_event uuid)
+RETURNS TABLE(person_id uuid,display_name text,assigned boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  ev becomuna_auth.organization_event;
+BEGIN
+  SELECT * INTO ev FROM becomuna_auth.organization_event_record(p_event);
+  IF ev.event_id IS NULL THEN
+    RETURN;
+  END IF;
+  PERFORM becomuna_auth.require_workspace_operation(ev.operation_id);
+  IF becomuna_auth.organization_event_authorized(ev.operation_id) IS NOT TRUE THEN
+    RETURN;
+  END IF;
+  RETURN QUERY SELECT p.id,
+      COALESCE(NULLIF(btrim(p.preferred_name),''),btrim(concat_ws(' ',p.given_name,p.family_name))),
+      h.person_id IS NOT NULL
+    FROM public.persons p
+    LEFT JOIN public.organization_event_meeting_hosts h ON h.calendar_event_id=ev.calendar_event_id
+   WHERE p.id=becomuna_auth.organization_event_meeting_host(ev.calendar_event_id);
+END $$;
+
+-- An organizer assigns the event's meeting host: an active person taking
+-- part in the event's operation, as for invitees, or the organizer who
+-- created the event, which returns to the default.
+CREATE FUNCTION becomuna_auth.set_organization_event_meeting_host(
+  p_session uuid,p_digest text,p_event uuid,p_person uuid
+) RETURNS TABLE(person_id uuid,display_name text,assigned boolean)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  v_actor uuid;
+  ev becomuna_auth.organization_event;
+  v_now timestamptz := clock_timestamp();
+BEGIN
+  v_actor:=becomuna_auth.lock_organization_event(p_session,p_digest,p_event);
+  SELECT * INTO ev FROM becomuna_auth.organization_event_record(p_event);
+  IF ev.event_state<>'scheduled' OR ev.ends_at<=v_now THEN
+    RAISE EXCEPTION 'organization event is closed' USING ERRCODE='check_violation';
+  END IF;
+  IF p_person IS NULL OR (p_person IS DISTINCT FROM ev.organizer_person_id AND (
+      NOT EXISTS (SELECT 1 FROM public.persons p WHERE p.id=p_person AND p.status='active')
+      OR becomuna_auth.personal_calendar_operation_person(ev.operation_id,p_person) IS NOT TRUE)) THEN
+    RAISE EXCEPTION 'meeting host is not part of the operation' USING ERRCODE='check_violation';
+  END IF;
+  IF becomuna_auth.organization_event_meeting_host(ev.calendar_event_id) IS DISTINCT FROM p_person THEN
+    IF p_person=ev.organizer_person_id THEN
+      DELETE FROM public.organization_event_meeting_hosts h WHERE h.calendar_event_id=ev.calendar_event_id;
+    ELSE
+      INSERT INTO public.organization_event_meeting_hosts(calendar_event_id,person_id,assigned_by,assigned_at)
+        VALUES(ev.calendar_event_id,p_person,v_actor,v_now)
+        ON CONFLICT (calendar_event_id) DO UPDATE
+          SET person_id=EXCLUDED.person_id,assigned_by=EXCLUDED.assigned_by,assigned_at=EXCLUDED.assigned_at;
+    END IF;
+    INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+      VALUES(gen_random_uuid(),v_actor,p_session,'organization_event.meeting_host_assigned','calendar_event',
+        ev.calendar_event_id,v_now,jsonb_build_object('personId',p_person));
+  END IF;
+  RETURN QUERY SELECT * FROM becomuna_auth.organization_event_meeting_host_of(p_event);
+END $$;
 
 -- Who may record a meeting and who is told it is recorded, for the three
 -- kinds of native video:
@@ -82816,10 +82941,13 @@ REVOKE ALL ON TABLE public.native_meeting_recordings FROM PUBLIC,becomuna_app,be
 --    or people who manage delivery) record, enrolled learners are told
 --    (0132). Its organization, operation and site must be the workspace the
 --    caller selected.
+-- The host is who a host-only recording records: the event's meeting host,
+-- the appointment's owner; none for a Class Session, where the person
+-- recording records themselves.
 CREATE FUNCTION becomuna_auth.native_recording_access(
   p_actor uuid,p_kind text,p_subject uuid,p_organization uuid,p_operation uuid,p_site uuid
 ) RETURNS TABLE(calendar_event_id uuid,organization_id uuid,event_state text,
-  starts_at timestamptz,ends_at timestamptz,recorder boolean,attendee boolean)
+  starts_at timestamptz,ends_at timestamptz,recorder boolean,attendee boolean,host_person_id uuid)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE
@@ -82828,12 +82956,13 @@ DECLARE
 BEGIN
   IF p_kind='event' THEN
     RETURN QUERY SELECT a.calendar_event_id,a.organization_id,a.event_state,a.starts_at,a.ends_at,
-        a.organizer,a.attendee
+        a.organizer,a.attendee,becomuna_auth.organization_event_meeting_host(a.calendar_event_id)
       FROM becomuna_auth.organization_event_meeting_access(p_actor,p_subject) a;
   ELSIF p_kind='appointment' THEN
     RETURN QUERY SELECT a.calendar_event_id,a.organization_id,a.event_state,a.starts_at,a.ends_at,
-        a.owner,a.attendee
-      FROM becomuna_auth.appointment_meeting_access(p_actor,p_subject) a;
+        a.owner,a.attendee,s.owner_person_id
+      FROM becomuna_auth.appointment_meeting_access(p_actor,p_subject) a
+      JOIN becomuna_auth.appointment_meeting_scope(p_subject) s ON s.calendar_event_id=a.calendar_event_id;
   ELSIF p_kind='session' THEN
     SELECT * INTO v_scope FROM becomuna_auth.instruction_resource_scope('occurrence',p_subject);
     IF NOT FOUND OR v_scope.organization_id IS DISTINCT FROM p_organization
@@ -82847,7 +82976,8 @@ BEGIN
           JOIN public.enrollments en ON en.id=ce.enrollment_id
           WHERE ce.class_id=s.class_id AND ce.person_id=p_actor AND ce.state='active'
             AND ce.starts_at<=v_now AND (ce.ends_at IS NULL OR ce.ends_at>v_now)
-            AND en.state='active' AND en.starts_at<=v_now AND (en.ends_at IS NULL OR en.ends_at>v_now))
+            AND en.state='active' AND en.starts_at<=v_now AND (en.ends_at IS NULL OR en.ends_at>v_now)),
+        NULL::uuid
       FROM public.class_sessions s
       JOIN public.calendar_events e ON e.id=s.event_id
      WHERE s.id=p_subject;
@@ -82876,7 +83006,7 @@ CREATE FUNCTION becomuna_auth.require_native_recording_access(
   p_session uuid,p_digest text,p_kind text,p_subject uuid,
   p_organization uuid,p_operation uuid,p_site uuid,p_recorder boolean
 ) RETURNS TABLE(actor_id uuid,calendar_event_id uuid,organization_id uuid,event_state text,
-  starts_at timestamptz,ends_at timestamptz,recorder boolean)
+  starts_at timestamptz,ends_at timestamptz,recorder boolean,host_person_id uuid)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE
@@ -82889,17 +83019,21 @@ BEGIN
     RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
   END IF;
   RETURN QUERY SELECT v_actor,v_access.calendar_event_id,v_access.organization_id,v_access.event_state,
-    v_access.starts_at,v_access.ends_at,v_access.recorder;
+    v_access.starts_at,v_access.ends_at,v_access.recorder,
+    CASE WHEN p_kind='session' THEN v_actor ELSE v_access.host_person_id END;
 END $$;
 
 -- A recorder starts recording the meeting while it is open: from 15 minutes
--- before it starts until it ends. Returns what the API sends the provider;
--- the same id twice returns the same recording.
+-- before it starts until it ends, of the whole meeting ('room') or of the
+-- host only ('host'), who must then be connected. A Class Session records
+-- only the host. Returns what the API sends the provider, with the host's
+-- provider identity for a host recording; the same id twice returns the
+-- same recording.
 CREATE FUNCTION becomuna_auth.begin_meeting_recording(
   p_session uuid,p_digest text,p_kind text,p_subject uuid,
-  p_organization uuid,p_operation uuid,p_site uuid,p_recording uuid
+  p_organization uuid,p_operation uuid,p_site uuid,p_recording uuid,p_mode text
 ) RETURNS TABLE(recording_id uuid,state text,provider_room_name text,object_key text,
-  provider_connection_id uuid)
+  provider_connection_id uuid,mode text,provider_identity text)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE
@@ -82907,23 +83041,31 @@ DECLARE
   v_room record;
   v_now timestamptz := clock_timestamp();
   v_key text;
+  v_identity text;
 BEGIN
-  IF p_recording IS NULL THEN
+  IF p_recording IS NULL OR p_mode IS NULL OR p_mode NOT IN ('room','host') THEN
     RAISE EXCEPTION 'Invalid recording' USING ERRCODE='22023';
   END IF;
   SELECT * INTO STRICT v_access FROM becomuna_auth.require_native_recording_access(
     p_session,p_digest,p_kind,p_subject,p_organization,p_operation,p_site,true);
   PERFORM 1 FROM public.calendar_events e WHERE e.id=v_access.calendar_event_id FOR UPDATE;
   IF EXISTS(SELECT 1 FROM public.native_meeting_recordings r WHERE r.id=p_recording) THEN
-    RETURN QUERY SELECT r.id,r.state,mr.provider_room_name,r.object_key,r.provider_connection_id
+    RETURN QUERY SELECT r.id,r.state,mr.provider_room_name,r.object_key,r.provider_connection_id,
+        r.mode,mc.provider_identity
       FROM public.native_meeting_recordings r
       JOIN public.native_meeting_room_instances mr ON mr.id=r.room_instance_id
+      LEFT JOIN LATERAL (SELECT c.provider_identity FROM public.native_meeting_connections c
+        WHERE c.room_instance_id=r.room_instance_id AND c.actor_person_id=r.recorded_person_id
+        ORDER BY c.authorized_at DESC,c.id LIMIT 1) mc ON true
      WHERE r.id=p_recording AND r.calendar_event_id=v_access.calendar_event_id
-       AND r.started_by=v_access.actor_id;
+       AND r.started_by=v_access.actor_id AND r.mode=p_mode;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'Invalid recording' USING ERRCODE='22023';
     END IF;
     RETURN;
+  END IF;
+  IF p_kind='session' AND p_mode<>'host' THEN
+    RAISE EXCEPTION 'A Class Session records only the host' USING ERRCODE='check_violation';
   END IF;
   IF v_access.event_state<>'scheduled' OR v_access.ends_at<=v_now
     OR v_access.starts_at-interval '15 minutes'>v_now THEN
@@ -82937,15 +83079,31 @@ BEGIN
      WHERE r.room_instance_id=v_room.room_instance_id AND r.state IN ('starting','recording','stopping')) THEN
     RAISE EXCEPTION 'The meeting is already being recorded' USING ERRCODE='23505';
   END IF;
+  IF p_mode='host' THEN
+    -- The host's connection the provider last saw join and not leave.
+    SELECT c.provider_identity INTO v_identity
+      FROM public.native_meeting_connections c
+     WHERE c.room_instance_id=v_room.room_instance_id AND c.actor_person_id=v_access.host_person_id
+       AND c.revoked_at IS NULL
+       AND (SELECT count(*) FILTER (WHERE o.event_kind='participant_joined')
+              > count(*) FILTER (WHERE o.event_kind<>'participant_joined')
+              FROM public.native_media_observations o WHERE o.connection_id=c.id)
+     ORDER BY c.authorized_at DESC,c.id LIMIT 1;
+    IF v_identity IS NULL THEN
+      RAISE EXCEPTION 'The host is not in the meeting' USING ERRCODE='check_violation';
+    END IF;
+  END IF;
   v_key := 'recordings/'||v_access.organization_id::text||'/'||p_recording::text||'.mp4';
   INSERT INTO public.native_meeting_recordings(id,organization_id,calendar_event_id,room_instance_id,
-      provider_connection_id,object_key,state,started_by,requested_at)
+      provider_connection_id,object_key,state,started_by,mode,recorded_person_id,requested_at)
     VALUES(p_recording,v_access.organization_id,v_access.calendar_event_id,v_room.room_instance_id,
-      v_room.provider_connection_id,v_key,'starting',v_access.actor_id,v_now);
+      v_room.provider_connection_id,v_key,'starting',v_access.actor_id,p_mode,
+      CASE WHEN p_mode='host' THEN v_access.host_person_id END,v_now);
   INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
     VALUES(gen_random_uuid(),v_access.actor_id,p_session,'meeting.native.recording.started','calendar_event',
-      v_access.calendar_event_id,v_now,jsonb_build_object('recordingId',p_recording,'kind',p_kind));
-  RETURN QUERY SELECT p_recording,'starting'::text,v_room.provider_room_name,v_key,v_room.provider_connection_id;
+      v_access.calendar_event_id,v_now,jsonb_build_object('recordingId',p_recording,'kind',p_kind,'mode',p_mode));
+  RETURN QUERY SELECT p_recording,'starting'::text,v_room.provider_room_name,v_key,v_room.provider_connection_id,
+    p_mode,v_identity;
 END $$;
 
 -- The provider accepted the recording: it is now recording. Only the person
@@ -83001,12 +83159,13 @@ BEGIN
   RETURN QUERY SELECT v_recording.id,v_recording.egress_id;
 END $$;
 
--- Whether the meeting is being recorded, for everyone who may join it, and
--- whether this person may start or stop recording now.
+-- Whether the meeting is being recorded and how (the whole meeting or the
+-- host only), for everyone who may join it; whether this person may start
+-- or stop recording now, and whether they may record the whole meeting.
 CREATE FUNCTION becomuna_auth.meeting_recording_state(
   p_session uuid,p_digest text,p_kind text,p_subject uuid,
   p_organization uuid,p_operation uuid,p_site uuid
-) RETURNS TABLE(recording boolean,can_record boolean)
+) RETURNS TABLE(recording boolean,can_record boolean,mode text,room_allowed boolean,host_name text)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE
@@ -83015,9 +83174,16 @@ BEGIN
   SELECT * INTO STRICT v_access FROM becomuna_auth.require_native_recording_access(
     p_session,p_digest,p_kind,p_subject,p_organization,p_operation,p_site,false);
   RETURN QUERY SELECT
-    EXISTS(SELECT 1 FROM public.native_meeting_recordings r
-      WHERE r.calendar_event_id=v_access.calendar_event_id AND r.state IN ('starting','recording','stopping')),
-    v_access.recorder AND EXISTS(SELECT 1 FROM becomuna_auth.native_recording_open_room(v_access.calendar_event_id));
+    active.id IS NOT NULL,
+    v_access.recorder AND EXISTS(SELECT 1 FROM becomuna_auth.native_recording_open_room(v_access.calendar_event_id)),
+    active.mode,
+    v_access.recorder AND p_kind<>'session',
+    (SELECT COALESCE(NULLIF(btrim(p.preferred_name),''),btrim(concat_ws(' ',p.given_name,p.family_name)))
+       FROM public.persons p WHERE p.id=v_access.host_person_id)
+    FROM (SELECT 1) one
+    LEFT JOIN LATERAL (SELECT r.id,r.mode FROM public.native_meeting_recordings r
+      WHERE r.calendar_event_id=v_access.calendar_event_id AND r.state IN ('starting','recording','stopping')
+      ORDER BY r.requested_at DESC,r.id LIMIT 1) active ON true;
 END $$;
 
 -- The meeting's recordings, for its recorders, newest first.
@@ -83025,7 +83191,8 @@ CREATE FUNCTION becomuna_auth.meeting_recordings(
   p_session uuid,p_digest text,p_kind text,p_subject uuid,
   p_organization uuid,p_operation uuid,p_site uuid
 ) RETURNS TABLE(recording_id uuid,state text,started_by_name text,requested_at timestamptz,
-  ended_at timestamptz,duration_ms bigint,size_bytes bigint,expires_at timestamptz,failure text)
+  ended_at timestamptz,duration_ms bigint,size_bytes bigint,expires_at timestamptz,failure text,
+  mode text,recorded_name text)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE
@@ -83035,9 +83202,11 @@ BEGIN
     p_session,p_digest,p_kind,p_subject,p_organization,p_operation,p_site,true);
   RETURN QUERY SELECT r.id,r.state,
       COALESCE(NULLIF(btrim(p.preferred_name),''),btrim(concat_ws(' ',p.given_name,p.family_name))),
-      r.requested_at,r.ended_at,r.duration_ms,r.size_bytes,r.expires_at,r.failure
+      r.requested_at,r.ended_at,r.duration_ms,r.size_bytes,r.expires_at,r.failure,r.mode,
+      COALESCE(NULLIF(btrim(h.preferred_name),''),btrim(concat_ws(' ',h.given_name,h.family_name)))
     FROM public.native_meeting_recordings r
     JOIN public.persons p ON p.id=r.started_by
+    LEFT JOIN public.persons h ON h.id=r.recorded_person_id
    WHERE r.calendar_event_id=v_access.calendar_event_id
    ORDER BY r.requested_at DESC,r.id
    LIMIT 100;
@@ -83183,9 +83352,16 @@ END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.native_recording_access(uuid,text,uuid,uuid,uuid,uuid),
   becomuna_auth.native_recording_open_room(uuid),
-  becomuna_auth.require_native_recording_access(uuid,text,text,uuid,uuid,uuid,uuid,boolean)
+  becomuna_auth.require_native_recording_access(uuid,text,text,uuid,uuid,uuid,uuid,boolean),
+  becomuna_auth.organization_event_meeting_host(uuid)
   FROM PUBLIC,becomuna_app;
-REVOKE ALL ON FUNCTION becomuna_auth.begin_meeting_recording(uuid,text,text,uuid,uuid,uuid,uuid,uuid),
+REVOKE ALL ON FUNCTION becomuna_auth.organization_event_meeting_host_of(uuid),
+  becomuna_auth.set_organization_event_meeting_host(uuid,text,uuid,uuid)
+  FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.organization_event_meeting_host_of(uuid),
+  becomuna_auth.set_organization_event_meeting_host(uuid,text,uuid,uuid)
+  TO becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.begin_meeting_recording(uuid,text,text,uuid,uuid,uuid,uuid,uuid,text),
   becomuna_auth.confirm_meeting_recording(uuid,text,uuid,text),
   becomuna_auth.stop_meeting_recording(uuid,text,text,uuid,uuid,uuid,uuid),
   becomuna_auth.meeting_recording_state(uuid,text,text,uuid,uuid,uuid,uuid),
@@ -83194,7 +83370,7 @@ REVOKE ALL ON FUNCTION becomuna_auth.begin_meeting_recording(uuid,text,text,uuid
   becomuna_auth.claim_native_meeting_recordings(uuid,integer),
   becomuna_auth.complete_native_meeting_recording(uuid,uuid,text,timestamptz,timestamptz,bigint,bigint,text)
   FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION becomuna_auth.begin_meeting_recording(uuid,text,text,uuid,uuid,uuid,uuid,uuid),
+GRANT EXECUTE ON FUNCTION becomuna_auth.begin_meeting_recording(uuid,text,text,uuid,uuid,uuid,uuid,uuid,text),
   becomuna_auth.confirm_meeting_recording(uuid,text,uuid,text),
   becomuna_auth.stop_meeting_recording(uuid,text,text,uuid,uuid,uuid,uuid),
   becomuna_auth.meeting_recording_state(uuid,text,text,uuid,uuid,uuid,uuid),

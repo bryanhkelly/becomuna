@@ -1732,8 +1732,8 @@
     {
       "version": "0174-native-meeting-recording",
       "sql": "0174-native-meeting-recording.sql",
-      "modelSha256": "4f262e5c87658e7785f944b356742bcce10b36884f20fd50389c536e617b10e2",
-      "schemaSha256": "48865497afd959eb771582bd024e835bae25aa281c54b4be2f64c05e0773d07c",
+      "modelSha256": "8fa80a3124e9a59c25c6e365d577976e439e149ba8ca587c4874d5e00f124f4b",
+      "schemaSha256": "6b41f2a4a0aa18c616121cad4baf211de061df214c02a14b2aca3b2d1ad1587c",
       "artifact": "../forward/0174-native-meeting-recording.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0174-native-meeting-recording and recorded its artifact checksum",

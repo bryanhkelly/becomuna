@@ -93,6 +93,34 @@ void test('egress records the room to the recordings folder with a record grant'
   assert.ok((payload.exp ?? 0) - (payload.iat ?? 0) <= 60);
 });
 
+void test('a host recording records only that participant', async () => {
+  const ok = recordingFetch(200, { egress_id: 'EG_host1' });
+  const upload = createRecordingStorage(storageConfiguration).egressUpload();
+  const egressId = await createLiveKitEgressService(
+    configuration,
+    ok.fetchImpl,
+  ).startParticipantRecording(room, 'person-abc_1', key, upload);
+  assert.equal(egressId, 'EG_host1');
+  const call = ok.calls[0];
+  assert.match(
+    String(call?.url),
+    /\/twirp\/livekit\.Egress\/StartParticipantEgress$/,
+  );
+  assert.deepEqual(JSON.parse(call?.init.body as string), {
+    room_name: room,
+    identity: 'person-abc_1',
+    screen_share: true,
+    file_outputs: [{ file_type: 'MP4', filepath: key, s3: upload }],
+  });
+  await assert.rejects(
+    createLiveKitEgressService(
+      configuration,
+      ok.fetchImpl,
+    ).startParticipantRecording(room, 'bad identity!', key, upload),
+  );
+  assert.equal(ok.calls.length, 1);
+});
+
 void test('egress refuses foreign rooms, failed starts and bad egress ids', async () => {
   const ok = recordingFetch(200, { egress_id: 'EG_abc123' });
   await assert.rejects(

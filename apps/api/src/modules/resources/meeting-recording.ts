@@ -106,7 +106,9 @@ export function sessionRecordingScope(database: Database): RecordingScope {
 
 /**
  * Recording Becomuna-hosted video (migration 0174): organization events,
- * appointments and Class Sessions. Only the people who may record a meeting
+ * appointments and Class Sessions, of the whole meeting or of its host only
+ * (an event's meeting host, an appointment's owner; in a Class Session, the
+ * person recording, who may not record the whole session). Only the people who may record a meeting
  * (event organizers, the appointment's owner, a Class Session's managers)
  * start, stop, list and download its recordings; everyone who may join can
  * read whether it is being recorded, so the room tells them. LiveKit Egress
@@ -157,15 +159,24 @@ export function createMeetingRecordingService(
           if (!row) {
             throw new ApiError(404, 'not_found', 'The resource was not found.');
           }
+          const canRecord = row.can_record && egress !== undefined;
           return {
             recording: row.recording,
-            canRecord: row.can_record && egress !== undefined,
+            mode: row.mode,
+            canRecord,
+            canRecordMeeting: canRecord && row.room_allowed,
+            host: row.host_name,
           };
         },
       );
     },
 
-    start(credential: string, subjectId: string, idempotencyKey: string) {
+    start(
+      credential: string,
+      subjectId: string,
+      idempotencyKey: string,
+      mode: repository.RecordingMode,
+    ) {
       return scope(
         credential,
         subjectId,
@@ -176,6 +187,7 @@ export function createMeetingRecordingService(
             actor,
             target.kind,
             subjectId,
+            mode,
             idempotencyKey,
           ]);
           const begun = requireSingleMutationRow(
@@ -185,6 +197,7 @@ export function createMeetingRecordingService(
                 command,
                 target,
                 recordingId,
+                mode,
               )
             ).rows,
           );
@@ -199,13 +212,21 @@ export function createMeetingRecordingService(
           ) {
             unavailable();
           }
-          const egressId = await egress
-            .startRoomRecording(
-              begun.provider_room_name,
-              begun.object_key,
-              storage.egressUpload(),
-            )
-            .catch(providerFailure);
+          const upload = storage.egressUpload();
+          const started =
+            begun.mode === 'host' && begun.provider_identity
+              ? egress.startParticipantRecording(
+                  begun.provider_room_name,
+                  begun.provider_identity,
+                  begun.object_key,
+                  upload,
+                )
+              : egress.startRoomRecording(
+                  begun.provider_room_name,
+                  begun.object_key,
+                  upload,
+                );
+          const egressId = await started.catch(providerFailure);
           await repository.confirmMeetingRecording(
             sql,
             command,
@@ -253,6 +274,8 @@ export function createMeetingRecordingService(
               sizeBytes: count(row.size_bytes),
               expiresAt: row.expires_at?.toISOString() ?? null,
               failure: row.failure,
+              mode: row.mode,
+              recorded: row.recorded_name,
             })),
           };
         },
@@ -306,6 +329,11 @@ const recordingState = {
   type: 'string',
   enum: ['starting', 'recording', 'stopping', 'available', 'failed', 'expired'],
 };
+const recordingMode = {
+  type: 'string',
+  enum: ['room', 'host'],
+  description: 'The whole meeting, or only its host.',
+};
 const nullableInteger = { type: ['integer', 'null'], minimum: 0 };
 const nullableTime = { type: ['string', 'null'], format: 'date-time' };
 const recordingSchema = record({
@@ -318,6 +346,8 @@ const recordingSchema = record({
   sizeBytes: nullableInteger,
   expiresAt: nullableTime,
   failure: { type: ['string', 'null'] },
+  mode: recordingMode,
+  recorded: { type: ['string', 'null'] },
 });
 
 /** Recording routes for one kind of meeting, under its video path; all
@@ -347,7 +377,14 @@ function registerRecordingRoutes(
         response: {
           200: record({
             recording: { type: 'boolean' },
+            mode: {
+              ...recordingMode,
+              type: ['string', 'null'],
+              enum: ['room', 'host', null],
+            },
             canRecord: { type: 'boolean' },
+            canRecordMeeting: { type: 'boolean' },
+            host: { type: ['string', 'null'] },
           }),
           ...errors,
         },
@@ -362,7 +399,10 @@ function registerRecordingRoutes(
     },
   );
 
-  app.post<{ Params: Params; Body: { idempotencyKey: string } }>(
+  app.post<{
+    Params: Params;
+    Body: { idempotencyKey: string; mode: repository.RecordingMode };
+  }>(
     `${base}/recording`,
     {
       schema: {
@@ -370,7 +410,10 @@ function registerRecordingRoutes(
         tags,
         security,
         params: subject,
-        body: record({ idempotencyKey: idempotencyKeySchema }),
+        body: record({
+          idempotencyKey: idempotencyKeySchema,
+          mode: recordingMode,
+        }),
         response: {
           200: record({ recordingId: uuidSchema, state: recordingState }),
           ...errors,
@@ -382,6 +425,7 @@ function registerRecordingRoutes(
         bearerCredential(request.headers.authorization),
         id(request.params),
         request.body.idempotencyKey,
+        request.body.mode,
       ),
   );
 

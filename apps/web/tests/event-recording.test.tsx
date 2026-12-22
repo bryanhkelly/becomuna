@@ -13,24 +13,47 @@ const { cleanup, fireEvent, render } = await import('@testing-library/react');
 afterEach(cleanup);
 after(() => dom.window.close());
 
-function control(recording: boolean, canRecord: boolean) {
+function control(
+  recording: boolean,
+  canRecord: boolean,
+  options: { canRecordMeeting?: boolean; recordsSelf?: boolean } = {},
+) {
   const calls: string[] = [];
   const view = render(
     <EventRecordingControl
       recording={recording}
       canRecord={canRecord}
+      canRecordMeeting={options.canRecordMeeting ?? true}
+      host="Avery Host"
+      recordsSelf={options.recordsSelf ?? false}
       pending={false}
-      onStart={() => calls.push('start')}
+      onStart={(mode) => calls.push(`start:${mode}`)}
       onStop={() => calls.push('stop')}
     />,
   );
   return { calls, view };
 }
 
-void test('organizers record and stop; others get no control', () => {
+void test('organizers record the host or the whole meeting, and stop; others get no control', () => {
   const idle = control(false, true);
-  fireEvent.click(idle.view.getByRole('button', { name: 'Record' }));
-  assert.deepEqual(idle.calls, ['start']);
+  fireEvent.click(
+    idle.view.getByRole('button', { name: 'Record only Avery Host' }),
+  );
+  fireEvent.click(
+    idle.view.getByRole('button', { name: 'Record whole meeting' }),
+  );
+  assert.deepEqual(idle.calls, ['start:host', 'start:room']);
+  cleanup();
+  // A Class Session records only the person recording.
+  const session = control(false, true, {
+    canRecordMeeting: false,
+    recordsSelf: true,
+  });
+  assert.ok(session.view.getByRole('button', { name: 'Record only me' }));
+  assert.equal(
+    session.view.queryByRole('button', { name: 'Record whole meeting' }),
+    null,
+  );
   cleanup();
   const live = control(true, true);
   fireEvent.click(live.view.getByRole('button', { name: 'Stop recording' }));
@@ -41,9 +64,13 @@ void test('organizers record and stop; others get no control', () => {
 });
 
 void test('everyone is told the meeting is being recorded', () => {
-  const view = render(<EventRecordingNotice />);
+  const view = render(<EventRecordingNotice mode="room" host="Avery Host" />);
   assert.ok(view.getByText(/This meeting is being recorded/));
   assert.ok(view.getByText(/you agree to be recorded/));
+  cleanup();
+  const host = render(<EventRecordingNotice mode="host" host="Avery Host" />);
+  assert.ok(host.getByText(/Avery Host, the host, is being recorded/));
+  assert.ok(host.getByText(/Nobody else is recorded/));
 });
 
 void test('organizers download only finished recordings', () => {
@@ -57,6 +84,8 @@ void test('organizers download only finished recordings', () => {
     sizeBytes: 1_048_576,
     expiresAt: '2027-03-21T18:20:00Z',
     failure: null,
+    mode: 'host',
+    recorded: 'Avery Host',
   };
   const downloads: string[] = [];
   const view = render(
@@ -74,7 +103,11 @@ void test('organizers download only finished recordings', () => {
       onDownload={(id) => downloads.push(id)}
     />,
   );
-  assert.ok(view.getByText(/19 minutes · Kept until/));
+  assert.ok(
+    view.getByText(
+      /Only Avery Host · Started by Avery Organizer · 19 minutes · Kept until/,
+    ),
+  );
   assert.ok(view.getByText('Ready'));
   assert.ok(view.getByText(/Storage refused the upload\./));
   const buttons = view.getAllByRole('button', { name: 'Download' });

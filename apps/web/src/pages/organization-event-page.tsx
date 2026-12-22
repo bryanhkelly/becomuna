@@ -9,6 +9,8 @@ import { decodeUuidPathParam } from '@becomuna/sdk';
 import { useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import { InviteePicker, type Invitee } from '../components/invitee-picker.js';
+import { MeetingHostPicker } from '../components/meeting-host-picker.js';
+import { MutationNotice } from '../components/mutation-notice.js';
 import { formText, OperationForm } from '../components/operation-form.js';
 import {
   EventOnlineMeeting,
@@ -196,6 +198,20 @@ export function OrganizationEventPage() {
   // Organizers configure the online meeting until the event ends.
   const configuresOnline =
     open && Boolean(online.video?.canManage || online.link?.canEdit);
+  // Who hosts the online meeting; organizers change it on the Online tab.
+  const host = useSdkQuery(
+    `${scopeKey}:organization-event-meeting-host:${eventId ?? 'invalid'}:${configuresOnline ? 'on' : 'off'}`,
+    async (signal) => {
+      if (!eventId || !configuresOnline) return null;
+      const result = await client.GET(
+        '/api/v1/organization-events/{eventId}/meeting-host',
+        { signal, params: { path: { eventId } } },
+      );
+      if (result.response.status === 404) return null;
+      return unwrap(result);
+    },
+  );
+  const hostChange = useSdkMutation<unknown>();
   const start = event ? new Date(event.startsAt) : undefined;
 
   const state = query.loading
@@ -695,6 +711,42 @@ export function OrganizationEventPage() {
                     onSetAdmission={online.setAdmission}
                     participants={
                       <>
+                        {host.data && event ? (
+                          <MeetingHostPicker
+                            operationId={event.operationId}
+                            value={host.data}
+                            disabled={hostChange.pending}
+                            description="The host runs the online meeting like an organizer and is who a host-only recording records. Search people in this operation by name."
+                            onChange={(next) => {
+                              if (
+                                !eventId ||
+                                next.personId === host.data?.personId
+                              )
+                                return;
+                              void hostChange.execute(
+                                async () =>
+                                  unwrap(
+                                    await client.PUT(
+                                      '/api/v1/organization-events/{eventId}/meeting-host',
+                                      {
+                                        params: { path: { eventId } },
+                                        body: { personId: next.personId },
+                                      },
+                                    ),
+                                  ),
+                                {
+                                  intent: `${eventId}:meeting-host:${next.personId}`,
+                                  refresh: [host.refetch, recording.refresh],
+                                },
+                              );
+                            }}
+                          />
+                        ) : null}
+                        <MutationNotice
+                          error={hostChange.error}
+                          refreshError={hostChange.refreshError}
+                          accepted={null}
+                        />
                         <EventRecordingStatus recording={recording} />
                         {recording.recordings ? (
                           <EventRecordingList

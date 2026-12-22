@@ -30,6 +30,14 @@ export interface LiveKitEgressService {
     filepath: string,
     upload: EgressS3Upload,
   ): Promise<string>;
+  /** Records one participant (camera, microphone and screen share) to one
+   * MP4 file; returns the egress id. */
+  startParticipantRecording(
+    room: string,
+    identity: string,
+    filepath: string,
+    upload: EgressS3Upload,
+  ): Promise<string>;
   /** Stops an egress; one the provider already finished counts as stopped. */
   stopEgress(egressId: string): Promise<void>;
   /** The egress as the provider reports it; undefined when it has none. */
@@ -160,22 +168,41 @@ export function createLiveKitEgressService(
     if (!egressPattern.test(egressId)) throw new Error('Invalid egress');
   }
 
+  function egressIdOf(info: unknown): string {
+    const egressId =
+      typeof info === 'object' && info !== null
+        ? field(info as Record<string, unknown>, 'egress_id')
+        : undefined;
+    if (typeof egressId !== 'string' || !egressPattern.test(egressId)) {
+      throw new LiveKitEgressError(502);
+    }
+    return egressId;
+  }
+
   return {
     async startRoomRecording(room, filepath, upload) {
       if (!roomName.test(room)) throw new Error('Invalid media room');
-      const info = await call('StartRoomCompositeEgress', {
-        room_name: room,
-        layout: 'grid',
-        file_outputs: [{ file_type: 'MP4', filepath, s3: upload }],
-      });
-      const egressId =
-        typeof info === 'object' && info !== null
-          ? field(info as Record<string, unknown>, 'egress_id')
-          : undefined;
-      if (typeof egressId !== 'string' || !egressPattern.test(egressId)) {
-        throw new LiveKitEgressError(502);
+      return egressIdOf(
+        await call('StartRoomCompositeEgress', {
+          room_name: room,
+          layout: 'grid',
+          file_outputs: [{ file_type: 'MP4', filepath, s3: upload }],
+        }),
+      );
+    },
+    async startParticipantRecording(room, identity, filepath, upload) {
+      if (!roomName.test(room)) throw new Error('Invalid media room');
+      if (!/^[A-Za-z0-9_.:-]{1,128}$/.test(identity)) {
+        throw new Error('Invalid participant');
       }
-      return egressId;
+      return egressIdOf(
+        await call('StartParticipantEgress', {
+          room_name: room,
+          identity,
+          screen_share: true,
+          file_outputs: [{ file_type: 'MP4', filepath, s3: upload }],
+        }),
+      );
     },
     async stopEgress(egressId) {
       requireEgress(egressId);

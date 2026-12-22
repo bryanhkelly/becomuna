@@ -11,6 +11,9 @@ export type RecordingMeeting =
   | { kind: 'event' | 'appointment'; eventId: string }
   | { kind: 'session'; occurrenceId: string };
 
+/** The whole meeting, or only its host. */
+export type RecordingMode = 'room' | 'host';
+
 function meetingKey(meeting: RecordingMeeting) {
   return meeting.kind === 'session'
     ? `session:${meeting.occurrenceId}`
@@ -39,11 +42,11 @@ function recordingCalls(
             { headers, signal, params: path },
           ),
         ).items,
-      start: async (idempotencyKey: string) =>
+      start: async (idempotencyKey: string, mode: RecordingMode) =>
         unwrap(
           await client.POST(
             '/api/v1/class-sessions/{occurrenceId}/meeting/recording',
-            { headers, params: path, body: { idempotencyKey } },
+            { headers, params: path, body: { idempotencyKey, mode } },
           ),
         ),
       stop: async () =>
@@ -80,11 +83,11 @@ function recordingCalls(
             { signal, params: path },
           ),
         ).items,
-      start: async (idempotencyKey: string) =>
+      start: async (idempotencyKey: string, mode: RecordingMode) =>
         unwrap(
           await client.POST(
             '/api/v1/me/calendar/appointments/{eventId}/video/recording',
-            { params: path, body: { idempotencyKey } },
+            { params: path, body: { idempotencyKey, mode } },
           ),
         ),
       stop: async () =>
@@ -119,13 +122,13 @@ function recordingCalls(
           },
         ),
       ).items,
-    start: async (idempotencyKey: string) =>
+    start: async (idempotencyKey: string, mode: RecordingMode) =>
       unwrap(
         await client.POST(
           '/api/v1/me/calendar/events/{eventId}/video/recording',
           {
             params: path,
-            body: { idempotencyKey },
+            body: { idempotencyKey, mode },
           },
         ),
       ),
@@ -185,15 +188,24 @@ export function useMeetingRecording(
   const refresh = [status.refetch, recordings.refetch];
   return {
     recording: status.data?.recording ?? false,
+    mode: status.data?.mode ?? null,
     canRecord: status.data?.canRecord ?? false,
+    canRecordMeeting: status.data?.canRecordMeeting ?? false,
+    host: status.data?.host ?? null,
+    /** In a Class Session the person recording is the host. */
+    recordsSelf: meeting?.kind === 'session',
     recordings: recordings.data ?? null,
+    refresh: status.refetch,
     change,
-    start: () => {
+    start: (mode: RecordingMode) => {
       if (calls) {
-        void change.execute((idempotencyKey) => calls.start(idempotencyKey), {
-          intent: `meeting-recording-start:${key}`,
-          refresh,
-        });
+        void change.execute(
+          (idempotencyKey) => calls.start(idempotencyKey, mode),
+          {
+            intent: `meeting-recording-start:${key}`,
+            refresh,
+          },
+        );
       }
     },
     stop: () => {
