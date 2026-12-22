@@ -553,6 +553,11 @@ export const activityRoutePolicies = {
     policy: 'system',
     pageId: 'system.surface',
   },
+  // The path carries a notification unsubscribe token; never collected.
+  '/unsubscribe/notifications/:token': {
+    policy: 'system',
+    pageId: 'system.surface',
+  },
   // The path carries a campaign unsubscribe token; never collected.
   '/unsubscribe/:token': {
     policy: 'system',

@@ -1960,6 +1960,12 @@ void test(
           digestPasses.reduce((n, pass) => n + pass.accepted, 0),
           1,
         );
+        // The summary's first attempt is its one-click unsubscribe token.
+        const digestToken = scalar(
+          `SELECT id FROM domain_events WHERE aggregate_type='notification_digest'
+             AND aggregate_id='${digestId}'
+             AND event_kind='notification.digest.attempt_started'`,
+        );
         assert.deepEqual(sent, [
           {
             subject: 'Your daily summary: 1 update',
@@ -1972,6 +1978,8 @@ void test(
               'Sign in to Becomuna to see the details: https://app.example.test/notifications',
               '',
               'You receive this summary because you chose a daily summary of update email in your notification preferences. Change it at https://app.example.test/me/settings/notifications',
+              '',
+              `Stop these summaries: https://app.example.test/unsubscribe/notifications/${digestToken}`,
             ].join('\n'),
           },
         ]);
@@ -2003,13 +2011,8 @@ void test(
             .claimed,
           0,
         );
-        // One-click unsubscribe (RFC 8058): the summary's first attempt is its
-        // token; the provider POSTs a form body and the summary is turned off.
-        const digestToken = scalar(
-          `SELECT id FROM domain_events WHERE aggregate_type='notification_digest'
-             AND aggregate_id='${digestId}'
-             AND event_kind='notification.digest.attempt_started'`,
-        );
+        // One-click unsubscribe (RFC 8058): the provider POSTs a form body
+        // with that token and the summary is turned off.
         assert.equal(
           await workerDatabase.run({ readOnly: true }, async (sql) => {
             const tokens = await sql.query<{ token: string }>(

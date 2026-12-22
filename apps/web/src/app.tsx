@@ -46,6 +46,7 @@ import { isPersonalContext } from './lib/personal-context.js';
 
 import {
   CampaignUnsubscribePage,
+  NotificationUnsubscribePage,
   ClassroomDisplayPage,
   GoLinkPage,
   PublicWebsitePage,
@@ -612,6 +613,17 @@ export function App() {
     return (
       <Routes>
         <Route path="/go/:code" element={<GoLinkPage />} />
+      </Routes>
+    );
+  }
+
+  if (matchPath('/unsubscribe/notifications/:token', location.pathname)) {
+    return (
+      <Routes>
+        <Route
+          path="/unsubscribe/notifications/:token"
+          element={<NotificationUnsubscribePage />}
+        />
       </Routes>
     );
   }
