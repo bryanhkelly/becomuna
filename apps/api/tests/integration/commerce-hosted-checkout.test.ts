@@ -151,6 +151,8 @@ function stripeDouble() {
     account: { payouts_enabled: false, details_submitted: false },
     transfers: [] as URLSearchParams[],
     reversals: [] as { transfer: string; body: URLSearchParams }[],
+    /** Refunded on a charge at Stripe, keyed by charge id. */
+    refunded: new Map<string, number>(),
   };
   const request: typeof fetch = (input, init) => {
     const url = input instanceof Request ? input.url : input.toString();
@@ -184,6 +186,48 @@ function stripeDouble() {
         Response.json({
           url: 'https://connect.stripe.com/setup/e/' + body.get('account'),
         }),
+      );
+    }
+    // Transfers already sent for a sale, looked up before sending one.
+    const group = /\/v1\/transfers\?transfer_group=([A-Za-z0-9_]+)&/.exec(url);
+    if (group?.[1] && !body) {
+      return Promise.resolve(
+        Response.json({
+          data: connect.transfers.flatMap((sent, index) =>
+            sent.get('transfer_group') === group[1]
+              ? [
+                  {
+                    id: 'tr_test_' + String(index + 1),
+                    amount: Number(sent.get('amount')),
+                    currency: sent.get('currency'),
+                    destination: sent.get('destination'),
+                    livemode: false,
+                    metadata: {
+                      becomuna_payment_id: sent.get(
+                        'metadata[becomuna_payment_id]',
+                      ),
+                      ...(sent.get('metadata[becomuna_recipient]')
+                        ? { becomuna_recipient: 'supplier' }
+                        : {}),
+                    },
+                  },
+                ]
+              : [],
+          ),
+        }),
+      );
+    }
+    const charge = /\/v1\/charges\/(ch_[A-Za-z0-9_]+)$/.exec(url);
+    if (charge?.[1]) {
+      const intent = intents.get('pi_' + charge[1].slice(3));
+      return Promise.resolve(
+        intent
+          ? Response.json({
+              id: charge[1],
+              amount: intent.amount,
+              amount_refunded: connect.refunded.get(charge[1]) ?? 0,
+            })
+          : new Response('{}', { status: 404 }),
       );
     }
     if (url === 'https://api.stripe.com/v1/transfers' && body) {
