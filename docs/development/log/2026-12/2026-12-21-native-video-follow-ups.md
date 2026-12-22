@@ -26,6 +26,11 @@ Branch `verify/native-media-enforcement`. Migrations 0168 to 0171 were allocated
   - Routes sit under `/api/v1/me/calendar/appointments/{eventId}/video`.
   - Personal calendar items carry `onlineMeeting` (`event`, `appointment` or null) from `my_calendar_online_meetings`. The calendar marks those entries "Online video".
   - Calendar reminders and organization event invitations carry `online: true` when the event has hosted video. The notification says so and its action reads "Join video".
+- **Event page (follow-up, product owner: "the video should show on the event detail page, but it should allow for the event admin to properly configure the online bits").**
+  - On the organization's event page the overview shows the meeting itself: the video room or its waiting notice, a Join meeting button for a link, or, for an organizer of an event without one, Set up online meeting. The facts say how people join online, and an online-only event's room reads "None, online only".
+  - An Online tab, shown to organizers until the event ends, sets one way to join online: no online meeting, Becomuna video (offered only where the organization has it and no connected-service meeting is attached) or a link to another video service (https only). Choosing one removes the other. With Becomuna video it holds the waiting room and the people in the meeting.
+  - `useEventOnline` holds the event's link, video, people and commands for both; the personal calendar event page keeps its combined panels.
+  - Web tests: 371 pass, including five new ones for the overview and the Online tab.
 
 ## Verification
 

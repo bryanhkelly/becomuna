@@ -10,8 +10,15 @@ import { useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import { InviteePicker, type Invitee } from '../components/invitee-picker.js';
 import { formText, OperationForm } from '../components/operation-form.js';
-import { EventVideo } from '../components/event-video.js';
-import { MeetingLinkPanel } from '../components/meeting-link-panel.js';
+import {
+  EventOnlineMeeting,
+  EventOnlineSettings,
+  eventOnlineLabel,
+  eventVideoAudience,
+} from '../components/event-online.js';
+import { EventOnlineNotice } from '../components/event-video.js';
+import { EventVideoParticipantList } from '../components/event-video-participant-list.js';
+import { useEventOnline } from '../lib/use-event-online.js';
 import { unwrap } from '../lib/api.js';
 import { seriesLabel } from '../lib/calendar-series.js';
 import {
@@ -45,6 +52,7 @@ const eventTabs = [
   'registrations',
   'resources',
   'updates',
+  'online',
 ] as const;
 
 type Visibility = 'public' | 'members' | 'invited';
@@ -172,6 +180,10 @@ export function OrganizationEventPage() {
   );
   const open =
     event?.state === 'scheduled' && Date.parse(event.endsAt) > Date.now();
+  const online = useEventOnline(event?.calendarEventId ?? null);
+  // Organizers configure the online meeting until the event ends.
+  const configuresOnline =
+    open && Boolean(online.video?.canManage || online.link?.canEdit);
   const start = event ? new Date(event.startsAt) : undefined;
 
   const state = query.loading
@@ -249,8 +261,11 @@ export function OrganizationEventPage() {
                   ? currentRoom
                     ? `${currentRoom.name}, ${currentRoom.siteName}`
                     : 'Reserved'
-                  : 'No room',
+                  : online.mode === 'none'
+                    ? 'No room'
+                    : 'None, online only',
               },
+              { label: 'Online', value: eventOnlineLabel(online.mode) },
             ],
           },
         } as const);
@@ -318,8 +333,17 @@ export function OrganizationEventPage() {
         {publication.error instanceof Error ? (
           <Notice tone="attention">{publication.error.message}</Notice>
         ) : null}
-        <MeetingLinkPanel eventId={event.calendarEventId} open={open} />
-        <EventVideo eventId={event.calendarEventId} />
+        <EventOnlineMeeting
+          mode={online.mode}
+          video={online.video}
+          link={online.link}
+          open={open}
+          pending={online.change.pending}
+          requestCredential={online.requestCredential}
+          onRequestAdmission={online.requestAdmission}
+          {...(configuresOnline ? { onSetUp: () => setTab('online') } : {})}
+          notice={<EventOnlineNotice online={online} />}
+        />
         {open ? (
           <>
             <Panel
@@ -637,6 +661,39 @@ export function OrganizationEventPage() {
       onTabChange={setTab}
       actions={actions}
       overviewContent={overviewContent}
+      {...(event && configuresOnline
+        ? {
+            additionalTabs: [
+              {
+                id: 'online',
+                label: 'Online',
+                content: (
+                  <EventOnlineSettings
+                    mode={online.mode}
+                    video={online.video}
+                    link={online.link}
+                    audience={eventVideoAudience(event.visibility)}
+                    pending={online.change.pending}
+                    onChoose={online.choose}
+                    onSetAdmission={online.setAdmission}
+                    participants={
+                      online.participants ? (
+                        <EventVideoParticipantList
+                          participants={online.participants}
+                          pending={online.change.pending}
+                          onDecide={online.decide}
+                          onMute={online.mute}
+                          onAttendance={online.attendance}
+                        />
+                      ) : null
+                    }
+                    notice={<EventOnlineNotice online={online} />}
+                  />
+                ),
+              },
+            ],
+          }
+        : {})}
       onRetry={() => void query.refetch()}
     />
   );
