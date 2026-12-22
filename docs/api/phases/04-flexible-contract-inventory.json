@@ -256,6 +256,14 @@
     "status": "candidate"
   },
   {
+    "operationId": "listWebsiteRevisions",
+    "fields": ["200.items[].content", "200.items[].brandTokens"],
+    "disposition": "versioned",
+    "owner": "WS-06",
+    "rationale": "An editor who may manage the site reads each saved revision's exact pinned content and brand tokens (0177), so Launch Studio's website studio reopens a saved draft; the content is the website-templates-website/v1 document the renderer validates.",
+    "status": "candidate"
+  },
+  {
     "operationId": "publishWebsiteForm",
     "fields": ["body.configuration"],
     "disposition": "versioned",
