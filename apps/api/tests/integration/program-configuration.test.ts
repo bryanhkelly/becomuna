@@ -7,6 +7,7 @@ import {
   createBecomunaClient,
   credentialStore,
 } from '../../../../packages/sdk/src/index.js';
+import type { paths } from '../../../../packages/sdk/src/generated/schema.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 
@@ -269,8 +270,13 @@ void test(
           ['audience', true],
           ['outcomes', false],
           ['rules', false],
+          ['calendar', false],
+          ['admission', false],
+          ['pricing', false],
         ],
       );
+      assert.equal(program.settings.calendar.pattern, null);
+      assert.equal(program.settings.calendar.ongoing, false);
       assert.equal(program.settings.rules.attendanceStyle, null);
       assert.deepEqual(program.settings.rules.eligibility, []);
       assert.equal(program.editable, true);
@@ -597,6 +603,332 @@ void test(
       assert.equal(afterRules.data?.steps[3]?.complete, true);
       assert.equal(afterRules.data?.settings?.rules.eligibility.length, 2);
 
+      // Calendar: dates, the calendar it follows, meetings, delivery and site.
+      const yearId = randomUUID();
+      const outsiderYearId = randomUUID();
+      const calendarId = randomUUID();
+      const closureId = randomUUID();
+      psql(
+        database,
+        `INSERT INTO academic_years(id, operation_id, name, starts_on, ends_on)
+           VALUES ('${yearId}', '${founder.site.operationId}', '2027-28', '2027-08-16', '2028-05-26'),
+                  ('${outsiderYearId}', '${outsider.site.operationId}', '2027-28', '2027-08-16', '2028-05-26');
+         INSERT INTO academic_terms(id, year_id, name, starts_on, ends_on)
+           VALUES ('${randomUUID()}', '${yearId}', 'Fall', '2027-08-16', '2027-12-17');
+         INSERT INTO calendars(id, operation_id, name, timezone)
+           VALUES ('${calendarId}', '${founder.site.operationId}', 'School calendar', 'America/Chicago');
+         INSERT INTO calendar_events(id, calendar_id, title, kind, starts_at, ends_at, state)
+           VALUES ('${closureId}', '${calendarId}', 'Thanksgiving', 'other', '2027-11-25 00:00-06', '2027-11-27 00:00-06', 'scheduled');
+         INSERT INTO operation_closures(id, operation_id, event_id, name, kind, starts_on, ends_on, declared_by, cancelled_sessions)
+           VALUES ('${closureId}', '${founder.site.operationId}', '${closureId}', 'Thanksgiving', 'holiday', '2027-11-25', '2027-11-26',
+                   (SELECT id FROM persons ORDER BY created_at LIMIT 1), 0);`,
+      );
+      const choices = await client.GET(
+        '/api/v1/organizations/{organizationId}/program-calendar-choices',
+        { headers, params: { path: org } },
+      );
+      assert.equal(choices.response.status, 200);
+      assert.deepEqual(
+        choices.data?.sites.map((site) => site.siteId),
+        [founder.site.siteId],
+      );
+      assert.deepEqual(
+        choices.data?.academicYears.map((year) => year.academicYearId),
+        [yearId],
+      );
+      assert.ok(choices.data?.timezones.includes('America/Chicago'));
+      type CalendarBody = Omit<
+        paths['/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/calendar']['put']['requestBody']['content']['application/json'],
+        'expectedRevision' | 'idempotencyKey'
+      >;
+      const setCalendar = (
+        idempotencyKey: string,
+        expectedRevision: number,
+        calendar: CalendarBody,
+      ) =>
+        client.PUT(
+          '/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/calendar',
+          {
+            headers,
+            params: { path: versionPath },
+            body: { expectedRevision, ...calendar, idempotencyKey },
+          },
+        );
+      const weekly: CalendarBody = {
+        startsOn: '2027-09-07',
+        endsOn: '2027-12-14',
+        ongoing: false,
+        reviewOn: null,
+        calendarSource: 'own',
+        academicYearId: null,
+        dates: [
+          {
+            kind: 'closure',
+            name: 'Fall break',
+            startsOn: '2027-10-11',
+            endsOn: '2027-10-15',
+          },
+          {
+            kind: 'orientation',
+            name: 'Family night',
+            startsOn: '2027-09-02',
+            endsOn: null,
+          },
+        ],
+        pattern: 'weekly',
+        daysOfWeek: ['thursday', 'tuesday'],
+        startTime: '15:30',
+        endTime: '17:00',
+        timezone: 'America/Chicago',
+        deliveryMode: 'onsite',
+        onsiteDaysPerWeek: null,
+        onsiteSupervised: false,
+        siteId: founder.site.siteId,
+      };
+      // The API explains answers the database would refuse.
+      const explained: [string, Partial<CalendarBody>, RegExp][] = [
+        ['cal-no-end-0001', { endsOn: null }, /end date, or say/],
+        ['cal-backward-01', { endsOn: '2027-09-01' }, /on or after the start/],
+        ['cal-no-days-001', { daysOfWeek: [] }, /days learners meet/],
+        ['cal-times-0001', { endTime: '15:00' }, /end after they start/],
+        [
+          'cal-term-0001',
+          {
+            dates: [
+              {
+                kind: 'term',
+                name: 'Fall',
+                startsOn: '2027-09-07',
+                endsOn: null,
+              },
+            ],
+          },
+          /a term has one/,
+        ],
+        [
+          'cal-blended-001',
+          { deliveryMode: 'blended' },
+          /days each week are on site/,
+        ],
+      ];
+      for (const [key, change, message] of explained) {
+        const refused = await setCalendar(key, 4, { ...weekly, ...change });
+        assert.equal(refused.response.status, 422, key);
+        assert.match(JSON.stringify(refused.error), message, key);
+      }
+      // The database refuses another organization's site and academic year,
+      // and an unknown time zone.
+      const refused: [string, Partial<CalendarBody>][] = [
+        ['cal-site-0001', { siteId: outsider.site.siteId }],
+        [
+          'cal-year-0001',
+          { calendarSource: 'academic_year', academicYearId: outsiderYearId },
+        ],
+        ['cal-zone-0001', { timezone: 'Mars/Olympus' }],
+      ];
+      for (const [key, change] of refused) {
+        assert.equal(
+          (await setCalendar(key, 4, { ...weekly, ...change })).response.status,
+          422,
+          key,
+        );
+      }
+      const savedCalendar = await setCalendar('calendar-saved-01', 4, weekly);
+      assert.equal(savedCalendar.response.status, 200);
+      assert.equal(savedCalendar.data?.revision, 5);
+      assert.deepEqual(savedCalendar.data?.calendar, {
+        ...weekly,
+        // Days are kept in week order.
+        daysOfWeek: ['tuesday', 'thursday'],
+        adoptedDates: [],
+      });
+      assert.equal(
+        (await setCalendar('calendar-saved-01', 4, weekly)).data?.revision,
+        5,
+      );
+      assert.equal(
+        (await setCalendar('calendar-stale-01', 4, weekly)).response.status,
+        409,
+      );
+      // Following the academic year shows its terms and its operation's
+      // closures; an ongoing self-paced program keeps no meeting times.
+      const following = await setCalendar('calendar-year-001', 5, {
+        ...weekly,
+        endsOn: null,
+        ongoing: true,
+        reviewOn: '2028-08-01',
+        calendarSource: 'academic_year',
+        academicYearId: yearId,
+        dates: [],
+        pattern: 'self_paced',
+        daysOfWeek: [],
+        startTime: null,
+        endTime: null,
+        deliveryMode: 'blended',
+        onsiteDaysPerWeek: 2,
+        onsiteSupervised: true,
+      });
+      assert.equal(following.response.status, 200);
+      assert.equal(following.data?.revision, 6);
+      assert.deepEqual(
+        following.data?.calendar.adoptedDates.map((item) => [
+          item.kind,
+          item.name,
+        ]),
+        [
+          ['term', 'Fall'],
+          ['holiday', 'Thanksgiving'],
+        ],
+      );
+      assert.equal(following.data?.calendar.onsiteDaysPerWeek, 2);
+      assert.equal(following.data?.calendar.startTime, null);
+      const afterCalendar = await client.GET(
+        '/api/v1/organizations/{organizationId}/programs/{programId}/configuration',
+        { headers, params: { path: { ...org, programId: program.programId } } },
+      );
+      assert.equal(afterCalendar.data?.steps[4]?.id, 'calendar');
+      assert.equal(afterCalendar.data?.steps[4]?.complete, true);
+
+      // Admission: method, commitment, places and registration windows.
+      // Both commands answer with the program's settings.
+      const putStep = (
+        step: 'admission' | 'pricing',
+        idempotencyKey: string,
+        expectedRevision: number,
+        answers: object,
+      ) =>
+        client.PUT(
+          `/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/${step}` as '/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/admission',
+          {
+            headers,
+            params: { path: versionPath },
+            body: { expectedRevision, ...answers, idempotencyKey } as never,
+          },
+        );
+      const admission = {
+        admission: 'application',
+        commitment: 'full_program',
+        capacity: 24,
+        waitlist: true,
+        familyEnrollment: true,
+        registrationWindows: [
+          {
+            label: 'Fall registration',
+            opensOn: '2027-07-01',
+            closesOn: '2027-08-20',
+            lateUntil: '2027-09-03',
+          },
+        ],
+      };
+      const noCapacity = await putStep('admission', 'admit-waitlist-01', 6, {
+        ...admission,
+        capacity: null,
+      });
+      assert.equal(noCapacity.response.status, 422);
+      assert.match(
+        JSON.stringify(noCapacity.error),
+        /waitlist needs a capacity/,
+      );
+      const lateBeforeClose = await putStep('admission', 'admit-late-0001', 6, {
+        ...admission,
+        registrationWindows: [
+          { ...admission.registrationWindows[0], lateUntil: '2027-08-20' },
+        ],
+      });
+      assert.equal(lateBeforeClose.response.status, 422);
+      const admitted = await putStep(
+        'admission',
+        'admit-saved-0001',
+        6,
+        admission,
+      );
+      assert.equal(admitted.response.status, 200);
+      assert.equal(admitted.data?.revision, 7);
+      assert.deepEqual(admitted.data?.admission, admission);
+      assert.equal(
+        (await putStep('admission', 'admit-saved-0001', 6, admission)).data
+          ?.revision,
+        7,
+      );
+
+      // Pricing: the price model decides which answers are kept.
+      const tuition = {
+        priceModel: 'tuition',
+        amount: '450.00',
+        currency: 'USD',
+        billingInterval: 'month',
+        refundPolicy: 'custom',
+        refundTerms: '  Full refund until the second session.  ',
+        fundingSources: ['esa', 'scholarship', 'esa'],
+      };
+      const noTerms = await putStep('pricing', 'price-terms-0001', 7, {
+        ...tuition,
+        fundingSources: ['esa', 'scholarship'],
+        refundTerms: ' ',
+      });
+      assert.equal(noTerms.response.status, 422);
+      assert.match(JSON.stringify(noTerms.error), /refund terms/);
+      assert.equal(
+        (
+          await putStep('pricing', 'price-no-amount-1', 7, {
+            ...tuition,
+            fundingSources: ['esa', 'scholarship'],
+            amount: null,
+          })
+        ).response.status,
+        422,
+      );
+      // Duplicate funding sources are refused by the schema.
+      assert.equal(
+        (await putStep('pricing', 'price-dupe-00001', 7, tuition)).response
+          .status,
+        400,
+      );
+      const priced = await putStep('pricing', 'price-saved-0001', 7, {
+        ...tuition,
+        fundingSources: ['esa', 'scholarship'],
+      });
+      assert.equal(priced.response.status, 200);
+      assert.equal(priced.data?.revision, 8);
+      // Tuition keeps no billing interval; amounts lose trailing zeros.
+      assert.deepEqual(priced.data?.pricing, {
+        priceModel: 'tuition',
+        amount: '450',
+        currency: 'USD',
+        billingInterval: null,
+        refundPolicy: 'custom',
+        refundTerms: 'Full refund until the second session.',
+        fundingSources: ['esa', 'scholarship'],
+      });
+      const free = await putStep('pricing', 'price-free-00001', 8, {
+        ...tuition,
+        priceModel: 'free',
+        fundingSources: [],
+      });
+      assert.equal(free.response.status, 200);
+      assert.deepEqual(free.data?.pricing, {
+        priceModel: 'free',
+        amount: null,
+        currency: null,
+        billingInterval: null,
+        refundPolicy: null,
+        refundTerms: null,
+        fundingSources: [],
+      });
+      const afterPricing = await client.GET(
+        '/api/v1/organizations/{organizationId}/programs/{programId}/configuration',
+        { headers, params: { path: { ...org, programId: program.programId } } },
+      );
+      assert.deepEqual(
+        afterPricing.data?.steps
+          .slice(5)
+          .map((step) => [step.id, step.complete]),
+        [
+          ['admission', true],
+          ['pricing', true],
+        ],
+      );
+
       // A locked blueprint field refuses another value.
       psql(
         database,
@@ -678,9 +1010,9 @@ void test(
       const audited = psql(
         database,
         `SELECT count(*) FROM audit_events WHERE object_type = 'program_command'
-           AND action IN ('create_configured_program','set_program_outcomes','set_program_audience','set_program_rules')`,
+           AND action IN ('create_configured_program','set_program_outcomes','set_program_audience','set_program_rules','set_program_calendar','set_program_admission','set_program_pricing')`,
       );
-      assert.equal(audited, '6');
+      assert.equal(audited, '11');
 
       // Age exceptions: one learner in one class, requested with a reason
       // and decided by someone who manages the class's site or the

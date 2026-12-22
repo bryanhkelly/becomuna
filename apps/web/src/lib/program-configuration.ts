@@ -1,8 +1,13 @@
 import type {
+  ProgramAdmissionDraft,
   ProgramAudienceDraft,
+  ProgramCalendarDateDraft,
+  ProgramCalendarDraft,
   ProgramCredentialDraft,
   ProgramEligibilityRuleDraft,
   ProgramOutcomesDraft,
+  ProgramPricingDraft,
+  ProgramRegistrationWindowDraft,
   ProgramRulesDraft,
   ProgramStudioFieldRule,
 } from '@becomuna/brentwood';
@@ -480,6 +485,502 @@ export const verificationOptions = (options: Options | undefined) =>
     value: item.key,
     label: item.label,
   }));
+
+// Calendar (step 5): dates, the calendar followed, meetings, delivery and site.
+
+export const calendarChoicesPath =
+  `${organizationPath}/program-calendar-choices` as const;
+export type CalendarChoices =
+  paths[typeof calendarChoicesPath]['get']['responses'][200]['content']['application/json'];
+type CalendarBody = Settings['calendar'];
+type CalendarDateField = keyof ProgramCalendarDateDraft;
+
+export const calendarKeys = [
+  'startsOn',
+  'endsOn',
+  'ongoing',
+  'reviewOn',
+  'calendarSource',
+  'academicYearId',
+  'dates',
+  'pattern',
+  'daysOfWeek',
+  'startTime',
+  'endTime',
+  'timezone',
+  'deliveryMode',
+  'onsiteDaysPerWeek',
+  'onsiteSupervised',
+  'siteId',
+] as const;
+
+/** Blueprint keys as the catalog names them, by the calendar answer they shape. */
+const calendarBlueprintKeys: Partial<
+  Record<(typeof calendarKeys)[number], keyof BlueprintFields>
+> = {
+  ongoing: 'end',
+  endsOn: 'end',
+  calendarSource: 'calendarSource',
+  pattern: 'pattern',
+  deliveryMode: 'delivery',
+  onsiteSupervised: 'onsiteSupervised',
+};
+
+/** The blueprint's rules for the calendar answers it shapes. */
+export function calendarRules(
+  fields: BlueprintFields | undefined,
+  source: string,
+): Partial<Record<(typeof calendarKeys)[number], ProgramStudioFieldRule>> {
+  const rules: Partial<
+    Record<(typeof calendarKeys)[number], ProgramStudioFieldRule>
+  > = {};
+  for (const [answer, key] of Object.entries(calendarBlueprintKeys)) {
+    const kind = fields?.[key]?.kind;
+    if (kind === 'defaulted' || kind === 'locked')
+      rules[answer as (typeof calendarKeys)[number]] = { kind, source };
+  }
+  return rules;
+}
+
+/** The saved calendar, or what the blueprint and the site suggest. */
+export function savedCalendar(
+  settings: Settings | null | undefined,
+  fields: BlueprintFields | undefined,
+  choices: CalendarChoices | undefined,
+): ProgramCalendarDraft {
+  const calendar = settings?.calendar;
+  if (calendar && calendar.pattern !== null) {
+    return {
+      startsOn: calendar.startsOn ?? '',
+      endsOn: calendar.endsOn ?? '',
+      ongoing: calendar.ongoing,
+      reviewOn: calendar.reviewOn ?? '',
+      calendarSource: calendar.calendarSource ?? 'own',
+      academicYearId: calendar.academicYearId ?? '',
+      dates: calendar.dates.map((item) => ({
+        kind: item.kind,
+        name: item.name,
+        startsOn: item.startsOn,
+        endsOn: item.endsOn ?? '',
+      })),
+      pattern: calendar.pattern,
+      daysOfWeek: [...calendar.daysOfWeek],
+      startTime: calendar.startTime ?? '',
+      endTime: calendar.endTime ?? '',
+      timezone: calendar.timezone ?? '',
+      deliveryMode: calendar.deliveryMode ?? '',
+      onsiteDaysPerWeek: numberText(calendar.onsiteDaysPerWeek),
+      onsiteSupervised: calendar.onsiteSupervised,
+      siteId: calendar.siteId ?? '',
+    };
+  }
+  const site = choices?.sites.length === 1 ? choices.sites[0] : undefined;
+  const source = given(fields?.calendarSource);
+  return {
+    startsOn: '',
+    endsOn: '',
+    ongoing: given(fields?.end) === 'ongoing',
+    reviewOn: '',
+    // A blueprint that follows a school or district calendar starts on the
+    // academic year choice; the person picks which year.
+    calendarSource: source && source !== 'own' ? 'academic_year' : 'own',
+    academicYearId: '',
+    dates: [],
+    pattern: given(fields?.pattern) ?? '',
+    daysOfWeek: [],
+    startTime: '',
+    endTime: '',
+    timezone: site?.timezone ?? '',
+    deliveryMode: given(fields?.delivery) ?? '',
+    onsiteDaysPerWeek: '',
+    onsiteSupervised: given(fields?.onsiteSupervised) ?? false,
+    siteId: site?.siteId ?? '',
+  };
+}
+
+const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+const clock = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Checks the form runs before saving, with a message per date row. */
+export function calendarCheck(draft: ProgramCalendarDraft) {
+  const dateErrors: Record<
+    number,
+    Partial<Record<CalendarDateField, string>>
+  > = {};
+  draft.dates.forEach((item, index) => {
+    const missing: Partial<Record<CalendarDateField, string>> = {};
+    if (!item.kind) missing.kind = 'Choose what kind of date it is.';
+    if (!item.name.trim()) missing.name = 'Name the date.';
+    if (!isoDate.test(item.startsOn)) missing.startsOn = 'Choose the date.';
+    if (item.kind === 'term' && !item.endsOn)
+      missing.endsOn = 'A term has an end date.';
+    else if (item.endsOn && item.endsOn < item.startsOn)
+      missing.endsOn = 'End on or after the start.';
+    if (Object.keys(missing).length) dateErrors[index] = missing;
+  });
+  const meets = draft.pattern !== '' && draft.pattern !== 'self_paced';
+  const onsite = draft.onsiteDaysPerWeek.trim();
+  const errors = formErrors<ProgramCalendarDraft>({
+    startsOn: isoDate.test(draft.startsOn)
+      ? undefined
+      : 'Choose the start date.',
+    endsOn: draft.ongoing
+      ? undefined
+      : !isoDate.test(draft.endsOn)
+        ? 'Choose the end date, or say the program has none.'
+        : draft.endsOn < draft.startsOn
+          ? 'End on or after the start date.'
+          : undefined,
+    ongoing: undefined,
+    reviewOn: !draft.ongoing
+      ? undefined
+      : !isoDate.test(draft.reviewOn)
+        ? 'Choose when the program is reviewed.'
+        : draft.reviewOn < draft.startsOn
+          ? 'Review on or after the start date.'
+          : undefined,
+    calendarSource: undefined,
+    academicYearId:
+      draft.calendarSource === 'academic_year' && !draft.academicYearId
+        ? 'Choose the academic year.'
+        : undefined,
+    dates:
+      draft.dates.length > 60
+        ? 'Add at most 60 dates.'
+        : Object.keys(dateErrors).length
+          ? 'Some dates need more details.'
+          : undefined,
+    pattern: draft.pattern ? undefined : 'Choose when learners meet.',
+    daysOfWeek:
+      draft.pattern === 'weekly' && draft.daysOfWeek.length === 0
+        ? 'Choose at least one day.'
+        : undefined,
+    startTime:
+      meets && !clock.test(draft.startTime)
+        ? 'Choose the start time.'
+        : undefined,
+    endTime:
+      meets && !clock.test(draft.endTime)
+        ? 'Choose the end time.'
+        : meets && draft.endTime <= draft.startTime
+          ? 'End after the start time.'
+          : undefined,
+    timezone: draft.timezone ? undefined : 'Choose the time zone.',
+    deliveryMode: draft.deliveryMode
+      ? undefined
+      : 'Choose how it is delivered.',
+    onsiteDaysPerWeek:
+      draft.deliveryMode === 'blended' && !/^[1-7]$/.test(onsite)
+        ? 'Enter 1 to 7 days.'
+        : undefined,
+    onsiteSupervised: undefined,
+    siteId: draft.siteId ? undefined : 'Choose the site.',
+  });
+  return { errors, dateErrors };
+}
+
+/** The calendar as the API takes it: only what the pattern and delivery use. */
+export function calendarBody(draft: ProgramCalendarDraft) {
+  const meets = draft.pattern !== 'self_paced';
+  return {
+    startsOn: draft.startsOn,
+    endsOn: draft.ongoing ? null : draft.endsOn || null,
+    ongoing: draft.ongoing,
+    reviewOn: draft.ongoing ? draft.reviewOn || null : null,
+    calendarSource: draft.calendarSource,
+    academicYearId:
+      draft.calendarSource === 'academic_year'
+        ? draft.academicYearId || null
+        : null,
+    dates: draft.dates.map((item) => ({
+      kind: item.kind as CalendarBody['dates'][number]['kind'],
+      name: item.name.trim(),
+      startsOn: item.startsOn,
+      endsOn: item.endsOn || null,
+    })),
+    pattern: draft.pattern as NonNullable<CalendarBody['pattern']>,
+    daysOfWeek: (draft.pattern === 'weekly'
+      ? [...draft.daysOfWeek]
+      : []) as CalendarBody['daysOfWeek'],
+    startTime: meets ? draft.startTime || null : null,
+    endTime: meets ? draft.endTime || null : null,
+    timezone: draft.timezone,
+    deliveryMode: draft.deliveryMode as NonNullable<
+      CalendarBody['deliveryMode']
+    >,
+    onsiteDaysPerWeek:
+      draft.deliveryMode === 'blended' && draft.onsiteDaysPerWeek.trim()
+        ? Number(draft.onsiteDaysPerWeek)
+        : null,
+    onsiteSupervised: draft.onsiteSupervised,
+    siteId: draft.siteId,
+  };
+}
+
+const weekdayLabels: Record<string, string> = {
+  monday: 'Monday',
+  tuesday: 'Tuesday',
+  wednesday: 'Wednesday',
+  thursday: 'Thursday',
+  friday: 'Friday',
+  saturday: 'Saturday',
+  sunday: 'Sunday',
+};
+
+const keyed = (items: readonly { key: string; label: string }[] | undefined) =>
+  (items ?? []).map((item) => ({ value: item.key, label: item.label }));
+const described = (
+  items:
+    readonly { key: string; label: string; description: string }[] | undefined,
+) =>
+  (items ?? []).map((item) => ({
+    value: item.key,
+    label: item.label,
+    description: item.description,
+  }));
+const longDate = (text: string) =>
+  new Date(`${text}T00:00:00Z`).toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+
+export function calendarOptions(
+  options: Options | undefined,
+  choices: CalendarChoices | undefined,
+) {
+  return {
+    dateKinds: keyed(options?.calendarDateKinds),
+    patterns: keyed(options?.meetingPatterns),
+    weekdays: (options?.weekdays ?? []).map((value) => ({
+      value,
+      label: weekdayLabels[value] ?? value,
+    })),
+    deliveryModes: keyed(options?.deliveryModes),
+    sites: (choices?.sites ?? []).map((site) => ({
+      value: site.siteId,
+      label: site.kind === 'virtual' ? `${site.name} (online)` : site.name,
+    })),
+    academicYears: (choices?.academicYears ?? []).map((year) => ({
+      value: year.academicYearId,
+      label: `${year.name}, ${year.operationName} (${longDate(year.startsOn)} to ${longDate(year.endsOn)})`,
+    })),
+    timezones: (choices?.timezones ?? []).map((zone) => ({
+      value: zone,
+      label: zone.replace(/_/g, ' '),
+    })),
+  };
+}
+
+// Admission (step 6): how learners get a place and when registration opens.
+
+type AdmissionBody = Settings['admission'];
+type WindowField = keyof ProgramRegistrationWindowDraft;
+export const admissionKeys = [
+  'admission',
+  'commitment',
+  'capacity',
+  'waitlist',
+  'familyEnrollment',
+  'registrationWindows',
+] as const;
+
+export function savedAdmission(
+  settings: Settings | null | undefined,
+  fields: BlueprintFields | undefined,
+): ProgramAdmissionDraft {
+  const saved = settings?.admission;
+  if (saved && saved.admission !== null) {
+    return {
+      admission: saved.admission,
+      commitment: saved.commitment ?? '',
+      capacity: numberText(saved.capacity),
+      waitlist: saved.waitlist,
+      familyEnrollment: saved.familyEnrollment,
+      registrationWindows: saved.registrationWindows.map((window) => ({
+        label: window.label,
+        opensOn: window.opensOn,
+        closesOn: window.closesOn,
+        lateUntil: window.lateUntil ?? '',
+      })),
+    };
+  }
+  return {
+    admission: given(fields?.admission) ?? '',
+    commitment: given(fields?.commitment) ?? '',
+    capacity: '',
+    waitlist: given(fields?.waitlist) ?? false,
+    familyEnrollment: given(fields?.familyEnrollment) ?? false,
+    registrationWindows: [],
+  };
+}
+
+export function admissionCheck(draft: ProgramAdmissionDraft) {
+  const windowErrors: Record<number, Partial<Record<WindowField, string>>> = {};
+  draft.registrationWindows.forEach((window, index) => {
+    const missing: Partial<Record<WindowField, string>> = {};
+    if (!window.label.trim()) missing.label = 'Name the window.';
+    if (!isoDate.test(window.opensOn))
+      missing.opensOn = 'Choose when it opens.';
+    if (!isoDate.test(window.closesOn))
+      missing.closesOn = 'Choose when it closes.';
+    else if (window.closesOn < window.opensOn)
+      missing.closesOn = 'Close on or after it opens.';
+    if (window.lateUntil && window.lateUntil <= window.closesOn)
+      missing.lateUntil = 'Late registration ends after it closes.';
+    if (Object.keys(missing).length) windowErrors[index] = missing;
+  });
+  const capacity = draft.capacity.trim();
+  const errors = formErrors<ProgramAdmissionDraft>({
+    admission: draft.admission
+      ? undefined
+      : 'Choose how learners are admitted.',
+    commitment: draft.commitment ? undefined : 'Choose the commitment.',
+    capacity:
+      capacity &&
+      (!/^\d{1,5}$/.test(capacity) ||
+        Number(capacity) < 1 ||
+        Number(capacity) > 10000)
+        ? 'Enter a whole number from 1 to 10000.'
+        : undefined,
+    waitlist:
+      draft.waitlist && !capacity ? 'A waitlist needs a capacity.' : undefined,
+    familyEnrollment: undefined,
+    registrationWindows:
+      draft.registrationWindows.length > 10
+        ? 'Add at most 10 registration windows.'
+        : Object.keys(windowErrors).length
+          ? 'Some registration windows need more details.'
+          : undefined,
+  });
+  return { errors, windowErrors };
+}
+
+export function admissionBody(draft: ProgramAdmissionDraft) {
+  const capacity = draft.capacity.trim();
+  return {
+    admission: draft.admission as NonNullable<AdmissionBody['admission']>,
+    commitment: draft.commitment as NonNullable<AdmissionBody['commitment']>,
+    capacity: capacity ? Number(capacity) : null,
+    waitlist: capacity ? draft.waitlist : false,
+    familyEnrollment: draft.familyEnrollment,
+    registrationWindows: draft.registrationWindows.map((window) => ({
+      label: window.label.trim(),
+      opensOn: window.opensOn,
+      closesOn: window.closesOn,
+      lateUntil: window.lateUntil || null,
+    })),
+  };
+}
+
+export const admissionOptions = (options: Options | undefined) => ({
+  admissions: described(options?.admissions),
+  commitments: keyed(options?.commitments),
+});
+
+// Pricing (step 7): what families pay, refunds and funding.
+
+type PricingBody = Settings['pricing'];
+export const pricingKeys = [
+  'priceModel',
+  'amount',
+  'currency',
+  'billingInterval',
+  'refundPolicy',
+  'refundTerms',
+  'fundingSources',
+] as const;
+const pricedModels = ['tuition', 'per_session', 'subscription'];
+
+export function savedPricing(
+  settings: Settings | null | undefined,
+  fields: BlueprintFields | undefined,
+): ProgramPricingDraft {
+  const saved = settings?.pricing;
+  if (saved && saved.priceModel !== null) {
+    return {
+      priceModel: saved.priceModel,
+      amount: saved.amount ?? '',
+      currency: saved.currency ?? 'USD',
+      billingInterval: saved.billingInterval ?? '',
+      refundPolicy: saved.refundPolicy ?? '',
+      refundTerms: saved.refundTerms ?? '',
+      fundingSources: [...saved.fundingSources],
+    };
+  }
+  return {
+    priceModel: given(fields?.priceModel) ?? '',
+    amount: '',
+    currency: 'USD',
+    billingInterval: '',
+    refundPolicy: given(fields?.refundPolicy) ?? '',
+    refundTerms: '',
+    fundingSources: [...(given(fields?.fundingSources) ?? [])],
+  };
+}
+
+const money = /^\d{1,7}(\.\d{1,2})?$/;
+
+export function pricingCheck(draft: ProgramPricingDraft) {
+  const priced = pricedModels.includes(draft.priceModel);
+  const amount = draft.amount.trim();
+  return formErrors<ProgramPricingDraft>({
+    priceModel: draft.priceModel ? undefined : 'Choose how families pay.',
+    amount:
+      priced &&
+      (!money.test(amount) || !(Number(amount) > 0) || Number(amount) > 1000000)
+        ? 'Enter the price, such as 450 or 12.50.'
+        : undefined,
+    currency: priced && !draft.currency ? 'Choose the currency.' : undefined,
+    billingInterval:
+      draft.priceModel === 'subscription' && !draft.billingInterval
+        ? 'Choose how often it is billed.'
+        : undefined,
+    refundPolicy:
+      draft.priceModel && draft.priceModel !== 'free' && !draft.refundPolicy
+        ? 'Choose the refund policy.'
+        : undefined,
+    refundTerms:
+      draft.refundPolicy === 'custom' && !draft.refundTerms.trim()
+        ? 'Write the refund terms.'
+        : draft.refundTerms.length > 1000
+          ? 'Keep the terms to 1000 characters.'
+          : undefined,
+    fundingSources: undefined,
+  });
+}
+
+export function pricingBody(draft: ProgramPricingDraft) {
+  const priced = pricedModels.includes(draft.priceModel);
+  const free = draft.priceModel === 'free';
+  return {
+    priceModel: draft.priceModel as NonNullable<PricingBody['priceModel']>,
+    amount: priced ? draft.amount.trim() || null : null,
+    currency: priced ? draft.currency || null : null,
+    billingInterval: (draft.priceModel === 'subscription'
+      ? draft.billingInterval || null
+      : null) as PricingBody['billingInterval'],
+    refundPolicy: (free
+      ? null
+      : draft.refundPolicy || null) as PricingBody['refundPolicy'],
+    refundTerms: free ? null : draft.refundTerms.trim() || null,
+    fundingSources: [
+      ...new Set(draft.fundingSources),
+    ] as PricingBody['fundingSources'],
+  };
+}
+
+export const pricingOptions = (options: Options | undefined) => ({
+  priceModels: described(options?.priceModels),
+  currencies: (options?.currencies ?? []).map((value) => ({
+    value,
+    label: value,
+  })),
+  billingIntervals: keyed(options?.billingIntervals),
+  refundPolicies: keyed(options?.refundPolicies),
+  fundingSources: described(options?.fundingSources),
+});
 
 export const credentialOptions = (options: Options | undefined) =>
   options?.credentialTypes ?? [];

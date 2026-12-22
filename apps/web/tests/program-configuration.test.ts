@@ -1,20 +1,32 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type {
+  ProgramAdmissionDraft,
   ProgramAudienceDraft,
+  ProgramCalendarDraft,
+  ProgramPricingDraft,
   ProgramRulesDraft,
 } from '@becomuna/brentwood';
 import {
+  admissionBody,
+  admissionCheck,
   answeredAudience,
   audienceBody,
   audienceErrors,
   blueprintAudience,
+  calendarBody,
+  calendarCheck,
+  calendarRules,
   credentialBody,
   outcomesCheck,
+  pricingBody,
+  pricingCheck,
   rulesBody,
   rulesCheck,
   rulesFor,
+  savedCalendar,
   savedOutcomes,
+  savedPricing,
   savedRules,
   type Blueprint,
   type Options,
@@ -83,7 +95,7 @@ const options = {
       requiresCompletionRule: true,
     }),
   ],
-} as Options;
+} as unknown as Options;
 
 void test('a blueprint fills in its answers and leaves open fields at their defaults', () => {
   const filled = blueprintAudience(fields);
@@ -415,4 +427,208 @@ void test('unanswered rules start from the blueprint, saved ones from the settin
     },
   );
   assert.equal(savedRules(null, undefined).attendanceStyle, '');
+});
+
+const calendarDraft: ProgramCalendarDraft = {
+  startsOn: '2027-09-07',
+  endsOn: '2027-12-14',
+  ongoing: false,
+  reviewOn: '',
+  calendarSource: 'own',
+  academicYearId: '',
+  dates: [],
+  pattern: 'weekly',
+  daysOfWeek: ['tuesday'],
+  startTime: '15:30',
+  endTime: '17:00',
+  timezone: 'America/Chicago',
+  deliveryMode: 'onsite',
+  onsiteDaysPerWeek: '',
+  onsiteSupervised: false,
+  siteId: 'site-1',
+};
+
+void test('a calendar needs dates, a pattern with its days and times, delivery and a site', () => {
+  assert.deepEqual(calendarCheck(calendarDraft).errors, {});
+  const missing = calendarCheck({
+    ...calendarDraft,
+    endsOn: '',
+    daysOfWeek: [],
+    endTime: '15:00',
+    deliveryMode: 'blended',
+    siteId: '',
+  }).errors;
+  assert.match(missing.endsOn ?? '', /end date/);
+  assert.ok(missing.daysOfWeek);
+  assert.match(missing.endTime ?? '', /after the start/);
+  assert.ok(missing.onsiteDaysPerWeek);
+  assert.ok(missing.siteId);
+  // Ongoing programs need a review date instead of an end.
+  const ongoing = calendarCheck({
+    ...calendarDraft,
+    ongoing: true,
+    endsOn: '',
+  });
+  assert.equal(ongoing.errors.endsOn, undefined);
+  assert.ok(ongoing.errors.reviewOn);
+  // Self-paced programs have no meeting times.
+  assert.deepEqual(
+    calendarCheck({
+      ...calendarDraft,
+      pattern: 'self_paced',
+      daysOfWeek: [],
+      startTime: '',
+      endTime: '',
+    }).errors,
+    {},
+  );
+  const rows = calendarCheck({
+    ...calendarDraft,
+    dates: [{ kind: 'term', name: ' ', startsOn: '2027-09-07', endsOn: '' }],
+  });
+  assert.ok(rows.errors.dates);
+  assert.deepEqual(Object.keys(rows.dateErrors[0] ?? {}), ['name', 'endsOn']);
+});
+
+void test('the calendar body sends only what the pattern and delivery use', () => {
+  const body = calendarBody({
+    ...calendarDraft,
+    ongoing: true,
+    reviewOn: '2028-08-01',
+    pattern: 'self_paced',
+    daysOfWeek: ['tuesday'],
+    deliveryMode: 'blended',
+    onsiteDaysPerWeek: '2',
+    dates: [
+      {
+        kind: 'holiday',
+        name: ' Labor Day ',
+        startsOn: '2027-09-06',
+        endsOn: '',
+      },
+    ],
+  });
+  assert.equal(body.endsOn, null);
+  assert.equal(body.reviewOn, '2028-08-01');
+  assert.deepEqual(body.daysOfWeek, []);
+  assert.equal(body.startTime, null);
+  assert.equal(body.onsiteDaysPerWeek, 2);
+  assert.deepEqual(body.dates, [
+    {
+      kind: 'holiday',
+      name: 'Labor Day',
+      startsOn: '2027-09-06',
+      endsOn: null,
+    },
+  ]);
+  assert.equal(calendarBody(calendarDraft).academicYearId, null);
+});
+
+void test('an unanswered calendar starts from the blueprint and the only site', () => {
+  const suggested = savedCalendar(
+    null,
+    {
+      end: { kind: 'defaulted', value: 'ongoing' },
+      calendarSource: { kind: 'defaulted', value: 'district' },
+      delivery: { kind: 'locked', value: 'blended' },
+    },
+    {
+      sites: [
+        {
+          siteId: 'site-1',
+          name: 'Prairie Learning',
+          kind: 'physical',
+          timezone: 'America/Chicago',
+        },
+      ],
+      academicYears: [],
+      timezones: ['America/Chicago'],
+    },
+  );
+  assert.equal(suggested.ongoing, true);
+  assert.equal(suggested.calendarSource, 'academic_year');
+  assert.equal(suggested.deliveryMode, 'blended');
+  assert.equal(suggested.siteId, 'site-1');
+  assert.equal(suggested.timezone, 'America/Chicago');
+  assert.deepEqual(
+    calendarRules({ delivery: { kind: 'locked', value: 'blended' } }, 'Camp'),
+    { deliveryMode: { kind: 'locked', source: 'Camp' } },
+  );
+});
+
+const admissionDraft: ProgramAdmissionDraft = {
+  admission: 'direct',
+  commitment: 'full_program',
+  capacity: '',
+  waitlist: false,
+  familyEnrollment: false,
+  registrationWindows: [],
+};
+
+void test('admission needs a method and commitment, and a waitlist needs a capacity', () => {
+  assert.deepEqual(admissionCheck(admissionDraft).errors, {});
+  const errors = admissionCheck({
+    ...admissionDraft,
+    admission: '',
+    waitlist: true,
+    registrationWindows: [
+      {
+        label: 'Fall',
+        opensOn: '2027-07-01',
+        closesOn: '2027-06-01',
+        lateUntil: '',
+      },
+    ],
+  });
+  assert.ok(errors.errors.admission);
+  assert.match(errors.errors.waitlist ?? '', /capacity/);
+  assert.ok(errors.windowErrors[0]?.closesOn);
+  assert.deepEqual(
+    admissionBody({ ...admissionDraft, capacity: ' 24 ', waitlist: true }),
+    {
+      admission: 'direct',
+      commitment: 'full_program',
+      capacity: 24,
+      waitlist: true,
+      familyEnrollment: false,
+      registrationWindows: [],
+    },
+  );
+});
+
+const pricingDraft: ProgramPricingDraft = {
+  priceModel: 'subscription',
+  amount: '45',
+  currency: 'USD',
+  billingInterval: 'month',
+  refundPolicy: 'prorated',
+  refundTerms: '',
+  fundingSources: ['esa'],
+};
+
+void test('pricing keeps only what the price model uses', () => {
+  assert.deepEqual(pricingCheck(pricingDraft), {});
+  const errors = pricingCheck({
+    ...pricingDraft,
+    amount: '0',
+    billingInterval: '',
+    refundPolicy: 'custom',
+  });
+  assert.ok(errors.amount);
+  assert.ok(errors.billingInterval);
+  assert.ok(errors.refundTerms);
+  assert.deepEqual(pricingBody({ ...pricingDraft, priceModel: 'free' }), {
+    priceModel: 'free',
+    amount: null,
+    currency: null,
+    billingInterval: null,
+    refundPolicy: null,
+    refundTerms: null,
+    fundingSources: ['esa'],
+  });
+  assert.equal(
+    pricingBody({ ...pricingDraft, priceModel: 'tuition' }).billingInterval,
+    null,
+  );
+  assert.equal(savedPricing(null, undefined).currency, 'USD');
 });

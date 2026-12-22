@@ -51,7 +51,11 @@ Jurisdiction is optional: rules that need one apply only when the program has on
 
 ### Step 4: Rules
 
-`0165-program-rules` is allocated. See the [step 4 log](../log/2026-12/2026-12-21-program-studio-rules.md).
+On main with `0165-program-rules`. See the [step 4 log](../log/2026-12/2026-12-21-program-studio-rules.md).
+
+### Steps 5-7: Calendar, Admission and Pricing
+
+`0166-program-calendar` and `0167-program-admission-pricing` are allocated. A program follows its own calendar or one of its organization's academic years. See the [steps 5-7 log](../log/2026-12/2026-12-21-program-studio-calendar-admission-pricing.md).
 
 ## Acceptance
 

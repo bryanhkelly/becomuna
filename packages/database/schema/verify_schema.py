@@ -253,6 +253,10 @@ EXPECTED_TRIGGERS = {
     ("program_version_credentials", "program_version_credentials_issuer"),
     # Forward 0165 eligibility conditions frozen once the version leaves draft.
     ("program_version_eligibility_rules", "program_version_eligibility_rules_frozen"),
+    # Forward 0166 calendar dates frozen once the version leaves draft.
+    ("program_version_calendar_dates", "program_version_calendar_dates_frozen"),
+    # Forward 0167 registration windows frozen once the version leaves draft.
+    ("program_version_registration_windows", "program_version_registration_windows_frozen"),
     ("interest_events", "notify_organization_event_publication"),
     # Forward 0115 purchase notifications.
     ("purchase_fulfillments", "notify_purchase_fulfilled"),

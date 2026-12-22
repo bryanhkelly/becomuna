@@ -1648,6 +1648,26 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0165-program-rules and recorded its artifact checksum",
       "skippedMessage": "skipped 0165-program-rules; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0166-program-calendar",
+      "sql": "0166-program-calendar.sql",
+      "modelSha256": "dedc092ccd7dd71c57e81b30c322c9a55e49ce0083846c20f1af12520341557e",
+      "schemaSha256": "2d9bc1dfef32509bbc759dba1d057ff9d363c4eef97d77d2a3228e70d42aaa8b",
+      "artifact": "../forward/0166-program-calendar.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0166-program-calendar and recorded its artifact checksum",
+      "skippedMessage": "skipped 0166-program-calendar; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0167-program-admission-pricing",
+      "sql": "0167-program-admission-pricing.sql",
+      "modelSha256": "d189cdeabb4609e9c62434b71de2ff38607601312c1aa4bad1d40d6386db11fd",
+      "schemaSha256": "66af5daf3e865f352fb93476cc173498face2f980bf4044546aa23e1b2db947d",
+      "artifact": "../forward/0167-program-admission-pricing.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0167-program-admission-pricing and recorded its artifact checksum",
+      "skippedMessage": "skipped 0167-program-admission-pricing; recorded checksum matches the forward artifact"
     }
   ]
 }

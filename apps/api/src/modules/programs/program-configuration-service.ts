@@ -49,6 +49,67 @@ export type ProgramRulesInput = {
   eligibility: ProgramEligibilityRuleInput[];
 };
 
+export type ProgramCalendarDateInput = {
+  kind:
+    | 'term'
+    | 'holiday'
+    | 'closure'
+    | 'special'
+    | 'makeup'
+    | 'orientation'
+    | 'drop_deadline'
+    | 'completion';
+  name: string;
+  startsOn: string;
+  endsOn: string | null;
+};
+
+export type ProgramCalendarInput = {
+  startsOn: string;
+  endsOn: string | null;
+  ongoing: boolean;
+  reviewOn: string | null;
+  calendarSource: 'own' | 'academic_year';
+  academicYearId: string | null;
+  dates: ProgramCalendarDateInput[];
+  pattern: 'weekly' | 'daily' | 'intensive' | 'one_time' | 'self_paced';
+  daysOfWeek: string[];
+  startTime: string | null;
+  endTime: string | null;
+  timezone: string;
+  deliveryMode:
+    'onsite' | 'online_live' | 'self_paced' | 'blended' | 'facilitated';
+  onsiteDaysPerWeek: number | null;
+  onsiteSupervised: boolean;
+  siteId: string;
+};
+
+export type ProgramRegistrationWindowInput = {
+  label: string;
+  opensOn: string;
+  closesOn: string;
+  lateUntil: string | null;
+};
+
+export type ProgramAdmissionInput = {
+  admission: 'direct' | 'application' | 'invitation' | 'sponsored_cohort';
+  commitment: 'full_program' | 'drop_in';
+  capacity: number | null;
+  waitlist: boolean;
+  familyEnrollment: boolean;
+  registrationWindows: ProgramRegistrationWindowInput[];
+};
+
+export type ProgramPricingInput = {
+  priceModel: 'free' | 'tuition' | 'per_session' | 'subscription' | 'sponsored';
+  amount: string | null;
+  currency: string | null;
+  billingInterval: 'month' | 'year' | null;
+  refundPolicy: 'none' | 'full_before_start' | 'prorated' | 'custom' | null;
+  refundTerms: string | null;
+  fundingSources: string[];
+};
+
 type CredentialType = {
   key: string;
   outcome: 'credit' | 'certificate';
@@ -95,6 +156,9 @@ type StoredSettings = {
   rules: Omit<ProgramRulesInput, 'attendanceStyle'> & {
     attendanceStyle: ProgramRulesInput['attendanceStyle'] | null;
   };
+  pricing: Omit<ProgramPricingInput, 'priceModel'> & {
+    priceModel: ProgramPricingInput['priceModel'] | null;
+  };
   updatedAt: string;
 };
 
@@ -126,6 +190,10 @@ function projectSettings(settings: StoredSettings) {
     rules: {
       ...settings.rules,
       minimumSeatHours: decimal(settings.rules.minimumSeatHours),
+    },
+    pricing: {
+      ...settings.pricing,
+      amount: decimal(settings.pricing.amount),
     },
     updatedAt: instant(settings.updatedAt) ?? '',
   };
@@ -280,6 +348,141 @@ function checkRules(rules: ProgramRulesInput) {
   rules.eligibility.forEach((rule, index) => {
     if (!present(rule.description)) invalid(`Describe condition ${index + 1}.`);
   });
+}
+
+const weekOrder = [
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday',
+];
+
+/** Explain calendar answers the database would refuse, naming the answer. */
+function checkCalendar(calendar: ProgramCalendarInput) {
+  const { startsOn, endsOn, reviewOn } = calendar;
+  if (calendar.ongoing && !reviewOn)
+    invalid('An ongoing program needs a review date.');
+  if (!calendar.ongoing && !endsOn)
+    invalid('Give the end date, or say the program is ongoing.');
+  if (!calendar.ongoing && endsOn && endsOn < startsOn)
+    invalid('The end date must be on or after the start date.');
+  if (calendar.ongoing && reviewOn && reviewOn < startsOn)
+    invalid('The review date must be on or after the start date.');
+  if (calendar.calendarSource === 'academic_year' && !calendar.academicYearId)
+    invalid('Choose the academic year the program follows.');
+  if (calendar.pattern === 'self_paced') {
+    if (calendar.startTime || calendar.daysOfWeek.length)
+      invalid('A self-paced program has no meeting days or times.');
+  } else {
+    if (!calendar.startTime || !calendar.endTime)
+      invalid('Give the time meetings start and end.');
+    if (calendar.endTime <= calendar.startTime)
+      invalid('Meetings must end after they start.');
+    if (calendar.pattern === 'weekly' && calendar.daysOfWeek.length === 0)
+      invalid('Choose the days learners meet each week.');
+    if (calendar.pattern !== 'weekly' && calendar.daysOfWeek.length)
+      invalid('Only weekly meetings choose days.');
+  }
+  if (calendar.deliveryMode === 'blended' && calendar.onsiteDaysPerWeek == null)
+    invalid('Say how many days each week are on site.');
+  calendar.dates.forEach((item, index) => {
+    const label = `date ${index + 1}`;
+    if (!present(item.name)) invalid(`Name ${label}.`);
+    if (item.kind === 'term' && !item.endsOn)
+      invalid(`Give the end of ${label}; a term has one.`);
+    if (item.endsOn && item.endsOn < item.startsOn)
+      invalid(`The end of ${label} must be on or after its start.`);
+  });
+}
+
+/** Only the answers the chosen pattern and delivery use reach the database. */
+function calendarPayload(calendar: ProgramCalendarInput) {
+  const meets = calendar.pattern !== 'self_paced';
+  return {
+    startsOn: calendar.startsOn,
+    endsOn: calendar.ongoing ? null : calendar.endsOn,
+    ongoing: calendar.ongoing,
+    reviewOn: calendar.ongoing ? calendar.reviewOn : null,
+    calendarSource: calendar.calendarSource,
+    academicYearId:
+      calendar.calendarSource === 'academic_year'
+        ? calendar.academicYearId
+        : null,
+    dates: calendar.dates.map((item) => ({
+      kind: item.kind,
+      name: item.name.trim(),
+      startsOn: item.startsOn,
+      endsOn: item.endsOn,
+    })),
+    pattern: calendar.pattern,
+    daysOfWeek:
+      calendar.pattern === 'weekly'
+        ? weekOrder.filter((day) => calendar.daysOfWeek.includes(day))
+        : [],
+    startTime: meets ? calendar.startTime : null,
+    endTime: meets ? calendar.endTime : null,
+    timezone: calendar.timezone,
+    deliveryMode: calendar.deliveryMode,
+    onsiteDaysPerWeek:
+      calendar.deliveryMode === 'blended' ? calendar.onsiteDaysPerWeek : null,
+    onsiteSupervised: calendar.onsiteSupervised,
+    siteId: calendar.siteId,
+  };
+}
+
+/** Explain admission answers the database would refuse, naming the answer. */
+function checkAdmission(admission: ProgramAdmissionInput) {
+  if (admission.waitlist && admission.capacity == null)
+    invalid('A waitlist needs a capacity.');
+  admission.registrationWindows.forEach((window, index) => {
+    const label = `registration window ${index + 1}`;
+    if (!present(window.label)) invalid(`Name ${label}.`);
+    if (window.closesOn < window.opensOn)
+      invalid(`The ${label} must close on or after it opens.`);
+    if (window.lateUntil && window.lateUntil <= window.closesOn)
+      invalid(`Late registration for ${label} must end after it closes.`);
+  });
+}
+
+const pricedModels = ['tuition', 'per_session', 'subscription'];
+
+/** Explain pricing answers the database would refuse, naming the answer. */
+function checkPricing(pricing: ProgramPricingInput) {
+  const priced = pricedModels.includes(pricing.priceModel);
+  if (priced && !pricing.amount) invalid('Give the price.');
+  if (priced && !(Number(pricing.amount) > 0))
+    invalid('The price must be above zero.');
+  if (priced && Number(pricing.amount) > 1000000)
+    invalid('The price can be at most 1000000.');
+  if (priced && !pricing.currency) invalid('Choose the currency.');
+  if (pricing.priceModel === 'subscription' && !pricing.billingInterval)
+    invalid('Say how often a subscription is billed.');
+  if (pricing.priceModel !== 'free' && !pricing.refundPolicy)
+    invalid('Choose the refund policy.');
+  if (pricing.refundPolicy === 'custom' && !present(pricing.refundTerms))
+    invalid('Write the refund terms families see before they pay.');
+}
+
+/** Only the answers the price model uses reach the database. */
+function pricingPayload(pricing: ProgramPricingInput) {
+  const priced = pricedModels.includes(pricing.priceModel);
+  const free = pricing.priceModel === 'free';
+  return {
+    priceModel: pricing.priceModel,
+    amount: priced ? pricing.amount : null,
+    currency: priced ? pricing.currency : null,
+    billingInterval:
+      pricing.priceModel === 'subscription' ? pricing.billingInterval : null,
+    refundPolicy: free ? null : pricing.refundPolicy,
+    refundTerms:
+      !free && present(pricing.refundTerms)
+        ? pricing.refundTerms!.trim()
+        : null,
+    fundingSources: [...new Set(pricing.fundingSources)],
+  };
 }
 
 /** Only the details a credential type uses reach the database. */
@@ -665,6 +868,151 @@ export function createProgramConfigurationService(database: Database) {
                 programVersionId,
               ),
             })
+          ).rows[0];
+          return projectSettings(row!.settings as StoredSettings);
+        },
+      );
+    },
+    calendarChoices(credential: string, organizationId: string) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        true,
+        async (sql, principal) => {
+          const row = (
+            await repository.programCalendarChoices(sql, [
+              principal.sessionId,
+              principal.digest,
+              organizationId,
+            ])
+          ).rows[0];
+          return row!.choices;
+        },
+      );
+    },
+    setCalendar(
+      credential: string,
+      organizationId: string,
+      programVersionId: string,
+      body: ProgramCalendarInput & {
+        expectedRevision: number;
+        idempotencyKey: string;
+      },
+    ) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          checkCalendar(body);
+          const row = (
+            await repository.setProgramCalendar(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              organizationId,
+              programVersionId,
+              expectedRevision: body.expectedRevision,
+              calendar: calendarPayload(body),
+              commandId: idFor(
+                'program-calendar',
+                body.idempotencyKey,
+                programVersionId,
+              ),
+            })
+          ).rows[0];
+          return projectSettings(row!.settings as StoredSettings);
+        },
+      );
+    },
+    setAdmission(
+      credential: string,
+      organizationId: string,
+      programVersionId: string,
+      body: ProgramAdmissionInput & {
+        expectedRevision: number;
+        idempotencyKey: string;
+      },
+    ) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          checkAdmission(body);
+          const row = (
+            await repository.setProgramSettingsStep(
+              sql,
+              'set_program_admission',
+              {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                organizationId,
+                programVersionId,
+                expectedRevision: body.expectedRevision,
+                answers: {
+                  admission: body.admission,
+                  commitment: body.commitment,
+                  capacity: body.capacity,
+                  waitlist: body.waitlist,
+                  familyEnrollment: body.familyEnrollment,
+                  registrationWindows: body.registrationWindows.map(
+                    (window) => ({
+                      label: window.label.trim(),
+                      opensOn: window.opensOn,
+                      closesOn: window.closesOn,
+                      lateUntil: window.lateUntil,
+                    }),
+                  ),
+                },
+                commandId: idFor(
+                  'program-admission',
+                  body.idempotencyKey,
+                  programVersionId,
+                ),
+              },
+            )
+          ).rows[0];
+          return projectSettings(row!.settings as StoredSettings);
+        },
+      );
+    },
+    setPricing(
+      credential: string,
+      organizationId: string,
+      programVersionId: string,
+      body: ProgramPricingInput & {
+        expectedRevision: number;
+        idempotencyKey: string;
+      },
+    ) {
+      return withOrganizationLevelPrincipal(
+        database,
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          checkPricing(body);
+          const row = (
+            await repository.setProgramSettingsStep(
+              sql,
+              'set_program_pricing',
+              {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                organizationId,
+                programVersionId,
+                expectedRevision: body.expectedRevision,
+                answers: pricingPayload(body),
+                commandId: idFor(
+                  'program-pricing',
+                  body.idempotencyKey,
+                  programVersionId,
+                ),
+              },
+            )
           ).rows[0];
           return projectSettings(row!.settings as StoredSettings);
         },
