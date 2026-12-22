@@ -1787,6 +1787,7 @@
       "schemaSha256": "a3d8602d87515538807ec23111757476c37448b14618bece4e13a39c90724a2a",
       "artifact": "../forward/0179-site-launch-approval.sql",
       "recordChecksums": true,
+      "releaseFirst": true,
       "appliedMessage": "applied 0179-site-launch-approval and recorded its artifact checksum",
       "skippedMessage": "skipped 0179-site-launch-approval; recorded checksum matches the forward artifact"
     }
