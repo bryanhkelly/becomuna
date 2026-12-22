@@ -161,6 +161,13 @@ export function translateDatabaseError(error: unknown): ApiError {
         'The requested capacity is no longer available.',
       );
     }
+    if (message.includes('host is not in the meeting')) {
+      return new ApiError(
+        409,
+        'conflict',
+        'The host must be in the meeting to record only the host.',
+      );
+    }
     return new ApiError(
       422,
       'invalid_precondition',

@@ -4012,6 +4012,11 @@ export function registerOrganizationEventRoutes(
             timezone: { type: 'string', minLength: 1, maxLength: 100 },
             siteId: nullableUuid,
             spaceId: nullableUuid,
+            meetingHostId: {
+              ...nullableUuid,
+              description:
+                'Who hosts the online meeting: an active person taking part in the operation. The organizer creating the event when absent.',
+            },
           },
         },
         response: { 200: organizationEventRecord, ...eventWriteErrors },
@@ -4068,6 +4073,11 @@ export function registerOrganizationEventRoutes(
             timezone: { type: 'string', minLength: 1, maxLength: 100 },
             siteId: nullableUuid,
             spaceId: nullableUuid,
+            meetingHostId: {
+              ...nullableUuid,
+              description:
+                'Who hosts the online meeting: an active person taking part in the operation. The organizer creating the event when absent.',
+            },
             frequency: seriesFrequency,
             interval: { type: 'integer', minimum: 1, maximum: 12 },
             count: { type: 'integer', minimum: 2, maximum: 52 },
@@ -4332,6 +4342,65 @@ export function registerOrganizationEventRoutes(
       },
     },
     async (request) => service.invitees(credential(request), eventId(request)),
+  );
+
+  const meetingHostSchema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['personId', 'displayName', 'assigned'],
+    properties: {
+      personId: uuidSchema,
+      displayName: { type: 'string' },
+      assigned: {
+        type: 'boolean',
+        description:
+          'False when the organizer who created the event hosts by default.',
+      },
+    },
+  };
+
+  app.get(
+    '/api/v1/organization-events/:eventId/meeting-host',
+    {
+      schema: {
+        operationId: 'getOrganizationEventMeetingHost',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        description:
+          "Who hosts the event's online meeting: they run it like an organizer and are who a host-only recording records. Organizers only.",
+        params: eventParams,
+        response: { 200: meetingHostSchema, ...eventReadErrors },
+      },
+    },
+    async (request) =>
+      service.meetingHost(credential(request), eventId(request)),
+  );
+
+  app.put(
+    '/api/v1/organization-events/:eventId/meeting-host',
+    {
+      schema: {
+        operationId: 'setOrganizationEventMeetingHost',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        description:
+          "Assigns the event's meeting host: an active person taking part in the operation, or the organizer who created the event. Repeating it changes nothing.",
+        params: eventParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['personId'],
+          properties: { personId: uuidSchema },
+        },
+        response: { 200: meetingHostSchema, ...eventWriteErrors },
+      },
+    },
+    async (request) =>
+      service.setMeetingHost(
+        credential(request),
+        eventId(request),
+        (request.body as { personId: string }).personId,
+      ),
   );
 
   app.put(
