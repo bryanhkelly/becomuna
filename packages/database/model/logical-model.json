@@ -23152,6 +23152,11 @@
           "name": "is_current",
           "type": "boolean",
           "nullable": false
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [

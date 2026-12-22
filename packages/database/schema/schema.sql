@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 8fa80a3124e9a59c25c6e365d577976e439e149ba8ca587c4874d5e00f124f4b
+-- SHA256: 48654d858a817391e184eafbf5be4f4ef1b0fb31f1a5bc6e1e7ee68fbdbcd028
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -7430,6 +7430,7 @@ CREATE TABLE "qualification_decisions" (
   "valid_to" timestamptz,
   "supersedes_id" uuid,
   "is_current" boolean NOT NULL,
+  "note" text,
   CONSTRAINT "qualification_decisions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "qualification_decisions_supersedes_id_key" UNIQUE ("supersedes_id"),
   CONSTRAINT "qualification_decisions_application_id_id_key" UNIQUE ("application_id", "id"),
