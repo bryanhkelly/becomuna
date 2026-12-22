@@ -79,11 +79,10 @@ void test('an organizer chooses Becomuna video, a link or neither', () => {
   choose(view, 'link');
   const address = view.getByLabelText('Meeting address');
   fireEvent.change(address, { target: { value: 'http://insecure.test' } });
+  // Save stays available and explains the address on the field.
+  fireEvent.click(view.getByRole('button', { name: 'Save' }));
   assert.ok(view.getByText('Enter an address that starts with https://'));
-  assert.equal(
-    (view.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled,
-    true,
-  );
+  assert.equal(chosen.length, 1);
   fireEvent.change(address, {
     target: { value: ' https://meet.example.test/room ' },
   });

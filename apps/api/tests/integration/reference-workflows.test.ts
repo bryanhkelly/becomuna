@@ -4798,6 +4798,51 @@ void test(
           { ...appointment, body: { idempotencyKey: 'appointment-milo-01' } },
         );
         assert.equal(owned.data?.participation, 'presenter');
+        // Recording (0174): the owner reads the recording state and lists
+        // recordings; without recording storage nobody can record, and the
+        // provider is never called.
+        const recordingPath =
+          '/api/v1/me/calendar/appointments/{eventId}/video/recording';
+        const recordingState = await client.GET(recordingPath, appointment);
+        assert.equal(recordingState.data?.recording, false);
+        assert.equal(recordingState.data?.canRecord, false);
+        assert.equal(recordingState.data?.mode, null);
+        assert.equal(
+          (
+            await client.POST(recordingPath, {
+              ...appointment,
+              body: {
+                idempotencyKey: 'appointment-recording-01',
+                mode: 'room',
+              },
+            })
+          ).response.status,
+          503,
+        );
+        assert.deepEqual(
+          (
+            await client.GET(
+              '/api/v1/me/calendar/appointments/{eventId}/video/recordings',
+              appointment,
+            )
+          ).data?.items,
+          [],
+        );
+        assert.equal(
+          (
+            await client.POST(
+              '/api/v1/me/calendar/appointments/{eventId}/video/recording/stop',
+              appointment,
+            )
+          ).data?.stopped,
+          false,
+        );
+        await signIn('learner-a');
+        assert.equal(
+          (await client.GET(recordingPath, appointment)).response.status,
+          404,
+        );
+        await signIn('learner-b');
         assert.equal(
           (
             await client.POST(

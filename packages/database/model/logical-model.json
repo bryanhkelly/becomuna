@@ -46203,6 +46203,367 @@
       "verbs": "Set or cleared by an organization manager",
       "history": "Revision counts changes; audited",
       "security": "No direct table access; manager commands only; joins check it before a credential is issued"
+    },
+    "native_meeting_recordings": {
+      "domain": "01 Foundation",
+      "meaning": "Recording of a native meeting (organization event, appointment or Class Session) started by its organizers, of the whole meeting or of its host only: the provider egress, the stored file and its 90-day expiry; not attendance",
+      "introduced_by_forward": "0174-native-meeting-recording.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "calendar_event_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "room_instance_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "provider_connection_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "object_key",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "egress_id",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "started_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "mode",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recorded_person_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "requested_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "stopped_by",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "stop_requested_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "recording_started_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "ended_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "size_bytes",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "duration_ms",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "failure",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "attempts",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "leased_until",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "object_key"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "native_meeting_recordings_organization_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "organization_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_meeting_recordings_calendar_event_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "calendar_event_id"
+          ],
+          "target_table": "calendar_events",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_meeting_recordings_room_instance_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "room_instance_id"
+          ],
+          "target_table": "native_meeting_room_instances",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_meeting_recordings_provider_connection_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "provider_connection_id"
+          ],
+          "target_table": "provider_connections",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_meeting_recordings_started_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "started_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_meeting_recordings_stopped_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "stopped_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_meeting_recordings_recorded_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "recorded_person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_meeting_recordings_object_key_check",
+          "kind": "check",
+          "expression": "object_key ~ '^recordings/[0-9a-f-]{36}/[0-9a-f-]{36}\\.mp4$'"
+        },
+        {
+          "name": "native_meeting_recordings_state_check",
+          "kind": "check",
+          "expression": "state IN ('starting','recording','stopping','available','failed','expired')"
+        },
+        {
+          "name": "native_meeting_recordings_mode_check",
+          "kind": "check",
+          "expression": "mode IN ('room','host')"
+        },
+        {
+          "name": "native_meeting_recordings_egress_id_check",
+          "kind": "check",
+          "expression": "egress_id ~ '^EG_[A-Za-z0-9]{1,64}$'"
+        },
+        {
+          "name": "native_meeting_recordings_size_bytes_check",
+          "kind": "check",
+          "expression": "size_bytes >= 0"
+        },
+        {
+          "name": "native_meeting_recordings_duration_ms_check",
+          "kind": "check",
+          "expression": "duration_ms >= 0"
+        },
+        {
+          "name": "native_meeting_recordings_failure_check",
+          "kind": "check",
+          "expression": "char_length(failure) BETWEEN 1 AND 200"
+        },
+        {
+          "name": "native_meeting_recordings_attempts_check",
+          "kind": "check",
+          "expression": "attempts >= 0"
+        },
+        {
+          "name": "native_meeting_recordings_egress_check",
+          "kind": "check",
+          "expression": "state IN ('starting','failed') OR egress_id IS NOT NULL"
+        },
+        {
+          "name": "native_meeting_recordings_available_check",
+          "kind": "check",
+          "expression": "state <> 'available' OR (ended_at IS NOT NULL AND expires_at IS NOT NULL)"
+        },
+        {
+          "name": "native_meeting_recordings_expired_check",
+          "kind": "check",
+          "expression": "(state = 'expired') = (deleted_at IS NOT NULL)"
+        },
+        {
+          "name": "native_meeting_recordings_stop_check",
+          "kind": "check",
+          "expression": "(stopped_by IS NULL) = (stop_requested_at IS NULL)"
+        },
+        {
+          "name": "native_meeting_recordings_host_check",
+          "kind": "check",
+          "expression": "(mode = 'host') = (recorded_person_id IS NOT NULL)"
+        },
+        {
+          "name": "native_meeting_recordings_one_active",
+          "kind": "partial_unique",
+          "columns": [
+            "room_instance_id"
+          ],
+          "predicate": "state IN ('starting','recording','stopping')"
+        }
+      ],
+      "constraints": [
+        "One active recording per room instance; only the people who may record a meeting (event organizers and its meeting host, the appointment's owner, a Class Session's managers) start, stop, list or download its recordings; a host recording records only the host, who must be connected; a Class Session records only the person recording; files are kept 90 days from when they end."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Started, confirmed and stopped by the meeting's organizers through the API; followed, stopped, completed and expired by the restricted realtime worker",
+      "history": "Expired recordings keep their row with the file deleted",
+      "security": "Application and worker execute their commands only; no table access for either"
+    },
+    "organization_event_meeting_hosts": {
+      "domain": "01 Foundation",
+      "meaning": "The meeting host of an organization event when it is not the organizer who created the event; the host runs the meeting like an organizer and is who a host-only recording records",
+      "introduced_by_forward": "0174-native-meeting-recording.sql",
+      "columns": [
+        {
+          "name": "calendar_event_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "assigned_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "assigned_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "organization_event_meeting_hosts_calendar_event_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "calendar_event_id"
+          ],
+          "target_table": "calendar_events",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "organization_event_meeting_hosts_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "organization_event_meeting_hosts_assigned_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "assigned_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "One host per organization event; an active person taking part in the event's operation; without a row the organizer who created the event hosts."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Assigned by the event's organizers when the event is created and from its Online settings; assigning the creating organizer removes the row",
+      "history": "Changes are audited; the row holds the current host only",
+      "security": "No table access; the application reads and assigns through organizer commands"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

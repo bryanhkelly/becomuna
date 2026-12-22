@@ -2,13 +2,19 @@ import type { FastifyInstance } from 'fastify';
 import { createDatabase } from '../../foundation/database.js';
 import { ApiError } from '../../foundation/errors.js';
 import { errorSchema } from '../../foundation/http.js';
+import { createLiveKitEgressService } from '../../foundation/livekit-egress.js';
 import { createLiveKitRoomService } from '../../foundation/livekit-room-service.js';
+import { createRecordingStorage } from '../../foundation/recording-storage.js';
 import type { NativeLiveKitBinding } from './native-livekit-account.js';
 import {
   createNativeMediaEnforcementRepository,
   startNativeMediaEnforcement,
 } from './native-media-enforcement.js';
 import type { NativeMediaWebhookAccount } from './native-media-observation.js';
+import {
+  createNativeMeetingRecordingRepository,
+  startNativeMeetingRecordingWorker,
+} from './native-meeting-recording-worker.js';
 import {
   createNativeMediaReceiptRepository,
   reconcileNativeMediaReceipt,
@@ -27,7 +33,8 @@ export interface NativeMediaWebhookTarget {
 /** Receipts need the hosting binding and the restricted worker database;
  * without either the callback answers 503 and records nothing. The same
  * worker closes rooms and removes participants at LiveKit once Becomuna's
- * records say they must no longer be live (0168). */
+ * records say they must no longer be live (0168) and, where recording
+ * storage is configured, follows, stops and expires recordings (0174). */
 export function loadNativeMediaWebhookTarget(
   environment: NodeJS.ProcessEnv,
   binding: NativeLiveKitBinding | undefined,
@@ -46,6 +53,16 @@ export function loadNativeMediaWebhookTarget(
     ),
     createLiveKitRoomService(binding.configuration),
   );
+  const recordings = binding.recording
+    ? startNativeMeetingRecordingWorker(
+        createNativeMeetingRecordingRepository(
+          database,
+          binding.providerConnectionId,
+        ),
+        createLiveKitEgressService(binding.configuration),
+        createRecordingStorage(binding.recording),
+      )
+    : undefined;
   return {
     account: {
       ownerOrganizationId: binding.ownerOrganizationId,
@@ -58,6 +75,7 @@ export function loadNativeMediaWebhookTarget(
     repository: createNativeMediaReceiptRepository(database),
     close: async () => {
       await enforcement.stop();
+      await recordings?.stop();
       await database.close();
     },
   };
