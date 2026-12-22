@@ -630,6 +630,9 @@ function useWebsiteStudio({
     void save.execute(
       async (idempotencyKey) => {
         let id = websiteId;
+        // The brand is named after the website, which keeps its name, so a
+        // later save continues the same brand even when the identity changes.
+        const websiteName = latestWebsite?.name ?? draft.identity.trim();
         if (!id) {
           id = unwrap(
             await client.POST(
@@ -638,7 +641,7 @@ function useWebsiteStudio({
                 headers,
                 params: { path: scope },
                 body: {
-                  name: draft.identity.trim(),
+                  name: websiteName,
                   idempotencyKey: idempotencyKey + ':website',
                 },
               },
@@ -657,7 +660,7 @@ function useWebsiteStudio({
                     headers,
                     params: { path: scope },
                     body: {
-                      name: draft.identity.trim() + ' website',
+                      name: websiteName + ' website',
                       tokens,
                       parentVersionId: latest?.brandVersionId ?? null,
                       idempotencyKey: idempotencyKey + ':brand',

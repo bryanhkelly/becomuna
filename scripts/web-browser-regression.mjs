@@ -3361,10 +3361,31 @@ try {
           .getByRole('textbox', { name: /^Public contact/ })
           .fill('learning@example.org');
         await step('Review & Finish');
+        const studioFailures = [];
+        const recordStudioFailure = async (response) => {
+          if (response.url().includes('/api/v1/') && response.status() >= 400)
+            studioFailures.push(
+              `${response.request().method()} ${new URL(response.url()).pathname} ${response.status()} ${(await response.text().catch(() => '')).slice(0, 300)}`,
+            );
+        };
+        page.on('response', recordStudioFailure);
         await page
           .getByRole('button', { name: 'Save website revision', exact: true })
           .click();
-        await page.getByText('Website revision saved.').waitFor();
+        await page
+          .getByText('Website revision saved.')
+          .waitFor()
+          .catch(async (error) => {
+            const visible = await page
+              .locator('main')
+              .innerText()
+              .catch(() => '');
+            throw new Error(
+              `The website studio save did not complete.\nAPI failures:\n${studioFailures.join('\n') || 'none'}\nPage:\n${visible.slice(0, 2000)}`,
+              { cause: error },
+            );
+          });
+        page.off('response', recordStudioFailure);
         await page
           .getByRole('button', { name: 'Create preview grant', exact: true })
           .waitFor();

@@ -554,7 +554,8 @@ void test(
       );
       assert.equal(revisions.response.status, 200);
       assert.equal(revisions.data?.items.length, 1);
-      const saved = revisions.data!.items[0]!;
+      const saved = revisions.data.items[0];
+      assert.ok(saved);
       assert.equal(saved.revision, 1);
       assert.equal(saved.published, true);
       assert.equal(saved.brandVersionId, brandVersionId);
