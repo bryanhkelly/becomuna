@@ -57,6 +57,10 @@ On main with `0165-program-rules`. See the [step 4 log](../log/2026-12/2026-12-2
 
 `0166-program-calendar` and `0167-program-admission-pricing` are allocated. A program follows its own calendar or one of its organization's academic years. See the [steps 5-7 log](../log/2026-12/2026-12-21-program-studio-calendar-admission-pricing.md).
 
+### Steps 8-10: Website, Review and Publish
+
+`0172-program-publication` is allocated. The page's facts come from the earlier answers; the review derives what the organization must do, what families must provide and what they acknowledge, each with its reason, and records who confirmed which revision; publishing, opening registration and putting the page live are separate commands. Requirement exceptions and claim verification have no commands yet. See the [steps 8-10 log](../log/2026-12/2026-12-21-program-studio-website-review-publish.md).
+
 ## Acceptance
 
 Phase 1 is accepted when a program without ages cannot be saved, credit without an issuer is refused and an under-18 enrollment without a birth date is refused on every path, each shown by executed scenarios on a disposable database, with both canonical CI jobs green on the integrated revision.

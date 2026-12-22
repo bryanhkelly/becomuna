@@ -20,18 +20,21 @@ Date: 2026-12-21. Completes the product owner's assignment to finish Program Stu
   - `set_program_page_live` puts the page live or takes it down.
   - Each change is recorded in `program_version_releases` with who made it and when, and is audited.
   - `public_program_page` and `GET /api/v1/public/programs/{programId}` read a live page and its facts.
+- **Web.** Promotes Brentwood `bd1250a3` (the three steps). The Website step shows the facts from the answers and the claims that need evidence; Review shows every answer and what follows from it, with an optional jurisdiction and confirmation; Publish takes each action as its own command and shows when it was done. The browser regression publishes, opens registration and puts the page live.
 - **API.** `PUT …/page`, `GET` and `PUT …/review`, `POST …/publication`, `PUT …/registration` and `PUT …/page-state` under `program-versions/{programVersionId}`, plus the public read. Settings gain `page` and `review`, and the configuration gains `release` and the last three steps' progress.
 
 ## Verification
 
 To be completed with the exact revision and runs.
 
-## Limitations
+## Remaining work
 
 - Classes still open their own registration windows within their operations; the program's open registration is the organization's statement that families may register.
 - No signed-in or public web route renders the live program page yet; the API read exists.
 - Requirement exceptions and claim verification have no commands yet; claims are shown as needing evidence.
 - Applying 0165-0172 to primary needs the owner's separate authorization.
+- Register 0172 after the WS-REALTIME 0168-0171 registrations land, then land on main with both checks.
+- Land the Brentwood branches (`program-studio-rules`, `program-studio-steps-5-7`, `program-studio-steps-8-10`) on Brentwood main.
 
 ## References
 
