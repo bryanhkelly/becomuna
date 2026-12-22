@@ -2,6 +2,10 @@ import {
   loadLiveKitConfiguration,
   type LiveKitConfiguration,
 } from '../../foundation/livekit.js';
+import {
+  loadRecordingStorageConfiguration,
+  type RecordingStorageConfiguration,
+} from '../../foundation/recording-storage.js';
 import type { NativeLiveKitAccountResolver } from './native-meeting-join.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -12,6 +16,8 @@ export interface NativeLiveKitBinding {
   ownerOrganizationId: string;
   providerConnectionId: string;
   configuration: LiveKitConfiguration;
+  /** Where organizers' recordings are stored; absent, nobody can record. */
+  recording?: RecordingStorageConfiguration;
 }
 
 /**
@@ -25,11 +31,15 @@ export function loadNativeLiveKitBinding(
   const configuration = loadLiveKitConfiguration(environment);
   const ownerOrganizationId = environment['LIVEKIT_OWNER_ORGANIZATION_ID'];
   const providerConnectionId = environment['LIVEKIT_PROVIDER_CONNECTION_ID'];
+  const recording = loadRecordingStorageConfiguration(environment);
   if (
     configuration === undefined &&
     ownerOrganizationId === undefined &&
     providerConnectionId === undefined
   ) {
+    if (recording) {
+      throw new Error('Recording storage requires the LiveKit account binding');
+    }
     return undefined;
   }
   if (
@@ -45,6 +55,7 @@ export function loadNativeLiveKitBinding(
     ownerOrganizationId: ownerOrganizationId.toLowerCase(),
     providerConnectionId: providerConnectionId.toLowerCase(),
     configuration,
+    ...(recording ? { recording } : {}),
   };
 }
 

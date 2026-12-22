@@ -45,4 +45,4 @@ The product owner expected `/site/settings` to open their site's settings and `/
 
 ## Launch approval, December 22
 
-The product owner asked for a screen to approve a site's launch, with platform administrators as the approvers, in both Launch Studio and site settings. Migration `0175-site-launch-approval` removes self-approval and adds the request and decision commands; Launch Studio and site settings show an Approval panel, and platform administrators review requests at `/platform/launch-approvals`. Not yet merged or applied. [Implementation log](../log/2026-12/2026-12-22-site-launch-approval.md).
+The product owner asked for a screen to approve a site's launch, with platform administrators as the approvers, in both Launch Studio and site settings. Migration `0178-site-launch-approval` removes self-approval and adds the request and decision commands; Launch Studio and site settings show an Approval panel, and platform administrators review requests at `/platform/launch-approvals`. Not yet merged or applied. [Implementation log](../log/2026-12/2026-12-22-site-launch-approval-0178.md).

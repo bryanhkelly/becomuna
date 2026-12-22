@@ -2878,6 +2878,16 @@ export interface OrganizationEventCommand {
   timezone: string;
   siteId?: string | null;
   spaceId?: string | null;
+  /** Who hosts the online meeting; the creating organizer when absent. */
+  meetingHostId?: string | null;
+}
+
+function meetingHost(row: repository.OrganizationEventMeetingHostRow) {
+  return {
+    personId: row.person_id,
+    displayName: row.display_name,
+    assigned: row.assigned,
+  };
 }
 
 export interface OrganizationEventRevision {
@@ -3089,8 +3099,54 @@ export function createOrganizationEventService(database: Database) {
             siteId: body.siteId ?? null,
             spaceId: body.spaceId ?? null,
           });
-          return organizationEventRecord(requireMutationResult(result.rows));
+          const record = organizationEventRecord(
+            requireMutationResult(result.rows),
+          );
+          if (body.meetingHostId) {
+            requireMutationResult(
+              (
+                await repository.setOrganizationEventMeetingHost(
+                  sql,
+                  principal,
+                  eventId,
+                  body.meetingHostId,
+                )
+              ).rows,
+            );
+          }
+          return record;
         },
+      );
+    },
+
+    meetingHost(credential: string, eventId: string) {
+      return withWorkspacePrincipal(database, credential, true, async (sql) =>
+        meetingHost(
+          one(
+            (await repository.organizationEventMeetingHost(sql, eventId)).rows,
+          ),
+        ),
+      );
+    },
+
+    setMeetingHost(credential: string, eventId: string, personId: string) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) =>
+          meetingHost(
+            requireMutationResult(
+              (
+                await repository.setOrganizationEventMeetingHost(
+                  sql,
+                  principal,
+                  eventId,
+                  personId,
+                )
+              ).rows,
+            ),
+          ),
       );
     },
 
@@ -3173,6 +3229,20 @@ export function createOrganizationEventService(database: Database) {
             interval: body.interval,
             count: body.count,
           });
+          if (body.meetingHostId) {
+            for (const row of rows.rows) {
+              requireMutationResult(
+                (
+                  await repository.setOrganizationEventMeetingHost(
+                    sql,
+                    principal,
+                    row.event_id,
+                    body.meetingHostId,
+                  )
+                ).rows,
+              );
+            }
+          }
           return {
             seriesId,
             occurrences: rows.rows.map((row) => ({

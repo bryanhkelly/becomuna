@@ -35,7 +35,8 @@ export function ClassroomAssistedResponse({
   activity: ClassroomState['activities'][number];
   participants: readonly Participant[];
   enabled: boolean;
-  onAccepted: () => void;
+  /** Rereads the session; its promise rejects when the reread fails. */
+  onAccepted: () => void | Promise<void>;
 }) {
   const { context } = useApiContext();
   const { headers } = useSession();
@@ -80,12 +81,16 @@ export function ClassroomAssistedResponse({
         }),
       );
       setReceipt(next.responseId);
-      onAccepted();
+      await Promise.resolve(onAccepted()).catch(() =>
+        setError(
+          'Response recorded, but the session could not be reloaded. Refresh the session to see it.',
+        ),
+      );
     } catch {
       setError(
         'Response not confirmed. Retry the same submission; do not record a different answer until the receipt is reconciled.',
       );
-      onAccepted();
+      await Promise.resolve(onAccepted()).catch(() => undefined);
     } finally {
       setPending(false);
     }

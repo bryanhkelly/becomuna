@@ -336,7 +336,7 @@ export function StaffAdvanceAttendance({
                     ),
                   )
                 }
-                onSuccess={() => void query.refetch()}
+                onSuccess={() => query.refetch()}
               />
             ) : null}
           </Panel>

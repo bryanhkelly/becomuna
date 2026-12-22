@@ -1833,6 +1833,33 @@ export function searchOrganizationEventInvitees(
   );
 }
 
+export interface OrganizationEventMeetingHostRow {
+  person_id: string;
+  display_name: string;
+  assigned: boolean;
+}
+
+/** The event's meeting host, for its organizers; no row otherwise. */
+export function organizationEventMeetingHost(sql: Sql, eventId: string) {
+  return sql.query<OrganizationEventMeetingHostRow>(
+    'SELECT * FROM becomuna_auth.organization_event_meeting_host_of($1)',
+    [eventId],
+  );
+}
+
+/** An organizer assigns the event's meeting host. */
+export function setOrganizationEventMeetingHost(
+  sql: Sql,
+  command: { sessionId: string; digest: string },
+  eventId: string,
+  personId: string,
+) {
+  return sql.query<OrganizationEventMeetingHostRow>(
+    'SELECT * FROM becomuna_auth.set_organization_event_meeting_host($1,$2,$3,$4)',
+    [command.sessionId, command.digest, eventId, personId],
+  );
+}
+
 export function organizationSessionPolicy(sql: Sql, organizationId: string) {
   return sql.query<{ idle_timeout_minutes: number; updated_at: Date }>(
     'SELECT idle_timeout_minutes, updated_at FROM becomuna_auth.organization_session_policy($1)',

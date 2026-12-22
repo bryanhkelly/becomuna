@@ -170,7 +170,7 @@ function RecruitmentWorkspace({ organizationId }: { organizationId: string }) {
               ),
             )
           }
-          onSuccess={() => void prospects.refetch()}
+          onSuccess={() => prospects.refetch()}
         />
       </Panel>
       <RecruitmentLists

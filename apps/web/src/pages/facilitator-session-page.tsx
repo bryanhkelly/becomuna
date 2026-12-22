@@ -813,7 +813,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               <ClassroomMediaControls
                 key={state.runId}
                 state={state}
-                onAccepted={() => void classroom.refetch()}
+                onAccepted={() => classroom.refetch()}
               />
             ),
           }
@@ -881,7 +881,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 activity={releasedPrompt}
                 participants={participants.data.items}
                 enabled={running && !pending && !participants.error}
-                onAccepted={() => void classroom.refetch()}
+                onAccepted={() => classroom.refetch()}
               />
             ),
           }

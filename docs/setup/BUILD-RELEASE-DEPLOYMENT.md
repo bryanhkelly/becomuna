@@ -41,6 +41,10 @@ not have production database migration credentials.
 Run `npm run deploy:verify -- https://WEB_HOST COMMIT_SHA https://API_HOST`
 after publishing. This checks the live revision, SPA fallback, JS/CSS hashes, API readiness
 and the account-recovery CORS preflight from the exact deployed web origin.
+The API reports the commit it was built from on `GET /api/v1/health/live`
+(`revision`, from `BECOMUNA_REVISION` or Render's `RENDER_GIT_COMMIT`), and
+the check fails when that differs from `COMMIT_SHA`. Record the verified API
+revision as `deployedApi` in the development state.
 Set `CORS_ORIGINS` on the API to the approved browser origins (scheme and
 host, including a non-default port if needed), without paths or trailing
 slashes. Preserve existing authorized origins; do not allow arbitrary origins.

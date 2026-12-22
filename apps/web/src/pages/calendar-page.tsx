@@ -83,6 +83,10 @@ import {
 import { urlChoice } from '../lib/url-state.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import {
+  MeetingHostPicker,
+  type MeetingHost,
+} from '../components/meeting-host-picker.js';
 
 /** The calendars a person can show or hide, in the order the sidebar lists them. */
 const sourceCatalog = [
@@ -351,6 +355,9 @@ export function CalendarPage() {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState<CalendarCreateForm['kind']>();
+  // Who hosts a new organization event's meeting; forgotten when the panel closes.
+  const [meetingHost, setMeetingHost] = useState<MeetingHost | null>(null);
+  if (creating !== 'organization-event' && meetingHost) setMeetingHost(null);
 
   function setLocation(next: { date?: string; view?: CalendarView }) {
     setSearch(
@@ -1048,6 +1055,14 @@ export function CalendarPage() {
         timezone,
         purposeOptions,
         visibilityOptions,
+        meetingHost: operationId ? (
+          <MeetingHostPicker
+            operationId={operationId}
+            value={meetingHost}
+            onChange={setMeetingHost}
+            disabled={creation.pending}
+          />
+        ) : undefined,
         form: {
           draft: eventDraft.values,
           onDraftChange: (next) => {
@@ -1076,6 +1091,9 @@ export function CalendarPage() {
                   startsAt: localDateTimeInstant(values.start),
                   endsAt: localDateTimeInstant(values.end),
                   timezone,
+                  ...(meetingHost
+                    ? { meetingHostId: meetingHost.personId }
+                    : {}),
                 };
                 const repeat = values.repeat;
                 if (

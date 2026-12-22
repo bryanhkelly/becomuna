@@ -1,4 +1,4 @@
-# Site launch approval by platform administrators (0175)
+# Site launch approval by platform administrators (0178)
 
 Date: 2026-12-22. Product owner directed: "build the screen", after finding that Test.01 could not place Classes without an approved operating authorization and that only the site's own organization could grant one. The owner chose platform administrators as the approvers and the screen in both Launch Studio and site settings. Work record: [LAUNCH-STUDIO](../../work/LAUNCH-STUDIO.md).
 
@@ -6,7 +6,7 @@ Status: **implemented on Becomuna branch `work/launch-approval`; Brentwood merge
 
 ## Meaningful changes
 
-- **Migration `0175-site-launch-approval`** ([artifact](../../../../packages/database/schema/forward/0175-site-launch-approval.sql)):
+- **Migration `0178-site-launch-approval`** ([artifact](../../../../packages/database/schema/forward/0178-site-launch-approval.sql)):
   - Platform permission `approve_site_launch`, granted to `platform_operator`; nullable `qualification_decisions.note`.
   - Reads `get_site_launch_approval` (managers of the site's organization and approvers) and `list_site_launch_approvals` (approvers only).
   - Commands `request_site_launch_approval` (organization managers; a per-organization `site-launch` base qualification, one open request, replay by command id) and `decide_site_launch_approval` (approvers; approve, or decline with a required note; approval grants the operation an institutional operating authorization issued by the approver's platform organization).
@@ -25,8 +25,8 @@ Status: **implemented on Becomuna branch `work/launch-approval`; Brentwood merge
 ## Remaining work
 
 - Brentwood is merged (main `9fa08bcf`) and pinned; `ecosystem:check` passes.
-- Register `0175` after `0174-native-meeting-recording` is registered: wrapper guarding the `0174` ledger row, manifest entry and checksums.
-- Both canonical CI jobs on one revision; merge; release the API; then apply `0175` to primary with the owner's authorization.
+- Register `0178` after `0175`-`0177` (allocated to other work) are registered: wrapper guarding the `0177` ledger row, manifest entry and checksums.
+- Both canonical CI jobs on one revision; merge; release the API; then apply `0178` to primary with the owner's authorization.
 - Withdrawing an approval is not offered yet.
 
 ## References

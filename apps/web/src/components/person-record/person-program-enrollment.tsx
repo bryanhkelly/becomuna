@@ -55,7 +55,8 @@ export function PersonProgramEnrollment({
   const manages = capabilities.includes('write_enrollment');
   const reconciles = manages || capabilities.includes('write_gradebook');
   const outcomes = useLearnerOutcomes(personId, placements, reconciles);
-  const outcomeOptions = outcomes.data ?? [];
+  const outcomeOptions = outcomes.data?.options ?? [];
+  const unreadOutcomes = outcomes.data?.unread ?? [];
   const programName = enrollment?.deploymentName ?? 'Program enrollment';
   const learner = personName(record);
   const back = (
@@ -138,6 +139,16 @@ export function PersonProgramEnrollment({
             ]}
           />
         </Panel>
+        {outcomes.error ? (
+          <Notice tone="attention">
+            Class outcomes could not be read, so no outcome can be chosen to
+            meet a requirement. Reload the page to try again.
+          </Notice>
+        ) : unreadOutcomes.length > 0 ? (
+          <Notice tone="attention">
+            {`Outcomes from ${unreadOutcomes.join(', ')} could not be read and are missing from the outcome choices.`}
+          </Notice>
+        ) : null}
         <EnrollmentRequirementsPanel
           enrollmentId={enrollmentId}
           offeringVersionId={deployment.data?.offeringVersionId}
