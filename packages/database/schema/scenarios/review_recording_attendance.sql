@@ -1,9 +1,7 @@
 -- 0178-review-recording-attendance: daily attendance dates a presence in its
 -- site's time zone, and an internal helper is not executable by the
 -- application role. Harbor Hall (site 3) is in America/Los_Angeles. The
--- recording attempt reset is proved by
--- review-recording-attendance-0178-recording-check.sql inside
--- native_meeting_recording.sql. Register this file in run_scenarios.py with 0178.
+-- recording attempt reset is proved in native_meeting_recording.sql.
 -- Everything rolls back.
 \set ON_ERROR_STOP on
 BEGIN;

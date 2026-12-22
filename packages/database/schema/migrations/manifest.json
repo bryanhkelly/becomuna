@@ -1769,6 +1769,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0177-site-website-studio-read and recorded its artifact checksum",
       "skippedMessage": "skipped 0177-site-website-studio-read; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0178-review-recording-attendance",
+      "sql": "0178-review-recording-attendance.sql",
+      "modelSha256": "8fa80a3124e9a59c25c6e365d577976e439e149ba8ca587c4874d5e00f124f4b",
+      "schemaSha256": "f1b47e87902ec326a7a66502169c19aa095037ce62ba0089c584c6edde7d1d04",
+      "artifact": "../forward/0178-review-recording-attendance.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0178-review-recording-attendance and recorded its artifact checksum",
+      "skippedMessage": "skipped 0178-review-recording-attendance; recorded checksum matches the forward artifact"
     }
   ]
 }
