@@ -2704,40 +2704,12 @@ try {
         coverage.push({ persona: persona.key, destination: siteDestination });
         visited.add(settingsDestination);
         visited.add(siteDestination);
-        // Launch Studio's website step (0176, 0177) is the six-step studio over the seeded
-        // designs. Brands belong to the organization, so its manager (the
-        // platform administrator in Harbor) chooses a design, writes the
-        // content, saves a revision through the canonical API, and reopens
-        // it from the persisted revision.
-        const studioManager = await openSyntheticNativeSession({
-          personaKey: 'platform-administrator',
-          organizationId: scope.organizationId,
-          baseUrl: apiUrl,
-          accessCode,
-        });
-        const studioContext = await browser.newContext({
-          viewport: { width: 1440, height: 900 },
-        });
-        const studioPage = await studioContext.newPage();
-        await studioPage.goto(webUrl);
-        await studioPage.evaluate(
-          ({ credential, configuration }) => {
-            globalThis.sessionStorage.setItem('becomuna.app.token', credential);
-            globalThis.localStorage.setItem(
-              'becomuna.app.context',
-              JSON.stringify(configuration),
-            );
-          },
-          {
-            credential: studioManager.credentials.accessToken(),
-            configuration: {
-              baseUrl: apiUrl,
-              organizationId: scope.organizationId,
-              operationId: scope.operationId,
-              siteId: scope.siteId,
-            },
-          },
-        );
+        // Launch Studio's website step (0176, 0177) is the six-step studio
+        // over the seeded designs. The site leader, who manages this site but
+        // not the organization, chooses a design, writes the content, saves
+        // the website's brand and a revision through the canonical API, and
+        // reopens it from the persisted revision.
+        const studioPage = page;
         const studioFailures = [];
         const recordStudioFailure = async (response) => {
           if (response.url().includes('/api/v1/') && response.status() >= 400)
@@ -2807,13 +2779,11 @@ try {
         );
         await inspect(studioPage, 'Website studio', 1440);
         coverage.push({
-          persona: 'platform-administrator',
+          persona: persona.key,
           destination: websiteDestination,
           check: 'website-studio-save-reload',
         });
         visited.add(websiteDestination);
-        await studioContext.close();
-        await studioManager.logout();
         const created = await opened.client.POST(
           '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches',
           {
