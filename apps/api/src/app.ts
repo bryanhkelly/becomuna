@@ -6,7 +6,11 @@ import {
 import { randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
 import swagger from '@fastify/swagger';
-import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
+import Fastify, {
+  type FastifyError,
+  type FastifyInstance,
+  type FastifyRequest,
+} from 'fastify';
 import { identityConfigured, proxyTrust, type Config } from './config.js';
 import {
   createDatabase,
@@ -158,6 +162,25 @@ function challengeDelivery(env = process.env): ChallengeDelivery | undefined {
   return provider ? { from, key, provider } : undefined;
 }
 
+/** Why email codes are off although they were meant to be on: a sender or
+ * secret is set but the pair is incomplete or invalid, or no email provider
+ * is configured. Undefined when they are on, or deliberately off. */
+export function emailCodeConfigurationProblem(
+  env = process.env,
+): string | undefined {
+  const from = env['AUTH_EMAIL_FROM']?.trim();
+  const key = env['AUTH_EMAIL_CODE_SECRET'];
+  if (!from && !key) return undefined;
+  if (!from || /[\r\n]/.test(from)) {
+    return 'AUTH_EMAIL_FROM is missing or invalid';
+  }
+  if (!key || key.trim().length < 32) {
+    return 'AUTH_EMAIL_CODE_SECRET is missing or shorter than 32 characters';
+  }
+  if (!loadEmailProvider(env)) return 'no email provider is configured';
+  return undefined;
+}
+
 export interface AppOverrides {
   database?: Database;
   accountEmail?: ChallengeDelivery;
@@ -234,6 +257,18 @@ export async function createApp(
         'req.body.url',
         'request.body.url',
       ],
+      serializers: {
+        // The address a request was for, without the secret links in it.
+        req: (request: FastifyRequest) => ({
+          method: request.method,
+          url: urlForLog(request.url),
+          host: request.host,
+          remoteAddress: request.ip,
+          ...(request.socket.remotePort === undefined
+            ? {}
+            : { remotePort: request.socket.remotePort }),
+        }),
+      },
     },
     genReqId: () => randomUUID(),
     // request.ip is the client, not the proxy, for per-address limits.
@@ -480,6 +515,15 @@ export async function createApp(
     },
   );
 
+  if (!overrides.accountEmail) {
+    const problem = emailCodeConfigurationProblem();
+    if (problem) {
+      app.log.error(
+        { problem },
+        'Email sign-in codes are off: the configuration is incomplete',
+      );
+    }
+  }
   const accountEmailWithLog = (): ChallengeDelivery | undefined => {
     const delivery = overrides.accountEmail ?? challengeDelivery();
     return delivery && { log: app.log, ...delivery };
@@ -636,6 +680,25 @@ export async function createApp(
   );
 
   return app;
+}
+
+/** Path segments that are themselves a secret: whoever has the link may
+ * read a calendar feed or unsubscribe someone. */
+const secretPath =
+  /^(\/api\/v1\/public\/(?:calendar-feeds|campaign-unsubscribes|notification-unsubscribes)\/)[^/?#]+/;
+const secretQuery = /^(?:token|code|state|key|signature|secret)$/i;
+
+/** A request address as the log keeps it: secret link segments and the
+ * values of secret-looking query parameters are replaced. */
+export function urlForLog(url: string): string {
+  const [path = '', query] = url.split(/\?(.*)/s, 2);
+  const kept = path.replace(secretPath, '$1[redacted]');
+  if (query === undefined) return kept;
+  const parameters = new URLSearchParams(query);
+  for (const name of [...parameters.keys()]) {
+    if (secretQuery.test(name)) parameters.set(name, '[redacted]');
+  }
+  return kept + '?' + parameters.toString();
 }
 
 /** What the log keeps of a server failure: its kind, SQLSTATE, message and

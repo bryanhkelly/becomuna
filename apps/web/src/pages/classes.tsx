@@ -9,7 +9,9 @@ import {
   RailNavigation,
   type RailNavigationGroup,
 } from '@becomuna/brentwood';
+import { iterateCollection } from '@becomuna/sdk';
 import { useState } from 'react';
+import { inBatches } from '../lib/in-batches.js';
 import { useSearchParams } from 'react-router-dom';
 import { deploymentRecordLink } from '../lib/person-record-links.js';
 import { ScopeSelector } from '../components/record-selectors.js';
@@ -55,6 +57,9 @@ function stateLabel(state: string) {
  * registrars, with views by status and program offering, seats from each Class's
  * registration projection, and a summary drawer. Learners browse classes as cards elsewhere.
  */
+
+/** Detail reads in flight at once on the Class directory. */
+const classReadConcurrency = 6;
 export function ClassesPage() {
   const { context, configured, client: api } = useApiContext();
   const { scopeKey } = useSession();
@@ -69,17 +74,25 @@ export function ClassesPage() {
   const query = useSdkQuery(
     `${scopeKey}:classes:${deploymentFilter || ''}`,
     async (signal) => {
-      const deploymentIds = deploymentFilter
-        ? [deploymentFilter]
-        : unwrap(
-            await api.GET('/api/v1/deployments', {
-              signal,
-              params: { query: { limit: 99 } },
-              headers: apiHeaders(context),
-            }),
-          ).items.map((item) => item.id);
-      const deployments = await Promise.all(
-        deploymentIds.map(async (deploymentId) =>
+      const listed = deploymentFilter
+        ? { items: [{ id: deploymentFilter }], complete: true }
+        : await iterateCollection(
+            async (cursor) =>
+              unwrap(
+                await api.GET('/api/v1/deployments', {
+                  signal,
+                  params: {
+                    query: { limit: 50, ...(cursor ? { cursor } : {}) },
+                  },
+                  headers: apiHeaders(context),
+                }),
+              ),
+            { maxPages: 20, signal },
+          );
+      const deployments = await inBatches(
+        listed.items,
+        classReadConcurrency,
+        async ({ id: deploymentId }) =>
           unwrap(
             await api.GET('/api/v1/deployments/{deploymentId}', {
               signal,
@@ -87,9 +100,9 @@ export function ClassesPage() {
               headers: apiHeaders(context),
             }),
           ),
-        ),
       );
       return {
+        complete: listed.complete,
         deployments,
         classes: deployments.flatMap((deployment) =>
           deployment.classes.map((item) => ({
@@ -110,24 +123,22 @@ export function ClassesPage() {
     `${scopeKey}:classes:registrations:${classIds}`,
     async (signal) =>
       Object.fromEntries(
-        await Promise.all(
-          classes.map(async (row) => {
-            try {
-              return [
-                row.id,
-                unwrapOptional(
-                  await api.GET('/api/v1/classes/{classId}/registration', {
-                    signal,
-                    params: { path: { classId: row.id } },
-                    headers: apiHeaders(context),
-                  }),
-                ),
-              ] as const;
-            } catch {
-              return [row.id, null] as const;
-            }
-          }),
-        ),
+        await inBatches(classes, classReadConcurrency, async (row) => {
+          try {
+            return [
+              row.id,
+              unwrapOptional(
+                await api.GET('/api/v1/classes/{classId}/registration', {
+                  signal,
+                  params: { path: { classId: row.id } },
+                  headers: apiHeaders(context),
+                }),
+              ),
+            ] as const;
+          } catch {
+            return [row.id, null] as const;
+          }
+        }),
       ),
   );
   const open = classes.find((row) => row.id === openId);
@@ -304,7 +315,12 @@ export function ClassesPage() {
           }
         : {})}
       {...(configured
-        ? { summary: `${classes.length} authorized Classes` }
+        ? {
+            summary:
+              query.data?.complete === false
+                ? `${classes.length} authorized Classes from the first 1,000 program offerings; filter by program offering to see the rest`
+                : `${classes.length} authorized Classes`,
+          }
         : {})}
       detailColumns={[
         'enrollment',
