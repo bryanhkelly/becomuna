@@ -10555,6 +10555,7 @@ export interface operations {
                     "application/json": {
                         /** @enum {string} */
                         status: "ok";
+                        revision?: string;
                     };
                 };
             };
