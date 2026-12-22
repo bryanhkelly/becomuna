@@ -15,7 +15,7 @@ Date: 2026-12-22. Product owner directed: "Seed the designs", then "adopt the si
 - `apps/web/tests/website-studio.test.ts` renders a full and a minimal draft through the pinned renderer for all 11 designs, every typography and every palette, and checks that a saved revision restores the draft exactly.
 - `apps/api/tests/integration/website-template-install.test.ts` expects the designs before any install, a replaying install, both new reads for the site manager and 403 for a learner.
 - The browser regression lists the designs, then as the organization administrator chooses Atlas, writes the content, saves a revision through the canonical API and checks that the reload reopens it.
-- Locally: web tests (375), typecheck, lint, the drift test, `brentwood:check`, `brentwood:pages` and `brentwood:audit` pass. The database and browser checks run only in CI, which builds its database from the migration manifest, so they wait for 0176 and 0177 to be registered after 0174 and 0175.
+- Locally: web tests (379), typecheck, lint, the drift test, `brentwood:check`, `brentwood:pages` and `brentwood:audit` pass. The database and browser checks run only in CI, which builds its database from the migration manifest, so they wait for 0176 and 0177 to be registered after 0174 and 0175.
 
 ## Remaining work
 
