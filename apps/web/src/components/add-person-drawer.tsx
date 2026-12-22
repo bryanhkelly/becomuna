@@ -19,6 +19,7 @@ import {
   addPersonContact,
   addPersonErrors,
   emptyAddPersonDraft,
+  invitationScopeKinds,
   type AddPersonDraft,
   type ContactDraft,
 } from '../lib/my-people-presentation.js';
@@ -48,6 +49,14 @@ const scopeKinds = [
   { value: 'class', label: 'Class' },
 ] as const;
 type ScopeKind = (typeof scopeKinds)[number]['value'];
+
+function scopesFor(roleCode: string) {
+  const allowed = invitationScopeKinds(
+    roleCode,
+    scopeKinds.map((kind) => kind.value),
+  );
+  return scopeKinds.filter((kind) => allowed.includes(kind.value));
+}
 
 type Invitation = {
   invitationExpiresAt: string;
@@ -327,9 +336,25 @@ export function AddPersonDrawer({
                 <Field label="Role" required {...errorProp(shown.roleCode)}>
                   <Select
                     value={draft.roleCode}
-                    onChange={(event) =>
-                      update({ roleCode: event.target.value })
-                    }
+                    onChange={(event) => {
+                      const roleCode = event.target.value;
+                      const allowed = scopesFor(roleCode);
+                      if (
+                        allowed.some((kind) => kind.value === draft.scopeKind)
+                      )
+                        update({ roleCode });
+                      else {
+                        const scopeKind = allowed[0]?.value ?? 'organization';
+                        update({
+                          roleCode,
+                          scopeKind,
+                          scopeId:
+                            scopeKind === 'organization'
+                              ? target.organizationId
+                              : '',
+                        });
+                      }
+                    }}
                   >
                     <option value="">Choose a role</option>
                     {roleCodes.map((code) => (
@@ -339,7 +364,11 @@ export function AddPersonDrawer({
                     ))}
                   </Select>
                 </Field>
-                <Field label="Where the role applies" required>
+                <Field
+                  label="Where the role applies"
+                  required
+                  {...errorProp(shown.scopeKind)}
+                >
                   <Select
                     value={draft.scopeKind}
                     onChange={(event) =>
@@ -352,7 +381,7 @@ export function AddPersonDrawer({
                       })
                     }
                   >
-                    {scopeKinds.map((kind) => (
+                    {scopesFor(draft.roleCode).map((kind) => (
                       <option key={kind.value} value={kind.value}>
                         {kind.label}
                       </option>

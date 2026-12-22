@@ -5,6 +5,7 @@ import {
   addPersonErrors,
   addPersonContact,
   emptyAddPersonDraft,
+  invitationScopeKinds,
   SAVE_TO_CONTACTS,
   contactDraftErrors,
   contactMatches,
@@ -114,7 +115,7 @@ void test('Add invites into an organization with names, email and a role', () =>
       ...draft,
       familyName: 'Lovelace',
       email: 'ada@example.org',
-      roleCode: 'teacher',
+      roleCode: 'registrar',
     }),
     {},
   );
@@ -179,4 +180,40 @@ void test('contacts match by name, email or organization', () => {
   assert.equal(contactMatches(contact, 'example'), true);
   assert.equal(contactMatches(contact, 'library'), true);
   assert.equal(contactMatches(contact, 'ada'), false);
+});
+
+void test('A role is offered only where the database lets it apply', () => {
+  const kinds = ['organization', 'operation', 'site', 'network', 'class'];
+  assert.deepEqual(invitationScopeKinds('teacher', kinds), [
+    'operation',
+    'site',
+    'class',
+  ]);
+  assert.deepEqual(invitationScopeKinds('site_leader', kinds), ['site']);
+  assert.deepEqual(invitationScopeKinds('partner_administrator', kinds), [
+    'organization',
+  ]);
+  assert.deepEqual(invitationScopeKinds('', kinds), kinds);
+  const teacher = {
+    ...emptyAddPersonDraft,
+    saveTo: 'platform',
+    givenName: 'Kelly',
+    familyName: 'Cannon',
+    email: 'kelly@example.org',
+    roleCode: 'teacher',
+  };
+  // A teacher across the whole organization is refused by staff_role, so the
+  // form refuses it before sending.
+  assert.deepEqual(
+    addPersonErrors({
+      ...teacher,
+      scopeKind: 'organization',
+      scopeId: 'platform',
+    }),
+    { scopeKind: 'This role cannot apply there. Choose another place.' },
+  );
+  assert.deepEqual(
+    addPersonErrors({ ...teacher, scopeKind: 'site', scopeId: 'site-1' }),
+    {},
+  );
 });

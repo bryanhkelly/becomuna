@@ -206,6 +206,29 @@ export const emptyAddPersonDraft: AddPersonDraft = {
   scopeId: '',
 };
 
+/**
+ * Where each invitable role may apply, as the database's staff_role accepts
+ * it. A role sent with any other scope is refused.
+ */
+const invitationRoleScopes: Record<string, readonly string[]> = {
+  teacher: ['operation', 'site', 'class'],
+  registrar: ['organization', 'operation', 'site', 'network'],
+  room_facilitator: ['operation', 'site'],
+  site_leader: ['site'],
+  learner: ['operation', 'site', 'class'],
+  guardian: ['organization', 'operation'],
+  partner_administrator: ['organization'],
+};
+
+/** The scope kinds a role may be invited to; every kind before a role is chosen. */
+export function invitationScopeKinds<Kind extends string>(
+  roleCode: string,
+  kinds: readonly Kind[],
+): Kind[] {
+  const allowed = invitationRoleScopes[roleCode];
+  return allowed ? kinds.filter((kind) => allowed.includes(kind)) : [...kinds];
+}
+
 /** The contact an Add draft saves when it goes to My contacts. */
 export function addPersonContact(draft: AddPersonDraft): ContactDraft {
   return {
@@ -237,6 +260,8 @@ export function addPersonErrors(draft: AddPersonDraft) {
   else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
     errors.email = 'Enter an email address such as name@example.org.';
   if (!draft.roleCode) errors.roleCode = 'Choose a role.';
+  else if (invitationScopeKinds(draft.roleCode, [draft.scopeKind]).length === 0)
+    errors.scopeKind = 'This role cannot apply there. Choose another place.';
   if (!draft.scopeId) errors.scopeId = 'Choose where the role applies.';
   return errors;
 }
