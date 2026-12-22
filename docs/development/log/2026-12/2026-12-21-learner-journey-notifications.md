@@ -1,4 +1,4 @@
-# Learner journeys and their notifications (0173, unregistered)
+# Learner journeys and their notifications (0173)
 
 Date: 2026-12-21. Product owner directed: burn down the learner, family and registrar journey items and the notification items from the December 21 product review.
 
@@ -30,11 +30,11 @@ Date: 2026-12-21. Product owner directed: burn down the learner, family and regi
 
 ## Verification
 
-Revision: branch `work/journeys-notifications` on main `9df6e0f4`. The unsubscribe commit and the 0173 allocation entry reach main first; the 0173 commit is the one that adds this entry.
+Revision: branch `work/journeys-notifications` on main `d441fda6`. The unsubscribe change (`41e267fe`) and the 0173 allocation (`f2dc13fb`) reached main first.
 
-The slice was verified while registered as 0166 against the `0165-program-rules` ledger row. Main then allocated 0166 and 0167 to Program Studio, 0168–0171 are claimed for native video follow-ups and 0172 for Program Studio publication. The SQL was renamed to 0173 and parked as `candidates/learner-journey-notifications-0173.sql` until 0168–0172 are registered.
+The slice was first verified while registered as 0166 against the `0165-program-rules` ledger row. Main then allocated 0166-0172 to Program Studio and native video follow-ups, so the SQL was renumbered 0173 and parked in `candidates/` until 0172 was registered. It is now registered as `forward/0173-learner-journey-notifications.sql`, its wrapper guards the `0172-program-publication` ledger row, and no migration after 0159 redefines the notification vocabulary or the three commands it replaces.
 
-While registered:
+While registered as 0166:
 
 - `npm run migrations:check` and `compile_schema.py --check` passed.
 - API build, `contracts:generate` and `sdk:generate` ran. SDK, API and web typechecks passed, and so did `npm run lint`, Prettier and `npm run brentwood:pages`.
@@ -42,11 +42,9 @@ While registered:
 - Web tests: 351 of 351 pass.
 - API unit tests pass, except the FFmpeg media derivative test: FFmpeg is not installed on this machine.
 
-Unregistered, the SDK test that compares the SDK vocabulary with the SQL fails by design: the SDK names events that no registered migration produces yet. Registration restores it.
+Added; they need PostgreSQL, so they run in canonical CI:
 
-Added, but they need PostgreSQL and the registered migration, so they run in canonical CI:
-
-- the canonical scenario `scenarios/learner_journey_notifications.sql`, to be registered in `run_scenarios.py` with the migration. It covers:
+- the canonical scenario `scenarios/learner_journey_notifications.sql`, registered in `run_scenarios.py`. It covers:
   - learner reads, and their denial to an unrelated person;
   - a non-matching outcome refused, and a learner waiver refused;
   - a matching outcome accepted;
@@ -58,20 +56,7 @@ Added, but they need PostgreSQL and the registered migration, so they run in can
   - resubmission by id;
   - the submitted and decided notifications.
 
-## Registration (remaining)
-
-Once 0168–0172 are registered on main:
-
-1. Move the candidate to `forward/0173-learner-journey-notifications.sql`.
-2. Merge into its `notification_class`, `notification_email_purpose` and `notification_email_title` every event that 0166–0172 add.
-3. Write the wrapper guarding the `0172-program-publication` ledger row and register 0173 in the manifest with its checksums.
-4. Recompile `schema.sql`.
-5. Add the seven triggers to `verify_schema.py`.
-6. Register the scenario in `run_scenarios.py`.
-7. Update `STATE.json` and the next manifest id.
-8. Run `migrations:check`, `db:verify` and the SDK tests. Canonical `verify` and `browser-regression` are the merge gate.
-
-## Limitations and remaining work
+## Remaining work
 
 - 0173 is not applied to primary; that needs separate owner authorization. It changes how existing commands behave (requirement transitions and information requests), so release the API before applying it to primary.
 - A real email send through a verified sender is owner work:
@@ -86,6 +71,6 @@ Once 0168–0172 are registered on main:
 ## References
 
 - [Primary migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
-- [Migration](../../../../packages/database/schema/candidates/learner-journey-notifications-0173.sql)
+- [Migration](../../../../packages/database/schema/forward/0173-learner-journey-notifications.sql)
 - [Programs and enrollment](../../../product/PROGRAMS-AND-ENROLLMENT.md)
 - [Messaging and collaboration](../../../product/MESSAGING-AND-COLLABORATION.md)

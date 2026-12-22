@@ -1718,6 +1718,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0172-program-publication and recorded its artifact checksum",
       "skippedMessage": "skipped 0172-program-publication; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0173-learner-journey-notifications",
+      "sql": "0173-learner-journey-notifications.sql",
+      "modelSha256": "ac1827284e5b7d6874c2ddb949e892bccdc74330df508a11e5e55c943a3b30b4",
+      "schemaSha256": "ce3e6bb26ec8d817cb4b756e316e7a17d3087604f52a11f3fda4fb5da78648ca",
+      "artifact": "../forward/0173-learner-journey-notifications.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0173-learner-journey-notifications and recorded its artifact checksum",
+      "skippedMessage": "skipped 0173-learner-journey-notifications; recorded checksum matches the forward artifact"
     }
   ]
 }

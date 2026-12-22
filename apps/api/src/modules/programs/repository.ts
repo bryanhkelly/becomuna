@@ -2297,6 +2297,8 @@ export function publicProgramPage(sql: Sql, programId: string) {
   return sql.query<{ page: Record<string, unknown> | null }>(
     'SELECT becomuna_auth.public_program_page($1) AS page',
     [programId],
+  );
+}
 
 export interface MyAdmissionApplicationRow extends RegistrarAdmissionRow {
   is_self: boolean;
