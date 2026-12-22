@@ -74,13 +74,18 @@ END
 $withdrawn$;
 
 -- A current class outcome meets the requirement it matches, and only that.
+-- Its own Class in the fixture deployment: the fixture Classes are full by
+-- the time this scenario runs.
+INSERT INTO classes(id,deployment_id,title,state,delivery_mode,capacity,starts_at) VALUES
+ ('17500000-0000-4000-8000-000000000070','00000000-0000-4000-8000-000000000009',
+  'Automation practice','active','onsite',10,now());
 INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id) VALUES
- ('17500000-0000-4000-8000-000000000050','00000000-0000-4000-8000-000000000010',
+ ('17500000-0000-4000-8000-000000000050','17500000-0000-4000-8000-000000000070',
   '17500000-0000-4000-8000-000000000040','17500000-0000-4000-8000-000000000001',
   'active','noncredit',now(),'00000000-0000-4000-8000-000000000009','00000000-0000-4000-8000-000000000004');
 INSERT INTO class_outcomes(id,class_enrollment_id,class_id,kind,result,actor_id,decided_at) VALUES
  ('17500000-0000-4000-8000-000000000060','17500000-0000-4000-8000-000000000050',
-  '00000000-0000-4000-8000-000000000010','completion',
+  '17500000-0000-4000-8000-000000000070','completion',
   '{"competencyVersionId":"17500000-0000-4000-8000-000000000020"}',
   '00000000-0000-4000-8000-00000000000c',now());
 DO $outcome$
@@ -103,7 +108,7 @@ $outcome$;
 -- An outcome recorded as not current changes nothing.
 INSERT INTO class_outcomes(id,class_enrollment_id,class_id,kind,result,actor_id,decided_at,is_current) VALUES
  ('17500000-0000-4000-8000-000000000061','17500000-0000-4000-8000-000000000050',
-  '00000000-0000-4000-8000-000000000010','pass_fail',
+  '17500000-0000-4000-8000-000000000070','pass_fail',
   '{"competencyVersionId":"17500000-0000-4000-8000-000000000021"}',
   '00000000-0000-4000-8000-00000000000c',now(),false);
 DO $not_current$

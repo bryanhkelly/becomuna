@@ -222,8 +222,10 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
     !activeRunId &&
     session?.state === 'scheduled' &&
     !finished;
+  // The gate is part of the key: a plan read before the session loaded
+  // (gate off, null) must not stand in for the plan once it is on.
   const activityPlan = useSdkQuery(
-    `${scopeKey}:session-activity-plan:${occurrenceId}`,
+    `${scopeKey}:session-activity-plan:${occurrenceId}:${planEditingEnabled ? 'on' : 'off'}`,
     async (signal) => {
       if (!planEditingEnabled) return null;
       return unwrap(

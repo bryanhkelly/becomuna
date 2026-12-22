@@ -12,6 +12,7 @@ import {
   Field,
 } from '@becomuna/brentwood';
 import { useEffect, useRef, useState } from 'react';
+import { openInNewTab } from '../lib/open-in-new-tab.js';
 import { createStudyJournal } from '../lib/study-command-journal.js';
 import {
   listPrivateNotes,
@@ -337,6 +338,7 @@ export function CurriculumPanel({
   const selected = selectCurriculumActivity(activities, requestedActivityId);
   const attempt = useSdkMutation<{ attemptNo: number; state: string }>();
   const [studyRevision, setStudyRevision] = useState(0);
+  const [resourceError, setResourceError] = useState<string>();
 
   async function startAttempt() {
     await attempt.execute(
@@ -359,17 +361,22 @@ export function CurriculumPanel({
     );
   }
 
-  async function openResource(activityId: string, assetId: string) {
-    const result = unwrap(
-      await client.POST(
-        '/api/v1/classes/{classId}/curriculum/activities/{activityId}/files/{assetId}/download',
-        {
-          headers,
-          params: { path: { classId, activityId, assetId } },
-        },
-      ),
+  function openResource(activityId: string, assetId: string) {
+    setResourceError(undefined);
+    openInNewTab(
+      async () =>
+        unwrap(
+          await client.POST(
+            '/api/v1/classes/{classId}/curriculum/activities/{activityId}/files/{assetId}/download',
+            {
+              headers,
+              params: { path: { classId, activityId, assetId } },
+            },
+          ),
+        ).url,
+    ).catch(() =>
+      setResourceError('The resource could not be opened. Try again.'),
     );
-    window.open(result.url, '_blank', 'noopener,noreferrer');
   }
 
   if (!activities.length && complete && requestedActivityId === null) {
@@ -462,6 +469,9 @@ export function CurriculumPanel({
               <pre className="prompt-block">
                 {promptOf(selected.configuration)}
               </pre>
+              {resourceError ? (
+                <Notice tone="danger">{resourceError}</Notice>
+              ) : null}
               {selected.assetIds.length ? (
                 <div className="action-row">
                   {selected.assetIds.map((assetId) => (
@@ -469,9 +479,7 @@ export function CurriculumPanel({
                       key={assetId}
                       type="button"
                       variant="outline"
-                      onClick={() =>
-                        void openResource(selected.activityId, assetId)
-                      }
+                      onClick={() => openResource(selected.activityId, assetId)}
                     >
                       Open authorized resource
                     </Button>

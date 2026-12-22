@@ -5,6 +5,11 @@ export interface MigrationPin {
   version: string;
   modelSha256: string;
   schemaSha256: string;
+  /**
+   * The register asks for the API to be released before this migration is
+   * applied, so readiness accepts its absence while it trails the ledger.
+   */
+  releaseFirst?: boolean;
 }
 
 export function migrationCatalog(): MigrationPin[] {
@@ -23,6 +28,7 @@ export function migrationCatalog(): MigrationPin[] {
     version: migration.version,
     modelSha256: migration.modelSha256,
     schemaSha256: migration.schemaSha256,
+    ...(migration.releaseFirst === true ? { releaseFirst: true } : {}),
   }));
 }
 

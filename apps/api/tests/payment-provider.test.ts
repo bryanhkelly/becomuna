@@ -732,6 +732,8 @@ void test('seller payouts are opt-in and pin accounts, amounts and keys', async 
     [];
   let linkHost = 'connect.stripe.com';
   let accountMetadata = orderId;
+  let earlierTransfers: unknown[] = [];
+  let refundedOnCharge = 0;
   const provider = createStripeProvider(
     {
       ...config,
@@ -778,6 +780,16 @@ void test('seller payouts are opt-in and pin accounts, amounts and keys', async 
             latest_charge: 'ch_sale',
           }),
         );
+      if (path === 'charges/ch_sale')
+        return Promise.resolve(
+          Response.json({
+            id: 'ch_sale',
+            amount: 2500,
+            amount_refunded: refundedOnCharge,
+          }),
+        );
+      if (path === 'transfers?transfer_group=pi_sale&limit=100')
+        return Promise.resolve(Response.json({ data: earlierTransfers }));
       if (path === 'transfers')
         return Promise.resolve(
           Response.json({
@@ -829,6 +841,7 @@ void test('seller payouts are opt-in and pin accounts, amounts and keys', async 
     paymentId: refundId,
     paymentReference: 'pi_sale',
     destination: 'acct_seller',
+    grossMinor: 2500,
     amountMinor: 2312,
     currency: 'usd',
   });
@@ -837,6 +850,84 @@ void test('seller payouts are opt-in and pin accounts, amounts and keys', async 
   assert.equal(sent?.key, `transfer/${refundId}`);
   assert.equal(sent?.body?.get('source_transaction'), 'ch_sale');
   assert.equal(sent?.body?.get('amount'), '2312');
+  // After Stripe forgets the idempotency key, a transfer already sent for the
+  // sale is found again instead of being sent twice; the supplier's is not
+  // taken for the seller's.
+  earlierTransfers = [
+    {
+      id: 'tr_supplier_earlier',
+      amount: 2312,
+      currency: 'usd',
+      destination: 'acct_seller',
+      livemode: false,
+      metadata: {
+        becomuna_payment_id: refundId,
+        becomuna_recipient: 'supplier',
+      },
+    },
+    {
+      id: 'tr_earlier',
+      amount: 2312,
+      currency: 'usd',
+      destination: 'acct_seller',
+      livemode: false,
+      metadata: { becomuna_payment_id: refundId },
+    },
+  ];
+  const before = calls.length;
+  assert.deepEqual(
+    await payouts.createTransfer({
+      paymentId: refundId,
+      paymentReference: 'pi_sale',
+      destination: 'acct_seller',
+      grossMinor: 2500,
+      amountMinor: 2312,
+      currency: 'usd',
+    }),
+    { reference: 'tr_earlier' },
+  );
+  assert.ok(
+    calls.slice(before).every((call) => !call.url.endsWith('/v1/transfers')),
+  );
+  // An earlier transfer of another amount is not confirmed.
+  await assert.rejects(
+    payouts.createTransfer({
+      paymentId: refundId,
+      paymentReference: 'pi_sale',
+      destination: 'acct_seller',
+      grossMinor: 2500,
+      amountMinor: 2000,
+      currency: 'usd',
+    }),
+    { code: 'unconfirmed' },
+  );
+  earlierTransfers = [];
+  // A refund made at the provider but not in Becomuna holds the payout.
+  refundedOnCharge = 100;
+  await assert.rejects(
+    payouts.createTransfer({
+      paymentId: refundId,
+      paymentReference: 'pi_sale',
+      destination: 'acct_seller',
+      grossMinor: 2500,
+      amountMinor: 2312,
+      currency: 'usd',
+    }),
+    { code: 'rejected' },
+  );
+  // Once Becomuna has recorded it, the recorded gross is what Stripe kept.
+  assert.deepEqual(
+    await payouts.createTransfer({
+      paymentId: refundId,
+      paymentReference: 'pi_sale',
+      destination: 'acct_seller',
+      grossMinor: 2400,
+      amountMinor: 2220,
+      currency: 'usd',
+    }),
+    { reference: 'tr_sale' },
+  );
+  refundedOnCharge = 0;
   // A reversal answered with another amount is not confirmed.
   await assert.rejects(
     payouts.createTransferReversal({
@@ -875,6 +966,7 @@ void test('seller payouts are opt-in and pin accounts, amounts and keys', async 
     paymentId: refundId,
     paymentReference: 'pi_sale',
     destination: 'acct_seller',
+    grossMinor: 2500,
     amountMinor: 7000,
     currency: 'usd',
     recipient: 'supplier',

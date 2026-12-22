@@ -33,7 +33,7 @@ export function ClassroomRehearsalPanel({
   const [previewAssetId, setPreviewAssetId] = useState<string>();
   const [previewError, setPreviewError] = useState('');
   const media = useSdkQuery(
-    `${scopeKey}:classroom-rehearsal:${occurrenceId}`,
+    `${scopeKey}:classroom-rehearsal:${occurrenceId}:${enabled ? 'on' : 'off'}`,
     async (signal) => {
       if (!enabled) return null;
       return unwrap(
@@ -49,7 +49,7 @@ export function ClassroomRehearsalPanel({
     },
   );
   const preview = useSdkQuery(
-    `${scopeKey}:classroom-rehearsal-preview:${occurrenceId}:${previewAssetId ?? ''}`,
+    `${scopeKey}:classroom-rehearsal-preview:${occurrenceId}:${previewAssetId ?? ''}:${enabled ? 'on' : 'off'}`,
     async (signal) => {
       if (!enabled || !previewAssetId) return null;
       const result = unwrap(

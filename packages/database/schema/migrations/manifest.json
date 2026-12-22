@@ -1726,6 +1726,7 @@
       "schemaSha256": "a009a158b3fa42595777a49a91a00c7c645db85e4088cbb0211a2844d264e9d2",
       "artifact": "../forward/0173-learner-journey-notifications.sql",
       "recordChecksums": true,
+      "releaseFirst": true,
       "appliedMessage": "applied 0173-learner-journey-notifications and recorded its artifact checksum",
       "skippedMessage": "skipped 0173-learner-journey-notifications; recorded checksum matches the forward artifact"
     },
@@ -1738,6 +1739,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0174-native-meeting-recording and recorded its artifact checksum",
       "skippedMessage": "skipped 0174-native-meeting-recording; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0175-learning-requirement-automation",
+      "sql": "0175-learning-requirement-automation.sql",
+      "modelSha256": "8fa80a3124e9a59c25c6e365d577976e439e149ba8ca587c4874d5e00f124f4b",
+      "schemaSha256": "16b4d41da077e239a94a3672b5c4a714eb8dbeca27b8f8ed57341fe1a1baafec",
+      "artifact": "../forward/0175-learning-requirement-automation.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0175-learning-requirement-automation and recorded its artifact checksum",
+      "skippedMessage": "skipped 0175-learning-requirement-automation; recorded checksum matches the forward artifact"
     }
   ]
 }

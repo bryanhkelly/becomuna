@@ -65,10 +65,17 @@ Programs page.
 Before accepting password recovery or email-code sign-in in production,
 confirm the coordinated native email challenge migration is applied and the
 API has `AUTH_EMAIL_FROM` (a verified sender), `RESEND_API_KEY` and
-`AUTH_EMAIL_CODE_SECRET` in its server environment. Validate actual delivery
+`AUTH_EMAIL_CODE_SECRET` (at least 32 characters) in its server
+environment; a partial configuration leaves email codes off and logs
+"Email sign-in codes are off" with what is missing. Validate actual delivery
 and redemption with an approved account. The read-only deployment check
 never requests a code, so it does not prove mail delivery or replace
 authenticated browser acceptance.
+Meeting recording needs the `RECORDING_R2_*` storage settings and
+`BECOMUNA_LIVEKIT_RECEIPTS_ENABLED=1` with its receipt worker database: only
+that worker stops, completes and expires recordings. With storage but no
+receipt worker the API keeps recording off and logs why.
+
 Restore a previously verified compatible artifact if acceptance fails;
 never automatically reverse database migrations.
 

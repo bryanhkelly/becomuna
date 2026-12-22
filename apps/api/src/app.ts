@@ -6,8 +6,12 @@ import {
 import { randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
 import swagger from '@fastify/swagger';
-import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
-import { identityConfigured, type Config } from './config.js';
+import Fastify, {
+  type FastifyError,
+  type FastifyInstance,
+  type FastifyRequest,
+} from 'fastify';
+import { identityConfigured, proxyTrust, type Config } from './config.js';
 import {
   createDatabase,
   emptyDatabase,
@@ -158,6 +162,25 @@ function challengeDelivery(env = process.env): ChallengeDelivery | undefined {
   return provider ? { from, key, provider } : undefined;
 }
 
+/** Why email codes are off although they were meant to be on: a sender or
+ * secret is set but the pair is incomplete or invalid, or no email provider
+ * is configured. Undefined when they are on, or deliberately off. */
+export function emailCodeConfigurationProblem(
+  env = process.env,
+): string | undefined {
+  const from = env['AUTH_EMAIL_FROM']?.trim();
+  const key = env['AUTH_EMAIL_CODE_SECRET'];
+  if (!from && !key) return undefined;
+  if (!from || /[\r\n]/.test(from)) {
+    return 'AUTH_EMAIL_FROM is missing or invalid';
+  }
+  if (!key || key.trim().length < 32) {
+    return 'AUTH_EMAIL_CODE_SECRET is missing or shorter than 32 characters';
+  }
+  if (!loadEmailProvider(env)) return 'no email provider is configured';
+  return undefined;
+}
+
 export interface AppOverrides {
   database?: Database;
   accountEmail?: ChallengeDelivery;
@@ -234,8 +257,22 @@ export async function createApp(
         'req.body.url',
         'request.body.url',
       ],
+      serializers: {
+        // The address a request was for, without the secret links in it.
+        req: (request: FastifyRequest) => ({
+          method: request.method,
+          url: urlForLog(request.url),
+          host: request.host,
+          remoteAddress: request.ip,
+          ...(request.socket.remotePort === undefined
+            ? {}
+            : { remotePort: request.socket.remotePort }),
+        }),
+      },
     },
     genReqId: () => randomUUID(),
+    // request.ip is the client, not the proxy, for per-address limits.
+    trustProxy: proxyTrust(config),
     ajv: { customOptions: { removeAdditional: false } },
   });
 
@@ -413,6 +450,14 @@ export async function createApp(
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (error instanceof ApiError) {
+      if (error.statusCode >= 500) {
+        // The client sees a generic message; the log keeps the original
+        // failure (SQLSTATE and stack) for diagnosis.
+        request.log.error(
+          { err: failureForLog(error.cause ?? error), code: error.code },
+          'Request failed on the server',
+        );
+      }
       if (error.headers) {
         void reply.headers(error.headers);
       }
@@ -470,6 +515,15 @@ export async function createApp(
     },
   );
 
+  if (!overrides.accountEmail) {
+    const problem = emailCodeConfigurationProblem();
+    if (problem) {
+      app.log.error(
+        { problem },
+        'Email sign-in codes are off: the configuration is incomplete',
+      );
+    }
+  }
   const accountEmailWithLog = (): ChallengeDelivery | undefined => {
     const delivery = overrides.accountEmail ?? challengeDelivery();
     return delivery && { log: app.log, ...delivery };
@@ -485,7 +539,12 @@ export async function createApp(
     const current = JSON.stringify(readiness);
     if (current === lastReadiness) return;
     lastReadiness = current;
-    if (readiness.ok) {
+    if (readiness.ok && readiness.awaitingMigrations) {
+      app.log.warn(
+        { readiness },
+        'Readiness: ready; release-first migrations await application.',
+      );
+    } else if (readiness.ok) {
       app.log.info({ readiness }, 'Readiness: ready.');
     } else {
       app.log.warn({ readiness }, 'Readiness: unavailable.');
@@ -499,7 +558,7 @@ export async function createApp(
         operationId: 'getReadiness',
         summary: 'Report process readiness',
         description:
-          'Readiness fails when the restricted database required for native authentication is unavailable. OIDC verification is optional. Liveness does not call the database.',
+          'Readiness fails when the restricted database required for native authentication is unavailable or its migration ledger lacks a catalog migration, except trailing migrations the manifest marks release-first. OIDC verification is optional. Liveness does not call the database.',
         tags: ['Health'],
         response: {
           200: readyResponseSchema,
@@ -599,10 +658,24 @@ export async function createApp(
   registerResourceRoutes(app, database, resourceAccessKeys);
   registerResourceGrantRoutes(app, database);
   registerClassSessionMeetingLaunchRoute(app, database, resourceAccessKeys);
-  const nativeLiveKitBinding =
+  let nativeLiveKitBinding =
     overrides.nativeLiveKitBinding === undefined
       ? loadNativeLiveKitBinding(process.env)
       : (overrides.nativeLiveKitBinding ?? undefined);
+  // Only the receipt worker stops, completes and expires recordings. Without
+  // it a recording would run until the room closes and never be available or
+  // deleted, so nobody may start one.
+  if (
+    nativeLiveKitBinding?.recording &&
+    overrides.nativeLiveKitBinding === undefined &&
+    process.env['BECOMUNA_LIVEKIT_RECEIPTS_ENABLED'] !== '1'
+  ) {
+    app.log.warn(
+      'Recording is off: recording storage needs BECOMUNA_LIVEKIT_RECEIPTS_ENABLED=1',
+    );
+    nativeLiveKitBinding = { ...nativeLiveKitBinding };
+    delete nativeLiveKitBinding.recording;
+  }
   registerNativeMediaRoutes(app, database, nativeLiveKitBinding);
   await registerNativeMediaWebhookRoute(
     app,
@@ -612,4 +685,36 @@ export async function createApp(
   );
 
   return app;
+}
+
+/** Path segments that are themselves a secret: whoever has the link may
+ * read a calendar feed or unsubscribe someone. */
+const secretPath =
+  /^(\/api\/v1\/public\/(?:calendar-feeds|campaign-unsubscribes|notification-unsubscribes)\/)[^/?#]+/;
+const secretQuery = /^(?:token|code|state|key|signature|secret)$/i;
+
+/** A request address as the log keeps it: secret link segments and the
+ * values of secret-looking query parameters are replaced. */
+export function urlForLog(url: string): string {
+  const [path = '', query] = url.split(/\?(.*)/s, 2);
+  const kept = path.replace(secretPath, '$1[redacted]');
+  if (query === undefined) return kept;
+  const parameters = new URLSearchParams(query);
+  for (const name of [...parameters.keys()]) {
+    if (secretQuery.test(name)) parameters.set(name, '[redacted]');
+  }
+  return kept + '?' + parameters.toString();
+}
+
+/** What the log keeps of a server failure: its kind, SQLSTATE, message and
+ * stack, without database detail fields that can echo row values. */
+function failureForLog(failure: unknown) {
+  if (!(failure instanceof Error)) return { message: String(failure) };
+  const sqlState = (failure as { code?: unknown }).code;
+  return {
+    type: failure.name,
+    message: failure.message,
+    ...(typeof sqlState === 'string' ? { sqlState } : {}),
+    stack: failure.stack,
+  };
 }

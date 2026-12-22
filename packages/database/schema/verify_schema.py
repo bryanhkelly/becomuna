@@ -119,6 +119,9 @@ PRIVATE_EVIDENCE = {
     "launch_conversation_turns",
 }
 EXPECTED_TRIGGERS = {
+    # Forward 0175 provisions learning requirements and applies class outcomes.
+    ("enrollments", "provision_learning_requirements_on_enrollment"),
+    ("class_outcomes", "apply_learning_requirements_on_outcome"),
     # Forward 0173 learner journey and admissions notifications.
     ("applications", "notify_admission_application_submitted"),
     ("admission_decisions", "notify_admission_decision"),

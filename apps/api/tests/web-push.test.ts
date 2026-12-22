@@ -11,11 +11,13 @@ import test from 'node:test';
 import type { Database } from '../src/foundation/database.js';
 import {
   dispatchNotificationPushes,
+  fetchPushTransport,
   pushDestination,
   pushPayload,
 } from '../src/modules/communications/notification-push-dispatch.js';
 import {
   encryptPushMessage,
+  isBrowserPushEndpoint,
   pushOutcome,
   pushRequest,
   vapidAuthorization,
@@ -431,4 +433,38 @@ void test('a transport error is a failed answer; an unrecorded outcome stops the
   assert.equal(result.claimed, 1);
   assert.equal(result.unrecorded, 1);
   assert.equal(result.stopped, true);
+});
+
+void test('accepts only browser push service endpoints', () => {
+  for (const endpoint of [
+    'https://fcm.googleapis.com/fcm/send/abc',
+    'https://updates.push.services.mozilla.com/wpush/v2/abc',
+    'https://web.push.apple.com/QH4',
+    'https://db5p.notify.windows.com/w/?token=abc',
+  ]) {
+    assert.equal(isBrowserPushEndpoint(endpoint), true, endpoint);
+  }
+  for (const endpoint of [
+    'https://push.example.test/send/abc',
+    'http://fcm.googleapis.com/fcm/send/abc',
+    'https://fcm.googleapis.com:8443/fcm/send/abc',
+    'https://fcm.googleapis.com.attacker.test/x',
+    'https://notfcm.googleapis.com/x',
+    'https://user@fcm.googleapis.com/x',
+    'https://10.0.0.5/x',
+    'not a url',
+  ]) {
+    assert.equal(isBrowserPushEndpoint(endpoint), false, endpoint);
+  }
+});
+
+void test('never posts to a stored endpoint outside the push services', async () => {
+  assert.equal(
+    await fetchPushTransport({
+      endpoint: 'https://127.0.0.1:9/internal',
+      headers: {},
+      body: new Uint8Array(),
+    } as unknown as Parameters<typeof fetchPushTransport>[0]),
+    410,
+  );
 });

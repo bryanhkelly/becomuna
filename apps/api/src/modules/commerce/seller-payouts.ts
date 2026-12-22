@@ -347,6 +347,7 @@ export async function runSellerPayouts(
         paymentReference: item.paymentReference,
         destination: item.destination,
         amountMinor: minorUnits(item.net, item.minorUnits),
+        grossMinor: minorUnits(item.gross, item.minorUnits),
         currency: item.currency.toLowerCase(),
       });
       await repository.recordTransfer(item, transfer.reference);
@@ -368,6 +369,7 @@ export async function runSellerPayouts(
         paymentReference: item.paymentReference,
         destination: item.destination,
         amountMinor: minorUnits(item.net, item.minorUnits),
+        grossMinor: minorUnits(item.gross, item.minorUnits),
         currency: item.currency.toLowerCase(),
       });
       const supplierTransfer = await payouts.createTransfer({
@@ -375,6 +377,7 @@ export async function runSellerPayouts(
         paymentReference: item.paymentReference,
         destination: item.supplierDestination,
         amountMinor: minorUnits(item.supplierShare, item.minorUnits),
+        grossMinor: minorUnits(item.gross, item.minorUnits),
         currency: item.currency.toLowerCase(),
         recipient: 'supplier',
       });
