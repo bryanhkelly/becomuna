@@ -20,7 +20,8 @@ export function ClassroomMediaControls({
   onAccepted,
 }: {
   state: ClassroomState;
-  onAccepted: () => void;
+  /** Rereads the session; its promise rejects when the reread fails. */
+  onAccepted: () => void | Promise<void>;
 }) {
   const fieldId = useId();
   const { context } = useApiContext();
@@ -78,12 +79,16 @@ export function ClassroomMediaControls({
         }),
       );
       setAttempt(undefined);
-      onAccepted();
+      await Promise.resolve(onAccepted()).catch(() =>
+        setError(
+          'Playback command confirmed, but the session could not be reloaded. Refresh the session to see it.',
+        ),
+      );
     } catch {
       setError(
         'Playback command not confirmed. Retry the same command to reconcile it.',
       );
-      onAccepted();
+      await Promise.resolve(onAccepted()).catch(() => undefined);
     } finally {
       setPending(false);
     }

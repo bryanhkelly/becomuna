@@ -74,7 +74,7 @@ export function SupervisionLearnerPresence({ blockId }: { blockId: string }) {
             result.state === 'present' ? 'checked in' : 'checked out'
           }.`;
         },
-        { onAccepted: () => void roster.refetch() },
+        { onAccepted: () => roster.refetch() },
       );
     } finally {
       busy.current = false;
@@ -154,7 +154,7 @@ export function SupervisionLearnerPresence({ blockId }: { blockId: string }) {
           presenceId={releasing.presenceId}
           onDone={() => {
             setReleasing(null);
-            void roster.refetch();
+            return roster.refetch();
           }}
           onCancel={() => setReleasing(null)}
         />
@@ -179,7 +179,7 @@ function LearnerRelease({
 }: {
   learner: RosterItem;
   presenceId: string;
-  onDone: () => void;
+  onDone: () => void | Promise<void>;
   onCancel: () => void;
 }) {
   const { client, headers, scopeKey } = useScopedSdk();

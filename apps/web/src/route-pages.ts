@@ -35,6 +35,11 @@ export const PublicEventPage = lazy(() =>
     default: module.PublicEventPage,
   })),
 );
+export const PublicProgramPage = lazy(() =>
+  import('./pages/public-program-page.js').then((module) => ({
+    default: module.PublicProgramPage,
+  })),
+);
 export const PublicWebsitePage = lazy(() =>
   import('./pages/public-website-page.js').then((module) => ({
     default: module.PublicWebsitePage,
