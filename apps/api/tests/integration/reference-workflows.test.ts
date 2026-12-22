@@ -4629,7 +4629,13 @@ void test(
 
         await signIn('outsider');
         workspaceOrganization = IDS.fields;
-        // Nobody has connected at the provider yet, so nothing is muted.
+        const removed = await client.POST(
+          '/api/v1/me/calendar/events/{eventId}/video/participants/{personId}/decision',
+          { ...panelPerson, body: { state: 'removed', presenter: false } },
+        );
+        assert.equal(removed.data?.revokedConnections, 1);
+        // A removed person has no live connection, so there is nothing to
+        // mute and the provider is not called.
         assert.equal(
           (
             await client.POST(
@@ -4639,11 +4645,6 @@ void test(
           ).data?.mutedTracks,
           0,
         );
-        const removed = await client.POST(
-          '/api/v1/me/calendar/events/{eventId}/video/participants/{personId}/decision',
-          { ...panelPerson, body: { state: 'removed', presenter: false } },
-        );
-        assert.equal(removed.data?.revokedConnections, 1);
         const attended = await client.POST(
           '/api/v1/me/calendar/events/{eventId}/video/attendance',
           {
@@ -4672,6 +4673,14 @@ void test(
                WHERE id='f3200000-0000-4000-8000-000000000216'`,
           ).trim(),
           'attended',
+        );
+
+        // REF-08 lists this person's own event registrations.
+        psql(
+          DATABASE,
+          `DELETE FROM interest_event_registrations
+             WHERE id='f3200000-0000-4000-8000-000000000216';
+           DELETE FROM prospects WHERE id='f3200000-0000-4000-8000-000000000215';`,
         );
 
         // Usage (0170): five minutes of provider-observed time, then a cap
