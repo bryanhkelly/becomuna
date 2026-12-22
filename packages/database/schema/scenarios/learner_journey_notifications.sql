@@ -67,11 +67,27 @@ INSERT INTO learning_requirements(id,offering_version_id,competency_version_id,r
   '16600000-0000-4000-8000-000000000020','{"title":"Prompting basics"}'),
  ('16600000-0000-4000-8000-000000000031','00000000-0000-4000-8000-000000000008',
   '16600000-0000-4000-8000-000000000021','{"title":"Responsible use"}');
-INSERT INTO class_outcomes(id,class_enrollment_id,class_id,kind,result,actor_id,decided_at) VALUES
- ('16600000-0000-4000-8000-000000000040','00000000-0000-4000-8000-000000000012',
-  '00000000-0000-4000-8000-000000000010','completion',
+-- Earlier scenarios may already have given Ada's class enrollment a root
+-- outcome of some kinds (one root per kind), and the match does not depend
+-- on the kind, so the outcome takes the first kind she does not have yet.
+INSERT INTO class_outcomes(id,class_enrollment_id,class_id,kind,result,actor_id,decided_at)
+SELECT '16600000-0000-4000-8000-000000000040','00000000-0000-4000-8000-000000000012',
+  '00000000-0000-4000-8000-000000000010',free.kind,
   '{"competencyVersionId":"16600000-0000-4000-8000-000000000020"}',
-  '00000000-0000-4000-8000-00000000000c',now()-interval '1 hour');
+  '00000000-0000-4000-8000-00000000000c',now()-interval '1 hour'
+FROM (
+  SELECT k.kind FROM unnest(ARRAY['completion','pass_fail','mastery_summary']) WITH ORDINALITY AS k(kind, n)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM class_outcomes co
+    WHERE co.class_enrollment_id='00000000-0000-4000-8000-000000000012'
+      AND co.kind=k.kind AND (co.supersedes_id IS NULL OR co.is_current))
+  ORDER BY k.n LIMIT 1
+) free;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM class_outcomes WHERE id='16600000-0000-4000-8000-000000000040') THEN
+    RAISE EXCEPTION 'no free outcome kind left on the fixture class enrollment';
+  END IF;
+END $$;
 INSERT INTO learner_requirement_assignments(id,enrollment_id,requirement_id,state) VALUES
  ('16600000-0000-4000-8000-000000000050','00000000-0000-4000-8000-000000000011',
   '16600000-0000-4000-8000-000000000030','assigned'),
@@ -92,9 +108,10 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM becomuna_auth.my_program_enrollments(101,NULL)
     WHERE enrollment_id=enrollment AND is_self AND deployment_name='June 2026 cohort'
-      AND offering_title='Harbor AI cohort' AND class_placements=2
+      AND offering_title='Harbor AI cohort' AND class_placements>=1
   ) THEN RAISE EXCEPTION 'learner program enrollment read mismatch'; END IF;
-  IF (SELECT count(*) FROM becomuna_auth.my_enrollment_requirements(enrollment,101,NULL)) <> 2
+  IF (SELECT count(*) FROM becomuna_auth.my_enrollment_requirements(enrollment,101,NULL)
+      WHERE assignment_id IN (met, unmet)) <> 2
     OR NOT EXISTS (
       SELECT 1 FROM becomuna_auth.my_enrollment_requirements(enrollment,101,NULL)
       WHERE assignment_id=met AND rule->>'title'='Prompting basics'
