@@ -10,7 +10,7 @@ Date: 2026-12-22. The product owner asked for the rest of the December 22 expert
   - Daily attendance dates a presence in its site's time zone. An evening arrival after midnight UTC was dated the next day and refused as an evidence mismatch.
   - `instruction_materialize_session_activities` is revoked from `becomuna_app`.
 
-  0176 and 0177 were already claimed for website designs on `verify/allocate-0176`, so this one guards `0177-site-website-studio-read`. Its tests are `candidates/review-recording-attendance-0178-scenario.sql` and `candidates/review-recording-attendance-0178-recording-check.sql`; they are added to the scenarios when 0178 is registered.
+  0176 and 0177 were already claimed for website designs (now on main), so this one guards `0177-site-website-studio-read`. Its tests are `candidates/review-recording-attendance-0178-scenario.sql` and `candidates/review-recording-attendance-0178-recording-check.sql`; they are added to the scenarios when 0178 is registered.
 
 - **A sale is never paid out twice.** Stripe keeps a transfer's idempotency key for 24 hours. If recording a payout kept failing for longer, for example when the supplier transfer failed after the seller's, the next pass sent the seller's transfer again. Before creating a transfer, the provider now looks for one already sent for the sale (same transfer group, payment id and recipient) and reuses it.
 - **A refund made outside Becomuna holds the payout.** A refund issued in the Stripe dashboard has no Becomuna refund id, so the payout still paid the seller the full sale. The provider now compares what Stripe kept on the charge with the gross Becomuna recorded. A transfer is refused while Stripe kept less; the payout pass then reports a failure and raises its alert for finance.
@@ -21,6 +21,7 @@ Date: 2026-12-22. The product owner asked for the rest of the December 22 expert
   - The Class record read its roster and schedule with `limit: 99` and no further pages; it now pages through up to 1,000 rows and says when there are more.
   - The Class directory read only the first 99 program offerings and then every offering and Class registration at once. It now pages through the offerings and reads details six at a time.
 - **Email sign-in configuration is not silently off.** A sender or code secret that is set but incomplete, or a secret under 32 characters, used to turn email codes off without a word. The API now logs what is missing at startup.
+- **The documentation check reads "may be applied to primary" as a plan.** `check-docs.mjs` counted any register entry containing "applied to primary" as applied, so the 0176 and 0177 entries ("may be applied to primary before the API") made it treat 0177 as applied and reject "0175 is not applied to primary" in `STATE.json`. Only the phrase not preceded by "not" or "be" counts; `check-docs.test.mjs` covers both.
 
 ## Verification
 

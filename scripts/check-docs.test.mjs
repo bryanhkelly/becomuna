@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { relativeLinks, validateDocs } from './check-docs.mjs';
+import {
+  relativeLinks,
+  validateDocs,
+  validateStateMigrations,
+} from './check-docs.mjs';
 
 function fixture(change = () => {}) {
   const state = {
@@ -134,5 +138,42 @@ test('state migration claims must agree with the manifest and the primary sequen
   assert.deepEqual(
     withClaims('0129 to 0131 are applied to primary.', stated),
     [],
+  );
+});
+
+test('a migration that may be applied to primary is not recorded as applied', () => {
+  const files = {
+    'packages/database/schema/migrations/manifest.json': JSON.stringify({
+      migrations: [{ version: '0001-a' }, { version: '0002-b' }],
+    }),
+    'docs/api/phases/PRIMARY-MIGRATION-SEQUENCE.md': [
+      '**Allocated and applied:** `0001-a` (applied).',
+      '',
+      '**Allocated:** `0002-b`. Not applied to primary.',
+      '',
+      '**Allocated:** `0003-c`. It only adds, so it may be applied to primary before the API.',
+      '',
+      '**Next manifest id:** `0003`.',
+    ].join('\n'),
+  };
+  const known = new Set(Object.keys(files));
+  const read = (path) => files[path];
+  assert.deepEqual(
+    validateStateMigrations(
+      {
+        note: '0002-b is registered, not applied to primary. Next manifest id 0003.',
+      },
+      read,
+      known,
+    ),
+    [],
+  );
+  assert.equal(
+    validateStateMigrations(
+      { note: '0001-a is not applied to primary.' },
+      read,
+      known,
+    ).length,
+    1,
   );
 });
