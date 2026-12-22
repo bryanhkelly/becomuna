@@ -25,7 +25,9 @@ export type { TemplateReleaseApproval, TemplateReleasePayloadPack };
  * manifest digest is never a source of trust. Template and version ids are
  * derived from the pack code, and from the pack file digest together with the
  * renderer and release identity (0108), so a repeated install replays while a
- * renderer upgrade installs a new revision.
+ * renderer upgrade installs a new revision. A template that already exists
+ * keeps its id: the designs seeded by 0176 derive theirs differently, and the
+ * registry refuses a second identity for the same code.
  */
 export async function installTemplateReleasePacks(
   sql: Sql,
@@ -42,6 +44,12 @@ export async function installTemplateReleasePacks(
       error instanceof Error ? error.message : 'Invalid template release.',
     );
   }
+  const existing = new Map(
+    (await repository.listWebsiteTemplates(sql)).rows.map((row) => [
+      row.code,
+      row.id,
+    ]),
+  );
   const installed = [];
   for (const pack of packs) {
     const release = pack.contract['release'] as { fileSha256: string };
@@ -54,7 +62,9 @@ export async function installTemplateReleasePacks(
     const row = one(
       (
         await repository.registerInstalledTemplatePack(sql, command, {
-          templateId: deterministicId(['website-template', pack.code]),
+          templateId:
+            existing.get(pack.code) ??
+            deterministicId(['website-template', pack.code]),
           versionId: deterministicId([
             'website-template-version',
             release.fileSha256,

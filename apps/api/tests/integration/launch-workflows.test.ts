@@ -1270,7 +1270,8 @@ void test(
         headers: harborHeaders,
       });
       assert.equal(templates.response.status, 200);
-      assert.equal(templates.data?.length, 7);
+      // The original seven templates and the eleven designs 0176 seeds.
+      assert.equal(templates.data?.length, 18);
       const template = templates.data?.find(
         (item) => item.code === 'community-center',
       );

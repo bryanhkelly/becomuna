@@ -561,17 +561,19 @@ void test(
       assert.equal(saved.brandVersionId, brandVersionId);
       assert.deepEqual(saved.content, { website });
       assert.deepEqual(saved.brandTokens, brandTokens);
+      // A site outside the learner's workspace is not found, as for every
+      // launch-scoped read.
       await signIn('learner-a');
       const deniedRevisions = await client.GET(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions',
         { params: { path: { ...path, websiteId: published[0]!.id } }, headers },
       );
-      assert.equal(deniedRevisions.response.status, 403);
+      assert.equal(deniedRevisions.response.status, 404);
       const deniedSites = await client.GET(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites',
         { params: { path }, headers },
       );
-      assert.equal(deniedSites.response.status, 403);
+      assert.equal(deniedSites.response.status, 404);
       await signIn('staff-a');
 
       // Controlled domain-verification fixture, not a live DNS assertion.
