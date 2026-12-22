@@ -453,7 +453,11 @@ const programReviewSchema = recordSchemaOf({
   },
   jurisdictions: {
     type: 'array',
-    items: recordSchemaOf({ jurisdictionId: uuidSchema, name: text, code: text }),
+    items: recordSchemaOf({
+      jurisdictionId: uuidSchema,
+      name: text,
+      code: text,
+    }),
   },
 });
 

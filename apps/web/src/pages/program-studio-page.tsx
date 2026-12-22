@@ -623,6 +623,8 @@ function ProgramStudio({ programId }: { programId: string }) {
       { refresh, intent: `page:${String(live)}` },
     );
   const reviewed = complete.includes('review');
+  // Only a draft can be published. Once published the version is no longer
+  // editable, but its author still opens and closes registration and the page.
   const canPublish = data?.editable === true;
   const publishActions: ProgramStudioPublishAction[] = [
     {
@@ -652,10 +654,10 @@ function ProgramStudio({ programId }: { programId: string }) {
         : {}),
       ...(!release ? { blockedReason: 'Publish the program first.' } : {}),
       command: commandState(registration, 'Registration is open.'),
-      ...(release && !release.registrationOpen && canPublish
+      ...(release && !release.registrationOpen
         ? { onAction: () => setRegistration(true) }
         : {}),
-      ...(release?.registrationOpen && canPublish
+      ...(release?.registrationOpen
         ? {
             undo: {
               label: 'Close registration',
@@ -675,10 +677,10 @@ function ProgramStudio({ programId }: { programId: string }) {
         : {}),
       ...(!release ? { blockedReason: 'Publish the program first.' } : {}),
       command: commandState(livePage, 'The page is live.'),
-      ...(release && !release.pageLive && canPublish
+      ...(release && !release.pageLive
         ? { onAction: () => setPageLive(true) }
         : {}),
-      ...(release?.pageLive && canPublish
+      ...(release?.pageLive
         ? {
             undo: {
               label: 'Take the page down',

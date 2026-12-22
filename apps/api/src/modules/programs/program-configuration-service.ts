@@ -1225,7 +1225,11 @@ export function createProgramConfigurationService(database: Database) {
       organizationId: string,
       programVersionId: string,
       command: 'set_program_registration' | 'set_program_page_live',
-      body: { expectedRevision: number; value: boolean; idempotencyKey: string },
+      body: {
+        expectedRevision: number;
+        value: boolean;
+        idempotencyKey: string;
+      },
     ) {
       return withOrganizationLevelPrincipal(
         database,
@@ -1249,8 +1253,10 @@ export function createProgramConfigurationService(database: Database) {
       );
     },
     async publicPage(programId: string) {
-      const page = await database.run({ readOnly: true }, async (sql) =>
-        (await repository.publicProgramPage(sql, programId)).rows[0]?.page,
+      const page = await database.run(
+        { readOnly: true },
+        async (sql) =>
+          (await repository.publicProgramPage(sql, programId)).rows[0]?.page,
       );
       if (!page)
         throw new ApiError(404, 'not_found', 'The resource was not found.');
@@ -1269,5 +1275,6 @@ export function createProgramConfigurationService(database: Database) {
           },
         }),
       };
-    },  };
+    },
+  };
 }
