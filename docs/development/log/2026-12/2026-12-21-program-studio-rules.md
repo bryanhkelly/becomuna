@@ -15,7 +15,8 @@ Date: 2026-12-21. Product owner directed: "finish the entire experience" for Pro
 
 ## Verification
 
-To be completed with the exact revision and runs.
+- On main at `6c2d9339` (commit `3c6c2a9b`) after `verify` and `browser-regression` passed on that revision; main accepts no other.
+- The browser regression saves Rules as the platform administrator and reads it back; steps 5-7 extended the same flow (main `9df6e0f4`).
 
 ## Remaining work
 

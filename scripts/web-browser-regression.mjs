@@ -3490,7 +3490,33 @@ try {
         await page
           .getByRole('button', { name: 'Save pricing', exact: true })
           .click();
-        await page.getByText('Pricing saved.').waitFor();
+        // Then the website: the page's own words beside the facts it shows.
+        await page.waitForURL(
+          (url) => url.searchParams.get('step') === 'website',
+        );
+        await page
+          .getByRole('heading', { name: 'Website', exact: true })
+          .waitFor();
+        await page
+          .getByRole('region', { name: 'From your answers' })
+          .getByText('Browser studio hall')
+          .waitFor();
+        await page
+          .getByRole('textbox', { name: /Headline/ })
+          .fill('Build robots after school');
+        await page
+          .getByRole('textbox', { name: /Summary/ })
+          .fill('Weekly robotics on Tuesdays for learners in Riverbend.');
+        await page
+          .getByRole('button', { name: 'Save page', exact: true })
+          .click();
+        await page.waitForURL(
+          (url) => url.searchParams.get('step') === 'review',
+        );
+        await page
+          .getByRole('heading', { name: 'Review', exact: true })
+          .waitFor();
+        await page.goto(page.url().replace('step=review', 'step=pricing'));
         // The saved answers read back after a reload.
         await page.reload();
         await page
@@ -3527,6 +3553,47 @@ try {
             path:
               evidence +
               '/platform-administrator-program-studio-' +
+              width +
+              '.png',
+            fullPage: true,
+          });
+        }
+        // Review: what follows from the answers, then confirmation.
+        await page.goto(page.url().replace('step=rules', 'step=review'));
+        await page.getByRole('region', { name: 'You must do' }).waitFor();
+        await page
+          .getByRole('checkbox', {
+            name: 'I have reviewed these answers and what follows from them',
+          })
+          .check();
+        await page
+          .getByRole('button', { name: 'Confirm review', exact: true })
+          .click();
+        // Publish: three separate actions, each shown done when taken.
+        await page.waitForURL(
+          (url) => url.searchParams.get('step') === 'publish',
+        );
+        await page
+          .getByRole('button', { name: 'Publish the program', exact: true })
+          .click();
+        await page
+          .getByRole('button', { name: 'Open registration', exact: true })
+          .click();
+        await page
+          .getByRole('button', { name: 'Close registration', exact: true })
+          .waitFor();
+        await page
+          .getByRole('button', { name: 'Put the page live', exact: true })
+          .click();
+        await page
+          .getByRole('button', { name: 'Take the page down', exact: true })
+          .waitFor();
+        for (const width of [390, 1440]) {
+          await inspect(page, 'Program Studio publish', width);
+          await page.screenshot({
+            path:
+              evidence +
+              '/platform-administrator-program-studio-publish-' +
               width +
               '.png',
             fullPage: true,

@@ -273,6 +273,9 @@ void test(
           ['calendar', false],
           ['admission', false],
           ['pricing', false],
+          ['website', false],
+          ['review', false],
+          ['publish', false],
         ],
       );
       assert.equal(program.settings.calendar.pattern, null);
@@ -926,8 +929,103 @@ void test(
         [
           ['admission', true],
           ['pricing', true],
+          ['website', false],
+          ['review', false],
+          ['publish', false],
         ],
       );
+
+      // Website: the page's own words. Facts come from the answers.
+      const pageBody = {
+        headline: 'Build robots after school',
+        summary: 'Young makers design, build and test robots in small teams.',
+        highlights: ['Small teams', '  Real tools  '],
+        sections: [
+          {
+            heading: 'What learners do',
+            body: 'Each week they build and test a new mechanism.',
+          },
+        ],
+        questions: [
+          { question: 'What should they bring?', answer: 'Nothing at all.' },
+        ],
+      };
+      const setPage = (
+        idempotencyKey: string,
+        expectedRevision: number,
+        page: typeof pageBody,
+      ) =>
+        client.PUT(
+          '/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/page',
+          {
+            headers,
+            params: { path: versionPath },
+            body: { expectedRevision, ...page, idempotencyKey },
+          },
+        );
+      const blankHeadline = await setPage('page-blank-00001', 9, {
+        ...pageBody,
+        headline: '  ',
+      });
+      assert.equal(blankHeadline.response.status, 422);
+      assert.match(JSON.stringify(blankHeadline.error), /headline/);
+      const written = await setPage('page-saved-00001', 9, pageBody);
+      assert.equal(written.response.status, 200);
+      assert.equal(written.data?.revision, 10);
+      assert.deepEqual(written.data?.page, {
+        ...pageBody,
+        highlights: ['Small teams', 'Real tools'],
+      });
+
+      // Review: what follows from the answers, each with its reason.
+      const reviewPath = {
+        headers,
+        params: { path: versionPath },
+      };
+      const review = await client.GET(
+        '/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/review',
+        reviewPath,
+      );
+      assert.equal(review.response.status, 200);
+      const ids = (items: { id: string; reason: string }[] | undefined) =>
+        (items ?? []).map((item) => item.id);
+      assert.ok(ids(review.data?.organization).includes('staff_screening'));
+      assert.ok(ids(review.data?.families).includes('birth_date'));
+      assert.ok(ids(review.data?.families).includes('application'));
+      assert.ok(
+        ids(review.data?.acknowledgements).includes('guardian_consent'),
+      );
+      assert.ok(ids(review.data?.acknowledgements).includes('waitlist'));
+      assert.ok(
+        [
+          ...(review.data?.organization ?? []),
+          ...(review.data?.families ?? []),
+          ...(review.data?.acknowledgements ?? []),
+        ].every((item) => item.reason.startsWith('Because ')),
+      );
+      assert.ok(ids(review.data?.claims).includes('credit'));
+      assert.equal(review.data?.current, null);
+      const confirm = (
+        idempotencyKey: string,
+        expectedRevision: number,
+        jurisdictionId: string | null,
+      ) =>
+        client.PUT(
+          '/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/review',
+          {
+            ...reviewPath,
+            body: { expectedRevision, jurisdictionId, idempotencyKey },
+          },
+        );
+      assert.equal(
+        (await confirm('review-unknown-01', 10, randomUUID())).response.status,
+        422,
+      );
+      const confirmed = await confirm('review-saved-0001', 10, null);
+      assert.equal(confirmed.response.status, 200);
+      assert.equal(confirmed.data?.revision, 11);
+      assert.equal(confirmed.data?.review.current, true);
+      assert.equal(confirmed.data?.review.reviewedRevision, 11);
 
       // A locked blueprint field refuses another value.
       psql(
@@ -1114,6 +1212,103 @@ void test(
         listed.data?.items.map((item) => [item.id, item.state]),
         [[exceptionId, 'approved']],
       );
+
+      // Publication: three separate actions. A change after the review
+      // makes it stale, so publishing waits for a new confirmation.
+      const changed = await setPage('page-changed-0001', 11, {
+        ...pageBody,
+        summary: 'Young makers design, build and test robots together.',
+      });
+      assert.equal(changed.data?.review.current, false);
+      const publish = (idempotencyKey: string, expectedRevision: number) =>
+        client.POST(
+          '/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/publication',
+          { ...reviewPath, body: { expectedRevision, idempotencyKey } },
+        );
+      const stale = await publish('publish-stale-001', 12);
+      assert.equal(stale.response.status, 422);
+      assert.equal(
+        (await confirm('review-again-0001', 12, null)).data?.revision,
+        13,
+      );
+      const published = await publish('publish-saved-001', 13);
+      assert.equal(published.response.status, 200);
+      assert.equal(published.data?.registrationOpen, false);
+      assert.equal(published.data?.pageLive, false);
+      assert.equal(
+        (await publish('publish-saved-001', 13)).data?.offeringId,
+        published.data?.offeringId,
+      );
+      const afterPublish = await client.GET(
+        '/api/v1/organizations/{organizationId}/programs/{programId}/configuration',
+        { headers, params: { path: { ...org, programId: program.programId } } },
+      );
+      assert.equal(afterPublish.data?.versionState, 'published');
+      assert.equal(afterPublish.data?.status, 'active');
+      assert.equal(afterPublish.data?.editable, false);
+      assert.equal(afterPublish.data?.steps[9]?.complete, true);
+      assert.equal(
+        psql(
+          database,
+          `SELECT o.status || ':' || ov.state FROM offerings o
+             JOIN offering_versions ov ON ov.offering_id = o.id
+            WHERE o.id = '${published.data?.offeringId}'`,
+        ),
+        'available:published',
+      );
+      // The published answers no longer change.
+      assert.equal(
+        (await setPage('page-after-pub-01', 13, pageBody)).response.status,
+        422,
+      );
+      // The page is not public until it is put live.
+      const publicPage = () =>
+        client.GET('/api/v1/public/programs/{programId}', {
+          params: { path: { programId: program.programId } },
+        });
+      assert.equal((await publicPage()).response.status, 404);
+      const release = (
+        path: 'registration' | 'page-state',
+        idempotencyKey: string,
+        expectedRevision: number,
+        value: boolean,
+      ) =>
+        client.PUT(
+          `/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/${path}` as '/api/v1/organizations/{organizationId}/program-versions/{programVersionId}/registration',
+          {
+            ...reviewPath,
+            body: (path === 'registration'
+              ? { expectedRevision, open: value, idempotencyKey }
+              : { expectedRevision, live: value, idempotencyKey }) as never,
+          },
+        );
+      const opened = await release(
+        'registration',
+        'registration-open-1',
+        1,
+        true,
+      );
+      assert.equal(opened.response.status, 200);
+      assert.equal(opened.data?.registrationOpen, true);
+      assert.equal(opened.data?.revision, 2);
+      assert.equal(
+        (await release('registration', 'registration-stale', 1, true)).response
+          .status,
+        409,
+      );
+      const live = await release('page-state', 'page-live-000001', 2, true);
+      assert.equal(live.data?.pageLive, true);
+      const shown = await publicPage();
+      assert.equal(shown.response.status, 200);
+      assert.equal(shown.data?.registrationOpen, true);
+      assert.equal(
+        shown.data?.settings.page.summary,
+        'Young makers design, build and test robots together.',
+      );
+      assert.equal(shown.data?.settings.pricing.priceModel, 'free');
+      const down = await release('page-state', 'page-down-000001', 3, false);
+      assert.equal(down.data?.pageLive, false);
+      assert.equal((await publicPage()).response.status, 404);
 
       // Another organization's admin cannot read or change the program.
       credentials.replace(outsider.credential ?? '');

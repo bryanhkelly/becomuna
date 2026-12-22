@@ -6,7 +6,10 @@ import {
   type ProgramCalendarDraft,
   type ProgramOutcomesDraft,
   type ProgramPricingDraft,
+  type ProgramReviewDraft,
   type ProgramRulesDraft,
+  type ProgramStudioPublishAction,
+  type ProgramWebsiteDraft,
   type ProgramStartDraft,
   type ProgramStudioCurrentStep,
   type ProgramStudioStep,
@@ -18,7 +21,7 @@ import {
   useAdministrationForm,
 } from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
-import { queryView } from '../lib/page-state.js';
+import { commandState, queryView } from '../lib/page-state.js';
 import {
   answeredAudience,
   audienceBody,
@@ -42,13 +45,20 @@ import {
   eligibilityKindOptions,
   issuerOptions,
   issuersPath,
+  obligations,
   optionsPath,
   organizationPath,
   outcomesCheck,
+  pageBody,
+  pageCheck,
   pricingBody,
   pricingCheck,
   pricingKeys,
   pricingOptions,
+  programFacts,
+  reviewCheck,
+  reviewPath,
+  reviewSections,
   rulesBody,
   rulesCheck,
   rulesFor,
@@ -57,7 +67,9 @@ import {
   savedAudience,
   savedCalendar,
   savedOutcomes,
+  savedPage,
   savedPricing,
+  savedReview,
   savedRules,
   unitOptions,
   verificationOptions,
@@ -67,8 +79,9 @@ import {
 import { programPath } from '../lib/programs.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 
-/** Program Studio's steps. The first seven are built; Website, Review and Publish follow. */
+/** Program Studio's ten steps, in studio order. */
 const stepTitles = [
   ['start', 'Start from', 'A blueprint or a blank program'],
   ['audience', "Who it's for", 'Ages, grades and families'],
@@ -88,7 +101,10 @@ type StepId =
   | 'rules'
   | 'calendar'
   | 'admission'
-  | 'pricing';
+  | 'pricing'
+  | 'website'
+  | 'review'
+  | 'publish';
 const builtSteps: readonly StepId[] = [
   'start',
   'audience',
@@ -97,6 +113,9 @@ const builtSteps: readonly StepId[] = [
   'calendar',
   'admission',
   'pricing',
+  'website',
+  'review',
+  'publish',
 ];
 
 /** The catalogs and blueprints every step reads, for the selected organization. */
@@ -308,7 +327,7 @@ function ProgramStudio({ programId }: { programId: string }) {
   const requested = search.get('step');
   const current: StepId = builtSteps.includes(requested as StepId)
     ? (requested as StepId)
-    : (builtSteps.find((id) => !complete.includes(id)) ?? 'pricing');
+    : (builtSteps.find((id) => !complete.includes(id)) ?? 'publish');
   const writable =
     data !== undefined && data.editable && data.versionState === 'draft';
   const locked = !data
@@ -471,8 +490,207 @@ function ProgramStudio({ programId }: { programId: string }) {
           },
         ),
       ),
+    onAccepted: () => setSearch({ step: 'website' }, { replace: true }),
     refresh,
   });
+
+  // What follows from the answers, read again whenever they change.
+  const review = useSdkQuery(
+    `${scopeKey}:program-review:${organizationId}:${data?.programVersionId ?? ''}:${settings?.revision ?? 0}`,
+    async (signal) =>
+      data?.configured
+        ? unwrap(
+            await client.GET(reviewPath, {
+              headers,
+              signal,
+              params: { path: versionPath },
+            }),
+          )
+        : undefined,
+  );
+  const facts = programFacts(settings, options.data, calendarChoices.data);
+
+  const page = useAdministrationForm<ProgramWebsiteDraft, Settings>({
+    initial: savedPage(settings, data),
+    draftKey: `${data?.programVersionId ?? ''}:${settings?.revision ?? 0}`,
+    validate: (draft) => pageCheck(draft).errors,
+    accepted: 'Page saved.',
+    submit: async (draft, idempotencyKey) =>
+      unwrap(
+        await client.PUT(
+          `${organizationPath}/program-versions/{programVersionId}/page`,
+          {
+            headers,
+            params: { path: versionPath },
+            body: {
+              expectedRevision: settings?.revision ?? 1,
+              ...pageBody(draft),
+              idempotencyKey,
+            },
+          },
+        ),
+      ),
+    onAccepted: () => setSearch({ step: 'review' }, { replace: true }),
+    refresh,
+  });
+
+  const unfinished = stepTitles
+    .filter(
+      ([id]) =>
+        !['start', 'review', 'publish'].includes(id) && !complete.includes(id),
+    )
+    .map(([, title]) => title);
+  const confirmation = useAdministrationForm<ProgramReviewDraft, Settings>({
+    initial: savedReview(settings),
+    draftKey: `${data?.programVersionId ?? ''}:${settings?.revision ?? 0}`,
+    validate: (draft) => reviewCheck(draft, unfinished),
+    accepted: 'Review confirmed.',
+    submit: async (draft, idempotencyKey) =>
+      unwrap(
+        await client.PUT(reviewPath, {
+          headers,
+          params: { path: versionPath },
+          body: {
+            expectedRevision: settings?.revision ?? 1,
+            jurisdictionId: draft.jurisdictionId || null,
+            idempotencyKey,
+          },
+        }),
+      ),
+    onAccepted: () => setSearch({ step: 'publish' }, { replace: true }),
+    refresh: [configuration.refetch, review.refetch],
+  });
+
+  // Publishing: three separate commands, each with its own lifecycle.
+  const release = data?.release ?? null;
+  const publication = useSdkMutation<unknown>();
+  const registration = useSdkMutation<unknown>();
+  const livePage = useSdkMutation<unknown>();
+  const publish = () =>
+    void publication.execute(
+      async (idempotencyKey) =>
+        unwrap(
+          await client.POST(
+            `${organizationPath}/program-versions/{programVersionId}/publication`,
+            {
+              headers,
+              params: { path: versionPath },
+              body: {
+                expectedRevision: settings?.revision ?? 1,
+                idempotencyKey,
+              },
+            },
+          ),
+        ),
+      { refresh },
+    );
+  const setRegistration = (open: boolean) =>
+    void registration.execute(
+      async (idempotencyKey) =>
+        unwrap(
+          await client.PUT(
+            `${organizationPath}/program-versions/{programVersionId}/registration`,
+            {
+              headers,
+              params: { path: versionPath },
+              body: {
+                expectedRevision: release?.revision ?? 1,
+                open,
+                idempotencyKey,
+              },
+            },
+          ),
+        ),
+      { refresh, intent: `registration:${String(open)}` },
+    );
+  const setPageLive = (live: boolean) =>
+    void livePage.execute(
+      async (idempotencyKey) =>
+        unwrap(
+          await client.PUT(
+            `${organizationPath}/program-versions/{programVersionId}/page-state`,
+            {
+              headers,
+              params: { path: versionPath },
+              body: {
+                expectedRevision: release?.revision ?? 1,
+                live,
+                idempotencyKey,
+              },
+            },
+          ),
+        ),
+      { refresh, intent: `page:${String(live)}` },
+    );
+  const reviewed = complete.includes('review');
+  // Only a draft can be published. Once published the version is no longer
+  // editable, but its author still opens and closes registration and the page.
+  const canPublish = data?.editable === true;
+  const publishActions: ProgramStudioPublishAction[] = [
+    {
+      id: 'publish',
+      title: 'Publish the program',
+      description:
+        'Publishes these answers and creates the offering families register through. The answers no longer change.',
+      state: release ? 'done' : reviewed ? 'available' : 'blocked',
+      ...(release ? { doneAt: release.publishedAt } : {}),
+      ...(!release && !reviewed
+        ? { blockedReason: 'Confirm the review first.' }
+        : {}),
+      command: commandState(publication, 'Program published.'),
+      ...(!release && reviewed && canPublish ? { onAction: publish } : {}),
+    },
+    {
+      id: 'open_registration',
+      title: 'Open registration',
+      description: 'Families may register for the program.',
+      state: release?.registrationOpen
+        ? 'done'
+        : release
+          ? 'available'
+          : 'blocked',
+      ...(release?.registrationOpen && release.registrationChangedAt
+        ? { doneAt: release.registrationChangedAt }
+        : {}),
+      ...(!release ? { blockedReason: 'Publish the program first.' } : {}),
+      command: commandState(registration, 'Registration is open.'),
+      ...(release && !release.registrationOpen
+        ? { onAction: () => setRegistration(true) }
+        : {}),
+      ...(release?.registrationOpen
+        ? {
+            undo: {
+              label: 'Close registration',
+              onAction: () => setRegistration(false),
+              command: commandState(registration, 'Registration is closed.'),
+            },
+          }
+        : {}),
+    },
+    {
+      id: 'go_live',
+      title: 'Put the page live',
+      description: "Anyone can read the program's page.",
+      state: release?.pageLive ? 'done' : release ? 'available' : 'blocked',
+      ...(release?.pageLive && release.pageChangedAt
+        ? { doneAt: release.pageChangedAt }
+        : {}),
+      ...(!release ? { blockedReason: 'Publish the program first.' } : {}),
+      command: commandState(livePage, 'The page is live.'),
+      ...(release && !release.pageLive
+        ? { onAction: () => setPageLive(true) }
+        : {}),
+      ...(release?.pageLive
+        ? {
+            undo: {
+              label: 'Take the page down',
+              onAction: () => setPageLive(false),
+              command: commandState(livePage, 'The page is down.'),
+            },
+          }
+        : {}),
+    },
+  ];
 
   const chosen = data?.blueprint
     ? (blueprints.data?.items.find(
@@ -531,44 +749,94 @@ function ProgramStudio({ programId }: { programId: string }) {
                 ...(writable && settings ? { form: admission } : {}),
                 ...(locked ? { locked } : {}),
               }
-            : current === 'pricing'
+            : current === 'website'
               ? {
-                  kind: 'pricing',
-                  ...pricingOptions(options.data),
-                  rules: rulesFor(fields, pricingKeys, source),
-                  ...(writable && settings ? { form: pricing } : {}),
+                  kind: 'website',
+                  facts,
+                  claims: (review.data?.claims ?? []).map((claim) => ({
+                    id: claim.id,
+                    label: claim.label,
+                    state: claim.state,
+                    reason: claim.reason,
+                  })),
+                  sectionErrors: pageCheck(page.draft).sectionErrors,
+                  questionErrors: pageCheck(page.draft).questionErrors,
+                  ...(writable && settings ? { form: page } : {}),
                   ...(locked ? { locked } : {}),
                 }
-              : current === 'rules'
+              : current === 'review'
                 ? {
-                    kind: 'rules',
-                    eligibilityKinds: eligibilityKindOptions(options.data),
-                    verifications: verificationOptions(options.data),
-                    eligibilityErrors: rulesCheck(rules.draft)
-                      .eligibilityErrors,
-                    rules: rulesFor(fields, rulesKeys, source),
-                    ...(writable && settings ? { form: rules } : {}),
+                    kind: 'review',
+                    sections: reviewSections(
+                      stepTitles,
+                      complete,
+                      facts,
+                      settings,
+                    ),
+                    organization: obligations(review.data?.organization),
+                    families: obligations(review.data?.families),
+                    acknowledgements: obligations(
+                      review.data?.acknowledgements,
+                    ),
+                    jurisdictions: (review.data?.jurisdictions ?? []).map(
+                      (item) => ({
+                        value: item.jurisdictionId,
+                        label: item.name,
+                      }),
+                    ),
+                    ...(writable && settings ? { form: confirmation } : {}),
                     ...(locked ? { locked } : {}),
                   }
-                : {
-                    kind: 'outcomes',
-                    credentialTypes: credentialOptions(options.data),
-                    unitTypes: unitOptions(options.data),
-                    ...(issuers.data?.items.length
-                      ? { issuers: issuerOptions(issuers.data.items) }
-                      : {}),
-                    credentialErrors: outcomesCheck(
-                      outcomes.draft,
-                      options.data,
-                    ).credentialErrors,
-                    rules: rulesFor(
-                      fields,
-                      ['isCredit', 'isCertificate', 'credentialTypes'] as const,
-                      source,
-                    ),
-                    ...(writable && settings ? { form: outcomes } : {}),
-                    ...(locked ? { locked } : {}),
-                  };
+                : current === 'publish'
+                  ? {
+                      kind: 'publish',
+                      actions: publishActions,
+                      ...(data && !data.configured && locked ? { locked } : {}),
+                    }
+                  : current === 'pricing'
+                    ? {
+                        kind: 'pricing',
+                        ...pricingOptions(options.data),
+                        rules: rulesFor(fields, pricingKeys, source),
+                        ...(writable && settings ? { form: pricing } : {}),
+                        ...(locked ? { locked } : {}),
+                      }
+                    : current === 'rules'
+                      ? {
+                          kind: 'rules',
+                          eligibilityKinds: eligibilityKindOptions(
+                            options.data,
+                          ),
+                          verifications: verificationOptions(options.data),
+                          eligibilityErrors: rulesCheck(rules.draft)
+                            .eligibilityErrors,
+                          rules: rulesFor(fields, rulesKeys, source),
+                          ...(writable && settings ? { form: rules } : {}),
+                          ...(locked ? { locked } : {}),
+                        }
+                      : {
+                          kind: 'outcomes',
+                          credentialTypes: credentialOptions(options.data),
+                          unitTypes: unitOptions(options.data),
+                          ...(issuers.data?.items.length
+                            ? { issuers: issuerOptions(issuers.data.items) }
+                            : {}),
+                          credentialErrors: outcomesCheck(
+                            outcomes.draft,
+                            options.data,
+                          ).credentialErrors,
+                          rules: rulesFor(
+                            fields,
+                            [
+                              'isCredit',
+                              'isCertificate',
+                              'credentialTypes',
+                            ] as const,
+                            source,
+                          ),
+                          ...(writable && settings ? { form: outcomes } : {}),
+                          ...(locked ? { locked } : {}),
+                        };
   return (
     <ProgramStudioView
       frameId="main-content"

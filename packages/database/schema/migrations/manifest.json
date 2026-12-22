@@ -1708,6 +1708,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0171-native-media-recording-and-appointments and recorded its artifact checksum",
       "skippedMessage": "skipped 0171-native-media-recording-and-appointments; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0172-program-publication",
+      "sql": "0172-program-publication.sql",
+      "modelSha256": "ac1827284e5b7d6874c2ddb949e892bccdc74330df508a11e5e55c943a3b30b4",
+      "schemaSha256": "e98ec5a834b6c538a4ac4bd99826fb20a144d375436c71e52ee0902f6fdaf483",
+      "artifact": "../forward/0172-program-publication.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0172-program-publication and recorded its artifact checksum",
+      "skippedMessage": "skipped 0172-program-publication; recorded checksum matches the forward artifact"
     }
   ]
 }

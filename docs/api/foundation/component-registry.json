@@ -861,7 +861,8 @@
       "test_refs": [
         "apps/api/tests/integration/programs-enrollment.test.ts",
         "apps/api/tests/integration/launch-workflows.test.ts",
-        "apps/api/tests/integration/reference-workflows.test.ts"
+        "apps/api/tests/integration/reference-workflows.test.ts",
+        "apps/api/tests/integration/program-configuration.test.ts"
       ],
       "activates_operations": [
         "resolveWebsitePreview",
@@ -969,6 +970,17 @@
           "test_ref": "apps/api/tests/integration/launch-workflows.test.ts",
           "positive": "assert.equal(publicEvent.response.status, 200)",
           "negative": "assert.equal(hiddenEvent.response.status, 404)"
+        },
+        {
+          "operation_id": "getPublicProgramPage",
+          "method": "get",
+          "path": "/api/v1/public/programs/{programId}",
+          "mode": "public",
+          "workstream": "WS-06",
+          "policy": "Only a published program whose author put its page live is disclosed: the page it wrote, the facts from its published answers and whether registration is open. Drafts, unpublished programs and pages taken down are concealed as not found; no person, enrollment or review data is returned.",
+          "test_ref": "apps/api/tests/integration/program-configuration.test.ts",
+          "positive": "assert.equal(shown.response.status, 200)",
+          "negative": "assert.equal((await publicPage()).response.status, 404)"
         }
       ]
     },
