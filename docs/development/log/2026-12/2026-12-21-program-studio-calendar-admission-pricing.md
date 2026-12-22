@@ -19,7 +19,9 @@ Date: 2026-12-21. Continues the product owner's assignment to finish Program Stu
 
 ## Verification
 
-To be completed with the exact revision and runs.
+- Main `9df6e0f4`: `verify` and `browser-regression` passed (run 50936454541, 2026-12-22). The browser regression saves Rules, Calendar, Admission and Pricing as the platform administrator and reads the answers back after a reload.
+- Earlier runs on the branch found three test faults, all fixed before main: formatting, a closure fixture without its calendar event, a segmented control looked up as a radio group, and pricing refusals sent with duplicate funding sources (which the schema refuses first).
+- Locally: API and web typecheck, lint, build, web tests and the Brentwood checks.
 
 ## Remaining work
 
