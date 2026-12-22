@@ -1668,6 +1668,56 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0167-program-admission-pricing and recorded its artifact checksum",
       "skippedMessage": "skipped 0167-program-admission-pricing; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0168-native-media-enforcement",
+      "sql": "0168-native-media-enforcement.sql",
+      "modelSha256": "d50344f7238c110341636047fc755ce85710b431e40bd225f60d012ccebeca0b",
+      "schemaSha256": "8211297487d6162e5daf924500dc3ccefd7e376d20ce00333564e5e7207b689d",
+      "artifact": "../forward/0168-native-media-enforcement.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0168-native-media-enforcement and recorded its artifact checksum",
+      "skippedMessage": "skipped 0168-native-media-enforcement; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0169-organization-event-meeting-participation",
+      "sql": "0169-organization-event-meeting-participation.sql",
+      "modelSha256": "7aed977042953c934a709fd50de1da95acf362d91c1391fbe1706e927156b2cd",
+      "schemaSha256": "2dbe10eaabd21cf000340f34845543ae2693ab695985797ef5d2e33a5e6b232d",
+      "artifact": "../forward/0169-organization-event-meeting-participation.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0169-organization-event-meeting-participation and recorded its artifact checksum",
+      "skippedMessage": "skipped 0169-organization-event-meeting-participation; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0170-native-media-usage",
+      "sql": "0170-native-media-usage.sql",
+      "modelSha256": "440e14647e2ea7a76e13e7058e3ecca7dd357510c1f06138285f9daf7575856e",
+      "schemaSha256": "015989dfce80e418ab7e63c579c5c6bcdf1a6416eaa6fa70894c6c7787074cb6",
+      "artifact": "../forward/0170-native-media-usage.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0170-native-media-usage and recorded its artifact checksum",
+      "skippedMessage": "skipped 0170-native-media-usage; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0171-native-media-recording-and-appointments",
+      "sql": "0171-native-media-recording-and-appointments.sql",
+      "modelSha256": "440e14647e2ea7a76e13e7058e3ecca7dd357510c1f06138285f9daf7575856e",
+      "schemaSha256": "d66e7ffa4f69a3c774df8e924cdf41057caf00ba828c9d13c05e1d75c49523fd",
+      "artifact": "../forward/0171-native-media-recording-and-appointments.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0171-native-media-recording-and-appointments and recorded its artifact checksum",
+      "skippedMessage": "skipped 0171-native-media-recording-and-appointments; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0172-program-publication",
+      "sql": "0172-program-publication.sql",
+      "modelSha256": "ac1827284e5b7d6874c2ddb949e892bccdc74330df508a11e5e55c943a3b30b4",
+      "schemaSha256": "e98ec5a834b6c538a4ac4bd99826fb20a144d375436c71e52ee0902f6fdaf483",
+      "artifact": "../forward/0172-program-publication.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0172-program-publication and recorded its artifact checksum",
+      "skippedMessage": "skipped 0172-program-publication; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -7,6 +7,7 @@ import {
   notificationDigestText,
   notificationEmailSettings,
   notificationEmailText,
+  notificationUnsubscribeUrl,
   oneClickUnsubscribeHeaders,
   preferencesUnsubscribeHeader,
   webOriginSetting,
@@ -262,4 +263,40 @@ void test('optional email without the API origin names the preferences page', ()
   assert.deepEqual(preferencesUnsubscribeHeader('https://app.example.test'), {
     'List-Unsubscribe': '<https://app.example.test/me/settings/notifications>',
   });
+});
+
+void test('optional email and summaries link a one-click unsubscribe page', () => {
+  const url = notificationUnsubscribeUrl(
+    'https://app.example.test',
+    '550e8400-e29b-41d4-a716-446655440000',
+  );
+  assert.equal(
+    url,
+    'https://app.example.test/unsubscribe/notifications/550e8400-e29b-41d4-a716-446655440000',
+  );
+  assert.ok(
+    notificationEmailText(
+      'Absence recorded',
+      'learning',
+      'https://app.example.test',
+      url,
+    ).endsWith(`\n\nStop this kind of email: ${url}`),
+  );
+  assert.ok(
+    !notificationEmailText(
+      'Password changed',
+      null,
+      'https://app.example.test',
+      url,
+    ).includes('Stop this kind of email'),
+  );
+  assert.ok(
+    notificationDigestText(
+      'daily',
+      ['One'],
+      0,
+      'https://app.example.test',
+      url,
+    ).endsWith(`\n\nStop these summaries: ${url}`),
+  );
 });

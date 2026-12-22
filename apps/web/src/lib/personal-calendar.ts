@@ -209,6 +209,8 @@ export function accountCalendarEntry(item: {
   organizationName?: string | null;
   sourceId?: string | null;
   participantId?: string | null;
+  /** Becomuna-hosted video the person may join (0171). */
+  onlineMeeting?: 'event' | 'appointment' | null;
 }) {
   const start = new Date(item.startsAt);
   const end = new Date(item.endsAt);
@@ -248,7 +250,11 @@ export function accountCalendarEntry(item: {
           endMinute: end.getHours() * 60 + end.getMinutes(),
         }
       : {}),
-    ...(item.state === 'cancelled' ? { status: 'Cancelled' } : {}),
+    ...(item.state === 'cancelled'
+      ? { status: 'Cancelled' }
+      : item.onlineMeeting
+        ? { status: 'Online video' }
+        : {}),
   };
 }
 

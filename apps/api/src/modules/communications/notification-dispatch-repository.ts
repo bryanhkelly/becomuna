@@ -36,6 +36,17 @@ export function oneClickUnsubscribeHeaders(
   };
 }
 
+/**
+ * The web page that confirms a one-click unsubscribe from the email body.
+ * Opening it changes nothing; its button posts the token.
+ */
+export function notificationUnsubscribeUrl(
+  origin: string,
+  token: string,
+): string {
+  return `${origin}/unsubscribe/notifications/${encodeURIComponent(token)}`;
+}
+
 /** Where a person turns notification email on or off. */
 export function notificationPreferencesUrl(origin: string): string {
   return `${origin}/me/settings/notifications`;
@@ -155,12 +166,15 @@ export function notificationEmailSettings(
  * notification payload, so no grade, name or message text leaves the product.
  * `preference` names the preference row that turned the email on; it is
  * absent for a class that is always emailed (security, emergency and
- * transactional), and the footer then says so.
+ * transactional), and the footer then says so. `unsubscribeUrl`, given only
+ * for optional email, adds a link that turns this kind of email off without
+ * signing in.
  */
 export function notificationEmailText(
   title: string,
   preference: string | null,
   origin: string,
+  unsubscribeUrl?: string,
 ): string {
   return [
     title,
@@ -170,18 +184,23 @@ export function notificationEmailText(
     preference
       ? `You receive this email because ${preference} email is on in your notification preferences. Change it at ${origin}/me/settings/notifications`
       : `You receive this email because it is about your account, a transaction or an official record. It cannot be turned off. Your notification preferences: ${origin}/me/settings/notifications`,
+    ...(preference && unsubscribeUrl
+      ? ['', `Stop this kind of email: ${unsubscribeUrl}`]
+      : []),
   ].join('\n');
 }
 
 /**
  * A summary of activity notifications: the stored titles and fixed links,
  * nothing from the payloads. `remaining` counts titles left out of the list.
+ * `unsubscribeUrl` adds a link that stops the summary without signing in.
  */
 export function notificationDigestText(
   cadence: 'daily' | 'weekly',
   titles: readonly string[],
   remaining: number,
   origin: string,
+  unsubscribeUrl?: string,
 ): string {
   return [
     `Your ${cadence} Becomuna summary`,
@@ -192,6 +211,7 @@ export function notificationDigestText(
     `Sign in to Becomuna to see the details: ${origin}/notifications`,
     '',
     `You receive this summary because you chose a ${cadence} summary of update email in your notification preferences. Change it at ${origin}/me/settings/notifications`,
+    ...(unsubscribeUrl ? ['', `Stop these summaries: ${unsubscribeUrl}`] : []),
   ].join('\n');
 }
 
@@ -261,15 +281,14 @@ export function createNotificationDigestRepository(
           provider,
         ]);
         const row = optionalWorkerRow(result.rows);
-        const token =
-          row && settings.unsubscribeOrigin
-            ? await notificationUnsubscribeToken(
-                sql,
-                'notification_digest',
-                claim.deliveryId,
-                row.attempt_id,
-              )
-            : undefined;
+        const token = row
+          ? await notificationUnsubscribeToken(
+              sql,
+              'notification_digest',
+              claim.deliveryId,
+              row.attempt_id,
+            )
+          : undefined;
         return row
           ? {
               attemptId: row.attempt_id,
@@ -294,6 +313,9 @@ export function createNotificationDigestRepository(
                   row.titles,
                   row.remaining,
                   settings.origin,
+                  token
+                    ? notificationUnsubscribeUrl(settings.origin, token)
+                    : undefined,
                 ),
                 deliveryId: claim.deliveryId,
                 idempotencyKey: row.idempotency_key,
@@ -381,7 +403,7 @@ export function createNotificationDispatchRepository(
         const row = optionalWorkerRow(result.rows);
         const mandatory = row ? mandatoryClasses.has(row.message_class) : true;
         const token =
-          row && !mandatory && settings.unsubscribeOrigin
+          row && !mandatory
             ? await notificationUnsubscribeToken(
                 sql,
                 'notification_delivery',
@@ -416,6 +438,9 @@ export function createNotificationDispatchRepository(
                   row.subject,
                   row.category,
                   settings.origin,
+                  token
+                    ? notificationUnsubscribeUrl(settings.origin, token)
+                    : undefined,
                 ),
                 deliveryId: claim.deliveryId,
                 idempotencyKey: row.idempotency_key,

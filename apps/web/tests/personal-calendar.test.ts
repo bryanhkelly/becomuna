@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   accountCalendarDestination,
+  accountCalendarEntry,
   appointmentSlot,
   accountCalendarSourceLabel,
   orderPersonalCalendar,
@@ -96,4 +97,28 @@ void test('a chosen calendar slot prefills an hour-long appointment', () => {
   assert.equal(appointmentSlot('2026-12-21'), undefined);
   assert.equal(appointmentSlot('2026-02-30T09:00'), undefined);
   assert.equal(appointmentSlot('javascript:alert(1)'), undefined);
+});
+
+void test('entries with hosted video are marked online unless cancelled', () => {
+  const item = {
+    id: 'f1000000-0000-4000-8000-000000000221',
+    title: 'Advising',
+    source: 'personal' as const,
+    state: 'scheduled',
+    startsAt: '2026-12-21T18:00:00Z',
+    endsAt: '2026-12-21T19:00:00Z',
+  };
+  assert.equal(
+    accountCalendarEntry({ ...item, onlineMeeting: 'appointment' }).status,
+    'Online video',
+  );
+  assert.equal(accountCalendarEntry(item).status, undefined);
+  assert.equal(
+    accountCalendarEntry({
+      ...item,
+      state: 'cancelled',
+      onlineMeeting: 'appointment',
+    }).status,
+    'Cancelled',
+  );
 });

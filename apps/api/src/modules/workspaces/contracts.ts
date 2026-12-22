@@ -153,6 +153,11 @@ export const personalCalendarProjection = collectionSchemaOf(
       nullable: true,
     },
     respondedAt: nullableInstant,
+    onlineMeeting: {
+      type: 'string',
+      enum: ['event', 'appointment'],
+      nullable: true,
+    },
   }),
 );
 

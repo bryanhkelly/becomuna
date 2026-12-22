@@ -49,6 +49,21 @@ function withOccurrence<T>(
   );
 }
 
+function usageView(
+  organizationId: string,
+  row: repository.NativeMediaUsageRow,
+) {
+  return {
+    organizationId,
+    periodStart: new Date(row.period_start).toISOString(),
+    periodEnd: new Date(row.period_end).toISOString(),
+    usedMinutes: row.used_minutes,
+    monthlyParticipantMinutes: row.cap_minutes,
+    state: row.state,
+    revision: row.revision,
+  };
+}
+
 function iso(value: Date | null | undefined) {
   return value ? new Date(value).toISOString() : null;
 }
@@ -222,6 +237,50 @@ export function createNativeMediaService(
             revokedAt: iso(row?.revoked_at),
           };
         },
+      );
+    },
+
+    readUsage(credential: string, organizationId: string) {
+      return withManageOrganizationCommand(
+        database,
+        credential,
+        organizationId,
+        false,
+        async (sql, command) =>
+          usageView(
+            organizationId,
+            requireSingleMutationRow(
+              (await repository.readNativeMediaUsage(sql, command)).rows,
+            ),
+          ),
+      );
+    },
+
+    setUsageCap(
+      credential: string,
+      organizationId: string,
+      monthlyParticipantMinutes: number | null,
+      revision: number,
+    ) {
+      return withManageOrganizationCommand(
+        database,
+        credential,
+        organizationId,
+        false,
+        async (sql, command) =>
+          usageView(
+            organizationId,
+            requireSingleMutationRow(
+              (
+                await repository.setNativeMediaUsageCap(
+                  sql,
+                  command,
+                  monthlyParticipantMinutes,
+                  revision,
+                )
+              ).rows,
+            ),
+          ),
       );
     },
   };

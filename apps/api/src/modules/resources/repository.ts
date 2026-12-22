@@ -402,3 +402,228 @@ export function listGrants(
     [...commandArgs(command), direction, limit, after],
   );
 }
+
+export interface OrganizationEventMeetingStateRow {
+  organization_id: string;
+  meeting_kind: 'none' | 'external' | 'native';
+  can_join: boolean;
+  can_manage: boolean;
+  native_available: boolean;
+  starts_at: Date;
+  ends_at: Date;
+  admission_required: boolean;
+  admission: 'none' | 'waiting' | 'admitted' | 'denied' | 'removed';
+  participation: 'presenter' | 'participant';
+}
+
+export function organizationEventMeetingState(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+) {
+  return sql.query<OrganizationEventMeetingStateRow>(
+    'SELECT * FROM becomuna_auth.organization_event_meeting_state($1,$2,$3)',
+    [command.sessionId, command.digest, eventId],
+  );
+}
+
+export function authorizeOrganizationEventMeetingJoin(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+  requestId: string,
+) {
+  return sql.query<NativeMeetingJoinRow>(
+    'SELECT * FROM becomuna_auth.authorize_organization_event_meeting_join($1,$2,$3,$4)',
+    [command.sessionId, command.digest, eventId, requestId],
+  );
+}
+
+export function requestOrganizationEventMeetingAdmission(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+) {
+  return sql.query<{ admission: string }>(
+    'SELECT becomuna_auth.request_organization_event_meeting_admission($1,$2,$3) AS admission',
+    [command.sessionId, command.digest, eventId],
+  );
+}
+
+export function setOrganizationEventMeetingAdmission(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+  required: boolean,
+) {
+  return sql.query<{ admission_required: boolean }>(
+    'SELECT becomuna_auth.set_organization_event_meeting_admission($1,$2,$3,$4) AS admission_required',
+    [command.sessionId, command.digest, eventId, required],
+  );
+}
+
+export function decideOrganizationEventMeetingAdmission(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+  personId: string,
+  state: 'admitted' | 'denied' | 'removed',
+  presenter: boolean,
+) {
+  return sql.query<{
+    person_id: string;
+    state: 'admitted' | 'denied' | 'removed';
+    presenter: boolean;
+    revoked_connections: number;
+  }>(
+    'SELECT * FROM becomuna_auth.decide_organization_event_meeting_admission($1,$2,$3,$4,$5,$6)',
+    [command.sessionId, command.digest, eventId, personId, state, presenter],
+  );
+}
+
+export interface OrganizationEventMeetingParticipantRow {
+  person_id: string;
+  display_name: string;
+  invited: boolean;
+  registration_id: string | null;
+  registration_state:
+    'registered' | 'attended' | 'cancelled' | 'no_show' | null;
+  admission: 'waiting' | 'admitted' | 'denied' | 'removed' | null;
+  presenter: boolean;
+  first_joined_at: Date | null;
+  last_seen_at: Date | null;
+  connected: boolean;
+  connected_seconds: number;
+}
+
+export function organizationEventMeetingParticipants(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+) {
+  return sql.query<OrganizationEventMeetingParticipantRow>(
+    'SELECT * FROM becomuna_auth.organization_event_meeting_participants($1,$2,$3)',
+    [command.sessionId, command.digest, eventId],
+  );
+}
+
+export function recordOrganizationEventAttendance(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+  registrationId: string,
+  state: 'registered' | 'attended' | 'no_show',
+) {
+  return sql.query<{ state: string }>(
+    'SELECT becomuna_auth.record_organization_event_attendance($1,$2,$3,$4,$5) AS state',
+    [command.sessionId, command.digest, eventId, registrationId, state],
+  );
+}
+
+export function organizationEventMeetingParticipantTarget(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+  personId: string,
+) {
+  return sql.query<{ provider_room_name: string; provider_identity: string }>(
+    'SELECT * FROM becomuna_auth.organization_event_meeting_participant_target($1,$2,$3,$4)',
+    [command.sessionId, command.digest, eventId, personId],
+  );
+}
+
+export interface NativeMediaUsageRow {
+  period_start: Date;
+  period_end: Date;
+  used_minutes: number;
+  cap_minutes: number | null;
+  state: 'none' | 'within' | 'warning' | 'reached';
+  revision: number;
+}
+
+export function readNativeMediaUsage(sql: Sql, command: ResourceCommand) {
+  return sql.query<NativeMediaUsageRow>(
+    'SELECT * FROM becomuna_auth.read_native_media_usage($1,$2,$3)',
+    commandArgs(command),
+  );
+}
+
+export function setNativeMediaUsageCap(
+  sql: Sql,
+  command: ResourceCommand,
+  minutes: number | null,
+  revision: number,
+) {
+  return sql.query<NativeMediaUsageRow>(
+    'SELECT * FROM becomuna_auth.set_native_media_usage_cap($1,$2,$3,$4,$5)',
+    [...commandArgs(command), minutes, revision],
+  );
+}
+
+/** Refuses a just-authorized connection when its organization has reached
+ * its monthly cap; the caller's transaction then rolls the join back. */
+export async function requireNativeMediaUsageAvailable(
+  sql: Sql,
+  command: EventCommand,
+  connectionId: string,
+) {
+  await sql.query(
+    'SELECT becomuna_auth.require_native_media_usage_available($1,$2,$3)',
+    [command.sessionId, command.digest, connectionId],
+  );
+}
+
+export interface AppointmentMeetingStateRow {
+  organization_id: string;
+  meeting_kind: 'none' | 'external' | 'native';
+  can_join: boolean;
+  can_manage: boolean;
+  native_available: boolean;
+  starts_at: Date;
+  ends_at: Date;
+}
+
+export function appointmentMeetingState(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+) {
+  return sql.query<AppointmentMeetingStateRow>(
+    'SELECT * FROM becomuna_auth.appointment_meeting_state($1,$2,$3)',
+    [command.sessionId, command.digest, eventId],
+  );
+}
+
+export function provisionAppointmentNativeMeeting(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.provision_appointment_native_meeting($1,$2,$3) AS id',
+    [command.sessionId, command.digest, eventId],
+  );
+}
+
+export function detachAppointmentNativeMeeting(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.detach_appointment_native_meeting($1,$2,$3) AS id',
+    [command.sessionId, command.digest, eventId],
+  );
+}
+
+export function authorizeAppointmentMeetingJoin(
+  sql: Sql,
+  command: EventCommand,
+  eventId: string,
+  requestId: string,
+) {
+  return sql.query<NativeMeetingJoinRow>(
+    'SELECT * FROM becomuna_auth.authorize_appointment_meeting_join($1,$2,$3,$4)',
+    [command.sessionId, command.digest, eventId, requestId],
+  );
+}

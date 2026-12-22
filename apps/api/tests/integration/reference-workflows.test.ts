@@ -17,6 +17,10 @@ import {
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { createDatabase } from '../../src/foundation/database.js';
+import {
+  createNativeMediaEnforcementRepository,
+  runNativeMediaEnforcementPass,
+} from '../../src/modules/resources/native-media-enforcement.js';
 import { createNativeMediaReceiptRepository } from '../../src/modules/resources/native-media-receipts.js';
 
 const DATABASE = 'becomuna_test_api';
@@ -4497,6 +4501,315 @@ void test(
                WHERE revoked_at IS NULL`,
           ).trim(),
           '0',
+        );
+
+        // The restricted media worker ends the removed room at LiveKit (0168).
+        const providerCalls: string[] = [];
+        const enforcement = await runNativeMediaEnforcementPass(
+          createNativeMediaEnforcementRepository(
+            mediaWorker,
+            LIVEKIT_CONNECTION,
+          ),
+          {
+            deleteRoom: (room) => {
+              providerCalls.push(`delete ${room}`);
+              return Promise.resolve();
+            },
+            removeParticipant: (room, identity) => {
+              providerCalls.push(`remove ${room} ${identity}`);
+              return Promise.resolve();
+            },
+          },
+          100,
+        );
+        const eventRoom = psql(
+          DATABASE,
+          `SELECT mr.provider_room_name FROM native_meeting_room_instances mr
+             JOIN event_virtual_meetings evm ON evm.id=mr.association_id
+            WHERE evm.event_id='${videoEvent}'`,
+        ).trim();
+        assert.match(eventRoom, /^bc-room-[a-f0-9]{64}$/);
+        assert.ok(providerCalls.includes(`delete ${eventRoom}`));
+        assert.equal(enforcement.failed, 0);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM native_media_enforcements e
+               JOIN native_meeting_room_instances mr ON mr.id=e.room_instance_id
+              WHERE mr.provider_room_name='${eventRoom}'
+                AND e.action='close_room' AND e.completed_at IS NOT NULL`,
+          ).trim(),
+          '1',
+        );
+
+        // Organizer controls (0169): a waiting room, a speaker, removal,
+        // muting, who joined and attendance, on a second event.
+        const panel = 'f3200000-0000-4000-8000-000000000213';
+        psql(
+          DATABASE,
+          `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+             VALUES ('${panel}','f1000000-0000-4000-8000-000000000041',
+               'Fields panel','community_event',now()-interval '1 minute',
+               now()+interval '1 hour','scheduled');
+           INSERT INTO interest_events(id,event_id,title,purpose,visibility,publication_state,revision)
+             VALUES ('${panel}','${panel}','Fields panel','community','invited','published',1);
+           INSERT INTO calendar_participants(id,event_id,person_id,role,response_state,responded_at)
+             VALUES ('f3200000-0000-4000-8000-000000000214','${panel}','${IDS.milo}','invitee','accepted',now());
+           INSERT INTO prospects(id,owner_id,person_id,status)
+             VALUES ('f3200000-0000-4000-8000-000000000215','${IDS.fields}','${IDS.milo}','new');
+           INSERT INTO interest_event_registrations(id,event_id,prospect_id,state)
+             VALUES ('f3200000-0000-4000-8000-000000000216','${panel}',
+               'f3200000-0000-4000-8000-000000000215','registered');`,
+        );
+        const panelEvent = { params: { path: { eventId: panel } } };
+        const panelPerson = {
+          params: { path: { eventId: panel, personId: IDS.milo } },
+        };
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        assert.equal(
+          (await client.POST(videoPath, panelEvent)).response.status,
+          200,
+        );
+        const settings = await client.PUT(
+          '/api/v1/me/calendar/events/{eventId}/video/settings',
+          { ...panelEvent, body: { admissionRequired: true } },
+        );
+        assert.equal(settings.data?.admissionRequired, true);
+
+        await signIn('learner-b');
+        const panelJoin = (key: string) =>
+          client.POST('/api/v1/me/calendar/events/{eventId}/video/join', {
+            ...panelEvent,
+            body: { idempotencyKey: key },
+          });
+        assert.equal(
+          (await panelJoin('panel-learner-b-01')).response.status,
+          404,
+        );
+        const asked = await client.POST(
+          '/api/v1/me/calendar/events/{eventId}/video/admission',
+          panelEvent,
+        );
+        assert.equal(asked.data?.admission, 'waiting');
+        const waiting = await client.GET(videoPath, panelEvent);
+        assert.equal(waiting.data?.admissionRequired, true);
+        assert.equal(waiting.data?.admission, 'waiting');
+        assert.equal(waiting.data?.canJoin, false);
+        assert.equal(
+          (
+            await client.GET(
+              '/api/v1/me/calendar/events/{eventId}/video/participants',
+              panelEvent,
+            )
+          ).response.status,
+          404,
+        );
+
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        const listed = await client.GET(
+          '/api/v1/me/calendar/events/{eventId}/video/participants',
+          panelEvent,
+        );
+        const row = listed.data?.items.find((i) => i.personId === IDS.milo);
+        assert.equal(row?.admission, 'waiting');
+        assert.equal(row?.invited, true);
+        assert.equal(row?.registrationState, 'registered');
+        const speaker = await client.POST(
+          '/api/v1/me/calendar/events/{eventId}/video/participants/{personId}/decision',
+          { ...panelPerson, body: { state: 'admitted', presenter: true } },
+        );
+        assert.equal(speaker.data?.state, 'admitted');
+        assert.equal(speaker.data?.presenter, true);
+
+        await signIn('learner-b');
+        const spoke = await panelJoin('panel-learner-b-02');
+        assert.equal(spoke.data?.participation, 'presenter');
+
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        const removed = await client.POST(
+          '/api/v1/me/calendar/events/{eventId}/video/participants/{personId}/decision',
+          { ...panelPerson, body: { state: 'removed', presenter: false } },
+        );
+        assert.equal(removed.data?.revokedConnections, 1);
+        // A removed person has no live connection, so there is nothing to
+        // mute and the provider is not called.
+        assert.equal(
+          (
+            await client.POST(
+              '/api/v1/me/calendar/events/{eventId}/video/participants/{personId}/mute',
+              panelPerson,
+            )
+          ).data?.mutedTracks,
+          0,
+        );
+        const attended = await client.POST(
+          '/api/v1/me/calendar/events/{eventId}/video/attendance',
+          {
+            ...panelEvent,
+            body: {
+              registrationId: 'f3200000-0000-4000-8000-000000000216',
+              state: 'attended',
+            },
+          },
+        );
+        assert.equal(attended.data?.state, 'attended');
+
+        await signIn('learner-b');
+        assert.equal(
+          (await panelJoin('panel-learner-b-03')).response.status,
+          404,
+        );
+        assert.equal(
+          (await client.GET(videoPath, panelEvent)).data?.admission,
+          'removed',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT state FROM interest_event_registrations
+               WHERE id='f3200000-0000-4000-8000-000000000216'`,
+          ).trim(),
+          'attended',
+        );
+
+        // REF-08 lists this person's own event registrations.
+        psql(
+          DATABASE,
+          `DELETE FROM interest_event_registrations
+             WHERE id='f3200000-0000-4000-8000-000000000216';
+           DELETE FROM prospects WHERE id='f3200000-0000-4000-8000-000000000215';`,
+        );
+
+        // Usage (0170): five minutes of provider-observed time, then a cap
+        // the organization has reached refuses a new join; clearing it lets
+        // the organizer in again.
+        psql(
+          DATABASE,
+          `INSERT INTO native_media_observations(id,room_instance_id,provider_connection_id,
+             connection_id,provider_event_id,event_kind,provider_room_sid,
+             provider_participant_sid,occurred_at,payload_digest,signal_hash)
+           SELECT gen_random_uuid(),mc.room_instance_id,mr.provider_connection_id,mc.id,
+             'ref-usage-1','participant_joined','RM_ref_usage','PA_ref_usage',
+             clock_timestamp()-interval '5 minutes',repeat('a',64),repeat('b',64)
+             FROM native_meeting_connections mc
+             JOIN native_meeting_room_instances mr ON mr.id=mc.room_instance_id
+            WHERE mr.owner_id='${IDS.fields}'
+            ORDER BY mc.authorized_at LIMIT 1;`,
+        );
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        const usagePath =
+          '/api/v1/organizations/{organizationId}/native-media/usage';
+        const usage = await client.GET(usagePath, account);
+        assert.equal(usage.data?.state, 'none');
+        assert.equal(usage.data?.monthlyParticipantMinutes, null);
+        assert.ok((usage.data?.usedMinutes ?? 0) >= 4);
+        const capped = await client.PUT(usagePath, {
+          ...account,
+          body: { monthlyParticipantMinutes: 1, revision: 0 },
+        });
+        assert.equal(capped.data?.state, 'reached');
+        assert.equal(
+          (
+            await client.PUT(usagePath, {
+              ...account,
+              body: { monthlyParticipantMinutes: 2, revision: 0 },
+            })
+          ).response.status,
+          409,
+        );
+        const refused = await panelJoin('panel-organizer-usage-01');
+        assert.equal(refused.response.status, 409);
+        assert.equal(refused.error?.code, 'usage_limit_reached');
+        const cleared = await client.PUT(usagePath, {
+          ...account,
+          body: { monthlyParticipantMinutes: null, revision: 1 },
+        });
+        assert.equal(cleared.data?.state, 'none');
+        assert.equal(
+          (await panelJoin('panel-organizer-usage-02')).data?.participation,
+          'presenter',
+        );
+        await signIn('learner-b');
+        // Only the organization's managers see its usage.
+        assert.ok(
+          [403, 404].includes(
+            (await client.GET(usagePath, account)).response.status,
+          ),
+        );
+
+        // Appointment video (0171): the owner of an appointment on their own
+        // calendar adds video, sees it marked in their calendar list and
+        // presents; someone it does not involve cannot see it.
+        const appointmentId = 'f3200000-0000-4000-8000-000000000221';
+        psql(
+          DATABASE,
+          `INSERT INTO calendars(id,operation_id,name,timezone,owner_person_id)
+             VALUES ('f3200000-0000-4000-8000-000000000220','${IDS.fieldsOperation}',
+               'Milo','UTC','${IDS.milo}')
+             ON CONFLICT DO NOTHING;
+           INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+             SELECT '${appointmentId}',c.id,'Advising','meeting',
+               now()-interval '1 minute',now()+interval '1 hour','scheduled'
+               FROM calendars c
+              WHERE c.operation_id='${IDS.fieldsOperation}' AND c.owner_person_id='${IDS.milo}';
+           INSERT INTO calendar_participants(id,event_id,person_id,role,response_state,responded_at)
+             VALUES ('f3200000-0000-4000-8000-000000000222','${appointmentId}',
+               '${IDS.milo}','organizer','accepted',now());`,
+        );
+        const appointment = { params: { path: { eventId: appointmentId } } };
+        const appointmentPath =
+          '/api/v1/me/calendar/appointments/{eventId}/video';
+        await signIn('learner-a');
+        assert.equal(
+          (await client.GET(appointmentPath, appointment)).response.status,
+          404,
+        );
+        await signIn('learner-b');
+        const appointmentBefore = await client.GET(
+          appointmentPath,
+          appointment,
+        );
+        assert.equal(appointmentBefore.data?.meetingKind, 'none');
+        assert.equal(appointmentBefore.data?.canManage, true);
+        assert.equal(appointmentBefore.data?.nativeAvailable, true);
+        assert.equal(
+          (await client.POST(appointmentPath, appointment)).response.status,
+          200,
+        );
+        const calendarList = await client.GET('/api/v1/me/calendar', {
+          params: {
+            query: {
+              startsAt: new Date(Date.now() - 3_600_000).toISOString(),
+              endsAt: new Date(Date.now() + 3_600_000).toISOString(),
+            },
+          },
+        });
+        assert.equal(
+          calendarList.data?.items.find((item) => item.id === appointmentId)
+            ?.onlineMeeting,
+          'appointment',
+        );
+        const owned = await client.POST(
+          '/api/v1/me/calendar/appointments/{eventId}/video/join',
+          { ...appointment, body: { idempotencyKey: 'appointment-milo-01' } },
+        );
+        assert.equal(owned.data?.participation, 'presenter');
+        assert.equal(
+          (
+            await client.POST(
+              '/api/v1/me/calendar/appointments/{eventId}/video/removal',
+              appointment,
+            )
+          ).response.status,
+          200,
+        );
+        assert.equal(
+          (await client.GET(appointmentPath, appointment)).data?.meetingKind,
+          'none',
         );
 
         // Leave the account revoked, as REF-07N does.

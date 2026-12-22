@@ -45808,6 +45808,401 @@
       "verbs": "Request, approve, decline or revoke an age exception",
       "history": "Each request and decision is an audited program command",
       "security": "No direct table access"
+    },
+    "native_media_enforcements": {
+      "domain": "01 Foundation",
+      "meaning": "Provider enforcement queue: a native room to close or a participant to remove at the media provider; not attendance and not a lifecycle command",
+      "introduced_by_forward": "0168-native-media-enforcement.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "room_instance_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "connection_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "requested_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "attempts",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "last_attempted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "native_media_enforcements_room_instance_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "room_instance_id"
+          ],
+          "target_table": "native_meeting_room_instances",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_media_enforcements_connection_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "connection_id"
+          ],
+          "target_table": "native_meeting_connections",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_media_enforcements_action_check",
+          "kind": "check",
+          "expression": "action IN ('close_room','remove_participant')"
+        },
+        {
+          "name": "native_media_enforcements_reason_check",
+          "kind": "check",
+          "expression": "reason IN ('room_closed','event_cancelled','connection_revoked')"
+        },
+        {
+          "name": "native_media_enforcements_attempts_check",
+          "kind": "check",
+          "expression": "attempts >= 0"
+        },
+        {
+          "name": "native_media_enforcements_target_check",
+          "kind": "check",
+          "expression": "(action='close_room' AND connection_id IS NULL) OR (action='remove_participant' AND connection_id IS NOT NULL)"
+        },
+        {
+          "name": "native_media_enforcements_completion_check",
+          "kind": "check",
+          "expression": "completed_at IS NULL OR completed_at >= requested_at"
+        },
+        {
+          "name": "native_media_enforcements_one_close",
+          "kind": "partial_unique",
+          "columns": [
+            "room_instance_id"
+          ],
+          "predicate": "action = 'close_room'"
+        },
+        {
+          "name": "native_media_enforcements_one_removal",
+          "kind": "partial_unique",
+          "columns": [
+            "connection_id"
+          ],
+          "predicate": "action = 'remove_participant'"
+        }
+      ],
+      "constraints": [
+        "One close per room instance and one removal per connection intent; a removal is not queued once its room is being closed."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Queued, leased and completed only by the restricted realtime worker",
+      "history": "Completed work is kept as the record of provider enforcement",
+      "security": "Realtime worker executes the claim and complete commands only; no table access for the application or the worker"
+    },
+    "organization_event_meeting_settings": {
+      "domain": "01 Foundation",
+      "meaning": "How an organization event's Becomuna-hosted video admits people; absent means anyone eligible joins directly",
+      "introduced_by_forward": "0169-organization-event-meeting-participation.sql",
+      "columns": [
+        {
+          "name": "calendar_event_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "admission_required",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "1"
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "organization_event_meeting_settings_calendar_event_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "calendar_event_id"
+          ],
+          "target_table": "calendar_events",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "organization_event_meeting_settings_updated_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "updated_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "organization_event_meeting_settings_revision_check",
+          "kind": "check",
+          "expression": "revision >= 1"
+        }
+      ],
+      "constraints": [
+        "At most one setting per calendar event; changed only by the event's organizers."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Set by an organizer of the event",
+      "history": "Revision counts changes; audited",
+      "security": "No direct table access; organizer commands only"
+    },
+    "organization_event_meeting_admissions": {
+      "domain": "01 Foundation",
+      "meaning": "One person's standing in an organization event's video: waiting, admitted (optionally as a presenter), denied or removed; not attendance",
+      "introduced_by_forward": "0169-organization-event-meeting-participation.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "calendar_event_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "presenter",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "requested_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "decided_by",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "calendar_event_id",
+          "person_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "organization_event_meeting_admissions_calendar_event_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "calendar_event_id"
+          ],
+          "target_table": "calendar_events",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "organization_event_meeting_admissions_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "organization_event_meeting_admissions_decided_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "decided_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "organization_event_meeting_admissions_state_check",
+          "kind": "check",
+          "expression": "state IN ('waiting','admitted','denied','removed')"
+        },
+        {
+          "name": "organization_event_meeting_admissions_decision_check",
+          "kind": "check",
+          "expression": "(state='waiting') = (decided_by IS NULL AND decided_at IS NULL)"
+        },
+        {
+          "name": "organization_event_meeting_admissions_presenter_check",
+          "kind": "check",
+          "expression": "NOT presenter OR state='admitted'"
+        }
+      ],
+      "constraints": [
+        "One standing per person and event; only admitted people present."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Requested by an attendee; decided by an organizer of the event",
+      "history": "Decisions are audited",
+      "security": "No direct table access; attendee and organizer commands only"
+    },
+    "native_media_usage_caps": {
+      "domain": "01 Foundation",
+      "meaning": "An organization's monthly limit on Becomuna-hosted video participant minutes; absent means no limit",
+      "introduced_by_forward": "0170-native-media-usage.sql",
+      "columns": [
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "monthly_participant_minutes",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "1"
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "native_media_usage_caps_organization_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "organization_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_media_usage_caps_updated_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "updated_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "native_media_usage_caps_monthly_participant_minutes_check",
+          "kind": "check",
+          "expression": "monthly_participant_minutes BETWEEN 1 AND 100000000"
+        },
+        {
+          "name": "native_media_usage_caps_revision_check",
+          "kind": "check",
+          "expression": "revision >= 1"
+        }
+      ],
+      "constraints": [
+        "At most one cap per organization; changed only by its managers."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Set or cleared by an organization manager",
+      "history": "Revision counts changes; audited",
+      "security": "No direct table access; manager commands only; joins check it before a credential is issued"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

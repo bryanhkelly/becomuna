@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 92bcc522e8f4a3f7f7489d5d7e20e5c4fa4f6713966293f0de1ed3ca8d87c2a0
+-- SHA256: ac1827284e5b7d6874c2ddb949e892bccdc74330df508a11e5e55c943a3b30b4
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -79873,6 +79873,1281 @@ BEGIN
 END $fn$;
 REVOKE ALL ON FUNCTION becomuna_auth.set_program_pricing(uuid,text,uuid,uuid,integer,jsonb,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.set_program_pricing(uuid,text,uuid,uuid,integer,jsonb,uuid) TO becomuna_app;
+
+-- forward/0168-native-media-enforcement.sql
+-- 0168-native-media-enforcement (WS-REALTIME).
+-- Becomuna's records already close rooms and revoke connection intents when
+-- video is removed, an account is revoked or an organizer removes someone.
+-- The provider room keeps running until it is told otherwise. This queue holds
+-- what must no longer be live at the provider: one close per room instance and
+-- one removal per connection intent. The restricted realtime worker claims the
+-- work, calls LiveKit's room service and completes it. A room or participant
+-- the provider no longer has counts as done.
+-- No existing table or function changes.
+
+CREATE TABLE public.native_media_enforcements (
+  id uuid PRIMARY KEY,
+  room_instance_id uuid NOT NULL REFERENCES public.native_meeting_room_instances(id),
+  connection_id uuid REFERENCES public.native_meeting_connections(id),
+  action text NOT NULL CHECK (action IN ('close_room','remove_participant')),
+  reason text NOT NULL CHECK (reason IN ('room_closed','event_cancelled','connection_revoked')),
+  requested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  last_attempted_at timestamptz,
+  completed_at timestamptz,
+  CONSTRAINT native_media_enforcements_target_check CHECK (
+    (action='close_room' AND connection_id IS NULL)
+    OR (action='remove_participant' AND connection_id IS NOT NULL)),
+  CONSTRAINT native_media_enforcements_completion_check CHECK (
+    completed_at IS NULL OR completed_at >= requested_at)
+);
+COMMENT ON TABLE public.native_media_enforcements IS
+  'Provider enforcement queue: what must no longer be live at the media provider. Not attendance and not a lifecycle command.';
+CREATE UNIQUE INDEX native_media_enforcements_one_close
+  ON public.native_media_enforcements(room_instance_id) WHERE action='close_room';
+CREATE UNIQUE INDEX native_media_enforcements_one_removal
+  ON public.native_media_enforcements(connection_id) WHERE action='remove_participant';
+REVOKE ALL ON TABLE public.native_media_enforcements FROM PUBLIC,becomuna_app,becomuna_realtime_worker;
+
+-- Queue what must no longer be live, then lease pending work. Only rooms
+-- created in the last seven days are considered: older provider rooms have
+-- long since emptied and closed. A lease lasts 30 seconds; each failed
+-- attempt waits longer, up to ten minutes, and work stops after 20 attempts.
+CREATE FUNCTION becomuna_auth.claim_native_media_enforcements(
+  p_provider_connection uuid,p_limit integer
+) RETURNS TABLE(enforcement_id uuid,action text,room_name text,participant_identity text,attempts integer)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  v_now timestamptz := clock_timestamp();
+BEGIN
+  IF p_provider_connection IS NULL OR p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN
+    RAISE EXCEPTION 'Invalid native media enforcement claim' USING ERRCODE='22023';
+  END IF;
+
+  INSERT INTO public.native_media_enforcements(id,room_instance_id,action,reason)
+  SELECT gen_random_uuid(),mr.id,'close_room',
+    CASE WHEN mr.closed_at IS NOT NULL OR pc.state IS DISTINCT FROM 'active' THEN 'room_closed'
+         ELSE 'event_cancelled' END
+    FROM public.native_meeting_room_instances mr
+    JOIN public.provider_connections pc ON pc.id=mr.provider_connection_id
+    JOIN public.event_virtual_meetings evm ON evm.id=mr.association_id
+    JOIN public.calendar_events ce ON ce.id=evm.event_id
+   WHERE mr.provider_connection_id=p_provider_connection
+     AND mr.created_at > v_now - interval '7 days'
+     AND (mr.closed_at IS NOT NULL OR pc.state IS DISTINCT FROM 'active'
+       OR evm.detached_at IS NOT NULL OR ce.state='cancelled')
+  ON CONFLICT (room_instance_id) WHERE action='close_room' DO NOTHING;
+
+  INSERT INTO public.native_media_enforcements(id,room_instance_id,connection_id,action,reason)
+  SELECT gen_random_uuid(),mr.id,mc.id,'remove_participant','connection_revoked'
+    FROM public.native_meeting_connections mc
+    JOIN public.native_meeting_room_instances mr ON mr.id=mc.room_instance_id
+   WHERE mr.provider_connection_id=p_provider_connection
+     AND mr.created_at > v_now - interval '7 days'
+     AND mc.revoked_at IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM public.native_media_enforcements e
+       WHERE e.room_instance_id=mr.id AND e.action='close_room')
+  ON CONFLICT (connection_id) WHERE action='remove_participant' DO NOTHING;
+
+  RETURN QUERY
+  WITH due AS (
+    SELECT e.id FROM public.native_media_enforcements e
+      JOIN public.native_meeting_room_instances mr ON mr.id=e.room_instance_id
+     WHERE mr.provider_connection_id=p_provider_connection
+       AND e.completed_at IS NULL AND e.attempts < 20
+       AND (e.last_attempted_at IS NULL OR e.last_attempted_at <= v_now
+         - least(interval '10 minutes', interval '30 seconds' * power(2,greatest(e.attempts-1,0))::integer))
+     ORDER BY e.requested_at,e.id
+     LIMIT p_limit
+     FOR UPDATE OF e SKIP LOCKED
+  ), leased AS (
+    UPDATE public.native_media_enforcements e
+       SET attempts=e.attempts+1,last_attempted_at=v_now
+      FROM due WHERE e.id=due.id
+    RETURNING e.id,e.action,e.room_instance_id,e.connection_id,e.attempts
+  )
+  SELECT l.id,l.action,mr.provider_room_name,mc.provider_identity,l.attempts
+    FROM leased l
+    JOIN public.native_meeting_room_instances mr ON mr.id=l.room_instance_id
+    LEFT JOIN public.native_meeting_connections mc ON mc.id=l.connection_id
+   ORDER BY l.id;
+END $$;
+
+-- Complete leased work. Completing twice returns the same id; work of another
+-- provider connection is refused.
+CREATE FUNCTION becomuna_auth.complete_native_media_enforcement(
+  p_provider_connection uuid,p_enforcement uuid
+) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_id uuid;
+BEGIN
+  UPDATE public.native_media_enforcements e
+     SET completed_at=coalesce(e.completed_at,greatest(clock_timestamp(),e.requested_at))
+    FROM public.native_meeting_room_instances mr
+   WHERE e.id=p_enforcement AND mr.id=e.room_instance_id
+     AND mr.provider_connection_id=p_provider_connection
+  RETURNING e.id INTO v_id;
+  IF v_id IS NULL THEN
+    RAISE EXCEPTION 'Native media enforcement not found' USING ERRCODE='42501';
+  END IF;
+  RETURN v_id;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.claim_native_media_enforcements(uuid,integer),
+  becomuna_auth.complete_native_media_enforcement(uuid,uuid) FROM PUBLIC,becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.claim_native_media_enforcements(uuid,integer),
+  becomuna_auth.complete_native_media_enforcement(uuid,uuid) TO becomuna_realtime_worker;
+
+-- forward/0169-organization-event-meeting-participation.sql
+-- 0169-organization-event-meeting-participation (WS-REALTIME).
+-- Organizer controls for an organization event's Becomuna-hosted video:
+-- a waiting room the organizer admits people from, speakers (presenters)
+-- chosen among attendees, removal from the meeting, who joined, and marking
+-- a registration attended or a no-show. People who belong to the event's
+-- organization may join a published members event, as invitees and
+-- registered people may.
+--
+-- The 0164 functions stay unchanged for the API that calls them. This adds a
+-- second join, status and eligibility path that applies the new rules, so it
+-- may be applied before the API release that uses it.
+
+CREATE TABLE public.organization_event_meeting_settings (
+  calendar_event_id uuid PRIMARY KEY REFERENCES public.calendar_events(id),
+  admission_required boolean NOT NULL DEFAULT false,
+  updated_by uuid NOT NULL REFERENCES public.persons(id),
+  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  revision integer NOT NULL DEFAULT 1 CHECK (revision >= 1)
+);
+COMMENT ON TABLE public.organization_event_meeting_settings IS
+  'How an organization event''s Becomuna-hosted video admits people; absent means anyone eligible joins directly.';
+REVOKE ALL ON TABLE public.organization_event_meeting_settings FROM PUBLIC,becomuna_app;
+
+CREATE TABLE public.organization_event_meeting_admissions (
+  id uuid PRIMARY KEY,
+  calendar_event_id uuid NOT NULL REFERENCES public.calendar_events(id),
+  person_id uuid NOT NULL REFERENCES public.persons(id),
+  state text NOT NULL CHECK (state IN ('waiting','admitted','denied','removed')),
+  presenter boolean NOT NULL DEFAULT false,
+  requested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  decided_by uuid REFERENCES public.persons(id),
+  decided_at timestamptz,
+  UNIQUE (calendar_event_id,person_id),
+  CONSTRAINT organization_event_meeting_admissions_decision_check CHECK (
+    (state='waiting') = (decided_by IS NULL AND decided_at IS NULL)),
+  CONSTRAINT organization_event_meeting_admissions_presenter_check CHECK (
+    NOT presenter OR state='admitted')
+);
+COMMENT ON TABLE public.organization_event_meeting_admissions IS
+  'One person''s standing in an organization event''s video: waiting, admitted (optionally as a presenter), denied or removed. Not attendance.';
+REVOKE ALL ON TABLE public.organization_event_meeting_admissions FROM PUBLIC,becomuna_app;
+
+-- An invitee who has not declined, or a person registered for the event,
+-- including one already marked attended while it runs.
+CREATE FUNCTION becomuna_auth.organization_event_meeting_attendee(
+  p_person uuid,p_event uuid,p_interest uuid,p_organization uuid
+) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS(
+      SELECT 1 FROM public.calendar_participants cp
+      WHERE cp.event_id=p_event AND cp.person_id=p_person AND cp.role='invitee'
+        AND cp.response_state IS DISTINCT FROM 'declined')
+    OR EXISTS(
+      SELECT 1 FROM public.interest_event_registrations r
+      JOIN public.prospects pr ON pr.id=r.prospect_id
+      WHERE r.event_id=p_interest AND r.state IN ('registered','attended')
+        AND pr.person_id=p_person AND pr.owner_id=p_organization)
+$$;
+
+-- Everything that decides what the actor may do in the event's video.
+CREATE FUNCTION becomuna_auth.organization_event_meeting_access(p_actor uuid,p_event uuid)
+RETURNS TABLE(calendar_event_id uuid,interest_event_id uuid,operation_id uuid,
+  organization_id uuid,event_state text,publication_state text,
+  starts_at timestamptz,ends_at timestamptz,organizer boolean,attendee boolean,
+  admission_required boolean,admission text,presenter boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT s.calendar_event_id,s.interest_event_id,s.operation_id,s.organization_id,
+    s.event_state,s.publication_state,s.starts_at,s.ends_at,
+    COALESCE(becomuna_auth.organization_event_authorized(s.operation_id),false),
+    s.publication_state='published' AND (
+      becomuna_auth.organization_event_meeting_attendee(
+        p_actor,s.calendar_event_id,s.interest_event_id,s.organization_id)
+      OR (i.visibility='members' AND EXISTS(
+        SELECT 1 FROM becomuna_auth.actor_organizations() o
+        WHERE o.organization_id=s.organization_id))),
+    COALESCE(st.admission_required,false),
+    a.state,
+    COALESCE(a.presenter,false)
+  FROM becomuna_auth.organization_event_media_scope(p_event) s
+  JOIN public.interest_events i ON i.id=s.interest_event_id
+  LEFT JOIN public.organization_event_meeting_settings st ON st.calendar_event_id=s.calendar_event_id
+  LEFT JOIN public.organization_event_meeting_admissions a
+    ON a.calendar_event_id=s.calendar_event_id AND a.person_id=p_actor
+$$;
+
+-- Who may join now, and the event's current native meeting. Organizers join
+-- as presenters. Attendees join as participants, or as presenters once an
+-- organizer makes them speakers; denied and removed people do not join, and
+-- while admission is required only admitted people do.
+CREATE FUNCTION becomuna_auth.organization_event_meeting_admission_eligibility(
+  p_session uuid,p_digest text,p_event uuid
+) RETURNS TABLE(association_id uuid,meeting_id uuid,owner_id uuid,
+  connection_id uuid,actor_id uuid,participation text,consumer_id uuid)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_now timestamptz := clock_timestamp();
+  v_access record;
+  v_meeting record;
+BEGIN
+  SELECT * INTO v_access FROM becomuna_auth.organization_event_meeting_access(v_actor,p_event);
+  IF NOT FOUND OR v_access.event_state<>'scheduled'
+    OR v_access.starts_at-interval '15 minutes'>v_now OR v_access.ends_at<=v_now THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  IF NOT v_access.organizer AND (NOT v_access.attendee
+    OR v_access.admission IN ('denied','removed')
+    OR (v_access.admission_required AND v_access.admission IS DISTINCT FROM 'admitted')) THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT a.id AS association_id,m.id AS meeting_id,r.owner_id,r.connection_id
+    INTO v_meeting
+    FROM public.event_virtual_meetings a
+    JOIN public.virtual_meetings m ON m.id=a.meeting_id AND m.resource_id=a.resource_id
+    JOIN public.external_resources r ON r.id=m.resource_id
+    JOIN public.external_resource_versions v ON v.id=a.resource_version_id AND v.resource_id=r.id
+    JOIN public.provider_connections pc ON pc.id=r.connection_id AND pc.owner_id=r.owner_id
+    WHERE a.event_id=v_access.calendar_event_id AND a.consumer_id=v_access.organization_id
+      AND a.detached_at IS NULL AND a.grant_id IS NULL
+      AND m.state='active' AND r.state='active' AND r.resource_kind='meeting'
+      AND r.provider='native' AND r.owner_id=v_access.organization_id
+      AND pc.provider='native' AND pc.state='active'
+      AND v.resolution_state IN ('recognized','resolved','restricted');
+  IF NOT FOUND THEN RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501'; END IF;
+  RETURN QUERY SELECT v_meeting.association_id,v_meeting.meeting_id,v_meeting.owner_id,
+    v_meeting.connection_id,v_actor,
+    CASE WHEN v_access.organizer OR v_access.presenter THEN 'presenter' ELSE 'participant' END,
+    v_access.organization_id;
+END $$;
+
+-- Room and connection intent, as authorize_native_organization_event_media_join,
+-- with the admission rules above.
+CREATE FUNCTION becomuna_auth.authorize_organization_event_meeting_join(
+  p_session uuid,p_digest text,p_event uuid,p_request uuid
+) RETURNS TABLE(owner_organization_id uuid,room_instance_id uuid,actor_person_id uuid,
+  connection_id uuid,provider_connection_id uuid,participation text,
+  provider_room_name text,provider_identity text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  target record;
+  v_room public.native_meeting_room_instances%ROWTYPE;
+  v_connection public.native_meeting_connections%ROWTYPE;
+  v_room_id uuid := gen_random_uuid();
+  v_connection_id uuid := gen_random_uuid();
+BEGIN
+  IF p_request IS NULL THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO STRICT target
+    FROM becomuna_auth.organization_event_meeting_admission_eligibility(p_session,p_digest,p_event);
+  INSERT INTO public.native_meeting_room_instances(id,association_id,owner_id,provider_connection_id,provider_room_name)
+    VALUES(v_room_id,target.association_id,target.owner_id,target.connection_id,
+      becomuna_auth.native_media_room_name(target.owner_id,v_room_id))
+    ON CONFLICT (association_id) DO NOTHING;
+  SELECT * INTO STRICT v_room FROM public.native_meeting_room_instances mr
+    WHERE mr.association_id=target.association_id FOR UPDATE;
+  SELECT * INTO STRICT target
+    FROM becomuna_auth.organization_event_meeting_admission_eligibility(p_session,p_digest,p_event);
+  IF v_room.association_id IS DISTINCT FROM target.association_id
+    OR v_room.closed_at IS NOT NULL
+    OR v_room.owner_id IS DISTINCT FROM target.owner_id
+    OR v_room.provider_connection_id IS DISTINCT FROM target.connection_id THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_connection FROM public.native_meeting_connections mc
+    WHERE mc.room_instance_id=v_room.id AND mc.actor_person_id=target.actor_id AND mc.request_id=p_request;
+  IF FOUND THEN
+    IF v_connection.auth_session_id IS DISTINCT FROM p_session
+      OR v_connection.participation IS DISTINCT FROM target.participation
+      OR v_connection.revoked_at IS NOT NULL THEN
+      RAISE EXCEPTION 'Meeting connection replay conflict' USING ERRCODE='23505';
+    END IF;
+  ELSE
+    INSERT INTO public.native_meeting_connections(id,room_instance_id,actor_person_id,auth_session_id,request_id,participation,provider_identity)
+      VALUES(v_connection_id,v_room.id,target.actor_id,p_session,p_request,target.participation,
+        becomuna_auth.native_media_participant_identity(target.owner_id,v_room.id,target.actor_id,v_connection_id))
+      RETURNING * INTO v_connection;
+    INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+      VALUES(gen_random_uuid(),target.actor_id,p_session,'meeting.native.join.authorized','calendar_event',p_event,clock_timestamp(),
+        jsonb_build_object('associationId',target.association_id,'meetingId',target.meeting_id,
+          'roomInstanceId',v_room.id,'connectionId',v_connection.id,'consumerId',target.consumer_id));
+  END IF;
+  RETURN QUERY SELECT v_room.owner_id,v_room.id,target.actor_id,v_connection.id,
+    v_room.provider_connection_id,v_connection.participation,v_room.provider_room_name,v_connection.provider_identity;
+END $$;
+
+-- The actor's view of the event's video. Refuses people with no part in it.
+CREATE FUNCTION becomuna_auth.organization_event_meeting_state(
+  p_session uuid,p_digest text,p_event uuid
+) RETURNS TABLE(organization_id uuid,meeting_kind text,can_join boolean,can_manage boolean,
+  native_available boolean,starts_at timestamptz,ends_at timestamptz,
+  admission_required boolean,admission text,participation text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_access record;
+  v_provider text;
+  v_join boolean := false;
+BEGIN
+  SELECT * INTO v_access FROM becomuna_auth.organization_event_meeting_access(v_actor,p_event);
+  IF NOT FOUND OR NOT (v_access.organizer OR v_access.attendee) THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT r.provider INTO v_provider
+    FROM public.event_virtual_meetings a
+    JOIN public.external_resources r ON r.id=a.resource_id
+    WHERE a.event_id=v_access.calendar_event_id AND a.detached_at IS NULL
+    ORDER BY a.attached_at DESC LIMIT 1;
+  IF v_provider='native' THEN
+    BEGIN
+      PERFORM 1 FROM becomuna_auth.organization_event_meeting_admission_eligibility(p_session,p_digest,p_event);
+      v_join := FOUND;
+    EXCEPTION WHEN insufficient_privilege THEN v_join := false;
+    END;
+  END IF;
+  RETURN QUERY SELECT v_access.organization_id,
+    CASE WHEN v_provider IS NULL THEN 'none' WHEN v_provider='native' THEN 'native' ELSE 'external' END,
+    v_join,
+    v_access.organizer AND v_access.event_state='scheduled' AND v_access.ends_at>clock_timestamp(),
+    EXISTS(SELECT 1 FROM public.provider_connections pc
+      WHERE pc.owner_id=v_access.organization_id AND pc.provider='native' AND pc.state='active'),
+    v_access.starts_at,v_access.ends_at,v_access.admission_required,
+    CASE WHEN v_access.organizer THEN 'admitted' ELSE COALESCE(v_access.admission,'none') END,
+    CASE WHEN v_access.organizer OR v_access.presenter THEN 'presenter' ELSE 'participant' END;
+END $$;
+
+-- An attendee asks to be let in. Idempotent: a decided admission is
+-- returned unchanged, and without required admission nobody waits.
+CREATE FUNCTION becomuna_auth.request_organization_event_meeting_admission(
+  p_session uuid,p_digest text,p_event uuid
+) RETURNS text
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_access record;
+  v_state text;
+BEGIN
+  SELECT * INTO v_access FROM becomuna_auth.organization_event_meeting_access(v_actor,p_event);
+  IF NOT FOUND OR NOT (v_access.organizer OR v_access.attendee) THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  IF v_access.organizer THEN RETURN 'admitted'; END IF;
+  IF v_access.admission IS NOT NULL THEN RETURN v_access.admission; END IF;
+  IF NOT v_access.admission_required THEN RETURN 'admitted'; END IF;
+  IF v_access.event_state<>'scheduled' OR v_access.ends_at<=clock_timestamp() THEN
+    RAISE EXCEPTION 'organization event is closed' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO public.organization_event_meeting_admissions(id,calendar_event_id,person_id,state)
+    VALUES(gen_random_uuid(),v_access.calendar_event_id,v_actor,'waiting')
+    ON CONFLICT (calendar_event_id,person_id) DO NOTHING;
+  SELECT a.state INTO STRICT v_state FROM public.organization_event_meeting_admissions a
+    WHERE a.calendar_event_id=v_access.calendar_event_id AND a.person_id=v_actor;
+  RETURN v_state;
+END $$;
+
+-- Lock the event for an organizer's change to its video participation.
+CREATE FUNCTION becomuna_auth.lock_organization_event_meeting_participation(
+  p_session uuid,p_digest text,p_event uuid
+) RETURNS TABLE(actor_id uuid,calendar_event_id uuid,interest_event_id uuid,organization_id uuid)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_scope record;
+BEGIN
+  SELECT * INTO v_scope FROM becomuna_auth.organization_event_media_scope(p_event);
+  IF NOT FOUND OR NOT COALESCE(becomuna_auth.organization_event_authorized(v_scope.operation_id),false) THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  PERFORM 1 FROM public.calendar_events e WHERE e.id=v_scope.calendar_event_id FOR UPDATE;
+  RETURN QUERY SELECT v_actor,v_scope.calendar_event_id,v_scope.interest_event_id,v_scope.organization_id;
+END $$;
+
+-- End a person's open connections to the event's rooms; the realtime worker
+-- then disconnects them at the provider (0168).
+CREATE FUNCTION becomuna_auth.revoke_organization_event_meeting_connections(
+  p_event uuid,p_person uuid,p_at timestamptz
+) RETURNS integer
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH revoked AS (
+    UPDATE public.native_meeting_connections mc SET revoked_at=p_at
+      FROM public.native_meeting_room_instances mr
+      JOIN public.event_virtual_meetings a ON a.id=mr.association_id
+     WHERE mc.room_instance_id=mr.id AND a.event_id=p_event
+       AND mc.actor_person_id=p_person AND mc.revoked_at IS NULL
+    RETURNING mc.id)
+  SELECT count(*)::integer FROM revoked
+$$;
+
+-- Require or stop requiring admission. Turning it off admits nobody who was
+-- denied or removed.
+CREATE FUNCTION becomuna_auth.set_organization_event_meeting_admission(
+  p_session uuid,p_digest text,p_event uuid,p_required boolean
+) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_lock record;
+  v_now timestamptz := clock_timestamp();
+BEGIN
+  IF p_required IS NULL THEN
+    RAISE EXCEPTION 'Invalid admission setting' USING ERRCODE='22023';
+  END IF;
+  SELECT * INTO STRICT v_lock FROM becomuna_auth.lock_organization_event_meeting_participation(p_session,p_digest,p_event);
+  INSERT INTO public.organization_event_meeting_settings AS s(calendar_event_id,admission_required,updated_by,updated_at)
+    VALUES(v_lock.calendar_event_id,p_required,v_lock.actor_id,v_now)
+    ON CONFLICT (calendar_event_id) DO UPDATE
+      SET admission_required=EXCLUDED.admission_required,updated_by=EXCLUDED.updated_by,
+        updated_at=EXCLUDED.updated_at,revision=s.revision+1
+      WHERE s.admission_required IS DISTINCT FROM EXCLUDED.admission_required;
+  IF FOUND THEN
+    INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+      VALUES(gen_random_uuid(),v_lock.actor_id,p_session,'meeting.native.admission.configured','calendar_event',
+        v_lock.calendar_event_id,v_now,jsonb_build_object('admissionRequired',p_required));
+  END IF;
+  RETURN p_required;
+END $$;
+
+-- An organizer admits, denies or removes an attendee, or makes an admitted
+-- attendee a speaker. Removing or denying someone, or changing whether they
+-- present, ends their open connections; an admitted person rejoins with the
+-- new role. Organizers cannot be removed from their own event.
+CREATE FUNCTION becomuna_auth.decide_organization_event_meeting_admission(
+  p_session uuid,p_digest text,p_event uuid,p_person uuid,p_state text,p_presenter boolean
+) RETURNS TABLE(person_id uuid,state text,presenter boolean,revoked_connections integer)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  v_lock record;
+  v_now timestamptz := clock_timestamp();
+  v_before public.organization_event_meeting_admissions%ROWTYPE;
+  v_after public.organization_event_meeting_admissions%ROWTYPE;
+  v_revoked integer := 0;
+  v_attendee boolean;
+BEGIN
+  IF p_person IS NULL OR p_state IS NULL OR p_state NOT IN ('admitted','denied','removed')
+    OR p_presenter IS NULL OR (p_presenter AND p_state<>'admitted') THEN
+    RAISE EXCEPTION 'Invalid admission decision' USING ERRCODE='22023';
+  END IF;
+  SELECT * INTO STRICT v_lock FROM becomuna_auth.lock_organization_event_meeting_participation(p_session,p_digest,p_event);
+  IF p_person=v_lock.actor_id THEN
+    RAISE EXCEPTION 'Organizers do not decide their own admission' USING ERRCODE='check_violation';
+  END IF;
+  -- The person must have a part in the event: an invitee, a registered
+  -- person, someone who already asked or joined, or, for a members event,
+  -- someone who belongs to the organization.
+  SELECT becomuna_auth.organization_event_meeting_attendee(
+      p_person,v_lock.calendar_event_id,v_lock.interest_event_id,v_lock.organization_id)
+    OR EXISTS(SELECT 1 FROM public.organization_event_meeting_admissions a
+      WHERE a.calendar_event_id=v_lock.calendar_event_id AND a.person_id=p_person)
+    OR EXISTS(SELECT 1 FROM public.native_meeting_connections mc
+      JOIN public.native_meeting_room_instances mr ON mr.id=mc.room_instance_id
+      JOIN public.event_virtual_meetings ev ON ev.id=mr.association_id
+      WHERE ev.event_id=v_lock.calendar_event_id AND mc.actor_person_id=p_person)
+    OR EXISTS(SELECT 1 FROM public.interest_events i
+      JOIN public.role_assignments ra ON ra.person_id=p_person AND ra.revoked_at IS NULL
+        AND ra.valid_from<=now() AND (ra.valid_to IS NULL OR ra.valid_to>now())
+      JOIN public.entity_refs s ON s.id=ra.scope_id
+      LEFT JOIN public.operations op_direct ON op_direct.id=s.operation_id
+      LEFT JOIN public.classes c ON c.id=s.class_id
+      LEFT JOIN public.deployments d ON d.id=COALESCE(s.deployment_id,c.deployment_id)
+      LEFT JOIN public.operations op_dep ON op_dep.id=d.operation_id
+      WHERE i.id=v_lock.interest_event_id AND i.visibility='members'
+        AND COALESCE(s.organization_id,op_direct.operator_id,op_dep.operator_id)=v_lock.organization_id)
+    INTO v_attendee;
+  IF NOT v_attendee THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_before FROM public.organization_event_meeting_admissions a
+    WHERE a.calendar_event_id=v_lock.calendar_event_id AND a.person_id=p_person FOR UPDATE;
+  IF FOUND AND v_before.state=p_state AND v_before.presenter=p_presenter THEN
+    RETURN QUERY SELECT p_person,v_before.state,v_before.presenter,0;
+    RETURN;
+  END IF;
+  INSERT INTO public.organization_event_meeting_admissions AS a(
+      id,calendar_event_id,person_id,state,presenter,requested_at,decided_by,decided_at)
+    VALUES(gen_random_uuid(),v_lock.calendar_event_id,p_person,p_state,p_presenter,v_now,v_lock.actor_id,v_now)
+    ON CONFLICT (calendar_event_id,person_id) DO UPDATE
+      SET state=EXCLUDED.state,presenter=EXCLUDED.presenter,
+        decided_by=EXCLUDED.decided_by,decided_at=EXCLUDED.decided_at
+    RETURNING * INTO v_after;
+  IF p_state<>'admitted' OR COALESCE(v_before.presenter,false) IS DISTINCT FROM p_presenter THEN
+    v_revoked := becomuna_auth.revoke_organization_event_meeting_connections(
+      v_lock.calendar_event_id,p_person,v_now);
+  END IF;
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),v_lock.actor_id,p_session,'meeting.native.admission.decided','calendar_event',
+      v_lock.calendar_event_id,v_now,jsonb_build_object('personId',p_person,'state',p_state,
+        'presenter',p_presenter,'previousState',v_before.state,'revokedConnections',v_revoked));
+  RETURN QUERY SELECT p_person,v_after.state,v_after.presenter,v_revoked;
+END $$;
+
+-- Who is waiting, admitted, denied or removed, and who joined: each person's
+-- first join, last time seen and connected time from authenticated provider
+-- observations, with their registration. A join is not attendance.
+CREATE FUNCTION becomuna_auth.organization_event_meeting_participants(
+  p_session uuid,p_digest text,p_event uuid
+) RETURNS TABLE(person_id uuid,display_name text,invited boolean,registration_id uuid,
+  registration_state text,admission text,presenter boolean,first_joined_at timestamptz,
+  last_seen_at timestamptz,connected boolean,connected_seconds integer)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  v_lock record;
+  v_now timestamptz := clock_timestamp();
+BEGIN
+  SELECT * INTO STRICT v_lock FROM becomuna_auth.lock_organization_event_meeting_participation(p_session,p_digest,p_event);
+  RETURN QUERY
+  WITH connections AS (
+    SELECT mc.id,mc.actor_person_id
+      FROM public.native_meeting_connections mc
+      JOIN public.native_meeting_room_instances mr ON mr.id=mc.room_instance_id
+      JOIN public.event_virtual_meetings ev ON ev.id=mr.association_id
+     WHERE ev.event_id=v_lock.calendar_event_id
+  ), spans AS (
+    SELECT c.actor_person_id,
+      min(o.occurred_at) FILTER (WHERE o.event_kind='participant_joined') AS joined_at,
+      max(o.occurred_at) AS seen_at,
+      bool_or(o.event_kind='participant_joined') AND
+        count(*) FILTER (WHERE o.event_kind='participant_joined')
+          > count(*) FILTER (WHERE o.event_kind<>'participant_joined') AS open
+      FROM connections c
+      JOIN public.native_media_observations o ON o.connection_id=c.id
+     GROUP BY c.id,c.actor_person_id
+  ), people AS (
+    SELECT s.actor_person_id AS person_id,min(s.joined_at) AS first_joined_at,
+      max(s.seen_at) AS last_seen_at,bool_or(s.open) AS connected,
+      sum(extract(epoch FROM (CASE WHEN s.open THEN v_now ELSE s.seen_at END)
+        - s.joined_at))::integer AS connected_seconds
+      FROM spans s WHERE s.joined_at IS NOT NULL
+     GROUP BY s.actor_person_id
+  ), everyone AS (
+    SELECT p.person_id FROM people p
+    UNION SELECT a.person_id FROM public.organization_event_meeting_admissions a
+      WHERE a.calendar_event_id=v_lock.calendar_event_id
+    UNION SELECT c.actor_person_id FROM connections c
+  )
+  SELECT e.person_id,
+    COALESCE(NULLIF(btrim(pe.preferred_name),''),btrim(concat_ws(' ',pe.given_name,pe.family_name))),
+    EXISTS(SELECT 1 FROM public.calendar_participants cp WHERE cp.event_id=v_lock.calendar_event_id
+      AND cp.person_id=e.person_id AND cp.role='invitee'),
+    reg.id,reg.state,a.state,COALESCE(a.presenter,false),
+    p.first_joined_at,p.last_seen_at,COALESCE(p.connected,false),COALESCE(p.connected_seconds,0)
+  FROM everyone e
+  JOIN public.persons pe ON pe.id=e.person_id
+  LEFT JOIN people p ON p.person_id=e.person_id
+  LEFT JOIN public.organization_event_meeting_admissions a
+    ON a.calendar_event_id=v_lock.calendar_event_id AND a.person_id=e.person_id
+  LEFT JOIN LATERAL (
+    SELECT r.id,r.state FROM public.interest_event_registrations r
+      JOIN public.prospects pr ON pr.id=r.prospect_id
+     WHERE r.event_id=v_lock.interest_event_id AND pr.person_id=e.person_id
+       AND pr.owner_id=v_lock.organization_id
+     ORDER BY r.created_at DESC,r.id LIMIT 1) reg ON true
+  ORDER BY (a.state='waiting') DESC NULLS LAST,p.first_joined_at NULLS LAST,e.person_id;
+END $$;
+
+-- Mark a registration of the event attended or a no-show, or back to
+-- registered. Cancelled registrations stay cancelled.
+CREATE FUNCTION becomuna_auth.record_organization_event_attendance(
+  p_session uuid,p_digest text,p_event uuid,p_registration uuid,p_state text
+) RETURNS text
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_lock record;
+  v_before text;
+BEGIN
+  IF p_registration IS NULL OR p_state IS NULL OR p_state NOT IN ('registered','attended','no_show') THEN
+    RAISE EXCEPTION 'Invalid attendance' USING ERRCODE='22023';
+  END IF;
+  SELECT * INTO STRICT v_lock FROM becomuna_auth.lock_organization_event_meeting_participation(p_session,p_digest,p_event);
+  SELECT r.state INTO v_before FROM public.interest_event_registrations r
+    WHERE r.id=p_registration AND r.event_id=v_lock.interest_event_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501'; END IF;
+  IF v_before='cancelled' THEN
+    RAISE EXCEPTION 'registration is cancelled' USING ERRCODE='check_violation';
+  END IF;
+  IF v_before=p_state THEN RETURN p_state; END IF;
+  UPDATE public.interest_event_registrations SET state=p_state WHERE id=p_registration;
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),v_lock.actor_id,p_session,'event.registration.attendance_recorded','interest_event_registration',
+      p_registration,clock_timestamp(),jsonb_build_object('eventId',v_lock.calendar_event_id,'state',p_state,'previousState',v_before));
+  RETURN p_state;
+END $$;
+
+-- Where a person is connected now, so an organizer can mute them at the
+-- provider. Returns nothing when they have no open connection.
+CREATE FUNCTION becomuna_auth.organization_event_meeting_participant_target(
+  p_session uuid,p_digest text,p_event uuid,p_person uuid
+) RETURNS TABLE(provider_room_name text,provider_identity text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_lock record;
+BEGIN
+  SELECT * INTO STRICT v_lock FROM becomuna_auth.lock_organization_event_meeting_participation(p_session,p_digest,p_event);
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),v_lock.actor_id,p_session,'meeting.native.participant.mute_requested','calendar_event',
+      v_lock.calendar_event_id,clock_timestamp(),jsonb_build_object('personId',p_person));
+  RETURN QUERY
+  SELECT mr.provider_room_name,mc.provider_identity
+    FROM public.native_meeting_connections mc
+    JOIN public.native_meeting_room_instances mr ON mr.id=mc.room_instance_id
+    JOIN public.event_virtual_meetings ev ON ev.id=mr.association_id
+   WHERE ev.event_id=v_lock.calendar_event_id AND ev.detached_at IS NULL
+     AND mr.closed_at IS NULL AND mc.actor_person_id=p_person AND mc.revoked_at IS NULL
+   ORDER BY mc.authorized_at,mc.id;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.organization_event_meeting_attendee(uuid,uuid,uuid,uuid),
+  becomuna_auth.organization_event_meeting_access(uuid,uuid),
+  becomuna_auth.organization_event_meeting_admission_eligibility(uuid,text,uuid),
+  becomuna_auth.lock_organization_event_meeting_participation(uuid,text,uuid),
+  becomuna_auth.revoke_organization_event_meeting_connections(uuid,uuid,timestamptz)
+  FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.authorize_organization_event_meeting_join(uuid,text,uuid,uuid),
+  becomuna_auth.organization_event_meeting_state(uuid,text,uuid),
+  becomuna_auth.request_organization_event_meeting_admission(uuid,text,uuid),
+  becomuna_auth.set_organization_event_meeting_admission(uuid,text,uuid,boolean),
+  becomuna_auth.decide_organization_event_meeting_admission(uuid,text,uuid,uuid,text,boolean),
+  becomuna_auth.organization_event_meeting_participants(uuid,text,uuid),
+  becomuna_auth.record_organization_event_attendance(uuid,text,uuid,uuid,text),
+  becomuna_auth.organization_event_meeting_participant_target(uuid,text,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.authorize_organization_event_meeting_join(uuid,text,uuid,uuid),
+  becomuna_auth.organization_event_meeting_state(uuid,text,uuid),
+  becomuna_auth.request_organization_event_meeting_admission(uuid,text,uuid),
+  becomuna_auth.set_organization_event_meeting_admission(uuid,text,uuid,boolean),
+  becomuna_auth.decide_organization_event_meeting_admission(uuid,text,uuid,uuid,text,boolean),
+  becomuna_auth.organization_event_meeting_participants(uuid,text,uuid),
+  becomuna_auth.record_organization_event_attendance(uuid,text,uuid,uuid,text),
+  becomuna_auth.organization_event_meeting_participant_target(uuid,text,uuid,uuid) TO becomuna_app;
+
+-- forward/0170-native-media-usage.sql
+-- 0170-native-media-usage (WS-REALTIME).
+-- How much Becomuna-hosted video an organization uses, and a monthly cap.
+-- Usage is participant time in the organization's native rooms (Class
+-- Sessions and organization events alike), measured from authenticated
+-- provider observations: each join until the participant's next leave or
+-- aborted connection, or until now while they are still connected. Months
+-- are UTC calendar months.
+--
+-- An organization manager sets or clears a monthly cap in participant
+-- minutes. Reads report the usage state: no cap, within it, a warning from
+-- 80%, or reached. A reached cap refuses new joins: the API checks the
+-- connection it has just authorized, in the same transaction, before it
+-- issues a credential, so a refused join leaves nothing behind. People
+-- already connected are not disconnected.
+--
+-- Only adds, so it may be applied before the API release that uses it.
+
+CREATE TABLE public.native_media_usage_caps (
+  organization_id uuid PRIMARY KEY REFERENCES public.organizations(id),
+  monthly_participant_minutes integer NOT NULL
+    CHECK (monthly_participant_minutes BETWEEN 1 AND 100000000),
+  updated_by uuid NOT NULL REFERENCES public.persons(id),
+  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  revision integer NOT NULL DEFAULT 1 CHECK (revision >= 1)
+);
+COMMENT ON TABLE public.native_media_usage_caps IS
+  'An organization''s monthly limit on Becomuna-hosted video participant minutes; absent means no limit.';
+REVOKE ALL ON TABLE public.native_media_usage_caps FROM PUBLIC,becomuna_app;
+
+-- Participant seconds in the organization's native rooms between p_from
+-- and p_to, counted up to p_now. Each join opens a span that the
+-- connection's next leave, aborted connection or join closes; a span still
+-- open runs to p_now.
+CREATE FUNCTION becomuna_auth.native_media_usage_seconds(
+  p_owner uuid,p_from timestamptz,p_to timestamptz,p_now timestamptz
+) RETURNS bigint
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH observations AS (
+    SELECT o.event_kind,o.occurred_at,
+      lead(o.occurred_at) OVER w AS next_at,
+      lead(o.event_kind) OVER w AS next_kind
+      FROM public.native_meeting_room_instances mr
+      JOIN public.native_media_observations o ON o.room_instance_id=mr.id
+     WHERE mr.owner_id=p_owner AND o.connection_id IS NOT NULL
+       AND mr.created_at<p_to
+    WINDOW w AS (PARTITION BY o.connection_id ORDER BY o.occurred_at,o.id)
+  ), spans AS (
+    SELECT occurred_at AS started_at,
+      CASE WHEN next_kind IN ('participant_left','participant_connection_aborted')
+        THEN next_at
+        WHEN next_kind='participant_joined' THEN next_at
+        ELSE p_now END AS ended_at
+      FROM observations WHERE event_kind='participant_joined'
+  )
+  SELECT COALESCE(sum(GREATEST(0,
+      extract(epoch FROM LEAST(ended_at,p_to,p_now)-GREATEST(started_at,p_from))
+    ))::bigint,0)
+    FROM spans
+   WHERE started_at<p_to AND ended_at>p_from;
+$$;
+
+CREATE FUNCTION becomuna_auth.native_media_usage_period(
+  p_owner uuid,p_now timestamptz
+) RETURNS TABLE(period_start timestamptz,period_end timestamptz,used_minutes integer,
+  cap_minutes integer,state text,revision integer)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH period AS (
+    SELECT date_trunc('month',p_now AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AS starts
+  ), usage AS (
+    SELECT p.starts,(p.starts AT TIME ZONE 'UTC'+interval '1 month') AT TIME ZONE 'UTC' AS ends
+      FROM period p
+  ), measured AS (
+    SELECT u.starts,u.ends,
+      (becomuna_auth.native_media_usage_seconds(p_owner,u.starts,u.ends,p_now)/60)::integer AS used
+      FROM usage u
+  )
+  SELECT m.starts,m.ends,m.used,c.monthly_participant_minutes,
+    CASE WHEN c.organization_id IS NULL THEN 'none'
+      WHEN m.used>=c.monthly_participant_minutes THEN 'reached'
+      WHEN m.used*5>=c.monthly_participant_minutes*4 THEN 'warning'
+      ELSE 'within' END,
+    COALESCE(c.revision,0)
+    FROM measured m
+    LEFT JOIN public.native_media_usage_caps c ON c.organization_id=p_owner;
+$$;
+
+-- An organization manager reads this month's usage and cap.
+CREATE FUNCTION becomuna_auth.read_native_media_usage(
+  p_session uuid,p_digest text,p_owner uuid
+) RETURNS TABLE(period_start timestamptz,period_end timestamptz,used_minutes integer,
+  cap_minutes integer,state text,revision integer)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+  IF NOT becomuna_auth.actor_has_organization_permission(p_owner,'manage_organization') THEN
+    RAISE EXCEPTION 'Native media unavailable' USING ERRCODE='42501';
+  END IF;
+  RETURN QUERY SELECT * FROM becomuna_auth.native_media_usage_period(p_owner,clock_timestamp());
+END $$;
+
+-- An organization manager sets the monthly cap, or clears it with NULL.
+-- p_revision is the revision the manager read (0 when there was no cap).
+CREATE FUNCTION becomuna_auth.set_native_media_usage_cap(
+  p_session uuid,p_digest text,p_owner uuid,p_minutes integer,p_revision integer
+) RETURNS TABLE(period_start timestamptz,period_end timestamptz,used_minutes integer,
+  cap_minutes integer,state text,revision integer)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_now timestamptz := clock_timestamp();
+  v_before public.native_media_usage_caps%ROWTYPE;
+BEGIN
+  IF NOT becomuna_auth.actor_has_organization_permission(p_owner,'manage_organization') THEN
+    RAISE EXCEPTION 'Native media unavailable' USING ERRCODE='42501';
+  END IF;
+  IF (p_minutes IS NOT NULL AND p_minutes NOT BETWEEN 1 AND 100000000)
+     OR p_revision IS NULL OR p_revision<0 THEN
+    RAISE EXCEPTION 'Invalid usage cap' USING ERRCODE='22023';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('native-media-usage-cap:'||p_owner::text,0));
+  SELECT * INTO v_before FROM public.native_media_usage_caps c WHERE c.organization_id=p_owner;
+  IF COALESCE(v_before.revision,0)<>p_revision THEN
+    RAISE EXCEPTION 'revision conflict' USING ERRCODE='40001';
+  END IF;
+  IF p_minutes IS NULL THEN
+    DELETE FROM public.native_media_usage_caps c WHERE c.organization_id=p_owner;
+  ELSIF v_before.organization_id IS NULL THEN
+    INSERT INTO public.native_media_usage_caps(organization_id,monthly_participant_minutes,updated_by,updated_at)
+      VALUES(p_owner,p_minutes,v_actor,v_now);
+  ELSIF v_before.monthly_participant_minutes<>p_minutes THEN
+    UPDATE public.native_media_usage_caps c
+       SET monthly_participant_minutes=p_minutes,updated_by=v_actor,updated_at=v_now,revision=c.revision+1
+     WHERE c.organization_id=p_owner;
+  END IF;
+  IF v_before.monthly_participant_minutes IS DISTINCT FROM p_minutes THEN
+    INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+      VALUES(gen_random_uuid(),v_actor,p_session,'meeting.native.usage_cap.configured','organization',
+        p_owner,v_now,jsonb_build_object('monthlyParticipantMinutes',p_minutes,
+          'previousMonthlyParticipantMinutes',v_before.monthly_participant_minutes));
+  END IF;
+  RETURN QUERY SELECT * FROM becomuna_auth.native_media_usage_period(p_owner,v_now);
+END $$;
+
+-- The API calls this for a connection it has just authorized for the
+-- caller, before issuing a credential. A reached cap refuses the join; the
+-- caller's transaction then rolls the connection back.
+CREATE FUNCTION becomuna_auth.require_native_media_usage_available(
+  p_session uuid,p_digest text,p_connection uuid
+) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_owner uuid;
+  v_state text;
+BEGIN
+  SELECT mr.owner_id INTO v_owner
+    FROM public.native_meeting_connections mc
+    JOIN public.native_meeting_room_instances mr ON mr.id=mc.room_instance_id
+   WHERE mc.id=p_connection AND mc.actor_person_id=v_actor
+     AND mc.auth_session_id=p_session AND mc.revoked_at IS NULL;
+  IF v_owner IS NULL THEN
+    RAISE EXCEPTION 'Native media unavailable' USING ERRCODE='42501';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.native_media_usage_caps c WHERE c.organization_id=v_owner) THEN
+    RETURN;
+  END IF;
+  SELECT u.state INTO v_state FROM becomuna_auth.native_media_usage_period(v_owner,clock_timestamp()) u;
+  IF v_state='reached' THEN
+    RAISE EXCEPTION 'native media usage limit reached' USING ERRCODE='P0001';
+  END IF;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.native_media_usage_seconds(uuid,timestamptz,timestamptz,timestamptz),
+  becomuna_auth.native_media_usage_period(uuid,timestamptz)
+  FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.read_native_media_usage(uuid,text,uuid),
+  becomuna_auth.set_native_media_usage_cap(uuid,text,uuid,integer,integer),
+  becomuna_auth.require_native_media_usage_available(uuid,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.read_native_media_usage(uuid,text,uuid),
+  becomuna_auth.set_native_media_usage_cap(uuid,text,uuid,integer,integer),
+  becomuna_auth.require_native_media_usage_available(uuid,text,uuid) TO becomuna_app;
+
+-- forward/0171-native-media-recording-and-appointments.sql
+-- 0171-native-media-recording-and-appointments (WS-REALTIME).
+-- Becomuna-hosted video for a person's appointment, and which calendar
+-- entries have it.
+--
+-- An appointment is an event on a person's own calendar. Its owner adds or
+-- removes video on a scheduled appointment that has not ended and joins as
+-- presenter; invitees who have not declined join as participants, from 15
+-- minutes before it starts until it ends. The room is hosted on the
+-- activated account of the organization the person's calendar belongs to,
+-- and counts toward that organization's usage (0170). Removing the video or
+-- cancelling the appointment ends the room at LiveKit (0168), as for events.
+--
+-- my_calendar_online_meetings tells a person which of the calendar entries
+-- they were given have Becomuna-hosted video they may join, so calendar
+-- lists can mark them and offer to join. It answers only for organization
+-- events (organizers and attendees, as 0169 decides) and appointments
+-- (owner and invitees who have not declined).
+--
+-- Calendar reminders and organization event invitations say when the event
+-- has Becomuna-hosted video, with an "online" flag in their payload; nothing
+-- else in them changes, and readers ignore keys they do not know.
+--
+-- Recording is not part of this migration. No table is added, so it may be
+-- applied before the API release.
+
+-- The appointment behind a calendar event: an event on a person's calendar,
+-- with the organization that hosts its video.
+CREATE FUNCTION becomuna_auth.appointment_meeting_scope(p_event uuid)
+RETURNS TABLE(calendar_event_id uuid,owner_person_id uuid,organization_id uuid,
+  event_state text,starts_at timestamptz,ends_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT e.id,c.owner_person_id,op.operator_id,e.state,e.starts_at,e.ends_at
+    FROM public.calendar_events e
+    JOIN public.calendars c ON c.id=e.calendar_id
+    JOIN public.operations op ON op.id=c.operation_id
+   WHERE e.id=p_event AND c.owner_person_id IS NOT NULL
+$$;
+
+-- The owner manages and presents; an invitee who has not declined attends.
+CREATE FUNCTION becomuna_auth.appointment_meeting_access(p_actor uuid,p_event uuid)
+RETURNS TABLE(calendar_event_id uuid,organization_id uuid,event_state text,
+  starts_at timestamptz,ends_at timestamptz,owner boolean,attendee boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT s.calendar_event_id,s.organization_id,s.event_state,s.starts_at,s.ends_at,
+    s.owner_person_id=p_actor,
+    EXISTS(SELECT 1 FROM public.calendar_participants cp
+      WHERE cp.event_id=s.calendar_event_id AND cp.person_id=p_actor
+        AND cp.role='invitee' AND cp.response_state<>'declined')
+  FROM becomuna_auth.appointment_meeting_scope(p_event) s
+$$;
+
+-- The appointment's current native meeting on its organization's active
+-- hosted account, if any.
+CREATE FUNCTION becomuna_auth.appointment_current_native_meeting(p_event uuid,p_organization uuid)
+RETURNS TABLE(association_id uuid,meeting_id uuid,owner_id uuid,connection_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT a.id,m.id,r.owner_id,r.connection_id
+    FROM public.event_virtual_meetings a
+    JOIN public.virtual_meetings m ON m.id=a.meeting_id AND m.resource_id=a.resource_id
+    JOIN public.external_resources r ON r.id=m.resource_id
+    JOIN public.external_resource_versions v ON v.id=a.resource_version_id AND v.resource_id=r.id
+    JOIN public.provider_connections pc ON pc.id=r.connection_id AND pc.owner_id=r.owner_id
+   WHERE a.event_id=p_event AND a.consumer_id=p_organization
+     AND a.detached_at IS NULL AND a.grant_id IS NULL
+     AND m.state='active' AND r.state='active' AND r.resource_kind='meeting'
+     AND r.provider='native' AND r.owner_id=p_organization
+     AND pc.provider='native' AND pc.state='active'
+     AND v.resolution_state IN ('recognized','resolved','restricted')
+$$;
+
+-- Who may join now, as organization_event_meeting_admission_eligibility.
+CREATE FUNCTION becomuna_auth.appointment_meeting_eligibility(
+  p_session uuid,p_digest text,p_event uuid
+) RETURNS TABLE(association_id uuid,meeting_id uuid,owner_id uuid,
+  connection_id uuid,actor_id uuid,participation text,consumer_id uuid)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_now timestamptz := clock_timestamp();
+  v_access record;
+  v_meeting record;
+BEGIN
+  SELECT * INTO v_access FROM becomuna_auth.appointment_meeting_access(v_actor,p_event);
+  IF NOT FOUND OR NOT (v_access.owner OR v_access.attendee)
+    OR v_access.event_state<>'scheduled'
+    OR v_access.starts_at-interval '15 minutes'>v_now OR v_access.ends_at<=v_now THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_meeting
+    FROM becomuna_auth.appointment_current_native_meeting(v_access.calendar_event_id,v_access.organization_id);
+  IF NOT FOUND THEN RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501'; END IF;
+  RETURN QUERY SELECT v_meeting.association_id,v_meeting.meeting_id,v_meeting.owner_id,
+    v_meeting.connection_id,v_actor,
+    CASE WHEN v_access.owner THEN 'presenter' ELSE 'participant' END,
+    v_access.organization_id;
+END $$;
+
+-- Room and connection intent, as authorize_native_organization_event_media_join.
+CREATE FUNCTION becomuna_auth.authorize_appointment_meeting_join(
+  p_session uuid,p_digest text,p_event uuid,p_request uuid
+) RETURNS TABLE(owner_organization_id uuid,room_instance_id uuid,actor_person_id uuid,
+  connection_id uuid,provider_connection_id uuid,participation text,
+  provider_room_name text,provider_identity text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  target record;
+  v_room public.native_meeting_room_instances%ROWTYPE;
+  v_connection public.native_meeting_connections%ROWTYPE;
+  v_room_id uuid := gen_random_uuid();
+  v_connection_id uuid := gen_random_uuid();
+BEGIN
+  IF p_request IS NULL THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO STRICT target FROM becomuna_auth.appointment_meeting_eligibility(p_session,p_digest,p_event);
+  INSERT INTO public.native_meeting_room_instances(id,association_id,owner_id,provider_connection_id,provider_room_name)
+    VALUES(v_room_id,target.association_id,target.owner_id,target.connection_id,
+      becomuna_auth.native_media_room_name(target.owner_id,v_room_id))
+    ON CONFLICT (association_id) DO NOTHING;
+  SELECT * INTO STRICT v_room FROM public.native_meeting_room_instances mr
+    WHERE mr.association_id=target.association_id FOR UPDATE;
+  SELECT * INTO STRICT target FROM becomuna_auth.appointment_meeting_eligibility(p_session,p_digest,p_event);
+  IF v_room.association_id IS DISTINCT FROM target.association_id
+    OR v_room.closed_at IS NOT NULL
+    OR v_room.owner_id IS DISTINCT FROM target.owner_id
+    OR v_room.provider_connection_id IS DISTINCT FROM target.connection_id THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_connection FROM public.native_meeting_connections mc
+    WHERE mc.room_instance_id=v_room.id AND mc.actor_person_id=target.actor_id AND mc.request_id=p_request;
+  IF FOUND THEN
+    IF v_connection.auth_session_id IS DISTINCT FROM p_session
+      OR v_connection.participation IS DISTINCT FROM target.participation
+      OR v_connection.revoked_at IS NOT NULL THEN
+      RAISE EXCEPTION 'Meeting connection replay conflict' USING ERRCODE='23505';
+    END IF;
+  ELSE
+    INSERT INTO public.native_meeting_connections(id,room_instance_id,actor_person_id,auth_session_id,request_id,participation,provider_identity)
+      VALUES(v_connection_id,v_room.id,target.actor_id,p_session,p_request,target.participation,
+        becomuna_auth.native_media_participant_identity(target.owner_id,v_room.id,target.actor_id,v_connection_id))
+      RETURNING * INTO v_connection;
+    INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+      VALUES(gen_random_uuid(),target.actor_id,p_session,'meeting.native.join.authorized','calendar_event',p_event,clock_timestamp(),
+        jsonb_build_object('associationId',target.association_id,'meetingId',target.meeting_id,
+          'roomInstanceId',v_room.id,'connectionId',v_connection.id,'consumerId',target.consumer_id));
+  END IF;
+  RETURN QUERY SELECT v_room.owner_id,v_room.id,target.actor_id,v_connection.id,
+    v_room.provider_connection_id,v_connection.participation,v_room.provider_room_name,v_connection.provider_identity;
+END $$;
+
+-- Lock the appointment for a video change by its owner.
+CREATE FUNCTION becomuna_auth.lock_appointment_media(p_session uuid,p_digest text,p_event uuid)
+RETURNS TABLE(actor_id uuid,calendar_event_id uuid,organization_id uuid,
+  event_state text,ends_at timestamptz)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_access record;
+BEGIN
+  PERFORM 1 FROM public.calendar_events e WHERE e.id=p_event FOR UPDATE;
+  SELECT * INTO v_access FROM becomuna_auth.appointment_meeting_access(v_actor,p_event);
+  IF NOT FOUND OR NOT v_access.owner THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  RETURN QUERY SELECT v_actor,v_access.calendar_event_id,v_access.organization_id,
+    v_access.event_state,v_access.ends_at;
+END $$;
+
+-- Give the appointment native video, as provision_organization_event_native_meeting.
+CREATE FUNCTION becomuna_auth.provision_appointment_native_meeting(
+  p_session uuid,p_digest text,p_event uuid
+) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_lock record;
+  v_now timestamptz := clock_timestamp();
+  v_connection uuid;
+  v_current record;
+  v_resource uuid;
+  v_version uuid;
+  v_meeting uuid;
+  v_association uuid := gen_random_uuid();
+BEGIN
+  SELECT * INTO STRICT v_lock FROM becomuna_auth.lock_appointment_media(p_session,p_digest,p_event);
+  IF v_lock.event_state<>'scheduled' OR v_lock.ends_at<=v_now THEN
+    RAISE EXCEPTION 'appointment is closed' USING ERRCODE='check_violation';
+  END IF;
+  SELECT pc.id INTO v_connection FROM public.provider_connections pc
+    WHERE pc.owner_id=v_lock.organization_id AND pc.provider='native' AND pc.state='active';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Native media is not activated' USING ERRCODE='check_violation';
+  END IF;
+  SELECT a.id,r.provider,r.owner_id,mr.closed_at AS room_closed_at INTO v_current
+    FROM public.event_virtual_meetings a JOIN public.external_resources r ON r.id=a.resource_id
+    LEFT JOIN public.native_meeting_room_instances mr ON mr.association_id=a.id
+    WHERE a.event_id=p_event AND a.detached_at IS NULL
+    FOR UPDATE OF a;
+  IF FOUND THEN
+    IF v_current.provider<>'native' OR v_current.owner_id<>v_lock.organization_id THEN
+      RAISE EXCEPTION 'Another meeting is attached' USING ERRCODE='23505';
+    END IF;
+    IF v_current.room_closed_at IS NULL THEN
+      RETURN v_current.id;
+    END IF;
+    UPDATE public.event_virtual_meetings SET detached_at=v_now WHERE id=v_current.id;
+  END IF;
+  SELECT r.id INTO v_resource FROM public.external_resources r
+    WHERE r.owner_id=v_lock.organization_id AND r.provider='native' AND r.resource_kind='meeting'
+      AND r.external_key='appointment:'||p_event;
+  IF NOT FOUND THEN
+    v_resource := gen_random_uuid();
+    INSERT INTO public.external_resources(id,owner_id,provider,resource_kind,external_key,connection_id,created_by,state)
+      VALUES(v_resource,v_lock.organization_id,'native','meeting','appointment:'||p_event,v_connection,v_lock.actor_id,'active');
+    v_version := gen_random_uuid();
+    INSERT INTO public.external_resource_versions(id,resource_id,revision,canonical_url,resolution_state,access_kind,resolved_by,resolved_at)
+      VALUES(v_version,v_resource,1,'https://native-media.invalid/meetings/'||v_resource,'resolved','restricted',v_lock.actor_id,v_now);
+    v_meeting := gen_random_uuid();
+    INSERT INTO public.virtual_meetings(id,owner_id,resource_id,state,created_by)
+      VALUES(v_meeting,v_lock.organization_id,v_resource,'active',v_lock.actor_id);
+  ELSE
+    UPDATE public.external_resources SET connection_id=v_connection,state='active' WHERE id=v_resource;
+    SELECT v.id INTO STRICT v_version FROM public.external_resource_versions v
+      WHERE v.resource_id=v_resource ORDER BY v.revision DESC LIMIT 1;
+    SELECT m.id INTO STRICT v_meeting FROM public.virtual_meetings m WHERE m.resource_id=v_resource;
+    UPDATE public.virtual_meetings SET state='active' WHERE id=v_meeting;
+  END IF;
+  INSERT INTO public.event_virtual_meetings(id,event_id,meeting_id,resource_id,resource_version_id,consumer_id,attached_by,attached_at)
+    VALUES(v_association,p_event,v_meeting,v_resource,v_version,v_lock.organization_id,v_lock.actor_id,v_now);
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),v_lock.actor_id,p_session,'meeting.native.provisioned','calendar_event',p_event,v_now,
+      jsonb_build_object('associationId',v_association,'meetingId',v_meeting,'resourceId',v_resource,
+        'appointment',true));
+  RETURN v_association;
+END $$;
+
+-- Remove the appointment's native video: the room closes and every
+-- connection intent is revoked; 0168 ends it at the provider.
+CREATE FUNCTION becomuna_auth.detach_appointment_native_meeting(
+  p_session uuid,p_digest text,p_event uuid
+) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_lock record;
+  v_now timestamptz := clock_timestamp();
+  v_association uuid;
+BEGIN
+  SELECT * INTO STRICT v_lock FROM becomuna_auth.lock_appointment_media(p_session,p_digest,p_event);
+  SELECT a.id INTO v_association
+    FROM public.event_virtual_meetings a
+    JOIN public.external_resources r ON r.id=a.resource_id AND r.provider='native' AND r.owner_id=v_lock.organization_id
+    WHERE a.event_id=p_event AND a.detached_at IS NULL
+    FOR UPDATE OF a;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501'; END IF;
+  UPDATE public.event_virtual_meetings SET detached_at=v_now WHERE id=v_association;
+  UPDATE public.native_meeting_connections mc SET revoked_at=v_now
+    FROM public.native_meeting_room_instances mr
+    WHERE mr.id=mc.room_instance_id AND mr.association_id=v_association AND mc.revoked_at IS NULL;
+  UPDATE public.native_meeting_room_instances SET closed_at=v_now
+    WHERE association_id=v_association AND closed_at IS NULL;
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),v_lock.actor_id,p_session,'meeting.native.detached','calendar_event',p_event,v_now,
+      jsonb_build_object('associationId',v_association,'appointment',true));
+  RETURN v_association;
+END $$;
+
+-- What the actor may do with the appointment's video now. To anyone but
+-- its owner and invitees who have not declined, it does not exist.
+CREATE FUNCTION becomuna_auth.appointment_meeting_state(
+  p_session uuid,p_digest text,p_event uuid
+) RETURNS TABLE(organization_id uuid,meeting_kind text,can_join boolean,
+  can_manage boolean,native_available boolean,starts_at timestamptz,ends_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_now timestamptz := clock_timestamp();
+  v_access record;
+  v_kind text := 'none';
+  v_available boolean;
+BEGIN
+  SELECT * INTO v_access FROM becomuna_auth.appointment_meeting_access(v_actor,p_event);
+  IF NOT FOUND OR NOT (v_access.owner OR v_access.attendee) THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  IF EXISTS(SELECT 1 FROM becomuna_auth.appointment_current_native_meeting(v_access.calendar_event_id,v_access.organization_id)) THEN
+    v_kind := 'native';
+  ELSIF EXISTS(SELECT 1 FROM public.event_virtual_meetings a
+      WHERE a.event_id=v_access.calendar_event_id AND a.detached_at IS NULL) THEN
+    v_kind := 'external';
+  END IF;
+  v_available := EXISTS(SELECT 1 FROM public.provider_connections pc
+    WHERE pc.owner_id=v_access.organization_id AND pc.provider='native' AND pc.state='active');
+  RETURN QUERY SELECT v_access.organization_id,v_kind,
+    v_kind='native' AND v_access.event_state='scheduled'
+      AND v_access.starts_at-interval '15 minutes'<=v_now AND v_access.ends_at>v_now,
+    v_access.owner AND v_access.event_state='scheduled' AND v_access.ends_at>v_now,
+    v_available,v_access.starts_at,v_access.ends_at;
+END $$;
+
+-- Which of the given calendar entries have Becomuna-hosted video the actor
+-- may join (now or later): organization events by 0169's rules, and
+-- appointments for their owner and invitees who have not declined.
+CREATE FUNCTION becomuna_auth.my_calendar_online_meetings(
+  p_session uuid,p_digest text,p_events uuid[]
+) RETURNS TABLE(event_id uuid,kind text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+BEGIN
+  IF p_events IS NULL OR cardinality(p_events)>200 THEN
+    RAISE EXCEPTION 'Invalid calendar entries' USING ERRCODE='22023';
+  END IF;
+  RETURN QUERY
+  SELECT DISTINCT e.id,'event'::text
+    FROM unnest(p_events) AS e(id)
+    CROSS JOIN LATERAL becomuna_auth.organization_event_meeting_access(v_actor,e.id) x
+   WHERE (x.organizer OR (x.attendee AND x.admission IS DISTINCT FROM 'denied'
+       AND x.admission IS DISTINCT FROM 'removed'))
+     AND EXISTS(SELECT 1 FROM public.event_virtual_meetings a
+       JOIN public.external_resources r ON r.id=a.resource_id
+       WHERE a.event_id=e.id AND a.detached_at IS NULL AND r.provider='native'
+         AND r.owner_id=x.organization_id AND r.state='active')
+  UNION
+  SELECT DISTINCT e.id,'appointment'::text
+    FROM unnest(p_events) AS e(id)
+    CROSS JOIN LATERAL becomuna_auth.appointment_meeting_access(v_actor,e.id) x
+   WHERE (x.owner OR x.attendee)
+     AND EXISTS(SELECT 1 FROM becomuna_auth.appointment_current_native_meeting(e.id,x.organization_id));
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.appointment_meeting_scope(uuid),
+  becomuna_auth.appointment_meeting_access(uuid,uuid),
+  becomuna_auth.appointment_current_native_meeting(uuid,uuid),
+  becomuna_auth.appointment_meeting_eligibility(uuid,text,uuid),
+  becomuna_auth.lock_appointment_media(uuid,text,uuid)
+  FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.authorize_appointment_meeting_join(uuid,text,uuid,uuid),
+  becomuna_auth.provision_appointment_native_meeting(uuid,text,uuid),
+  becomuna_auth.detach_appointment_native_meeting(uuid,text,uuid),
+  becomuna_auth.appointment_meeting_state(uuid,text,uuid),
+  becomuna_auth.my_calendar_online_meetings(uuid,text,uuid[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.authorize_appointment_meeting_join(uuid,text,uuid,uuid),
+  becomuna_auth.provision_appointment_native_meeting(uuid,text,uuid),
+  becomuna_auth.detach_appointment_native_meeting(uuid,text,uuid),
+  becomuna_auth.appointment_meeting_state(uuid,text,uuid),
+  becomuna_auth.my_calendar_online_meetings(uuid,text,uuid[]) TO becomuna_app;
+
+-- Whether a calendar event has a current Becomuna-hosted meeting.
+CREATE FUNCTION becomuna_auth.calendar_event_has_native_video(p_event uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT EXISTS(SELECT 1 FROM public.event_virtual_meetings a
+    JOIN public.external_resources r ON r.id=a.resource_id
+    WHERE a.event_id=p_event AND a.detached_at IS NULL
+      AND r.provider='native' AND r.state='active');
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.calendar_event_has_native_video(uuid) FROM PUBLIC,becomuna_app;
+
+-- 0120's reminder producer, adding "online" when the event has hosted video.
+CREATE OR REPLACE FUNCTION becomuna_auth.issue_calendar_reminders(p_limit integer)
+RETURNS integer LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE
+  v_due record;
+  v_count integer := 0;
+BEGIN
+  IF p_limit IS NULL OR p_limit<1 OR p_limit>1000 THEN
+    RAISE EXCEPTION 'Invalid reminder batch' USING ERRCODE='22023';
+  END IF;
+  FOR v_due IN
+    SELECT e.id AS event_id,e.starts_at,lead.code AS lead,lead.offset_by,
+      r.person_id,r.family,r.context,r.class_id,
+      md5('calendar-reminder:'||lead.code||':'||e.id::text||':'||
+        extract(epoch FROM e.starts_at)::text||':'||r.person_id::text)::uuid AS reminder_id
+    FROM public.calendar_events e
+    CROSS JOIN (VALUES ('P1D',interval '1 day',interval '3 hours'),
+                       ('PT1H',interval '1 hour',interval '1 hour')) AS lead(code,offset_by,grace)
+    CROSS JOIN LATERAL becomuna_auth.calendar_notice_recipients(e.id) r
+    WHERE e.state='scheduled' AND e.starts_at>now() AND e.starts_at<=now()+interval '1 day'
+      AND now()>=e.starts_at-lead.offset_by
+      AND now()<e.starts_at-lead.offset_by+lead.grace
+      AND (lead.code<>'P1D' OR e.starts_at>now()+interval '2 hours')
+      AND (EXISTS (SELECT 1 FROM public.calendars c WHERE c.id=e.calendar_id AND c.owner_person_id IS NOT NULL)
+        OR EXISTS (SELECT 1 FROM public.class_sessions s WHERE s.event_id=e.id AND s.state='scheduled')
+        OR EXISTS (SELECT 1 FROM public.interest_events i WHERE i.event_id=e.id AND i.publication_state='published'))
+      AND NOT EXISTS (SELECT 1 FROM public.scheduled_reminders sr
+        WHERE sr.id=md5('calendar-reminder:'||lead.code||':'||e.id::text||':'||
+          extract(epoch FROM e.starts_at)::text||':'||r.person_id::text)::uuid)
+    ORDER BY e.starts_at,e.id,r.person_id,lead.code
+    LIMIT p_limit
+  LOOP
+    INSERT INTO public.scheduled_reminders(id,event_id,person_id,send_at,state)
+    VALUES(v_due.reminder_id,v_due.event_id,v_due.person_id,v_due.starts_at-v_due.offset_by,'sent')
+    ON CONFLICT(id) DO NOTHING;
+    IF NOT FOUND THEN CONTINUE; END IF;
+    INSERT INTO public.notifications(id,person_id,kind,payload,state)
+    VALUES(v_due.reminder_id,v_due.person_id,'reminder',jsonb_strip_nulls(jsonb_build_object(
+      'source','calendar_reminder',
+      'lead',v_due.lead,
+      'context',v_due.context,
+      'eventId',v_due.event_id::text,
+      'classId',v_due.class_id::text,
+      'startsAt',to_char(v_due.starts_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+      'family',v_due.family,
+      'online',CASE WHEN becomuna_auth.calendar_event_has_native_video(v_due.event_id) THEN true END)),'unread')
+    ON CONFLICT(id) DO NOTHING;
+    v_count:=v_count+1;
+  END LOOP;
+  RETURN v_count;
+END $$;
+
+-- 0120's invitation notice, adding "online" when the event has hosted video.
+CREATE OR REPLACE FUNCTION becomuna_auth.notify_organization_event_invitee(p_calendar_event uuid,p_person uuid)
+RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v_starts timestamptz; v_id uuid;
+BEGIN
+  SELECT e.starts_at INTO v_starts FROM public.calendar_events e
+  JOIN public.interest_events i ON i.event_id=e.id AND i.publication_state='published'
+  WHERE e.id=p_calendar_event AND e.state='scheduled' AND e.ends_at>now();
+  IF v_starts IS NULL OR p_person IS NOT DISTINCT FROM becomuna_auth.actor() THEN
+    RETURN;
+  END IF;
+  v_id:=md5('calendar-invited:'||p_calendar_event::text||':'||p_person::text)::uuid;
+  INSERT INTO public.notifications(id,person_id,kind,payload,state)
+  VALUES(v_id,p_person,'workflow',jsonb_build_object(
+    'event','calendar.event.changed',
+    'change','invited',
+    'context','organization_event',
+    'eventId',p_calendar_event::text,
+    'startsAt',to_char(v_starts AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+    'family',false)
+    ||CASE WHEN becomuna_auth.calendar_event_has_native_video(p_calendar_event)
+      THEN jsonb_build_object('online',true) ELSE '{}'::jsonb END,'unread')
+  ON CONFLICT(id) DO NOTHING;
+END $$;
 
 -- forward/0172-program-publication.sql
 -- Program configuration, Program Studio steps 8 to 10: the program page,
