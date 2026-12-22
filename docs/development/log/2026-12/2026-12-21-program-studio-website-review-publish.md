@@ -25,15 +25,14 @@ Date: 2026-12-21. Completes the product owner's assignment to finish Program Stu
 
 ## Verification
 
-To be completed with the exact revision and runs.
+On main at `d441fda6` after `verify` and `browser-regression` passed on that revision (run 50989716909). The browser regression saves the page, confirms the review, publishes, opens registration and puts the page live; the integration test covers the page limits, review currency, publication, stale revisions, the public page and isolation; the database scenario checks frozen answers, obligations and privileges. Earlier runs found and fixed: the registration and page actions disappeared once the version left draft, the scenario read tables as the application role, the integration test expected seven steps, and the public page was undeclared in the access registry.
 
 ## Remaining work
 
 - Classes still open their own registration windows within their operations; the program's open registration is the organization's statement that families may register.
 - No signed-in or public web route renders the live program page yet; the API read exists.
 - Requirement exceptions and claim verification have no commands yet; claims are shown as needing evidence.
-- Applying 0165-0172 to primary needs the owner's separate authorization.
-- Register 0172 after the WS-REALTIME 0168-0171 registrations land, then land on main with both checks.
+- 0172 is applied to primary ([log](2026-12-22-primary-0172.md)); the API release that serves these steps is not yet deployed.
 - Land the Brentwood branches (`program-studio-rules`, `program-studio-steps-5-7`, `program-studio-steps-8-10`) on Brentwood main.
 
 ## References
