@@ -4,7 +4,7 @@ The contract is OpenAPI 3.1 from the Fastify schemas. Operation ids are stable c
 
 Bearer authentication uses an opaque session credential. The credential is returned only when a session is created or the represented context changes. It is stored as a SHA-256 digest. Cookies are not used, so browser CSRF does not apply to this credential. Clients keep it in memory and send `Authorization: Bearer`.
 
-`GET /api/v1/health/live` does not touch the database or an external issuer. `GET /api/v1/health/ready` returns 200 when the restricted database exposes `open_native_session`; external identity configuration is optional. Otherwise it returns 503 with dependency names and states, and without a connection string.
+`GET /api/v1/health/live` does not touch the database or an external issuer. `GET /api/v1/health/ready` returns 200 when the restricted database exposes `open_native_session` and its migration ledger records every manifest migration with matching checksums; external identity configuration is optional. The one exception is a trailing run of unrecorded migrations whose manifest entries are marked `"releaseFirst": true`, which the register applies only after the API that lists them is released; the API logs them as awaiting application. Otherwise it returns 503 with dependency names and states, and without a connection string.
 
 Command bodies that create or change a record include `idempotencyKey`, matching `^[A-Za-z0-9._:-]{8,128}$`. Grade recording also sends `expectedHead`.
 

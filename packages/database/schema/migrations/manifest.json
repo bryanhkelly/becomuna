@@ -1726,6 +1726,7 @@
       "schemaSha256": "a009a158b3fa42595777a49a91a00c7c645db85e4088cbb0211a2844d264e9d2",
       "artifact": "../forward/0173-learner-journey-notifications.sql",
       "recordChecksums": true,
+      "releaseFirst": true,
       "appliedMessage": "applied 0173-learner-journey-notifications and recorded its artifact checksum",
       "skippedMessage": "skipped 0173-learner-journey-notifications; recorded checksum matches the forward artifact"
     }

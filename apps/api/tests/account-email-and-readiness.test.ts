@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import {
-  pendingMigrationVersions,
+  migrationLedgerState,
   type Database,
   type Readiness,
 } from '../src/foundation/database.js';
@@ -167,10 +167,11 @@ void test('closing the API waits for an account email still being submitted', as
 });
 
 void test('names catalog migrations the ledger lacks or records differently', () => {
-  const pin = (version: string, hash = 'a') => ({
+  const pin = (version: string, hash = 'a', releaseFirst = false) => ({
     version,
     modelSha256: hash,
     schemaSha256: hash,
+    ...(releaseFirst ? { releaseFirst: true } : {}),
   });
   const row = (version: string, hash = 'a') => ({
     version,
@@ -178,15 +179,69 @@ void test('names catalog migrations the ledger lacks or records differently', ()
     schema_sha256: hash,
   });
   assert.deepEqual(
-    pendingMigrationVersions(
+    migrationLedgerState(
       [pin('0001-a'), pin('0002-b'), pin('0003-c', 'c'), pin('0004-d')],
       [row('0001-a'), row('0003-c', 'old')],
     ),
-    ['0002-b', '0003-c', '0004-d'],
+    { pending: ['0002-b', '0003-c', '0004-d'], awaiting: [] },
   );
+  assert.deepEqual(migrationLedgerState([pin('0001-a')], [row('0001-a')]), {
+    pending: [],
+    awaiting: [],
+  });
+});
+
+void test('lets release-first migrations trail the ledger and nothing else', () => {
+  const pin = (version: string, hash = 'a', releaseFirst = false) => ({
+    version,
+    modelSha256: hash,
+    schemaSha256: hash,
+    ...(releaseFirst ? { releaseFirst: true } : {}),
+  });
+  const row = (version: string, hash = 'a') => ({
+    version,
+    model_sha256: hash,
+    schema_sha256: hash,
+  });
+  // A trailing run of unrecorded release-first migrations awaits application.
   assert.deepEqual(
-    pendingMigrationVersions([pin('0001-a')], [row('0001-a')]),
-    [],
+    migrationLedgerState(
+      [pin('0001-a'), pin('0002-b', 'a', true), pin('0003-c', 'a', true)],
+      [row('0001-a')],
+    ),
+    { pending: [], awaiting: ['0002-b', '0003-c'] },
+  );
+  // Once applied it must match like any other migration.
+  assert.deepEqual(
+    migrationLedgerState(
+      [pin('0001-a'), pin('0002-b', 'a', true)],
+      [row('0001-a'), row('0002-b', 'old')],
+    ),
+    { pending: ['0002-b'], awaiting: [] },
+  );
+  // A later recorded migration means the gap is not a release in progress.
+  assert.deepEqual(
+    migrationLedgerState(
+      [pin('0001-a'), pin('0002-b', 'a', true), pin('0003-c')],
+      [row('0001-a'), row('0003-c')],
+    ),
+    { pending: ['0002-b'], awaiting: [] },
+  );
+  // An unflagged migration after a release-first one still blocks.
+  assert.deepEqual(
+    migrationLedgerState(
+      [pin('0001-a'), pin('0002-b', 'a', true), pin('0003-c')],
+      [row('0001-a')],
+    ),
+    { pending: ['0002-b', '0003-c'], awaiting: [] },
+  );
+  // A missing earlier migration still blocks behind an awaited one.
+  assert.deepEqual(
+    migrationLedgerState(
+      [pin('0001-a'), pin('0002-b'), pin('0003-c', 'a', true)],
+      [row('0001-a')],
+    ),
+    { pending: ['0002-b'], awaiting: ['0003-c'] },
   );
 });
 
