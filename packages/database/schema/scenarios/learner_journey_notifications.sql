@@ -43,6 +43,7 @@ BEGIN
 END $$;
 
 CREATE TEMP TABLE journey_fixture(kind text PRIMARY KEY, person_id uuid, session_id uuid);
+GRANT SELECT ON journey_fixture TO becomuna_app;
 -- Ada learns; a new registrar holds write_enrollment over the operation.
 INSERT INTO persons(id,given_name,family_name,status) VALUES
  ('16600000-0000-4000-8000-000000000001','Rae','Registrar','active');
