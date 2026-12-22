@@ -539,7 +539,12 @@ export async function createApp(
     const current = JSON.stringify(readiness);
     if (current === lastReadiness) return;
     lastReadiness = current;
-    if (readiness.ok) {
+    if (readiness.ok && readiness.awaitingMigrations) {
+      app.log.warn(
+        { readiness },
+        'Readiness: ready; release-first migrations await application.',
+      );
+    } else if (readiness.ok) {
       app.log.info({ readiness }, 'Readiness: ready.');
     } else {
       app.log.warn({ readiness }, 'Readiness: unavailable.');
@@ -553,7 +558,7 @@ export async function createApp(
         operationId: 'getReadiness',
         summary: 'Report process readiness',
         description:
-          'Readiness fails when the restricted database required for native authentication is unavailable. OIDC verification is optional. Liveness does not call the database.',
+          'Readiness fails when the restricted database required for native authentication is unavailable or its migration ledger lacks a catalog migration, except trailing migrations the manifest marks release-first. OIDC verification is optional. Liveness does not call the database.',
         tags: ['Health'],
         response: {
           200: readyResponseSchema,

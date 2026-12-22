@@ -30,7 +30,7 @@ export interface paths {
         };
         /**
          * Report process readiness
-         * @description Readiness fails when the restricted database required for native authentication is unavailable. OIDC verification is optional. Liveness does not call the database.
+         * @description Readiness fails when the restricted database required for native authentication is unavailable or its migration ledger lacks a catalog migration, except trailing migrations the manifest marks release-first. OIDC verification is optional. Liveness does not call the database.
          */
         get: operations["getReadiness"];
         put?: never;
