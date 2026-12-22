@@ -4553,8 +4553,8 @@ void test(
                now()+interval '1 hour','scheduled');
            INSERT INTO interest_events(id,event_id,title,purpose,visibility,publication_state,revision)
              VALUES ('${panel}','${panel}','Fields panel','community','invited','published',1);
-           INSERT INTO calendar_participants(id,event_id,person_id,role,response_state)
-             VALUES ('f3200000-0000-4000-8000-000000000214','${panel}','${IDS.milo}','invitee','accepted');
+           INSERT INTO calendar_participants(id,event_id,person_id,role,response_state,responded_at)
+             VALUES ('f3200000-0000-4000-8000-000000000214','${panel}','${IDS.milo}','invitee','accepted',now());
            INSERT INTO prospects(id,owner_id,person_id,status)
              VALUES ('f3200000-0000-4000-8000-000000000215','${IDS.fields}','${IDS.milo}','new');
            INSERT INTO interest_event_registrations(id,event_id,prospect_id,state)
