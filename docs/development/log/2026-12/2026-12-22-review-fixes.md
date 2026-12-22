@@ -22,3 +22,9 @@ Date: 2026-12-22. Product owner asked for review items 1-4, 10 and 11, worked on
 - Applying 0175 to primary needs separate owner authorization. It only adds, so it may precede an API release.
 - Item 11, decisions for the owner rather than code: `curriculum-command-service.ts` is a staged, unactivated component with closure SQL (`closure/curriculum-plan-scaffold-*.sql`), not dead code, and is kept. Study group posts (`listStudyGroupPosts`, `createStudyGroupPost`, `hideStudyGroupPost`) duplicate the study group conversation the web already runs on internal messages; one of the two should be retired. Benefit balances, subscriptions, workspace calendar, external resources and launch qualification operations have no web consumer and no Brentwood page; each needs a Brentwood page before it can be wired.
 - Returning readback promises through `onChanged` in reporting governance is not done.
+
+## References
+
+- [Primary migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
+- [Web application composition](../../../engineering/WEB-APPLICATION-COMPOSITION.md)
+- [Primary application of 0165-0171](2026-12-22-primary-0165-0171.md)
