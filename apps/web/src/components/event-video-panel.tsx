@@ -54,6 +54,7 @@ export function EventVideoPanel({
   participants,
   notice,
   audience = 'Invited and registered people',
+  controls = true,
   now = Date.now(),
 }: {
   video: EventVideoStatus;
@@ -68,11 +69,14 @@ export function EventVideoPanel({
   notice?: ReactNode;
   /** Who joins, as organizers read it. */
   audience?: string;
+  /** False where setup lives elsewhere: only the meeting itself is shown. */
+  controls?: boolean;
   now?: number;
 }) {
   const native = video.meetingKind === 'native';
+  const manage = controls && video.canManage;
   const canAdd =
-    video.canManage && video.meetingKind === 'none' && video.nativeAvailable;
+    manage && video.meetingKind === 'none' && video.nativeAvailable;
   if (!native && !canAdd) return null;
   const open =
     Date.parse(video.startsAt) - opensBeforeMs <= now &&
@@ -89,7 +93,7 @@ export function EventVideoPanel({
   return (
     <Panel
       title="Online video"
-      {...(video.canManage
+      {...(manage
         ? {
             description: `Video hosted by Becomuna. ${audience} join from 15 minutes before it starts.`,
           }
@@ -122,7 +126,7 @@ export function EventVideoPanel({
             </Button>
           </div>
         ) : null}
-        {video.canManage && native && onSetAdmission ? (
+        {manage && native && onSetAdmission ? (
           <Field
             label="Waiting room"
             description="People wait until an organizer lets them in."
@@ -134,7 +138,7 @@ export function EventVideoPanel({
             />
           </Field>
         ) : null}
-        {video.canManage && native ? participants : null}
+        {manage && native ? participants : null}
         {canAdd ? (
           <div className="action-row">
             <Button
@@ -148,7 +152,7 @@ export function EventVideoPanel({
             </Button>
           </div>
         ) : null}
-        {video.canManage && native ? (
+        {manage && native ? (
           <div className="action-row">
             <Button
               type="button"
