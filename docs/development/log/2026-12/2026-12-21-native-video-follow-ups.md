@@ -2,7 +2,7 @@
 
 Date: 2026-12-21. Product owner directed: "do 2-7", the follow-ups to [organization event video](2026-12-21-organization-event-video.md). Item 2 is in [native media enforcement](2026-12-21-native-media-enforcement.md). The owner decided: signed-in people only for now (no guest links); organizers record and everyone is told; a monthly usage cap is tracked and enforced; live captions run through LiveKit.
 
-Branch `verify/native-media-enforcement`. Migrations 0168 to 0171 are allocated on main (`d333639e`) and not yet registered in the manifest; registration waits for 0166 and 0167.
+Branch `verify/native-media-enforcement`. Migrations 0168 to 0171 were allocated on main (`d333639e`) and are registered in the manifest after 0167; none is applied to primary. 0171 keeps its allocated name but does not include recording.
 
 ## Meaningful changes
 
@@ -44,7 +44,7 @@ Branch `verify/native-media-enforcement`. Migrations 0168 to 0171 are allocated 
 - **Recording.** Not built. LiveKit Egress uploads recordings itself, so each request must carry write credentials for the storage it uploads to, and the existing private file storage is keyed per asset and owned by the files module. This needs the owner to decide where recordings are stored and which credentials LiveKit receives.
 - **Live captions.** Not built. They need a LiveKit agent deployed to the LiveKit Cloud project with a speech-to-text provider. That deployment is the owner's.
 - **Shared Brentwood online meeting component.** Not started. It needs a Brentwood freeze-list change, stories, independent review and a promoted archive.
-- **Registration and application.** Registration of 0168 to 0171 waits for 0166 and 0167. Applying to primary needs separate owner authorization. Enforcement in production needs the receipt worker configuration (see the enforcement entry).
+- **Application.** Applying to primary needs separate owner authorization. Enforcement in production needs the receipt worker configuration (see the enforcement entry).
 - Nothing has yet been tried against the real LiveKit project.
 
 ## References
