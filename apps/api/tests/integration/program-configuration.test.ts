@@ -273,6 +273,9 @@ void test(
           ['calendar', false],
           ['admission', false],
           ['pricing', false],
+          ['website', false],
+          ['review', false],
+          ['publish', false],
         ],
       );
       assert.equal(program.settings.calendar.pattern, null);
