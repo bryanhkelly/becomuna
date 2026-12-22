@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Database } from '../../foundation/database.js';
 import {
+  isBrowserPushEndpoint,
   pushOutcome,
   pushRequest,
   type PushOutcome,
@@ -12,6 +13,9 @@ import {
 export type PushTransport = (request: PushRequest) => Promise<number>;
 
 export const fetchPushTransport: PushTransport = async (request) => {
+  // A subscription saved before endpoints were restricted is never posted
+  // to; answering as gone removes it.
+  if (!isBrowserPushEndpoint(request.endpoint)) return 410;
   const response = await fetch(request.endpoint, {
     method: 'POST',
     headers: request.headers,

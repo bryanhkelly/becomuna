@@ -1,16 +1,17 @@
 # Runtime configuration
 
-| Variable        | Use                                                                   |
-| --------------- | --------------------------------------------------------------------- |
-| `DATABASE_URL`  | Runtime login connection string. Absent in contract generation.       |
-| `DATABASE_NAME` | Optional name check after connect.                                    |
-| `RUNTIME_ROLE`  | Defaults to `becomuna_api_runtime`.                                   |
-| `APP_ROLE`      | Defaults to `becomuna_app`.                                           |
-| `DB_POOL_MAX`   | Defaults to 4, maximum 20.                                            |
-| `OIDC_ISSUER`   | Optional external-adapter token issuer.                               |
-| `OIDC_AUDIENCE` | Optional external-adapter audience.                                   |
-| `OIDC_JWKS_URI` | Optional external-adapter JWKS document.                              |
-| `NODE_ENV`      | `production` requires only `DATABASE_URL`; external auth is optional. |
+| Variable        | Use                                                                                                                                                                                                                                                                                                                           |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`  | Runtime login connection string. Absent in contract generation.                                                                                                                                                                                                                                                               |
+| `DATABASE_NAME` | Optional name check after connect.                                                                                                                                                                                                                                                                                            |
+| `RUNTIME_ROLE`  | Defaults to `becomuna_api_runtime`.                                                                                                                                                                                                                                                                                           |
+| `APP_ROLE`      | Defaults to `becomuna_app`.                                                                                                                                                                                                                                                                                                   |
+| `DB_POOL_MAX`   | Defaults to 4, maximum 20.                                                                                                                                                                                                                                                                                                    |
+| `OIDC_ISSUER`   | Optional external-adapter token issuer.                                                                                                                                                                                                                                                                                       |
+| `OIDC_AUDIENCE` | Optional external-adapter audience.                                                                                                                                                                                                                                                                                           |
+| `OIDC_JWKS_URI` | Optional external-adapter JWKS document.                                                                                                                                                                                                                                                                                      |
+| `NODE_ENV`      | `production` requires only `DATABASE_URL`; external auth is optional.                                                                                                                                                                                                                                                         |
+| `TRUST_PROXY`   | Proxies whose `X-Forwarded-For` is believed: a hop count (1 for Render alone, 2 with a proxying CDN in front) or comma-separated addresses or CIDRs. Unset trusts one hop when Render's `RENDER` is set, none elsewhere. Wrong, every client shares the proxy's address and the per-address sign-in limits lock everyone out. |
 
 Empty strings are treated as unset. Logs redact `authorization`, `cookie`, access codes, invitation codes, and `idToken`. The readiness body does not include the connection string. Native session readiness probes the restricted `open_native_session` function.
 

@@ -70,7 +70,8 @@ export function ClassWorkspacePage() {
     );
   }
   const workspace = useSdkQuery(
-    `${scopeKey}:class:${classId}`,
+    // Not the Class record's key: the two pages read different shapes.
+    `${scopeKey}:learner-class-workspace:${classId}`,
     async (signal) => {
       if (!session)
         throw new Error('Sign in before opening a Class workspace.');

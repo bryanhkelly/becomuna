@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
 import swagger from '@fastify/swagger';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
-import { identityConfigured, type Config } from './config.js';
+import { identityConfigured, proxyTrust, type Config } from './config.js';
 import {
   createDatabase,
   emptyDatabase,
@@ -236,6 +236,8 @@ export async function createApp(
       ],
     },
     genReqId: () => randomUUID(),
+    // request.ip is the client, not the proxy, for per-address limits.
+    trustProxy: proxyTrust(config),
     ajv: { customOptions: { removeAdditional: false } },
   });
 
@@ -413,6 +415,14 @@ export async function createApp(
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (error instanceof ApiError) {
+      if (error.statusCode >= 500) {
+        // The client sees a generic message; the log keeps the original
+        // failure (SQLSTATE and stack) for diagnosis.
+        request.log.error(
+          { err: failureForLog(error.cause ?? error), code: error.code },
+          'Request failed on the server',
+        );
+      }
       if (error.headers) {
         void reply.headers(error.headers);
       }
@@ -612,4 +622,17 @@ export async function createApp(
   );
 
   return app;
+}
+
+/** What the log keeps of a server failure: its kind, SQLSTATE, message and
+ * stack, without database detail fields that can echo row values. */
+function failureForLog(failure: unknown) {
+  if (!(failure instanceof Error)) return { message: String(failure) };
+  const sqlState = (failure as { code?: unknown }).code;
+  return {
+    type: failure.name,
+    message: failure.message,
+    ...(typeof sqlState === 'string' ? { sqlState } : {}),
+    stack: failure.stack,
+  };
 }

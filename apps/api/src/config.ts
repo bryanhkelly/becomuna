@@ -25,6 +25,23 @@ const configSchema = z
       .default('becomuna_app'),
     DB_POOL_MAX: z.coerce.number().int().min(1).max(20).default(4),
     CORS_ORIGINS: z.string().default(''),
+    // Proxies in front of the API whose X-Forwarded-For is believed: a hop
+    // count (1 for Render alone, 2 with a proxying CDN in front of Render) or
+    // a comma-separated list of proxy addresses or CIDRs. Unset trusts one
+    // hop on Render, none elsewhere. Without it every client shares the
+    // proxy's address, and the per-address sign-in limit locks out everyone.
+    TRUST_PROXY: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .regex(
+          /^(?:[0-5]|[0-9a-fA-F.:/]+(?:\s*,\s*[0-9a-fA-F.:/]+)*)$/,
+          'must be a hop count from 0 to 5 or a list of addresses or CIDRs',
+        )
+        .optional(),
+    ),
+    // Set by Render on its services.
+    RENDER: z.preprocess(emptyToUndefined, z.string().optional()),
     // Bare HTTPS origin of the Becomuna web application. Public websites
     // link offerings there (/discover/{id}); unset embeds no offerings.
     PUBLIC_APP_ORIGIN: z.preprocess(
@@ -75,6 +92,30 @@ export function loadConfig(
     );
   }
   return result.data;
+}
+
+/** Fastify's trustProxy for the configured proxies in front of the API: a
+ * hop count trusts that many proxies nearest the API, so a client cannot
+ * choose its address by prefixing X-Forwarded-For. */
+export function proxyTrust(
+  config: Config,
+): false | string[] | ((address: string, hop: number) => boolean) {
+  const value = config.TRUST_PROXY;
+  const hops =
+    value === undefined
+      ? config.RENDER === 'true'
+        ? 1
+        : 0
+      : /^[0-5]$/.test(value)
+        ? Number(value)
+        : undefined;
+  if (hops !== undefined) {
+    return hops === 0 ? false : (_address, hop) => hop < hops;
+  }
+  return (value ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
 }
 
 export function identityConfigured(config: Config): config is Config & {
