@@ -609,10 +609,24 @@ export async function createApp(
   registerResourceRoutes(app, database, resourceAccessKeys);
   registerResourceGrantRoutes(app, database);
   registerClassSessionMeetingLaunchRoute(app, database, resourceAccessKeys);
-  const nativeLiveKitBinding =
+  let nativeLiveKitBinding =
     overrides.nativeLiveKitBinding === undefined
       ? loadNativeLiveKitBinding(process.env)
       : (overrides.nativeLiveKitBinding ?? undefined);
+  // Only the receipt worker stops, completes and expires recordings. Without
+  // it a recording would run until the room closes and never be available or
+  // deleted, so nobody may start one.
+  if (
+    nativeLiveKitBinding?.recording &&
+    overrides.nativeLiveKitBinding === undefined &&
+    process.env['BECOMUNA_LIVEKIT_RECEIPTS_ENABLED'] !== '1'
+  ) {
+    app.log.warn(
+      'Recording is off: recording storage needs BECOMUNA_LIVEKIT_RECEIPTS_ENABLED=1',
+    );
+    nativeLiveKitBinding = { ...nativeLiveKitBinding };
+    delete nativeLiveKitBinding.recording;
+  }
   registerNativeMediaRoutes(app, database, nativeLiveKitBinding);
   await registerNativeMediaWebhookRoute(
     app,

@@ -17,6 +17,10 @@ import {
   type NativeMeetingRecordingRepository,
   type NativeMeetingRecordingWork,
 } from '../src/modules/resources/native-meeting-recording-worker.js';
+import {
+  createMeetingRecordingService,
+  type RecordingScope,
+} from '../src/modules/resources/meeting-recording.js';
 
 const configuration = {
   serverUrl: 'wss://media.example.test',
@@ -374,5 +378,76 @@ void test('a pass checks, stops and deletes, keeping failures for later', async 
       ['r-stop', 'stopping'],
       ['r-delete', 'deleted'],
     ],
+  );
+});
+
+void test('a start whose record fails stops the egress it began', async () => {
+  const connection = 'f3200000-0000-4000-8000-0000000000c1';
+  const statements: string[] = [];
+  const sql = {
+    query: (text: string) => {
+      statements.push(text);
+      if (text.includes('begin_meeting_recording')) {
+        return Promise.resolve({
+          rows: [
+            {
+              recording_id: 'f3200000-0000-4000-8000-000000000145',
+              state: 'starting',
+              provider_room_name: room,
+              object_key: key,
+              provider_connection_id: connection,
+              mode: 'room',
+              provider_identity: null,
+            },
+          ],
+        });
+      }
+      return Promise.reject(new Error('confirm failed'));
+    },
+  };
+  const scope = ((_credential, subjectId, work) =>
+    work(
+      sql as never,
+      { sessionId: 'f3200000-0000-4000-8000-0000000000c2', digest: 'd' },
+      'f3200000-0000-4000-8000-000000000004',
+      {
+        kind: 'event',
+        subjectId,
+        organizationId: null,
+        operationId: null,
+        siteId: null,
+      },
+    )) as RecordingScope;
+  const stopped: string[] = [];
+  const service = createMeetingRecordingService(
+    scope,
+    {
+      ownerOrganizationId: 'f3200000-0000-4000-8000-000000000002',
+      providerConnectionId: connection,
+      configuration,
+      recording: storageConfiguration,
+    },
+    {
+      startRoomRecording: () => Promise.resolve('EG_started'),
+      startParticipantRecording: () => Promise.resolve('EG_host'),
+      stopEgress: (id: string) => {
+        stopped.push(id);
+        return Promise.resolve();
+      },
+    } as never,
+    createRecordingStorage(storageConfiguration),
+  );
+  await assert.rejects(
+    service.start(
+      'credential',
+      'f3200000-0000-4000-8000-000000000140',
+      'key',
+      'room',
+    ),
+    /confirm failed/,
+  );
+  assert.deepEqual(stopped, ['EG_started']);
+  assert.ok(
+    statements.some((text) => text.includes('confirm_meeting_recording')),
   );
 });

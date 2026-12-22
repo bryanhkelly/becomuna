@@ -227,12 +227,19 @@ export function createMeetingRecordingService(
                   upload,
                 );
           const egressId = await started.catch(providerFailure);
-          await repository.confirmMeetingRecording(
-            sql,
-            command,
-            recordingId,
-            egressId,
-          );
+          try {
+            await repository.confirmMeetingRecording(
+              sql,
+              command,
+              recordingId,
+              egressId,
+            );
+          } catch (error) {
+            // The start rolls back, so the provider must not keep recording
+            // a meeting Becomuna has no record of.
+            await egress.stopEgress(egressId).catch(() => undefined);
+            throw error;
+          }
           return { recordingId, state: 'recording' as const };
         },
       );
