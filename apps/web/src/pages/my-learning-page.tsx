@@ -30,10 +30,20 @@ export function MyLearningPage() {
     const [classes, placements] = await Promise.all([
       collectLearningClasses(read, signal),
       personal
-        ? collectPersonalClassPlacements(read, signal).catch(() => undefined)
+        ? collectPersonalClassPlacements(read, signal).catch(
+            (cause: unknown) => {
+              if (signal.aborted) throw cause;
+              // Class states are unknown without placements; the page says
+              // the list is partial instead of showing no state.
+              return { items: [], complete: false };
+            },
+          )
         : Promise.resolve(undefined),
     ]);
-    return projectMyLearning(classes, placements);
+    const projected = projectMyLearning(classes, placements);
+    return placements && !placements.complete
+      ? { ...projected, complete: false }
+      : projected;
   });
 
   const [section, setSection] = useUrlChoice('section', sections, 'overview');

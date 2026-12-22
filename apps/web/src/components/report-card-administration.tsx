@@ -421,7 +421,7 @@ function ClassGradingPolicies({
             ),
           );
         }}
-        onSuccess={() => void policies.refetch()}
+        onSuccess={() => policies.refetch()}
         renderResult={() => <p>Institutional grading policy published.</p>}
       />
     </Panel>
@@ -544,7 +544,7 @@ function ClassCheckpoints({
               }),
             );
           }}
-          onSuccess={() => void checkpoints.refetch()}
+          onSuccess={() => checkpoints.refetch()}
         />
       </Panel>
       {checkpoint ? (
@@ -672,7 +672,7 @@ export function ReportCardAdministration({
               }),
             )
           }
-          onSuccess={() => void periods.refetch()}
+          onSuccess={() => periods.refetch()}
         />
         <Field label="Class">
           <Select

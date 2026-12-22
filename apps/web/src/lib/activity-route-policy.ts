@@ -541,6 +541,10 @@ export const activityRoutePolicies = {
     policy: 'public',
     pageId: 'public.go-link',
   },
+  '/public/programs/:programId': {
+    policy: 'public',
+    pageId: 'public.program',
+  },
   '/public/websites/:hostname': {
     policy: 'public',
     pageId: 'public.website',
