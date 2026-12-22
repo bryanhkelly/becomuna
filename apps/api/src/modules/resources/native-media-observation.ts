@@ -98,6 +98,14 @@ export async function readNativeMediaObservation(
     const participant = webhookObject(verified.payload['participant']);
     const identity = participant?.['identity'];
     const sid = participant?.['sid'];
+    // LiveKit's recorder joins a recorded room as a hidden participant of
+    // its own; it is neither a Becomuna participant nor usage.
+    if (
+      typeof identity === 'string' &&
+      /^EG_[A-Za-z0-9]{1,64}$/.test(identity)
+    ) {
+      return undefined;
+    }
     if (
       typeof identity !== 'string' ||
       !/^bc-participant-[a-f0-9]{64}$/.test(identity) ||

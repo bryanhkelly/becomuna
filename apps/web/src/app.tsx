@@ -51,6 +51,7 @@ import {
   GoLinkPage,
   PublicWebsitePage,
   PublicEventPage,
+  PublicProgramPage,
   AuthCallbackPage,
   PublicDocumentPage,
   SiteNewPage,
@@ -634,6 +635,18 @@ export function App() {
         <Route
           path="/unsubscribe/:token"
           element={<CampaignUnsubscribePage />}
+        />
+      </Routes>
+    );
+  }
+
+  // A program's live page is public: no session, no workspace.
+  if (matchPath('/public/programs/:programId', location.pathname)) {
+    return (
+      <Routes>
+        <Route
+          path="/public/programs/:programId"
+          element={<PublicProgramPage />}
         />
       </Routes>
     );

@@ -21,7 +21,7 @@ export interface EventMeetingLink {
 }
 
 /** Calls `refresh` every ten seconds while `active`. */
-function useRefreshWhile(active: boolean, refresh: () => Promise<void>) {
+export function useRefreshWhile(active: boolean, refresh: () => Promise<void>) {
   useEffect(() => {
     if (!active) return undefined;
     const timer = setInterval(() => void refresh(), refreshMs);

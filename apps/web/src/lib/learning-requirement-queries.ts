@@ -141,7 +141,8 @@ export interface OutcomeOption {
 
 /**
  * Current class outcomes for one learner in the given classes, from the
- * credential-eligible outcome read staff already use for awards.
+ * credential-eligible outcome read staff already use for awards. A class whose
+ * outcomes could not be read leaves the choices incomplete, and says so.
  */
 export function useLearnerOutcomes(
   personId: string,
@@ -155,6 +156,7 @@ export function useLearnerOutcomes(
     `${scopeKey}:learner:${personId}:outcomes:${key}`,
     async (signal) => {
       const options: OutcomeOption[] = [];
+      const unread: string[] = [];
       for (const item of classes) {
         const outcomes = await iterateCollection(
           async (cursor) =>
@@ -172,7 +174,11 @@ export function useLearnerOutcomes(
               ),
             ),
           { signal },
-        ).catch(() => undefined);
+        ).catch((cause: unknown) => {
+          if (signal.aborted) throw cause;
+          unread.push(item.classTitle);
+          return undefined;
+        });
         for (const outcome of outcomes?.items ?? []) {
           if (outcome.learnerId !== personId) continue;
           options.push({
@@ -181,7 +187,7 @@ export function useLearnerOutcomes(
           });
         }
       }
-      return options;
+      return { options, unread };
     },
   );
 }

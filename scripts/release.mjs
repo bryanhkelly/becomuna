@@ -110,6 +110,18 @@ async function live(base, revision, api) {
       signal: globalThis.AbortSignal.timeout(15000),
     });
     assert.ok(response.ok, 'API readiness failed');
+    // An API that reports its revision must be the one being verified.
+    const liveness = await globalThis.fetch(
+      new URL('/api/v1/health/live', api),
+      { signal: globalThis.AbortSignal.timeout(15000) },
+    );
+    assert.ok(liveness.ok, 'API liveness failed');
+    const { revision: apiRevision } = await liveness.json();
+    if (apiRevision === undefined) {
+      process.stdout.write('API does not report its revision.\n');
+    } else {
+      assert.equal(apiRevision, revision, 'Live API runs another revision');
+    }
     // Readiness alone does not establish that the browser can request a code.
     // A preflight is read-only: never request real recovery codes during deployment.
     const preflight = await globalThis.fetch(
