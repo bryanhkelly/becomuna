@@ -863,6 +863,7 @@ void test(
       };
       const noTerms = await putStep('pricing', 'price-terms-0001', 7, {
         ...tuition,
+        fundingSources: ['esa', 'scholarship'],
         refundTerms: ' ',
       });
       assert.equal(noTerms.response.status, 422);
@@ -871,6 +872,7 @@ void test(
         (
           await putStep('pricing', 'price-no-amount-1', 7, {
             ...tuition,
+            fundingSources: ['esa', 'scholarship'],
             amount: null,
           })
         ).response.status,
