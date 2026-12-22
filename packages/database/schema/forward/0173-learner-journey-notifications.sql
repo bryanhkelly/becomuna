@@ -312,6 +312,32 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.list_class_role_candidates(uuid,text,uui
 -- 4. A learner or guardian meets a requirement only with a matching outcome.
 -- ---------------------------------------------------------------------------
 
+-- Meeting a requirement satisfies the open offer conditions linked to it
+-- (admission_offer_conditions.learning_requirement_id). 0090 added the column
+-- but its forward artifact never created this function, although
+-- transition_learner_requirement_assignment and
+-- apply_outcome_to_learner_requirements call it, so meeting a requirement
+-- failed. As candidates/admission-offer-condition-learning-link.sql.
+CREATE OR REPLACE FUNCTION becomuna_auth.satisfy_admission_offer_conditions_for_learning_requirement(
+  p_person uuid, p_offering_version uuid, p_requirement uuid
+) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  UPDATE admission_offer_conditions AS c
+  SET state = 'satisfied', satisfied_at = clock_timestamp()
+  FROM admission_offers AS ao
+  JOIN admission_decisions AS ad ON ad.id = ao.decision_id
+  JOIN applications AS app ON app.id = ad.application_id
+  JOIN deployments AS dep ON dep.id = app.deployment_id
+  WHERE c.offer_id = ao.id
+    AND c.learning_requirement_id = p_requirement
+    AND c.state = 'open'
+    AND ao.state = 'pending'
+    AND app.person_id = p_person
+    AND dep.offering_version_id = p_offering_version;
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.satisfy_admission_offer_conditions_for_learning_requirement(
+  uuid,uuid,uuid) FROM PUBLIC;
+
 -- As candidates/learning-requirements-lifecycle.sql, with one change: an
 -- actor without write_enrollment may record a requirement as met only with an
 -- outcome that meets it (outcome_meets_learning_requirement).
