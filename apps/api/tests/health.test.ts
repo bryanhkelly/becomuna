@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createApp } from '../src/app.js';
+import { createApp, deployedRevision } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 
 const config = loadConfig({
@@ -23,6 +23,20 @@ void test('reports liveness and preserves a valid correlation ID', async () => {
   assert.deepEqual(response.json(), { status: 'ok' });
   assert.equal(response.headers['x-request-id'], 'setup-smoke-1');
   await app.close();
+});
+
+void test('reports the deployed revision only when the host gives a valid one', () => {
+  const sha = 'a'.repeat(40);
+  assert.equal(deployedRevision({ RENDER_GIT_COMMIT: sha }), sha);
+  assert.equal(
+    deployedRevision({
+      BECOMUNA_REVISION: 'B'.repeat(40),
+      RENDER_GIT_COMMIT: sha,
+    }),
+    'b'.repeat(40),
+  );
+  assert.equal(deployedRevision({ RENDER_GIT_COMMIT: 'main' }), undefined);
+  assert.equal(deployedRevision({}), undefined);
 });
 
 void test('reports readiness as unavailable until database and identity are configured', async () => {
