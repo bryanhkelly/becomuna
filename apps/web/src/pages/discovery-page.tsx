@@ -39,7 +39,9 @@ export function DiscoveryPage() {
       ]);
       const page = unwrap(programs);
       return {
-        programs: page.items.filter((item) => item.status === 'published'),
+        // A program learners may discover is active; draft and retired ones
+        // are not offered. Programs have no `published` status.
+        programs: page.items.filter((item) => item.status === 'active'),
         deployments,
         complete: !page.nextCursor && deployments.complete,
       };

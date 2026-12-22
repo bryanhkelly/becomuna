@@ -78,6 +78,7 @@ import {
 } from '../lib/program-configuration.js';
 import { programPath } from '../lib/programs.js';
 import { useSdkQuery } from '../lib/query.js';
+import { applicationUrl } from '../lib/share.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 
@@ -670,7 +671,9 @@ function ProgramStudio({ programId }: { programId: string }) {
     {
       id: 'go_live',
       title: 'Put the page live',
-      description: "Anyone can read the program's page.",
+      description: release?.pageLive
+        ? `Anyone can read the program's page at ${applicationUrl(`/public/programs/${programId}`)}.`
+        : "Anyone can read the program's page.",
       state: release?.pageLive ? 'done' : release ? 'available' : 'blocked',
       ...(release?.pageLive && release.pageChangedAt
         ? { doneAt: release.pageChangedAt }

@@ -286,6 +286,10 @@
       "status": "exempt",
       "reason": "Public partner-branded website surface."
     },
+    "public-program-page.tsx": {
+      "status": "exempt",
+      "reason": "Public program page an organization puts live; readable without signing in."
+    },
     "public-website-page.tsx": {
       "status": "exempt",
       "reason": "Public partner-branded website surface."
