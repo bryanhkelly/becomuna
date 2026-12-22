@@ -18,11 +18,11 @@ Item 7 of the native video follow-ups: the online meeting presentation is one sh
 - Rendered review of the stories at 1280 and 375 px: settings with recordings and people, every waiting reason, recording.
 - Brentwood `3e035f5`: full Storybook suite 1083/1083; `f6c2301` (one slot) adds to its stories, which pass 11/11, plus typecheck, lint, foundations, boundaries, docs and `test:package` from clean source.
 - Becomuna after merging `native-meeting-recording` `8e4553d7`: `brentwood:check`, `brentwood:test`, `brentwood:audit` (no violations) and `brentwood:pages` pass; web typecheck and lint clean; architecture and docs checks pass; web tests 375/375, including the rewritten recording tests and link validation through `useFormValidation` (Save stays available; an invalid address is explained on the field).
+- CI on `4e313f15` ([run 51085346147](https://github.com/bryanhkelly/becomuna/actions/runs/51085346147)): verify and browser-regression passed. Main, with `native-meeting-recording` at `1f5cc21b`, then merged in without conflicts.
 
 ## Remaining work
 
 - The live room itself (`NativeMediaRoom`, bound to LiveKit) remains a Becomuna composition passed through the pattern's `room` slot.
-- Merges the unmerged `native-meeting-recording` branch; it lands after that branch reaches main. The earlier `verify/online-meeting-pattern` run (`7b38172f`) passed browser-regression and failed verify only on that branch's dev log, since fixed there.
 - Brentwood CI has not run green for this archive; Brentwood main's `test:size` budget failure predates it.
 
 ## References
