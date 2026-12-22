@@ -4755,7 +4755,10 @@ void test(
              SELECT '${appointmentId}',c.id,'Advising','meeting',
                now()-interval '1 minute',now()+interval '1 hour','scheduled'
                FROM calendars c
-              WHERE c.operation_id='${IDS.fieldsOperation}' AND c.owner_person_id='${IDS.milo}';`,
+              WHERE c.operation_id='${IDS.fieldsOperation}' AND c.owner_person_id='${IDS.milo}';
+           INSERT INTO calendar_participants(id,event_id,person_id,role,response_state,responded_at)
+             VALUES ('f3200000-0000-4000-8000-000000000222','${appointmentId}',
+               '${IDS.milo}','organizer','accepted',now());`,
         );
         const appointment = { params: { path: { eventId: appointmentId } } };
         const appointmentPath =
