@@ -11,6 +11,7 @@ import {
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { WebsiteContent } from '../components/website-content.js';
+import { WebsiteDraftRendering } from '../components/website-draft-rendering.js';
 import {
   VersionedBrandForm,
   VersionedWebsiteDraftForm,
@@ -42,11 +43,14 @@ import {
   initialStudioDraft,
   isDesignPack,
   restoreStudioDraft,
+  siteStoryFromBrief,
   studioBrandTokens,
+  studioDraftPreview,
   studioPages,
   studioPaletteChoices,
   studioPalettes,
   studioTypography,
+  studioWireframe,
   validStudioDraft,
 } from '../lib/website-studio.js';
 
@@ -227,6 +231,7 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
   const studio = useWebsiteStudio({
     scope,
     designs,
+    brief: websiteBrief.data,
     websiteId,
     onWebsite: setWebsiteId,
     ...(returnToLaunchHref
@@ -551,12 +556,15 @@ type DesignChoice = ReturnType<typeof designChoice>;
 function useWebsiteStudio({
   scope,
   designs,
+  brief,
   websiteId: createdWebsiteId,
   onWebsite,
   onReturn,
 }: {
   scope: SiteScope;
   designs: DesignChoice[];
+  /** Launch Studio's website brief, when the page was opened from a launch. */
+  brief: Parameters<typeof siteStoryFromBrief>[0];
   websiteId: string;
   onWebsite: (websiteId: string) => void;
   onReturn?: () => void;
@@ -624,6 +632,7 @@ function useWebsiteStudio({
     baseline,
   );
   const changed = JSON.stringify(draft) !== JSON.stringify(baseline);
+  const siteStory = siteStoryFromBrief(brief);
   const save = useSdkMutation<{ websiteId: string; revisionId: string }>();
 
   const onSave = () =>
@@ -704,6 +713,35 @@ function useWebsiteStudio({
       typographyOptions: studioTypography,
       pageChoices: [...studioPages],
       faculty: '',
+      // Cards stay plain: one rendering per design would be eleven requests.
+      renderWireframe: (designId, page, viewport, thumbnail) =>
+        thumbnail || !designId ? null : (
+          <WebsiteDraftRendering
+            scope={scope}
+            templateVersionId={designId}
+            viewport={viewport}
+            {...studioWireframe(draft, page)}
+          />
+        ),
+      ...(validStudioDraft(draft)
+        ? {
+            draftPreview: (
+              <WebsiteDraftRendering
+                scope={scope}
+                templateVersionId={draft.designId}
+                {...studioDraftPreview(draft, websiteId)}
+              />
+            ),
+          }
+        : {}),
+      siteStoryConsent: siteStory.confirmed,
+      ...(siteStory.story
+        ? {
+            siteStorySuggestion: siteStory.story,
+            onApplySiteStory: () =>
+              setDraft({ ...draft, communityStory: siteStory.story }),
+          }
+        : {}),
       canSave: changed && validStudioDraft(draft),
       draftChanged: changed,
       onSave,

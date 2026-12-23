@@ -9,7 +9,11 @@ import {
   initialStudioDraft,
   isDesignPack,
   restoreStudioDraft,
+  siteStoryFromBrief,
   studioBrandTokens,
+  studioDraftPreview,
+  studioPages,
+  studioWireframe,
   studioPalettes,
   studioTypography,
   validStudioDraft,
@@ -114,5 +118,82 @@ void test('a design card shows the pack name and its principle', () => {
       name: 'Atlas',
       description: 'Discovery and retrieval',
     },
+  );
+});
+
+void test('every design draws a grayscale wireframe of every page, empty or written', () => {
+  const empty = initialStudioDraft('', 'version-atlas');
+  for (const pack of packs) {
+    for (const draft of [empty, full, minimal]) {
+      for (const page of studioPages) {
+        const { brandTokens, content } = studioWireframe(draft, page.id);
+        const rendered = renderWebsiteSnapshot({
+          templateContract: pack.contract,
+          brandTokens,
+          content,
+        });
+        assert.ok(rendered?.html, `${pack.code} ${page.id}`);
+        assert.doesNotMatch(
+          rendered.html,
+          /#0b6e4f|#1d4ed8/i,
+          'no brand color',
+        );
+        // The chosen page, when the draft has it, is the one the document opens on.
+        const included = (draft.pageOrder ?? []).includes(page.id);
+        const intent = compileStudioWebsite(draft, 'w').website.pages.find(
+          (item) => item.id === (included ? page.id : 'home'),
+        )?.intent;
+        assert.match(
+          rendered.html,
+          new RegExp(
+            `id="site-page-home" data-home data-wt-intent="${intent}"`,
+          ),
+          `${pack.code} ${page.id}`,
+        );
+      }
+    }
+  }
+});
+
+void test('the draft preview is the content the draft saves', () => {
+  const preview = studioDraftPreview(full, websiteId);
+  assert.deepEqual(preview.content, compileStudioWebsite(full, websiteId));
+  assert.deepEqual(preview.brandTokens, studioBrandTokens(full, websiteId));
+  assert.equal(studioDraftPreview(full, '').content.website.id, 'site-draft');
+});
+
+void test('the brief community story is suggested only once the team confirmed it', () => {
+  const field = (basis: string) => ({
+    fields: {
+      'community.story': {
+        state: 'known',
+        value: ' Started in a boathouse. ',
+        basis,
+      },
+    },
+    decidedPaths: [] as string[],
+  });
+  assert.deepEqual(siteStoryFromBrief(field('user_confirmed')), {
+    story: 'Started in a boathouse.',
+    confirmed: true,
+  });
+  assert.deepEqual(siteStoryFromBrief(field('inferred')), {
+    story: '',
+    confirmed: false,
+  });
+  assert.deepEqual(
+    siteStoryFromBrief({
+      ...field('inferred'),
+      decidedPaths: ['community.story'],
+    }),
+    { story: 'Started in a boathouse.', confirmed: true },
+  );
+  assert.deepEqual(siteStoryFromBrief(null), { story: '', confirmed: false });
+  assert.deepEqual(
+    siteStoryFromBrief({
+      fields: { 'community.story': { state: 'unknown' } },
+      decidedPaths: ['community.story'],
+    }),
+    { story: '', confirmed: false },
   );
 });

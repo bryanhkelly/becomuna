@@ -1129,6 +1129,65 @@ export function createLaunchService(
         },
       );
     },
+    /**
+     * Render an unsaved design-pack draft for the site's editor: the studio's
+     * wireframes and draft preview. Nothing is stored and no media or live
+     * offerings are bound; the database authorizes the site (0177) and the
+     * template must be a published design pack.
+     */
+    renderWebsiteDraft(
+      credential: string,
+      scope: LaunchScope,
+      body: {
+        templateVersionId: string;
+        brandTokens: Record<string, unknown>;
+        content: Record<string, unknown>;
+      },
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireLaunchScope(principal, scope);
+          await repository.listSiteWebsites(sql, scope, 1, null);
+          const template = (
+            await repository.listWebsiteTemplates(sql)
+          ).rows.find(
+            (row) =>
+              row.version_id === body.templateVersionId &&
+              row.contract['kind'] === 'becomuna-website-pack/v2',
+          );
+          if (!template) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          const projected = projectRenderedWebsite(
+            {
+              template_contract: template.contract,
+              brand_tokens: body.brandTokens,
+              content: body.content,
+              media: [],
+            },
+            [],
+          );
+          const rendered = projected?.['renderedWebsite'] as
+            | { title: string; definitionDigest: string; html: string }
+            | undefined;
+          if (!rendered) {
+            throw new ApiError(
+              422,
+              'invalid_precondition',
+              'The pinned website renderer or revision is unavailable.',
+            );
+          }
+          return {
+            title: rendered.title,
+            definitionDigest: rendered.definitionDigest,
+            html: rendered.html,
+          };
+        },
+      );
+    },
     listSiteWebsites(
       credential: string,
       scope: LaunchScope,

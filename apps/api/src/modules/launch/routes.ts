@@ -527,6 +527,43 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
+  app.post<{
+    Params: LaunchScope;
+    Body: {
+      templateVersionId: string;
+      brandTokens: Record<string, unknown>;
+      content: Record<string, unknown>;
+    };
+  }>(
+    '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/website-draft-renderings',
+    {
+      schema: {
+        operationId: 'renderWebsiteDraft',
+        tags,
+        security,
+        params: record(scope),
+        body: record({
+          templateVersionId: uuidSchema,
+          brandTokens: objectValue,
+          content: objectValue,
+        }),
+        response: {
+          200: record({
+            title: { type: 'string' },
+            definitionDigest: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+            html: { type: 'string', maxLength: 1500000 },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.renderWebsiteDraft(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.body,
+      ),
+  );
   app.get<{
     Params: LaunchScope;
     Querystring: { limit?: number; cursor?: string };

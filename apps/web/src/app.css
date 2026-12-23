@@ -162,3 +162,9 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* A website drawn at a phone's width in the website studio. */
+.website-mobile-frame {
+  max-width: 390px;
+  margin-inline: auto;
+}

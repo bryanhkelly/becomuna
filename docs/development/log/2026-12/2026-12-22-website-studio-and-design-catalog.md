@@ -21,8 +21,7 @@ Date: 2026-12-22. Product owner directed: "Seed the designs", then "adopt the si
 
 ## Remaining work
 
-- Choose Wireframe shows each design's name and principle, not a rendered wireframe; Becomuna supplies no `renderWireframe` yet.
-- Content Consent does not read the site's recorded Site Story consent; it shows reuse as not authorized and links back to Launch Studio.
+- Wireframes, the live draft preview and Site Story suggestions followed in [the studio previews](2026-12-23-website-studio-previews.md).
 - Fonts and media choices are not offered: the renderer's brand has typography roles only.
 
 ## References

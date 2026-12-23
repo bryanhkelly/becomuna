@@ -348,3 +348,105 @@ export function restoreStudioDraft(
   }
   return draft;
 }
+
+/** Placeholder copy a wireframe shows where the draft has none yet. */
+const wireframeCopy = {
+  identity: 'Your organization',
+  heroHeadline: 'A headline about what learners find here',
+  welcomeMessage: 'A short welcome that says who the site serves.',
+  about: 'Who you are, the community you serve and how learning happens.',
+  vision: 'Where your learning community is going.',
+  communityStory: 'A story from your community.',
+  leadershipWelcome: 'A welcome from the people who lead the site.',
+  faculty: 'Site leader',
+  contact: 'How to reach you',
+} as const;
+
+/** Grayscale brand tokens: a wireframe shows structure, not the brand. */
+export const wireframeBrandTokens = {
+  format: 'website-templates-brand/v1',
+  id: 'studio-wireframe',
+  version: '1.0.0',
+  typography: 'neutral-sans',
+  colors: { ink: '#1f1f1f', canvas: '#ffffff', accent: '#595959' },
+} as const;
+
+/**
+ * Show one page first. The renderer opens a document on the page whose id is
+ * `home`, so the chosen page and the home page trade ids, with the
+ * navigation following them.
+ */
+export function focusStudioPage(
+  content: ReturnType<typeof compileStudioWebsite>,
+  pageId: string,
+) {
+  const { website } = content;
+  if (pageId === 'home' || !website.pages.some((page) => page.id === pageId))
+    return content;
+  const swap = (id: string) =>
+    id === pageId ? 'home' : id === 'home' ? pageId : id;
+  return {
+    website: {
+      ...website,
+      pages: website.pages.map((page) => ({ ...page, id: swap(page.id) })),
+      nav: website.nav.map((entry) => ({ id: swap(entry.id) })),
+    },
+  };
+}
+
+/**
+ * A design's wireframe of one page: the draft's pages and copy, with
+ * placeholders where it has none, in grayscale.
+ */
+export function studioWireframe(draft: WebsiteBrandDraft, pageId: string) {
+  const filled: WebsiteBrandDraft = { ...draft };
+  for (const [key, placeholder] of Object.entries(wireframeCopy)) {
+    const field = key as keyof typeof wireframeCopy;
+    if (!text(filled[field])) filled[field] = placeholder;
+  }
+  return {
+    brandTokens: wireframeBrandTokens,
+    content: focusStudioPage(compileStudioWebsite(filled, 'wireframe'), pageId),
+  };
+}
+
+/** The unsaved draft as it would be saved, for the studio's live preview. */
+export function studioDraftPreview(
+  draft: WebsiteBrandDraft,
+  websiteId: string,
+) {
+  const id = websiteId || 'draft';
+  return {
+    brandTokens: studioBrandTokens(draft, id),
+    content: compileStudioWebsite(draft, id),
+  };
+}
+
+type BriefField = { state: string; value?: unknown; basis?: string };
+
+/**
+ * The Launch Studio website brief's community story, when the site's team
+ * has confirmed it (a user-confirmed value or a recorded decision). That
+ * confirmation is the permission to reuse it as website copy; an inferred or
+ * unconfirmed story is never suggested.
+ */
+export function siteStoryFromBrief(
+  brief:
+    | {
+        fields: Record<string, BriefField>;
+        decidedPaths: string[];
+      }
+    | null
+    | undefined,
+) {
+  const field = brief?.fields['community.story'];
+  const story =
+    field?.state === 'known' && typeof field.value === 'string'
+      ? field.value.trim()
+      : '';
+  const confirmed =
+    !!story &&
+    (field?.basis === 'user_confirmed' ||
+      !!brief?.decidedPaths.includes('community.story'));
+  return { story: confirmed ? story.slice(0, 2000) : '', confirmed };
+}

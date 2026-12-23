@@ -2729,6 +2729,20 @@ try {
             .first()
             .click();
         await studioPage.getByRole('radio', { name: /^Atlas/ }).check();
+        // The chosen design draws a wireframe of the chosen page through the
+        // API's pinned renderer.
+        const wireframe = studioPage
+          .frameLocator('main iframe')
+          .first()
+          .locator('#site-page-home');
+        await wireframe
+          .getByText('A short welcome that says who the site serves.')
+          .first()
+          .waitFor();
+        await studioPage
+          .getByRole('combobox', { name: 'Preview page structure' })
+          .selectOption('contact');
+        await wireframe.getByText('How to reach you').first().waitFor();
         await step('Brand Identity');
         await studioPage
           .getByRole('textbox', { name: /^Site identity/ })
@@ -2743,6 +2757,17 @@ try {
           .getByRole('textbox', { name: /^Public contact/ })
           .fill('learning@example.org');
         await step('Review & Finish');
+        // The unsaved draft, drawn in its chosen colors before saving.
+        await studioPage
+          .getByRole('heading', { name: 'Unsaved draft', exact: true })
+          .waitFor();
+        await studioPage
+          .frameLocator('main iframe')
+          .first()
+          .locator('body')
+          .getByText('Community-rooted learning for adults and families.')
+          .first()
+          .waitFor({ state: 'attached' });
         await studioPage
           .getByRole('button', { name: 'Save website revision', exact: true })
           .click();
@@ -2760,9 +2785,13 @@ try {
             );
           });
         studioPage.off('response', recordStudioFailure);
+        assert.deepEqual(studioFailures, [], 'No studio request failed');
         await studioPage
           .getByRole('button', { name: 'Create preview grant', exact: true })
           .waitFor();
+        await studioPage
+          .getByRole('heading', { name: 'Unsaved draft', exact: true })
+          .waitFor({ state: 'detached' });
         await studioPage.reload();
         await studioPage
           .getByRole('heading', { name: 'Website & Brand', exact: true })

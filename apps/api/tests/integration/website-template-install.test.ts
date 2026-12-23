@@ -561,9 +561,54 @@ void test(
       assert.equal(saved.brandVersionId, brandVersionId);
       assert.deepEqual(saved.content, { website });
       assert.deepEqual(saved.brandTokens, brandTokens);
+
+      // The studio's draft rendering: nothing is saved, the pinned renderer
+      // validates the draft strictly, and only a design pack draws it.
+      const DRAFT =
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/website-draft-renderings' as const;
+      const draftBody = {
+        templateVersionId: installed.data!.installed[0]!.versionId,
+        brandTokens,
+        content: { website },
+      };
+      const before = psql(DATABASE, 'SELECT count(*) FROM website_revisions');
+      const drawn = await client.POST(DRAFT, {
+        params: { path },
+        headers,
+        body: draftBody,
+      });
+      assert.equal(drawn.response.status, 200);
+      assert.match(drawn.data?.html ?? '', /Harbor Learning Collective/);
+      assert.match(drawn.data?.definitionDigest ?? '', /^[a-f0-9]{64}$/);
+      assert.equal(
+        psql(DATABASE, 'SELECT count(*) FROM website_revisions'),
+        before,
+      );
+      const invalid = await client.POST(DRAFT, {
+        params: { path },
+        headers,
+        body: { ...draftBody, content: { website, siteStory: {} } },
+      });
+      assert.equal(invalid.response.status, 422);
+      const unknownDesign = await client.POST(DRAFT, {
+        params: { path },
+        headers,
+        body: {
+          ...draftBody,
+          templateVersionId: 'f5100000-0000-4000-8000-0000000000ff',
+        },
+      });
+      assert.equal(unknownDesign.response.status, 404);
+
       // A site outside the learner's workspace is not found, as for every
       // launch-scoped read.
       await signIn('learner-a');
+      const deniedDraft = await client.POST(DRAFT, {
+        params: { path },
+        headers,
+        body: draftBody,
+      });
+      assert.equal(deniedDraft.response.status, 404);
       const deniedRevisions = await client.GET(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions',
         { params: { path: { ...path, websiteId: published[0]!.id } }, headers },

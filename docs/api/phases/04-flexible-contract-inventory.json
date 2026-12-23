@@ -256,6 +256,14 @@
     "status": "candidate"
   },
   {
+    "operationId": "renderWebsiteDraft",
+    "fields": ["body.brandTokens", "body.content"],
+    "disposition": "versioned",
+    "owner": "WS-06",
+    "rationale": "An editor who may manage the site renders an unsaved draft for the website studio's wireframes and preview. The pinned renderer validates the website-templates-website/v1 content and website-templates-brand/v1 tokens strictly against a published design pack; nothing is stored and no media or offerings are bound.",
+    "status": "candidate"
+  },
+  {
     "operationId": "listWebsiteRevisions",
     "fields": ["200.items[].content", "200.items[].brandTokens"],
     "disposition": "versioned",
