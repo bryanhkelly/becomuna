@@ -31,7 +31,7 @@ Date: 2026-12-23. Product owner directed: "continue", choosing "Site profile fie
 
 ## Remaining work
 
-- Applying 0181 to primary needs the owner's authorization, after 0180-curriculum-plan-import. The production API must be released from main.
+- Applying 0181 to primary needs the owner's authorization. 0180-curriculum-plan-import is applied, so 0181 is next. The production API must be released from main.
 - v2 website revisions do not record which consent their community story relied on.
 - Site settings does not show the Site Story. It is edited in Launch Studio, where the operation is known.
 

@@ -7,11 +7,11 @@ DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.becomuna_migration_history
-    WHERE version='0179-site-story-consent'
+    WHERE version='0180-curriculum-plan-import'
       AND model_sha256='8fa80a3124e9a59c25c6e365d577976e439e149ba8ca587c4874d5e00f124f4b'
-      AND schema_sha256='34cf21b1d8c16598d2e2ee12fd56411a6ffe43f853c7f9c597dd287a9cf4e8a7'
+      AND schema_sha256='82ca34d60fad97ab88d0b78df6473dfdd61d5b1da5bf93e4bc0ed45a11574e54'
   ) THEN
-    RAISE EXCEPTION '0181-site-story requires the 0179-site-story-consent ledger row';
+    RAISE EXCEPTION '0181-site-story requires the 0180-curriculum-plan-import ledger row';
   END IF;
   IF EXISTS (
     SELECT 1 FROM public.becomuna_migration_history WHERE version='0181-site-story'
