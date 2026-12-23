@@ -661,7 +661,7 @@ void test(
       );
       assert.deepEqual((await approve()).data, approved.data);
       assert.equal((await releaseOf(1)).review, 'approved');
-      const published = await publish('taster');
+      const published = await publish('publish-taster');
       assert.equal(
         published.response.status,
         200,
