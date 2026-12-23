@@ -181,7 +181,7 @@ export function parsePopplerLayout(xhtml: string) {
  * confidence. Coordinates are normalized to the rendered image.
  */
 export function parseTesseractTsv(tsv: string, language: string, unit: number) {
-  const rows = tsv.split('\n').filter((row) => row.trim());
+  const rows = tsv.split(/\r?\n/).filter((row) => row.trim());
   const header = rows.shift()?.split('\t');
   if (
     header?.join(',') !==

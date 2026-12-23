@@ -351,6 +351,11 @@ void test('Tesseract TSV parser reports word confidence and rejects malformed ou
     '5\t1\t2\t1\t1\t1\t100\t400\t200\t50\t40.0\tprayer',
   ].join('\n');
   const result = parseTesseractTsv(tsv, 'eng', 2);
+  // Tesseract on Windows ends every row with CRLF.
+  assert.deepEqual(
+    parseTesseractTsv(tsv.replaceAll('\n', '\r\n') + '\r\n', 'eng', 2),
+    result,
+  );
   assert.equal(result.text, 'Quiet time\n\nprayer');
   assert.equal(result.ocr.words, 3);
   assert.equal(result.ocr.lowConfidenceWords, 1);
