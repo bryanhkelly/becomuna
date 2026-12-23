@@ -24,7 +24,7 @@ Date: 2026-12-23. Product owner directed: "Yes" to building the readiness and re
 
 ## Remaining work
 
-- 0182 is not applied to primary; that needs the owner's authorization. Apply it before the API release that reads it: until then that API cannot open an import. The API deployed before it is unaffected.
+- 0182 was applied to primary the same day; see the [primary 0182 log](2026-12-23-primary-0182.md).
 - Later plan revisions, replacing loaded content, export, and content kinds other than reading and video.
 
 ## References
