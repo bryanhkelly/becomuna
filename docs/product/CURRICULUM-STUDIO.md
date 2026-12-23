@@ -43,7 +43,13 @@ Use the existing scoped identity, content rights and release authorities. Import
 
 ## Implementation
 
-Initial pure validation lives in `apps/api/src/modules/programs/curriculum-plan.ts`. No route or durable import is active by virtue of this specification.
+Migration `0180-curriculum-plan-import` and four Programs operations implement the first revision of an import, in an organization-wide workspace with organization catalog authority:
+
+- `importCurriculumPlan` reads an activated `curriculum-plan/v1` upload whose instruction rights are granted, validates all of it, and creates its courses, units, lessons and activities as drafts in one transaction. The same file replays; a different plan with the same package key conflicts.
+- `loadCurriculumPlanContent` links a batch of up to 20 readings and videos (200 MiB in all) to every activity the plan places them in, all or nothing, after checking stored bytes and rights.
+- `getCurriculumPlanImport` and `listCurriculumPlanImports` read back courses, delivery requirements and the state of each planned item: planned, loaded, rights not current, or missing from a lesson. Loaded is not editorial approval.
+
+Curriculum Studio's Import curriculum plan step uses them. A database trigger refuses to publish an imported course.
 
 ## Acceptance
 
@@ -51,6 +57,10 @@ Follow the [ingestion execution brief](../development/intake/curriculum-ingestio
 
 ## Limitations
 
-Portable plan validation is the first slice only. Persistent mapping, content fulfillment, shared composition and delivery readiness require canonical contract reconciliation. No primary migration or publishing is authorized by this document.
+- Imported courses cannot be published until delivery readiness and editorial review of loaded content are accepted and replace the trigger.
+- Later plan revisions, replacing loaded content, and export are not implemented.
+- Only readings (PDF, text, HTML) and videos (MP4, WebM) placed in an activity of the same kind can be loaded. Presentations, guides, assessments and other companion content stay planned.
+- Lesson objectives and delivery sessions are kept in the import record, not in native lesson or schedule records.
+- No primary migration or publishing is authorized by this document.
 
 See [learning and instruction](LEARNING-AND-INSTRUCTION.md), [knowledge production persistence](../engineering/KNOWLEDGE-PRODUCTION-PERSISTENCE.md), and [application implementation](../application/APP-02-IMPLEMENTATION.md).

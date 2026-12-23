@@ -1,0 +1,236 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { readRequestSelection } from '../../foundation/context.js';
+import type { Database } from '../../foundation/database.js';
+import { ApiError } from '../../foundation/errors.js';
+import {
+  collectionSchemaOf,
+  errorSchema,
+  recordSchemaOf,
+  uuidSchema,
+} from '../../foundation/http.js';
+import { bearerCredential } from '../../foundation/identity.js';
+import { createCurriculumCommandService } from './curriculum-command-service.js';
+import type { CurriculumContentVerifier } from './curriculum-managed-import.js';
+
+const text = { type: 'string' } as const;
+const count = { type: 'integer', minimum: 0 } as const;
+const flag = { type: 'boolean' } as const;
+const instant = { type: 'string', format: 'date-time' } as const;
+const security = [{ bearerAuth: [] }];
+const readErrors = {
+  400: errorSchema,
+  401: errorSchema,
+  403: errorSchema,
+  404: errorSchema,
+};
+const writeErrors = {
+  ...readErrors,
+  409: errorSchema,
+  422: errorSchema,
+  503: errorSchema,
+};
+
+const summarySchema = recordSchemaOf({
+  importId: uuidSchema,
+  packageKey: text,
+  title: text,
+  revision: count,
+  courseCount: count,
+  contentCount: count,
+  loadedCount: count,
+  createdAt: instant,
+});
+
+const importSchema = recordSchemaOf({
+  importId: uuidSchema,
+  packageKey: text,
+  title: text,
+  revision: count,
+  planDigest: text,
+  createdAt: instant,
+  sourceRightsCurrent: flag,
+  publicationAuthorized: flag,
+  courses: {
+    type: 'array',
+    maxItems: 200,
+    items: recordSchemaOf({
+      key: text,
+      courseId: uuidSchema,
+      courseVersionId: uuidSchema,
+      title: text,
+      state: { type: 'string', enum: ['draft', 'published', 'retired'] },
+      unitCount: count,
+      lessonCount: count,
+      activityCount: count,
+      deliveryPlans: {
+        type: 'array',
+        items: recordSchemaOf({
+          key: text,
+          mode: {
+            type: 'string',
+            enum: [
+              'onsite',
+              'online_live',
+              'self_paced',
+              'blended',
+              'facilitated',
+            ],
+          },
+          sessionCount: count,
+          requiredCount: count,
+          requiredLoaded: count,
+          optionalCount: count,
+          optionalLoaded: count,
+        }),
+      },
+    }),
+  },
+  content: {
+    type: 'array',
+    maxItems: 10000,
+    items: recordSchemaOf({
+      assetKey: text,
+      title: text,
+      kind: text,
+      state: {
+        type: 'string',
+        enum: ['planned', 'loaded', 'rights_lapsed', 'placement_missing'],
+      },
+      loadable: flag,
+      placementCount: count,
+      linkedPlacementCount: count,
+    }),
+  },
+});
+
+const managedFile = {
+  operationId: uuidSchema,
+  uploadId: uuidSchema,
+  rightsGrantId: uuidSchema,
+} as const;
+
+/** Imports belong to the whole organization, not one operation or site. */
+function organizationWideCredential(request: FastifyRequest) {
+  const selection = readRequestSelection(request.headers);
+  if (selection.operationId || selection.siteId) {
+    throw new ApiError(
+      403,
+      'context_required',
+      'Choose an organization-wide workspace for this action.',
+    );
+  }
+  return bearerCredential(request.headers.authorization);
+}
+
+export function registerCurriculumPlanImportRoutes(
+  app: FastifyInstance,
+  database: Database,
+  files: CurriculumContentVerifier,
+): void {
+  const service = createCurriculumCommandService(database, files);
+
+  app.get<{ Querystring: { operationId: string } }>(
+    '/api/v1/curriculum/plan-imports',
+    {
+      schema: {
+        operationId: 'listCurriculumPlanImports',
+        tags: ['Programs'],
+        summary: 'List the curriculum plans an organization imported',
+        description:
+          "The plans imported by the operation's organization, newest first, at most 200, with how many of the planned content items are loaded. Needs organization catalog authority in an organization-wide workspace.",
+        security,
+        querystring: recordSchemaOf({ operationId: uuidSchema }),
+        response: { 200: collectionSchemaOf(summarySchema), ...readErrors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.list(
+        organizationWideCredential(request),
+        request.query.operationId,
+      );
+    },
+  );
+
+  app.post<{
+    Body: { operationId: string; uploadId: string; rightsGrantId: string };
+  }>(
+    '/api/v1/curriculum/plan-imports',
+    {
+      schema: {
+        operationId: 'importCurriculumPlan',
+        tags: ['Programs'],
+        summary: 'Import a curriculum plan as private course drafts',
+        description:
+          'Reads an activated curriculum-plan/v1 JSON upload whose instruction rights are granted, validates all of it, and creates its courses, units, lessons and activities as drafts in one transaction. Importing the same file again returns the original import; a different plan with the same package key is a conflict. First revision only. Imported courses cannot be published yet.',
+        security,
+        body: recordSchemaOf(managedFile),
+        response: {
+          200: recordSchemaOf({ importId: uuidSchema, replayed: flag }),
+          ...writeErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.scaffold(organizationWideCredential(request), request.body),
+  );
+
+  app.get<{
+    Params: { importId: string };
+    Querystring: { operationId: string };
+  }>(
+    '/api/v1/curriculum/plan-imports/:importId',
+    {
+      schema: {
+        operationId: 'getCurriculumPlanImport',
+        tags: ['Programs'],
+        summary: 'Read one imported curriculum plan',
+        description:
+          'The courses it created, what each delivery plan requires and has loaded, and every planned content item with its state. Loaded means the file is linked to every planned activity with current rights; it is not editorial approval. An item is loadable when it is a reading or video planned only in activities of the same kind. An import of another organization is not found.',
+        security,
+        params: recordSchemaOf({ importId: uuidSchema }),
+        querystring: recordSchemaOf({ operationId: uuidSchema }),
+        response: { 200: importSchema, ...readErrors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.view(organizationWideCredential(request), {
+        operationId: request.query.operationId,
+        importId: request.params.importId.toLowerCase(),
+      });
+    },
+  );
+
+  app.post<{
+    Params: { importId: string };
+    Body: { operationId: string; uploadId: string; rightsGrantId: string };
+  }>(
+    '/api/v1/curriculum/plan-imports/:importId/content-batches',
+    {
+      schema: {
+        operationId: 'loadCurriculumPlanContent',
+        tags: ['Programs'],
+        summary: 'Load content into an imported curriculum plan',
+        description:
+          'Reads an activated curriculum-content-batch/v1 JSON upload that names the plan digest and up to 20 activated reading or video files, 200 MiB in all, checks their stored bytes and rights, and links each to every activity the plan places it in, all or nothing. The same batch again returns the original result; an item that is already loaded is a conflict.',
+        security,
+        params: recordSchemaOf({ importId: uuidSchema }),
+        body: recordSchemaOf(managedFile),
+        response: {
+          200: recordSchemaOf({
+            contentImportId: uuidSchema,
+            contentCount: count,
+            replayed: flag,
+          }),
+          ...writeErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.fulfill(organizationWideCredential(request), {
+        ...request.body,
+        planImportId: request.params.importId.toLowerCase(),
+      }),
+  );
+}

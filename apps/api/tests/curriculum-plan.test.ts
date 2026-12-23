@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { Database } from '../src/foundation/database.js';
+import { ApiError } from '../src/foundation/errors.js';
 import {
+  createCurriculumCommandService,
+  curriculumPlanImportView,
   parseNativeCurriculumPlan,
   projectNativeCurriculumReadiness,
 } from '../src/modules/programs/curriculum-command-service.js';
@@ -504,6 +508,18 @@ void test('native readback must match its immutable plan digest and import ident
       nativePlacementComplete: false,
       bytesReverified: false,
       editorialApproved: false,
+      loadable: false,
+    })),
+    createdAt: '2026-12-23T18:00:00.123456+00:00',
+    courses: plan.courses.map((course, index) => ({
+      key: course.key,
+      courseId: `5234567${index}-1234-4234-8234-123456789abc`,
+      courseVersionId: `6234567${index}-1234-4234-8234-123456789abc`,
+      title: course.title,
+      state: 'draft',
+      unitCount: 1,
+      lessonCount: 1,
+      activityCount: 1,
     })),
     publicationAuthorized: false,
     releaseBlocked: true,
@@ -564,6 +580,38 @@ void test('native readback must match its immutable plan digest and import ident
       nativePlacementComplete: true,
     })),
   };
+  const view = curriculumPlanImportView(
+    parseNativeCurriculumPlan(fulfilled, importId),
+  );
+  assert.deepEqual(
+    view.content.map((item) => item.state),
+    ['loaded', 'loaded'],
+  );
+  assert.equal(view.publicationAuthorized, false);
+  assert.equal(view.createdAt, '2026-12-23T18:00:00.123Z');
+  assert.equal(view.courses[0]!.deliveryPlans[0]!.requiredLoaded, 1);
+  const lapsed = curriculumPlanImportView(
+    parseNativeCurriculumPlan(
+      {
+        ...fulfilled,
+        inventory: fulfilled.inventory.map((item, index) =>
+          index === 0
+            ? { ...item, rightsCurrent: false }
+            : { ...item, linkedPlacements: 0, nativePlacementComplete: false },
+        ),
+      },
+      importId,
+    ),
+  );
+  assert.deepEqual(
+    lapsed.content.map((item) => item.state),
+    ['rights_lapsed', 'placement_missing'],
+  );
+  assert.equal(lapsed.courses[0]!.deliveryPlans[0]!.requiredLoaded, 0);
+  assert.throws(
+    () => parseNativeCurriculumPlan({ ...receipt, courses: [] }, importId),
+    /courses mismatch/,
+  );
   const stillBlocked = projectNativeCurriculumReadiness(fulfilled, importId);
   assert.equal(stillBlocked.courses[0]!.deliveryPlans[0]!.contentReady, false);
   assert.equal(
@@ -582,4 +630,62 @@ void test('native readback must match its immutable plan digest and import ident
       importId,
     ),
   );
+});
+
+void test('an unusable plan file is refused with its reason before any write', async () => {
+  const id = '12345678-1234-4234-8234-123456789abc';
+  const database = new Proxy({} as Database, {
+    get() {
+      assert.fail('A refused plan must not open a transaction');
+    },
+  });
+  const refusal = async (read: () => Promise<unknown>) => {
+    const service = createCurriculumCommandService(database, {
+      readCurriculumManifest: async () => ({
+        assetId: id,
+        organizationId: id,
+        sourceDigest: 'a'.repeat(64),
+        data: await read(),
+      }),
+      verifyCurriculumContent: () => assert.fail('No content to verify'),
+    });
+    try {
+      await service.scaffold('fixture-credential', {
+        operationId: id,
+        uploadId: id,
+        rightsGrantId: id,
+      });
+    } catch (error) {
+      assert.ok(error instanceof ApiError);
+      return error;
+    }
+    return assert.fail('The plan was accepted');
+  };
+  const plan = fixture();
+
+  const field = await refusal(() => Promise.resolve({ ...plan, title: '' }));
+  assert.equal(field.statusCode, 422);
+  assert.ok(field.details?.fields?.['title']);
+
+  const reference = await refusal(() =>
+    Promise.resolve({ ...plan, assets: plan.assets.slice(1) }),
+  );
+  assert.equal(reference.statusCode, 422);
+  assert.match(reference.message, /slides/);
+
+  const activity = await refusal(() => Promise.resolve(plan));
+  assert.match(activity.message, /Lesson l1 in course c1 has none/);
+
+  const revision = await refusal(() =>
+    Promise.resolve({ ...plan, revision: 2 }),
+  );
+  assert.match(revision.message, /first revision/);
+
+  const json = await refusal(() => Promise.reject(new SyntaxError('bad')));
+  assert.equal(json.statusCode, 422);
+
+  // A storage failure is not the author's mistake.
+  const storage = await refusal(() => Promise.reject(new Error('offline')));
+  assert.equal(storage.statusCode, 503);
+  assert.doesNotMatch(storage.message, /offline/);
 });

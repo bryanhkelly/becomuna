@@ -4,7 +4,7 @@ Coordinate with the existing curriculum ingestion intake and issue #178. Main is
 
 ## Implemented preparation slice
 
-The current Curriculum Studio page gains a plan-first panel, reusing the existing private upload/verification/quarantine activation flow. Select a JSON manifest, inspect its inventory locally, and upload/activate the manifest. The existing content rights form accepts the activated asset. The local preview is deliberately not authoritative plan validation, a persisted curriculum or a publication decision. New native operations remain unavailable pending allocation and registration. UI unit checks cover the inventory projection; actual browser/upload acceptance requires the canonical runtime and managed storage.
+The current Curriculum Studio page gains a plan-first panel, reusing the existing private upload/verification/quarantine activation flow. Select a JSON manifest, inspect its inventory locally, and upload/activate the manifest. The existing content rights form accepts the activated asset. The local preview is deliberately not authoritative plan validation, a persisted curriculum or a publication decision. Since migration 0180 the same panel creates the private drafts, reopens earlier imports and loads readings and videos; see [Curriculum Studio](../../../product/CURRICULUM-STUDIO.md) for what is active and what is not. UI unit checks cover the inventory projection; actual browser/upload acceptance requires the canonical runtime and managed storage.
 
 ## Complete experience and acceptance
 

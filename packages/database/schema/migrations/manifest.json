@@ -1789,6 +1789,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0179-site-story-consent and recorded its artifact checksum",
       "skippedMessage": "skipped 0179-site-story-consent; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0180-curriculum-plan-import",
+      "sql": "0180-curriculum-plan-import.sql",
+      "modelSha256": "8fa80a3124e9a59c25c6e365d577976e439e149ba8ca587c4874d5e00f124f4b",
+      "schemaSha256": "82ca34d60fad97ab88d0b78df6473dfdd61d5b1da5bf93e4bc0ed45a11574e54",
+      "artifact": "../forward/0180-curriculum-plan-import.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0180-curriculum-plan-import and recorded its artifact checksum",
+      "skippedMessage": "skipped 0180-curriculum-plan-import; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -63,6 +63,7 @@ import { registerInstructionRoutes } from './modules/instruction/routes.js';
 import { registerLearningRoutes } from './modules/learning/routes.js';
 import { registerStudyGroupRoutes } from './modules/study-groups/routes.js';
 import { registerFileUploadRoutes } from './modules/files/routes.js';
+import { createFileUploadService } from './modules/files/service.js';
 import { loadFileStorage } from './modules/files/configuration.js';
 import type { FileScanner } from './modules/files/quarantine.js';
 import { loadFileScanner } from './modules/files/clamav-scanner.js';
@@ -71,6 +72,7 @@ import type { FileStorage } from './modules/files/storage.js';
 import { loadLaunchConversationAssistant } from './launch-conversation-assistant.js';
 import type { LaunchConversationAssistant } from './modules/launch/conversation-service.js';
 import { registerLaunchRoutes } from './modules/launch/routes.js';
+import { registerCurriculumPlanImportRoutes } from './modules/programs/curriculum-plan-import-routes.js';
 import { registerProgramsRoutes } from './modules/programs/routes.js';
 import {
   loadResourceAccessKeys,
@@ -638,6 +640,11 @@ export async function createApp(
   await registerResendReceiptRoute(app, receiptTarget);
   registerCrmRoutes(app, database);
   registerProgramsRoutes(app, database);
+  registerCurriculumPlanImportRoutes(
+    app,
+    database,
+    createFileUploadService(database, fileStorage, fileScanner),
+  );
   registerSurveyRoutes(app, database);
   registerReportingRoutes(app, database);
   registerLaunchRoutes(

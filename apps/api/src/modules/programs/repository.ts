@@ -1651,18 +1651,18 @@ export function cancelAdmissionApplicationInformationRequest(
   );
 }
 
-/** Candidate bindings: not registered or callable by the application until activation. */
-export function readCurriculumPlanCandidate(
+/** Curriculum Studio plan import (migration 0180). */
+export function readCurriculumPlan(
   sql: Sql,
   input: Command & { operationId: string; importId: string },
 ) {
   return sql.query<{ receipt: unknown }>(
-    'SELECT becomuna_auth.read_curriculum_plan_candidate($1,$2,$3,$4) AS receipt',
+    'SELECT becomuna_auth.read_curriculum_plan($1,$2,$3,$4) AS receipt',
     [input.sessionId, input.digest, input.operationId, input.importId],
   );
 }
 
-export function scaffoldCurriculumPlanCandidate(
+export function scaffoldCurriculumPlan(
   sql: Sql,
   input: Command & {
     operationId: string;
@@ -1675,7 +1675,7 @@ export function scaffoldCurriculumPlanCandidate(
   },
 ) {
   return sql.query<{ receipt: unknown }>(
-    'SELECT becomuna_auth.scaffold_curriculum_plan_candidate($1,$2,$3,$4,$5,$6,$7,$8,$9) AS receipt',
+    'SELECT becomuna_auth.scaffold_curriculum_plan($1,$2,$3,$4,$5,$6,$7,$8,$9) AS receipt',
     [
       input.sessionId,
       input.digest,
@@ -1690,7 +1690,7 @@ export function scaffoldCurriculumPlanCandidate(
   );
 }
 
-export function fulfillCurriculumContentCandidate(
+export function fulfillCurriculumContent(
   sql: Sql,
   input: Command & {
     operationId: string;
@@ -1703,7 +1703,7 @@ export function fulfillCurriculumContentCandidate(
   },
 ) {
   return sql.query<{ receipt: unknown }>(
-    'SELECT becomuna_auth.fulfill_curriculum_content_candidate($1,$2,$3,$4,$5,$6,$7,$8,$9) AS receipt',
+    'SELECT becomuna_auth.fulfill_curriculum_content($1,$2,$3,$4,$5,$6,$7,$8,$9) AS receipt',
     [
       input.sessionId,
       input.digest,
@@ -1715,6 +1715,28 @@ export function fulfillCurriculumContentCandidate(
       input.rightsGrantId,
       JSON.stringify(input.batch),
     ],
+  );
+}
+
+export interface CurriculumPlanImportRow extends QueryResultRow {
+  import_id: string;
+  package_key: string;
+  title: string;
+  revision: number;
+  course_count: number;
+  asset_count: number;
+  loaded_count: number;
+  created_at: Date | string;
+}
+
+/** The plans an operation's organization imported, newest first. */
+export function listCurriculumPlanImports(
+  sql: Sql,
+  input: Command & { operationId: string },
+) {
+  return sql.query<CurriculumPlanImportRow>(
+    'SELECT * FROM becomuna_auth.list_curriculum_plan_imports($1,$2,$3)',
+    [input.sessionId, input.digest, input.operationId],
   );
 }
 
