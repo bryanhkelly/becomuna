@@ -106,3 +106,7 @@ PR #185 merged at f3e4e81c5d79f759af1d8b25393518e2a11b8640 after both canonical 
 ## Activation (December 23)
 
 Product-owner directed. The scaffold, fulfillment and readback candidates described above became migration `0180-curriculum-plan-import` under permanent names, and their files in `database/schema/closure` were removed. The rehearsal scenario is now `scenarios/curriculum_plan_import.sql` and tests the real grants. Slices 1 to 3 are implemented for the first plan revision, with an import list added. Slice 4 (delivery readiness, editorial review and release), later revisions and export remain; the publication guard stays until then. Evidence: [activation log](../../log/2026-12/2026-12-23-curriculum-plan-import.md).
+
+## Readiness, review and release (December 23)
+
+Product-owner directed. Slice 4 is implemented for the first plan revision in migration `0182-curriculum-plan-release`: the database derives each course's readiness from its native records, binds a review to a digest of the content, and enforces both when the course is published. The product owner chose that anyone with curriculum access may approve, so this review is not required to be independent. The unregistered readiness projection in the Programs module was removed, because the database now decides. Later revisions and export remain. Evidence: [release log](../../log/2026-12/2026-12-23-curriculum-plan-release.md).

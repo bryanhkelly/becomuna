@@ -24,7 +24,7 @@ const schema = fileURLToPath(
 const PASSWORD = 'curriculum-plan-import-test';
 
 void test(
-  'An author imports a curriculum plan as private drafts, loads its content and reads it back; nothing is published and other organizations are refused',
+  'An author imports a curriculum plan as private drafts, loads its content and reads it back; a ready course is published only after a review of its content, and other organizations are refused',
   { skip: !supported },
   async () => {
     assert.ok(adminUrl);
@@ -420,7 +420,6 @@ void test(
       assert.equal(before.response.headers.get('cache-control'), 'no-store');
       assert.ok(before.data);
       assert.equal(before.data.title, 'Garden basics plan');
-      assert.equal(before.data.publicationAuthorized, false);
       assert.deepEqual(
         before.data.courses.map((course) => [
           course.title,
@@ -558,7 +557,7 @@ void test(
         [[importId, 2, 3, 1]],
       );
 
-      // Review does not open publication, even with all required content.
+      // An ordinary review does not name the content, so it releases nothing.
       const courseVersionId = after.data?.courses[1]?.courseVersionId ?? '';
       const review = await client.POST('/api/v1/curriculum/reviews', {
         headers: harborHeaders,
@@ -570,22 +569,123 @@ void test(
         },
       });
       assert.equal(review.response.status, 200, JSON.stringify(review.error));
-      const published = await client.POST('/api/v1/curriculum/publications', {
-        headers: harborHeaders,
-        body: {
-          operationId,
-          courseVersionId,
-          idempotencyKey: 'plan-import-publish',
-        },
-      });
-      assert.equal(published.response.status, 422);
-      assert.equal(
+      const publish = (idempotencyKey: string) =>
+        client.POST('/api/v1/curriculum/publications', {
+          headers: harborHeaders,
+          body: { operationId, courseVersionId, idempotencyKey },
+        });
+      const versionState = () =>
         psql(
           database,
           `SELECT state FROM course_versions WHERE id='${courseVersionId}'`,
-        ),
-        'draft',
+        );
+      assert.equal((await publish('too-early')).response.status, 422);
+      assert.equal(versionState(), 'draft');
+
+      // The full course still needs its film; the taster is ready.
+      const releaseOf = async (index: number) => {
+        const read = await readImport(importId);
+        const release = read.data?.courses[index]?.release;
+        assert.ok(release, JSON.stringify(read.error));
+        return release;
+      };
+      const full = await releaseOf(0);
+      assert.equal(full.ready, false);
+      assert.deepEqual(full.blockers, [
+        { assetKey: 'film', title: 'Watering film', reason: 'not_loaded' },
+      ]);
+      const taster = await releaseOf(1);
+      assert.equal(taster.ready, true);
+      assert.equal(taster.review, 'outdated');
+      const reviewCourse = (
+        version: string,
+        contentDigest: string,
+        idempotencyKey: string,
+        headers: Record<string, string> = harborHeaders,
+        operation = operationId,
+      ) =>
+        client.POST(
+          '/api/v1/curriculum/plan-imports/{importId}/courses/{courseVersionId}/reviews',
+          {
+            headers,
+            params: { path: { importId, courseVersionId: version } },
+            body: {
+              operationId: operation,
+              decision: 'approved',
+              contentDigest,
+              idempotencyKey,
+            },
+          },
+        );
+      const notReady = await reviewCourse(
+        after.data?.courses[0]?.courseVersionId ?? '',
+        full.contentDigest,
+        'review-full',
       );
+      assert.equal(notReady.response.status, 422);
+      const stale = await reviewCourse(
+        courseVersionId,
+        '0'.repeat(64),
+        'review-stale',
+      );
+      assert.equal(stale.response.status, 409);
+
+      // The reviewer opens the loaded file, approves the course and publishes it.
+      const openFile = (
+        assetKey: string,
+        headers: Record<string, string> = harborHeaders,
+        operation = operationId,
+      ) =>
+        client.POST(
+          '/api/v1/curriculum/plan-imports/{importId}/content/{assetKey}/download',
+          {
+            headers,
+            params: { path: { importId, assetKey } },
+            body: { operationId: operation },
+          },
+        );
+      const file = await openFile('handout');
+      assert.equal(file.data?.assetId, handout.uploadId);
+      assert.equal(
+        await (await fetch(file.data?.url ?? '')).text(),
+        'Synthetic soil handout.',
+      );
+      assert.equal((await openFile('film')).response.status, 404);
+      const approve = () =>
+        reviewCourse(courseVersionId, taster.contentDigest, 'review-taster');
+      const approved = await approve();
+      assert.equal(
+        approved.response.status,
+        200,
+        JSON.stringify(approved.error),
+      );
+      assert.deepEqual((await approve()).data, approved.data);
+      assert.equal((await releaseOf(1)).review, 'approved');
+      const published = await publish('taster');
+      assert.equal(
+        published.response.status,
+        200,
+        JSON.stringify(published.error),
+      );
+      assert.equal(versionState(), 'published');
+
+      // Later content fills the course still in draft and leaves the other alone.
+      const film = await manage(Buffer.from('Synthetic film.'), 'video/mp4');
+      const filmLoaded = await load(await batch('film', 'film', 'video', film));
+      assert.equal(
+        filmLoaded.response.status,
+        200,
+        JSON.stringify(filmLoaded.error),
+      );
+      const released = await readImport(importId);
+      assert.deepEqual(
+        released.data?.courses.map((item) => [item.state, item.release.ready]),
+        [
+          ['draft', true],
+          ['published', true],
+        ],
+      );
+      assert.equal(released.data?.content[0]?.state, 'loaded');
 
       // An operation workspace is refused before anything is read.
       const narrow = await readImport(importId, {
@@ -603,7 +703,8 @@ void test(
       const lapsed = await readImport(importId);
       assert.equal(lapsed.data?.sourceRightsCurrent, false);
       assert.equal(lapsed.data?.content[0]?.state, 'rights_lapsed');
-      assert.equal(lapsed.data?.content[1]?.loadable, false);
+      assert.equal(lapsed.data?.courses[0]?.release.ready, false);
+      assert.equal((await openFile('handout')).response.status, 200);
       assert.equal((await load(batchFile)).response.status, 422);
 
       // Another organization's author cannot read, import or list any of it.
@@ -619,6 +720,23 @@ void test(
       assert.equal(
         (await importPlan(planFile, otherHeaders, otherOperation)).response
           .status,
+        404,
+      );
+      assert.equal(
+        (await openFile('handout', otherHeaders, otherOperation)).response
+          .status,
+        404,
+      );
+      assert.equal(
+        (
+          await reviewCourse(
+            courseVersionId,
+            taster.contentDigest,
+            'review-foreign',
+            otherHeaders,
+            otherOperation,
+          )
+        ).response.status,
         404,
       );
       const otherList = await client.GET('/api/v1/curriculum/plan-imports', {

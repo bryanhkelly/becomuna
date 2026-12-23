@@ -1740,6 +1740,57 @@ export function listCurriculumPlanImports(
   );
 }
 
+export interface CurriculumPlanReleaseRow extends QueryResultRow {
+  course_version_id: string;
+  content_digest: string;
+  ready: boolean;
+  blockers: unknown;
+  review_decision: string | null;
+  review_current: boolean;
+  reviewed_at: Date | string | null;
+}
+
+/** What stands between each imported course and release (migration 0182). */
+export function readCurriculumPlanRelease(
+  sql: Sql,
+  input: Command & { operationId: string; importId: string },
+) {
+  return sql.query<CurriculumPlanReleaseRow>(
+    'SELECT * FROM becomuna_auth.read_curriculum_plan_release($1,$2,$3,$4)',
+    [input.sessionId, input.digest, input.operationId, input.importId],
+  );
+}
+
+export function reviewCurriculumPlanCourse(
+  sql: Sql,
+  input: Command & {
+    operationId: string;
+    importId: string;
+    courseVersionId: string;
+    reviewId: string;
+    decision: string;
+    contentDigest: string;
+  },
+) {
+  return sql.query<{
+    review_id: string;
+    course_version_id: string;
+    decision: string;
+  }>(
+    'SELECT * FROM becomuna_auth.review_curriculum_plan_course($1,$2,$3,$4,$5,$6,$7,$8)',
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.importId,
+      input.courseVersionId,
+      input.reviewId,
+      input.decision,
+      input.contentDigest,
+    ],
+  );
+}
+
 export interface OrganizationCurriculumRow extends QueryResultRow {
   course_id: string;
   title: string;

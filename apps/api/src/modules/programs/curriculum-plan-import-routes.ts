@@ -14,6 +14,7 @@ import type { CurriculumContentVerifier } from './curriculum-managed-import.js';
 
 const text = { type: 'string' } as const;
 const count = { type: 'integer', minimum: 0 } as const;
+const digest = { type: 'string', pattern: '^[a-f0-9]{64}$' } as const;
 const flag = { type: 'boolean' } as const;
 const instant = { type: 'string', format: 'date-time' } as const;
 const security = [{ bearerAuth: [] }];
@@ -49,7 +50,6 @@ const importSchema = recordSchemaOf({
   planDigest: text,
   createdAt: instant,
   sourceRightsCurrent: flag,
-  publicationAuthorized: flag,
   courses: {
     type: 'array',
     maxItems: 200,
@@ -62,6 +62,33 @@ const importSchema = recordSchemaOf({
       unitCount: count,
       lessonCount: count,
       activityCount: count,
+      release: recordSchemaOf({
+        contentDigest: digest,
+        ready: flag,
+        review: {
+          type: 'string',
+          enum: ['none', 'approved', 'rejected', 'outdated'],
+        },
+        reviewedAt: { type: ['string', 'null'], format: 'date-time' },
+        blockers: {
+          type: 'array',
+          items: recordSchemaOf({
+            assetKey: { type: ['string', 'null'] },
+            title: { type: ['string', 'null'] },
+            reason: {
+              type: 'string',
+              enum: [
+                'not_loaded',
+                'cannot_be_loaded',
+                'rights_lapsed',
+                'not_placed',
+                'plan_rights_lapsed',
+                'no_delivery_plan',
+              ],
+            },
+          }),
+        },
+      }),
       deliveryPlans: {
         type: 'array',
         items: recordSchemaOf({
@@ -162,7 +189,7 @@ export function registerCurriculumPlanImportRoutes(
         tags: ['Programs'],
         summary: 'Import a curriculum plan as private course drafts',
         description:
-          'Reads an activated curriculum-plan/v1 JSON upload whose instruction rights are granted, validates all of it, and creates its courses, units, lessons and activities as drafts in one transaction. Importing the same file again returns the original import; a different plan with the same package key is a conflict. First revision only. Imported courses cannot be published yet.',
+          'Reads an activated curriculum-plan/v1 JSON upload whose instruction rights are granted, validates all of it, and creates its courses, units, lessons and activities as drafts in one transaction. Importing the same file again returns the original import; a different plan with the same package key is a conflict. First revision only. An imported course can be published once it is ready and its content is reviewed.',
         security,
         body: recordSchemaOf(managedFile),
         response: {
@@ -186,7 +213,7 @@ export function registerCurriculumPlanImportRoutes(
         tags: ['Programs'],
         summary: 'Read one imported curriculum plan',
         description:
-          'The courses it created, what each delivery plan requires and has loaded, and every planned content item with its state. Loaded means the file is linked to every planned activity with current rights; it is not editorial approval. An item is loadable when it is a reading or video planned only in activities of the same kind. An import of another organization is not found.',
+          'The courses it created, what each delivery plan requires and has loaded, and every planned content item with its state. The release of each course says whether it is ready, what blocks it, and whether its latest review covers the content it now holds; outdated means the content changed since that review. Loaded means the file is linked to every planned activity with current rights; it is not editorial approval. An item is loadable when it is a reading or video planned only in activities of the same kind. An import of another organization is not found.',
         security,
         params: recordSchemaOf({ importId: uuidSchema }),
         querystring: recordSchemaOf({ operationId: uuidSchema }),
@@ -231,6 +258,52 @@ export function registerCurriculumPlanImportRoutes(
       service.fulfill(organizationWideCredential(request), {
         ...request.body,
         planImportId: request.params.importId.toLowerCase(),
+      }),
+  );
+
+  app.post<{
+    Params: { importId: string; courseVersionId: string };
+    Body: {
+      operationId: string;
+      decision: string;
+      contentDigest: string;
+      idempotencyKey: string;
+    };
+  }>(
+    '/api/v1/curriculum/plan-imports/:importId/courses/:courseVersionId/reviews',
+    {
+      schema: {
+        operationId: 'reviewCurriculumPlanCourse',
+        tags: ['Programs'],
+        summary: 'Review an imported course before publication',
+        description:
+          'Approves or rejects a draft course of the import. The content digest is the one read with the course; if the content has changed since, the review is a conflict. Only a ready course can be approved, and only an approval of its current content allows publishCurriculum. Anyone with organization catalog authority may review, including the person who imported it.',
+        security,
+        params: recordSchemaOf({
+          importId: uuidSchema,
+          courseVersionId: uuidSchema,
+        }),
+        body: recordSchemaOf({
+          operationId: uuidSchema,
+          decision: { type: 'string', enum: ['approved', 'rejected'] },
+          contentDigest: digest,
+          idempotencyKey: { type: 'string', minLength: 1, maxLength: 200 },
+        }),
+        response: {
+          200: recordSchemaOf({
+            reviewId: uuidSchema,
+            courseVersionId: uuidSchema,
+            decision: { type: 'string', enum: ['approved', 'rejected'] },
+          }),
+          ...writeErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.review(organizationWideCredential(request), {
+        ...request.body,
+        importId: request.params.importId.toLowerCase(),
+        courseVersionId: request.params.courseVersionId.toLowerCase(),
       }),
   );
 }

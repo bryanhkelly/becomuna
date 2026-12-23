@@ -1809,6 +1809,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0181-site-story and recorded its artifact checksum",
       "skippedMessage": "skipped 0181-site-story; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0182-curriculum-plan-release",
+      "sql": "0182-curriculum-plan-release.sql",
+      "modelSha256": "6908878995ca210c19c86cd2547295a1ba778fe9f39c7ac505ed6a145e442c66",
+      "schemaSha256": "6906770dbe27013964f42d257462dcd9098681dceb7a8b8de1ac5ac9cca02125",
+      "artifact": "../forward/0182-curriculum-plan-release.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0182-curriculum-plan-release and recorded its artifact checksum",
+      "skippedMessage": "skipped 0182-curriculum-plan-release; recorded checksum matches the forward artifact"
     }
   ]
 }

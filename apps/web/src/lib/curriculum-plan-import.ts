@@ -36,6 +36,51 @@ export const contentStates = {
   placement_missing: { label: 'Missing from a lesson', tone: 'attention' },
 } as const;
 
+export type ImportedCourse = CurriculumPlanImport['courses'][number];
+type Blocker = ImportedCourse['release']['blockers'][number];
+
+/** What must change before a course can be approved, in the author's words. */
+export function blockerText({ reason, title }: Blocker) {
+  const item = title ?? 'A planned item';
+  switch (reason) {
+    case 'not_loaded':
+      return `${item} is required and not loaded.`;
+    case 'cannot_be_loaded':
+      return `${item} is required, but it cannot be loaded here yet. Make it optional in the plan, or place it in a matching reading or video activity.`;
+    case 'rights_lapsed':
+      return `The rights to ${title ?? 'a planned item'} are no longer current.`;
+    case 'not_placed':
+      return `${item} is missing from a lesson.`;
+    case 'plan_rights_lapsed':
+      return 'The rights to the plan itself are no longer current.';
+    case 'no_delivery_plan':
+      return 'The plan does not say how this course is delivered.';
+  }
+}
+
+/** Where a course stands between import and publication. */
+export function releaseStatus({ state, release }: ImportedCourse) {
+  if (state === 'published') {
+    return { label: 'Published', tone: 'success' } as const;
+  }
+  if (state === 'retired') {
+    return { label: 'Withdrawn', tone: 'neutral' } as const;
+  }
+  if (!release.ready) {
+    return { label: 'Not ready', tone: 'attention' } as const;
+  }
+  switch (release.review) {
+    case 'approved':
+      return { label: 'Approved', tone: 'success' } as const;
+    case 'rejected':
+      return { label: 'Rejected', tone: 'attention' } as const;
+    case 'outdated':
+      return { label: 'Changed since review', tone: 'attention' } as const;
+    case 'none':
+      return { label: 'Ready to review', tone: 'neutral' } as const;
+  }
+}
+
 /** Why the chosen files cannot be loaded together, or null when they can. */
 export function contentSelectionProblem(
   selection: readonly { item: PlannedContent; file: File }[],

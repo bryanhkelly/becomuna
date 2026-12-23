@@ -6,7 +6,6 @@ import {
   createCurriculumCommandService,
   curriculumPlanImportView,
   parseNativeCurriculumPlan,
-  projectNativeCurriculumReadiness,
 } from '../src/modules/programs/curriculum-command-service.js';
 import {
   previewCurriculumContentBatch,
@@ -18,7 +17,6 @@ import {
   type CurriculumContentVerifier,
 } from '../src/modules/programs/curriculum-managed-import.js';
 import { validateCurriculumPlan } from '../src/modules/programs/curriculum-plan.js';
-import { projectCurriculumReadiness } from '../src/modules/programs/curriculum-readiness.js';
 import { compileCurriculumScaffold } from '../src/modules/programs/curriculum-scaffold.js';
 
 function fixture() {
@@ -343,63 +341,6 @@ void test('compiles the managed source with its verified publisher scope', async
   assert.equal(prepared.compiled.persisted, false);
 });
 
-void test('delivery readiness distinguishes required and optional assets', () => {
-  const base = fixture();
-  const plan = {
-    ...base,
-    lessons: base.lessons.map((lesson) => ({
-      ...lesson,
-      activities: [
-        {
-          key: 'watch',
-          title: 'Watch',
-          kind: 'video',
-          assetKeys: ['video'],
-        },
-      ],
-    })),
-  };
-  const planDigest = previewCurriculumImport(plan).planDigest;
-  const video = {
-    assetKey: 'video',
-    assetId: '12345678-1234-4234-8234-123456789abc',
-    digest: 'b'.repeat(64),
-    bytesVerified: true,
-    rightsCurrent: true,
-    editorialApproved: true,
-    nativePlacementComplete: true,
-  };
-  const ready = projectCurriculumReadiness(plan, {
-    planDigest,
-    items: [video],
-  });
-  assert.equal(ready.courses[0]!.deliveryPlans[0]!.contentReady, false);
-  assert.equal(ready.courses[1]!.deliveryPlans[0]!.contentReady, true);
-  assert.equal(ready.publicationAuthorized, false);
-  const blocked = projectCurriculumReadiness(plan, {
-    planDigest,
-    items: [{ ...video, rightsCurrent: false }],
-  });
-  assert.equal(blocked.courses[1]!.deliveryPlans[0]!.contentReady, false);
-  assert.equal(
-    blocked.courses[1]!.deliveryPlans[0]!.blockers[0]!.status,
-    'rights_blocked',
-  );
-  const pending = projectCurriculumReadiness(plan, {
-    planDigest,
-    items: [{ ...video, nativePlacementComplete: false }],
-  });
-  assert.equal(pending.courses[1]!.deliveryPlans[0]!.contentReady, false);
-  assert.throws(
-    () =>
-      projectCurriculumReadiness(plan, {
-        planDigest: 'f'.repeat(64),
-        items: [video],
-      }),
-    /does not match/,
-  );
-});
-
 void test('reverifies managed content against the pinned batch and publisher', async () => {
   const plan = fixture();
   const organizationId = '12345678-1234-4234-8234-123456789abc';
@@ -558,13 +499,21 @@ void test('native readback must match its immutable plan digest and import ident
       ),
     /inventory mismatch/,
   );
-  const projection = projectNativeCurriculumReadiness(receipt, importId);
-  assert.equal(projection.publicationAuthorized, false);
-  assert.equal(projection.courses[0]!.deliveryPlans[0]!.contentReady, false);
-  assert.equal(
-    projection.courses[0]!.deliveryPlans[0]!.required[0]!.status,
-    'missing',
-  );
+  const releases = receipt.courses.map((course, index) => ({
+    course_version_id: course.courseVersionId,
+    content_digest: 'e'.repeat(64),
+    ready: index === 0,
+    blockers:
+      index === 0
+        ? []
+        : [
+            { assetKey: null, reason: 'plan_rights_lapsed' },
+            { assetKey: plan.assets[0]!.key, reason: 'not_loaded' },
+          ],
+    review_decision: index === 0 ? 'approved' : null,
+    review_current: false,
+    reviewed_at: index === 0 ? '2026-12-23T19:00:00.5+00:00' : null,
+  }));
   const fulfilled = {
     ...receipt,
     inventory: receipt.inventory.map((item) => ({
@@ -582,12 +531,42 @@ void test('native readback must match its immutable plan digest and import ident
   };
   const view = curriculumPlanImportView(
     parseNativeCurriculumPlan(fulfilled, importId),
+    releases,
   );
   assert.deepEqual(
     view.content.map((item) => item.state),
     ['loaded', 'loaded'],
   );
-  assert.equal(view.publicationAuthorized, false);
+  assert.deepEqual(view.courses[0]!.release, {
+    contentDigest: 'e'.repeat(64),
+    ready: true,
+    review: 'outdated',
+    reviewedAt: '2026-12-23T19:00:00.500Z',
+    blockers: [],
+  });
+  assert.equal(view.courses[1]!.release.review, 'none');
+  assert.deepEqual(view.courses[1]!.release.blockers, [
+    { assetKey: null, title: null, reason: 'plan_rights_lapsed' },
+    {
+      assetKey: plan.assets[0]!.key,
+      title: plan.assets[0]!.title,
+      reason: 'not_loaded',
+    },
+  ]);
+  const reviewed = (row: object) =>
+    curriculumPlanImportView(parseNativeCurriculumPlan(fulfilled, importId), [
+      { ...releases[0]!, review_current: true, ...row },
+      releases[1]!,
+    ]).courses[0]!.release.review;
+  assert.equal(reviewed({}), 'approved');
+  assert.equal(reviewed({ review_decision: 'rejected' }), 'rejected');
+  // A course the database did not report on is a fault, never "ready".
+  assert.throws(() =>
+    curriculumPlanImportView(
+      parseNativeCurriculumPlan(fulfilled, importId),
+      [],
+    ),
+  );
   assert.equal(view.createdAt, '2026-12-23T18:00:00.123Z');
   assert.equal(view.courses[0]!.deliveryPlans[0]!.requiredLoaded, 1);
   const lapsed = curriculumPlanImportView(
@@ -602,6 +581,7 @@ void test('native readback must match its immutable plan digest and import ident
       },
       importId,
     ),
+    releases,
   );
   assert.deepEqual(
     lapsed.content.map((item) => item.state),
@@ -611,12 +591,6 @@ void test('native readback must match its immutable plan digest and import ident
   assert.throws(
     () => parseNativeCurriculumPlan({ ...receipt, courses: [] }, importId),
     /courses mismatch/,
-  );
-  const stillBlocked = projectNativeCurriculumReadiness(fulfilled, importId);
-  assert.equal(stillBlocked.courses[0]!.deliveryPlans[0]!.contentReady, false);
-  assert.equal(
-    stillBlocked.courses[0]!.deliveryPlans[0]!.required[0]!.status,
-    'unverified',
   );
   assert.throws(() =>
     parseNativeCurriculumPlan(

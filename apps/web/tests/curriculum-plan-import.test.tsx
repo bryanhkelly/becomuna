@@ -6,6 +6,7 @@ import {
   ContentLoader,
   ImportedPlanSummary,
 } from '../src/components/curriculum-imported-plan.js';
+import { CourseReleases } from '../src/components/curriculum-course-release.js';
 import type { createApi } from '../src/lib/api.js';
 import {
   contentSelectionProblem,
@@ -34,7 +35,6 @@ const plan: CurriculumPlanImport = {
   planDigest: 'a'.repeat(64),
   createdAt: '2026-12-23T18:00:00.000Z',
   sourceRightsCurrent: true,
-  publicationAuthorized: false,
   courses: [
     {
       key: 'full',
@@ -45,6 +45,15 @@ const plan: CurriculumPlanImport = {
       unitCount: 1,
       lessonCount: 1,
       activityCount: 2,
+      release: {
+        contentDigest: 'b'.repeat(64),
+        ready: false,
+        review: 'none',
+        reviewedAt: null,
+        blockers: [
+          { assetKey: 'handout', title: 'Soil handout', reason: 'not_loaded' },
+        ],
+      },
       deliveryPlans: [
         {
           key: 'self',
@@ -198,15 +207,20 @@ void test('files that cannot be loaded are refused before any upload', async () 
 });
 
 void test('an import shows its drafts, progress and content without claiming publication', () => {
+  const opened: string[] = [];
   const view = render(
     <MemoryRouter>
       <ImportedPlanSummary
         plan={plan}
+        onOpenFile={(key) => opened.push(key)}
         courseHref={(course) => `/curriculum/${course}`}
       />
     </MemoryRouter>,
   );
-  assert.ok(view.getByText(/cannot be published yet/));
+  assert.ok(view.getByText(/private drafts until you review/));
+  fireEvent.click(view.getByRole('button', { name: 'Open Watering film' }));
+  assert.deepEqual(opened, ['film']);
+  assert.equal(view.queryByRole('button', { name: 'Open Soil handout' }), null);
   assert.ok(view.getByText('Garden course'));
   assert.ok(view.getByText('1 of 2 loaded'));
   assert.ok(view.getByText('Loaded'));
@@ -240,4 +254,53 @@ void test('content loads only after a file is chosen and its rights are confirme
   assert.equal(button.disabled, false);
   fireEvent.click(button);
   assert.deepEqual(loads, [['handout']]);
+});
+
+void test('a course is approved after confirmation, published only once approved, and reviewed again when it changes', () => {
+  const course = plan.courses[0]!;
+  const calls: string[] = [];
+  const show = (
+    release: Partial<typeof course.release>,
+    state: typeof course.state = 'draft',
+  ) => (
+    <CourseReleases
+      courses={[
+        { ...course, state, release: { ...course.release, ...release } },
+      ]}
+      pending={false}
+      onReview={(_course, decision) => calls.push(decision)}
+      onPublish={() => calls.push('publish')}
+    />
+  );
+  const view = render(show({}));
+  const button = (name: string) =>
+    view.queryByRole('button', { name }) as HTMLButtonElement | null;
+  assert.ok(view.getByText('Not ready'));
+  assert.ok(view.getByText('Soil handout is required and not loaded.'));
+  assert.equal(view.queryAllByRole('button').length, 0);
+
+  const ready = { ready: true, blockers: [], contentDigest: 'c'.repeat(64) };
+  view.rerender(show(ready));
+  assert.equal(button('Publish Garden course'), null);
+  assert.equal(button('Approve Garden course')!.disabled, true);
+  fireEvent.click(view.getByRole('checkbox'));
+  fireEvent.click(button('Approve Garden course')!);
+  assert.deepEqual(calls, ['approved']);
+
+  view.rerender(show({ ...ready, review: 'approved' }));
+  assert.equal(button('Approve Garden course'), null);
+  fireEvent.click(button('Publish Garden course')!);
+  assert.deepEqual(calls, ['approved', 'publish']);
+
+  // Changed content clears the confirmation and withdraws the publish action.
+  view.rerender(
+    show({ ...ready, review: 'outdated', contentDigest: 'd'.repeat(64) }),
+  );
+  assert.ok(view.getByText(/changed after the last review/));
+  assert.equal(button('Publish Garden course'), null);
+  assert.equal(button('Approve Garden course')!.disabled, true);
+
+  view.rerender(show({ ...ready, review: 'approved' }, 'published'));
+  assert.ok(view.getByText('Published'));
+  assert.equal(view.queryAllByRole('button').length, 0);
 });

@@ -49,7 +49,14 @@ Migration `0180-curriculum-plan-import` and four Programs operations implement t
 - `loadCurriculumPlanContent` links a batch of up to 20 readings and videos (200 MiB in all) to every activity the plan places them in, all or nothing, after checking stored bytes and rights.
 - `getCurriculumPlanImport` and `listCurriculumPlanImports` read back courses, delivery requirements and the state of each planned item: planned, loaded, rights not current, or missing from a lesson. Loaded is not editorial approval.
 
-Curriculum Studio's Import curriculum plan step uses them. A database trigger refuses to publish an imported course.
+Migration `0182-curriculum-plan-release` adds readiness, review and publication:
+
+- A course is **ready** when every delivery plan's required content is loaded, placed in its lessons and rights-current, and the rights to the plan are current. Missing optional content does not block it. The read lists what blocks each course.
+- `reviewCurriculumPlanCourse` approves or rejects a draft course. The review names a digest of the course's structure and files, so loading more content makes it out of date. Only a ready course can be approved. Anyone with organization catalog authority may review, including the person who imported the plan (product owner, December 23).
+- `createCurriculumPlanFileDownload` opens a loaded file for any of those reviewers, not only its uploader.
+- `publishCurriculum` publishes an imported course only when it is ready and its latest review approves its current content; a database trigger enforces this. An ordinary review does not count. A published course does not change: content loaded later reaches only the plan's remaining drafts.
+
+Curriculum Studio's Import curriculum plan step uses all of these.
 
 ## Acceptance
 
@@ -57,7 +64,8 @@ Follow the [ingestion execution brief](../development/intake/curriculum-ingestio
 
 ## Limitations
 
-- Imported courses cannot be published until delivery readiness and editorial review of loaded content are accepted and replace the trigger.
+- A course whose plan requires content that cannot be loaded yet, such as a guide, stays unpublishable until the plan makes it optional.
+- Readiness covers a whole course. A course with several delivery plans is not published for one of them alone.
 - Later plan revisions, replacing loaded content, and export are not implemented.
 - Only readings (PDF, text, HTML) and videos (MP4, WebM) placed in an activity of the same kind can be loaded. Presentations, guides, assessments and other companion content stay planned.
 - Lesson objectives and delivery sessions are kept in the import record, not in native lesson or schedule records.

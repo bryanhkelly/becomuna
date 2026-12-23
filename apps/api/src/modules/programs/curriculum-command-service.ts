@@ -5,7 +5,6 @@ import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { previewCurriculumImport } from './curriculum-import-preview.js';
 import { validateCurriculumPlan } from './curriculum-plan.js';
-import { projectCurriculumReadiness } from './curriculum-readiness.js';
 import {
   type CurriculumContentVerifier,
   prepareManagedCurriculumScaffold,
@@ -45,6 +44,33 @@ const inventoryItem = z.strictObject({
   bytesReverified: z.literal(false),
   editorialApproved: z.literal(false),
   loadable: z.boolean(),
+});
+const reviewRequest = readRequest.extend({
+  courseVersionId: z.uuid(),
+  decision: z.enum(['approved', 'rejected']),
+  contentDigest: digest,
+  idempotencyKey: z.string().min(1),
+});
+const courseRelease = z.object({
+  course_version_id: z.uuid(),
+  content_digest: digest,
+  ready: z.boolean(),
+  blockers: z.array(
+    z.strictObject({
+      assetKey: z.string().nullable(),
+      reason: z.enum([
+        'not_loaded',
+        'cannot_be_loaded',
+        'rights_lapsed',
+        'not_placed',
+        'plan_rights_lapsed',
+        'no_delivery_plan',
+      ]),
+    }),
+  ),
+  review_decision: z.string().nullable(),
+  review_current: z.boolean(),
+  reviewed_at: z.union([z.date(), z.string()]).nullable(),
 });
 const nativeCourse = z.strictObject({
   key: z.string(),
@@ -122,32 +148,6 @@ export function parseNativeCurriculumPlan(input: unknown, importId: string) {
   return { ...receipt, plan };
 }
 
-/** Derived display readiness, never a release gate. */
-export function projectNativeCurriculumReadiness(
-  input: unknown,
-  importId: string,
-) {
-  const receipt = parseNativeCurriculumPlan(input, importId);
-  return projectCurriculumReadiness(receipt.plan, {
-    planDigest: receipt.planDigest,
-    items: receipt.inventory.flatMap((item) =>
-      item.assetId && item.digest
-        ? [
-            {
-              assetKey: item.assetKey,
-              assetId: item.assetId,
-              digest: item.digest,
-              bytesVerified: item.bytesReverified,
-              rightsCurrent: receipt.sourceRightsCurrent && item.rightsCurrent,
-              editorialApproved: item.editorialApproved,
-              nativePlacementComplete: item.nativePlacementComplete,
-            },
-          ]
-        : [],
-    ),
-  });
-}
-
 type NativeCurriculumPlan = ReturnType<typeof parseNativeCurriculumPlan>;
 
 function contentState(item: NativeCurriculumPlan['inventory'][number]) {
@@ -160,9 +160,41 @@ function contentState(item: NativeCurriculumPlan['inventory'][number]) {
     : ('placement_missing' as const);
 }
 
+/**
+ * What stands between a course and release. The database decides this and
+ * checks it again when the course is published.
+ */
+function releaseView(input: unknown, titles: ReadonlyMap<string, string>) {
+  const release = courseRelease.parse(input);
+  const review = !release.review_decision
+    ? ('none' as const)
+    : !release.review_current
+      ? ('outdated' as const)
+      : release.review_decision === 'approved'
+        ? ('approved' as const)
+        : ('rejected' as const);
+  return {
+    contentDigest: release.content_digest,
+    ready: release.ready,
+    review,
+    reviewedAt: release.reviewed_at
+      ? new Date(release.reviewed_at).toISOString()
+      : null,
+    blockers: release.blockers.map((blocker) => ({
+      ...blocker,
+      title: blocker.assetKey ? (titles.get(blocker.assetKey) ?? null) : null,
+    })),
+  };
+}
+
 /** What an author sees of an import. Loaded is not approved or published. */
-export function curriculumPlanImportView(receipt: NativeCurriculumPlan) {
+export function curriculumPlanImportView(
+  receipt: NativeCurriculumPlan,
+  releases: readonly { course_version_id: string }[],
+) {
   const { plan } = receipt;
+  const titles = new Map(plan.assets.map((asset) => [asset.key, asset.title]));
+  const release = new Map(releases.map((row) => [row.course_version_id, row]));
   const items = new Map(receipt.inventory.map((item) => [item.assetKey, item]));
   const loaded = (keys: readonly string[]) =>
     keys.filter((key) => contentState(items.get(key)!) === 'loaded').length;
@@ -174,9 +206,9 @@ export function curriculumPlanImportView(receipt: NativeCurriculumPlan) {
     planDigest: receipt.planDigest,
     createdAt: new Date(receipt.createdAt).toISOString(),
     sourceRightsCurrent: receipt.sourceRightsCurrent,
-    publicationAuthorized: receipt.publicationAuthorized,
     courses: receipt.courses.map((course, index) => ({
       ...course,
+      release: releaseView(release.get(course.courseVersionId), titles),
       deliveryPlans: plan.courses[index]!.deliveryPlans.map((delivery) => ({
         key: delivery.key,
         mode: delivery.mode,
@@ -326,7 +358,63 @@ export function createCurriculumCommandService(
       };
     },
     async view(credential: string, input: unknown) {
-      return curriculumPlanImportView(await read(credential, input));
+      const body = readRequest.parse(input);
+      const { receipt, releases } = await withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const query = {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            ...body,
+          };
+          const { receipt } = requireVisibleResult(
+            (await repository.readCurriculumPlan(sql, query)).rows,
+          );
+          const { rows } = await repository.readCurriculumPlanRelease(
+            sql,
+            query,
+          );
+          return { receipt, releases: rows };
+        },
+      );
+      return curriculumPlanImportView(
+        parseNativeCurriculumPlan(receipt, body.importId),
+        releases,
+      );
+    },
+    async review(credential: string, input: unknown) {
+      const body = reviewRequest.parse(input);
+      const reviewed = await withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) =>
+          requireVisibleResult(
+            (
+              await repository.reviewCurriculumPlanCourse(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                operationId: body.operationId,
+                importId: body.importId,
+                courseVersionId: body.courseVersionId,
+                decision: body.decision,
+                contentDigest: body.contentDigest,
+                reviewId: deterministicId([
+                  'curriculum-plan-review',
+                  body.idempotencyKey,
+                  body.courseVersionId,
+                ]),
+              })
+            ).rows,
+          ),
+      );
+      return {
+        reviewId: reviewed.review_id,
+        courseVersionId: reviewed.course_version_id,
+        decision: reviewed.decision,
+      };
     },
     async scaffold(credential: string, input: unknown) {
       const body = request.parse(input);

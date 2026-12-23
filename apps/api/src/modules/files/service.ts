@@ -747,6 +747,38 @@ export function createFileUploadService(
       return { assetId: row.asset_id, url, expiresInSeconds: 60 };
     },
 
+    /** A loaded file of an imported plan, for a reviewer who did not upload it. */
+    async downloadCurriculumPlanFile(
+      credential: string,
+      input: { operationId: string; importId: string; assetKey: string },
+    ) {
+      const row = await withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql, principal) =>
+          requireVisibleResult(
+            (
+              await sql.query<IntentRow>(
+                'SELECT * FROM becomuna_auth.read_curriculum_plan_file($1,$2,$3,$4,$5)',
+                [
+                  principal.sessionId,
+                  principal.digest,
+                  input.operationId,
+                  input.importId,
+                  input.assetKey,
+                ],
+              )
+            ).rows,
+          ),
+      );
+      return {
+        assetId: row.id,
+        url: requireStorage().createDownload(object(row), 60),
+        expiresInSeconds: 60,
+      };
+    },
+
     async downloadCurriculumFile(
       credential: string,
       classId: string,

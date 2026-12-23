@@ -33,16 +33,17 @@ const contentPage = 50;
 export function ImportedPlanSummary({
   plan,
   courseHref,
+  onOpenFile,
 }: {
   plan: PlanImport;
   courseHref: (courseId: string) => string;
+  onOpenFile: (assetKey: string) => void;
 }) {
   const [shown, setShown] = useState(contentPage);
   return (
     <Stack>
       <Notice tone="info">
-        These courses are private drafts. Imported courses cannot be published
-        yet.
+        Imported courses are private drafts until you review and publish them.
       </Notice>
       {plan.sourceRightsCurrent ? null : (
         <Notice tone="attention">
@@ -94,6 +95,20 @@ export function ImportedPlanSummary({
                 {contentStates[row.state].label}
               </StatusBadge>
             ),
+          },
+          {
+            id: 'file',
+            title: 'File',
+            render: (row) =>
+              row.state === 'loaded' || row.state === 'placement_missing' ? (
+                <Button
+                  type="button"
+                  aria-label={`Open ${row.title}`}
+                  onClick={() => onOpenFile(row.assetKey)}
+                >
+                  Open
+                </Button>
+              ) : null,
           },
         ]}
         empty={

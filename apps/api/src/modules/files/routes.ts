@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { readRequestSelection } from '../../foundation/context.js';
+import { ApiError } from '../../foundation/errors.js';
 import type { Database } from '../../foundation/database.js';
 import {
   errorSchema,
@@ -621,6 +622,73 @@ export function registerFileUploadRoutes(
         classId,
         assignmentId,
         assetId,
+      );
+    },
+  );
+
+  app.post<{
+    Params: { importId: string; assetKey: string };
+    Body: { operationId: string };
+  }>(
+    '/api/v1/curriculum/plan-imports/:importId/content/:assetKey/download',
+    {
+      schema: {
+        operationId: 'createCurriculumPlanFileDownload',
+        tags: ['Files'],
+        summary: 'Open a loaded file of an imported curriculum plan',
+        description:
+          'A short-lived link to the file loaded for a planned content item, for anyone with organization catalog authority in an organization-wide workspace. An item that is not loaded, or whose rights have lapsed, is not found.',
+        security,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['importId', 'assetKey'],
+          properties: {
+            importId: uuidSchema,
+            assetKey: {
+              type: 'string',
+              pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$',
+            },
+          },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['operationId'],
+          properties: { operationId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['assetId', 'url', 'expiresInSeconds'],
+            properties: {
+              assetId: uuidSchema,
+              url: { type: 'string' },
+              expiresInSeconds: { type: 'integer', const: 60 },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const selection = readRequestSelection(request.headers);
+      if (selection.operationId || selection.siteId) {
+        throw new ApiError(
+          403,
+          'context_required',
+          'Choose an organization-wide workspace for this action.',
+        );
+      }
+      return service.downloadCurriculumPlanFile(
+        bearerCredential(request.headers.authorization),
+        {
+          operationId: request.body.operationId,
+          importId: request.params.importId.toLowerCase(),
+          assetKey: request.params.assetKey,
+        },
       );
     },
   );

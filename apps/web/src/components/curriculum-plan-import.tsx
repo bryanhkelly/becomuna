@@ -14,6 +14,7 @@ import {
   loadCurriculumContent,
 } from '../lib/curriculum-plan-import.js';
 import { formatDateTime } from '../lib/format.js';
+import { openInNewTab } from '../lib/open-in-new-tab.js';
 import { curriculumPath } from '../lib/organization-curriculum.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -24,6 +25,7 @@ import {
   ContentLoader,
   ImportedPlanSummary,
 } from './curriculum-imported-plan.js';
+import { CourseReleases } from './curriculum-course-release.js';
 import { MutationNotice } from './mutation-notice.js';
 
 /** Import a plan as private drafts, reopen earlier imports and load content. */
@@ -155,6 +157,8 @@ function ImportedPlan({
   const { client, organizationHeaders, operationId, scopeKey } = useScopedSdk();
   const [step, setStep] = useState('');
   const command = useSdkMutation<{ contentCount: number }>();
+  const release = useSdkMutation<string>();
+  const [fileError, setFileError] = useState('');
   const plan = useSdkQuery(
     `${scopeKey}:curriculum-plan-import:${operationId}:${importId}`,
     async (signal) =>
@@ -181,7 +185,29 @@ function ImportedPlan({
   const data = plan.data;
   return (
     <Stack>
-      <ImportedPlanSummary plan={data} courseHref={curriculumPath} />
+      <ImportedPlanSummary
+        plan={data}
+        courseHref={curriculumPath}
+        onOpenFile={(assetKey) => {
+          setFileError('');
+          openInNewTab(
+            async () =>
+              unwrap(
+                await client.POST(
+                  '/api/v1/curriculum/plan-imports/{importId}/content/{assetKey}/download',
+                  {
+                    headers: organizationHeaders,
+                    params: { path: { importId, assetKey } },
+                    body: { operationId },
+                  },
+                ),
+              ).url,
+          ).catch(() =>
+            setFileError('The file could not be opened. Try again.'),
+          );
+        }}
+      />
+      {fileError ? <Notice tone="danger">{fileError}</Notice> : null}
       <MutationNotice
         error={command.error}
         refreshError={command.refreshError}
@@ -211,6 +237,73 @@ function ImportedPlan({
             { refresh: [plan.refetch, onLoaded] },
           )
         }
+      />
+      <CourseReleases
+        courses={data.courses}
+        pending={release.pending || command.pending}
+        onReview={(course, decision) =>
+          void release.execute(
+            async (idempotencyKey) => {
+              unwrap(
+                await client.POST(
+                  '/api/v1/curriculum/plan-imports/{importId}/courses/{courseVersionId}/reviews',
+                  {
+                    headers: organizationHeaders,
+                    params: {
+                      path: {
+                        importId,
+                        courseVersionId: course.courseVersionId,
+                      },
+                    },
+                    body: {
+                      operationId,
+                      decision,
+                      contentDigest: course.release.contentDigest,
+                      idempotencyKey,
+                    },
+                  },
+                ),
+              );
+              return decision === 'approved'
+                ? `${course.title} is approved. You can publish it now.`
+                : `${course.title} is rejected.`;
+            },
+            {
+              intent: JSON.stringify([
+                decision,
+                course.courseVersionId,
+                course.release.contentDigest,
+              ]),
+              refresh: [plan.refetch],
+            },
+          )
+        }
+        onPublish={(course) =>
+          void release.execute(
+            async (idempotencyKey) => {
+              unwrap(
+                await client.POST('/api/v1/curriculum/publications', {
+                  headers: organizationHeaders,
+                  body: {
+                    operationId,
+                    courseVersionId: course.courseVersionId,
+                    idempotencyKey,
+                  },
+                }),
+              );
+              return `${course.title} is published. Classes can adopt it now.`;
+            },
+            {
+              intent: JSON.stringify(['publish', course.courseVersionId]),
+              refresh: [plan.refetch],
+            },
+          )
+        }
+      />
+      <MutationNotice
+        error={release.error}
+        refreshError={release.refreshError}
+        accepted={release.accepted ? release.result : undefined}
       />
     </Stack>
   );
