@@ -169,6 +169,7 @@ EXPECTED_TRIGGERS = {
     ("credential_outcome_evidence", "class_award_outcome_pin_guard"),
     ("credential_time_pins", "class_award_time_pin_guard"),
     ("credential_artifacts", "private_credential_artifact_guard"),
+    ("course_versions", "curriculum_plan_scaffold_release_guard"),
     ("metric_definitions", "ws09a_freeze_metric_identity"),
     ("metric_observation_sources", "ws09a_no_pin_conversion"),
     ("metric_observation_sources", "ws09a_protect_source_pin"),
