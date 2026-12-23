@@ -22,7 +22,7 @@ Date: 2026-12-23. Product owner directed: "make the next set of changes", then "
 
 ## Remaining work
 
-- Site Story suggestions rest on the team confirming the brief's community story, not on a recorded `site_story` consent. Launch planning's "Allow website copy suggestions" choice is not persisted yet, and v2 revision content cannot carry the legacy `siteStory` evidence.
+- Site Story suggestions rested on the team confirming the brief's community story; [the Site Story consent](2026-12-23-site-story-consent.md) replaced that with a recorded consent.
 - The production API must be redeployed from main to serve the new route.
 - Fonts and media choices are still not offered.
 

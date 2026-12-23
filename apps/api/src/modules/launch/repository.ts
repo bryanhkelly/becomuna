@@ -1238,3 +1238,38 @@ export function registerInstalledTemplatePack(
     ],
   );
 }
+
+type SiteStoryConsentRow = {
+  consent_id: string;
+  decision: string;
+  recorded_at: Date;
+  actor_id: string;
+};
+
+/** The site's most recent Site Story reuse decision (0179), if any. */
+export function getSiteStoryConsent(sql: Sql, scope: LaunchScope) {
+  return sql.query<SiteStoryConsentRow>(
+    'SELECT * FROM becomuna_auth.ws06_site_story_consent($1,$2,$3)',
+    [scope.organizationId, scope.operationId, scope.siteId],
+  );
+}
+
+export function recordSiteStoryConsent(
+  sql: Sql,
+  input: LaunchCommand,
+  consentId: string,
+  granted: boolean,
+) {
+  return sql.query<SiteStoryConsentRow>(
+    'SELECT * FROM becomuna_auth.ws06_record_site_story_consent($1,$2,$3,$4,$5,$6,$7)',
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.operationId,
+      input.siteId,
+      consentId,
+      granted,
+    ],
+  );
+}

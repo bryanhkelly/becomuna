@@ -2743,6 +2743,22 @@ try {
           .getByRole('combobox', { name: 'Preview page structure' })
           .selectOption('contact');
         await wireframe.getByText('How to reach you').first().waitFor();
+        // Site Story reuse is recorded as a consent from the studio.
+        await step('Content Consent');
+        await studioPage
+          .getByText('Site Story reuse not authorized', { exact: true })
+          .waitFor();
+        await studioPage
+          .getByRole('checkbox', {
+            name: /Allow website copy suggestions from this Site Story/,
+          })
+          .check();
+        await studioPage
+          .getByText('Site Story reuse recorded.', { exact: true })
+          .waitFor();
+        await studioPage
+          .getByText('Site Story reuse permitted', { exact: true })
+          .waitFor();
         await step('Brand Identity');
         await studioPage
           .getByRole('textbox', { name: /^Site identity/ })
@@ -2799,6 +2815,10 @@ try {
         await step('Review & Finish');
         await studioPage
           .getByText('All changes saved', { exact: true })
+          .waitFor();
+        await step('Content Consent');
+        await studioPage
+          .getByText('Site Story reuse permitted', { exact: true })
           .waitFor();
         await step('Choose Wireframe');
         assert.equal(

@@ -600,9 +600,61 @@ void test(
       });
       assert.equal(unknownDesign.response.status, 404);
 
+      // Site Story reuse: none recorded, granted, replayed, then revoked.
+      const CONSENT =
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/site-story-consent' as const;
+      const none = await client.GET(CONSENT, { params: { path }, headers });
+      assert.equal(none.response.status, 200);
+      assert.deepEqual(none.data, {
+        granted: false,
+        consentId: null,
+        decision: null,
+        recordedAt: null,
+      });
+      const grant = { granted: true, idempotencyKey: 'site-story-grant' };
+      const granted = await client.POST(CONSENT, {
+        params: { path },
+        headers,
+        body: grant,
+      });
+      assert.equal(granted.response.status, 200);
+      assert.equal(granted.data?.granted, true);
+      const replayed = await client.POST(CONSENT, {
+        params: { path },
+        headers,
+        body: grant,
+      });
+      assert.deepEqual(replayed.data, granted.data);
+      const changed = await client.POST(CONSENT, {
+        params: { path },
+        headers,
+        body: { ...grant, granted: false },
+      });
+      assert.equal(changed.response.status, 409);
+      const read = await client.GET(CONSENT, { params: { path }, headers });
+      assert.deepEqual(read.data, granted.data);
+      const revoked = await client.POST(CONSENT, {
+        params: { path },
+        headers,
+        body: { granted: false, idempotencyKey: 'site-story-revoke' },
+      });
+      assert.equal(revoked.data?.decision, 'revoked');
+      assert.equal(revoked.data?.granted, false);
+
       // A site outside the learner's workspace is not found, as for every
       // launch-scoped read.
       await signIn('learner-a');
+      const deniedConsent = await client.GET(CONSENT, {
+        params: { path },
+        headers,
+      });
+      assert.equal(deniedConsent.response.status, 404);
+      const deniedRecord = await client.POST(CONSENT, {
+        params: { path },
+        headers,
+        body: { granted: true, idempotencyKey: 'site-story-learner' },
+      });
+      assert.equal(deniedRecord.response.status, 404);
       const deniedDraft = await client.POST(DRAFT, {
         params: { path },
         headers,

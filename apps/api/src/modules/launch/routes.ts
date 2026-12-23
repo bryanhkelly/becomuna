@@ -527,6 +527,51 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
+  const siteStoryConsent = record({
+    granted: { type: 'boolean' },
+    consentId: { ...uuidSchema, nullable: true },
+    decision: { type: 'string', enum: ['granted', 'revoked'], nullable: true },
+    recordedAt: { type: 'string', format: 'date-time', nullable: true },
+  });
+  app.get<{ Params: LaunchScope }>(
+    '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/site-story-consent',
+    {
+      schema: {
+        operationId: 'getSiteStoryConsent',
+        tags,
+        security,
+        params: record(scope),
+        response: { 200: siteStoryConsent, ...errors },
+      },
+    },
+    (request) =>
+      service.getSiteStoryConsent(
+        bearerCredential(request.headers.authorization),
+        request.params,
+      ),
+  );
+  app.post<{
+    Params: LaunchScope;
+    Body: { granted: boolean; idempotencyKey: string };
+  }>(
+    '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/site-story-consent',
+    {
+      schema: {
+        operationId: 'recordSiteStoryConsent',
+        tags,
+        security,
+        params: record(scope),
+        body: record({ granted: { type: 'boolean' }, idempotencyKey: key }),
+        response: { 200: siteStoryConsent, ...errors },
+      },
+    },
+    (request) =>
+      service.recordSiteStoryConsent(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.body,
+      ),
+  );
   app.post<{
     Params: LaunchScope;
     Body: {

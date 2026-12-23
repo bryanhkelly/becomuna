@@ -422,31 +422,21 @@ export function studioDraftPreview(
   };
 }
 
-type BriefField = { state: string; value?: unknown; basis?: string };
+type BriefField = { state: string; value?: unknown };
 
 /**
- * The Launch Studio website brief's community story, when the site's team
- * has confirmed it (a user-confirmed value or a recorded decision). That
- * confirmation is the permission to reuse it as website copy; an inferred or
- * unconfirmed story is never suggested.
+ * The Site Story the studio may suggest: the Launch Studio website brief's
+ * community story, offered only while the site's recorded consent permits
+ * reuse (0179). Applying it is still the editor's explicit choice.
  */
-export function siteStoryFromBrief(
-  brief:
-    | {
-        fields: Record<string, BriefField>;
-        decidedPaths: string[];
-      }
-    | null
-    | undefined,
+export function siteStorySuggestion(
+  brief: { fields: Record<string, BriefField> } | null | undefined,
+  consentGranted: boolean,
 ) {
   const field = brief?.fields['community.story'];
-  const story =
-    field?.state === 'known' && typeof field.value === 'string'
-      ? field.value.trim()
-      : '';
-  const confirmed =
-    !!story &&
-    (field?.basis === 'user_confirmed' ||
-      !!brief?.decidedPaths.includes('community.story'));
-  return { story: confirmed ? story.slice(0, 2000) : '', confirmed };
+  return consentGranted &&
+    field?.state === 'known' &&
+    typeof field.value === 'string'
+    ? field.value.trim().slice(0, 2000)
+    : '';
 }

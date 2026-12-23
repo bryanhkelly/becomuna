@@ -1129,6 +1129,55 @@ export function createLaunchService(
         },
       );
     },
+    /** Whether the site's Site Story may be reused as website copy. */
+    getSiteStoryConsent(credential: string, scope: LaunchScope) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireLaunchScope(principal, scope);
+          const row = (await repository.getSiteStoryConsent(sql, scope))
+            .rows[0];
+          return siteStoryConsentView(row);
+        },
+      );
+    },
+    /** Grant or revoke reuse of the site's Site Story as website copy. */
+    recordSiteStoryConsent(
+      credential: string,
+      scope: LaunchScope,
+      body: { granted: boolean; idempotencyKey: string },
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireLaunchScope(principal, scope);
+          const row = one(
+            (
+              await repository.recordSiteStoryConsent(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                deterministicId([
+                  'ws06-site-story-consent',
+                  principal.actorPersonId,
+                  scope.siteId,
+                  body.idempotencyKey,
+                ]),
+                body.granted,
+              )
+            ).rows,
+          );
+          return siteStoryConsentView(row);
+        },
+      );
+    },
     /**
      * Render an unsaved design-pack draft for the site's editor: the studio's
      * wireframes and draft preview. Nothing is stored and no media or live
@@ -1984,5 +2033,16 @@ function publicEvent(row: repository.PublicEventRow) {
     endsAt: row.ends_at.toISOString(),
     timezone: row.timezone,
     siteName: row.site_name,
+  };
+}
+
+function siteStoryConsentView(
+  row: { consent_id: string; decision: string; recorded_at: Date } | undefined,
+) {
+  return {
+    granted: row?.decision === 'granted',
+    consentId: row?.consent_id ?? null,
+    decision: row?.decision ?? null,
+    recordedAt: row?.recorded_at.toISOString() ?? null,
   };
 }

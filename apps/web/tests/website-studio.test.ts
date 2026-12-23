@@ -9,7 +9,7 @@ import {
   initialStudioDraft,
   isDesignPack,
   restoreStudioDraft,
-  siteStoryFromBrief,
+  siteStorySuggestion,
   studioBrandTokens,
   studioDraftPreview,
   studioPages,
@@ -162,38 +162,31 @@ void test('the draft preview is the content the draft saves', () => {
   assert.equal(studioDraftPreview(full, '').content.website.id, 'site-draft');
 });
 
-void test('the brief community story is suggested only once the team confirmed it', () => {
-  const field = (basis: string) => ({
+void test('the brief community story is suggested only while reuse is recorded as granted', () => {
+  const brief = {
     fields: {
-      'community.story': {
-        state: 'known',
-        value: ' Started in a boathouse. ',
-        basis,
-      },
+      'community.story': { state: 'known', value: ' Started in a boathouse. ' },
     },
-    decidedPaths: [] as string[],
-  });
-  assert.deepEqual(siteStoryFromBrief(field('user_confirmed')), {
-    story: 'Started in a boathouse.',
-    confirmed: true,
-  });
-  assert.deepEqual(siteStoryFromBrief(field('inferred')), {
-    story: '',
-    confirmed: false,
-  });
-  assert.deepEqual(
-    siteStoryFromBrief({
-      ...field('inferred'),
-      decidedPaths: ['community.story'],
-    }),
-    { story: 'Started in a boathouse.', confirmed: true },
+  };
+  assert.equal(siteStorySuggestion(brief, true), 'Started in a boathouse.');
+  assert.equal(siteStorySuggestion(brief, false), '');
+  assert.equal(siteStorySuggestion(null, true), '');
+  assert.equal(
+    siteStorySuggestion(
+      { fields: { 'community.story': { state: 'unknown' } } },
+      true,
+    ),
+    '',
   );
-  assert.deepEqual(siteStoryFromBrief(null), { story: '', confirmed: false });
-  assert.deepEqual(
-    siteStoryFromBrief({
-      fields: { 'community.story': { state: 'unknown' } },
-      decidedPaths: ['community.story'],
-    }),
-    { story: '', confirmed: false },
+  assert.equal(
+    siteStorySuggestion(
+      {
+        fields: {
+          'community.story': { state: 'known', value: 'x'.repeat(2500) },
+        },
+      },
+      true,
+    ).length,
+    2000,
   );
 });
