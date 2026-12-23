@@ -22,7 +22,7 @@ Date: 2026-12-23. Product owner directed: "Start the plan import", including res
 
 ## Remaining work
 
-- 0180 is not applied to primary; that needs the owner's authorization, after 0179. The production API must be released from main to serve the routes.
+- 0180 was applied to primary later the same day; see the [primary 0180 log](2026-12-23-primary-0180.md). The production API must be released from main to serve the routes.
 - Publishing imported courses: delivery readiness and editorial review of loaded content, then replacing the trigger.
 - Later plan revisions, replacing loaded content, export, and content kinds other than reading and video.
 
