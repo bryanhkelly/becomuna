@@ -1129,6 +1129,54 @@ export function createLaunchService(
         },
       );
     },
+    /** The site's story in its own words, or null when none is saved. */
+    getSiteStory(credential: string, scope: LaunchScope) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireLaunchScope(principal, scope);
+          const row = (await repository.getSiteStory(sql, scope)).rows[0];
+          return siteStoryView(row);
+        },
+      );
+    },
+    /** Save the site's story; blank removes it. Saving it again changes nothing. */
+    setSiteStory(
+      credential: string,
+      scope: LaunchScope,
+      body: { story: string | null },
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireLaunchScope(principal, scope);
+          const story = body.story?.trim() ?? '';
+          if (story.length > 2000) {
+            throw new ApiError(
+              400,
+              'invalid_request',
+              'The site story is at most 2000 characters.',
+            );
+          }
+          const row = (
+            await repository.setSiteStory(
+              sql,
+              {
+                ...scope,
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+              },
+              story || null,
+            )
+          ).rows[0];
+          return siteStoryView(row);
+        },
+      );
+    },
     /** Whether the site's Site Story may be reused as website copy. */
     getSiteStoryConsent(credential: string, scope: LaunchScope) {
       return withAttributedPrincipal(
@@ -2044,5 +2092,14 @@ function siteStoryConsentView(
     consentId: row?.consent_id ?? null,
     decision: row?.decision ?? null,
     recordedAt: row?.recorded_at.toISOString() ?? null,
+  };
+}
+
+function siteStoryView(
+  row: { story: string | null; updated_at: Date | null } | undefined,
+) {
+  return {
+    story: row?.story ?? null,
+    updatedAt: row?.updated_at?.toISOString() ?? null,
   };
 }

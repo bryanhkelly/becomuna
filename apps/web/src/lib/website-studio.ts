@@ -425,18 +425,21 @@ export function studioDraftPreview(
 type BriefField = { state: string; value?: unknown };
 
 /**
- * The Site Story the studio may suggest: the Launch Studio website brief's
- * community story, offered only while the site's recorded consent permits
- * reuse (0179). Applying it is still the editor's explicit choice.
+ * The Site Story the studio may suggest: the site's own story from Launch
+ * Studio (0181), or, when none is saved, the website brief's community
+ * story. Offered only while the site's recorded consent permits reuse
+ * (0179); applying it is still the editor's explicit choice.
  */
 export function siteStorySuggestion(
+  siteStory: string,
   brief: { fields: Record<string, BriefField> } | null | undefined,
   consentGranted: boolean,
 ) {
+  if (!consentGranted) return '';
   const field = brief?.fields['community.story'];
-  return consentGranted &&
-    field?.state === 'known' &&
-    typeof field.value === 'string'
-    ? field.value.trim().slice(0, 2000)
-    : '';
+  const fromBrief =
+    field?.state === 'known' && typeof field.value === 'string'
+      ? field.value
+      : '';
+  return (siteStory.trim() || fromBrief.trim()).slice(0, 2000);
 }

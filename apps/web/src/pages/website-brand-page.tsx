@@ -12,6 +12,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { WebsiteContent } from '../components/website-content.js';
 import { WebsiteDraftRendering } from '../components/website-draft-rendering.js';
+import { useSavedSiteStory, useSiteStoryConsent } from '../lib/site-story.js';
 import {
   VersionedBrandForm,
   VersionedWebsiteDraftForm,
@@ -564,7 +565,7 @@ function useWebsiteStudio({
   scope: SiteScope;
   designs: DesignChoice[];
   /** Launch Studio's website brief, when the page was opened from a launch. */
-  brief: Parameters<typeof siteStorySuggestion>[0];
+  brief: Parameters<typeof siteStorySuggestion>[1];
   websiteId: string;
   onWebsite: (websiteId: string) => void;
   onReturn?: () => void;
@@ -632,41 +633,14 @@ function useWebsiteStudio({
     baseline,
   );
   const changed = JSON.stringify(draft) !== JSON.stringify(baseline);
-  const consentPath =
-    '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/site-story-consent' as const;
-  const consent = useSdkQuery(
-    `${scopeKey}:site-story-consent:${scope.siteId}:${enabled}`,
-    async (signal) =>
-      enabled
-        ? unwrap(
-            await client.GET(consentPath, {
-              headers,
-              signal,
-              params: { path: scope },
-            }),
-          )
-        : null,
+  const consent = useSiteStoryConsent(scope, enabled);
+  const savedStory = useSavedSiteStory(scope, enabled);
+  const consentGranted = consent.granted;
+  const siteStory = siteStorySuggestion(
+    savedStory.saved,
+    brief,
+    consentGranted,
   );
-  const consentGranted = consent.data?.granted === true;
-  const recordConsent = useSdkMutation<{ granted: boolean }>();
-  const onSiteStoryConsentChange = (granted: boolean) =>
-    void recordConsent.execute(
-      async (idempotencyKey) =>
-        unwrap(
-          await client.POST(consentPath, {
-            headers,
-            params: { path: scope },
-            body: { granted, idempotencyKey },
-          }),
-        ),
-      {
-        // Each decision follows the one it changes, so returning to an
-        // earlier choice records a new decision instead of replaying it.
-        intent: JSON.stringify([consent.data?.consentId ?? null, granted]),
-        refresh: [consent.refetch],
-      },
-    );
-  const siteStory = siteStorySuggestion(brief, consentGranted);
   const save = useSdkMutation<{ websiteId: string; revisionId: string }>();
 
   const onSave = () =>
@@ -769,15 +743,10 @@ function useWebsiteStudio({
           }
         : {}),
       siteStoryConsent: consentGranted,
-      ...(consent.data
+      ...(consent.loaded
         ? {
-            onSiteStoryConsentChange,
-            siteStoryConsentState: commandState(
-              recordConsent,
-              consentGranted
-                ? 'Site Story reuse recorded.'
-                : 'Site Story reuse revoked.',
-            ),
+            onSiteStoryConsentChange: consent.onChange,
+            siteStoryConsentState: consent.state,
           }
         : {}),
       ...(siteStory

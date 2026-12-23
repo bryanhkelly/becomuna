@@ -162,31 +162,26 @@ void test('the draft preview is the content the draft saves', () => {
   assert.equal(studioDraftPreview(full, '').content.website.id, 'site-draft');
 });
 
-void test('the brief community story is suggested only while reuse is recorded as granted', () => {
+void test('the site story, else the brief story, is suggested only while reuse is granted', () => {
   const brief = {
     fields: {
-      'community.story': { state: 'known', value: ' Started in a boathouse. ' },
+      'community.story': { state: 'known', value: ' From the brief. ' },
     },
   };
-  assert.equal(siteStorySuggestion(brief, true), 'Started in a boathouse.');
-  assert.equal(siteStorySuggestion(brief, false), '');
-  assert.equal(siteStorySuggestion(null, true), '');
+  assert.equal(
+    siteStorySuggestion(' Started in a boathouse. ', brief, true),
+    'Started in a boathouse.',
+  );
+  assert.equal(siteStorySuggestion('', brief, true), 'From the brief.');
+  assert.equal(siteStorySuggestion('Started here.', brief, false), '');
+  assert.equal(siteStorySuggestion('', null, true), '');
   assert.equal(
     siteStorySuggestion(
+      '',
       { fields: { 'community.story': { state: 'unknown' } } },
       true,
     ),
     '',
   );
-  assert.equal(
-    siteStorySuggestion(
-      {
-        fields: {
-          'community.story': { state: 'known', value: 'x'.repeat(2500) },
-        },
-      },
-      true,
-    ).length,
-    2000,
-  );
+  assert.equal(siteStorySuggestion('x'.repeat(2500), null, true).length, 2000);
 });

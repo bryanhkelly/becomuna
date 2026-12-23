@@ -533,6 +533,48 @@ export function registerLaunchRoutes(
     decision: { type: 'string', enum: ['granted', 'revoked'], nullable: true },
     recordedAt: { type: 'string', format: 'date-time', nullable: true },
   });
+  const siteStory = record({
+    story: { type: 'string', maxLength: 2000, nullable: true },
+    updatedAt: { type: 'string', format: 'date-time', nullable: true },
+  });
+  app.get<{ Params: LaunchScope }>(
+    '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/site-story',
+    {
+      schema: {
+        operationId: 'getSiteStory',
+        tags,
+        security,
+        params: record(scope),
+        response: { 200: siteStory, ...errors },
+      },
+    },
+    (request) =>
+      service.getSiteStory(
+        bearerCredential(request.headers.authorization),
+        request.params,
+      ),
+  );
+  app.put<{ Params: LaunchScope; Body: { story: string | null } }>(
+    '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/site-story',
+    {
+      schema: {
+        operationId: 'setSiteStory',
+        tags,
+        security,
+        params: record(scope),
+        body: record({
+          story: { type: 'string', maxLength: 2400, nullable: true },
+        }),
+        response: { 200: siteStory, ...errors },
+      },
+    },
+    (request) =>
+      service.setSiteStory(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.body,
+      ),
+  );
   app.get<{ Params: LaunchScope }>(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/site-story-consent',
     {

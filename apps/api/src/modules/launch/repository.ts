@@ -1273,3 +1273,32 @@ export function recordSiteStoryConsent(
     ],
   );
 }
+
+type SiteStoryRow = { story: string; updated_at: Date };
+
+/** The site's story in its own words (0180), if one is saved. */
+export function getSiteStory(sql: Sql, scope: LaunchScope) {
+  return sql.query<SiteStoryRow>(
+    'SELECT * FROM becomuna_auth.ws06_site_story($1,$2,$3)',
+    [scope.organizationId, scope.operationId, scope.siteId],
+  );
+}
+
+/** Save the site's story; blank removes it. */
+export function setSiteStory(
+  sql: Sql,
+  input: LaunchCommand,
+  story: string | null,
+) {
+  return sql.query<{ story: string | null; updated_at: Date | null }>(
+    'SELECT * FROM becomuna_auth.ws06_set_site_story($1,$2,$3,$4,$5,$6)',
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.operationId,
+      input.siteId,
+      story,
+    ],
+  );
+}

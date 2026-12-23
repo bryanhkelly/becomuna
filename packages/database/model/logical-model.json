@@ -43310,6 +43310,72 @@
       "history": "Each save is a site.profile.updated domain event and an audit event with the prior values",
       "security": "No direct table access; written only by update_site_setup_details and read through the site profile"
     },
+    "site_stories": {
+      "domain": "01 Foundation",
+      "meaning": "A site's purpose and story in its own words, written in Launch Studio; suggested as website copy only while the site's Site Story consent permits reuse",
+      "introduced_by_forward": "0181-site-story.sql",
+      "columns": [
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "story",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "site_stories_story_check",
+          "kind": "check",
+          "expression": "story = btrim(story) AND length(story) BETWEEN 1 AND 2000"
+        },
+        {
+          "name": "site_stories_site_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "site_id"
+          ],
+          "target_table": "sites",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "site_stories_updated_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "updated_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "One row per site; a person who manages the site saves it in Launch Studio (0181).",
+        "Saving publishes nothing; the website studio suggests it only while Site Story reuse is granted (0179)."
+      ],
+      "index_candidates": [],
+      "verbs": "Save or remove a site's story",
+      "history": "Each change is a site_story.saved audit event with whether it was removed and its length",
+      "security": "No direct table access; read by ws06_site_story and written only by ws06_set_site_story for a person who manages the site"
+    },
     "person_tags": {
       "domain": "01 Foundation",
       "meaning": "A tag an organization puts on a person",

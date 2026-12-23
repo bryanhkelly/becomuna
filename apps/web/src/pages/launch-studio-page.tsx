@@ -16,6 +16,7 @@ import { useSession } from '../lib/session.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSiteSetupDetails } from '../lib/site-setup-details.js';
+import { useLaunchSiteStory } from '../lib/site-story.js';
 import {
   launchSetupProgressPath,
   setupStatus,
@@ -252,6 +253,14 @@ function LaunchStudio({ target }: { target: Target }) {
     mode === 'forms',
     [site.refetch],
   );
+  const siteStory = useLaunchSiteStory(
+    {
+      organizationId: target.organizationId,
+      operationId: target.operationId,
+      siteId: target.siteId,
+    },
+    mode === 'forms',
+  );
 
   // What each form section has so far, from the site's own records.
   const progress = useSdkQuery(`${key}:progress:${mode}`, async (signal) =>
@@ -434,6 +443,7 @@ function LaunchStudio({ target }: { target: Target }) {
               }
             : {
                 kind: 'siteDetails',
+                ...(siteStory ? { story: siteStory } : {}),
                 ...(setup.onlineBlocked
                   ? { onlineBlocked: setup.onlineBlocked }
                   : {}),

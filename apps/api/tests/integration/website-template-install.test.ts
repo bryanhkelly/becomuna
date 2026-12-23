@@ -641,9 +641,41 @@ void test(
       assert.equal(revoked.data?.decision, 'revoked');
       assert.equal(revoked.data?.granted, false);
 
+      // The site's story: none, saved trimmed, read back, then removed.
+      const STORY =
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/site-story' as const;
+      const noStory = await client.GET(STORY, { params: { path }, headers });
+      assert.deepEqual(noStory.data, { story: null, updatedAt: null });
+      const savedStory = await client.PUT(STORY, {
+        params: { path },
+        headers,
+        body: { story: '  Started in a boathouse in 1998.  ' },
+      });
+      assert.equal(savedStory.response.status, 200);
+      assert.equal(savedStory.data?.story, 'Started in a boathouse in 1998.');
+      const readStory = await client.GET(STORY, { params: { path }, headers });
+      assert.deepEqual(readStory.data, savedStory.data);
+      const tooLong = await client.PUT(STORY, {
+        params: { path },
+        headers,
+        body: { story: 'x'.repeat(2001) },
+      });
+      assert.equal(tooLong.response.status, 400);
+      const removedStory = await client.PUT(STORY, {
+        params: { path },
+        headers,
+        body: { story: null },
+      });
+      assert.deepEqual(removedStory.data, { story: null, updatedAt: null });
+
       // A site outside the learner's workspace is not found, as for every
       // launch-scoped read.
       await signIn('learner-a');
+      const deniedStory = await client.GET(STORY, {
+        params: { path },
+        headers,
+      });
+      assert.equal(deniedStory.response.status, 404);
       const deniedConsent = await client.GET(CONSENT, {
         params: { path },
         headers,

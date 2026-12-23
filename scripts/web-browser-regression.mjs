@@ -3102,6 +3102,34 @@ try {
         );
         assert.equal(detailed.data?.details.description, siteDescription);
         assert.equal(detailed.data?.details.communityServed, 'Harbor families');
+        // The Site Story is saved beside the details, and shows the reuse
+        // consent the website studio recorded.
+        const siteStoryText = 'Started in a boathouse in 1998.';
+        await page.getByLabel(/^Purpose and site story/).fill(siteStoryText);
+        const savedStory = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'PUT' &&
+            response.url().endsWith('/sites/' + scope.siteId + '/site-story'),
+        );
+        await page
+          .getByRole('button', { name: 'Save site story', exact: true })
+          .click();
+        assert.equal((await savedStory).status(), 200);
+        await page.getByText('Site story saved.', { exact: true }).waitFor();
+        assert.equal(
+          await page
+            .getByRole('checkbox', {
+              name: /Allow website copy suggestions from this Site Story/,
+            })
+            .isChecked(),
+          true,
+          'Launch Studio shows the reuse consent recorded in the website studio',
+        );
+        const storyRead = await opened.client.GET(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/site-story',
+          { headers, params: { path: scope } },
+        );
+        assert.equal(storyRead.data?.story, siteStoryText);
         for (const width of [390, 1440]) {
           await inspect(page, 'Launch Studio forms', width);
           await page.screenshot({
