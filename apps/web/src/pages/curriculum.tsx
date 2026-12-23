@@ -1,6 +1,7 @@
 import { CurriculumLibraryPage as CurriculumLibraryView } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { CurriculumAssetUpload } from '../components/curriculum-asset-upload.js';
+import { CurriculumPlanImport } from '../components/curriculum-plan-import.js';
 import { useSession } from '../lib/session.js';
 import { CurriculumStructureEditor } from '../components/curriculum-structure-editor.js';
 import { parseCurriculumUnits } from '../lib/curriculum-input.js';
@@ -36,9 +37,7 @@ function CurriculumWorkspace() {
       subtitle="Governed asset rights, independent review, immutable versions, and explicit Class adoption."
       workflow={{
         importPlan: {
-          form: <CurriculumAssetUpload manifest onActivated={setAssetId} />,
-          notice:
-            'File preparation is available. Creating native curriculum drafts from the uploaded plan and loading content batches require the pending ingestion API. Grant content rights before importing.',
+          form: <CurriculumPlanImport />,
         },
         assetUpload: {
           form: <CurriculumAssetUpload onActivated={setAssetId} />,
@@ -385,7 +384,7 @@ function CurriculumWorkspace() {
           ),
         },
       }}
-      unavailable="Blueprint authoring, native plan ingestion, content batch fulfillment, export, teacher guides, and standards mapping require additional registered API operations."
+      unavailable="Blueprint authoring, plan revisions, publishing imported courses, export, teacher guides, and standards mapping require additional registered API operations."
     />
   );
 }

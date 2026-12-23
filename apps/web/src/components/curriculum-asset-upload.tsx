@@ -179,7 +179,9 @@ export function CurriculumAssetUpload({
       ) : null}
       {assetId ? (
         <Notice tone="success" announcement="polite">
-          Asset activated. Grant content rights separately before use.
+          {manifest
+            ? 'Plan file uploaded. Confirm the rights to it to create the course drafts.'
+            : 'Asset activated. Grant content rights separately before use.'}
         </Notice>
       ) : null}
       {error ? (
@@ -187,7 +189,7 @@ export function CurriculumAssetUpload({
           {error}
         </Notice>
       ) : null}
-      {assetId ? <p>Activated asset: {assetId}</p> : null}
+      {assetId && !manifest ? <p>Activated asset: {assetId}</p> : null}
     </Stack>
   );
 }

@@ -1,10 +1,7 @@
--- Run on an approved disposable, migrated database using psql -v ON_ERROR_STOP=1.
--- Candidate installation, temporary EXECUTE, fixtures and mutations all roll back.
+-- 0180-curriculum-plan-import: plan import, content loading, readback and
+-- denials, as the application role. Fixtures and mutations all roll back.
 \set ON_ERROR_STOP on
 BEGIN;
-\ir curriculum-plan-scaffold-candidate.sql
-\ir curriculum-content-fulfillment-candidate.sql
-\ir curriculum-plan-readback-candidate.sql
 DO $scenario$
 DECLARE
   publisher uuid:=gen_random_uuid();
@@ -41,25 +38,13 @@ DECLARE
   result jsonb;
   i integer;
 BEGIN
-  IF has_function_privilege('becomuna_app',
-    'becomuna_auth.scaffold_curriculum_plan_candidate(uuid,text,uuid,uuid,uuid,text,uuid,jsonb,jsonb)','EXECUTE')
+  IF has_function_privilege('becomuna_app','becomuna_auth.require_curriculum_managed_assets(uuid,jsonb)','EXECUTE')
+    OR has_function_privilege('becomuna_app','becomuna_auth.curriculum_plan_placements(uuid,uuid)','EXECUTE')
+    OR has_function_privilege('becomuna_app','becomuna_auth.guard_curriculum_plan_scaffold_release()','EXECUTE')
+    OR has_function_privilege('public','becomuna_auth.scaffold_curriculum_plan(uuid,text,uuid,uuid,uuid,text,uuid,jsonb,jsonb)','EXECUTE')
     OR has_table_privilege('becomuna_app','public.curriculum_imports','INSERT') THEN
-    RAISE EXCEPTION 'unaccepted curriculum scaffold exposed';
+    RAISE EXCEPTION 'internal curriculum import helper or table exposed';
   END IF;
-  GRANT EXECUTE ON FUNCTION becomuna_auth.scaffold_curriculum_plan_candidate(uuid,text,uuid,uuid,uuid,text,uuid,jsonb,jsonb)
-    TO becomuna_app;
-  IF has_function_privilege('becomuna_app',
-    'becomuna_auth.fulfill_curriculum_content_candidate(uuid,text,uuid,uuid,uuid,uuid,text,uuid,jsonb)','EXECUTE') THEN
-    RAISE EXCEPTION 'unaccepted curriculum fulfillment exposed';
-  END IF;
-  GRANT EXECUTE ON FUNCTION becomuna_auth.fulfill_curriculum_content_candidate(uuid,text,uuid,uuid,uuid,uuid,text,uuid,jsonb)
-    TO becomuna_app;
-  IF has_function_privilege('becomuna_app',
-    'becomuna_auth.read_curriculum_plan_candidate(uuid,text,uuid,uuid)','EXECUTE') THEN
-    RAISE EXCEPTION 'unaccepted curriculum readback exposed';
-  END IF;
-  GRANT EXECUTE ON FUNCTION becomuna_auth.read_curriculum_plan_candidate(uuid,text,uuid,uuid)
-    TO becomuna_app;
   INSERT INTO organizations(id,name,status) VALUES
     (publisher,'Synthetic curriculum publisher','active'),
     (foreign_org,'Synthetic unrelated publisher','active');
@@ -128,7 +113,7 @@ BEGIN
   PERFORM set_config('becomuna.workspace_organization_id',publisher::text,true);
   PERFORM set_config('becomuna.workspace_organization_wide','true',true);
   BEGIN
-    PERFORM becomuna_auth.scaffold_curriculum_plan_candidate(
+    PERFORM becomuna_auth.scaffold_curriculum_plan(
       sess,repeat('b',64),operation_id_new,import_id_new,source_asset,source_digest,rights_grant,plan,compiled);
     RAISE EXCEPTION 'unmanaged plan source accepted';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
@@ -145,7 +130,7 @@ BEGIN
   SET LOCAL ROLE becomuna_app;
   -- A failure in the second course must roll back the first and the report.
   BEGIN
-    PERFORM becomuna_auth.scaffold_curriculum_plan_candidate(
+    PERFORM becomuna_auth.scaffold_curriculum_plan(
       sess,repeat('b',64),operation_id_new,import_id_new,source_asset,source_digest,rights_grant,plan,
       jsonb_set(compiled,'{candidates,1,courseId}',to_jsonb(course_one)));
     RAISE EXCEPTION 'partial conflicting package accepted';
@@ -157,31 +142,31 @@ BEGIN
     RAISE EXCEPTION 'failed package left partial native records';
   END IF;
   SET LOCAL ROLE becomuna_app;
-  result:=becomuna_auth.scaffold_curriculum_plan_candidate(
+  result:=becomuna_auth.scaffold_curriculum_plan(
     sess,repeat('b',64),operation_id_new,import_id_new,source_asset,source_digest,rights_grant,plan,compiled);
   IF result->>'importId' IS DISTINCT FROM import_id_new::text OR result->>'replayed' IS DISTINCT FROM 'false' THEN
     RAISE EXCEPTION 'scaffold receipt mismatch';
   END IF;
-  result:=becomuna_auth.scaffold_curriculum_plan_candidate(
+  result:=becomuna_auth.scaffold_curriculum_plan(
     sess,repeat('b',64),operation_id_new,gen_random_uuid(),source_asset,source_digest,rights_grant,plan,compiled);
   IF result->>'importId' IS DISTINCT FROM import_id_new::text OR result->>'replayed' IS DISTINCT FROM 'true' THEN
     RAISE EXCEPTION 'exact replay did not recover original receipt';
   END IF;
   BEGIN
-    PERFORM becomuna_auth.scaffold_curriculum_plan_candidate(
+    PERFORM becomuna_auth.scaffold_curriculum_plan(
       sess,repeat('b',64),operation_id_new,gen_random_uuid(),source_asset,source_digest,rights_grant,
       jsonb_set(plan,'{title}','"Changed"'),compiled);
     RAISE EXCEPTION 'conflicting replay accepted';
   EXCEPTION WHEN unique_violation THEN NULL; END;
   BEGIN
-    PERFORM becomuna_auth.scaffold_curriculum_plan_candidate(
+    PERFORM becomuna_auth.scaffold_curriculum_plan(
       sess,repeat('b',64),operation_id_new,gen_random_uuid(),source_asset,repeat('f',64),rights_grant,plan,compiled);
     RAISE EXCEPTION 'wrong source digest accepted';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM set_config('becomuna.actor_person_id',foreign_actor::text,true);
   PERFORM set_config('becomuna.workspace_organization_id',foreign_org::text,true);
   BEGIN
-    PERFORM becomuna_auth.scaffold_curriculum_plan_candidate(
+    PERFORM becomuna_auth.scaffold_curriculum_plan(
       foreign_sess,repeat('c',64),foreign_operation,gen_random_uuid(),source_asset,source_digest,rights_grant,plan,compiled);
     RAISE EXCEPTION 'foreign source accepted';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
@@ -204,7 +189,7 @@ BEGIN
   PERFORM set_config('becomuna.actor_person_id',actor::text,true);
   PERFORM set_config('becomuna.workspace_organization_id',publisher::text,true);
   BEGIN
-    PERFORM becomuna_auth.fulfill_curriculum_content_candidate(
+    PERFORM becomuna_auth.fulfill_curriculum_content(
       sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,batch);
     RAISE EXCEPTION 'unmanaged content accepted';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
@@ -216,11 +201,16 @@ BEGIN
     'verified',now()+interval '1 hour',now(),reading_asset,'synthetic','fixture-reading',now());
   SET LOCAL ROLE becomuna_app;
   BEGIN
-    PERFORM becomuna_auth.fulfill_curriculum_content_candidate(
+    PERFORM becomuna_auth.fulfill_curriculum_content(
       sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,
       jsonb_set(batch,'{assets,0,kind}','"video"'));
     RAISE EXCEPTION 'mismatched planned kind accepted';
   EXCEPTION WHEN check_violation THEN NULL; END;
+  result:=becomuna_auth.read_curriculum_plan(sess,repeat('b',64),operation_id_new,import_id_new);
+  IF result#>>'{inventory,0,loadable}' IS DISTINCT FROM 'true'
+    OR result#>>'{inventory,0,receiptPresent}' IS DISTINCT FROM 'false' THEN
+    RAISE EXCEPTION 'planned reading is not offered for loading';
+  END IF;
   -- A missing native mapping must reject the entire batch, not link just one course.
   RESET ROLE;
   BEGIN
@@ -229,7 +219,7 @@ BEGIN
     IF NOT FOUND THEN RAISE EXCEPTION 'missing test placement'; END IF;
     SET LOCAL ROLE becomuna_app;
     BEGIN
-      PERFORM becomuna_auth.fulfill_curriculum_content_candidate(
+      PERFORM becomuna_auth.fulfill_curriculum_content(
         sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,batch);
       RAISE EXCEPTION 'partial placement accepted';
     EXCEPTION WHEN check_violation THEN NULL; END;
@@ -242,23 +232,23 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='restore test placement';
   EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL; END;
   SET LOCAL ROLE becomuna_app;
-  result:=becomuna_auth.fulfill_curriculum_content_candidate(
+  result:=becomuna_auth.fulfill_curriculum_content(
     sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,batch);
   IF result->>'linkedCount' IS DISTINCT FROM '2' OR result->>'replayed' IS DISTINCT FROM 'false' THEN
     RAISE EXCEPTION 'shared asset fulfillment did not link both placements';
   END IF;
-  result:=becomuna_auth.fulfill_curriculum_content_candidate(
+  result:=becomuna_auth.fulfill_curriculum_content(
     sess,repeat('b',64),operation_id_new,import_id_new,gen_random_uuid(),batch_asset,repeat('e',64),batch_grant,batch);
   IF result->>'importId' IS DISTINCT FROM batch_import::text OR result->>'replayed' IS DISTINCT FROM 'true' THEN
     RAISE EXCEPTION 'batch replay did not recover original receipt';
   END IF;
   BEGIN
-    PERFORM becomuna_auth.fulfill_curriculum_content_candidate(
+    PERFORM becomuna_auth.fulfill_curriculum_content(
       sess,repeat('b',64),operation_id_new,import_id_new,gen_random_uuid(),batch_asset,repeat('e',64),batch_grant,
       jsonb_set(batch,'{batchKey}','"replacement"'));
     RAISE EXCEPTION 'already fulfilled requirement overwritten';
   EXCEPTION WHEN unique_violation THEN NULL; END;
-  result:=becomuna_auth.read_curriculum_plan_candidate(
+  result:=becomuna_auth.read_curriculum_plan(
     sess,repeat('b',64),operation_id_new,import_id_new);
   IF result->>'sourceRightsCurrent' IS DISTINCT FROM 'true'
     OR result->>'publicationAuthorized' IS DISTINCT FROM 'false'
@@ -274,14 +264,42 @@ BEGIN
   PERFORM set_config('becomuna.actor_person_id',foreign_actor::text,true);
   PERFORM set_config('becomuna.workspace_organization_id',foreign_org::text,true);
   BEGIN
-    PERFORM becomuna_auth.read_curriculum_plan_candidate(
+    PERFORM becomuna_auth.read_curriculum_plan(
       foreign_sess,repeat('c',64),foreign_operation,import_id_new);
     RAISE EXCEPTION 'foreign curriculum readback accepted';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF EXISTS(SELECT 1 FROM becomuna_auth.list_curriculum_plan_imports(
+      foreign_sess,repeat('c',64),foreign_operation)) THEN
+    RAISE EXCEPTION 'foreign organization lists the import';
+  END IF;
   PERFORM set_config('becomuna.actor_person_id',actor::text,true);
   PERFORM set_config('becomuna.workspace_organization_id',publisher::text,true);
+  IF result#>>'{publicationAuthorized}' IS DISTINCT FROM 'false'
+    OR jsonb_array_length(result->'courses') IS DISTINCT FROM 2
+    OR result#>>'{courses,0,courseVersionId}' IS DISTINCT FROM version_one::text
+    OR result#>>'{courses,0,state}' IS DISTINCT FROM 'draft'
+    OR result#>>'{courses,0,activityCount}' IS DISTINCT FROM '1'
+    OR result#>>'{inventory,0,loadable}' IS DISTINCT FROM 'false'
+    OR result#>>'{inventory,1,loadable}' IS DISTINCT FROM 'false' THEN
+    RAISE EXCEPTION 'readback courses or loadable content mismatch';
+  END IF;
+  IF (SELECT count(*) FROM becomuna_auth.list_curriculum_plan_imports(
+      sess,repeat('b',64),operation_id_new) l
+      WHERE l.import_id=import_id_new AND l.package_key='synthetic' AND l.title='Synthetic plan'
+        AND l.course_count=2 AND l.asset_count=2 AND l.loaded_count=1)<>1 THEN
+    RAISE EXCEPTION 'import list mismatch';
+  END IF;
+  -- An operation-scoped workspace has no organization catalog authority.
+  PERFORM set_config('becomuna.workspace_organization_wide','false',true);
+  PERFORM set_config('becomuna.workspace_operation_ids',operation_id_new::text,true);
+  BEGIN
+    PERFORM becomuna_auth.list_curriculum_plan_imports(sess,repeat('b',64),operation_id_new);
+    RAISE EXCEPTION 'operation workspace listed organization imports';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  PERFORM set_config('becomuna.workspace_operation_ids','',true);
   -- Original plan receipt is unchanged and still replayable.
-  result:=becomuna_auth.scaffold_curriculum_plan_candidate(
+  result:=becomuna_auth.scaffold_curriculum_plan(
     sess,repeat('b',64),operation_id_new,gen_random_uuid(),source_asset,source_digest,rights_grant,plan,compiled);
   IF result->>'replayed' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'original plan receipt changed'; END IF;
   RESET ROLE;
@@ -295,14 +313,14 @@ BEGIN
   DELETE FROM activity_assets WHERE asset_id=reading_asset AND activity_id=(
     SELECT activity_id FROM activity_assets WHERE asset_id=reading_asset ORDER BY activity_id LIMIT 1);
   SET LOCAL ROLE becomuna_app;
-  result:=becomuna_auth.read_curriculum_plan_candidate(
+  result:=becomuna_auth.read_curriculum_plan(
     sess,repeat('b',64),operation_id_new,import_id_new);
   IF result#>>'{inventory,0,linkedPlacements}' IS DISTINCT FROM '1'
     OR result#>>'{inventory,0,nativePlacementComplete}' IS DISTINCT FROM 'false' THEN
     RAISE EXCEPTION 'missing placement not reflected in readback';
   END IF;
   BEGIN
-    PERFORM becomuna_auth.fulfill_curriculum_content_candidate(
+    PERFORM becomuna_auth.fulfill_curriculum_content(
       sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,batch);
     RAISE EXCEPTION 'stale receipt replay accepted after link loss';
   EXCEPTION WHEN check_violation THEN NULL; END;
@@ -310,11 +328,11 @@ BEGIN
   UPDATE asset_rights_grants SET revoked_at=now(),revoked_by=actor WHERE id=reading_grant;
   SET LOCAL ROLE becomuna_app;
   BEGIN
-    PERFORM becomuna_auth.fulfill_curriculum_content_candidate(
+    PERFORM becomuna_auth.fulfill_curriculum_content(
       sess,repeat('b',64),operation_id_new,import_id_new,batch_import,batch_asset,repeat('e',64),batch_grant,batch);
     RAISE EXCEPTION 'revoked content replay accepted';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-  result:=becomuna_auth.read_curriculum_plan_candidate(
+  result:=becomuna_auth.read_curriculum_plan(
     sess,repeat('b',64),operation_id_new,import_id_new);
   IF result#>>'{inventory,0,rightsCurrent}' IS DISTINCT FROM 'false' THEN
     RAISE EXCEPTION 'revoked content remains current in readback';
@@ -325,7 +343,7 @@ BEGIN
   PERFORM set_config('becomuna.actor_person_id',actor::text,true);
   PERFORM set_config('becomuna.workspace_organization_id',publisher::text,true);
   BEGIN
-    PERFORM becomuna_auth.scaffold_curriculum_plan_candidate(
+    PERFORM becomuna_auth.scaffold_curriculum_plan(
       sess,repeat('b',64),operation_id_new,import_id_new,source_asset,source_digest,rights_grant,plan,compiled);
     RAISE EXCEPTION 'revoked source replay accepted';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;

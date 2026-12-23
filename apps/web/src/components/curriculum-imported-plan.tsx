@@ -1,0 +1,200 @@
+import {
+  Button,
+  CheckboxField,
+  DirectoryTable,
+  DocumentUploadField,
+  EmptyState,
+  Notice,
+  ProgressBar,
+  RecordList,
+  RecordRow,
+  Spinner,
+  Stack,
+  StatusBadge,
+} from '@becomuna/brentwood';
+import { useState } from 'react';
+import {
+  contentAccept,
+  contentBatchMaximumFiles,
+  contentStates,
+  type CurriculumPlanImport as PlanImport,
+} from '../lib/curriculum-plan-import.js';
+
+const deliveryModes: Record<string, string> = {
+  onsite: 'On site',
+  online_live: 'Live online',
+  self_paced: 'Self-paced',
+  blended: 'Blended',
+  facilitated: 'Facilitated',
+};
+const contentPage = 50;
+
+/** The courses an import created and the state of everything it planned. */
+export function ImportedPlanSummary({
+  plan,
+  courseHref,
+}: {
+  plan: PlanImport;
+  courseHref: (courseId: string) => string;
+}) {
+  const [shown, setShown] = useState(contentPage);
+  return (
+    <Stack>
+      <Notice tone="info">
+        These courses are private drafts. Imported courses cannot be published
+        yet.
+      </Notice>
+      {plan.sourceRightsCurrent ? null : (
+        <Notice tone="attention">
+          The rights to this plan are no longer current, so no more content can
+          be loaded.
+        </Notice>
+      )}
+      <RecordList label="Courses from this plan">
+        {plan.courses.map((course) => (
+          <RecordRow
+            key={course.courseVersionId}
+            title={course.title}
+            href={courseHref(course.courseId)}
+            detail={`${course.unitCount} units · ${course.lessonCount} lessons · ${course.activityCount} activities`}
+          >
+            {course.deliveryPlans.map((delivery) =>
+              delivery.requiredCount > 0 ? (
+                <ProgressBar
+                  key={delivery.key}
+                  label={`${deliveryModes[delivery.mode] ?? delivery.mode}: required content`}
+                  value={delivery.requiredLoaded}
+                  max={delivery.requiredCount}
+                  valueText={`${delivery.requiredLoaded} of ${delivery.requiredCount} loaded`}
+                />
+              ) : null,
+            )}
+          </RecordRow>
+        ))}
+      </RecordList>
+      <DirectoryTable
+        label="Planned content"
+        caption="Content this plan calls for and whether it is loaded"
+        rows={plan.content.slice(0, shown)}
+        rowKey={(row) => row.assetKey}
+        columns={[
+          { id: 'title', title: 'Content', render: (row) => row.title },
+          { id: 'kind', title: 'Type', render: (row) => row.kind },
+          {
+            id: 'placements',
+            title: 'Activities',
+            align: 'end',
+            render: (row) => row.placementCount,
+          },
+          {
+            id: 'state',
+            title: 'Status',
+            render: (row) => (
+              <StatusBadge tone={contentStates[row.state].tone}>
+                {contentStates[row.state].label}
+              </StatusBadge>
+            ),
+          },
+        ]}
+        empty={
+          <EmptyState
+            title="No planned content"
+            description="This plan does not call for any files."
+            kind="records"
+          />
+        }
+      />
+      {plan.content.length > shown ? (
+        <Button type="button" onClick={() => setShown(shown + contentPage)}>
+          Show more content
+        </Button>
+      ) : null}
+    </Stack>
+  );
+}
+
+/** Choose files for the next planned readings and videos and load them. */
+export function ContentLoader({
+  plan,
+  pending,
+  step,
+  onLoad,
+}: {
+  plan: PlanImport;
+  pending: boolean;
+  step: string;
+  onLoad: (
+    selection: { item: PlanImport['content'][number]; file: File }[],
+    batchId: string,
+  ) => void;
+}) {
+  const [files, setFiles] = useState<ReadonlyMap<string, File>>(new Map());
+  const [batchId, setBatchId] = useState(() => crypto.randomUUID());
+  const [confirmed, setConfirmed] = useState(false);
+  const loadable = plan.content.filter((item) => item.loadable);
+  const waiting = plan.content.filter(
+    (item) => item.state === 'planned' && !item.loadable,
+  ).length;
+  const items = loadable.slice(0, contentBatchMaximumFiles);
+  const selection = items.flatMap((item) => {
+    const file = files.get(item.assetKey);
+    return file ? [{ item, file }] : [];
+  });
+  return (
+    <Stack>
+      {items.map((item) => (
+        <DocumentUploadField
+          key={item.assetKey}
+          label={item.title}
+          file={files.get(item.assetKey) ?? null}
+          accept={contentAccept(item.kind)}
+          fileDescription={
+            item.kind === 'video'
+              ? 'An MP4 or WebM video up to 100 MB.'
+              : 'A PDF, text or HTML file up to 100 MB.'
+          }
+          disabled={pending}
+          onFileChange={(file) => {
+            const next = new Map(files);
+            if (file) next.set(item.assetKey, file);
+            else next.delete(item.assetKey);
+            setFiles(next);
+            setConfirmed(false);
+            // Different files are a different batch, never a changed replay.
+            setBatchId(crypto.randomUUID());
+          }}
+        />
+      ))}
+      {items.length > 0 ? (
+        <>
+          <CheckboxField
+            label="My organization has the right to use these files for instruction."
+            checked={confirmed}
+            disabled={pending || selection.length === 0}
+            onChange={(event) => setConfirmed(event.target.checked)}
+          />
+          <Button
+            type="button"
+            disabled={!confirmed || selection.length === 0 || pending}
+            loading={pending}
+            onClick={() => onLoad(selection, batchId)}
+          >
+            Load content
+          </Button>
+          {step ? <Spinner label={step} /> : null}
+        </>
+      ) : null}
+      {loadable.length > items.length ? (
+        <p>
+          {loadable.length - items.length} more items can be loaded after these.
+        </p>
+      ) : null}
+      {waiting > 0 && plan.sourceRightsCurrent ? (
+        <Notice tone="info">
+          {waiting} planned {waiting === 1 ? 'item' : 'items'} cannot be loaded
+          here yet. Only readings and videos placed in a matching activity can.
+        </Notice>
+      ) : null}
+    </Stack>
+  );
+}

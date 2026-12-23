@@ -1,0 +1,200 @@
+import type { paths } from '@becomuna/sdk';
+import type { createApi } from './api.js';
+import { ApiRequestError, unwrap } from './api-error.js';
+import {
+  fileSha256,
+  uploadDocument,
+  type UploadTarget,
+} from './document-upload.js';
+
+type Client = ReturnType<typeof createApi>;
+type OrganizationHeaders = { 'x-becomuna-organization'?: string };
+
+export type CurriculumPlanImport =
+  paths['/api/v1/curriculum/plan-imports/{importId}']['get']['responses'][200]['content']['application/json'];
+export type PlannedContent = CurriculumPlanImport['content'][number];
+
+/** The API's limits for one content batch. */
+export const contentBatchMaximumFiles = 20;
+export const contentBatchMaximumBytes = 200 * 1024 * 1024;
+export const contentFileMaximumBytes = 100 * 1024 * 1024;
+
+const contentTypes: Readonly<Record<string, readonly string[]>> = {
+  reading: ['application/pdf', 'text/plain', 'text/html'],
+  video: ['video/mp4', 'video/webm'],
+};
+
+/** The file types a planned item takes, as a file input's accept list. */
+export function contentAccept(kind: string) {
+  return (contentTypes[kind] ?? []).join(',');
+}
+
+export const contentStates = {
+  planned: { label: 'Planned', tone: 'neutral' },
+  loaded: { label: 'Loaded', tone: 'success' },
+  rights_lapsed: { label: 'Rights not current', tone: 'attention' },
+  placement_missing: { label: 'Missing from a lesson', tone: 'attention' },
+} as const;
+
+/** Why the chosen files cannot be loaded together, or null when they can. */
+export function contentSelectionProblem(
+  selection: readonly { item: PlannedContent; file: File }[],
+): string | null {
+  if (selection.length === 0) return 'Choose at least one file.';
+  if (selection.length > contentBatchMaximumFiles) {
+    return `Load at most ${contentBatchMaximumFiles} files at a time.`;
+  }
+  for (const { item, file } of selection) {
+    if (!contentTypes[item.kind]?.includes(file.type)) {
+      return item.kind === 'video'
+        ? `${item.title} needs an MP4 or WebM video.`
+        : `${item.title} needs a PDF, plain text or HTML file.`;
+    }
+    if (file.size < 1 || file.size > contentFileMaximumBytes) {
+      return `The file for ${item.title} must have content and be at most 100 MB.`;
+    }
+  }
+  const total = selection.reduce((sum, { file }) => sum + file.size, 0);
+  return total > contentBatchMaximumBytes
+    ? 'The files are over 200 MB together. Load fewer at a time.'
+    : null;
+}
+
+/**
+ * Record that the organization may use a file for instruction. The import
+ * receipt pins the grant, so a retry must name the same one: the key follows
+ * the file, not the attempt.
+ */
+async function grantRights(
+  client: Client,
+  headers: OrganizationHeaders,
+  operationId: string,
+  assetId: string,
+) {
+  const granted = unwrap(
+    await client.POST('/api/v1/curriculum/rights', {
+      headers,
+      body: {
+        operationId,
+        assetId,
+        idempotencyKey: `curriculum-rights-${assetId}`,
+      },
+    }),
+  );
+  return granted.grantId;
+}
+
+/** Confirm the rights to an uploaded plan and create its private drafts. */
+export async function importCurriculumPlan(
+  client: Client,
+  headers: OrganizationHeaders,
+  input: { operationId: string; assetId: string },
+) {
+  const { operationId, assetId } = input;
+  const rightsGrantId = await grantRights(
+    client,
+    headers,
+    operationId,
+    assetId,
+  );
+  try {
+    return unwrap(
+      await client.POST('/api/v1/curriculum/plan-imports', {
+        headers,
+        body: { operationId, uploadId: assetId, rightsGrantId },
+      }),
+    );
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.body?.code === 'conflict') {
+      throw new Error(
+        'A plan with this package key is already imported. Open it below, or give the new plan its own package key.',
+      );
+    }
+    throw error;
+  }
+}
+
+/**
+ * Upload the chosen files, confirm their rights, then load them together. The
+ * batch id makes each step resumable: a retry reuses uploads that finished.
+ */
+export async function loadCurriculumContent(
+  client: Client,
+  headers: OrganizationHeaders,
+  input: {
+    operationId: string;
+    plan: CurriculumPlanImport;
+    selection: readonly { item: PlannedContent; file: File }[];
+    batchId: string;
+    transfer: (target: UploadTarget, file: Blob) => Promise<void>;
+    onStep?: (message: string) => void;
+  },
+) {
+  const { operationId, plan, selection, batchId, transfer, onStep } = input;
+  const problem = contentSelectionProblem(selection);
+  if (problem) throw new Error(problem);
+  const upload = async (file: File, name: string) => {
+    const uploaded = await uploadDocument(client, headers, {
+      operationId,
+      file,
+      idempotencyKey: `curriculum-content-${batchId}-${name}`,
+      purpose: {},
+      scans: true,
+      transfer,
+    });
+    if (!uploaded.assetId) throw new Error('The file was not activated.');
+    return {
+      assetId: uploaded.assetId,
+      rightsGrantId: await grantRights(
+        client,
+        headers,
+        operationId,
+        uploaded.assetId,
+      ),
+    };
+  };
+  const assets = [];
+  for (const [index, { item, file }] of selection.entries()) {
+    onStep?.(
+      `Uploading and checking ${item.title} (${index + 1} of ${selection.length}).`,
+    );
+    assets.push({
+      assetKey: item.assetKey,
+      kind: item.kind,
+      digest: await fileSha256(file),
+      ...(await upload(file, String(index))),
+    });
+  }
+  onStep?.('Linking the files to their lessons.');
+  const manifest = await upload(
+    new File(
+      [
+        JSON.stringify({
+          schemaVersion: 'curriculum-content-batch/v1',
+          packageKey: plan.packageKey,
+          planRevision: plan.revision,
+          planDigest: plan.planDigest,
+          batchKey: `batch-${batchId}`,
+          assets,
+        }),
+      ],
+      'content-batch.json',
+      { type: 'application/json' },
+    ),
+    'list',
+  );
+  return unwrap(
+    await client.POST(
+      '/api/v1/curriculum/plan-imports/{importId}/content-batches',
+      {
+        headers,
+        params: { path: { importId: plan.importId } },
+        body: {
+          operationId,
+          uploadId: manifest.assetId,
+          rightsGrantId: manifest.rightsGrantId,
+        },
+      },
+    ),
+  );
+}
