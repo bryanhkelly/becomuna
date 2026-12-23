@@ -2752,7 +2752,8 @@ try {
           .getByRole('checkbox', {
             name: /Allow website copy suggestions from this Site Story/,
           })
-          .check();
+          // The box follows the recorded decision, not the click.
+          .click();
         await studioPage
           .getByText('Site Story reuse recorded.', { exact: true })
           .waitFor();
