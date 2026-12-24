@@ -3,7 +3,7 @@ import test from 'node:test';
 import { groupOfferingsByProgram } from '../src/lib/program-offering-groups.js';
 import { recordLink, unroutedRecordKinds } from '../src/lib/record-routes.js';
 
-void test('offerings are grouped by program without losing canonical ordering', () => {
+void test('offering groups retain canonical ordering', () => {
   const offerings = [
     { programId: 'p1', id: 'first' },
     { programId: 'p2', id: 'second' },

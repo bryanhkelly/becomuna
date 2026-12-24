@@ -3405,6 +3405,36 @@ try {
             fullPage: true,
           });
         }
+        if (
+          destination === '/attendance' &&
+          !opened.session.workspace.siteScoped
+        ) {
+          const state = page.getByLabel('Attendance state', { exact: true });
+          const history = page.getByLabel('Revision visibility', {
+            exact: true,
+          });
+          await state.selectOption('late');
+          await page.waitForURL(
+            (url) => url.searchParams.get('state') === 'late',
+          );
+          await history.selectOption('all');
+          await page.waitForURL(
+            (url) =>
+              url.searchParams.get('state') === 'late' &&
+              url.searchParams.get('history') === 'all',
+          );
+          await page.reload();
+          await assertWorkspace(page);
+          await state.waitFor();
+          assert.equal(await state.inputValue(), 'late');
+          assert.equal(await history.inputValue(), 'all');
+          await inspect(page, persona.key + ' attendance filters', 320);
+          coverage.push({
+            persona: persona.key,
+            destination,
+            check: 'attendance-window-filters-and-deep-link',
+          });
+        }
         personaDestinations.add(destination);
         visited.add(destination);
         coverage.push({ persona: persona.key, destination });

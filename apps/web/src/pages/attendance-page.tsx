@@ -200,7 +200,8 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
       {...(learnerId
         ? {
             scope: {
-              message: 'Showing attendance for this learner in the current window.',
+              message:
+                'Showing attendance for this learner in the current window.',
               action: {
                 label: 'Show all learners',
                 href: '/attendance',

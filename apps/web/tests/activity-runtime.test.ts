@@ -73,7 +73,7 @@ void test('runtime drops old observations on credential and policy changes', asy
   runtime.dispose();
 });
 
-void test('runtime drains several accepted batches without waiting for another interval', async () => {
+void test('runtime drains consecutive accepted batches', async () => {
   const batches: ActivityBatch[] = [];
   let next = 0;
   const runtime = createActivityRuntime({ newId: () => String(++next) });

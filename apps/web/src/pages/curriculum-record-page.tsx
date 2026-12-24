@@ -236,9 +236,7 @@ export function CurriculumRecordPage() {
     <CourseProfilePage
       frameId="main-content"
       state={state}
-      selectedTab={
-        tab === 'intelligence' && !measures.data ? 'overview' : tab
-      }
+      selectedTab={tab === 'intelligence' && !measures.data ? 'overview' : tab}
       onTabChange={setTab}
       onRetry={() => void query.refetch()}
       breadcrumbs={

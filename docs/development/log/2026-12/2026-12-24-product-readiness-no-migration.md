@@ -23,9 +23,10 @@ API and Brentwood interfaces.
 - Reporting week labels retain their UTC period date. Activity collection drains
   accepted batches on the existing interval and attempts a flush when the page
   becomes hidden; rejected or backpressured work retains its existing policy.
-- Added focused record-address, grouping and activity queue tests.
+- Added focused record-address, grouping and activity queue tests, plus a
+  browser check of attendance deep links and filter persistence at 320 pixels.
 
-## Verification and limits
+## Verification
 
 - Base: `29f7f5990966ad12c0b150c50392ea383f91b783`. The exact base passed
   both canonical jobs ([51591861377](https://github.com/bryanhkelly/becomuna/actions/runs/51591861377)).
@@ -38,9 +39,14 @@ API and Brentwood interfaces.
   only narrows the current bounded window. Existing activity identifier
   governance is unchanged.
 
-## Follow-ups
+## Remaining work
 
 Communications still requires a verified notification sender, an explicit
 restricted communications-worker target, scheduling and signed-receipt
 configuration. Do not substitute the ordinary API database login or send
 unverified production mail.
+
+## References
+
+- [Canonical CI for the base](https://github.com/bryanhkelly/becomuna/actions/runs/51591861377)
+- [Runtime configuration](../../../api/foundation/RUNTIME-CONFIGURATION.md)
