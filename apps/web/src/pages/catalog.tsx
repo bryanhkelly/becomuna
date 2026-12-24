@@ -10,8 +10,13 @@ import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
 export function CatalogPage() {
-  const { context, configured, client: api } = useApiContext();
   const { scopeKey } = useSession();
+  return <CatalogWorkspace key={scopeKey} />;
+}
+
+function CatalogWorkspace() {
+  const { context, configured, client: api } = useApiContext();
+  const { scopeKey, session } = useSession();
   const [programCursor, setProgramCursor] = useState<string>();
   const [offeringCursor, setOfferingCursor] = useState<string>();
   const [published, setPublished] = useState<unknown>();
@@ -47,8 +52,14 @@ export function CatalogPage() {
         }),
       ),
   );
-  const publisherByProgram = new Map(
-    (programs.data?.items ?? []).map((row) => [row.id, row.publisherId]),
+  const programsById = new Map(
+    (programs.data?.items ?? []).map((row) => [row.id, row]),
+  );
+  const organizationNames = new Map(
+    (session?.organizations ?? []).map((organization) => [
+      organization.organizationId,
+      organization.name,
+    ]),
   );
   function refresh() {
     void programs.refetch();
@@ -104,7 +115,8 @@ export function CatalogPage() {
           id: row.id,
           title: row.title,
           status: row.status,
-          publisher: row.publisherId,
+          publisher:
+            organizationNames.get(row.publisherId) ?? 'Publishing organization',
           publisherHref: organizationRecordLink(row.publisherId).href,
         })),
         onRetry: () => void programs.refetch(),
@@ -116,14 +128,15 @@ export function CatalogPage() {
       offerings={{
         state: queryView(offerings, 'Loading offerings.'),
         rows: (offerings.data?.items ?? []).map((row) => {
-          const publisherId = publisherByProgram.get(row.programId);
+          const program = programsById.get(row.programId);
+          const publisherId = program?.publisherId;
           return {
             id: row.offeringVersionId,
             title: row.title,
             revision: `r${row.revision}`,
             versionState: row.versionState,
             participation: row.creditEligible ? 'Credit eligible' : 'Noncredit',
-            program: row.programId,
+            program: program?.title ?? 'Program not on this page',
             deployHref: `/deployments?offering=${encodeURIComponent(row.offeringVersionId)}`,
             ...(publisherId
               ? {

@@ -125,7 +125,16 @@ export function createActivityRuntime(options: {
     sync,
     dispose,
     async flush() {
-      await queue?.flush();
+      const current = queue;
+      if (!current) return;
+      // Drain a bounded queue promptly, but stop on retry/backpressure or a
+      // scope change. A successful batch frees capacity for the next one.
+      for (let batch = 0; batch < 4 && queue === current; batch += 1) {
+        const before = current.size;
+        if (!before) break;
+        await current.flush();
+        if (current.size >= before) break;
+      }
     },
   };
 }

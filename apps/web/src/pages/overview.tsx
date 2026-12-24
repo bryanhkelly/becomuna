@@ -78,7 +78,9 @@ export function OverviewPage() {
         title: program.title,
         href: programPath(program.id),
         status: programStatus(program.status),
-        offeringCount: program.offerings.length,
+        ...(programs.data?.offeringsComplete
+          ? { offeringCount: program.offerings.length }
+          : {}),
         actionLabel: 'Open program',
       }))}
       marketplace={<AvailableCurriculums />}

@@ -1,10 +1,11 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   AttendancePage as AttendanceView,
+  Button,
   Field,
+  Inline,
   Input,
   Select,
-  Notice,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
@@ -23,6 +24,7 @@ import { personLabel } from '../lib/person-record.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { recordWindow } from '../lib/window-state.js';
+import { useUrlChoice } from '../lib/url-state.js';
 
 type DailyAttendance =
   paths['/api/v1/daily-attendance']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -63,20 +65,31 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
   const [searchParams] = useSearchParams();
   const learnerId = searchParams.get('learnerId');
   const [dateFilter, setDateFilter] = useState('');
-  const [stateFilter, setStateFilter] = useState('');
-  const [historyFilter, setHistoryFilter] = useState('current');
+  const [stateFilter, setStateFilter] = useUrlChoice<string>(
+    'state',
+    ['', ...stateOptions.map((option) => option.value)],
+    '',
+  );
+  const [historyFilter, setHistoryFilter] = useUrlChoice<string>(
+    'history',
+    ['current', 'all'],
+    'current',
+  );
+  const [windows, setWindows] = useState<(string | null)[]>([null]);
+  const windowCursor = windows.at(-1) ?? null;
   const [formEpoch, setFormEpoch] = useState(0);
   const canWrite =
     session?.context.grantKind === 'self' &&
     session.context.representedPersonId === session.actor.personId &&
     session.workspace.capabilities.includes('write_attendance');
   const attendance = useSdkQuery(
-    `${scopeKey}:attendance:daily`,
+    `${scopeKey}:attendance:daily:${windowCursor ?? 'first'}`,
     async (signal) => {
       if (!operationId) throw new Error('Select an operation workspace first.');
       return iterateCollection<DailyAttendance>(
-        async (cursor) =>
-          unwrap(
+        async (cursor) => {
+          const position = cursor ?? windowCursor;
+          return unwrap(
             await client.GET('/api/v1/daily-attendance', {
               headers,
               signal,
@@ -84,11 +97,12 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
                 query: {
                   operationId,
                   limit: 50,
-                  ...(cursor ? { cursor } : {}),
+                  ...(position ? { cursor: position } : {}),
                 },
               },
             }),
-          ),
+          );
+        },
         { maxPages: 10, signal },
       );
     },
@@ -110,20 +124,39 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
       frameId="main-content"
       context="Day-level attendance for the selected operation, with explicit correction lineage."
       notices={
-        <>
-          <Notice tone="attention">
-            Open API-02/JOINT-03 handoff: registrar correction retrieval and an
-            authenticated learner workspace have failed authorization resolution
-            in accepted runs. This screen will display the canonical 403/404
-            state; it does not bypass either boundary or read a local
-            substitute.
-          </Notice>
-          <Notice tone="info">
-            Session attendance, room presence, and activity participation are
-            different facts. Recording daily attendance requires explicit
-            presence evidence IDs and a real calendar date.
-          </Notice>
-        </>
+        <Inline>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={
+              windows.length === 1 ||
+              attendance.loading ||
+              Boolean(correctionId)
+            }
+            onClick={() => setWindows((current) => current.slice(0, -1))}
+          >
+            Previous records
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={
+              !attendance.data?.nextCursor ||
+              windows.includes(attendance.data.nextCursor) ||
+              attendance.loading ||
+              Boolean(correctionId)
+            }
+            onClick={() => {
+              const next = attendance.data?.nextCursor;
+              if (next)
+                setWindows((current) =>
+                  current.includes(next) ? current : [...current, next],
+                );
+            }}
+          >
+            More records
+          </Button>
+        </Inline>
       }
       operations={
         <AttendanceOperationsPanel
@@ -167,15 +200,15 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
       {...(learnerId
         ? {
             scope: {
-              message: 'Showing loaded official attendance for this learner.',
+              message: 'Showing attendance for this learner in the current window.',
               action: {
-                label: 'Show every loaded record',
+                label: 'Show all learners',
                 href: '/attendance',
               },
             },
           }
         : {})}
-      resultSummary={`${visibleRows.length} matching loaded records. This is not an expected-attendance count or rate.`}
+      resultSummary={`${visibleRows.length} matching records in window ${windows.length}. Filters apply to this window, not the entire attendance history.`}
       state={recordWindow(
         attendance,
         () =>
@@ -205,9 +238,9 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
           }),
         'Daily attendance could not be loaded.',
         (data) =>
-          data.complete
+          data.complete && windows.length === 1
             ? undefined
-            : 'This is a partial attendance history. Additional authorized records may exist.',
+            : 'This window is part of the attendance history. Use Previous records or More records to explore the rest.',
       )}
       onRetry={() => void attendance.refetch()}
       onCorrect={(id) => {

@@ -20,6 +20,7 @@ export type RecordRef =
   | { kind: 'class'; classId: string; view?: ClassView }
   | { kind: 'session'; occurrenceId: string }
   | { kind: 'deployment'; deploymentId: string }
+  | { kind: 'program'; programId: string }
   | { kind: 'offering'; deploymentId: string }
   | { kind: 'event'; eventId: string }
   | { kind: 'personal-event'; eventId: string }
@@ -43,7 +44,7 @@ export type ClassView =
   | { as: 'family-grades' };
 
 /** Kinds the product names but has no record page for; they stay text. */
-export const unroutedRecordKinds = ['operation', 'network', 'program'] as const;
+export const unroutedRecordKinds = ['operation', 'network'] as const;
 export type UnroutedRecordKind = (typeof unroutedRecordKinds)[number];
 
 const recordLabels: Record<RecordKind, string> = {
@@ -54,6 +55,7 @@ const recordLabels: Record<RecordKind, string> = {
   class: 'Class',
   session: 'Session',
   deployment: 'Deployment',
+  program: 'Program',
   offering: 'Offering',
   event: 'Event',
   'personal-event': 'Event',
@@ -104,6 +106,8 @@ export function recordPath(ref: RecordRef): string {
       return `/sessions/${segment(ref.occurrenceId)}`;
     case 'deployment':
       return `/deployments/${segment(ref.deploymentId)}`;
+    case 'program':
+      return `/programs/${segment(ref.programId)}`;
     case 'offering':
       return `/discover/${segment(ref.deploymentId)}`;
     case 'event':

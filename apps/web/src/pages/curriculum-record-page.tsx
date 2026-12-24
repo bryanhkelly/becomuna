@@ -7,7 +7,6 @@ import {
   Stack,
   type CourseProfilePageProps,
 } from '@becomuna/brentwood';
-import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDateTime } from '../lib/format.js';
@@ -19,6 +18,7 @@ import {
 } from '../lib/organization-curriculum.js';
 import { percent } from '../lib/program-detail.js';
 import { recordPath } from '../lib/record-routes.js';
+import { useUrlChoice } from '../lib/url-state.js';
 
 type CurriculumMeasures = NonNullable<
   ReturnType<typeof useCurriculumMeasures>['data']
@@ -82,7 +82,11 @@ export function CurriculumRecordPage() {
   const { courseId = '' } = useParams();
   const query = useCurriculumRecord(courseId);
   const measures = useCurriculumMeasures(courseId);
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useUrlChoice<string>(
+    'tab',
+    ['overview', 'units', 'versions', 'adoptions', 'intelligence'],
+    'overview',
+  );
   const record = query.data;
   const latest = record?.versions[0];
   const published = record?.versions.find(
@@ -113,7 +117,10 @@ export function CurriculumRecordPage() {
             { label: 'Units', value: String(record.units.length) },
             {
               label: 'Classes using it',
-              value: String(record.adoptions.length),
+              value:
+                record.adoptions.length >= 200
+                  ? '200 or more'
+                  : String(record.adoptions.length),
             },
           ],
           ...(latest && latest.state === 'draft'
@@ -195,6 +202,9 @@ export function CurriculumRecordPage() {
             })),
             description:
               'Published versions are immutable; a change makes a new version.',
+            ...(record.versions.length >= 200
+              ? { partial: 'Showing up to 200 versions. More may exist.' }
+              : {}),
           },
           adoptions: {
             rows: record.adoptions.map((adoption) => ({
@@ -206,6 +216,9 @@ export function CurriculumRecordPage() {
               href: recordPath({ kind: 'class', classId: adoption.classId }),
             })),
             description: 'Classes teaching from this curriculum.',
+            ...(record.adoptions.length >= 200
+              ? { partial: 'Showing up to 200 adoptions. More may exist.' }
+              : {}),
           },
         },
       }
@@ -223,7 +236,9 @@ export function CurriculumRecordPage() {
     <CourseProfilePage
       frameId="main-content"
       state={state}
-      selectedTab={tab}
+      selectedTab={
+        tab === 'intelligence' && !measures.data ? 'overview' : tab
+      }
       onTabChange={setTab}
       onRetry={() => void query.refetch()}
       breadcrumbs={

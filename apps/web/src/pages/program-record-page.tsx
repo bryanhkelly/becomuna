@@ -7,7 +7,6 @@ import {
   Stack,
   type ProgramProfilePageProps,
 } from '@becomuna/brentwood';
-import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDate } from '../lib/format.js';
@@ -24,6 +23,7 @@ import {
 } from '../lib/program-detail.js';
 import { useOrganizationProgram } from '../lib/programs.js';
 import { recordPath } from '../lib/record-routes.js';
+import { useUrlChoice } from '../lib/url-state.js';
 
 /** Measures with a basis; a measure without one is shown as unavailable, not zero. */
 function ProgramIntelligence({ measures }: Pick<ProgramDetail, 'measures'>) {
@@ -86,7 +86,7 @@ function ProgramIntelligence({ measures }: Pick<ProgramDetail, 'measures'>) {
           format: 'count',
           points: measures.weeklyEnrollments.map((week) => ({
             id: week.weekStart,
-            label: formatDate(week.weekStart),
+            label: formatDate(week.weekStart, { timeZone: 'UTC' }),
             value: week.count,
           })),
         }}
@@ -105,7 +105,11 @@ function readinessOf(program: ProgramDetail) {
 export function ProgramRecordPage() {
   const { programId = '' } = useParams();
   const query = useOrganizationProgram(programId);
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useUrlChoice<string>(
+    'tab',
+    ['overview', 'offerings', 'classes', 'learners', 'intelligence'],
+    'overview',
+  );
   const program = query.data;
 
   const state: ProgramProfilePageProps['state'] = program
@@ -126,7 +130,13 @@ export function ProgramRecordPage() {
                 : 'None',
             },
             { label: 'Offerings', value: String(program.offerings.length) },
-            { label: 'Classes', value: String(program.classes.length) },
+            {
+              label: 'Classes',
+              value:
+                program.classes.length >= 200
+                  ? '200 or more'
+                  : String(program.classes.length),
+            },
           ],
           attention: programAttention(program).map((item) => ({
             ...item,
@@ -172,6 +182,9 @@ export function ProgramRecordPage() {
             })),
             description:
               "Classes of this program in your organization's operations.",
+            ...(program.classes.length >= 200
+              ? { partial: 'Showing up to 200 Classes. More may exist.' }
+              : {}),
           },
           ...(program.learners
             ? {
@@ -189,6 +202,9 @@ export function ProgramRecordPage() {
                   })),
                   description:
                     'Learners enrolled in, or who completed, these Classes.',
+                  ...(program.learners.length >= 500
+                    ? { partial: 'Showing up to 500 learners. More may exist.' }
+                    : {}),
                 },
               }
             : {}),
@@ -209,7 +225,7 @@ export function ProgramRecordPage() {
     <ProgramProfilePage
       frameId="main-content"
       state={state}
-      selectedTab={tab}
+      selectedTab={tab === 'learners' && !program?.learners ? 'overview' : tab}
       onTabChange={setTab}
       onRetry={() => void query.refetch()}
       breadcrumbs={

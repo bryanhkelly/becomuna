@@ -2,10 +2,12 @@ import { iterateCollection } from '@becomuna/sdk';
 import { unwrap } from './api.js';
 import { useSdkQuery } from './query.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
+import { recordPath } from './record-routes.js';
+import { groupOfferingsByProgram } from './program-offering-groups.js';
 
 /** Where one program opens. */
 export function programPath(programId: string) {
-  return `/programs/${encodeURIComponent(programId)}`;
+  return recordPath({ kind: 'program', programId });
 }
 
 const programStates = {
@@ -27,7 +29,7 @@ export function programStatus(status: string) {
 
 /**
  * The programs the selected organization publishes, with their offerings.
- * Programs have no single-record read, so both come from bounded list reads.
+ * The overview combines bounded collections; individual programs have their own read.
  */
 export function useOrganizationPrograms() {
   const { client, headers, scopeKey, session } = useScopedSdk();
@@ -62,14 +64,14 @@ export function useOrganizationPrograms() {
       const own = programs.items.filter(
         (program) => !organizationId || program.publisherId === organizationId,
       );
+      const grouped = groupOfferingsByProgram(offerings.items);
       return {
         items: own.map((program) => ({
           ...program,
-          offerings: offerings.items.filter(
-            (offering) => offering.programId === program.id,
-          ),
+          offerings: grouped.get(program.id) ?? [],
         })),
         complete: programs.complete && offerings.complete,
+        offeringsComplete: offerings.complete,
       };
     },
   );

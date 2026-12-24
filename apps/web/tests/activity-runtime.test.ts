@@ -72,3 +72,40 @@ void test('runtime drops old observations on credential and policy changes', asy
   assert.equal(batches.length, 1);
   runtime.dispose();
 });
+
+void test('runtime drains several accepted batches without waiting for another interval', async () => {
+  const batches: ActivityBatch[] = [];
+  let next = 0;
+  const runtime = createActivityRuntime({ newId: () => String(++next) });
+  const scope: ActivityRuntimeScope = {
+    generation: {},
+    sessionId: 'session-a',
+    grantId: 'grant-a',
+    personalOnly: true,
+    collectionAllowed: true,
+    send: (batch) => {
+      batches.push(batch);
+      return Promise.resolve({
+        status: 'accepted',
+        items: batch.events.map((event) => ({
+          eventId: event.eventId,
+          id: 'persisted-' + event.eventId,
+        })),
+      });
+    },
+  };
+  for (let index = 0; index < 60; index += 1)
+    runtime.sync(scope, '/me/settings/activity', String(index));
+  await runtime.flush();
+  assert.deepEqual(
+    batches.map((batch) => batch.events.length),
+    [25, 25, 10],
+  );
+  assert.equal(
+    new Set(
+      batches.flatMap((batch) => batch.events.map((event) => event.eventId)),
+    ).size,
+    60,
+  );
+  runtime.dispose();
+});

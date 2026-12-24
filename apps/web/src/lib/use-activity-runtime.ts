@@ -24,11 +24,15 @@ export function useActivityRuntime(scope: ActivityRuntimeScope | undefined) {
   }, [runtime, scope, pathname, key]);
 
   useLayoutEffect(() => {
-    const timer = window.setInterval(() => {
-      void runtime.flush();
-    }, 15_000);
+    const flush = () => void runtime.flush();
+    const flushWhenHidden = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    const timer = window.setInterval(flush, 15_000);
+    document.addEventListener('visibilitychange', flushWhenHidden);
     return () => {
       window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', flushWhenHidden);
       runtime.dispose();
     };
   }, [runtime]);
