@@ -3048,11 +3048,44 @@ void test(
           studentRecordId,
         });
 
-        const attendanceDate = psql(
+        // Evidence belongs to the physical site's local day, not the
+        // database session's date or the calendar's time zone.
+        const [attendanceDate, otherDate] = psql(
           DATABASE,
-          `SELECT arrived_at::date FROM physical_presence
-           WHERE id='f5000000-0000-4000-8000-00000000010b'`,
-        ).trim();
+          `SELECT (p.arrived_at AT TIME ZONE site.timezone)::date,
+                  (p.arrived_at AT TIME ZONE site.timezone)::date - 1
+           FROM physical_presence p
+           JOIN supervision_blocks sb ON sb.id=p.block_id
+           JOIN spaces sp ON sp.id=sb.space_id
+           JOIN sites site ON site.id=sp.site_id
+           WHERE p.id='f5000000-0000-4000-8000-00000000010b'`,
+        )
+          .trim()
+          .split('|');
+        assert.ok(attendanceDate);
+        assert.ok(otherDate);
+        const mismatchedAttendance = await client.POST(
+          '/api/v1/daily-attendance',
+          {
+            body: {
+              enrollmentId: IDS.fieldsEnrollment,
+              attendanceDate: otherDate,
+              state: 'present',
+              presenceIds: ['f5000000-0000-4000-8000-00000000010b'],
+              idempotencyKey: 'milo-wrong-local-day',
+            },
+          },
+        );
+        assert.equal(mismatchedAttendance.response.status, 422);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM daily_attendance
+             WHERE enrollment_id='${IDS.fieldsEnrollment}'
+               AND attendance_date='${otherDate}'`,
+          ).trim(),
+          '0',
+        );
         const attendance = await client.POST('/api/v1/daily-attendance', {
           body: {
             enrollmentId: IDS.fieldsEnrollment,
@@ -3062,7 +3095,11 @@ void test(
             idempotencyKey: 'milo-present-01',
           },
         });
-        assert.equal(attendance.response.status, 200);
+        assert.equal(
+          attendance.response.status,
+          200,
+          JSON.stringify(attendance.error),
+        );
         const attendanceId = field(attendance.data ?? {}, 'attendanceId');
         assert.deepEqual(attendance.data, {
           attendanceId,
