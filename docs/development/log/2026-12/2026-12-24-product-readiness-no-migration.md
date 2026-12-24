@@ -34,6 +34,10 @@ API and Brentwood interfaces.
   automatic release is gated on checks. This is deploy metadata, not proof of
   every production workflow.
 - The proposed change requires both canonical jobs before main promotion.
+  The first browser attempt exercised an attendance navigation destination
+  without establishing its operation-level authorization. The regression
+  now selects the authorized registrar's operation and asserts the actual
+  daily-attendance response before exercising the filters.
 - No database schema, migration, grant, API or generated contract change.
   Attendance does not have server-side learner or date filtering; a filter
   only narrows the current bounded window. Existing activity identifier

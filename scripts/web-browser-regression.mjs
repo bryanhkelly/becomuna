@@ -3305,6 +3305,60 @@ try {
         });
       }
       if (persona.key === 'registrar') {
+        // Only the authorized operation registrar can exercise the day-level
+        // filters. Site-scoped and academic-only roles have different views.
+        const operationId = '10000000-0000-4000-8000-000000003001';
+        assert.ok(
+          opened.session.workspace.capabilities.includes('read_attendance'),
+          'The registrar has official attendance read authority.',
+        );
+        assert.ok(
+          opened.session.workspace.operationIds.includes(operationId),
+          'Harbor is an authorized registrar operation.',
+        );
+        await page.evaluate((selectedOperationId) => {
+          const context = JSON.parse(
+            globalThis.localStorage.getItem('becomuna.app.context') || '{}',
+          );
+          globalThis.localStorage.setItem(
+            'becomuna.app.context',
+            JSON.stringify({ ...context, operationId: selectedOperationId }),
+          );
+        }, operationId);
+        const initialAttendance = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === '/api/v1/daily-attendance' &&
+            response.request().method() === 'GET',
+        );
+        await page.goto(new URL('/attendance', webUrl).toString());
+        await assertWorkspace(page);
+        assert.equal((await initialAttendance).status(), 200);
+        const state = page.getByRole('combobox', { name: 'Attendance state' });
+        const history = page.getByRole('combobox', {
+          name: 'Revision visibility',
+        });
+        await state.selectOption('late');
+        await page.waitForURL(
+          (url) => url.searchParams.get('state') === 'late',
+        );
+        await history.selectOption('all');
+        await page.waitForURL(
+          (url) =>
+            url.searchParams.get('state') === 'late' &&
+            url.searchParams.get('history') === 'all',
+        );
+        await page.reload();
+        await assertWorkspace(page);
+        await state.waitFor();
+        assert.equal(await state.inputValue(), 'late');
+        assert.equal(await history.inputValue(), 'all');
+        await inspect(page, 'registrar attendance filters', 320);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        coverage.push({
+          persona: persona.key,
+          destination: '/attendance',
+          check: 'attendance-window-filters-and-deep-link',
+        });
         // Catalog managers add days with no classes from "Create event".
         const closureDay = new Date(Date.now() + 200 * 86400000)
           .toISOString()
@@ -3403,36 +3457,6 @@ try {
             path:
               evidence + '/' + persona.key + routeKey + '-' + width + '.png',
             fullPage: true,
-          });
-        }
-        if (
-          destination === '/attendance' &&
-          !opened.session.workspace.siteScoped
-        ) {
-          const state = page.getByLabel('Attendance state', { exact: true });
-          const history = page.getByLabel('Revision visibility', {
-            exact: true,
-          });
-          await state.selectOption('late');
-          await page.waitForURL(
-            (url) => url.searchParams.get('state') === 'late',
-          );
-          await history.selectOption('all');
-          await page.waitForURL(
-            (url) =>
-              url.searchParams.get('state') === 'late' &&
-              url.searchParams.get('history') === 'all',
-          );
-          await page.reload();
-          await assertWorkspace(page);
-          await state.waitFor();
-          assert.equal(await state.inputValue(), 'late');
-          assert.equal(await history.inputValue(), 'all');
-          await inspect(page, persona.key + ' attendance filters', 320);
-          coverage.push({
-            persona: persona.key,
-            destination,
-            check: 'attendance-window-filters-and-deep-link',
           });
         }
         personaDestinations.add(destination);
