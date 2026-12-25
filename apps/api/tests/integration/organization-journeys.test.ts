@@ -4218,6 +4218,17 @@ void test(
           { params: { path: qualificationPath }, headers },
         );
         assert.equal(submission.response.status, 200);
+        // An organization cannot approve its own launch (0183): approval needs
+        // approve_site_launch, which platform operators hold. The fixture makes
+        // this administrator a platform operator in their organization.
+        psql(
+          DATABASE,
+          `INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+           SELECT gen_random_uuid(),'${admin}',r.id,e.id,now()-interval '1 minute'
+           FROM roles r, entity_refs e
+           WHERE r.code='platform_operator' AND e.kind='organization'
+             AND e.organization_id='${launchPath.organizationId}'`,
+        );
         const approved = await client.POST(
           '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/qualification-applications/{applicationId}/decision',
           {
