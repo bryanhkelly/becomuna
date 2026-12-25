@@ -42,3 +42,7 @@ Migration `0151-launch-studio-shared-facts` is registered and verified on dispos
 ## Site shortcuts, December 20
 
 The product owner expected `/site/settings` to open their site's settings and `/site/new` to return to an unfinished Launch Studio. Migration `0154-my-sites` adds the read behind both (`GET /api/v1/me/sites`), and the menu gains Site settings. Neither page switches the workspace without the person choosing. Applied to primary on December 20. [Implementation log](../log/2026-12/2026-12-20-site-shortcuts.md).
+
+## Launch approval, December 22
+
+The product owner asked for a screen to approve a site's launch, with platform administrators as the approvers, in both Launch Studio and site settings. Migration `0183-site-launch-approval` removes self-approval and adds the request and decision commands; Launch Studio and site settings show an Approval panel, and platform administrators review requests at `/platform/launch-approvals`. Not yet merged or applied. [Implementation log](../log/2026-12/2026-12-22-site-launch-approval-0179.md).

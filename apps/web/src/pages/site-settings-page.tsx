@@ -33,6 +33,7 @@ import { useSiteSetupDetails } from '../lib/site-setup-details.js';
 import { siteSettingsHref, useMySites, useOpenSite } from '../lib/my-sites.js';
 import { useSession } from '../lib/session.js';
 import { launchSetupProgressPath, setupStatus } from '../lib/launch-setup.js';
+import { useSiteLaunchApproval } from '../lib/site-launch-approval.js';
 
 type Space =
   paths['/api/v1/organizations/{organizationId}/spaces']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -58,6 +59,7 @@ const sections = [
   'location',
   'rooms',
   'documents',
+  'approval',
   'website',
   'routes',
   'people',
@@ -191,6 +193,12 @@ export function SiteSettingsPage() {
     },
   );
   const closed = data?.status === 'closed';
+  // A platform administrator approves the launch; the organization's
+  // managers ask for it here and in Launch Studio.
+  const approval = useSiteLaunchApproval(organizationId, operationId, siteId, {
+    enabled: canManageSite,
+    canRequest: canManageOrganization && !closed,
+  });
   const [created, setCreated] = useState<SiteLearningSpace>();
   const compliance = useSiteCompliance(
     organizationId,
@@ -490,6 +498,7 @@ export function SiteSettingsPage() {
           }
         : {})}
       {...(compliance ? { compliance } : {})}
+      {...(canManageSite && operationId ? { approval } : {})}
       launchStudioHref={`${sitePath}/launch`}
       {...(setupItems ? { setupItems } : {})}
       peopleHref={`/organizations/${organizationId}/people`}

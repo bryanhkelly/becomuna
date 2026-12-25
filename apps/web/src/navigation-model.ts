@@ -284,6 +284,14 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       visible: (context) => context.can('administer_accounts'),
     },
     {
+      id: 'platform-launch-approvals',
+      group: 'workspace',
+      label: 'Launch approvals',
+      icon: 'organization',
+      href: fixed('/platform/launch-approvals'),
+      visible: (context) => context.can('approve_site_launch'),
+    },
+    {
       id: 'surveys',
       group: 'workspace',
       label: 'Surveys',

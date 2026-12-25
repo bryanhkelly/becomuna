@@ -364,6 +364,11 @@ export const OverviewPage = lazy(() =>
     default: module.OverviewPage,
   })),
 );
+export const LaunchApprovalsPage = lazy(() =>
+  import('./pages/launch-approvals-page.js').then((module) => ({
+    default: module.LaunchApprovalsPage,
+  })),
+);
 export const PlatformAccountsPage = lazy(() =>
   import('./pages/platform-accounts-page.js').then((module) => ({
     default: module.PlatformAccountsPage,

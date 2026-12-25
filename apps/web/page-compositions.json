@@ -170,6 +170,10 @@
       "status": "canonical",
       "brentwood": "InternalMessagesPage"
     },
+    "launch-approvals-page.tsx": {
+      "status": "canonical",
+      "brentwood": "LaunchApprovalsPage"
+    },
     "launch-page.tsx": {
       "status": "canonical",
       "brentwood": "LaunchWorkspacePage"

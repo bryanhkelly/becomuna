@@ -13,6 +13,7 @@ import { unwrap } from '../lib/api.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { useSiteLaunchApproval } from '../lib/site-launch-approval.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSiteSetupDetails } from '../lib/site-setup-details.js';
@@ -168,7 +169,23 @@ export function LaunchStudioPage() {
 }
 
 function LaunchStudio({ target }: { target: Target }) {
-  const { client, scopeKey } = useScopedSdk();
+  const { client, scopeKey, session } = useScopedSdk();
+  // Launch approval: a platform administrator approves; organization
+  // managers ask for it. Site-confined leaders see it read-only.
+  const selection = session?.workspace;
+  const managesOrganization =
+    selection?.state === 'resolved' &&
+    selection.organizationId === target.organizationId &&
+    selection.capabilities.includes('manage_organization');
+  const approval = useSiteLaunchApproval(
+    target.organizationId,
+    target.operationId,
+    target.siteId,
+    {
+      enabled: managesOrganization,
+      canRequest: managesOrganization && !selection.siteScoped,
+    },
+  );
   const [search, setSearch] = useSearchParams();
   const headers = { 'x-becomuna-organization': target.organizationId };
   const key = JSON.stringify([scopeKey, 'launch-studio', target]);
@@ -463,6 +480,7 @@ function LaunchStudio({ target }: { target: Target }) {
               }
         }
         overview={{ label: 'Launch overview', href: overviewHref }}
+        {...(managesOrganization ? { approval } : {})}
       />
     );
   }
@@ -471,6 +489,7 @@ function LaunchStudio({ target }: { target: Target }) {
     <LaunchStudioView
       frameId="main-content"
       mode="assistant"
+      {...(managesOrganization ? { approval } : {})}
       onModeChange={onModeChange}
       assistantAvailable={assistantAvailable}
       siteName={site.data?.name ?? ''}
