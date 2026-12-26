@@ -205,7 +205,7 @@ export const personalCalendarEventProjection = recordSchemaOf({
       id: uuidSchema,
       personId: uuidSchema,
       personName: text,
-      role: { type: 'string', enum: ['organizer', 'invitee'] },
+      role: { type: 'string', enum: ['organizer', 'invitee', 'registrant'] },
       responseState: {
         type: 'string',
         enum: ['invited', 'accepted', 'declined', 'tentative'],

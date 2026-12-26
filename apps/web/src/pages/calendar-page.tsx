@@ -292,6 +292,8 @@ type EntryRecord =
       invitation?: { eventId: string; response: string };
       /** A personal appointment, or an event the person was invited to: it opens with its guests and commands. */
       appointmentId?: string;
+      /** The organization event a member may register for, or has registered for. */
+      organizationEventId?: string;
     }
   | {
       kind: 'workspace';
@@ -545,6 +547,7 @@ export function CalendarPage() {
     const invited =
       item.participantId &&
       item.responseState &&
+      item.responseState !== 'accepted' &&
       item.organizerPersonId !== session?.actor.personId;
     add(
       { ...accountCalendarEntry(item), id },
@@ -559,6 +562,9 @@ export function CalendarPage() {
         ...(item.source === 'personal' ||
         (item.source === 'event' && item.participantId)
           ? { appointmentId: item.id }
+          : {}),
+        ...(item.source === 'event' && item.sourceId
+          ? { organizationEventId: item.sourceId }
           : {}),
       },
       item,
@@ -672,6 +678,70 @@ export function CalendarPage() {
       ? (openedRecord.appointmentId ?? null)
       : null;
   const appointmentEditor = useAppointmentEditor(openedAppointmentId);
+  const openedOrganizationEventId =
+    openedRecord?.kind === 'account'
+      ? (openedRecord.organizationEventId ?? null)
+      : null;
+  const eventRegistration = useSdkQuery(
+    `${scopeKey}:calendar-event-registration:${openedOrganizationEventId ?? 'none'}`,
+    async (signal) => {
+      if (!openedOrganizationEventId) return null;
+      const result = await client.GET(
+        '/api/v1/organization-events/{eventId}/registration',
+        {
+          signal,
+          params: { path: { eventId: openedOrganizationEventId } },
+        },
+      );
+      if (result.response.status === 404 || result.response.status === 422)
+        return null;
+      return unwrap(result);
+    },
+  );
+  const registrationChange = useSdkMutation<unknown>();
+  function registrationDetail(): CalendarEntryDetail {
+    const eventId = openedOrganizationEventId;
+    const state = eventRegistration.data?.state;
+    const canRegister = eventRegistration.data?.canRegister === true;
+    if (!eventId || !state || (!canRegister && state !== 'registered'))
+      return {};
+    const registered = state === 'registered';
+    return {
+      actionsLabel: registered ? 'Your registration' : 'Registration',
+      actions: [
+        {
+          id: registered ? 'cancel-registration' : 'register',
+          label: registered ? 'Cancel registration' : 'Register',
+          disabled: registrationChange.pending,
+          onSelect: () =>
+            void registrationChange.execute(
+              async () =>
+                unwrap(
+                  registered
+                    ? await client.DELETE(
+                        '/api/v1/organization-events/{eventId}/registration',
+                        { params: { path: { eventId } } },
+                      )
+                    : await client.POST(
+                        '/api/v1/organization-events/{eventId}/registration',
+                        { params: { path: { eventId } } },
+                      ),
+                ),
+              {
+                intent: `${eventId}:${registered ? 'cancel' : 'register'}`,
+                refresh: [eventRegistration.refetch, account.refetch],
+              },
+            ),
+        },
+      ],
+      command: commandState(
+        registrationChange,
+        registered
+          ? 'Registration cancelled.'
+          : 'You are registered for this event.',
+      ),
+    };
+  }
   const [editingAppointment, setEditingAppointment] = useState<string>();
   const editingOpened =
     openedAppointmentId !== null &&
@@ -852,6 +922,7 @@ export function CalendarPage() {
         return {
           ...(record.destination ? { primaryLink: record.destination } : {}),
           ...appointmentView,
+          ...registrationDetail(),
           ...(record.organizationName
             ? {
                 facts: [
@@ -867,6 +938,7 @@ export function CalendarPage() {
         facts: record.organizationName
           ? [{ label: 'Organization', value: record.organizationName }]
           : [],
+        ...registrationDetail(),
         ...(invitation
           ? {
               actionsLabel: 'Your invitation',

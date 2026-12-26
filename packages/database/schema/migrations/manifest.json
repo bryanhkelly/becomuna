@@ -1841,6 +1841,27 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0184-site-launch-approval-reads and recorded its artifact checksum",
       "skippedMessage": "skipped 0184-site-launch-approval-reads; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0185-curriculum-plan-content-kinds",
+      "sql": "0185-curriculum-plan-content-kinds.sql",
+      "modelSha256": "f588de688118eda4ed4f4e65224b19c61952e2a762d13018f2b39ce5b279da20",
+      "schemaSha256": "37010c49fed2072deae4d2dcc61ffd9e99b64d18af93c8dc4a881a5a135c01aa",
+      "artifact": "../forward/0185-curriculum-plan-content-kinds.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0185-curriculum-plan-content-kinds and recorded its artifact checksum",
+      "skippedMessage": "skipped 0185-curriculum-plan-content-kinds; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0186-organization-event-registration",
+      "sql": "0186-organization-event-registration.sql",
+      "modelSha256": "f588de688118eda4ed4f4e65224b19c61952e2a762d13018f2b39ce5b279da20",
+      "schemaSha256": "588f6f05acd4eddc642ea6e7420aae8bdb93e5691e9ede4ffa3d9a04ce500e41",
+      "artifact": "../forward/0186-organization-event-registration.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0186-organization-event-registration and recorded its artifact checksum",
+      "skippedMessage": "skipped 0186-organization-event-registration; recorded checksum matches the forward artifact"
     }
   ]
 }

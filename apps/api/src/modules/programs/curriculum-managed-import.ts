@@ -81,7 +81,31 @@ export interface CurriculumContentVerifier extends CurriculumManifestReader {
 
 const initialContentTypes: Readonly<Record<string, readonly string[]>> = {
   reading: ['application/pdf', 'text/plain', 'text/html'],
+  guide: ['application/pdf', 'text/plain', 'text/html'],
+  transcript: ['application/pdf', 'text/plain', 'text/html'],
+  assessment: ['application/pdf', 'text/plain', 'text/html'],
+  captions: ['text/vtt', 'text/plain'],
+  presentation: [
+    'application/pdf',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  ],
+  image: ['image/png', 'image/jpeg', 'image/webp'],
   video: ['video/mp4', 'video/webm'],
+  audio: ['audio/mpeg', 'audio/mp4', 'audio/webm'],
+  activity: [
+    'application/pdf',
+    'text/plain',
+    'text/html',
+    'image/png',
+    'image/jpeg',
+  ],
+  other: [
+    'application/pdf',
+    'text/plain',
+    'text/html',
+    'image/png',
+    'image/jpeg',
+  ],
 };
 
 /**
@@ -109,7 +133,7 @@ export async function verifyManagedCurriculumBatch(
       (item) => !Object.hasOwn(initialContentTypes, item.kind),
     )
   ) {
-    throw new Error('Content kind not supported by initial fulfillment');
+    throw new Error('Content kind not supported');
   }
   const maximumBatchBytes = 200 * 1024 * 1024;
   let verifiedBytes = 0;

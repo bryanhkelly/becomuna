@@ -4,6 +4,8 @@ import {
   EventProfilePage,
   Notice,
   Panel,
+  RecordList,
+  RecordRow,
 } from '@becomuna/brentwood';
 import { decodeUuidPathParam } from '@becomuna/sdk';
 import { useState } from 'react';
@@ -120,6 +122,21 @@ export function OrganizationEventPage() {
           signal,
           params: { path: { eventId } },
         }),
+      ).items;
+    },
+  );
+  const registrations = useSdkQuery(
+    `${scopeKey}:organization-event-registrations:${eventId ?? 'invalid'}`,
+    async (signal) => {
+      if (!eventId) return [];
+      return unwrap(
+        await client.GET(
+          '/api/v1/organization-events/{eventId}/registrations',
+          {
+            signal,
+            params: { path: { eventId } },
+          },
+        ),
       ).items;
     },
   );
@@ -451,6 +468,26 @@ export function OrganizationEventPage() {
                 onChange={changeInvitees}
                 disabled={invitees.loading || invitation.pending}
               />
+            </Panel>
+            <Panel
+              title="Registrations"
+              description="People who registered for this event. Invitations stay in the invitee list."
+            >
+              {registrations.error instanceof Error ? (
+                <Notice tone="attention">{registrations.error.message}</Notice>
+              ) : null}
+              <RecordList
+                label="Registrations"
+                empty="No one has registered yet."
+              >
+                {(registrations.data ?? []).map((person) => (
+                  <RecordRow
+                    key={person.participantId}
+                    title={person.displayName}
+                    detail="Registered"
+                  />
+                ))}
+              </RecordList>
             </Panel>
             <Panel
               title="Room"

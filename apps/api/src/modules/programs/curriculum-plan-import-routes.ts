@@ -213,7 +213,7 @@ export function registerCurriculumPlanImportRoutes(
         tags: ['Programs'],
         summary: 'Read one imported curriculum plan',
         description:
-          'The courses it created, what each delivery plan requires and has loaded, and every planned content item with its state. The release of each course says whether it is ready, what blocks it, and whether its latest review covers the content it now holds; outdated means the content changed since that review. Loaded means the file is linked to every planned activity with current rights; it is not editorial approval. An item is loadable when it is a reading or video planned only in activities of the same kind. An import of another organization is not found.',
+          'The courses it created, what each delivery plan requires and has loaded, and every planned content item with its state. The release of each course says whether it is ready, what blocks it, and whether its latest review covers the content it now holds; outdated means the content changed since that review. Loaded means the file is linked to every planned activity with current rights; it is not editorial approval. An item is loadable when its kind can be delivered and every planned activity can hold that kind. An import of another organization is not found.',
         security,
         params: recordSchemaOf({ importId: uuidSchema }),
         querystring: recordSchemaOf({ operationId: uuidSchema }),
@@ -240,7 +240,7 @@ export function registerCurriculumPlanImportRoutes(
         tags: ['Programs'],
         summary: 'Load content into an imported curriculum plan',
         description:
-          'Reads an activated curriculum-content-batch/v1 JSON upload that names the plan digest and up to 20 activated reading or video files, 200 MiB in all, checks their stored bytes and rights, and links each to every activity the plan places it in, all or nothing. The same batch again returns the original result; an item that is already loaded is a conflict.',
+          'Reads an activated curriculum-content-batch/v1 JSON upload that names the plan digest and up to 20 activated files the plan can deliver, 200 MiB in all, checks their stored bytes and rights, and links each to every activity the plan places it in, all or nothing. The same batch again returns the original result; an item that is already loaded is a conflict.',
         security,
         params: recordSchemaOf({ importId: uuidSchema }),
         body: recordSchemaOf(managedFile),

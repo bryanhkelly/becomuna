@@ -20,6 +20,7 @@ import { eventPurposeLabel } from '../lib/organization-events.js';
 import { normalizePublicHostname } from '../lib/public-website.js';
 import { useSdkQuery } from '../lib/query.js';
 import { applicationUrl } from '../lib/share.js';
+import { EventRegistration } from '../components/event-registration.js';
 import { ShareLinkActions } from '../components/share-actions.js';
 
 /** Public view of one published organization event on a partner website. */
@@ -106,6 +107,9 @@ export function PublicEventPage() {
                     : []),
                 ]}
               />
+              {event.state === 'scheduled' && eventId ? (
+                <EventRegistration eventId={eventId} />
+              ) : null}
               {event.state === 'scheduled' ? (
                 <div className="action-row">
                   <Button
