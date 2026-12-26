@@ -1830,6 +1830,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0183-site-launch-approval and recorded its artifact checksum",
       "skippedMessage": "skipped 0183-site-launch-approval; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0184-site-launch-approval-reads",
+      "sql": "0184-site-launch-approval-reads.sql",
+      "modelSha256": "f588de688118eda4ed4f4e65224b19c61952e2a762d13018f2b39ce5b279da20",
+      "schemaSha256": "54674248e922977ef480e50131b02cec486439ab3e85369843026e6e87342643",
+      "artifact": "../forward/0184-site-launch-approval-reads.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0184-site-launch-approval-reads and recorded its artifact checksum",
+      "skippedMessage": "skipped 0184-site-launch-approval-reads; recorded checksum matches the forward artifact"
     }
   ]
 }

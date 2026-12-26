@@ -52,16 +52,26 @@ async function single(sql: Sql, text: string, values: unknown[]) {
 
 export function createSiteLaunchApprovalService(database: Database) {
   return {
-    /** The launch approval of one site, for its organization's managers and
-     * for launch approvers. No workspace selection is needed: the database
-     * decides who may read it. */
-    get(credential: string, organizationId: string, siteId: string) {
-      return withCommandAttributionBoundary(database, credential, true, (sql) =>
-        single(
-          sql,
-          'SELECT becomuna_auth.get_site_launch_approval($1,$2) AS approval',
-          [organizationId, siteId],
-        ),
+    /** The launch approval of one site, for its organization's managers,
+     * a manager of that site, and launch approvers. Site leaders read it
+     * in the selected workspace; approvers may read any site. */
+    get(credential: string, scope: LaunchScope) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        (sql, principal) => {
+          if (
+            !principal.workspace.capabilities.includes('approve_site_launch')
+          ) {
+            requireLaunchScope(principal, scope);
+          }
+          return single(
+            sql,
+            'SELECT becomuna_auth.get_site_launch_approval($1,$2) AS approval',
+            [scope.organizationId, scope.siteId],
+          );
+        },
       );
     },
 

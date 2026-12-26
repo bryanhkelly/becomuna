@@ -9518,7 +9518,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Whether a platform administrator has approved the site's launch: not requested, pending, approved, declined, or approved but no longer authorized. Readable by managers of the site's organization and by launch approvers. */
+        /** @description Whether a platform administrator has approved the site's launch: not requested, pending, approved, declined, or approved but no longer authorized. Readable by managers of the site's organization, a manager of that site, and launch approvers. */
         get: operations["getSiteLaunchApproval"];
         put?: never;
         post?: never;

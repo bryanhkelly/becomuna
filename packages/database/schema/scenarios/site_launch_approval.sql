@@ -1,13 +1,15 @@
--- 0179 Site launch approval. A manager of the site's organization asks for
+-- 0183/0184 Site launch approval. A manager of the site's organization asks for
 -- approval; only a holder of approve_site_launch (platform_operator) decides,
 -- and approval grants the operation an institutional operating authorization
 -- issued by the approver's platform organization. The site's organization can
 -- no longer decide its own qualification or grant its own authorization, and
--- another tenant reads nothing. Rolled back.
+-- another tenant reads nothing. A site-scoped manager may read the site they
+-- administer. The pending queue returns the oldest request first. Rolled back.
 \set ON_ERROR_STOP on
 BEGIN;
 -- Organizations: 01 site owner, 02 platform, 03 other tenant.
--- Persons: 11 owner manager, 12 platform approver, 13 other tenant manager.
+-- Persons: 11 owner manager, 12 platform approver, 13 other tenant manager,
+-- 14 site-scoped manager of the first site.
 INSERT INTO organizations(id,name,status) VALUES
   ('f7500000-0000-4000-8000-000000000001','Approval owner','active'),
   ('f7500000-0000-4000-8000-000000000002','Approval platform','active'),
@@ -15,19 +17,23 @@ INSERT INTO organizations(id,name,status) VALUES
 INSERT INTO persons(id,given_name,family_name,status) VALUES
   ('f7500000-0000-4000-8000-000000000011','Owner','Manager','active'),
   ('f7500000-0000-4000-8000-000000000012','Platform','Approver','active'),
-  ('f7500000-0000-4000-8000-000000000013','Outside','Manager','active');
+  ('f7500000-0000-4000-8000-000000000013','Outside','Manager','active'),
+  ('f7500000-0000-4000-8000-000000000014','Site','Leader','active');
 INSERT INTO sites(id,owner_id,name,kind,timezone,status) VALUES
-  ('f7500000-0000-4000-8000-000000000021','f7500000-0000-4000-8000-000000000001','Approval site','virtual','UTC','active');
+  ('f7500000-0000-4000-8000-000000000021','f7500000-0000-4000-8000-000000000001','Approval site','virtual','UTC','active'),
+  ('f7500000-0000-4000-8000-000000000023','f7500000-0000-4000-8000-000000000001','Approval site two','virtual','UTC','active');
 INSERT INTO operations(id,operator_id,name,kind,status) VALUES
   ('f7500000-0000-4000-8000-000000000022','f7500000-0000-4000-8000-000000000001','Approval operation','other','active');
 INSERT INTO operation_sites(id,operation_id,site_id,valid_from) VALUES
-  (gen_random_uuid(),'f7500000-0000-4000-8000-000000000022','f7500000-0000-4000-8000-000000000021',now()-interval '1 day');
+  (gen_random_uuid(),'f7500000-0000-4000-8000-000000000022','f7500000-0000-4000-8000-000000000021',now()-interval '1 day'),
+  (gen_random_uuid(),'f7500000-0000-4000-8000-000000000022','f7500000-0000-4000-8000-000000000023',now()-interval '1 day');
 INSERT INTO entity_refs(id,organization_id,kind) VALUES
   ('f7500000-0000-4000-8000-000000000031','f7500000-0000-4000-8000-000000000001','organization'),
   ('f7500000-0000-4000-8000-000000000032','f7500000-0000-4000-8000-000000000002','organization'),
   ('f7500000-0000-4000-8000-000000000033','f7500000-0000-4000-8000-000000000003','organization');
 INSERT INTO entity_refs(id,site_id,kind) VALUES
-  ('f7500000-0000-4000-8000-000000000034','f7500000-0000-4000-8000-000000000021','site');
+  ('f7500000-0000-4000-8000-000000000034','f7500000-0000-4000-8000-000000000021','site'),
+  ('f7500000-0000-4000-8000-000000000035','f7500000-0000-4000-8000-000000000023','site');
 SELECT becomuna_auth.ensure_permission('manage_organization');
 INSERT INTO roles(id,code,name) VALUES
   ('f7500000-0000-4000-8000-000000000041','fixture_approval_manager','Approval manager fixture');
@@ -36,11 +42,12 @@ INSERT INTO role_permissions(id,role_id,permission_id)
 INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) VALUES
   ('f7500000-0000-4000-8000-000000000051','f7500000-0000-4000-8000-000000000011','f7500000-0000-4000-8000-000000000041','f7500000-0000-4000-8000-000000000031',now()-interval '1 day'),
   ('f7500000-0000-4000-8000-000000000052','f7500000-0000-4000-8000-000000000012',(SELECT id FROM roles WHERE code='platform_operator'),'f7500000-0000-4000-8000-000000000032',now()-interval '1 day'),
-  ('f7500000-0000-4000-8000-000000000053','f7500000-0000-4000-8000-000000000013','f7500000-0000-4000-8000-000000000041','f7500000-0000-4000-8000-000000000033',now()-interval '1 day');
+  ('f7500000-0000-4000-8000-000000000053','f7500000-0000-4000-8000-000000000013','f7500000-0000-4000-8000-000000000041','f7500000-0000-4000-8000-000000000033',now()-interval '1 day'),
+  ('f7500000-0000-4000-8000-000000000054','f7500000-0000-4000-8000-000000000014','f7500000-0000-4000-8000-000000000041','f7500000-0000-4000-8000-000000000034',now()-interval '1 day');
 DO $$
 DECLARE n integer; account uuid; self uuid; session uuid;
 BEGIN
-  FOR n IN 1..3 LOOP
+  FOR n IN 1..4 LOOP
     account:=('f7500000-0000-4000-8000-00000000006'||n)::uuid;
     self:=('f7500000-0000-4000-8000-00000000007'||n)::uuid;
     session:=('f7500000-0000-4000-8000-00000000008'||n)::uuid;
@@ -77,6 +84,12 @@ CREATE FUNCTION pg_temp.request(p_person integer,p_command text) RETURNS text LA
     'f7500000-0000-4000-8000-000000000001','f7500000-0000-4000-8000-000000000022',
     'f7500000-0000-4000-8000-000000000021',p_command)
 $$;
+CREATE FUNCTION pg_temp.request_site(p_person integer,p_site text,p_command text) RETURNS text LANGUAGE sql AS $$
+  SELECT format('SELECT becomuna_auth.request_site_launch_approval(%L,%L,%L,%L,%L,%L)',
+    'f7500000-0000-4000-8000-00000000008'||p_person,'fixture-approval-'||p_person,
+    'f7500000-0000-4000-8000-000000000001','f7500000-0000-4000-8000-000000000022',
+    p_site,p_command)
+$$;
 CREATE FUNCTION pg_temp.decide(p_person integer,p_application text,p_decision text,p_note text,p_command text) RETURNS text LANGUAGE sql AS $$
   SELECT format('SELECT becomuna_auth.decide_site_launch_approval(%L,%L,%L,%L,%L,%L)',
     'f7500000-0000-4000-8000-00000000008'||p_person,'fixture-approval-'||p_person,
@@ -97,6 +110,11 @@ SET LOCAL ROLE becomuna_app;
 -- Before any request.
 SELECT pg_temp.act(1);
 SELECT pg_temp.expect(pg_temp.state(),'not_requested','initial state');
+SELECT pg_temp.act(4);
+SELECT pg_temp.expect(pg_temp.state(),'not_requested','site leader reads the site they administer');
+SELECT pg_temp.refuses($$SELECT becomuna_auth.get_site_launch_approval('f7500000-0000-4000-8000-000000000001','f7500000-0000-4000-8000-000000000023')$$,'42501','site leader other site');
+SELECT pg_temp.refuses(pg_temp.request(4,'f7500000-0000-4000-8000-000000000100'),'42501','site leader cannot ask');
+SELECT pg_temp.act(1);
 
 -- Another tenant can neither read nor ask; the approver cannot ask for the site.
 SELECT pg_temp.act(3);
@@ -120,9 +138,15 @@ SELECT pg_temp.expect(becomuna_auth.get_site_launch_approval('f7500000-0000-4000
 SELECT pg_temp.refuses(pg_temp.decide(1,'f7500000-0000-4000-8000-000000000103','approved',NULL,'f7500000-0000-4000-8000-000000000105'),'42501','owner self-approval');
 SELECT pg_temp.refuses($$SELECT becomuna_auth.list_site_launch_approvals('pending',50)$$,'42501','owner queue');
 
+-- A second site asks later; a one-row pending page is the older request.
+SELECT pg_temp.act(1);
+DO $$ BEGIN EXECUTE pg_temp.request_site(1,'f7500000-0000-4000-8000-000000000023','f7500000-0000-4000-8000-00000000010e'); END $$;
+
 -- The approver sees it, must explain a decline, and declines.
 SELECT pg_temp.act(2);
 SELECT pg_temp.expect((SELECT becomuna_auth.list_site_launch_approvals('pending',50)->0->>'siteId'),'f7500000-0000-4000-8000-000000000021','queued');
+SELECT pg_temp.expect((SELECT becomuna_auth.list_site_launch_approvals('pending',1)->0->>'siteId'),'f7500000-0000-4000-8000-000000000021','oldest pending first');
+SELECT pg_temp.expect((SELECT jsonb_array_length(becomuna_auth.list_site_launch_approvals('pending',1))::text),'1','pending page size');
 SELECT pg_temp.refuses(pg_temp.decide(2,'f7500000-0000-4000-8000-000000000103','denied',' ','f7500000-0000-4000-8000-000000000106'),'23514','decline without note');
 SELECT pg_temp.refuses(pg_temp.decide(2,'f7500000-0000-4000-8000-000000000103','conditional','x','f7500000-0000-4000-8000-000000000106'),'23514','unsupported decision');
 DO $$ BEGIN EXECUTE pg_temp.decide(2,'f7500000-0000-4000-8000-000000000103','denied','Add a mailing address first.','f7500000-0000-4000-8000-000000000107'); END $$;
@@ -153,14 +177,14 @@ SET LOCAL ROLE becomuna_app;
 RESET ROLE;
 SELECT pg_temp.expect((SELECT count(*)::text FROM audit_events WHERE action LIKE 'site_launch.%' AND scope_id='f7500000-0000-4000-8000-000000000034'),'4','audit trail');
 SET LOCAL ROLE becomuna_app;
-SELECT pg_temp.expect((SELECT jsonb_array_length(becomuna_auth.list_site_launch_approvals('pending',50))::text),'0','queue emptied');
+SELECT pg_temp.expect((SELECT jsonb_array_length(becomuna_auth.list_site_launch_approvals('pending',50))::text),'1','second site still pending');
 SELECT pg_temp.expect((SELECT becomuna_auth.list_site_launch_approvals('approved',50)->0->'authorization'->>'issuer'),'Approval platform','approved list');
 
 -- An approved site asking again gets its approval back, not a new request.
 SELECT pg_temp.act(1);
 DO $$ BEGIN EXECUTE pg_temp.request(1,'f7500000-0000-4000-8000-00000000010b'); END $$;
 RESET ROLE;
-SELECT pg_temp.expect((SELECT count(*)::text FROM qualification_applications WHERE applicant_id='f7500000-0000-4000-8000-000000000001'),'2','no request after approval');
+SELECT pg_temp.expect((SELECT count(*)::text FROM qualification_applications WHERE applicant_id='f7500000-0000-4000-8000-000000000001'),'3','no request after approval');
 SET LOCAL ROLE becomuna_app;
 
 -- Self-approval through the older launch commands is refused to the owner.

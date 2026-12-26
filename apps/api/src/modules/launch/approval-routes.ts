@@ -84,7 +84,7 @@ export function registerSiteLaunchApprovalRoutes(
         tags,
         security,
         description:
-          "Whether a platform administrator has approved the site's launch: not requested, pending, approved, declined, or approved but no longer authorized. Readable by managers of the site's organization and by launch approvers.",
+          "Whether a platform administrator has approved the site's launch: not requested, pending, approved, declined, or approved but no longer authorized. Readable by managers of the site's organization, a manager of that site, and launch approvers.",
         params: record({
           organizationId: uuidSchema,
           operationId: uuidSchema,
@@ -93,12 +93,7 @@ export function registerSiteLaunchApprovalRoutes(
         response: { 200: approvalSchema, ...errors },
       },
     },
-    (request) =>
-      service.get(
-        credential(request),
-        request.params.organizationId,
-        request.params.siteId,
-      ),
+    (request) => service.get(credential(request), request.params),
   );
 
   app.post<{ Params: LaunchScope; Body: { idempotencyKey: string } }>(

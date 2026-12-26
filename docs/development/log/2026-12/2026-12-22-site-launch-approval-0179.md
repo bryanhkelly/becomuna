@@ -2,7 +2,7 @@
 
 Date: 2026-12-22. Product owner directed: "build the screen", after finding that Test.01 could not place Classes without an approved operating authorization and that only the site's own organization could grant one. The owner chose platform administrators as the approvers and the screen in both Launch Studio and site settings. Work record: [LAUNCH-STUDIO](../../work/LAUNCH-STUDIO.md).
 
-Status: **merged to main on 2026-12-25 as `0183-site-launch-approval`; registered but not applied to primary.** It was authored as `0179-site-launch-approval` on branch `verify/site-launch-approval`. That id went to `0179-site-story-consent` first, so it was renumbered when the product owner directed the merge ("if appropriate merge these"). Main's Brentwood package already contains the launch approval components, so it is kept.
+Status: **merged to main on 2026-12-25 as `0183-site-launch-approval` and applied to primary on 2026-12-26.** It was authored as `0179-site-launch-approval` on branch `verify/site-launch-approval`. That id went to `0179-site-story-consent` first, so it was renumbered when the product owner directed the merge ("if appropriate merge these"). Main's Brentwood package already contains the launch approval components, so it is kept.
 
 ## Meaningful changes
 
@@ -24,7 +24,8 @@ Status: **merged to main on 2026-12-25 as `0183-site-launch-approval`; registere
 
 ## Remaining work
 
-- Deploy the API and web from main, then apply `0183-site-launch-approval` to primary. It is release-first because it changes commands the API already calls: the API that knows the new rules must be live before they take effect. That API reports ready while the migration awaits application.
+- 0183 is applied to primary; see the [primary 0183 log](2026-12-26-primary-0183.md).
+- `0184-site-launch-approval-reads` corrects the site-leader read and queue order.
 - Withdrawing an approval is not offered yet.
 
 ## References
