@@ -1401,6 +1401,7 @@ export function CalendarPage() {
       onPrevious={() => move(-1)}
       onNext={() => move(1)}
       onToday={() => setLocation({ date: localDateKey(new Date()) })}
+      today={localDateKey(new Date())}
       timeGrid
       {...(canAddAppointment
         ? {
