@@ -35,6 +35,7 @@ import {
   AccountClosurePanel,
   DataExportPanel,
 } from '../components/account-data-panel.js';
+import { AccountSitesPanel } from '../components/account-sites-panel.js';
 import {
   PasswordPanel,
   TwoStepVerificationPanel,
@@ -113,6 +114,13 @@ const sections = {
       'Review your organizations, workspace access and role invitations.',
     icon: 'organization',
     keywords: 'invitation invitations accept role roles membership workspace',
+  },
+  sites: {
+    label: 'Saved sites',
+    description:
+      'Save a school site and choose whether that site may receive your contact details.',
+    icon: 'site',
+    keywords: 'favorite saved sites contact share email phone',
   },
   family: {
     label: 'Family & dependents',
@@ -217,7 +225,9 @@ export function AccountSettingsPage({ section: fixed }: { section?: string }) {
       {
         title: 'Relationships',
         description: 'Your organizations and connections',
-        ids: canUseFamily ? ['organizations', 'family'] : ['organizations'],
+        ids: canUseFamily
+          ? ['organizations', 'sites', 'family']
+          : ['organizations', 'sites'],
       },
       {
         title: 'Privacy & data',
@@ -360,6 +370,8 @@ export function AccountSettingsPage({ section: fixed }: { section?: string }) {
           </Stack>
         </Panel>
       </Stack>
+    ) : current === sections.sites ? (
+      <AccountSitesPanel />
     ) : current === sections.activity ? (
       <PersonalActivity />
     ) : current === sections.purchases ? (

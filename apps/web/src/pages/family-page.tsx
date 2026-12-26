@@ -199,6 +199,12 @@ export function FamilyPage() {
         conferencesHref: '/conferences',
         notificationsHref: '/notifications',
         discoverHref: '/discover',
+        fieldTripsHref: '/family/field-trips',
+        enrichmentHref: '/family/enrichment',
+        courseChangesHref: '/family/course-changes',
+        recordsTransferHref: '/family/records-transfer',
+        healthHref: '/family/health',
+        credentialsDeliveryHref: '/family/credential-delivery',
       }}
       notifications={<NotificationsPanel />}
       releasedResultsForm={

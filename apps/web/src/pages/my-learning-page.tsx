@@ -73,6 +73,9 @@ export function MyLearningPage() {
             { href: '/learning/records', label: 'Issued academic records' },
             { href: '/learning/report-cards', label: 'Report cards' },
             { href: '/learning/credentials', label: 'Certificates and badges' },
+            { href: '/learning/course-changes', label: 'Course changes' },
+            { href: '/learning/school', label: 'My school' },
+            { href: '/enrichment', label: 'Summer and after-school' },
           ].map((item) => (
             <Link asChild key={item.href}>
               <RouterLink to={item.href}>{item.label}</RouterLink>

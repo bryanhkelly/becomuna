@@ -126,6 +126,18 @@
       "status": "canonical",
       "brentwood": "FamilyPage"
     },
+    "family-school-page.tsx": {
+      "status": "canonical",
+      "brentwood": "FamilyPage"
+    },
+    "field-trips-page.tsx": {
+      "status": "canonical",
+      "brentwood": "FieldTripsPage"
+    },
+    "enrichment-page.tsx": {
+      "status": "canonical",
+      "brentwood": "EnrichmentProgramsPage"
+    },
     "funding-workspace-page.tsx": {
       "status": "canonical",
       "brentwood": "FundingWorkspacePage"
@@ -177,6 +189,10 @@
     "launch-page.tsx": {
       "status": "canonical",
       "brentwood": "LaunchWorkspacePage"
+    },
+    "launch-paths-page.tsx": {
+      "status": "canonical",
+      "brentwood": ["FamilyPage", "MyLearningPage", "ProfessionalProfilePage"]
     },
     "launch-studio-page.tsx": {
       "status": "canonical",
@@ -306,6 +322,18 @@
       "status": "canonical",
       "brentwood": "RegistrarDashboardPage"
     },
+    "registrar-school-page.tsx": {
+      "status": "canonical",
+      "brentwood": "RegistrarDashboardPage"
+    },
+    "school-year-setup-page.tsx": {
+      "status": "canonical",
+      "brentwood": "SchoolYearSetupPage"
+    },
+    "learning-school-page.tsx": {
+      "status": "canonical",
+      "brentwood": "MyLearningPage"
+    },
     "registration-page.tsx": {
       "status": "canonical",
       "brentwood": "ClassRegistrationPage"
@@ -313,6 +341,10 @@
     "safeguarding-workspace-page.tsx": {
       "status": "canonical",
       "brentwood": "SafeguardingWorkspacePage"
+    },
+    "site-day-page.tsx": {
+      "status": "canonical",
+      "brentwood": "AttendancePage"
     },
     "site-new-page.tsx": {
       "status": "canonical",

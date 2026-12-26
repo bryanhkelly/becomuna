@@ -52,6 +52,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "website_design_catalog.sql",
     ROOT / "schema" / "scenarios" / "site_website_preview_offerings.sql",
     ROOT / "schema" / "scenarios" / "website_site_brand.sql",
+    ROOT / "schema" / "scenarios" / "school_operations.sql",
     ROOT / "schema" / "scenarios" / "site_story_consent.sql",
     ROOT / "schema" / "scenarios" / "site_story.sql",
     ROOT / "schema" / "scenarios" / "site_device_administration.sql",

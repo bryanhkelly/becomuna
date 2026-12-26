@@ -12,7 +12,7 @@ Teachers, facilitators, registrars, site staff, learners and guardians.
 
 ## Capabilities
 
-Official daily attendance, session attendance revisions, verification context, site roster and history; presence and participation are separate facts.
+Official daily attendance, session attendance revisions, verification context, site roster and history; presence and participation are separate facts. The onsite school-day home shows today's official attendance and links to coverage, pickup and teaching.
 
 ## Business rules
 

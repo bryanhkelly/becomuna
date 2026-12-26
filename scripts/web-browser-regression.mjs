@@ -4515,6 +4515,127 @@ try {
     'late:false:none,present:true:late',
     'Browser attendance correction supersedes the recorded revision',
   );
+  // School operations: a family asks and the registrar decides, by name only.
+  const schoolContexts = [];
+  try {
+    const harborOrganization = '10000000-0000-4000-8000-000000000013';
+    const openSchoolPage = async (personaKey) => {
+      const opened = await openSyntheticNativeSession({
+        personaKey,
+        organizationId: harborOrganization,
+        baseUrl: apiUrl,
+        accessCode,
+      });
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+      });
+      schoolContexts.push(context);
+      return signedInPage(context, opened, harborOrganization);
+    };
+    const visitSchoolPage = async (page, persona, destination, heading) => {
+      await page.goto(webUrl + destination);
+      await assertWorkspace(page);
+      await page.getByRole('heading', { name: heading, exact: true }).waitFor();
+      await inspect(page, `${persona} ${destination}`, 390);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      coverage.push({ persona, destination });
+    };
+    const family = await openSchoolPage('guardian');
+    const registrarPage = await openSchoolPage('registrar');
+
+    await visitSchoolPage(
+      family,
+      'guardian',
+      '/family/course-changes',
+      'Course changes',
+    );
+    await family
+      .getByRole('combobox', { name: /^Learner/ })
+      .selectOption({ label: 'Mila Harbor' });
+    await family
+      .getByRole('combobox', { name: /^Request/ })
+      .selectOption('add');
+    await family
+      .getByRole('combobox', { name: /^Class/ })
+      .selectOption({ label: 'Family robotics, Browser family program' });
+    await family
+      .getByRole('button', { name: 'Send course-change request' })
+      .click();
+    await family.getByText('Course-change request sent.').waitFor();
+    await visitSchoolPage(
+      registrarPage,
+      'registrar',
+      '/registrar/course-changes',
+      'Course changes',
+    );
+    await registrarPage.getByText(/Mila Harbor: Add Family robotics/).waitFor();
+    await registrarPage
+      .getByRole('combobox', { name: /^Decision/ })
+      .selectOption('declined');
+    await registrarPage
+      .getByRole('combobox', { name: /^Credit/ })
+      .selectOption('noncredit');
+    await registrarPage
+      .getByRole('button', { name: 'Record decision' })
+      .click();
+    await registrarPage.getByText(/Family robotics \(declined\)/).waitFor();
+
+    await visitSchoolPage(
+      family,
+      'guardian',
+      '/family/health',
+      'Health updates',
+    );
+    await family
+      .getByRole('combobox', { name: /^Learner/ })
+      .selectOption({ label: 'Mila Harbor' });
+    await family
+      .getByRole('textbox', { name: /^Health update/ })
+      .fill('Browser peanut allergy');
+    await family.locator('main form button[type="submit"]').click();
+    await family.getByText(/Browser peanut allergy \(pending\)/).waitFor();
+    await visitSchoolPage(
+      registrarPage,
+      'registrar',
+      '/registrar/health-review',
+      'Health review',
+    );
+    await registrarPage
+      .getByText(/Mila Harbor: Browser peanut allergy/)
+      .waitFor();
+    await registrarPage
+      .getByRole('combobox', { name: /^Decision/ })
+      .selectOption('returned');
+    await registrarPage
+      .getByRole('textbox', { name: /^Note to the family/ })
+      .fill('Please add the care plan.');
+    await registrarPage
+      .getByRole('button', { name: 'Record health review' })
+      .click();
+    await registrarPage
+      .getByText(/Browser peanut allergy \(returned\)/)
+      .waitFor();
+    await family.reload();
+    await family.getByText(/School note: Please add the care plan\./).waitFor();
+
+    for (const [destination, heading] of [
+      ['/registrar/records-transfer', 'Records transfer'],
+      ['/registrar/credential-delivery', 'Credential delivery'],
+      ['/registrar/diplomas', 'Diplomas'],
+      ['/registrar/inquiries', 'Website inquiries'],
+      ['/field-trips', 'Field trips'],
+    ])
+      await visitSchoolPage(registrarPage, 'registrar', destination, heading);
+    for (const [destination, heading] of [
+      ['/family/records-transfer', 'Records transfer'],
+      ['/family/credential-delivery', 'Records released to you'],
+      ['/family/field-trips', 'Field trips'],
+    ])
+      await visitSchoolPage(family, 'guardian', destination, heading);
+    process.stdout.write('School operations browser journeys passed.\n');
+  } finally {
+    for (const context of schoolContexts) await context.close();
+  }
   assert.ok(visited.size > 0, 'No authorized navigation destinations tested.');
   process.stdout.write(
     `Browser regression passed: ${syntheticNativePersonas.length} personas, ${visited.size} distinct destinations, ${coverage.length} persona-route checks.\n`,

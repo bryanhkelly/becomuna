@@ -393,5 +393,45 @@
     "owner": "WS-02",
     "rationale": "Requirement rule is descriptive program metadata stored verbatim with the immutable requirement and compared only for idempotent redefinition; no database or API path evaluates it as eligibility logic. Strict typing is due before any evaluator consumes it.",
     "status": "candidate"
+  },
+  {
+    "operationId": "openCredentialRelease",
+    "fields": ["200.snapshot"],
+    "disposition": "versioned",
+    "owner": "WS-05",
+    "rationale": "The immutable issued record as it was issued. Its shape follows the record kind and the issuance contract at that time; the page shows only the fields it recognizes.",
+    "status": "merged"
+  },
+  {
+    "operationId": "submitGuardianHealthUpdate",
+    "fields": ["body.details"],
+    "disposition": "restricted",
+    "owner": "WS-05",
+    "rationale": "Family health detail in the family words, at most 20000 characters; written only by a current guardian or adult learner.",
+    "status": "merged"
+  },
+  {
+    "operationId": "listGuardianHealthUpdates",
+    "fields": ["200.items[].details"],
+    "disposition": "restricted",
+    "owner": "WS-05",
+    "rationale": "The health detail a family submitted, returned only to that family or to staff with the student health permission.",
+    "status": "merged"
+  },
+  {
+    "operationId": "listMyGuardianHealthUpdates",
+    "fields": ["200.items[].details"],
+    "disposition": "restricted",
+    "owner": "WS-05",
+    "rationale": "The health detail a family submitted, returned only to that family or to staff with the student health permission.",
+    "status": "merged"
+  },
+  {
+    "operationId": "listDiplomas",
+    "fields": ["200.items[].snapshot"],
+    "disposition": "versioned",
+    "owner": "WS-05",
+    "rationale": "The immutable diploma as issued, returned only to staff who may read academic records.",
+    "status": "merged"
   }
 ]
