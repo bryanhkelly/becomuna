@@ -496,7 +496,9 @@ test('live offerings render inside the bound page with one governed action', () 
     const actions = [
       ...live.html.matchAll(/<a class="wt-btn wt-offer__action"[^>]*>/g),
     ];
-    assert.equal(actions.length, 1);
+    // The Programs entry and the class detail page carry the same action.
+    assert.equal(actions.length, 2);
+    assert.equal(actions[1][0], actions[0][0]);
     assert.equal(
       actions[0][0],
       '<a class="wt-btn wt-offer__action" href="https://app.becomuna.test/discover/' +
@@ -509,6 +511,134 @@ test('live offerings render inside the bound page with one governed action', () 
     assert.match(live.html, /Credit eligible/);
     assert.doesNotMatch(live.html, /Omitted/);
   }
+});
+
+const pageHtml = (html, id) => {
+  const start = html.indexOf(
+    '<article class="wt-shell site-page" id="site-page-' + id + '"',
+  );
+  if (start < 0) return null;
+  const next = html.indexOf('<article class="wt-shell site-page"', start + 1);
+  return html.slice(start, next < 0 ? undefined : next);
+};
+const classPage = /id="site-page-offering-[0-9a-f-]+"/g;
+const offeringsOf = (count) => ({
+  ...liveOfferings,
+  response: {
+    items: Array.from({ length: count }, (_, index) => {
+      const deploymentId =
+        '0f8fad5b-d9cb-469f-a165-' + String(index).padStart(12, '0');
+      return {
+        ...liveOfferings.response.items[0],
+        deploymentId,
+        title: 'Class ' + index,
+        action: { kind: 'purchase', path: '/discover/' + deploymentId },
+      };
+    }),
+  },
+});
+
+test('each live offering opens its own class detail page', () => {
+  const id = 'offering-' + offeringId;
+  for (const pack of listReleasePacks()) {
+    const plain = renderSiteSnapshot(snapshot(pack, harborWithOfferings));
+    assert.equal(pageHtml(plain.html, id), null);
+    const { html } = renderSiteSnapshot(snapshot(pack, harborWithOfferings), {
+      offerings: liveOfferings,
+    });
+    assert.ok(
+      pageHtml(html, 'programs').includes(
+        'href="about:srcdoc#site-page-' + id + '"',
+      ),
+      pack,
+    );
+    const detail = pageHtml(html, id);
+    assert.ok(detail, pack);
+    assert.match(detail, /data-wt-intent="detail"/);
+    assert.equal(detail.match(/<h1\b/g)?.length, 1, pack);
+    assert.match(detail, /Spreadsheet &lt;fundamentals&gt;/);
+    assert.match(detail, /Four guided evenings\./);
+    assert.match(detail, /USD 149\.00/);
+    assert.equal(detail.match(/wt-offer__action"/g)?.length, 1, pack);
+    // Footers list the site's own pages, not every class.
+    for (const [footer] of html.matchAll(/<footer [\s\S]*?<\/footer>/g)) {
+      assert.ok(footer.includes('#site-page-programs"'), pack);
+      assert.ok(!footer.includes('#site-page-offering-'), pack);
+    }
+    assert.ok(
+      detail.includes('https://app.becomuna.test/discover/' + offeringId),
+    );
+  }
+});
+
+test('a full set of offerings gets a class page each within the bound', () => {
+  for (const pack of listReleasePacks()) {
+    const { html } = renderSiteSnapshot(snapshot(pack, harborWithOfferings), {
+      offerings: offeringsOf(48),
+    });
+    assert.equal(html.match(classPage)?.length, 48, pack);
+    assert.ok(html.length < 1500000, pack + ' ' + html.length);
+  }
+});
+
+/** A small site with a bound Programs page and any number of other pages. */
+const smallSite = (count, description = 'More.') => ({
+  format: harbor.format,
+  id: harbor.id,
+  version: harbor.version,
+  name: harbor.name,
+  notice: harbor.notice,
+  pages: [
+    { id: 'home', intent: 'home', title: 'Home' },
+    {
+      id: 'programs',
+      intent: 'collection',
+      title: 'Programs',
+      offerings: 'open-registration',
+    },
+    ...Array.from({ length: count }, (_, index) => ({
+      id: 'extra-' + index,
+      intent: 'editorial',
+      title: 'Extra ' + index,
+      description,
+    })),
+  ],
+  nav: [{ id: 'home' }, { id: 'programs' }],
+});
+const renderSmall = (website, count) =>
+  renderSiteSnapshot(snapshot('classic', website), {
+    offerings: offeringsOf(count),
+  }).html;
+
+test('class pages never displace or break the pages a site authored', () => {
+  // A page that already uses the id keeps it.
+  const taken = smallSite(1);
+  taken.pages.at(-1).id = 'offering-' + offeringId;
+  const { html } = renderSiteSnapshot(snapshot('classic', taken), {
+    offerings: liveOfferings,
+  });
+  assert.match(pageHtml(html, 'offering-' + offeringId), /Extra 0/);
+  assert.match(pageHtml(html, 'programs'), /wt-offer__action"/);
+});
+
+test('a large site keeps its own pages and offers, then what class pages fit', () => {
+  const plain = (pages) =>
+    renderSiteSnapshot(snapshot('classic', smallSite(pages))).html.length;
+  let pages = 60;
+  while (plain(pages + 1) < 1350000) pages += 1;
+  const html = renderSmall(smallSite(pages), 48);
+  const classes = html.match(classPage)?.length ?? 0;
+  assert.ok(classes > 0 && classes < 48, String(classes));
+  assert.ok(html.length <= 1500000);
+  assert.ok(pageHtml(html, 'extra-' + (pages - 1)));
+  const programs = pageHtml(html, 'programs');
+  assert.equal(programs.match(/wt-offer__action"/g)?.length, 48);
+  // The earliest offerings keep their pages; the rest link nowhere new.
+  assert.equal(
+    programs.match(/href="about:srcdoc#site-page-offering-/g)?.length,
+    classes,
+  );
+  assert.match(html, /id="site-page-offering-[0-9a-f-]*0000"/);
 });
 
 test('offerings without a bound page, or for an unbound site, change nothing', () => {
