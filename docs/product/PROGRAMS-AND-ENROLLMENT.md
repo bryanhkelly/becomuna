@@ -12,7 +12,7 @@ Learners, guardians, registrar, catalog and operation administrators.
 
 ## Capabilities
 
-Offering and curriculum publication, deployment, native Class placement, admission, registration, reservations, waitlists, transfer and repeat participation.
+Offering and curriculum publication, deployment, native Class placement, admission, registration, reservations, waitlists, transfer and repeat participation. Summer, after-school and youth enrichment seasons use the same Class registration, consent, capacity and waitlist. A learner or guardian may request a course add, drop or withdrawal; a guardian approves when required; the registrar decides.
 
 ## Business rules
 

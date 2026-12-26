@@ -12,7 +12,7 @@ Learners, teachers, facilitators, registrars, guardians and event operators.
 
 ## Capabilities
 
-Native Class events, rooms, calendar readbacks, conferences, personal and institutional calendar projections, meeting association.
+Native Class events, rooms, calendar readbacks, conferences, personal and institutional calendar projections, meeting association. Field trips appear as calendar kind `field_trip`. The school-year studio lists years, terms and grading periods, creates a grading period through the catalog-authorized school command, and activates a year once every term has a grading period.
 
 ## Business rules
 

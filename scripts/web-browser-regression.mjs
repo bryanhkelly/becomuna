@@ -1776,7 +1776,10 @@ try {
         assert.equal((await released).status(), 200);
 
         await consolePage
-          .getByRole('heading', { name: 'Record an assisted response', exact: true })
+          .getByRole('heading', {
+            name: 'Record an assisted response',
+            exact: true,
+          })
           .waitFor();
         await consolePage
           .getByLabel('Learner', { exact: true })
@@ -1792,7 +1795,10 @@ try {
             response.url().endsWith('/responses'),
         );
         await consolePage
-          .getByRole('button', { name: 'Record assisted response', exact: true })
+          .getByRole('button', {
+            name: 'Record assisted response',
+            exact: true,
+          })
           .click();
         assert.equal((await assistedRecorded).status(), 200);
         coverage.push({
@@ -1837,10 +1843,9 @@ try {
           assert.equal((await deviceRegistered).status(), 200);
           await devicePage.goto(classroomJoinLink);
           await assertWorkspace(devicePage);
-          const registeredMode = devicePage.getByLabel(
-            'Device connection',
-            { exact: true },
-          );
+          const registeredMode = devicePage.getByLabel('Device connection', {
+            exact: true,
+          });
           if ((await registeredMode.count()) > 0) {
             await registeredMode.selectOption('registered');
           } else {
@@ -1862,10 +1867,9 @@ try {
             .click();
           assert.equal((await registeredJoined).status(), 200);
           await devicePage
-            .getByText(
-              'Your classroom connection is recorded by the server.',
-              { exact: true },
-            )
+            .getByText('Your classroom connection is recorded by the server.', {
+              exact: true,
+            })
             .waitFor();
           coverage.push({
             persona: 'site-leader',
@@ -2176,9 +2180,11 @@ try {
           .getByLabel('Personal device', { exact: true })
           .selectOption('laptop')
           .catch(() => {});
-        const deniedJoin = page
-          .getByRole('button', { name: 'Join classroom', exact: true });
-        if ((await deniedJoin.isEnabled())) {
+        const deniedJoin = page.getByRole('button', {
+          name: 'Join classroom',
+          exact: true,
+        });
+        if (await deniedJoin.isEnabled()) {
           await deniedJoin.click();
         }
         await page
@@ -3143,12 +3149,17 @@ try {
         await page.goto(new URL(siteDestination, webUrl).toString());
         await assertWorkspace(page);
         await page
-          .getByRole('heading', { name: 'Registered classroom devices', exact: true })
+          .getByRole('heading', {
+            name: 'Registered classroom devices',
+            exact: true,
+          })
           .waitFor();
         await page
           .getByLabel('Device name', { exact: true })
           .fill('Browser regression tablet');
-        await page.getByLabel('Category', { exact: true }).selectOption('tablet');
+        await page
+          .getByLabel('Category', { exact: true })
+          .selectOption('tablet');
         const deviceRegistered = page.waitForResponse(
           (response) =>
             response.request().method() === 'POST' &&
