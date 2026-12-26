@@ -11,8 +11,8 @@ export function informationInnerHtml(variant, ctx) {
   if (variant === 'faq') {
     return `<section class="wt-information wt-information--faq">
   <h1 class="wt-display">${escapeHtml(title)}</h1>
-  <p class="wt-muted">Frequently asked questions layout.</p>
-  ${qa.length ? qa.join('') : '<details open><summary data-activity-action="website.faq.toggle">Demonstration question</summary><p>Synthetic FAQ content.</p></details>'}
+  ${page.description ? `<p class="wt-lead">${escapeHtml(page.description)}</p>` : ''}
+  ${qa.length ? qa.join('') : '<p class="wt-muted" role="status">No questions listed.</p>'}
 </section>`;
   }
 
@@ -25,7 +25,7 @@ export function informationInnerHtml(variant, ctx) {
 
   return `<section class="wt-information wt-information--resource">
   <h1 class="wt-display">${escapeHtml(title)}</h1>
-  <p class="wt-muted">Resource index layout.</p>
+  ${page.description ? `<p class="wt-lead">${escapeHtml(page.description)}</p>` : ''}
   ${list}
   ${qa.length ? `<div class="wt-information__faq">${qa.join('')}</div>` : ''}
 </section>`;

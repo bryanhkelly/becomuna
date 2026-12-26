@@ -1862,6 +1862,27 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0186-organization-event-registration and recorded its artifact checksum",
       "skippedMessage": "skipped 0186-organization-event-registration; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0187-website-renderer-1-19",
+      "sql": "0187-website-renderer-1-19.sql",
+      "modelSha256": "f588de688118eda4ed4f4e65224b19c61952e2a762d13018f2b39ce5b279da20",
+      "schemaSha256": "656d7391c82dfbaf70c93811400a73aa36989c2d45322ee2e113b6498a54c2e6",
+      "artifact": "../forward/0187-website-renderer-1-19.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0187-website-renderer-1-19 and recorded its artifact checksum",
+      "skippedMessage": "skipped 0187-website-renderer-1-19; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0188-website-design-catalog-1-19",
+      "sql": "0188-website-design-catalog-1-19.sql",
+      "modelSha256": "f588de688118eda4ed4f4e65224b19c61952e2a762d13018f2b39ce5b279da20",
+      "schemaSha256": "6a3fbde7244fc32bcfcf7530b96c5fcb8b04bf8c4d26eb513c42f300bdfab6e4",
+      "artifact": "../forward/0188-website-design-catalog-1-19.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0188-website-design-catalog-1-19 and recorded its artifact checksum",
+      "skippedMessage": "skipped 0188-website-design-catalog-1-19; recorded checksum matches the forward artifact"
     }
   ]
 }

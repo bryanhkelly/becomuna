@@ -33,7 +33,7 @@ const clone = (value) => globalThis.structuredClone(value);
 const evidence = JSON.parse(
   readFileSync(
     new URL(
-      './evidence/reference-1.17.0-consumer-evidence.json',
+      './evidence/reference-1.20.0-consumer-evidence.json',
       import.meta.url,
     ),
     'utf8',
@@ -188,7 +188,7 @@ test('vendored bundle is byte-identical to the pinned release manifest', () => {
     bundleManifestPath,
     bundleManifestSha256,
   );
-  assert.equal(result.manifest.version, 'reference-1.17.0');
+  assert.equal(result.manifest.version, 'reference-1.20.0');
   assert.equal(result.manifest.inventoryDigest, evidence.inventoryDigest);
   assert.equal(result.manifest.rendererDigest, evidence.rendererDigest);
 });
@@ -356,15 +356,26 @@ test('unknown, private, unsupported or incomplete definitions fail closed', () =
     (w) => w.pages.push({ id: 'apply', intent: 'form', title: 'Apply' }),
     (w) => w.pages.push({ id: 'find', intent: 'search', title: 'Find' }),
     (w) => w.pages.push({ id: 'dates', intent: 'schedule', title: 'Dates' }),
-    // Reference fallback copy is never published as tenant content.
-    (w) => w.pages.push({ id: 'faq', intent: 'information', title: 'FAQ' }),
-    (w) => w.pages.push({ id: 'gala', intent: 'campaign', title: 'Gala' }),
-    (w) => w.pages.push({ id: 'join', intent: 'landing', title: 'Join' }),
   ];
   for (const mutate of cases) {
     const website = clone(harbor);
     mutate(website);
     assert.throws(() => renderSiteSnapshot(snapshot('classic', website)));
+  }
+  // 1.18.0 removed the demonstration fallbacks these pages used to publish.
+  for (const page of [
+    { id: 'faq', intent: 'information', title: 'FAQ' },
+    { id: 'gala', intent: 'campaign', title: 'Gala' },
+    { id: 'join', intent: 'landing', title: 'Join' },
+  ]) {
+    const website = clone(harbor);
+    website.pages.push(page);
+    const html = renderSiteSnapshot(snapshot('classic', website)).html;
+    assert.match(html, new RegExp(page.title));
+    assert.doesNotMatch(
+      html,
+      /Synthetic demonstration content|Frequently asked questions layout|Illustrative invitation|Illustrative community outcome/,
+    );
   }
   for (const mutate of [
     (b) => (b.colors.ink = 'red'),

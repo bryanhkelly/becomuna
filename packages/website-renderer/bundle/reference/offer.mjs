@@ -67,5 +67,7 @@ export function offerStyles() {
 .wt-item__body:has(>.wt-offer__actions){display:flex;flex-direction:column;gap:.4rem}
 .wt-collection--tiles .wt-offer,.wt-collection--tiles .wt-offer__actions{justify-content:center;text-align:center}
 .wt-collection--list .wt-offer__actions,.wt-collection--grouped .wt-offer__actions{padding-top:.45rem}
+.wt-spotlight>.wt-offer{display:flex;flex-wrap:wrap;gap:.45rem 1.25rem;margin:.55rem 0 0}
+.wt-spotlight>.wt-offer__actions{margin:.65rem 0 0}
 `.trim();
 }

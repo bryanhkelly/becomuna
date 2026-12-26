@@ -16,10 +16,6 @@
       "id": "hero",
       "components": [
         {
-          "component": "media-band",
-          "variant": "immersive"
-        },
-        {
           "component": "detail-hero",
           "variant": "immersive"
         }

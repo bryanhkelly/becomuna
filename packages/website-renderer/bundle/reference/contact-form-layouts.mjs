@@ -4,7 +4,7 @@ import { topicDestinations, destinationList } from './content-links.mjs';
 export function contactInnerHtml(variant, ctx) {
   const title = ctx.page.title ?? 'Contact';
   const inquiry = ctx.website.pages?.find(p => p.intent === 'form');
-  const cta = inquiry ? `<p><a class="wt-btn" href="${ctx.pageHref(inquiry.id)}" data-activity-action="website.contact.inquire" data-activity-target="${escapeHtml(inquiry.id)}">Practice an inquiry</a></p>` : '';
+  const cta = inquiry ? `<p><a class="wt-btn" href="${ctx.pageHref(inquiry.id)}" data-activity-action="website.contact.inquire" data-activity-target="${escapeHtml(inquiry.id)}">Send an inquiry</a></p>` : '';
   const description = ctx.page.description ?? 'Contact details are not listed for this site.';
   const topics = topicDestinations(ctx);
   const guidance = topics.length ? `<section><h2>Explore the site</h2>${destinationList(topics)}</section>` : '';
