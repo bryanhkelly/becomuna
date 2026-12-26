@@ -2,7 +2,6 @@ import {
   Button,
   DirectoryTable,
   EmptyState,
-  InstitutionalSettingsPage as OrganizationSettings,
   Notice,
   PageFrame,
   PageHeader,
@@ -12,6 +11,7 @@ import {
   Stack,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
+import { InstitutionalSettingsPage as OrganizationSettings } from '@becomuna/brentwood/pages';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';

@@ -1,7 +1,7 @@
 import type {
   LaunchApprovalPanelProps,
   LaunchApprovalStatus,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import type { paths } from '@becomuna/sdk';
 import { unwrap } from './api.js';
 import { commandState, queryView } from './page-state.js';

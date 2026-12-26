@@ -61,7 +61,14 @@ export function auditUsage(files, catalog) {
       if (
         !ts.isImportDeclaration(statement) ||
         !ts.isStringLiteral(statement.moduleSpecifier) ||
-        statement.moduleSpecifier.text !== '@becomuna/brentwood'
+        ![
+          '@becomuna/brentwood',
+          '@becomuna/brentwood/core',
+          '@becomuna/brentwood/patterns',
+          '@becomuna/brentwood/pages',
+          '@becomuna/brentwood/domain',
+          '@becomuna/brentwood/analytics',
+        ].includes(statement.moduleSpecifier.text)
       )
         continue;
       const bindings = statement.importClause?.namedBindings;

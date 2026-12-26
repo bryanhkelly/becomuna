@@ -6,7 +6,7 @@ Route pages resolve the authenticated workspace, route parameters and navigation
 
 ## Canonical page compositions
 
-Brentwood exports complete, visually reviewed product pages, such as `AccountSettingsPage`, `ClassroomConnectPage` and `StaffClassWorkspacePage`. Its Storybook supplies fictional data and callbacks; Becomuna supplies real data, permissions and command callbacks. Both render the same component, so the reference experience and the operational product cannot drift.
+Brentwood exports complete, visually reviewed product pages, such as `AccountSettingsPage`, `ClassroomConnectPage` and `StaffClassWorkspacePage`. Pattern-layer page exports and their types are imported from `@becomuna/brentwood/pages`. Domain and analytics page exports remain available from the package root. Its Storybook supplies fictional data and callbacks; Becomuna supplies real data, permissions and command callbacks. Both render the same component, so the reference experience and the operational product cannot drift.
 
 | Layer                   | Owner     | Examples                                          |
 | ----------------------- | --------- | ------------------------------------------------- |

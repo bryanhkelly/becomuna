@@ -1,10 +1,12 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
-  SurveyInvitationPage as BrentwoodSurveyInvitationPage,
   type PageCommandState,
   type QueryViewState,
-  type SurveyResponseField,
 } from '@becomuna/brentwood';
+import {
+  type SurveyResponseField,
+  SurveyInvitationPage as BrentwoodSurveyInvitationPage,
+} from '@becomuna/brentwood/pages';
 import {
   decodeUuidPathParam,
   prepareSurveySubmission,

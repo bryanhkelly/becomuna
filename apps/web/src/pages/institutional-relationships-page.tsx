@@ -3,7 +3,7 @@ import {
   InstitutionalRelationshipsPage as InstitutionalRelationshipsView,
   type InstitutionalAffiliationRow,
   type InstitutionalRecordReference,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {

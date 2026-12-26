@@ -1,5 +1,5 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { WorkspaceHomePage as WorkspaceHomeView } from '@becomuna/brentwood';
+import { WorkspaceHomePage as WorkspaceHomeView } from '@becomuna/brentwood/pages';
 import { unwrap } from '../lib/api.js';
 import { useUnreadNotificationCount } from '../lib/notifications.js';
 import {

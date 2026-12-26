@@ -1,10 +1,9 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { Button, Notice } from '@becomuna/brentwood';
 import {
-  Button,
-  Notice,
   OrganizationRecordPage as OrganizationRecordView,
   type OrganizationRecordPageProps,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {

@@ -1,5 +1,4 @@
 import {
-  AccountAccessPage,
   ActionDialog,
   Inline,
   PageFrame,
@@ -11,6 +10,7 @@ import {
   Spinner,
   type ProductNavigationItem,
 } from '@becomuna/brentwood';
+import { AccountAccessPage } from '@becomuna/brentwood/pages';
 import {
   Suspense,
   useEffect,

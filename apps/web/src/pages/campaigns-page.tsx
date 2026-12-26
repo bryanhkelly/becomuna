@@ -8,7 +8,7 @@ import {
   type CampaignDeliveryIntentDraft,
   type CampaignMessageVersionDraft,
   type CampaignScheduleDraft,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { formErrors, requiredError } from '../lib/administration-form.js';

@@ -1,4 +1,4 @@
-import { PurchaseReturnPage as PurchaseReturnView } from '@becomuna/brentwood';
+import { PurchaseReturnPage as PurchaseReturnView } from '@becomuna/brentwood/pages';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';

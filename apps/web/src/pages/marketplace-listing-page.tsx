@@ -1,10 +1,8 @@
+import { Button, Notice, Panel } from '@becomuna/brentwood';
 import {
-  Button,
   CourseProfilePage,
-  Notice,
-  Panel,
   type CourseProfilePageProps,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { MarketplacePurchase } from '../components/curriculum-marketplace-directory.js';

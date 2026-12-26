@@ -7,7 +7,7 @@ import type {
   CredentialResponsibilityMode,
   CredentialRevocationDraft,
   CredentialVersionChoiceDraft,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useState, type ComponentProps } from 'react';
 import {
   choiceError,

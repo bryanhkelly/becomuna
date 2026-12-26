@@ -1,12 +1,12 @@
 import {
   ActionDialog,
   Button,
-  EventProfilePage,
   Notice,
   Panel,
   RecordList,
   RecordRow,
 } from '@becomuna/brentwood';
+import { EventProfilePage } from '@becomuna/brentwood/pages';
 import { decodeUuidPathParam } from '@becomuna/sdk';
 import { useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';

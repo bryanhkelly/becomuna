@@ -1,4 +1,4 @@
-import { CurriculumLibraryPage as CurriculumLibraryView } from '@becomuna/brentwood';
+import { CurriculumLibraryPage as CurriculumLibraryView } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { CurriculumAssetUpload } from '../components/curriculum-asset-upload.js';
 import { CurriculumPlanImport } from '../components/curriculum-plan-import.js';

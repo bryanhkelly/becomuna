@@ -2,11 +2,13 @@ import {
   Button,
   Grid,
   MetricCard,
-  ProgramProfilePage,
   ReportChart,
   Stack,
-  type ProgramProfilePageProps,
 } from '@becomuna/brentwood';
+import {
+  ProgramProfilePage,
+  type ProgramProfilePageProps,
+} from '@becomuna/brentwood/pages';
 import { Link, useParams } from 'react-router-dom';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDate } from '../lib/format.js';

@@ -3,7 +3,7 @@ import {
   type SafeguardingCaseView,
   type SafeguardingIntakeQueue,
   type SafeguardingObservation,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { decodeUuidPathParam, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';

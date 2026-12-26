@@ -1,7 +1,7 @@
 import type {
   DiscoveryDetailPurchase,
   DiscoveryDetailPurchaseState,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useState, type ReactNode } from 'react';
 import { unwrap } from '../lib/api.js';
 import { queryView } from '../lib/page-state.js';

@@ -1,7 +1,5 @@
-import {
-  Button,
-  StudyGroupGuardianPage as GuardianPermissionsPage,
-} from '@becomuna/brentwood';
+import { Button } from '@becomuna/brentwood';
+import { StudyGroupGuardianPage as GuardianPermissionsPage } from '@becomuna/brentwood/pages';
 import { iterateCollection } from '@becomuna/sdk';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';

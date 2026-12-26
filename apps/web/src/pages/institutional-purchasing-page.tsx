@@ -4,7 +4,7 @@ import {
   InstitutionalPurchasingPage as BrentwoodInstitutionalPurchasingPage,
   type ContentLicenseDraft,
   type InstitutionalPurchaseDraft,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { CurriculumMarketplaceDirectory } from '../components/curriculum-marketplace-directory.js';

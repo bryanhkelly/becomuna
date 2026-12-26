@@ -1,4 +1,4 @@
-import { CredentialAdministrationPage } from '@becomuna/brentwood';
+import { CredentialAdministrationPage } from '@becomuna/brentwood/pages';
 import { decodeUuidPathParam } from '@becomuna/sdk';
 import { useParams } from 'react-router-dom';
 import {

@@ -1,4 +1,4 @@
-import type { AccountSession } from '@becomuna/brentwood';
+import type { AccountSession } from '@becomuna/brentwood/pages';
 
 /** Current session first, then the most recently active. Paging stays on the
  * stable session id; activity time is not a usable cursor. */

@@ -1,7 +1,7 @@
 import {
   StudentServicesPage as StudentServicesView,
   type RestrictedRecordLookup,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useState, type ReactNode } from 'react';
 import { OperationReceipt } from '../components/operation-receipt.js';
 import { PersonSelector } from '../components/record-selectors.js';

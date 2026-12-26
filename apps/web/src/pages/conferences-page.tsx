@@ -1,8 +1,6 @@
 import { formatDateTime } from '../lib/format.js';
-import {
-  ConferencesPage as ConferencesView,
-  StatusBadge,
-} from '@becomuna/brentwood';
+import { StatusBadge } from '@becomuna/brentwood';
+import { ConferencesPage as ConferencesView } from '@becomuna/brentwood/pages';
 import { useMemo } from 'react';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { createApi, unwrap } from '../lib/api.js';

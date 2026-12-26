@@ -1,4 +1,4 @@
-import type { AdministrationFormState } from '@becomuna/brentwood';
+import type { AdministrationFormState } from '@becomuna/brentwood/pages';
 import { PersonSelector, ScopeSelector } from './record-selectors.js';
 
 /**

@@ -1,4 +1,4 @@
-import { WebsiteTemplatesPage as WebsiteTemplatesView } from '@becomuna/brentwood';
+import { WebsiteTemplatesPage as WebsiteTemplatesView } from '@becomuna/brentwood/pages';
 import { unwrap } from '../lib/api.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';

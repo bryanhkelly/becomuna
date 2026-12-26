@@ -2,7 +2,7 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   InstitutionalTagsPage as InstitutionalTagsView,
   type InstitutionalRecordRow,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {

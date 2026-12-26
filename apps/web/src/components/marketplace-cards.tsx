@@ -2,9 +2,9 @@ import {
   Button,
   CurriculumCard,
   DirectoryTable,
-  DiscoveryCollection,
   EmptyState,
 } from '@becomuna/brentwood';
+import { DiscoveryCollection } from '@becomuna/brentwood/pages';
 import { Link, useNavigate } from 'react-router-dom';
 import { requestErrorMessage } from '../lib/api-error.js';
 import {

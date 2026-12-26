@@ -7,7 +7,7 @@ import type {
   ProgramPricingDraft,
   ProgramRulesDraft,
   ProgramWebsiteDraft,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import {
   admissionBody,
   admissionCheck,

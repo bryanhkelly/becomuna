@@ -1,4 +1,4 @@
-import { ProgramsOverviewPage } from '@becomuna/brentwood';
+import { ProgramsOverviewPage } from '@becomuna/brentwood/pages';
 import { useSearchParams } from 'react-router-dom';
 import { AvailableCurriculums } from '../components/marketplace-cards.js';
 import { collectionView } from '../lib/collection-view.js';

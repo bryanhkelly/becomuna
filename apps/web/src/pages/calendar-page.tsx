@@ -1,16 +1,18 @@
 import {
-  CalendarPage as CalendarSurface,
+  type QueryViewState,
+  type ScheduleColor,
+  type ScheduleEntry,
+} from '@becomuna/brentwood';
+import {
   type CalendarCreateForm,
+  type OrganizationEventDraft,
+  type SchoolClosureKind,
+  CalendarPage as CalendarSurface,
   type CalendarCreateOption,
   type CalendarEntryDetail,
   type CalendarSource,
   type CalendarView,
-  type OrganizationEventDraft,
-  type QueryViewState,
-  type ScheduleColor,
-  type ScheduleEntry,
-  type SchoolClosureKind,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import {
   iterateCollection,
   loadPersonalCalendar,

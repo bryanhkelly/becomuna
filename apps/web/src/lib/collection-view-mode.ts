@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { CollectionView } from '@becomuna/brentwood';
+import type { CollectionView } from '@becomuna/brentwood/pages';
 
 const storagePrefix = 'becomuna.collection-view.';
 

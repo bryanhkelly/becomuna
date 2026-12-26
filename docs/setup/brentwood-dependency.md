@@ -1,20 +1,20 @@
 # Brentwood dependency evidence
 
-The integration branch consumes the exact clean package from Brentwood PR #26, not a mutable version label or a source copy.
+The web app consumes the immutable tarball `apps/web/vendor/becomuna-brentwood-1.0.0-alpha.1.tgz`. The application gate checks the package manifest, lock, artifact, provenance and catalog against each other.
 
-| Evidence            | Selected candidate                                                                                                                                                                        |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Package             | `@becomuna/brentwood@1.0.0-alpha.1`                                                                                                                                                       |
-| Source              | `b9a2d5c243dd0d48bfa4c22239430c1062315abf`                                                                                                                                                |
-| Brentwood main base | [4b96fdc](https://github.com/bryanhkelly/brentwood/commit/4b96fdc93ffab5f3d3bf9efad4a364a4c5e290ce)                                                                                       |
-| Verified run        | None. This archive was built locally. `ciRunId` is null                                                                                                                                   |
-| SHA-256             | `ada5a5767a6802ca2a17f404041a42d688dc713adfa83c2b7eff88d0e69cce85`                                                                                                                        |
-| Previous CI source  | [43da2de](https://github.com/bryanhkelly/brentwood/commit/43da2de43d866bad98afcf37dff258b1252bc05d), run [47612501977](https://github.com/bryanhkelly/brentwood/actions/runs/47612501977) |
+| Evidence     | Current pin                                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------------------ |
+| Package      | `@becomuna/brentwood@1.0.0-alpha.1`                                                                    |
+| Source       | [`5c32c177`](https://github.com/bryanhkelly/brentwood/commit/5c32c1771ff5dce70f663c91fb09d7241be85355) |
+| Verified run | None. This archive was packed locally from clean Brentwood `main`. `ciRunId` is null                   |
+| SHA-256      | `d67a7edf75cadd6c4a879581b5ddf22aea713133bd9ef6eb1defbfc251815d5a`                                     |
+| Integrity    | `sha512-zPoEZy3S3E57Z4APMMEXN8EU0J5Q3KbByhiBj4kPdIy4kR7KMmkuBcNCeJitluRFEwcjBaqUlBmbZ5wEAQvwuw==`      |
+| Node         | `v24.24.0`                                                                                             |
 
-The archive filename and alpha package version did not change. The current pin is a local library build of Brentwood main `4b96fdc` plus the organization-settings save confirmation and the retained `loading`, `error` and `eyebrow` props. Those commits are not on GitHub. The previous consumer archive did not export `AccountSettingsDirectory` or `InstitutionalSettingsPage`. The application gate checks the package manifest, lock, artifact and catalog against each other.
+Pattern-layer page compositions ship from `@becomuna/brentwood/pages`. The package root re-exports `@becomuna/brentwood/core`, `@becomuna/brentwood/patterns`, `@becomuna/brentwood/domain` and `@becomuna/brentwood/analytics`. Becomuna imports those page exports and their types from `/pages`.
 
-The source package's successful checks include Chromium, Firefox, WebKit, RTL, dark theme, compact density, visual review, package compatibility and a Becomuna consumer preflight. These are not substitutes for this branch's full authenticated browser regression. The app adds adaptation screenshots and structural reflow checks, not an automatically approved pixel baseline. Application release acceptance requires fresh CI and review of the resulting screenshot evidence.
+This pin is an owner-directed local pack. It is not a Brentwood CI integration-candidate artifact, and it is not whole-system locked. Brentwood size budgets for the whole library, domain and analytics remain open on that revision.
 
 ## Subsequent consumer acceptance
 
-At reviewed Becomuna revision `23adc30f01cea843098a2c6082ea6af96b84d4c0`, [CI run 47618263453](https://github.com/bryanhkelly/becomuna/actions/runs/47618263453) passed both verify and browser-regression for the previous archive `43da2de`. That run does not accept the local archive `b9a2d5c`. See the [consolidation checkpoint](../engineering/CONSOLIDATION-CHECKPOINT.md).
+Canonical `verify` and `browser-regression` have not run on the Becomuna revision that adopts this archive. Application release acceptance still requires those checks and review of the resulting evidence.

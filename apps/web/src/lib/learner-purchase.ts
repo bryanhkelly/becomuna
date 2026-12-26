@@ -1,4 +1,4 @@
-import type { PurchaseReceiptDetails } from '@becomuna/brentwood';
+import type { PurchaseReceiptDetails } from '@becomuna/brentwood/pages';
 import type { paths } from '@becomuna/sdk';
 import { formatDate } from './format.js';
 

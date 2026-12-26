@@ -1,9 +1,8 @@
+import { Button, EmptyState } from '@becomuna/brentwood';
 import {
-  Button,
   DiscoveryCollection,
   DiscoveryPage as BrentwoodDiscoveryPage,
-  EmptyState,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useMemo, useState } from 'react';
 import {
   MarketplaceListingCard,

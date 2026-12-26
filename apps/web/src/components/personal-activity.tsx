@@ -4,7 +4,7 @@ import {
   type PersonalClassHistory,
   type PersonalEventHistoryProps,
   type PersonalSessionActivity,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useState, type ReactNode } from 'react';
 import { recordedActivityLabel } from '../lib/activity-labels.js';
 import { downloadActivityExport } from '../lib/activity-export.js';

@@ -1,4 +1,4 @@
-import { NotificationsPage as NotificationsView } from '@becomuna/brentwood';
+import { NotificationsPage as NotificationsView } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import {
   canChangeNotificationStatus,

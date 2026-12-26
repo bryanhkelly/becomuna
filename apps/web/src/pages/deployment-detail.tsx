@@ -1,10 +1,9 @@
 import { useSession } from '../lib/session.js';
+import { Button, Panel } from '@becomuna/brentwood';
 import {
-  Button,
   DeploymentRecordPage as DeploymentRecordView,
-  Panel,
   type DeploymentRecordPageProps,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { apiHeaders, unwrap } from '../lib/api';

@@ -2,7 +2,7 @@ import {
   OrganizationAlertPage as OrganizationAlertView,
   OrganizationAlertsPage as OrganizationAlertsView,
   type OrganizationAlertDraft,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';

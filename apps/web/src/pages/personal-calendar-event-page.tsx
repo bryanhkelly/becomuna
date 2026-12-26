@@ -1,4 +1,4 @@
-import { PersonalCalendarEventPage as PersonalCalendarEventView } from '@becomuna/brentwood';
+import { PersonalCalendarEventPage as PersonalCalendarEventView } from '@becomuna/brentwood/pages';
 import { decodeUuidPathParam } from '@becomuna/sdk';
 import { AppointmentVideo } from '../components/appointment-video.js';
 import { EventVideo } from '../components/event-video.js';

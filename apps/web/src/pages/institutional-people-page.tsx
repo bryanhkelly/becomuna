@@ -6,18 +6,20 @@ import {
   Stack,
   TagPicker,
   Inline,
-  PeopleDirectoryPage as PeopleDirectoryView,
   PersonInspector,
   QueryState,
   RailNavigation,
   type PageCommandState,
-  type PeopleDirectoryRow,
+} from '@becomuna/brentwood';
+import {
   type PeopleInvitationDraft,
   type PeopleRecordReference,
   type PeopleRoleAssignmentDraft,
   type PeopleRoleAssignmentRow,
   type PeopleStaffInvitationRow,
-} from '@becomuna/brentwood';
+  PeopleDirectoryPage as PeopleDirectoryView,
+  type PeopleDirectoryRow,
+} from '@becomuna/brentwood/pages';
 import { iterateCollection } from '@becomuna/sdk';
 import { useEffect, useRef, useMemo, useState } from 'react';
 import {

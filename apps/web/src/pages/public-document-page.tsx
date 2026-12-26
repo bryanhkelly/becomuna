@@ -1,4 +1,4 @@
-import { DocumentPage } from '@becomuna/brentwood';
+import { DocumentPage } from '@becomuna/brentwood/pages';
 import {
   publicDocuments,
   type PublicDocumentKind,

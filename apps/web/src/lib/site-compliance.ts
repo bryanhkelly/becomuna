@@ -1,9 +1,9 @@
 import type {
   DocumentUploadProgress,
-  SiteDocumentsProps,
   TrackedDocument,
   TrackedDocumentDraft,
 } from '@becomuna/brentwood';
+import type { SiteDocumentsProps } from '@becomuna/brentwood/pages';
 import type { paths } from '@becomuna/sdk';
 import { useState } from 'react';
 import {

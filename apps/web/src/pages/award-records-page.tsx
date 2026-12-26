@@ -5,7 +5,7 @@ import {
   CredentialWalletPage as CredentialWalletView,
   LearnerReportCardsPage as ReportCardsView,
   type LearnerReportCardPeriod,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
 import { unwrap } from '../lib/api.js';

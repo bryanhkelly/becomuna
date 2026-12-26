@@ -1,8 +1,8 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
-  ProfessionalServicesPage as BrentwoodProfessionalServicesPage,
   type ProfessionalServiceRequestDraft,
-} from '@becomuna/brentwood';
+  ProfessionalServicesPage as BrentwoodProfessionalServicesPage,
+} from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { formErrors, requiredError } from '../lib/administration-form.js';

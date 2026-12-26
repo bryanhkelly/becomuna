@@ -1,4 +1,5 @@
-import { PersonProfilePage, type ContentTab } from '@becomuna/brentwood';
+import { type ContentTab } from '@becomuna/brentwood';
+import { PersonProfilePage } from '@becomuna/brentwood/pages';
 import { useCallback, useMemo } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { PersonAccessTab } from '../components/person-record/person-access-tab.js';

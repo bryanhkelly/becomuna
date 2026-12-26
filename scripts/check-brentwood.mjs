@@ -223,7 +223,12 @@ for (const path of walk('apps/web/src')) {
     )) {
       if (
         match[1] !== '@becomuna/brentwood/styles.css' &&
-        match[1] !== '@becomuna/brentwood/catalog.json'
+        match[1] !== '@becomuna/brentwood/catalog.json' &&
+        match[1] !== '@becomuna/brentwood/core' &&
+        match[1] !== '@becomuna/brentwood/patterns' &&
+        match[1] !== '@becomuna/brentwood/pages' &&
+        match[1] !== '@becomuna/brentwood/domain' &&
+        match[1] !== '@becomuna/brentwood/analytics'
       )
         fail(path + ': private Brentwood import');
       if (

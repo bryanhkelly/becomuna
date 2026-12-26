@@ -1,4 +1,5 @@
-import { Button, OfferingCatalogPage } from '@becomuna/brentwood';
+import { Button } from '@becomuna/brentwood';
+import { OfferingCatalogPage } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { organizationRecordLink } from '../lib/person-record-links.js';
 import { useAdministrationForm } from '../lib/administration-form.js';

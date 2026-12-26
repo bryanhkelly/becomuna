@@ -2,10 +2,8 @@ import { ClassAgePolicy } from '../components/class-age-policy.js';
 import { classConnections } from '../lib/class-connections.js';
 import { ClassRegistrationLink } from '../components/class-registration-link.js';
 import { formatDateTime } from '../lib/format.js';
-import {
-  Button,
-  ClassAdministrationPage as ClassAdministrationView,
-} from '@becomuna/brentwood';
+import { Button } from '@becomuna/brentwood';
+import { ClassAdministrationPage as ClassAdministrationView } from '@becomuna/brentwood/pages';
 import {
   attachExternalMeetingToEvent,
   hasWorkspaceExperience,

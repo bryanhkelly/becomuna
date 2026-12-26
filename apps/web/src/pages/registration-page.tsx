@@ -3,12 +3,12 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   Checkbox,
-  ClassRegistrationPage,
   Field,
   Select,
   QueryState,
   Notice,
 } from '@becomuna/brentwood';
+import { ClassRegistrationPage } from '@becomuna/brentwood/pages';
 import type { paths } from '@becomuna/sdk';
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';

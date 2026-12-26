@@ -3,7 +3,7 @@ import {
   type ManagedGoLinkAction,
   type ManagedGoLinkDraft,
   type ManagedGoLinkRow,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import type { paths } from '@becomuna/sdk';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';

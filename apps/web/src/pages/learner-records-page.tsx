@@ -4,7 +4,7 @@ import { formatDateTime } from '../lib/format.js';
 import {
   LearnerRecordsPage as BrentwoodLearnerRecordsPage,
   type LearnerTranscriptIssuance,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { Link } from 'react-router-dom';
 import type { AcademicTranscript } from '../components/academic-transcript-record.js';
 import {

@@ -1,4 +1,4 @@
-import type { SiteSetupDetailsDraft } from '@becomuna/brentwood';
+import type { SiteSetupDetailsDraft } from '@becomuna/brentwood/pages';
 import { unwrap } from './api.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
 import { useSdkQuery } from './query.js';

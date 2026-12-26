@@ -1,8 +1,8 @@
+import { Button } from '@becomuna/brentwood';
 import {
-  Button,
   EnrollmentOperationsPage as EnrollmentOperationsView,
   type EnrollmentCommandDrafts,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { deploymentRecordLink } from '../lib/person-record-links.js';

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { WebsiteBrandDraft } from '@becomuna/brentwood';
+import type { WebsiteBrandDraft } from '@becomuna/brentwood/pages';
 import { renderWebsiteSnapshot } from '../../../packages/website-renderer/delivery.mjs';
 import { siteReleaseInstallPayload } from '../../../packages/website-renderer/site-release.mjs';
 import {

@@ -1,12 +1,14 @@
 import {
   Button,
-  CourseProfilePage,
   Grid,
   MetricCard,
   ReportChart,
   Stack,
-  type CourseProfilePageProps,
 } from '@becomuna/brentwood';
+import {
+  CourseProfilePage,
+  type CourseProfilePageProps,
+} from '@becomuna/brentwood/pages';
 import { Link, useParams } from 'react-router-dom';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDateTime } from '../lib/format.js';

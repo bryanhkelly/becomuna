@@ -1,12 +1,12 @@
+import { type QueryViewState } from '@becomuna/brentwood';
 import {
   PersonalStudentCarePage as PersonalStudentCareView,
   StaffStudentCarePage as StaffStudentCareView,
-  type QueryViewState,
   type StudentCareRecords,
   type StudentConcernCaseDraft,
   type StudentHealthEventDraft,
   type StudentSupportPlanDraft,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { decodeUuidPathParam, iterateCollection } from '@becomuna/sdk';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';

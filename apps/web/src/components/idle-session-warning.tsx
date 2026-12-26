@@ -1,8 +1,5 @@
-import {
-  IdleTimeoutDialog,
-  ToastRegion,
-  type ToastMessage,
-} from '@becomuna/brentwood';
+import { ToastRegion, type ToastMessage } from '@becomuna/brentwood';
+import { IdleTimeoutDialog } from '@becomuna/brentwood/pages';
 import { useCallback, useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { useIdleWarning } from '../lib/idle-warning.js';

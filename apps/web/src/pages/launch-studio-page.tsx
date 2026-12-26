@@ -4,7 +4,7 @@ import {
   type LaunchStudioMode,
   type LaunchStudioSection,
   type LaunchStudioTurn,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import type { paths } from '@becomuna/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';

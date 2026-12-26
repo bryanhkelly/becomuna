@@ -7,7 +7,7 @@ import {
   type WebsiteBrandWebsite,
   type WebsiteBrandWorkspace,
   type WebsiteRevisionDraft,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { WebsiteContent } from '../components/website-content.js';

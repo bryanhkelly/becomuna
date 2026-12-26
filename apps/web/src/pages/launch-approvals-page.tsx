@@ -3,7 +3,7 @@ import {
   type LaunchApprovalDecisionDraft,
   type LaunchApprovalItem,
   type LaunchApprovalsFilter,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import {
   choiceError,

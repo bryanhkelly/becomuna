@@ -4,7 +4,7 @@ import { pageCompositionFailures } from './page-compositions.mjs';
 
 const exports = new Set(['ClassroomConnectPage', 'AccountSettingsPage']);
 const canonical =
-  "import { AccountSettingsPage as Layout } from '@becomuna/brentwood';\n" +
+  "import { AccountSettingsPage as Layout } from '@becomuna/brentwood/pages';\n" +
   'export function Settings() { return <Layout />; }\n';
 const assembled =
   "import { PageFrame } from '@becomuna/brentwood';\n" +

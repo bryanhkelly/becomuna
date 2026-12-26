@@ -6,7 +6,7 @@ import {
   RegistrarDashboardPage as RegistrarDashboardView,
   type RegistrarCommandDrafts,
   type RegistrarIssuanceAvailability,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';

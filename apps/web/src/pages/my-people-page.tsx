@@ -3,12 +3,14 @@ import {
   Drawer,
   EmptyState,
   Notice,
-  PeopleDirectoryPage as PeopleDirectoryView,
   PersonInspector,
   RailNavigation,
   Stack,
-  type PeopleDirectoryRow,
 } from '@becomuna/brentwood';
+import {
+  PeopleDirectoryPage as PeopleDirectoryView,
+  type PeopleDirectoryRow,
+} from '@becomuna/brentwood/pages';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ContactDrawer } from '../components/contact-drawer.js';

@@ -1,4 +1,5 @@
-import type { CommandFormState, RecordFact } from '@becomuna/brentwood';
+import type { RecordFact } from '@becomuna/brentwood';
+import type { CommandFormState } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { receiptFacts } from '../components/operation-receipt.js';
 import { useAdministrationForm } from './administration-form.js';

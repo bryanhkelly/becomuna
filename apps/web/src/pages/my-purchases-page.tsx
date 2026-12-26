@@ -1,4 +1,4 @@
-import { MyPurchaseReceiptPage as MyPurchaseReceiptView } from '@becomuna/brentwood';
+import { MyPurchaseReceiptPage as MyPurchaseReceiptView } from '@becomuna/brentwood/pages';
 import { useParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { purchaseReceiptDetails } from '../lib/learner-purchase.js';

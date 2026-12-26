@@ -1,4 +1,4 @@
-import { MyPurchasesContent } from '@becomuna/brentwood';
+import { MyPurchasesContent } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { formatDate } from '../lib/format.js';

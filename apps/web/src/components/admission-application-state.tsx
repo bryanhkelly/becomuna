@@ -1,6 +1,6 @@
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import type { DiscoveryDetailAdmission } from '@becomuna/brentwood';
+import type { DiscoveryDetailAdmission } from '@becomuna/brentwood/pages';
 import type { paths } from '@becomuna/sdk';
 import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';

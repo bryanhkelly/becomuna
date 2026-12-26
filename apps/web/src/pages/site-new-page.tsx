@@ -1,14 +1,16 @@
 import {
-  AccountAccessPage,
   Button,
   Inline,
   Notice,
   PageFrame,
   Stack,
-  SiteCreationPage,
   Spinner,
-  type SiteFoundingDraft,
 } from '@becomuna/brentwood';
+import {
+  type SiteFoundingDraft,
+  AccountAccessPage,
+  SiteCreationPage,
+} from '@becomuna/brentwood/pages';
 import { useEffect, useRef, useState } from 'react';
 import { publicDocumentLinks } from '../content/public-documents.js';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';

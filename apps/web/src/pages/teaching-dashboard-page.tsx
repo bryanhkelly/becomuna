@@ -1,7 +1,7 @@
 import { dailyAgenda, localDayRange } from '../lib/daily-agenda.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
-import { TeachingDashboardPage as TeachingDashboardView } from '@becomuna/brentwood';
+import { TeachingDashboardPage as TeachingDashboardView } from '@becomuna/brentwood/pages';
 import { Link } from 'react-router-dom';
 import { useReportLinks } from '../components/reporting-links.js';
 import { unwrap } from '../lib/api.js';

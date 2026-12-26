@@ -1,6 +1,6 @@
 import {
-  ProgramStudioPage as ProgramStudioView,
   type AdministrationFormState,
+  ProgramStudioPage as ProgramStudioView,
   type ProgramAudienceDraft,
   type ProgramAdmissionDraft,
   type ProgramCalendarDraft,
@@ -13,7 +13,7 @@ import {
   type ProgramStartDraft,
   type ProgramStudioCurrentStep,
   type ProgramStudioStep,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {

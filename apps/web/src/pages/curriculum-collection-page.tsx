@@ -2,11 +2,13 @@ import {
   Button,
   CurriculumCard,
   DirectoryTable,
-  DiscoveryCollection,
-  DiscoveryPage as BrentwoodDiscoveryPage,
   EmptyState,
   StatusBadge,
 } from '@becomuna/brentwood';
+import {
+  DiscoveryCollection,
+  DiscoveryPage as BrentwoodDiscoveryPage,
+} from '@becomuna/brentwood/pages';
 import { useDeferredValue, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AvailableCurriculums } from '../components/marketplace-cards.js';

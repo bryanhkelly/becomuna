@@ -1,8 +1,8 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
-  PlatformAccountsPage as PlatformAccountsView,
   type PlatformAccountStatusDraft,
-} from '@becomuna/brentwood';
+  PlatformAccountsPage as PlatformAccountsView,
+} from '@becomuna/brentwood/pages';
 import {
   choiceError,
   formErrors,

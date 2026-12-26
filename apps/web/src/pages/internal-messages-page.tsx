@@ -1,4 +1,4 @@
-import { InternalMessagesPage as InternalMessagesView } from '@becomuna/brentwood';
+import { InternalMessagesPage as InternalMessagesView } from '@becomuna/brentwood/pages';
 import { useSearchParams } from 'react-router-dom';
 import { InternalMessagesPanel } from '../components/internal-messages-panel.js';
 

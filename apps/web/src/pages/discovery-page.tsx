@@ -3,13 +3,15 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   DirectoryTable,
-  DiscoveryCollection,
-  DiscoveryPage as BrentwoodDiscoveryPage,
   EmptyState,
   OpportunityCard,
   ProgramCard,
   StatusBadge,
 } from '@becomuna/brentwood';
+import {
+  DiscoveryCollection,
+  DiscoveryPage as BrentwoodDiscoveryPage,
+} from '@becomuna/brentwood/pages';
 import { Link, useNavigate } from 'react-router-dom';
 import { collectionView } from '../lib/collection-view.js';
 import { useCollectionViewMode } from '../lib/collection-view-mode.js';

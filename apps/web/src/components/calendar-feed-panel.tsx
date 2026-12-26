@@ -1,4 +1,5 @@
-import { CalendarSubscriptionPanel, Panel } from '@becomuna/brentwood';
+import { Panel } from '@becomuna/brentwood';
+import { CalendarSubscriptionPanel } from '@becomuna/brentwood/pages';
 import { unwrap } from '../lib/api.js';
 import { calendarFeedAddress } from '../lib/calendar-feed.js';
 import { webConfiguration } from '../lib/config.js';

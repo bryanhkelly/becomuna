@@ -1,4 +1,4 @@
-import type { CalendarCreateForm } from '@becomuna/brentwood';
+import type { CalendarCreateForm } from '@becomuna/brentwood/pages';
 import { useEffect, useMemo, useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { viewerTimeZone } from '../lib/format.js';

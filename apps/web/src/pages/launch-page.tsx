@@ -2,7 +2,7 @@ import {
   LaunchWorkspacePage as LaunchWorkspaceView,
   type LaunchEntry as LaunchEntryView,
   type LaunchOverview,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { LaunchFoundationWorkspace } from '../components/launch-foundation-workspace.js';

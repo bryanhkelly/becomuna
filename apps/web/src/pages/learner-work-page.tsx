@@ -3,11 +3,11 @@ import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   EmptyState,
-  LearnerWorkPage as BrentwoodLearnerWorkPage,
   QueryState,
   Notice,
   StatusBadge,
 } from '@becomuna/brentwood';
+import { LearnerWorkPage as BrentwoodLearnerWorkPage } from '@becomuna/brentwood/pages';
 import { Link, useParams } from 'react-router-dom';
 import { iterateCollection } from '@becomuna/sdk';
 import { unwrap } from '../lib/api.js';

@@ -17,7 +17,7 @@ import type {
   ProgramWebsiteDraft,
   ProgramWebsiteQuestionDraft,
   ProgramWebsiteSectionDraft,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import type { paths } from '@becomuna/sdk';
 import { formErrors } from './administration-form.js';
 

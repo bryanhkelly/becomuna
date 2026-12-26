@@ -32,19 +32,19 @@
   "brentwood": {
     "repository": "bryanhkelly/brentwood",
     "renamedFrom": "bryanhkelly/design-system",
-    "sourceSha": "c47d407dab84e714c7955c5b8bf28b51920da61a",
+    "sourceSha": "5c32c1771ff5dce70f663c91fb09d7241be85355",
     "packageName": "@becomuna/brentwood",
     "packageVersion": "1.0.0-alpha.1",
-    "artifactId": 15689687274,
-    "artifactName": "integration-candidate",
-    "artifactDigestSha256": "16499ba024422f2b08c6c1ec244a625351025785e8faa6c50294626cbd2919c3",
-    "artifactUri": "https://github.com/bryanhkelly/brentwood/actions/runs/47043607705/artifacts/15689687274",
+    "artifactId": null,
+    "artifactName": "local-pack",
+    "artifactDigestSha256": "d67a7edf75cadd6c4a879581b5ddf22aea713133bd9ef6eb1defbfc251815d5a",
+    "artifactUri": null,
     "tarball": "becomuna-brentwood-1.0.0-alpha.1.tgz",
-    "tarballSha256": "956e96d12b93b46fedf62b41c033ec49e168814f40e22ff472e1f40e0b4f8f25",
-    "npmIntegrity": "sha512-hURBHDDXByXg+yO/9HGHjQQjHw8vO/EfOO3bWamy6bY+kloeuTwnn+emQLARTnv11qfqt7OrCMJccHb/61igOA==",
-    "ciRun": "https://github.com/bryanhkelly/brentwood/actions/runs/47043607705",
+    "tarballSha256": "d67a7edf75cadd6c4a879581b5ddf22aea713133bd9ef6eb1defbfc251815d5a",
+    "npmIntegrity": "sha512-zPoEZy3S3E57Z4APMMEXN8EU0J5Q3KbByhiBj4kPdIy4kR7KMmkuBcNCeJitluRFEwcjBaqUlBmbZ5wEAQvwuw==",
+    "ciRun": null,
     "peerReact": "^19.2.0",
-    "localNode": "24.22.1",
-    "status": "provisional-candidate-not-whole-system-locked"
+    "localNode": "24.24.0",
+    "status": "owner-directed-local-pack-pages-entry"
   }
 }

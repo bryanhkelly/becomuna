@@ -1,4 +1,4 @@
-import type { WebsiteBrandDraft } from '@becomuna/brentwood';
+import type { WebsiteBrandDraft } from '@becomuna/brentwood/pages';
 
 /**
  * The six-step website studio's draft and the design-pack revision it saves.

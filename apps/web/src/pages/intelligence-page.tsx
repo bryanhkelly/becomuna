@@ -2,7 +2,6 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
 import {
   Button,
-  ContextualReportPage,
   DirectoryTable,
   EmptyState,
   IntelligencePage as BrentwoodIntelligencePage,
@@ -14,6 +13,7 @@ import {
   Panel,
   type IntelligenceReportLink,
 } from '@becomuna/brentwood';
+import { ContextualReportPage } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';

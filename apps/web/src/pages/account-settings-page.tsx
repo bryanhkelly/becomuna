@@ -1,7 +1,4 @@
 import {
-  AccountAppearancePreview,
-  AccountIdentityCard,
-  AccountSettingsPage as AccountSettingsLayout,
   Button,
   Notice,
   PageFrame,
@@ -11,8 +8,13 @@ import {
   RecordFacts,
   SettingsList,
   Stack,
-  type AccountSettingsGroup,
 } from '@becomuna/brentwood';
+import {
+  AccountAppearancePreview,
+  AccountIdentityCard,
+  AccountSettingsPage as AccountSettingsLayout,
+  type AccountSettingsGroup,
+} from '@becomuna/brentwood/pages';
 import { hasWorkspaceExperience } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';

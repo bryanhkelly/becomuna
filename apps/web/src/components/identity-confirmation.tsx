@@ -1,11 +1,5 @@
-import {
-  Button,
-  Field,
-  Input,
-  Notice,
-  ReauthenticationDialog,
-  Stack,
-} from '@becomuna/brentwood';
+import { Button, Field, Input, Notice, Stack } from '@becomuna/brentwood';
+import { ReauthenticationDialog } from '@becomuna/brentwood/pages';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { ApiRequestError } from '../lib/api-error.js';
 import { unwrap } from '../lib/api.js';

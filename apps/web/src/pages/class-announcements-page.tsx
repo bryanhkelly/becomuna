@@ -1,7 +1,7 @@
 import {
   ClassAnnouncementsPage as ClassAnnouncementsView,
   type ClassAnnouncementDraft,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';

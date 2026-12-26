@@ -3,7 +3,7 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   DiscoveryDetailPage as DiscoveryDetailView,
   type DiscoveryDetailPurchase,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useParams } from 'react-router-dom';
 import { AdmissionState } from '../components/admission-application-state.js';
 import { PurchaseState } from '../components/purchase-state.js';

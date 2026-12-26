@@ -1,7 +1,7 @@
 import {
   ProfessionalProfilePage as ProfessionalProfileView,
   type ProfessionalProfileDraft,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { unwrap } from '../lib/api.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { useAdministrationForm } from '../lib/administration-form.js';

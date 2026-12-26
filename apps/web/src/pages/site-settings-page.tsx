@@ -5,13 +5,15 @@ import {
   RecordList,
   RecordRow,
   Spinner,
+} from '@becomuna/brentwood';
+import {
   SiteSettingsPage as SiteSettingsView,
   type SiteLearningSpace,
   type SiteLearningSpaceDraft,
   type SiteLifecycleDraft,
   type SiteProfileDraft,
   type SiteRouteIdentityDraft,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';

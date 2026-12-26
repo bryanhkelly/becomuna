@@ -24,7 +24,10 @@ function brentwoodImports(path, source) {
     if (
       ts.isImportDeclaration(node) &&
       ts.isStringLiteral(node.moduleSpecifier) &&
-      node.moduleSpecifier.text === '@becomuna/brentwood' &&
+      (node.moduleSpecifier.text === '@becomuna/brentwood' ||
+        node.moduleSpecifier.text === '@becomuna/brentwood/pages' ||
+        node.moduleSpecifier.text === '@becomuna/brentwood/domain' ||
+        node.moduleSpecifier.text === '@becomuna/brentwood/analytics') &&
       node.importClause?.namedBindings &&
       ts.isNamedImports(node.importClause.namedBindings) &&
       !node.importClause.isTypeOnly

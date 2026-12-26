@@ -2,7 +2,7 @@ import { useEnrollmentPlacements } from '../lib/enrollment-queries.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDate, formatDateTime } from '../lib/format.js';
-import { FamilyPage as FamilyView } from '@becomuna/brentwood';
+import { FamilyPage as FamilyView } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { NotificationsPanel } from '../components/notifications-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';

@@ -1,4 +1,4 @@
-import type { AdministrationFormState } from '@becomuna/brentwood';
+import type { AdministrationFormState } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { ApiRequestError } from './api-error.js';
 import { commandState } from './page-state.js';

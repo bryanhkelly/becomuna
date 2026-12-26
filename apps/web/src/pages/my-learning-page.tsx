@@ -1,11 +1,6 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import {
-  Button,
-  Inline,
-  Link,
-  MyLearningPage as BrentwoodMyLearningPage,
-  PageSection,
-} from '@becomuna/brentwood';
+import { Button, Inline, Link, PageSection } from '@becomuna/brentwood';
+import { MyLearningPage as BrentwoodMyLearningPage } from '@becomuna/brentwood/pages';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { LearnerDailyAgenda } from '../components/learner-daily-agenda.js';
 import { ProgramProgress } from '../components/program-requirements/program-progress.js';

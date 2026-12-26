@@ -1,13 +1,9 @@
+import { Button, Inline, Notice, Panel, Stack } from '@becomuna/brentwood';
 import {
   AccountSessionList,
-  Button,
-  Inline,
-  Notice,
-  Panel,
-  Stack,
   type AccountSession,
   type AccountSessionListState,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { orderAccountSessions } from '../lib/account-sessions.js';
 import { recordedActivityLabel } from '../lib/activity-labels.js';

@@ -1,4 +1,4 @@
-import type { DocumentSection } from '@becomuna/brentwood';
+import type { DocumentSection } from '@becomuna/brentwood/pages';
 
 export type PublicDocumentKind = 'privacy' | 'terms' | 'help';
 

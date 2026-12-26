@@ -1,4 +1,5 @@
-import type { LaunchSiteStory, PageCommandState } from '@becomuna/brentwood';
+import type { PageCommandState } from '@becomuna/brentwood';
+import type { LaunchSiteStory } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { unwrap } from './api.js';
 import { commandState } from './page-state.js';

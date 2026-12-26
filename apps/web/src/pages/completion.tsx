@@ -1,4 +1,4 @@
-import { CompletionPolicyPage } from '@becomuna/brentwood';
+import { CompletionPolicyPage } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { withReceipt } from '../lib/command-receipt';
 import { useAdministrationForm } from '../lib/administration-form';

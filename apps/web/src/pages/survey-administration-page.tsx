@@ -1,5 +1,4 @@
 import {
-  SurveyAdministrationPage as BrentwoodSurveyAdministrationPage,
   type SurveyBranchDraft,
   type SurveyCampaignDraft,
   type SurveyCampaignOpeningDraft,
@@ -7,7 +6,8 @@ import {
   type SurveyInvitationDraft,
   type SurveyPublicationDraft,
   type SurveyQuestionDraft,
-} from '@becomuna/brentwood';
+  SurveyAdministrationPage as BrentwoodSurveyAdministrationPage,
+} from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { formErrors, requiredError } from '../lib/administration-form.js';
