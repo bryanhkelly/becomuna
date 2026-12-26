@@ -32,19 +32,19 @@
   "brentwood": {
     "repository": "bryanhkelly/brentwood",
     "renamedFrom": "bryanhkelly/design-system",
-    "sourceSha": "c60a2853795a1b05fb843c716bfd330c7940f11f",
+    "sourceSha": "7d6a26559fbcaa16c6f50da836de7746c581b586",
     "packageName": "@becomuna/brentwood",
     "packageVersion": "1.0.0-alpha.1",
     "artifactId": null,
     "artifactName": "local-pack",
-    "artifactDigestSha256": "b75c9820b9fe01d88f418cee455f06d3d8de455dfb8a8f01fb618249053f85c1",
+    "artifactDigestSha256": "74662a3c93b482583f8bc42183f6b03dca735c50c56776e315c7930a14ee3164",
     "artifactUri": null,
     "tarball": "becomuna-brentwood-1.0.0-alpha.1.tgz",
-    "tarballSha256": "b75c9820b9fe01d88f418cee455f06d3d8de455dfb8a8f01fb618249053f85c1",
-    "npmIntegrity": "sha512-raWRa2ZtXZ9/x/BYuGDL6K/W1A/To5TGoMMkCn3X7UyYogLLFHmpi5/T+98ixcRC489x2U99J2c+EfMnuOi0KA==",
+    "tarballSha256": "74662a3c93b482583f8bc42183f6b03dca735c50c56776e315c7930a14ee3164",
+    "npmIntegrity": "sha512-FDRig1FJmn9RONSjRY1SDMu8TDKo8Lrd9LLYSz36Fm0f7Hi7Y3g/4W57GUYPuQ4WVPrahPkpWQKCp7bPtqTs4Q==",
     "ciRun": null,
     "peerReact": "^19.2.0",
     "localNode": "24.22.1",
-    "status": "local-pack-calendar-day-plus"
+    "status": "local-pack-calendar-recommendations"
   }
 }

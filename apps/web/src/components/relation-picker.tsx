@@ -1,4 +1,9 @@
-import { Combobox, Field, type ComboboxOption } from '@becomuna/brentwood';
+import {
+  Button,
+  Combobox,
+  Field,
+  type ComboboxOption,
+} from '@becomuna/brentwood';
 import { useState, type FormEvent } from 'react';
 import { unwrap } from '../lib/api.js';
 import {
@@ -26,6 +31,7 @@ export function RelationPicker({
   disabled?: boolean;
 }) {
   const { client, scopeKey } = useScopedSdk();
+  const [open, setOpen] = useState(Boolean(value));
   const [query, setQuery] = useState('');
   const name = useDebounced(query.trim());
   const search = useSdkQuery(
@@ -54,6 +60,42 @@ export function RelationPicker({
       : []),
     ...found,
   ];
+  if (value) {
+    return (
+      <Field
+        label="Related to"
+        description="Optional. An organization, program or class. Only people in the appointment see it."
+      >
+        <div className="page-stack">
+          <span>{appointmentRelationLabel(value)}</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={disabled}
+            onClick={() => {
+              onChange(null);
+              setOpen(false);
+            }}
+          >
+            Remove
+          </Button>
+        </div>
+      </Field>
+    );
+  }
+  if (!open) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+      >
+        Related to
+      </Button>
+    );
+  }
   return (
     <div
       onInput={(event: FormEvent<HTMLDivElement>) => {

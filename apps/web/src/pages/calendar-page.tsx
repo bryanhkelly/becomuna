@@ -5,6 +5,7 @@ import {
 } from '@becomuna/brentwood';
 import {
   type CalendarCreateForm,
+  type NewPersonalAppointmentDraft,
   type OrganizationEventDraft,
   type SchoolClosureKind,
   CalendarPage as CalendarSurface,
@@ -28,6 +29,7 @@ import {
 } from 'react-router-dom';
 import { calendarFeedAddress } from '../lib/calendar-feed.js';
 import { formText } from '../components/operation-form.js';
+import { AppointmentInvitees } from '../components/appointment-invitees.js';
 import { useAppointmentCreate } from '../components/appointment-create.js';
 import { useMeetingLaunch } from '../components/meeting-launch-button.js';
 import {
@@ -68,6 +70,8 @@ import {
   accountCalendarEntry,
   type AccountCalendarSource,
   dateFromKey,
+  calendarTimeErrors,
+  defaultAppointmentStart,
   localDateKey,
   localDateTimeInstant,
   monthCalendarGrid,
@@ -186,12 +190,14 @@ const eventFields: readonly OperationField[] = [
     label: 'Start (local time)',
     type: 'datetime-local',
     required: true,
+    validate: (value) => calendarTimeErrors(value, '9999-12-31T23:59').start,
   },
   {
     name: 'end',
     label: 'End (local time)',
     type: 'datetime-local',
     required: true,
+    validate: (value, values) => calendarTimeErrors(values['start'], value).end,
   },
   {
     name: 'repeat',
@@ -326,6 +332,42 @@ interface Exportable {
  * is the same calendar with that entry open, and `/calendar/new` with the new
  * appointment form open.
  */
+/** Keep the calendar on the day named by an open create form. */
+function keepCreateDateVisible(
+  form: CalendarCreateForm | undefined,
+  selectedDate: string,
+  onDate: (date: string) => void,
+): CalendarCreateForm | undefined {
+  if (!form) return undefined;
+  if (form.kind === 'appointment') {
+    return {
+      ...form,
+      form: {
+        ...form.form,
+        onDraftChange: (next: NewPersonalAppointmentDraft) => {
+          form.form.onDraftChange(next);
+          const day = next.start.slice(0, 10);
+          if (day && day !== selectedDate) onDate(day);
+        },
+      },
+    };
+  }
+  if (form.kind === 'organization-event') {
+    return {
+      ...form,
+      form: {
+        ...form.form,
+        onDraftChange: (next: OrganizationEventDraft) => {
+          form.form.onDraftChange(next);
+          const day = next.start.slice(0, 10);
+          if (day && day !== selectedDate) onDate(day);
+        },
+      },
+    };
+  }
+  return form;
+}
+
 export function CalendarPage() {
   const { client, session, scopeKey, context, headers } = useScopedSdk();
   const navigate = useGuardedNavigate();
@@ -858,6 +900,28 @@ export function CalendarPage() {
                 onSubmit: () => editor.saveChange([account.refetch]),
               },
               followingCount: editor.following,
+              ...(editor.open
+                ? {
+                    invitees: (
+                      <AppointmentInvitees
+                        eventId={eventId}
+                        invitees={event.participants
+                          .filter(
+                            (participant) => participant.role === 'invitee',
+                          )
+                          .map((participant) => ({
+                            personId: participant.personId,
+                            displayName: participant.personName,
+                          }))}
+                        disabled={editor.change.pending}
+                        refresh={async () => {
+                          await editor.appointment.refetch();
+                          await account.refetch();
+                        }}
+                      />
+                    ),
+                  }
+                : {}),
               onCancel: () => setEditingAppointment(undefined),
             },
           }
@@ -1114,10 +1178,14 @@ export function CalendarPage() {
 
   function openAppointment(start?: string) {
     setCreating(undefined);
+    const chosen =
+      start ??
+      defaultAppointmentStart(selectedDate) ??
+      defaultAppointmentStart(localDateKey(new Date()));
     navigate(
       '/calendar/new' +
-        locationSearch(start?.slice(0, 10) ?? selectedDate) +
-        (start ? `&start=${encodeURIComponent(start)}` : ''),
+        locationSearch(chosen?.slice(0, 10) ?? selectedDate) +
+        (chosen ? `&start=${encodeURIComponent(chosen)}` : ''),
     );
   }
 
@@ -1381,7 +1449,10 @@ export function CalendarPage() {
     setLocation({ date: localDateKey(next) });
   }
 
-  const form = createForm();
+  const openedForm = createForm();
+  const form = keepCreateDateVisible(openedForm, selectedDate, (date) =>
+    setLocation({ date }),
+  );
   return (
     <CalendarSurface
       frameId="main-content"
@@ -1402,6 +1473,7 @@ export function CalendarPage() {
       onNext={() => move(1)}
       onToday={() => setLocation({ date: localDateKey(new Date()) })}
       today={localDateKey(new Date())}
+      nowMinute={new Date().getHours() * 60 + new Date().getMinutes()}
       timeGrid
       {...(canAddAppointment
         ? {

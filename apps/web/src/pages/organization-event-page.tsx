@@ -43,6 +43,7 @@ import {
   eventVisibilityLabel,
 } from '../lib/organization-events.js';
 import {
+  calendarTimeErrors,
   localDateTimeInput,
   localDateTimeInstant,
 } from '../lib/personal-calendar.js';
@@ -555,6 +556,12 @@ export function OrganizationEventPage() {
                     type: 'datetime-local',
                     required: true,
                     initialValue: localDateTimeInput(event.startsAt),
+                    validate: (value) =>
+                      calendarTimeErrors(
+                        value,
+                        '9999-12-31T23:59',
+                        localDateTimeInput(event.startsAt),
+                      ).start,
                   },
                   {
                     name: 'end',
@@ -562,6 +569,8 @@ export function OrganizationEventPage() {
                     type: 'datetime-local',
                     required: true,
                     initialValue: localDateTimeInput(event.endsAt),
+                    validate: (value, values) =>
+                      calendarTimeErrors(values['start'], value).end,
                   },
                 ]}
                 submitLabel="Reschedule"
@@ -612,6 +621,12 @@ export function OrganizationEventPage() {
                       type: 'datetime-local',
                       required: true,
                       initialValue: localDateTimeInput(event.startsAt),
+                      validate: (value) =>
+                        calendarTimeErrors(
+                          value,
+                          '9999-12-31T23:59',
+                          localDateTimeInput(event.startsAt),
+                        ).start,
                     },
                     {
                       name: 'end',
@@ -619,6 +634,8 @@ export function OrganizationEventPage() {
                       type: 'datetime-local',
                       required: true,
                       initialValue: localDateTimeInput(event.endsAt),
+                      validate: (value, values) =>
+                        calendarTimeErrors(values['start'], value).end,
                     },
                   ]}
                   submitLabel="Change this and following"

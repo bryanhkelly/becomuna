@@ -2,12 +2,12 @@
   "name": "@becomuna/brentwood",
   "version": "1.0.0-alpha.1",
   "filename": "becomuna-brentwood-1.0.0-alpha.1.tgz",
-  "integrity": "sha512-raWRa2ZtXZ9/x/BYuGDL6K/W1A/To5TGoMMkCn3X7UyYogLLFHmpi5/T+98ixcRC489x2U99J2c+EfMnuOi0KA==",
-  "sha256": "b75c9820b9fe01d88f418cee455f06d3d8de455dfb8a8f01fb618249053f85c1",
-  "sourceRevision": "c60a2853795a1b05fb843c716bfd330c7940f11f",
+  "integrity": "sha512-FDRig1FJmn9RONSjRY1SDMu8TDKo8Lrd9LLYSz36Fm0f7Hi7Y3g/4W57GUYPuQ4WVPrahPkpWQKCp7bPtqTs4Q==",
+  "sha256": "74662a3c93b482583f8bc42183f6b03dca735c50c56776e315c7930a14ee3164",
+  "sourceRevision": "7d6a26559fbcaa16c6f50da836de7746c581b586",
   "sourceClean": true,
   "node": "v24.22.1",
   "ciRunId": null,
   "ciRunAttempt": null,
-  "verification": "local pack of Brentwood cursor/calendar-day-plus-72d4 c60a2853; not a CI integration-candidate artifact"
+  "verification": "local pack of Brentwood cursor/calendar-recommendations-72d4 7d6a2655; not a CI integration-candidate artifact"
 }

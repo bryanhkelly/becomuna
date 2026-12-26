@@ -76,6 +76,19 @@ void test('personal calendar events require a positive bounded interval', () => 
     ),
   );
   assert.throws(() => validatePersonalCalendarEvent('invalid', 'invalid'));
+  assert.throws(() =>
+    validatePersonalCalendarEvent(
+      '2020-01-01T18:00:00Z',
+      '2020-01-01T19:00:00Z',
+    ),
+  );
+  assert.doesNotThrow(() =>
+    validatePersonalCalendarEvent(
+      '2020-01-01T18:00:00Z',
+      '2020-01-01T19:30:00Z',
+      { previousStart: '2020-01-01T18:00:00Z' },
+    ),
+  );
 });
 
 void test('personal calendar migration wraps and records the forward artifact', () => {

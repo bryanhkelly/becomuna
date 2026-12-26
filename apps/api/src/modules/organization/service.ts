@@ -21,6 +21,39 @@ import {
 import { instant, pageInput, pageOf } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
+function validateOrganizationEventTimes(
+  start: string,
+  end: string,
+  options: { previousStart?: string } = {},
+) {
+  const from = Date.parse(start);
+  const until = Date.parse(end);
+  if (
+    !Number.isFinite(from) ||
+    !Number.isFinite(until) ||
+    until <= from ||
+    until - from > 31 * 24 * 60 * 60 * 1000
+  ) {
+    throw new ApiError(
+      400,
+      'invalid_request',
+      'Choose an end after the start, within 31 days.',
+      { fields: { end: ['Choose an end after the start.'] } },
+    );
+  }
+  const moved =
+    options.previousStart === undefined ||
+    Date.parse(options.previousStart) !== from;
+  if (moved && from <= Date.now()) {
+    throw new ApiError(
+      400,
+      'invalid_request',
+      'Choose a start that is still ahead.',
+      { fields: { start: ['Choose a start that is still ahead.'] } },
+    );
+  }
+}
+
 function assertOrganization(
   header: string | undefined,
   organizationId: string,
@@ -3147,6 +3180,7 @@ export function createOrganizationEventService(database: Database) {
         false,
         async (sql, principal) => {
           requireOperationWorkspace(principal, body.operationId);
+          validateOrganizationEventTimes(body.startsAt, body.endsAt);
           const result = await repository.createOrganizationEvent(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -3247,6 +3281,12 @@ export function createOrganizationEventService(database: Database) {
         credential,
         false,
         async (sql, principal) => {
+          const current = one(
+            (await repository.getOrganizationEvent(sql, eventId)).rows,
+          );
+          validateOrganizationEventTimes(body.startsAt, body.endsAt, {
+            previousStart: current.starts_at.toISOString(),
+          });
           const result = await repository.rescheduleOrganizationEvent(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -3273,6 +3313,7 @@ export function createOrganizationEventService(database: Database) {
         false,
         async (sql, principal) => {
           requireOperationWorkspace(principal, body.operationId);
+          validateOrganizationEventTimes(body.startsAt, body.endsAt);
           const rows = await repository.createOrganizationEventSeries(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -3366,6 +3407,12 @@ export function createOrganizationEventService(database: Database) {
         credential,
         false,
         async (sql, principal) => {
+          const current = one(
+            (await repository.getOrganizationEvent(sql, eventId)).rows,
+          );
+          validateOrganizationEventTimes(body.startsAt, body.endsAt, {
+            previousStart: current.starts_at.toISOString(),
+          });
           const rows = await repository.changeOrganizationEventSeriesFrom(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,

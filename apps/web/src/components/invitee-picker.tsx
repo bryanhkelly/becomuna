@@ -74,8 +74,8 @@ export function InviteePicker({
         label="Invitees"
         description={
           operationId
-            ? 'Search people in this operation by name. Invitees see the event on their calendar once it is published, and are told about changes.'
-            : 'Optional. Search by name. Invitees see the organizer and themselves, not each other.'
+            ? `Search people in this operation by name. ${value.length} of 500. Invitees see the event on their calendar once it is published, and are told about changes.`
+            : `Optional. Search by name. ${value.length} of 25. Invitees see the organizer and themselves, not each other.`
         }
       >
         <Combobox

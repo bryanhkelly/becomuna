@@ -4,6 +4,8 @@ import {
   accountCalendarDestination,
   accountCalendarEntry,
   appointmentSlot,
+  calendarTimeErrors,
+  defaultAppointmentStart,
   accountCalendarSourceLabel,
   orderPersonalCalendar,
   personalCalendarMonth,
@@ -97,6 +99,44 @@ void test('a chosen calendar slot prefills an hour-long appointment', () => {
   assert.equal(appointmentSlot('2026-12-21'), undefined);
   assert.equal(appointmentSlot('2026-02-30T09:00'), undefined);
   assert.equal(appointmentSlot('javascript:alert(1)'), undefined);
+});
+
+void test('calendar times refuse a past start and an end that is not after it', () => {
+  assert.equal(
+    calendarTimeErrors('2020-01-01T09:00', '2020-01-01T10:00').start,
+    'Choose a start that is still ahead.',
+  );
+  assert.equal(
+    calendarTimeErrors(
+      '2020-01-01T09:00',
+      '2020-01-01T10:00',
+      '2020-01-01T09:00',
+    ).start,
+    undefined,
+  );
+  assert.equal(
+    calendarTimeErrors('2099-01-01T10:00', '2099-01-01T09:00').end,
+    'Choose an end after the start.',
+  );
+  assert.deepEqual(
+    calendarTimeErrors('2099-01-01T09:00', '2099-01-01T10:00'),
+    {},
+  );
+});
+
+void test('a future calendar day starts a new appointment at 9:00', () => {
+  assert.equal(
+    defaultAppointmentStart('2099-06-15', new Date('2099-06-01T15:00:00')),
+    '2099-06-15T09:00',
+  );
+  assert.equal(
+    defaultAppointmentStart('2099-06-01', new Date(2099, 5, 1, 10, 15)),
+    '2099-06-01T11:00',
+  );
+  assert.equal(
+    defaultAppointmentStart('2099-05-31', new Date(2099, 5, 1, 10, 15)),
+    undefined,
+  );
 });
 
 void test('entries with hosted video are marked online unless cancelled', () => {

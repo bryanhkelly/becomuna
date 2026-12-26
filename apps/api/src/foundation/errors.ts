@@ -167,6 +167,14 @@ function translateKnownDatabaseError(error: unknown): ApiError {
   }
 
   if (code === '23514' || code === '23503' || code === 'P0001') {
+    if (message.includes('start is in the past')) {
+      return new ApiError(
+        400,
+        'invalid_request',
+        'Choose a start that is still ahead.',
+        { fields: { start: ['Choose a start that is still ahead.'] } },
+      );
+    }
     if (message.includes('capacity') || message.includes('already booked')) {
       return new ApiError(
         409,

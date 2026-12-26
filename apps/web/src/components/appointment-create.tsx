@@ -7,6 +7,7 @@ import { usePageForm } from '../lib/page-form.js';
 import { commandState } from '../lib/page-state.js';
 import {
   appointmentSlot,
+  calendarTimeErrors,
   localDateTimeInstant,
   type AppointmentRelation,
 } from '../lib/personal-calendar.js';
@@ -37,12 +38,14 @@ const fields: OperationField<
     label: 'Start (local time)',
     type: 'datetime-local',
     required: true,
+    validate: (value) => calendarTimeErrors(value, '9999-12-31T23:59').start,
   },
   {
     name: 'end',
     label: 'End (local time)',
     type: 'datetime-local',
     required: true,
+    validate: (value, values) => calendarTimeErrors(values['start'], value).end,
   },
   {
     name: 'repeat',

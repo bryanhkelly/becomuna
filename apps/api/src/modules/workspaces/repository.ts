@@ -300,6 +300,38 @@ export function changePersonalCalendarEvent(
   );
 }
 
+export function invitePersonalCalendarEventPerson(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    eventId: string;
+    personId: string;
+  },
+) {
+  return sql.query<PersonalCalendarEventRow>(
+    `SELECT ${personalEventColumns}
+     FROM becomuna_auth.invite_my_calendar_event_person($1, $2, $3, $4)`,
+    [input.sessionId, input.digest, input.eventId, input.personId],
+  );
+}
+
+export function removePersonalCalendarEventInvitee(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    eventId: string;
+    personId: string;
+  },
+) {
+  return sql.query<PersonalCalendarEventRow>(
+    `SELECT ${personalEventColumns}
+     FROM becomuna_auth.remove_my_calendar_event_invitee($1, $2, $3, $4)`,
+    [input.sessionId, input.digest, input.eventId, input.personId],
+  );
+}
+
 export function cancelPersonalCalendarEvent(
   sql: Sql,
   input: { sessionId: string; digest: string; eventId: string },

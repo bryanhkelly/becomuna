@@ -3,6 +3,7 @@ import { unwrap } from './api.js';
 import type { OperationField } from './operation-draft.js';
 import { usePageForm } from './page-form.js';
 import {
+  calendarTimeErrors,
   localDateTimeInput,
   localDateTimeInstant,
 } from './personal-calendar.js';
@@ -94,6 +95,12 @@ export function useAppointmentEditor(eventId: string | null) {
       type: 'datetime-local',
       required: true,
       initialValue: event ? localDateTimeInput(event.startsAt) : '',
+      validate: (value) =>
+        calendarTimeErrors(
+          value,
+          '9999-12-31T23:59',
+          event ? localDateTimeInput(event.startsAt) : undefined,
+        ).start,
     },
     {
       name: 'end',
@@ -101,6 +108,8 @@ export function useAppointmentEditor(eventId: string | null) {
       type: 'datetime-local',
       required: true,
       initialValue: event ? localDateTimeInput(event.endsAt) : '',
+      validate: (value, values) =>
+        calendarTimeErrors(values['start'], value).end,
     },
     {
       // Offered only when the series has later appointments; otherwise 'this'.

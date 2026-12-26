@@ -124,6 +124,47 @@ export function appointmentSlot(
   };
 }
 
+/** Field messages for a local start and end. A new start must still be ahead. */
+export function calendarTimeErrors(
+  start: unknown,
+  end: unknown,
+  previousStart?: string,
+): { start?: string; end?: string } {
+  const startText = typeof start === 'string' ? start : '';
+  const endText = typeof end === 'string' ? end : '';
+  const from = new Date(startText).getTime();
+  const until = new Date(endText).getTime();
+  const errors: { start?: string; end?: string } = {};
+  if (!startText || !Number.isFinite(from))
+    errors.start = 'Choose a date and start time.';
+  else if (
+    (previousStart === undefined || previousStart !== startText) &&
+    from <= Date.now()
+  )
+    errors.start = 'Choose a start that is still ahead.';
+  if (!endText || !Number.isFinite(until) || until <= from)
+    errors.end = 'Choose an end after the start.';
+  return errors;
+}
+
+/** A start on `date` at 9:00, or the next whole hour when 9:00 today has passed. */
+export function defaultAppointmentStart(
+  date: string,
+  now = new Date(),
+): string | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
+  let minute = 9 * 60;
+  if (date === localDateKey(now)) {
+    const current = now.getHours() * 60 + now.getMinutes();
+    if (current >= minute) minute = Math.ceil((current + 1) / 60) * 60;
+  } else if (date < localDateKey(now)) {
+    return undefined;
+  }
+  if (minute >= 24 * 60) return undefined;
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${date}T${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+}
+
 /** Instant from a `datetime-local` control value, read in the viewer's local time. */
 export function localDateTimeInstant(value: unknown): string {
   const date = new Date(typeof value === 'string' ? value : '');

@@ -330,6 +330,55 @@ export function registerWorkspaceRoutes(
       ),
   );
   app.post(
+    '/api/v1/me/calendar/events/:eventId/invitees',
+    {
+      schema: {
+        operationId: 'inviteMyCalendarEventPerson',
+        tags: ['Workspaces'],
+        summary: 'Add one invitee to a personal appointment',
+        security: [{ bearerAuth: [] }],
+        params: personalEventParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['personId'],
+          properties: { personId: uuidSchema },
+        },
+        response: personalEventCommandResponses,
+      },
+    },
+    async (request) =>
+      service.invitePersonalCalendarEventPerson(
+        bearerCredential(request.headers.authorization),
+        (request.params as { eventId: string }).eventId,
+        (request.body as { personId: string }).personId,
+      ),
+  );
+  app.post(
+    '/api/v1/me/calendar/events/:eventId/invitees/:personId/removal',
+    {
+      schema: {
+        operationId: 'removeMyCalendarEventInvitee',
+        tags: ['Workspaces'],
+        summary: 'Remove one invitee from a personal appointment',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['eventId', 'personId'],
+          properties: { eventId: uuidSchema, personId: uuidSchema },
+        },
+        response: personalEventCommandResponses,
+      },
+    },
+    async (request) =>
+      service.removePersonalCalendarEventInvitee(
+        bearerCredential(request.headers.authorization),
+        (request.params as { eventId: string; personId: string }).eventId,
+        (request.params as { eventId: string; personId: string }).personId,
+      ),
+  );
+  app.post(
     '/api/v1/me/calendar/events/:eventId/cancellation',
     {
       schema: {

@@ -70,7 +70,11 @@ export function validateWorkspaceCalendarRange(start: string, end: string) {
   }
 }
 
-export function validatePersonalCalendarEvent(start: string, end: string) {
+export function validatePersonalCalendarEvent(
+  start: string,
+  end: string,
+  options: { previousStart?: string; now?: number } = {},
+) {
   const from = Date.parse(start);
   const until = Date.parse(end);
   if (
@@ -82,7 +86,19 @@ export function validatePersonalCalendarEvent(start: string, end: string) {
     throw new ApiError(
       400,
       'invalid_request',
-      'Choose a positive event interval of up to 366 days.',
+      'Choose an end after the start, within 366 days.',
+      { fields: { end: ['Choose an end after the start.'] } },
+    );
+  }
+  const moved =
+    options.previousStart === undefined ||
+    Date.parse(options.previousStart) !== from;
+  if (moved && from <= (options.now ?? Date.now())) {
+    throw new ApiError(
+      400,
+      'invalid_request',
+      'Choose a start that is still ahead.',
+      { fields: { start: ['Choose a start that is still ahead.'] } },
     );
   }
 }
@@ -375,6 +391,9 @@ export function createWorkspaceService(database: Database) {
         endsAt: string;
       },
     ) {
+      validatePersonalCalendarEvent(body.startsAt, body.endsAt, {
+        previousStart: body.expectedStartsAt,
+      });
       return withSessionPrincipal(
         database,
         credential,
@@ -387,6 +406,51 @@ export function createWorkspaceService(database: Database) {
             eventId,
             ...body,
           });
+          return projectPersonalCalendarEvent(sql, one(rows.rows));
+        },
+      );
+    },
+    invitePersonalCalendarEventPerson(
+      credential: string,
+      eventId: string,
+      personId: string,
+    ) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          const rows = await repository.invitePersonalCalendarEventPerson(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            eventId,
+            personId,
+          });
+          return projectPersonalCalendarEvent(sql, one(rows.rows));
+        },
+      );
+    },
+    removePersonalCalendarEventInvitee(
+      credential: string,
+      eventId: string,
+      personId: string,
+    ) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          const rows = await repository.removePersonalCalendarEventInvitee(
+            sql,
+            {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              eventId,
+              personId,
+            },
+          );
           return projectPersonalCalendarEvent(sql, one(rows.rows));
         },
       );
@@ -485,13 +549,18 @@ export function createWorkspaceService(database: Database) {
       eventId: string,
       body: { title: string; startsAt: string; endsAt: string },
     ) {
-      validatePersonalCalendarEvent(body.startsAt, body.endsAt);
       return withSessionPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
           requirePersonalParticipation(principal);
+          const current = one(
+            (await repository.personalCalendarEvent(sql, eventId)).rows,
+          );
+          validatePersonalCalendarEvent(body.startsAt, body.endsAt, {
+            previousStart: current.starts_at.toISOString(),
+          });
           const rows = await repository.changePersonalCalendarSeriesFrom(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
