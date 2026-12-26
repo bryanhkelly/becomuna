@@ -9,7 +9,8 @@ import {
 } from '@becomuna/brentwood/pages';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Inline, Link } from '@becomuna/brentwood';
+import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { PersonRecordLinks } from '../components/person-record-links.js';
 import { useDirectoryOrganization } from '../lib/directory-organization.js';
 import {
@@ -333,6 +334,26 @@ export function RegistrarPage() {
             status: item.status,
           })),
         onRetryStudents: () => void students.refetch(),
+        fieldTripsHref: '/field-trips',
+        enrichmentHref: '/enrichment',
+        schoolYearHref: '/registrar/school-year',
+        courseChangesHref: '/registrar/course-changes',
+        recordsTransferHref: '/registrar/records-transfer',
+        credentialDeliveryHref: '/registrar/credential-delivery',
+        healthReviewHref: '/registrar/health-review',
+        diplomaHref: '/registrar/diplomas',
+        schoolOperations: (
+          <Inline>
+            <Link asChild>
+              <RouterLink to="/registrar/inquiries">
+                Public website inquiries
+              </RouterLink>
+            </Link>
+            <Link asChild>
+              <RouterLink to="/notifications">Family alerts</RouterLink>
+            </Link>
+          </Inline>
+        ),
         admissions: <RegistrarAdmissionQueue />,
         reportCards: (
           <ReportCardAdministration

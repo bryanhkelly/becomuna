@@ -12,7 +12,7 @@ Registrar, authorized issuer, learner and represented guardian.
 
 ## Capabilities
 
-Official grades, report cards, transcripts, certificates, badges and typed learning credentials.
+Official grades, report cards, transcripts, certificates, badges and typed learning credentials. Credential delivery authorizes a verified recipient to receive an issued transcript or diploma, then revoke that release and read its access history.
 
 ## Business rules
 
@@ -20,7 +20,7 @@ Transcript issuance requires an enabled institutional capability and adopted off
 
 ## Lifecycle
 
-Adopt official evidence, issue immutable record, read/deliver authorized artifact, correct or supersede with lineage.
+Adopt official evidence, issue immutable record, read/deliver authorized artifact, correct or supersede with lineage. A credential release is authorized to one recipient for a stated purpose and expiry, then revoked or downloaded with an access record. A diploma remains issued until a registrar revokes it with a reason.
 
 ## Authorization
 
