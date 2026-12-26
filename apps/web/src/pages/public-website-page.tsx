@@ -96,53 +96,43 @@ function PublicInquiry({
       ),
   );
   const form = forms.data?.items[0];
-  if (!forms.loading && !forms.error && !form) return null;
+  // A visitor sees the form only when the school offers one that can be used.
+  if (!form) return null;
   return (
     <Panel
       title="Ask about this school"
       description="Send an inquiry. The school receives it for follow-up. This does not enroll a learner."
     >
-      <QueryState
-        loading={forms.loading ? 'Loading the inquiry form.' : undefined}
-        error={forms.error ? 'The inquiry form is unavailable.' : undefined}
-        onRetry={() => void forms.refetch()}
-      >
-        {form?.consentText ? <p>{form.consentText}</p> : null}
-        {form ? (
-          <OperationForm
-            fields={[
-              { name: 'name', label: 'Your name', required: true },
-              { name: 'email', label: 'Email', required: true },
-              {
-                name: 'message',
-                label: 'Message',
-                required: true,
-                type: 'textarea',
+      {form.consentText ? <p>{form.consentText}</p> : null}
+      <OperationForm
+        fields={[
+          { name: 'name', label: 'Your name', required: true },
+          { name: 'email', label: 'Email', required: true },
+          {
+            name: 'message',
+            label: 'Message',
+            required: true,
+            type: 'textarea',
+          },
+        ]}
+        submitLabel="Send inquiry"
+        successLabel="Inquiry sent."
+        onSubmit={async (values) =>
+          unwrap(
+            await client.POST('/api/v1/public/websites/{hostname}/inquiries', {
+              params: { path: { hostname } },
+              body: {
+                formId: form.formId,
+                versionId: form.versionId,
+                name: formText(values['name']).trim(),
+                email: formText(values['email']).trim(),
+                message: formText(values['message']).trim(),
+                idempotencyKey: String(values.idempotencyKey),
               },
-            ]}
-            submitLabel="Send inquiry"
-            successLabel="Inquiry sent."
-            onSubmit={async (values) =>
-              unwrap(
-                await client.POST(
-                  '/api/v1/public/websites/{hostname}/inquiries',
-                  {
-                    params: { path: { hostname } },
-                    body: {
-                      formId: form.formId,
-                      versionId: form.versionId,
-                      name: formText(values['name']).trim(),
-                      email: formText(values['email']).trim(),
-                      message: formText(values['message']).trim(),
-                      idempotencyKey: String(values.idempotencyKey),
-                    },
-                  },
-                ),
-              )
-            }
-          />
-        ) : null}
-      </QueryState>
+            }),
+          )
+        }
+      />
     </Panel>
   );
 }
@@ -169,35 +159,29 @@ function PublicEnrichment({
       ),
   );
   const items = seasons.data?.items ?? [];
-  if (!seasons.loading && !seasons.error && items.length === 0) return null;
+  if (items.length === 0) return null;
   return (
     <Panel
       title="Summer and after-school"
       description="Sign in to register a learner. Capacity, consent and waitlist follow the class registration rules."
     >
-      <QueryState
-        loading={seasons.loading ? 'Loading seasons.' : undefined}
-        error={seasons.error ? 'Seasons are unavailable.' : undefined}
-        onRetry={() => void seasons.refetch()}
-      >
-        <ul className="workspace-list">
-          {items.map((item) => (
-            <li key={item.classId}>
-              <strong>{item.title}</strong>
-              <span>
-                {item.classTitle} · {item.deploymentName}
-              </span>
-              {item.registrationOpen ? (
-                <Button asChild size="sm">
-                  <Link to={item.registrationHref}>Register</Link>
-                </Button>
-              ) : (
-                <StatusBadge>Registration closed</StatusBadge>
-              )}
-            </li>
-          ))}
-        </ul>
-      </QueryState>
+      <ul className="workspace-list">
+        {items.map((item) => (
+          <li key={item.classId}>
+            <strong>{item.title}</strong>
+            <span>
+              {item.classTitle} · {item.deploymentName}
+            </span>
+            {item.registrationOpen ? (
+              <Button asChild size="sm">
+                <Link to={item.registrationHref}>Register</Link>
+              </Button>
+            ) : (
+              <StatusBadge>Registration closed</StatusBadge>
+            )}
+          </li>
+        ))}
+      </ul>
     </Panel>
   );
 }
