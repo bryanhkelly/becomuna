@@ -13,6 +13,7 @@ import {
   syntheticNativeEmail,
   syntheticNativePersonas,
 } from './synthetic-native-personas.mjs';
+import { seedClassroomConnectBrowser } from './classroom-connect-browser-seed.mjs';
 
 // Reuse the migrated, seeded CI database and the shared native-auth fixtures.
 // Never run against a deployment or a shared database.
@@ -29,11 +30,15 @@ const evidence = '/tmp/becomuna-brentwood-browser';
 const attendanceSessionId = '1000000c-0000-4000-8000-000000000002';
 const classroomPlanOccurrenceId = '1000000d-0000-4000-8000-000000000061';
 const classroomConnectOccurrenceId = '1000000d-0000-4000-8000-000000000031';
-const classroomConnectRunId = '1000000d-0000-4000-8000-000000000050';
+/** @type {string} */
+let classroomConnectRunId = '1000000d-0000-4000-8000-000000000050';
+const classroomPrimarySupervisionStaffId =
+  '1000000d-0000-4000-8000-000000000041';
 const classroomConnectClassId = '1000000d-0000-4000-8000-000000000001';
 const classroomSupervisionBlockId = '1000000d-0000-4000-8000-000000000040';
 const classroomActivityTitle = 'Browser check-in';
-const classroomActivityPrompt = 'Name one thing you learned today.';
+const classroomActivityPrompt = 'Where are you learning today?';
+const classroomPollChoices = 'Harbor Hall\nAt home';
 /** @type {string | undefined} */
 let classroomJoinLink;
 const runtimePassword = randomBytes(24).toString('hex');
@@ -459,19 +464,7 @@ try {
     ],
     { stdio: 'inherit' },
   );
-  execFileSync(
-    'psql',
-    [
-      '-d',
-      owner.toString(),
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-X',
-      '-f',
-      'packages/database/schema/fixtures/classroom_connect_browser.sql',
-    ],
-    { stdio: 'inherit' },
-  );
+  seedClassroomConnectBrowser(owner.toString());
   execFileSync(
     'psql',
     [
@@ -1629,6 +1622,42 @@ try {
             exact: true,
           })
           .waitFor();
+        const dutyCheckedIn = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            new URL(response.url()).pathname ===
+              `/api/v1/supervision-assignments/${classroomPrimarySupervisionStaffId}/duty`,
+        );
+        await page
+          .getByRole('button', { name: 'Check in for duty', exact: true })
+          .click();
+        assert.equal((await dutyCheckedIn).status(), 200);
+        await page
+          .getByText('You are checked in for room duty.', { exact: false })
+          .waitFor();
+        coverage.push({
+          persona: persona.key,
+          destination: connectDestination,
+          check: 'classroom-duty-check-in',
+        });
+        const openedRun = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            new URL(response.url()).pathname.endsWith('/open'),
+        );
+        await page
+          .getByRole('button', { name: 'Open run', exact: true })
+          .click();
+        const openResponse = await openedRun;
+        assert.equal(openResponse.status(), 200, await openResponse.text());
+        const openBody = await openResponse.json();
+        assert.ok(openBody.runId);
+        classroomConnectRunId = openBody.runId;
+        coverage.push({
+          persona: persona.key,
+          destination: connectDestination,
+          check: 'classroom-open-run',
+        });
         await page
           .getByRole('button', { name: 'Generate new code', exact: true })
           .click();
@@ -1656,6 +1685,13 @@ try {
         await page
           .getByLabel('Question', { exact: true })
           .fill(classroomActivityPrompt);
+        const kindControl = page.getByLabel('Response kind', { exact: true });
+        if ((await kindControl.count()) > 0) {
+          await kindControl.selectOption('single');
+          await page
+            .getByLabel('Choices (one per line)', { exact: true })
+            .fill(classroomPollChoices);
+        }
         const released = page.waitForResponse(
           (response) =>
             response.request().method() === 'POST' &&
@@ -1917,15 +1953,20 @@ try {
         await page.getByText(classroomActivityPrompt, { exact: true }).waitFor({
           timeout: 60_000,
         });
-        await page
-          .getByLabel('Your response (required)', { exact: true })
-          .fill('Browser acceptance response.');
+        const pollOption = page.getByRole('radio', { name: 'Harbor Hall' });
         const responded = page.waitForResponse(
           (response) =>
             response.request().method() === 'POST' &&
             response.url().includes('/api/v1/activity-releases/') &&
             response.url().endsWith('/responses'),
         );
+        if ((await pollOption.count()) > 0) {
+          await pollOption.check();
+        } else {
+          await page
+            .getByLabel('Your response (required)', { exact: true })
+            .fill('Browser acceptance response.');
+        }
         await page
           .getByRole('button', { name: 'Submit response', exact: true })
           .click();
@@ -1938,6 +1979,71 @@ try {
           check: 'classroom-learner-pair-response',
         });
         visited.add(destination);
+
+        const teacherSession = await openSyntheticNativeSession({
+          personaKey: 'teacher',
+          organizationId: '10000000-0000-4000-8000-000000000013',
+          baseUrl: apiUrl,
+          accessCode,
+        });
+        const teacherContext = await browser.newContext({
+          viewport: { width: 1440, height: 900 },
+        });
+        try {
+          const teacherPage = await signedInPage(
+            teacherContext,
+            teacherSession,
+            '10000000-0000-4000-8000-000000000013',
+          );
+          await teacherPage.goto(
+            new URL(
+              `/sessions/${classroomConnectOccurrenceId}`,
+              webUrl,
+            ).toString(),
+          );
+          await assertWorkspace(teacherPage);
+          const closeActivity = teacherPage.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              new URL(response.url()).pathname.endsWith('/close'),
+          );
+          const closeButton = teacherPage.getByRole('button', {
+            name: /^Close /,
+          });
+          if ((await closeButton.count()) > 0) {
+            await closeButton.first().click();
+            assert.equal(
+              (await closeActivity).status(),
+              200,
+              await (await closeActivity).text(),
+            );
+            coverage.push({
+              persona: 'teacher',
+              destination: `/sessions/${classroomConnectOccurrenceId}`,
+              check: 'classroom-close-activity',
+            });
+          }
+          const finished = teacherPage.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              new URL(response.url()).pathname.endsWith('/finish'),
+          );
+          await teacherPage
+            .getByRole('button', { name: 'Finish run', exact: true })
+            .click();
+          assert.equal(
+            (await finished).status(),
+            200,
+            await (await finished).text(),
+          );
+          coverage.push({
+            persona: 'teacher',
+            destination: `/sessions/${classroomConnectOccurrenceId}`,
+            check: 'classroom-finish-run',
+          });
+        } finally {
+          await teacherContext.close();
+        }
       }
       if (persona.key === 'site-leader') {
         // Native authorized site leader, actual API, production-built UI.
@@ -2704,6 +2810,46 @@ try {
         coverage.push({ persona: persona.key, destination: siteDestination });
         visited.add(settingsDestination);
         visited.add(siteDestination);
+        await page.goto(new URL(siteDestination, webUrl).toString());
+        await assertWorkspace(page);
+        await page
+          .getByRole('heading', { name: 'Registered classroom devices', exact: true })
+          .waitFor();
+        await page
+          .getByLabel('Device name', { exact: true })
+          .fill('Browser regression tablet');
+        await page.getByLabel('Category', { exact: true }).selectOption('tablet');
+        const deviceRegistered = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            new URL(response.url()).pathname.endsWith('/devices'),
+        );
+        await page
+          .getByRole('button', { name: 'Register this device', exact: true })
+          .click();
+        assert.equal((await deviceRegistered).status(), 200);
+        await page.getByText('Device registered.', { exact: true }).waitFor();
+        const deviceList = await opened.client.GET(
+          '/api/v1/sites/{siteId}/devices',
+          {
+            headers: { 'x-becomuna-organization': scope.organizationId },
+            params: {
+              path: { siteId: scope.siteId },
+              query: { limit: 99 },
+            },
+          },
+        );
+        assert.equal(deviceList.response.status, 200);
+        assert.ok(
+          deviceList.data?.items.some(
+            (device) => device.label === 'Browser regression tablet',
+          ),
+        );
+        coverage.push({
+          persona: persona.key,
+          destination: siteDestination,
+          check: 'site-device-register',
+        });
         // Launch Studio's website step (0176, 0177) is the six-step studio
         // over the seeded designs. The site leader, who manages this site but
         // not the organization, chooses a design, writes the content, saves

@@ -201,6 +201,8 @@ function LearnerRelease({
   const items = collectors.data?.items ?? [];
   const chosen = items.find((item) => item.authorizationId === authorizationId);
   const name = `${learner.givenName} ${learner.familyName}`;
+  const blockedRelease =
+    !collectors.loading && !collectors.error && items.length === 0;
 
   async function confirm() {
     if (!chosen || !verified || release.pending) return;
@@ -234,29 +236,38 @@ function LearnerRelease({
         : undefined;
 
   return (
-    <LearnerReleasePanel
-      learnerName={name}
-      adults={items.map((item) => ({
-        id: item.authorizationId,
-        name: `${item.givenName} ${item.familyName}`,
-      }))}
-      adultId={authorizationId}
-      onAdultChange={(id) => {
-        setAuthorizationId(id);
-        setVerified(false);
-      }}
-      verified={verified}
-      onVerifiedChange={setVerified}
-      command={
-        release.pending || collectors.loading
-          ? { kind: 'pending' }
-          : release.result
-            ? { kind: 'accepted', detail: release.result }
-            : { kind: 'idle' }
-      }
-      onConfirm={() => void confirm()}
-      onCancel={onCancel}
-      {...(error ? { error } : {})}
-    />
+    <>
+      {blockedRelease ? (
+        <Notice tone="attention">
+          No verified collector is available for this learner. Record or review
+          custody holds and guardian authorizations in Student Services before
+          attempting release.
+        </Notice>
+      ) : null}
+      <LearnerReleasePanel
+        learnerName={name}
+        adults={items.map((item) => ({
+          id: item.authorizationId,
+          name: `${item.givenName} ${item.familyName}`,
+        }))}
+        adultId={authorizationId}
+        onAdultChange={(id) => {
+          setAuthorizationId(id);
+          setVerified(false);
+        }}
+        verified={verified}
+        onVerifiedChange={setVerified}
+        command={
+          release.pending || collectors.loading
+            ? { kind: 'pending' }
+            : release.result
+              ? { kind: 'accepted', detail: release.result }
+              : { kind: 'idle' }
+        }
+        onConfirm={() => void confirm()}
+        onCancel={onCancel}
+        {...(error ? { error } : {})}
+      />
+    </>
   );
 }

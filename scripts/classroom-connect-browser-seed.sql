@@ -1,7 +1,7 @@
--- Disposable browser regression only. Builds on study_groups_browser.sql and
--- session_attendance_browser.sql. One in-progress facilitated session with an
--- activity plan, confirmed room reservation, site device policy, and checked-in
--- supervision duty so the facilitator console and Classroom Connect can pair.
+-- Browser regression seed (scripts/classroom-connect-browser-seed.mjs).
+-- Layers on study_groups_browser.sql and session_attendance_browser.sql.
+-- In-progress facilitated session with plan and supervision block; duty
+-- check-in and run open are exercised in the browser regression itself.
 BEGIN;
 
 INSERT INTO spaces(
@@ -404,32 +404,6 @@ INSERT INTO supervision_staff(
   '10000000-0000-4000-8000-000000003001',
   '10000000-0000-4000-8000-000000001003',
   now() - interval '1 hour'
-);
-
-INSERT INTO supervision_duty_events(
-  id, block_id, person_id, kind, occurred_at, recorded_by,
-  supervision_staff_id, staff_assignment_id, request_key
-) VALUES (
-  '1000000d-0000-4000-8000-000000000042',
-  '1000000d-0000-4000-8000-000000000040',
-  '10000000-0000-4000-8000-000000001003',
-  'check_in',
-  now() - interval '20 minutes',
-  '10000000-0000-4000-8000-000000001003',
-  '1000000d-0000-4000-8000-000000000041',
-  '1000000d-0000-4000-8000-000000000012',
-  '1000000d-0000-4000-8000-000000000043'
-);
-
-INSERT INTO session_delivery_runs(
-  id, session_id, delivery_mode, facilitator_id, state, started_at
-) VALUES (
-  '1000000d-0000-4000-8000-000000000050',
-  '1000000d-0000-4000-8000-000000000031',
-  'facilitated',
-  '10000000-0000-4000-8000-000000001003',
-  'running',
-  now() - interval '10 minutes'
 );
 
 SELECT becomuna_auth.ensure_role_permission(

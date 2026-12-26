@@ -1298,8 +1298,8 @@ export function createInstructionService(database: Database) {
                 ? { spaceId: row.space_id, name: row.space_name }
                 : null,
             blockId: row.block_id,
-            // Facilitated runs open only for a checked-in primary on the block.
-            supervisionRequired: row.delivery_mode === 'facilitated',
+            // Room staffing follows the supervision block, not delivery mode alone.
+            supervisionRequired: row.block_id !== null,
             canManage: row.can_manage,
           };
         },

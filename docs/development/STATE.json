@@ -269,8 +269,8 @@
       "spec": "work/CLASSROOM-CONNECT.md",
       "owner": "WS-CLASSROOM-CONNECT accountable agent (Claude Code cloud session, owner dispatch 2026-12-16)",
       "intake": "intake/classroom-connect/README.md",
-      "note": "0103 adult departure, 0119 departure rule and 0130 roster departures are on main and primary; 0133 site device administration is applied to primary. HTTP acceptance covers attendance verification and history, device pairing (outsider, wrong code, wrong key) and classroom and rehearsal media downloads; a connected learner without a workspace can download the playing video (API fix, no migration). Class age policy remains an unregistered candidate.",
-      "evidence": "log/2026-12/2026-12-18-classroom-connect-http-acceptance.md"
+      "note": "Safeguarding, device administration, native media routes and browser regression for duty, open run, pairing, poll/question, presentation, room presence, age designation, learner join, close/finish and site device registration are on main. HTTP acceptance in instruction-delivery.test.ts. Remaining: live LiveKit soak, scenario SC-02-07, handoff and registered-device pairing in browser, execution-brief intelligence.",
+      "evidence": "log/2026-12/2026-12-26-classroom-connect-acceptance-slices.md"
     },
     {
       "id": "WS-PRODUCT-COHESION",

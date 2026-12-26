@@ -22,11 +22,11 @@ Owner clarification, 2026-12-16: support 18+, under 18 and all ages as explicit 
 - Safe pickup (migration `0116-classroom-safe-pickup`; see the [development log](../log/2026-12/2026-12-17-classroom-connect-safe-pickup.md)): the roster states each learner's departure rule, room check-out is refused for anyone who may not leave alone, and supervising staff release a learner only to a verified collector.
 - Class age designation (migration `0119-class-age-policy`; see the [development log](../log/2026-12/2026-12-17-classroom-connect-class-age-policy.md)): `getClassAgePolicy` and `setClassAgePolicy` on the Class, enrollment eligibility enforced by a trigger on every enrollment path, and room departure resolved from the learner's Classes on the session. The class detail page shows the designation and lets a Class manager set it.
 - Room roster departures (migration `0130-classroom-roster-departures`; see the [development log](../log/2026-12/2026-12-18-classroom-connect-roster-departures.md)): the roster keeps each learner's latest presence, so a learner who left reads as departed and the departed count is real; applied to primary on 2026-12-18.
-- Next: organization and Program defaults at Class creation, explicit reconciliation of existing Classes before a designation is required, and an escalation path for a custody hold. `supervisionRequired` is still derived from delivery mode.
+- Next: organization and Program defaults at Class creation (new Classes only). Custody holds are recorded in Student Services; the supervision console directs staff when no verified collector is available.
 
 ## Traceability
 
-Database → domain service → API → OpenAPI → SDK → UI → acceptance. All operations below are registered Fastify routes in the instruction (or resources, for meeting launch; programs, for the Class age designation) module, emitted into the generated OpenAPI and SDK. "HTTP acceptance" means a disposable-database integration test calls the path. `scripts/web-browser-regression.mjs` now covers facilitator pairing, learner personal-device Classroom Connect, learner room presence and release, and the Class age designation on the production build (`classroom_connect_browser.sql`); remaining rows are not yet browser-exercised.
+Database → domain service → API → OpenAPI → SDK → UI → acceptance. All operations below are registered Fastify routes in the instruction (or resources, for meeting launch; programs, for the Class age designation) module, emitted into the generated OpenAPI and SDK. "HTTP acceptance" means a disposable-database integration test calls the path. `scripts/web-browser-regression.mjs` covers facilitator duty check-in, open run, pairing, poll or question release, presentation display, room presence and release, Class age designation, learner personal-device join and response, close activity, finish run, and site device registration using `scripts/classroom-connect-browser-seed.mjs` (not schema fixtures).
 
 | Operation                                  | Method and path                                                                 | UI consumer                                                                                                                          | HTTP acceptance | Disposition |
 | ------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------- | ----------- |
@@ -95,11 +95,12 @@ Database → domain service → API → OpenAPI → SDK → UI → acceptance. A
 
 ## Open gaps (priority order)
 
-1. Browser regression: facilitator plan sync, pairing, activity release, unauthenticated presentation display, learner connect/response, room check-in, adult check-out, minor release to a verified collector and the Class age designation (refusal, change, and departure following the Class) are covered; staff duty check-in/out, handoff and remaining UI rows are not.
-2. Run controls now pre-check the facilitated-run precondition (checked-in primary on the session's block) from the same shared supervision reads the room supervision panel uses; the server remains authoritative. Not yet browser-exercised.
-3. HTTP acceptance for attendance verification and history readback, device pairing denials (outsider, wrong code) and classroom and rehearsal media downloads is in `instruction-delivery.test.ts` ([log](../log/2026-12/2026-12-18-classroom-connect-http-acceptance.md)). It found and fixed a defect: the API refused classroom media to a connected learner without a workspace, which the database authorizes. The learner download is not yet browser-exercised.
-4. Site device administration and native online video are not yet browser-exercised; native video has not been verified against a real LiveKit project (it needs the hosting secrets).
-5. Teacher effectiveness, student experience and classroom intelligence enhancements per the execution brief, after the gaps above.
+1. Browser regression: core facilitator and learner flows, site device registration, and room safeguarding are covered; see [2026-12-26 acceptance slices log](../log/2026-12/2026-12-26-classroom-connect-acceptance-slices.md). Not yet browser-exercised: staff handoff, registered-device Classroom Connect pairing (device key), rehearsal download, in-run media control and playback, assisted response, and external meeting launch.
+2. HTTP acceptance for attendance verification, pairing denials, polls, handoff, custody holds, site devices and media downloads remains in `instruction-delivery.test.ts` ([log](../log/2026-12/2026-12-18-classroom-connect-http-acceptance.md)).
+3. Native online video has not been verified against a real LiveKit project (hosting secrets and worker soak).
+4. Registered business scenarios (SC-02-07, COGIC exceptions, SC-02-08) are not executed end to end.
+5. Teacher effectiveness, student experience and classroom intelligence enhancements per the execution brief.
+6. Organization and Program defaults at Class creation (new Classes only).
 
 ## Integration status
 

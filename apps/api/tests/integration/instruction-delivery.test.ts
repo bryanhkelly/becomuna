@@ -516,6 +516,13 @@ void test(
         ).response.status,
         200,
       );
+      const supervisionRead = await client.GET(
+        '/api/v1/class-sessions/{occurrenceId}/supervision',
+        { params: { path: { occurrenceId } } },
+      );
+      assert.equal(supervisionRead.response.status, 200);
+      assert.equal(supervisionRead.data?.supervisionRequired, true);
+      assert.equal(supervisionRead.data?.blockId, blockId);
       // Checked-in staff still cannot open a session without an activity plan.
       assert.equal(
         (
