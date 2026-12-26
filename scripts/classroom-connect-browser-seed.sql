@@ -411,6 +411,74 @@ VALUES (
   '1000000d-0000-4000-8000-000000000010'
 );
 
+-- Duty check-in requires a current eligible staffing decision for each
+-- supervision assignment. The browser regression checks both staff in.
+INSERT INTO requirements(id, owner_id, code, title) VALUES (
+  '1000000d-0000-4000-8000-000000000070',
+  '10000000-0000-4000-8000-000000000013',
+  'browser-supervision',
+  'Browser supervision eligibility'
+);
+
+INSERT INTO requirement_versions(id, requirement_id, revision, criteria, state) VALUES (
+  '1000000d-0000-4000-8000-000000000071',
+  '1000000d-0000-4000-8000-000000000070',
+  1,
+  '{}',
+  'published'
+);
+
+INSERT INTO assets(id, owner_id, storage_key, mime_type, digest, rights_state) VALUES (
+  '1000000d-0000-4000-8000-000000000072',
+  '10000000-0000-4000-8000-000000000013',
+  'browser/supervision-evidence.pdf',
+  'application/pdf',
+  '0000000000000000000000000000000000000000000000000000000000000000',
+  'owned'
+);
+
+INSERT INTO documents(id, owner_id, title, classification) VALUES (
+  '1000000d-0000-4000-8000-000000000073',
+  '10000000-0000-4000-8000-000000000013',
+  'Browser eligibility evidence',
+  'restricted'
+);
+
+INSERT INTO document_versions(id, document_id, revision, asset_id, digest) VALUES (
+  '1000000d-0000-4000-8000-000000000074',
+  '1000000d-0000-4000-8000-000000000073',
+  1,
+  '1000000d-0000-4000-8000-000000000072',
+  '0000000000000000000000000000000000000000000000000000000000000000'
+);
+
+INSERT INTO staffing_eligibility_decisions(
+  id, staff_assignment_id, requirement_version_id, evaluated_by, evidence_id,
+  decision, evaluated_at, valid_to, is_current
+) VALUES
+(
+  '1000000d-0000-4000-8000-000000000075',
+  '1000000d-0000-4000-8000-000000000012',
+  '1000000d-0000-4000-8000-000000000071',
+  '10000000-0000-4000-8000-000000001003',
+  '1000000d-0000-4000-8000-000000000074',
+  'eligible',
+  now() - interval '1 hour',
+  NULL,
+  true
+),
+(
+  '1000000d-0000-4000-8000-000000000076',
+  '1000000d-0000-4000-8000-000000000015',
+  '1000000d-0000-4000-8000-000000000071',
+  '10000000-0000-4000-8000-000000001003',
+  '1000000d-0000-4000-8000-000000000074',
+  'eligible',
+  now() - interval '1 hour',
+  NULL,
+  true
+);
+
 INSERT INTO supervision_staff(
   id, block_id, person_id, role, staff_assignment_id, operation_id,
   assigned_by, assigned_at
