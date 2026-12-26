@@ -269,8 +269,8 @@
       "spec": "work/CLASSROOM-CONNECT.md",
       "owner": "WS-CLASSROOM-CONNECT accountable agent (Claude Code cloud session, owner dispatch 2026-12-16)",
       "intake": "intake/classroom-connect/README.md",
-      "note": "Safeguarding, device administration, native media routes and browser regression for duty, open run, pairing, poll/question, presentation, room presence, age designation, learner join, close/finish and site device registration are on main. HTTP acceptance in instruction-delivery.test.ts. Remaining: live LiveKit soak, scenario SC-02-07, handoff and registered-device pairing in browser, execution-brief intelligence.",
-      "evidence": "log/2026-12/2026-12-26-classroom-connect-acceptance-slices.md"
+      "note": "Browser regression on main covers handoff, assisted response, registered-device Classroom Connect pairing, pairing denial, disconnect/reconnect, SC-02-08 reschedule/cancel, attendance verification read and facilitated-session report smoke, plus the December 26 duty/open/pair/safeguarding slice. HTTP acceptance remains in instruction-delivery.test.ts. Remaining: live LiveKit soak, SC-02-07, COGIC exceptions, rehearsal/in-run media and meeting launch in browser, org/program defaults at Class creation, execution-brief intelligence.",
+      "evidence": "log/2026-12/2026-12-26-classroom-connect-sm-sc-02-08.md"
     },
     {
       "id": "WS-PRODUCT-COHESION",

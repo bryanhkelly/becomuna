@@ -16,7 +16,7 @@ WS-CLASSROOM-CONNECT. Base: main `2875d7a7`. No migration.
 
 ## Remaining work
 
-- Large scenario program (SC-02-07, COGIC exceptions), live LiveKit production soak, handoff browser narrative, registered-device Classroom Connect pairing in browser, and execution-brief intelligence scope remain out of band for this slice.
+- Follow-on slice [2026-12-26-classroom-connect-sm-sc-02-08.md](./2026-12-26-classroom-connect-sm-sc-02-08.md) adds handoff, registered-device pairing, assisted response, pairing denial, disconnect/reconnect, and SC-02-08 reschedule/cancel in browser regression.
 
 ## References
 

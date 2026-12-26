@@ -61,6 +61,25 @@ INSERT INTO class_staff_assignments(
   now() - interval '1 hour'
 );
 
+INSERT INTO staff_assignments(id, operation_id, person_id, role, valid_from)
+VALUES (
+  '1000000d-0000-4000-8000-000000000015',
+  '10000000-0000-4000-8000-000000003001',
+  '10000000-0000-4000-8000-000000001004',
+  'facilitator',
+  now() - interval '1 hour'
+);
+
+INSERT INTO class_staff_assignments(
+  id, class_id, person_id, role, valid_from
+) VALUES (
+  '1000000d-0000-4000-8000-000000000016',
+  '1000000d-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000001004',
+  'facilitator',
+  now() - interval '1 hour'
+);
+
 INSERT INTO class_enrollments(
   id, class_id, enrollment_id, person_id, state, credit_mode, starts_at,
   deployment_id, operation_id
@@ -406,11 +425,62 @@ INSERT INTO supervision_staff(
   now() - interval '1 hour'
 );
 
+INSERT INTO supervision_staff(
+  id, block_id, person_id, role, staff_assignment_id, operation_id,
+  assigned_by, assigned_at
+) VALUES (
+  '1000000d-0000-4000-8000-000000000042',
+  '1000000d-0000-4000-8000-000000000040',
+  '10000000-0000-4000-8000-000000001004',
+  'backup',
+  '1000000d-0000-4000-8000-000000000015',
+  '10000000-0000-4000-8000-000000003001',
+  '10000000-0000-4000-8000-000000001004',
+  now() - interval '1 hour'
+);
+
+INSERT INTO calendar_events(
+  id, calendar_id, title, kind, starts_at, ends_at, state
+) VALUES (
+  '1000000d-0000-4000-8000-000000000064',
+  '1000000a-0000-4000-8000-000000003001',
+  'Browser cancel candidate',
+  'instruction',
+  now() + interval '6 hours',
+  now() + interval '7 hours',
+  'scheduled'
+);
+
+INSERT INTO class_sessions(
+  id, class_id, delivery_mode, event_id, state
+) VALUES (
+  '1000000d-0000-4000-8000-000000000065',
+  '1000000d-0000-4000-8000-000000000001',
+  'facilitated',
+  '1000000d-0000-4000-8000-000000000064',
+  'scheduled'
+);
+
+INSERT INTO session_staff(id, session_id, person_id, role)
+VALUES (
+  '1000000d-0000-4000-8000-000000000066',
+  '1000000d-0000-4000-8000-000000000065',
+  '10000000-0000-4000-8000-000000001003',
+  'facilitator'
+);
+
 SELECT becomuna_auth.ensure_role_permission(
   ra.role_id,
   'manage_supervision'
 )
 FROM role_assignments ra
 WHERE ra.id = '10000006-0000-4000-8000-000000001003';
+
+SELECT becomuna_auth.ensure_role_permission(
+  ra.role_id,
+  'manage_supervision'
+)
+FROM role_assignments ra
+WHERE ra.id = '10000006-0000-4000-8000-000000001004';
 
 COMMIT;
