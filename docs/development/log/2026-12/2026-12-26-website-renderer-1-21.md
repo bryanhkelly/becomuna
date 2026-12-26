@@ -12,7 +12,7 @@ Date: 2026-12-26. Product owner directed: "adopt 1.21.0 in becomuna and merge to
 ## Verification
 
 - Run locally: the renderer, bundle, reference and design catalog suites; `db:verify`; `migrations:check` (192 migrations); `docs:check`; `docs:test`; and `ecosystem:check` for the bundle bytes, 0191 trust and source revision on Website Templates main.
-- Not run locally: applying the migrations to a database, database scenarios, API integration and browser regression. Canonical `verify` and `browser-regression` cover those on the proposed revision and gate the merge.
+- Not run locally: applying the migrations to a database, database scenarios, API integration and browser regression. The first canonical `verify` run stopped at lint on an unused test variable, since fixed. The owner then directed the merge without waiting for `verify` and `browser-regression`, so read their results on main. The merge includes #275, on which this change is built.
 
 ## Remaining work
 
