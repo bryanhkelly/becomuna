@@ -199,6 +199,7 @@ type Page = {
   id: string;
   intent: string;
   title: string;
+  description?: string;
   items: string[];
   offerings?: 'open-registration';
 };
@@ -238,11 +239,15 @@ export function compileStudioWebsite(
             text(draft.communityStory),
           ),
         );
-      pages.push({ id, intent: 'editorial', title: 'About', items: about });
+      pages.push({
+        id,
+        intent: 'editorial',
+        title: 'About',
+        description: text(draft.about),
+        items: about,
+      });
     } else if (id === 'leadership') {
-      const leadership = [
-        article('leadership', 'Leadership', text(draft.leadershipWelcome)),
-      ];
+      const leadership: string[] = [];
       if (text(draft.faculty)) {
         items.push({
           id: 'faculty',
@@ -253,8 +258,11 @@ export function compileStudioWebsite(
       }
       pages.push({
         id,
-        intent: 'editorial',
+        intent: 'directory',
         title: 'Leadership',
+        ...(text(draft.leadershipWelcome)
+          ? { description: text(draft.leadershipWelcome) }
+          : {}),
         items: leadership,
       });
     } else if (id === 'programs') {
@@ -263,14 +271,17 @@ export function compileStudioWebsite(
         id,
         intent: 'collection',
         title: 'Programs',
+        description: 'Program details and availability must be confirmed.',
         items: [],
         offerings: 'open-registration',
       });
     } else if (id === 'contact') {
+      // Keep the contact item so an earlier saved revision still restores.
       pages.push({
         id,
-        intent: 'editorial',
+        intent: 'contact',
         title: 'Contact',
+        description: text(draft.contact),
         items: [article('contact', 'Contact', text(draft.contact))],
       });
     }
@@ -313,7 +324,12 @@ export function restoreStudioDraft(
   const items = new Map(
     (website.items as Item[]).map((item) => [item.id, item]),
   );
+  const pages = website.pages as Page[];
   const summary = (id: string) => items.get(id)?.summary ?? '';
+  const pageDescription = (id: string) => {
+    const description = pages.find((page) => page.id === id)?.description;
+    return typeof description === 'string' ? description : '';
+  };
   const colors = (brandTokens['colors'] ?? {}) as Record<string, unknown>;
   const palette = studioPalettes.find(
     (item) =>
@@ -327,21 +343,21 @@ export function restoreStudioDraft(
   const headline = items.get('welcome')?.title ?? '';
   const draft: WebsiteBrandDraft = {
     identity: website.name,
-    about: summary('about'),
-    contact: summary('contact'),
+    about: summary('about') || pageDescription('about'),
+    contact: summary('contact') || pageDescription('contact'),
     palette: (palette ?? studioPalettes[0]!).id,
     typography: role?.[0] ?? studioTypography[0]!,
     faculty: items.get('faculty')?.title ?? '',
     templateCode: '',
     designId,
-    pageOrder: (website.pages as Page[]).map((page) => page.id),
+    pageOrder: pages.map((page) => page.id),
   };
   const optional = {
     heroHeadline: headline === website.name ? '' : headline,
     welcomeMessage: summary('welcome'),
     vision: summary('vision'),
     communityStory: summary('community-story'),
-    leadershipWelcome: summary('leadership'),
+    leadershipWelcome: summary('leadership') || pageDescription('leadership'),
   };
   for (const [key, value] of Object.entries(optional)) {
     if (value) draft[key as keyof typeof optional] = value;
