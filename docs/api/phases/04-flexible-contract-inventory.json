@@ -292,7 +292,7 @@
     "fields": ["body.packs[].contract"],
     "disposition": "versioned",
     "owner": "WS-LAUNCH-STUDIO",
-    "rationale": "An actor holding the platform permission install_website_templates who manages the selected organization installs packs of the trusted composition release. The server requires every pack to be byte-identical to the contract built from the deployed, digest-verified renderer bundle, and the database trust (0107, widened by 0163) independently accepts only the trusted release identities (becomuna-website-pack/v2, website-templates-reference 1.16.0 and 1.17.0). Caller-supplied digests are not trusted.",
+    "rationale": "An actor holding the platform permission install_website_templates who manages the selected organization installs packs of the trusted composition release. The server requires every pack to be byte-identical to the contract built from the deployed, digest-verified renderer bundle, and the database trust (0107, widened by 0163 and 0187) independently accepts only the trusted release identities (becomuna-website-pack/v2, website-templates-reference 1.16.0, 1.17.0 and 1.20.0). Caller-supplied digests are not trusted.",
     "status": "candidate"
   },
   {

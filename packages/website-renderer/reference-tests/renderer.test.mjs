@@ -1,9 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  loadReferenceRegistry,
-  discoverMatrix,
-} from '../bundle/reference/registry.mjs';
+import { loadReferenceRegistry, discoverMatrix } from '../bundle/reference/registry.mjs';
 import { renderPage } from '../bundle/reference/render.mjs';
 
 test('registry discovers product packs and canonical fixtures', () => {
@@ -34,14 +31,7 @@ test('shcu-demo includes supplemental intent pages after sync', () => {
   const reg = loadReferenceRegistry();
   const site = reg.getWebsite('shcu-demo');
   const intents = new Set(site.pages.map((p) => p.intent));
-  for (const intent of [
-    'schedule',
-    'search',
-    'comparison',
-    'multimedia',
-    'information',
-    'campaign',
-  ]) {
+  for (const intent of ['schedule', 'search', 'comparison', 'multimedia', 'information', 'campaign']) {
     assert.ok(intents.has(intent), 'missing ' + intent);
   }
 });
@@ -50,10 +40,7 @@ test('every pack pattern resolves to stored declarative composition data', () =>
   const reg = loadReferenceRegistry();
   for (const pack of reg.listPacks()) {
     for (const compositionId of Object.values(pack.patterns)) {
-      assert.ok(
-        reg.getComposition(compositionId).regions?.length > 0,
-        pack.id + ' ' + compositionId,
-      );
+      assert.ok(reg.getComposition(compositionId).regions?.length > 0, pack.id + ' ' + compositionId);
     }
   }
 });
@@ -62,20 +49,8 @@ test('home heroes differ by template variant', () => {
   const reg = loadReferenceRegistry();
   const website = reg.getWebsite('shcu-demo');
   const brand = reg.getBrand('community');
-  const modern = renderPage({
-    pack: reg.getPack('modern'),
-    brand,
-    website,
-    pageId: 'home',
-    registry: reg,
-  }).html;
-  const folio = renderPage({
-    pack: reg.getPack('folio'),
-    brand,
-    website,
-    pageId: 'home',
-    registry: reg,
-  }).html;
+  const modern = renderPage({ pack: reg.getPack('modern'), brand, website, pageId: 'home', registry: reg }).html;
+  const folio = renderPage({ pack: reg.getPack('folio'), brand, website, pageId: 'home', registry: reg }).html;
   assert.match(modern, /wt-hero__workspace/);
   assert.match(folio, /wt-hero__folio-title/);
   assert.notEqual(modern, folio);
@@ -93,7 +68,8 @@ test('brand typography overrides pack font variables', () => {
     registry: reg,
   }).html;
   assert.match(editorial, /--wt-brand-typography:editorial-serif/);
-  assert.match(editorial, /Newsreader/);
+  assert.match(editorial, /--wt-font-display:"IBM Plex Sans"/);
+  assert.match(editorial, /--wt-font-body:"Inter"/);
 });
 
 test('comparison matrix and cards differ', () => {
@@ -122,20 +98,8 @@ test('contact and form variants differ', () => {
   const reg = loadReferenceRegistry();
   const website = reg.getWebsite('shcu-demo');
   const brand = reg.getBrand('professional');
-  const split = renderPage({
-    pack: reg.getPack('heritage'),
-    brand,
-    website,
-    pageId: 'contact',
-    registry: reg,
-  }).html;
-  const location = renderPage({
-    pack: reg.getPack('summit'),
-    brand,
-    website,
-    pageId: 'contact',
-    registry: reg,
-  }).html;
+  const split = renderPage({ pack: reg.getPack('heritage'), brand, website, pageId: 'contact', registry: reg }).html;
+  const location = renderPage({ pack: reg.getPack('summit'), brand, website, pageId: 'contact', registry: reg }).html;
   assert.match(split, /wt-contact--split/);
   assert.match(location, /wt-contact--location/);
 });
@@ -144,20 +108,8 @@ test('editorial variants produce different article markup', () => {
   const reg = loadReferenceRegistry();
   const website = reg.getWebsite('shcu-demo');
   const brand = reg.getBrand('editorial');
-  const campus = renderPage({
-    pack: reg.getPack('campus'),
-    brand,
-    website,
-    pageId: 'story',
-    registry: reg,
-  }).html;
-  const folio = renderPage({
-    pack: reg.getPack('folio'),
-    brand,
-    website,
-    pageId: 'story',
-    registry: reg,
-  }).html;
+  const campus = renderPage({ pack: reg.getPack('campus'), brand, website, pageId: 'story', registry: reg }).html;
+  const folio = renderPage({ pack: reg.getPack('folio'), brand, website, pageId: 'story', registry: reg }).html;
   assert.match(campus, /wt-article--magazine|editorial-magazine/);
   assert.match(folio, /wt-article--longform/);
 });
@@ -249,22 +201,10 @@ test('public page and shared navigation expose semantic activity metadata across
   const reg = loadReferenceRegistry();
   const website = reg.getWebsite('shcu-demo');
   const brand = reg.getBrand('community');
-  for (const pack of reg.listPacks().filter((p) => !p.acceptanceOnly)) {
-    const { html } = renderPage({
-      pack,
-      brand,
-      website,
-      pageId: 'home',
-      registry: reg,
-    });
+  for (const pack of reg.listPacks().filter(p => !p.acceptanceOnly)) {
+    const { html } = renderPage({ pack, brand, website, pageId: 'home', registry: reg });
     assert.match(html, /data-activity-page="home"/);
-    assert.match(
-      html,
-      /data-activity-action="website.navigation.home" data-activity-target="home"/,
-    );
-    assert.match(
-      html,
-      /data-activity-action="website.navigation.select" data-activity-target="/,
-    );
+    assert.match(html, /data-activity-action="website.navigation.home" data-activity-target="home"/);
+    assert.match(html, /data-activity-action="website.navigation.select" data-activity-target="/);
   }
 });

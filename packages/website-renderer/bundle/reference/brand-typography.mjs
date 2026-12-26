@@ -12,5 +12,6 @@ const BRAND_FONT_STACKS = {
 export function resolveFontStacks(packSkin, brand) {
   const stack = brand?.typography && Object.hasOwn(BRAND_FONT_STACKS, brand.typography) ? BRAND_FONT_STACKS[brand.typography] : null;
   if (!stack) return packSkin.fonts;
-  return [stack[0], stack[1] ?? stack[0]];
+  // Keep the pack display face so the eleven designs stay distinct under one brand.
+  return [packSkin.fonts[0], stack[1] ?? stack[0]];
 }

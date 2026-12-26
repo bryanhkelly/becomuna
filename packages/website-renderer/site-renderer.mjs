@@ -9,7 +9,7 @@ import { verifyReferenceBundle } from './verify-reference-bundle.mjs';
  *
  * The executable modules, governed compositions, component vocabulary and
  * design packs live in ./bundle, imported byte-for-byte from the
- * website-templates reference release 1.17.0 and pinned by the manifest
+ * website-templates reference release 1.20.0 and pinned by the manifest
  * digest below. Becomuna owns this copy; this adapter owns the production
  * delivery boundary: strict tenant input, no scripts or remote resources,
  * one sandboxed embedded document, and fail-closed handling of reference
@@ -22,13 +22,13 @@ import { verifyReferenceBundle } from './verify-reference-bundle.mjs';
  * or an external link.
  */
 export const installedSiteKind = 'becomuna-website-pack/v2';
-export const siteRendererVersion = '1.17.0';
+export const siteRendererVersion = '1.20.0';
 export const bundleManifestPath =
-  'releases/candidate/reference-1.17.0/manifest.json';
+  'releases/candidate/reference-1.20.0/manifest.json';
 export const bundleManifestSha256 =
-  '3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791';
+  '3df74a32a5c46ddfb59a3593e94586cd5353213fc63f80754194b9367b89e7de';
 /** Upstream website-templates commit the bundle bytes were imported from. */
-export const bundleSourceRevision = '2ccf1ac2ace1f0824f1a5d01f057e051bf7895c7';
+export const bundleSourceRevision = 'f4b5cd7daabae4f3c84bc7f1a54b7feabf604a97';
 export const bundleReleaseId = 'website-templates-reference';
 export const bundleRoot = fileURLToPath(new URL('./bundle/', import.meta.url));
 

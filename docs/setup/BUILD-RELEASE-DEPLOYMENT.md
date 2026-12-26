@@ -55,7 +55,7 @@ websites then show live open-registration offerings on their bound Programs
 page, linking to `/discover/{deploymentId}` there. Unset, sites embed no
 offerings and the public website page lists them below the site instead.
 
-Renderer 1.17.0 (pinned since 2026-12-21; 1.16.0 before) changed the composition renderer identity again, and migration 0163 trusts its release. Reinstall every
+Renderer 1.20.0 (pinned since 2026-12-26; 1.17.0 from 2026-12-21, 1.16.0 before) changed the composition renderer identity again, and migration 0187 trusts its release. Reinstall every
 installed `becomuna-website-pack/v2` design pack (`node
 scripts/website-template-install.mjs --bundle`, then the governed install job);
 until then their websites fail closed with "pinned website renderer or revision

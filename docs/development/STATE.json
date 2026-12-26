@@ -6,11 +6,11 @@
     "revision": "f7b8545461f165b7f81028fcb16484e71a6f9292",
     "ci": "verify and browser-regression passed on this revision (run 51762605494, 2026-12-25); main is fast-forwarded to it.",
     "primaryLedger": "185 rows through 0185-curriculum-plan-content-kinds; the 0184 and 0185 rows equal the manifest checksums (read back 2026-12-26 10:13 UTC, log/2026-12/2026-12-26-primary-0184-0185.md). 0186-organization-event-registration is not applied. becomuna_api_runtime is NOINHERIT on primary (2026-12-17).",
-    "migrationAllocation": "The manifest ends at 0186-organization-event-registration. 0184-site-launch-approval-reads and 0185-curriculum-plan-content-kinds were applied to primary at 2026-12-26 10:13 UTC. 0186-organization-event-registration is registered, release-first, and not applied: the live API does not yet serve registration. Next manifest id 0187. Only the coordinator allocates, by committing the Allocated entry to main before any branch registers it. Per-migration history (authorization, timestamps, checksums) lives in PRIMARY-MIGRATION-SEQUENCE and the dated primary logs, not here.",
+    "migrationAllocation": "The manifest ends at 0188-website-design-catalog-1-19. 0184-site-launch-approval-reads and 0185-curriculum-plan-content-kinds were applied to primary at 2026-12-26 10:13 UTC. 0186-organization-event-registration is registered, release-first, and not applied: the live API does not yet serve registration. 0187-website-renderer-1-19 and 0188-website-design-catalog-1-19 are registered and not applied. Next manifest id 0189. Only the coordinator allocates, by committing the Allocated entry to main before any branch registers it. Per-migration history (authorization, timestamps, checksums) lives in PRIMARY-MIGRATION-SEQUENCE and the dated primary logs, not here.",
     "deployedApi": "GET https://becomuna.onrender.com/api/v1/health/live reported revision f7b8545461f165b7f81028fcb16484e71a6f9292 on 2026-12-26 10:32 UTC. Readiness was ready. Main had moved past that revision, and the registration route still answered 404. 0184 and 0185 were applied to primary while that earlier API was still live.",
     "repositories": {
       "brentwood": "Becomuna pins @becomuna/brentwood 1.0.0-alpha.1 built from Brentwood main 5c32c177 (apps/web/vendor/provenance.json). Pattern-layer page compositions import from @becomuna/brentwood/pages. The Brentwood size budgets remain open and fail on Brentwood main.",
-      "websiteTemplates": "main 2ccf1ac2 (#7 merged: reference-1.17.0 release candidate). Becomuna pins renderer 1.17.0 from 2ccf1ac2 (manifest 3aac4173…) since 2026-12-21; 0163-website-renderer-1-17 adds its identity to the install trust beside 1.16.0. CI on Website Templates main cannot start: GitHub Actions billing.",
+      "websiteTemplates": "main f4b5cd7d (#10 merged: reference-1.20.0). Becomuna pins renderer 1.20.0 from f4b5cd7d (manifest 3df74a32…); 0187-website-renderer-1-19 adds its identity to the install trust beside 1.16.0 and 1.17.0, and 0188 seeds the 1.20.0 design catalog. Neither migration is applied to primary. Website Templates Actions jobs still acquire no runner.",
       "shcu": "main b3028c6 (editorial preview). Its drafts validate but do not render on the served renderer: page search needs the unbound search component, page getting-started emits demonstration copy."
     },
     "check": "npm run ecosystem:check -- --brentwood ../brentwood --website-templates ../website-templates --shcu ../shcu (BUILD-RELEASE-DEPLOYMENT). Last run 2026-12-18: fails on the two SHCU findings only.",
@@ -126,7 +126,7 @@
       "pullRequests": [],
       "spec": "work/WEBSITE-RENDERER.md",
       "intake": "intake/website-renderer/README.md",
-      "note": "Becomuna pins composition renderer 1.17.0 (website-templates 2ccf1ac2, product owner directed 2026-12-21; log/2026-12/2026-12-21-website-renderer-1-17.md); 0163-website-renderer-1-17 trusts it for installation. npm run ecosystem:check verifies the bundle, its upstream source and the database install trust together. 0163 was applied to primary on 2026-12-21 (log/2026-12/2026-12-21-primary-0162-0163.md). Remaining: confirm the deployed API that pins 1.17.0, and renderer acceptance and ownership across Becomuna and Website Templates."
+      "note": "Becomuna pins composition renderer 1.20.0 (website-templates f4b5cd7d, product owner directed 2026-12-26; log/2026-12/2026-12-26-website-renderer-1-20.md). 0187-website-renderer-1-19 trusts it for installation and 0188 seeds the design catalog; neither is applied to primary. npm run ecosystem:check verifies the bundle, its upstream source and the database install trust together. Remaining: release the API that pins 1.20.0, apply 0187 and then 0188 with separate owner authorization, and re-save website revisions that still name a 1.17.0 design pack."
     },
     {
       "id": "WS-TEMPLATE-INSTALL",
@@ -256,7 +256,7 @@
       "pullRequests": [],
       "spec": "work/ECOSYSTEM-STABILIZATION.md",
       "intake": "intake/ecosystem-stabilization/README.md",
-      "note": "Becomuna main is green. Brentwood main verify and performance are red (size budgets). Website Templates CI cannot start (Actions billing). Becomuna pins renderer 1.17.0 (WS-WEBSITE-RENDERER). SHCU drafts need two page decisions to render; ecosystem:check fails on those two findings only.",
+      "note": "Becomuna main is green. Brentwood main verify and performance are red (size budgets). Website Templates Actions jobs still acquire no runner. Becomuna pins renderer 1.20.0 (WS-WEBSITE-RENDERER). SHCU drafts need two page decisions to render; ecosystem:check fails on those two findings only.",
       "evidence": "log/2026-12/2026-12-17-restart-checkpoint.md",
       "owner": "Owner-dispatched Codex integration owner (2026-12-17 baseline recovery)"
     },

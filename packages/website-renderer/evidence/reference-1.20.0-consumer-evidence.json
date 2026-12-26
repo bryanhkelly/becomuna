@@ -1,0 +1,2938 @@
+{
+  "status": "passed",
+  "release": "reference-1.20.0",
+  "manifestSha256": "3df74a32a5c46ddfb59a3593e94586cd5353213fc63f80754194b9367b89e7de",
+  "inventoryDigest": "1cece071b292880f7400e4859246207b5bb73659f62e2b0c35328ba5875d64fe",
+  "rendererDigest": "b60c948b5b42fdf58d7bfe9c7462bb15dad5bc086774d1a9b9fb45928692b40e",
+  "productPackCount": 11,
+  "fixture": "shcu-demo",
+  "cases": [
+    {
+      "packId": "atlas",
+      "pageId": "home",
+      "viewport": 320,
+      "compositionId": "home-atlas",
+      "htmlSha256": "34df23d6e54f0c04d609b7a6a41bee460bc23384e62ffe71c2e9d5b3f1c2b34b"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "home",
+      "viewport": 1280,
+      "compositionId": "home-atlas",
+      "htmlSha256": "34df23d6e54f0c04d609b7a6a41bee460bc23384e62ffe71c2e9d5b3f1c2b34b"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "learn",
+      "viewport": 320,
+      "compositionId": "collection-list",
+      "htmlSha256": "373f0f6c2fadfb5c3f87fd043c3013ca7723021ef84b22320c7f366fd98fe1c2"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "learn",
+      "viewport": 1280,
+      "compositionId": "collection-list",
+      "htmlSha256": "373f0f6c2fadfb5c3f87fd043c3013ca7723021ef84b22320c7f366fd98fe1c2"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "class-one",
+      "viewport": 320,
+      "compositionId": "detail-structured",
+      "htmlSha256": "5f214e3428733f8bb1a1987c0ffecea026c36d2356160e51c3689685d9f3d103"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "class-one",
+      "viewport": 1280,
+      "compositionId": "detail-structured",
+      "htmlSha256": "5f214e3428733f8bb1a1987c0ffecea026c36d2356160e51c3689685d9f3d103"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "class-two",
+      "viewport": 320,
+      "compositionId": "detail-structured",
+      "htmlSha256": "0fcd73d6c082b5f42c88ca2d244b970fb83b5ec973c452a01209d0151896eff7"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "class-two",
+      "viewport": 1280,
+      "compositionId": "detail-structured",
+      "htmlSha256": "0fcd73d6c082b5f42c88ca2d244b970fb83b5ec973c452a01209d0151896eff7"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "people",
+      "viewport": 320,
+      "compositionId": "directory-list",
+      "htmlSha256": "12726683d2191a7745858def0d7f60fb639cd35205a322b66c3adcd5bb8d7121"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "people",
+      "viewport": 1280,
+      "compositionId": "directory-list",
+      "htmlSha256": "12726683d2191a7745858def0d7f60fb639cd35205a322b66c3adcd5bb8d7121"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "story",
+      "viewport": 320,
+      "compositionId": "editorial-longform",
+      "htmlSha256": "2f8757b4ca3007e6adc5f1a699fd24c7b884dd10861b23b0f3104f255e639e8a"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "story",
+      "viewport": 1280,
+      "compositionId": "editorial-longform",
+      "htmlSha256": "2f8757b4ca3007e6adc5f1a699fd24c7b884dd10861b23b0f3104f255e639e8a"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "resources",
+      "viewport": 320,
+      "compositionId": "collection-list",
+      "htmlSha256": "ecf108f98d1cf7a21edcd49475525fad7913f657ff2501a5bd4e8c17a4918cf4"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "resources",
+      "viewport": 1280,
+      "compositionId": "collection-list",
+      "htmlSha256": "ecf108f98d1cf7a21edcd49475525fad7913f657ff2501a5bd4e8c17a4918cf4"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "empty",
+      "viewport": 320,
+      "compositionId": "collection-list",
+      "htmlSha256": "f157e3e5f18f498a0ec24110be492e3e2495c9581f11531682594d29e590ee33"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "empty",
+      "viewport": 1280,
+      "compositionId": "collection-list",
+      "htmlSha256": "f157e3e5f18f498a0ec24110be492e3e2495c9581f11531682594d29e590ee33"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "contact",
+      "viewport": 320,
+      "compositionId": "contact-directory",
+      "htmlSha256": "d60b102f95b9c56b0aae0ca18f79daa90f43a80c701f6240808796742ffb094f"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "contact",
+      "viewport": 1280,
+      "compositionId": "contact-directory",
+      "htmlSha256": "d60b102f95b9c56b0aae0ca18f79daa90f43a80c701f6240808796742ffb094f"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "interest",
+      "viewport": 320,
+      "compositionId": "form-single",
+      "htmlSha256": "b8602901f92dab2376fbf7265916d6e807f02888ce28db316f5fa8c40f2a3fe5"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "interest",
+      "viewport": 1280,
+      "compositionId": "form-single",
+      "htmlSha256": "b8602901f92dab2376fbf7265916d6e807f02888ce28db316f5fa8c40f2a3fe5"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "section-0",
+      "viewport": 320,
+      "compositionId": "category-index",
+      "htmlSha256": "e53bc25896833fb2aff16e07111250c26adad5745bee06cf0012f14f08464b42"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "section-0",
+      "viewport": 1280,
+      "compositionId": "category-index",
+      "htmlSha256": "e53bc25896833fb2aff16e07111250c26adad5745bee06cf0012f14f08464b42"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "section-1",
+      "viewport": 320,
+      "compositionId": "category-index",
+      "htmlSha256": "c7d75d7a250d484a0d74cbf9ca4c7c05ae08691d04a6aa6eccfe668a62fb25c9"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "section-1",
+      "viewport": 1280,
+      "compositionId": "category-index",
+      "htmlSha256": "c7d75d7a250d484a0d74cbf9ca4c7c05ae08691d04a6aa6eccfe668a62fb25c9"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "landing",
+      "viewport": 320,
+      "compositionId": "landing-conversion",
+      "htmlSha256": "1e9d464ce163eb2619d0ef3dc0926dca9b93253ef9e00ac382dd12893211d18c"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "landing",
+      "viewport": 1280,
+      "compositionId": "landing-conversion",
+      "htmlSha256": "1e9d464ce163eb2619d0ef3dc0926dca9b93253ef9e00ac382dd12893211d18c"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "schedule-mixed",
+      "viewport": 320,
+      "compositionId": "schedule-agenda",
+      "htmlSha256": "f1f087adde5f105788a0b8a126ffb53876865d8471b5a3909d544eef8dc3ab51"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "schedule-mixed",
+      "viewport": 1280,
+      "compositionId": "schedule-agenda",
+      "htmlSha256": "f1f087adde5f105788a0b8a126ffb53876865d8471b5a3909d544eef8dc3ab51"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "search-mixed",
+      "viewport": 320,
+      "compositionId": "search-scoped",
+      "htmlSha256": "0ff3afdc295b13951e8b30045b3bb618eeb96e7a656cd57610419c14b4d92d2c"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "search-mixed",
+      "viewport": 1280,
+      "compositionId": "search-scoped",
+      "htmlSha256": "0ff3afdc295b13951e8b30045b3bb618eeb96e7a656cd57610419c14b4d92d2c"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "comparison-two",
+      "viewport": 320,
+      "compositionId": "comparison-matrix",
+      "htmlSha256": "617f862e2f3222901fe6d40f73c46fa528525a6ddec777d567c3509705ca428b"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "comparison-two",
+      "viewport": 1280,
+      "compositionId": "comparison-matrix",
+      "htmlSha256": "617f862e2f3222901fe6d40f73c46fa528525a6ddec777d567c3509705ca428b"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "media-transcript",
+      "viewport": 320,
+      "compositionId": "multimedia-library",
+      "htmlSha256": "43389fb70fc59328e2d9074b7ab2259f55f9a0d2ec24eec7b1e5d7d61fc08e3f"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "media-transcript",
+      "viewport": 1280,
+      "compositionId": "multimedia-library",
+      "htmlSha256": "43389fb70fc59328e2d9074b7ab2259f55f9a0d2ec24eec7b1e5d7d61fc08e3f"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "information-index",
+      "viewport": 320,
+      "compositionId": "information-faq",
+      "htmlSha256": "f79560046930c093983b2f5ed05bc147720447112d7bdfc8caaa37a225859608"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "information-index",
+      "viewport": 1280,
+      "compositionId": "information-faq",
+      "htmlSha256": "f79560046930c093983b2f5ed05bc147720447112d7bdfc8caaa37a225859608"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "campaign-no-claims",
+      "viewport": 320,
+      "compositionId": "campaign-seasonal",
+      "htmlSha256": "24df78306d6ddc67c0cba5978135fea730179abfae882a92e2ee8008682e0281"
+    },
+    {
+      "packId": "atlas",
+      "pageId": "campaign-no-claims",
+      "viewport": 1280,
+      "compositionId": "campaign-seasonal",
+      "htmlSha256": "24df78306d6ddc67c0cba5978135fea730179abfae882a92e2ee8008682e0281"
+    },
+    {
+      "packId": "bright",
+      "pageId": "home",
+      "viewport": 320,
+      "compositionId": "home-bright",
+      "htmlSha256": "4fe2a06b27e51636cbe12c80ba55e53663018879a70db688e57c9ce50243e530"
+    },
+    {
+      "packId": "bright",
+      "pageId": "home",
+      "viewport": 1280,
+      "compositionId": "home-bright",
+      "htmlSha256": "4fe2a06b27e51636cbe12c80ba55e53663018879a70db688e57c9ce50243e530"
+    },
+    {
+      "packId": "bright",
+      "pageId": "learn",
+      "viewport": 320,
+      "compositionId": "collection-grid",
+      "htmlSha256": "f4a5a4df392b119dbd2be76ac728fb477c8400208f0ff9246ce38b04377c3bb8"
+    },
+    {
+      "packId": "bright",
+      "pageId": "learn",
+      "viewport": 1280,
+      "compositionId": "collection-grid",
+      "htmlSha256": "f4a5a4df392b119dbd2be76ac728fb477c8400208f0ff9246ce38b04377c3bb8"
+    },
+    {
+      "packId": "bright",
+      "pageId": "class-one",
+      "viewport": 320,
+      "compositionId": "detail-split",
+      "htmlSha256": "fcfc9b923164121047d9bb5c8e90dafd45ecec6144b420a9cd41b5caa5c99eab"
+    },
+    {
+      "packId": "bright",
+      "pageId": "class-one",
+      "viewport": 1280,
+      "compositionId": "detail-split",
+      "htmlSha256": "fcfc9b923164121047d9bb5c8e90dafd45ecec6144b420a9cd41b5caa5c99eab"
+    },
+    {
+      "packId": "bright",
+      "pageId": "class-two",
+      "viewport": 320,
+      "compositionId": "detail-split",
+      "htmlSha256": "62455e035f3b9618a5e7e98ffbc0c5c2dd545823380e26d9533c15d8ad150625"
+    },
+    {
+      "packId": "bright",
+      "pageId": "class-two",
+      "viewport": 1280,
+      "compositionId": "detail-split",
+      "htmlSha256": "62455e035f3b9618a5e7e98ffbc0c5c2dd545823380e26d9533c15d8ad150625"
+    },
+    {
+      "packId": "bright",
+      "pageId": "people",
+      "viewport": 320,
+      "compositionId": "directory-portrait",
+      "htmlSha256": "00f6d6b9b014ff3643271efec304ea3abbeb140812b3dfcf9dd50d787458f275"
+    },
+    {
+      "packId": "bright",
+      "pageId": "people",
+      "viewport": 1280,
+      "compositionId": "directory-portrait",
+      "htmlSha256": "00f6d6b9b014ff3643271efec304ea3abbeb140812b3dfcf9dd50d787458f275"
+    },
+    {
+      "packId": "bright",
+      "pageId": "story",
+      "viewport": 320,
+      "compositionId": "editorial-feature",
+      "htmlSha256": "2b31b83921cd3a37091f3aa04ddbbada22297b6a31d29c597e5238040ece0e2a"
+    },
+    {
+      "packId": "bright",
+      "pageId": "story",
+      "viewport": 1280,
+      "compositionId": "editorial-feature",
+      "htmlSha256": "2b31b83921cd3a37091f3aa04ddbbada22297b6a31d29c597e5238040ece0e2a"
+    },
+    {
+      "packId": "bright",
+      "pageId": "resources",
+      "viewport": 320,
+      "compositionId": "collection-grid",
+      "htmlSha256": "4bc441b58ed6561470817b2d12c8aa4ec638a561af3e29b7402bcbb5ae44714b"
+    },
+    {
+      "packId": "bright",
+      "pageId": "resources",
+      "viewport": 1280,
+      "compositionId": "collection-grid",
+      "htmlSha256": "4bc441b58ed6561470817b2d12c8aa4ec638a561af3e29b7402bcbb5ae44714b"
+    },
+    {
+      "packId": "bright",
+      "pageId": "empty",
+      "viewport": 320,
+      "compositionId": "collection-grid",
+      "htmlSha256": "149e419719c75eead0c12f58274526bcae90dcacd3e6c8bdde0cd1c43960c10c"
+    },
+    {
+      "packId": "bright",
+      "pageId": "empty",
+      "viewport": 1280,
+      "compositionId": "collection-grid",
+      "htmlSha256": "149e419719c75eead0c12f58274526bcae90dcacd3e6c8bdde0cd1c43960c10c"
+    },
+    {
+      "packId": "bright",
+      "pageId": "contact",
+      "viewport": 320,
+      "compositionId": "contact-split",
+      "htmlSha256": "0f1e2eb4f7a045e2ccc792340644721e8686258f8654276dd0a9a50a9e267936"
+    },
+    {
+      "packId": "bright",
+      "pageId": "contact",
+      "viewport": 1280,
+      "compositionId": "contact-split",
+      "htmlSha256": "0f1e2eb4f7a045e2ccc792340644721e8686258f8654276dd0a9a50a9e267936"
+    },
+    {
+      "packId": "bright",
+      "pageId": "interest",
+      "viewport": 320,
+      "compositionId": "form-single",
+      "htmlSha256": "d9b50eba66838823a94cb329c7b63c8d79069c4974b96ee57243d0fb930c515c"
+    },
+    {
+      "packId": "bright",
+      "pageId": "interest",
+      "viewport": 1280,
+      "compositionId": "form-single",
+      "htmlSha256": "d9b50eba66838823a94cb329c7b63c8d79069c4974b96ee57243d0fb930c515c"
+    },
+    {
+      "packId": "bright",
+      "pageId": "section-0",
+      "viewport": 320,
+      "compositionId": "category-tiles",
+      "htmlSha256": "77afbcdfab4fde44d21fafd41e206f4d253d6d35e01827cce5e57cb3b93012cd"
+    },
+    {
+      "packId": "bright",
+      "pageId": "section-0",
+      "viewport": 1280,
+      "compositionId": "category-tiles",
+      "htmlSha256": "77afbcdfab4fde44d21fafd41e206f4d253d6d35e01827cce5e57cb3b93012cd"
+    },
+    {
+      "packId": "bright",
+      "pageId": "section-1",
+      "viewport": 320,
+      "compositionId": "category-tiles",
+      "htmlSha256": "3ced713784a48cde7d9d85e2ab968bc4f4c0b5ae267797d43f8e43c58cb470f0"
+    },
+    {
+      "packId": "bright",
+      "pageId": "section-1",
+      "viewport": 1280,
+      "compositionId": "category-tiles",
+      "htmlSha256": "3ced713784a48cde7d9d85e2ab968bc4f4c0b5ae267797d43f8e43c58cb470f0"
+    },
+    {
+      "packId": "bright",
+      "pageId": "landing",
+      "viewport": 320,
+      "compositionId": "landing-split",
+      "htmlSha256": "547c96e411ade1edcfee3bfd5e180484a561bf6431292a5d9505f7f0a72ad8a8"
+    },
+    {
+      "packId": "bright",
+      "pageId": "landing",
+      "viewport": 1280,
+      "compositionId": "landing-split",
+      "htmlSha256": "547c96e411ade1edcfee3bfd5e180484a561bf6431292a5d9505f7f0a72ad8a8"
+    },
+    {
+      "packId": "bright",
+      "pageId": "schedule-mixed",
+      "viewport": 320,
+      "compositionId": "schedule-agenda",
+      "htmlSha256": "311f2eea40d1a15306d7bda1c4502715ca7aad4dd0364e072b431e824737a7b6"
+    },
+    {
+      "packId": "bright",
+      "pageId": "schedule-mixed",
+      "viewport": 1280,
+      "compositionId": "schedule-agenda",
+      "htmlSha256": "311f2eea40d1a15306d7bda1c4502715ca7aad4dd0364e072b431e824737a7b6"
+    },
+    {
+      "packId": "bright",
+      "pageId": "search-mixed",
+      "viewport": 320,
+      "compositionId": "search-scoped",
+      "htmlSha256": "7e4786f4216a6afc19f85c000af5e554cf7ae0955889c2bcef61e7c53336a70b"
+    },
+    {
+      "packId": "bright",
+      "pageId": "search-mixed",
+      "viewport": 1280,
+      "compositionId": "search-scoped",
+      "htmlSha256": "7e4786f4216a6afc19f85c000af5e554cf7ae0955889c2bcef61e7c53336a70b"
+    },
+    {
+      "packId": "bright",
+      "pageId": "comparison-two",
+      "viewport": 320,
+      "compositionId": "comparison-cards",
+      "htmlSha256": "627752ccb9e87397f763b9e82ae60e348cef55cfc04802d1286d93b28ac8b0e3"
+    },
+    {
+      "packId": "bright",
+      "pageId": "comparison-two",
+      "viewport": 1280,
+      "compositionId": "comparison-cards",
+      "htmlSha256": "627752ccb9e87397f763b9e82ae60e348cef55cfc04802d1286d93b28ac8b0e3"
+    },
+    {
+      "packId": "bright",
+      "pageId": "media-transcript",
+      "viewport": 320,
+      "compositionId": "multimedia-library",
+      "htmlSha256": "ea4ef044367bdbf9b8abc2e6abb996410d96905de4a60e0b33e3a1409c8812fd"
+    },
+    {
+      "packId": "bright",
+      "pageId": "media-transcript",
+      "viewport": 1280,
+      "compositionId": "multimedia-library",
+      "htmlSha256": "ea4ef044367bdbf9b8abc2e6abb996410d96905de4a60e0b33e3a1409c8812fd"
+    },
+    {
+      "packId": "bright",
+      "pageId": "information-index",
+      "viewport": 320,
+      "compositionId": "information-faq",
+      "htmlSha256": "91c2b302da4e12c7de7081e2cd9ca5305fae8f6a0e0db0f549eb1a01df89c34a"
+    },
+    {
+      "packId": "bright",
+      "pageId": "information-index",
+      "viewport": 1280,
+      "compositionId": "information-faq",
+      "htmlSha256": "91c2b302da4e12c7de7081e2cd9ca5305fae8f6a0e0db0f549eb1a01df89c34a"
+    },
+    {
+      "packId": "bright",
+      "pageId": "campaign-no-claims",
+      "viewport": 320,
+      "compositionId": "campaign-seasonal",
+      "htmlSha256": "125f42543c1689090013d8ad080868f73de2fb954ad62d51eb20c3f7695b3017"
+    },
+    {
+      "packId": "bright",
+      "pageId": "campaign-no-claims",
+      "viewport": 1280,
+      "compositionId": "campaign-seasonal",
+      "htmlSha256": "125f42543c1689090013d8ad080868f73de2fb954ad62d51eb20c3f7695b3017"
+    },
+    {
+      "packId": "campus",
+      "pageId": "home",
+      "viewport": 320,
+      "compositionId": "home-campus",
+      "htmlSha256": "f5191a7b2b49497b1565e55889f10a44bf4b29b61a594752199cdf1896174895"
+    },
+    {
+      "packId": "campus",
+      "pageId": "home",
+      "viewport": 1280,
+      "compositionId": "home-campus",
+      "htmlSha256": "f5191a7b2b49497b1565e55889f10a44bf4b29b61a594752199cdf1896174895"
+    },
+    {
+      "packId": "campus",
+      "pageId": "learn",
+      "viewport": 320,
+      "compositionId": "collection-editorial",
+      "htmlSha256": "43ddfb3fc77b196de50ef9f130888a2b45f531890a8b1283e42d04b209dbe5c9"
+    },
+    {
+      "packId": "campus",
+      "pageId": "learn",
+      "viewport": 1280,
+      "compositionId": "collection-editorial",
+      "htmlSha256": "43ddfb3fc77b196de50ef9f130888a2b45f531890a8b1283e42d04b209dbe5c9"
+    },
+    {
+      "packId": "campus",
+      "pageId": "class-one",
+      "viewport": 320,
+      "compositionId": "detail-editorial",
+      "htmlSha256": "76a55eb2b0a97e2c6d38f3ab0762d0bc7b898ceb416147031790584406846758"
+    },
+    {
+      "packId": "campus",
+      "pageId": "class-one",
+      "viewport": 1280,
+      "compositionId": "detail-editorial",
+      "htmlSha256": "76a55eb2b0a97e2c6d38f3ab0762d0bc7b898ceb416147031790584406846758"
+    },
+    {
+      "packId": "campus",
+      "pageId": "class-two",
+      "viewport": 320,
+      "compositionId": "detail-editorial",
+      "htmlSha256": "646e85c758b05b1755734156a1a62bd179c800d4087cce533989a561da351508"
+    },
+    {
+      "packId": "campus",
+      "pageId": "class-two",
+      "viewport": 1280,
+      "compositionId": "detail-editorial",
+      "htmlSha256": "646e85c758b05b1755734156a1a62bd179c800d4087cce533989a561da351508"
+    },
+    {
+      "packId": "campus",
+      "pageId": "people",
+      "viewport": 320,
+      "compositionId": "directory-portrait",
+      "htmlSha256": "94f2aad409cea6b62d5debea9c1e5dba5839d6c35941cdf4c9e3a1f9a09b3090"
+    },
+    {
+      "packId": "campus",
+      "pageId": "people",
+      "viewport": 1280,
+      "compositionId": "directory-portrait",
+      "htmlSha256": "94f2aad409cea6b62d5debea9c1e5dba5839d6c35941cdf4c9e3a1f9a09b3090"
+    },
+    {
+      "packId": "campus",
+      "pageId": "story",
+      "viewport": 320,
+      "compositionId": "editorial-magazine",
+      "htmlSha256": "08c76a7cd93835b423d508802b375763162368481a805771f7b48eda53266e96"
+    },
+    {
+      "packId": "campus",
+      "pageId": "story",
+      "viewport": 1280,
+      "compositionId": "editorial-magazine",
+      "htmlSha256": "08c76a7cd93835b423d508802b375763162368481a805771f7b48eda53266e96"
+    },
+    {
+      "packId": "campus",
+      "pageId": "resources",
+      "viewport": 320,
+      "compositionId": "collection-editorial",
+      "htmlSha256": "fc7eed9e1cb6a46fb093dd1f49525da4d9b54fd748115dd70b1ce36fa5ab7f32"
+    },
+    {
+      "packId": "campus",
+      "pageId": "resources",
+      "viewport": 1280,
+      "compositionId": "collection-editorial",
+      "htmlSha256": "fc7eed9e1cb6a46fb093dd1f49525da4d9b54fd748115dd70b1ce36fa5ab7f32"
+    },
+    {
+      "packId": "campus",
+      "pageId": "empty",
+      "viewport": 320,
+      "compositionId": "collection-editorial",
+      "htmlSha256": "d1740a6a924711101bf694ea04e10d63b75e95a3cc930e7266b3ce3e735cec60"
+    },
+    {
+      "packId": "campus",
+      "pageId": "empty",
+      "viewport": 1280,
+      "compositionId": "collection-editorial",
+      "htmlSha256": "d1740a6a924711101bf694ea04e10d63b75e95a3cc930e7266b3ce3e735cec60"
+    },
+    {
+      "packId": "campus",
+      "pageId": "contact",
+      "viewport": 320,
+      "compositionId": "contact-location",
+      "htmlSha256": "85b759928e1c2ffaae874f445b4dbedc009b0ff96d9522bf161af10d172566eb"
+    },
+    {
+      "packId": "campus",
+      "pageId": "contact",
+      "viewport": 1280,
+      "compositionId": "contact-location",
+      "htmlSha256": "85b759928e1c2ffaae874f445b4dbedc009b0ff96d9522bf161af10d172566eb"
+    },
+    {
+      "packId": "campus",
+      "pageId": "interest",
+      "viewport": 320,
+      "compositionId": "form-single",
+      "htmlSha256": "ca582aa44878218cc9d2afd653a7dcd2ac8ff736085a7a5c9b4518a78e8cb8e7"
+    },
+    {
+      "packId": "campus",
+      "pageId": "interest",
+      "viewport": 1280,
+      "compositionId": "form-single",
+      "htmlSha256": "ca582aa44878218cc9d2afd653a7dcd2ac8ff736085a7a5c9b4518a78e8cb8e7"
+    },
+    {
+      "packId": "campus",
+      "pageId": "section-0",
+      "viewport": 320,
+      "compositionId": "category-editorial",
+      "htmlSha256": "da21fc1811e9bc3170352e3469ceedf394298045eb2cfaca520ad625556d3860"
+    },
+    {
+      "packId": "campus",
+      "pageId": "section-0",
+      "viewport": 1280,
+      "compositionId": "category-editorial",
+      "htmlSha256": "da21fc1811e9bc3170352e3469ceedf394298045eb2cfaca520ad625556d3860"
+    },
+    {
+      "packId": "campus",
+      "pageId": "section-1",
+      "viewport": 320,
+      "compositionId": "category-editorial",
+      "htmlSha256": "6f3838fcf767efc80cbfe7e350b9b782f8127ec85d7ccb7a5127769e13e15e4f"
+    },
+    {
+      "packId": "campus",
+      "pageId": "section-1",
+      "viewport": 1280,
+      "compositionId": "category-editorial",
+      "htmlSha256": "6f3838fcf767efc80cbfe7e350b9b782f8127ec85d7ccb7a5127769e13e15e4f"
+    },
+    {
+      "packId": "campus",
+      "pageId": "landing",
+      "viewport": 320,
+      "compositionId": "landing-narrative",
+      "htmlSha256": "6c777c0dbcc0f5737d51f6cb6e330a1dfa3386776aa690baaec8f580a09b1b43"
+    },
+    {
+      "packId": "campus",
+      "pageId": "landing",
+      "viewport": 1280,
+      "compositionId": "landing-narrative",
+      "htmlSha256": "6c777c0dbcc0f5737d51f6cb6e330a1dfa3386776aa690baaec8f580a09b1b43"
+    },
+    {
+      "packId": "campus",
+      "pageId": "schedule-mixed",
+      "viewport": 320,
+      "compositionId": "schedule-calendar",
+      "htmlSha256": "1346dc67a2a7a56ffa40ae8fae40fcff8eab46967e8d2bcb9715e019b2f76675"
+    },
+    {
+      "packId": "campus",
+      "pageId": "schedule-mixed",
+      "viewport": 1280,
+      "compositionId": "schedule-calendar",
+      "htmlSha256": "1346dc67a2a7a56ffa40ae8fae40fcff8eab46967e8d2bcb9715e019b2f76675"
+    },
+    {
+      "packId": "campus",
+      "pageId": "search-mixed",
+      "viewport": 320,
+      "compositionId": "search-unified",
+      "htmlSha256": "b5cd29e8ecbf1dc67952ab9e2720277d0173a87945713cd390cefd0682e412b3"
+    },
+    {
+      "packId": "campus",
+      "pageId": "search-mixed",
+      "viewport": 1280,
+      "compositionId": "search-unified",
+      "htmlSha256": "b5cd29e8ecbf1dc67952ab9e2720277d0173a87945713cd390cefd0682e412b3"
+    },
+    {
+      "packId": "campus",
+      "pageId": "comparison-two",
+      "viewport": 320,
+      "compositionId": "comparison-cards",
+      "htmlSha256": "a6cdfc6bcaf8d9e331145e4b099bcdb75912da84a5701015f8c41ce2acb9daa7"
+    },
+    {
+      "packId": "campus",
+      "pageId": "comparison-two",
+      "viewport": 1280,
+      "compositionId": "comparison-cards",
+      "htmlSha256": "a6cdfc6bcaf8d9e331145e4b099bcdb75912da84a5701015f8c41ce2acb9daa7"
+    },
+    {
+      "packId": "campus",
+      "pageId": "media-transcript",
+      "viewport": 320,
+      "compositionId": "multimedia-library",
+      "htmlSha256": "d752da54490d46f24a755ddbdd0e603653664bcab1c3685a4c8034e22f5a2cff"
+    },
+    {
+      "packId": "campus",
+      "pageId": "media-transcript",
+      "viewport": 1280,
+      "compositionId": "multimedia-library",
+      "htmlSha256": "d752da54490d46f24a755ddbdd0e603653664bcab1c3685a4c8034e22f5a2cff"
+    },
+    {
+      "packId": "campus",
+      "pageId": "information-index",
+      "viewport": 320,
+      "compositionId": "information-resource",
+      "htmlSha256": "fd668c7de14776dd41fec555db76d183bb5e808d6ebba78bab21ddcd8c193869"
+    },
+    {
+      "packId": "campus",
+      "pageId": "information-index",
+      "viewport": 1280,
+      "compositionId": "information-resource",
+      "htmlSha256": "fd668c7de14776dd41fec555db76d183bb5e808d6ebba78bab21ddcd8c193869"
+    },
+    {
+      "packId": "campus",
+      "pageId": "campaign-no-claims",
+      "viewport": 320,
+      "compositionId": "campaign-seasonal",
+      "htmlSha256": "653c91cc3cf1ebee2a52ba208bc79e4a7397c7856358da1566e32fea149bc069"
+    },
+    {
+      "packId": "campus",
+      "pageId": "campaign-no-claims",
+      "viewport": 1280,
+      "compositionId": "campaign-seasonal",
+      "htmlSha256": "653c91cc3cf1ebee2a52ba208bc79e4a7397c7856358da1566e32fea149bc069"
+    },
+    {
+      "packId": "classic",
+      "pageId": "home",
+      "viewport": 320,
+      "compositionId": "home-classic",
+      "htmlSha256": "dd044e855e9206af055c620d7e43fff0ab3f77d4c7757160f40ca5194ac55db5"
+    },
+    {
+      "packId": "classic",
+      "pageId": "home",
+      "viewport": 1280,
+      "compositionId": "home-classic",
+      "htmlSha256": "dd044e855e9206af055c620d7e43fff0ab3f77d4c7757160f40ca5194ac55db5"
+    },
+    {
+      "packId": "classic",
+      "pageId": "learn",
+      "viewport": 320,
+      "compositionId": "collection-grouped",
+      "htmlSha256": "d66e697375b897a9b1245624b0c95ebfcaa18cfc63fba890546de49530d6b2cb"
+    },
+    {
+      "packId": "classic",
+      "pageId": "learn",
+      "viewport": 1280,
+      "compositionId": "collection-grouped",
+      "htmlSha256": "d66e697375b897a9b1245624b0c95ebfcaa18cfc63fba890546de49530d6b2cb"
+    },
+    {
+      "packId": "classic",
+      "pageId": "class-one",
+      "viewport": 320,
+      "compositionId": "detail-structured",
+      "htmlSha256": "c152d01ab77a65b8558e4898a5ceac3901fb8f031bc770ea31669bd444cda0bf"
+    },
+    {
+      "packId": "classic",
+      "pageId": "class-one",
+      "viewport": 1280,
+      "compositionId": "detail-structured",
+      "htmlSha256": "c152d01ab77a65b8558e4898a5ceac3901fb8f031bc770ea31669bd444cda0bf"
+    },
+    {
+      "packId": "classic",
+      "pageId": "class-two",
+      "viewport": 320,
+      "compositionId": "detail-structured",
+      "htmlSha256": "6dc5f7e0592ff49c0a74d182d3f457db16f3be3b7c568c4ba1a1f13fdf61272c"
+    },
+    {
+      "packId": "classic",
+      "pageId": "class-two",
+      "viewport": 1280,
+      "compositionId": "detail-structured",
+      "htmlSha256": "6dc5f7e0592ff49c0a74d182d3f457db16f3be3b7c568c4ba1a1f13fdf61272c"
+    },
+    {
+      "packId": "classic",
+      "pageId": "people",
+      "viewport": 320,
+      "compositionId": "directory-grouped",
+      "htmlSha256": "75efa8b6863526abcbdf1a2f6da16cb2860655662c686b8e5c94728401cb8e21"
+    },
+    {
+      "packId": "classic",
+      "pageId": "people",
+      "viewport": 1280,
+      "compositionId": "directory-grouped",
+      "htmlSha256": "75efa8b6863526abcbdf1a2f6da16cb2860655662c686b8e5c94728401cb8e21"
+    },
+    {
+      "packId": "classic",
+      "pageId": "story",
+      "viewport": 320,
+      "compositionId": "editorial-longform",
+      "htmlSha256": "024eee1ab2690424ba910fcb5c65a2c6e56d9ce69450a1bbc44c4231ed5bfeec"
+    },
+    {
+      "packId": "classic",
+      "pageId": "story",
+      "viewport": 1280,
+      "compositionId": "editorial-longform",
+      "htmlSha256": "024eee1ab2690424ba910fcb5c65a2c6e56d9ce69450a1bbc44c4231ed5bfeec"
+    },
+    {
+      "packId": "classic",
+      "pageId": "resources",
+      "viewport": 320,
+      "compositionId": "collection-grouped",
+      "htmlSha256": "01d73402b5439f47e18130254a1aa0da369bc76edc9d95297427f2429d296d27"
+    },
+    {
+      "packId": "classic",
+      "pageId": "resources",
+      "viewport": 1280,
+      "compositionId": "collection-grouped",
+      "htmlSha256": "01d73402b5439f47e18130254a1aa0da369bc76edc9d95297427f2429d296d27"
+    },
+    {
+      "packId": "classic",
+      "pageId": "empty",
+      "viewport": 320,
+      "compositionId": "collection-grouped",
+      "htmlSha256": "0b8966d1cf7fbd9dac96e31561de0ef299e1e33c530bb8fa6cc6d4a294ffe582"
+    },
+    {
+      "packId": "classic",
+      "pageId": "empty",
+      "viewport": 1280,
+      "compositionId": "collection-grouped",
+      "htmlSha256": "0b8966d1cf7fbd9dac96e31561de0ef299e1e33c530bb8fa6cc6d4a294ffe582"
+    },
+    {
+      "packId": "classic",
+      "pageId": "contact",
+      "viewport": 320,
+      "compositionId": "contact-directory",
+      "htmlSha256": "da999006bfbc4d903fe388d7bdaed302a0a60a42b5e21407c3983cd04053dbc2"
+    },
+    {
+      "packId": "classic",
+      "pageId": "contact",
+      "viewport": 1280,
+      "compositionId": "contact-directory",
+      "htmlSha256": "da999006bfbc4d903fe388d7bdaed302a0a60a42b5e21407c3983cd04053dbc2"
+    },
+    {
+      "packId": "classic",
+      "pageId": "interest",
+      "viewport": 320,
+      "compositionId": "form-single",
+      "htmlSha256": "a2f8856c9f0f44017fc27a6d2cf245ff4f46974cf123578cf74edf025fde1550"
+    },
+    {
+      "packId": "classic",
+      "pageId": "interest",
+      "viewport": 1280,
+      "compositionId": "form-single",
+      "htmlSha256": "a2f8856c9f0f44017fc27a6d2cf245ff4f46974cf123578cf74edf025fde1550"
+    },
+    {
+      "packId": "classic",
+      "pageId": "section-0",
+      "viewport": 320,
+      "compositionId": "category-index",
+      "htmlSha256": "d2a4e4845d9acf73e2ad6c006ac47d129b34ad74993cdcdfa8442e1aade414e4"
+    },
+    {
+      "packId": "classic",
+      "pageId": "section-0",
+      "viewport": 1280,
+      "compositionId": "category-index",
+      "htmlSha256": "d2a4e4845d9acf73e2ad6c006ac47d129b34ad74993cdcdfa8442e1aade414e4"
+    },
+    {
+      "packId": "classic",
+      "pageId": "section-1",
+      "viewport": 320,
+      "compositionId": "category-index",
+      "htmlSha256": "377dd17e505009b0ae59f8f532e25d2814d82d003c7ece933d030404580e2933"
+    },
+    {
+      "packId": "classic",
+      "pageId": "section-1",
+      "viewport": 1280,
+      "compositionId": "category-index",
+      "htmlSha256": "377dd17e505009b0ae59f8f532e25d2814d82d003c7ece933d030404580e2933"
+    },
+    {
+      "packId": "classic",
+      "pageId": "landing",
+      "viewport": 320,
+      "compositionId": "landing-conversion",
+      "htmlSha256": "02af4ea339b60844b913f0dce6721066d3fda7c39dbc7024d80accbdb700d464"
+    },
+    {
+      "packId": "classic",
+      "pageId": "landing",
+      "viewport": 1280,
+      "compositionId": "landing-conversion",
+      "htmlSha256": "02af4ea339b60844b913f0dce6721066d3fda7c39dbc7024d80accbdb700d464"
+    },
+    {
+      "packId": "classic",
+      "pageId": "schedule-mixed",
+      "viewport": 320,
+      "compositionId": "schedule-calendar",
+      "htmlSha256": "05a5af3bddda222e100223a525ddc64e3459b8c5a3b93bcb73956009d11f94c7"
+    },
+    {
+      "packId": "classic",
+      "pageId": "schedule-mixed",
+      "viewport": 1280,
+      "compositionId": "schedule-calendar",
+      "htmlSha256": "05a5af3bddda222e100223a525ddc64e3459b8c5a3b93bcb73956009d11f94c7"
+    },
+    {
+      "packId": "classic",
+      "pageId": "search-mixed",
+      "viewport": 320,
+      "compositionId": "search-scoped",
+      "htmlSha256": "c625496e6c35f801ed7d3876dc651d72db06eadc9e50a488e155feb78779d33b"
+    },
+    {
+      "packId": "classic",
+      "pageId": "search-mixed",
+      "viewport": 1280,
+      "compositionId": "search-scoped",
+      "htmlSha256": "c625496e6c35f801ed7d3876dc651d72db06eadc9e50a488e155feb78779d33b"
+    },
+    {
+      "packId": "classic",
+      "pageId": "comparison-two",
+      "viewport": 320,
+      "compositionId": "comparison-matrix",
+      "htmlSha256": "dc1eacf05f30e66a1ad2cc374a3c0c5ce36ab6ed470461ba01de8a9e8e2bbd6d"
+    },
+    {
+      "packId": "classic",
+      "pageId": "comparison-two",
+      "viewport": 1280,
+      "compositionId": "comparison-matrix",
+      "htmlSha256": "dc1eacf05f30e66a1ad2cc374a3c0c5ce36ab6ed470461ba01de8a9e8e2bbd6d"
+    },
+    {
+      "packId": "classic",
+      "pageId": "media-transcript",
+      "viewport": 320,
+      "compositionId": "multimedia-library",
+      "htmlSha256": "ce73b2dd89f9e2df7ed26507b3fe8e1c22c1053984b38f456a864bdd33ad1850"
+    },
+    {
+      "packId": "classic",
+      "pageId": "media-transcript",
+      "viewport": 1280,
+      "compositionId": "multimedia-library",
+      "htmlSha256": "ce73b2dd89f9e2df7ed26507b3fe8e1c22c1053984b38f456a864bdd33ad1850"
+    },
+    {
+      "packId": "classic",
+      "pageId": "information-index",
+      "viewport": 320,
+      "compositionId": "information-resource",
+      "htmlSha256": "236de346e28d7f033bfe3c3648f7097fe956ffcd6654ca6ffe00d4dc1c7032dd"
+    },
+    {
+      "packId": "classic",
+      "pageId": "information-index",
+      "viewport": 1280,
+      "compositionId": "information-resource",
+      "htmlSha256": "236de346e28d7f033bfe3c3648f7097fe956ffcd6654ca6ffe00d4dc1c7032dd"
+    },
+    {
+      "packId": "classic",
+      "pageId": "campaign-no-claims",
+      "viewport": 320,
+      "compositionId": "campaign-impact",
+      "htmlSha256": "1e0a4beac86995fc91a2d71cc5fb914e83eaf55d742ce31f700aa38cb076e992"
+    },
+    {
+      "packId": "classic",
+      "pageId": "campaign-no-claims",
+      "viewport": 1280,
+      "compositionId": "campaign-impact",
+      "htmlSha256": "1e0a4beac86995fc91a2d71cc5fb914e83eaf55d742ce31f700aa38cb076e992"
+    },
+    {
+      "packId": "commons",
+      "pageId": "home",
+      "viewport": 320,
+      "compositionId": "home-commons",
+      "htmlSha256": "cec21ab8ca62a7cd1336ca60b3571119db6d9b01d9c9a9ea65a9c8ab88e6b6c6"
+    },
+    {
+      "packId": "commons",
+      "pageId": "home",
+      "viewport": 1280,
+      "compositionId": "home-commons",
+      "htmlSha256": "cec21ab8ca62a7cd1336ca60b3571119db6d9b01d9c9a9ea65a9c8ab88e6b6c6"
+    },
+    {
+      "packId": "commons",
+      "pageId": "learn",
+      "viewport": 320,
+      "compositionId": "collection-grouped",
+      "htmlSha256": "f9a88dc4d210d41b2bf0553365fbaefcc1bc1499fdceedc9a3c4e52f28110756"
+    },
+    {
+      "packId": "commons",
+      "pageId": "learn",
+      "viewport": 1280,
+      "compositionId": "collection-grouped",
+      "htmlSha256": "f9a88dc4d210d41b2bf0553365fbaefcc1bc1499fdceedc9a3c4e52f28110756"
+    },
+    {
+      "packId": "commons",
+      "pageId": "class-one",
+      "viewport": 320,
+      "compositionId": "detail-structured",
+      "htmlSha256": "8d7b029a849255a0679e210e65ca6b66abdd3a453577df0f8e7972d453808735"
+    },
+    {
+      "packId": "commons",
+      "pageId": "class-one",
+      "viewport": 1280,
+      "compositionId": "detail-structured",
+      "htmlSha256": "8d7b029a849255a0679e210e65ca6b66abdd3a453577df0f8e7972d453808735"
+    },
+    {
+      "packId": "commons",
+      "pageId": "class-two",
+      "viewport": 320,
+      "compositionId": "detail-structured",
+      "htmlSha256": "79059427e9b25a34e4669a6b30bf6f31d611275740abcf28831bf7c8af3323df"
+    },
+    {
+      "packId": "commons",
+      "pageId": "class-two",
+      "viewport": 1280,
+      "compositionId": "detail-structured",
+      "htmlSha256": "79059427e9b25a34e4669a6b30bf6f31d611275740abcf28831bf7c8af3323df"
+    },
+    {
+      "packId": "commons",
+      "pageId": "people",
+      "viewport": 320,
+      "compositionId": "directory-grouped",
+      "htmlSha256": "7562b89575de31ed8b0deba5f7dd86369bff36953917be2a0313ba52835f1214"
+    },
+    {
+      "packId": "commons",
+      "pageId": "people",
+      "viewport": 1280,
+      "compositionId": "directory-grouped",
+      "htmlSha256": "7562b89575de31ed8b0deba5f7dd86369bff36953917be2a0313ba52835f1214"
+    },
+    {
+      "packId": "commons",
+      "pageId": "story",
+      "viewport": 320,
+      "compositionId": "editorial-magazine",
+      "htmlSha256": "c0cd7d94192662e0e8357adb52443ac35f7fc614c56cd2dc2e922956b1cd2085"
+    },
+    {
+      "packId": "commons",
+      "pageId": "story",
+      "viewport": 1280,
+      "compositionId": "editorial-magazine",
+      "htmlSha256": "c0cd7d94192662e0e8357adb52443ac35f7fc614c56cd2dc2e922956b1cd2085"
+    },
+    {
+      "packId": "commons",
+      "pageId": "resources",
+      "viewport": 320,
+      "compositionId": "collection-grouped",
+      "htmlSha256": "7d7f029442afad80ff98793df8531281188f395f50f500e5e0deb647929a1ae6"
+    },
+    {
+      "packId": "commons",
+      "pageId": "resources",
+      "viewport": 1280,
+      "compositionId": "collection-grouped",
+      "htmlSha256": "7d7f029442afad80ff98793df8531281188f395f50f500e5e0deb647929a1ae6"
+    },
+    {
+      "packId": "commons",
+      "pageId": "empty",
+      "viewport": 320,
+      "compositionId": "collection-grouped",
+      "htmlSha256": "b4a038f1f8a4cdc302bf362fb4016fe891a66d1d040b0ce4a50e2c75102963da"
+    },
+    {
+      "packId": "commons",
+      "pageId": "empty",
+      "viewport": 1280,
+      "compositionId": "collection-grouped",
+      "htmlSha256": "b4a038f1f8a4cdc302bf362fb4016fe891a66d1d040b0ce4a50e2c75102963da"
+    },
+    {
+      "packId": "commons",
+      "pageId": "contact",
+      "viewport": 320,
+      "compositionId": "contact-location",
+      "htmlSha256": "5ca97c57761c46febb2cbb4dd5f5e7a78e41bdb11cc322098397a7df2b5a7e8d"
+    },
+    {
+      "packId": "commons",
+      "pageId": "contact",
+      "viewport": 1280,
+      "compositionId": "contact-location",
+      "htmlSha256": "5ca97c57761c46febb2cbb4dd5f5e7a78e41bdb11cc322098397a7df2b5a7e8d"
+    },
+    {
+      "packId": "commons",
+      "pageId": "interest",
+      "viewport": 320,
+      "compositionId": "form-split",
+      "htmlSha256": "fe4c61e32c80a169988da8c4624983da5542d46868bcf51a94ff79b7fd73f736"
+    },
+    {
+      "packId": "commons",
+      "pageId": "interest",
+      "viewport": 1280,
+      "compositionId": "form-split",
+      "htmlSha256": "fe4c61e32c80a169988da8c4624983da5542d46868bcf51a94ff79b7fd73f736"
+    },
+    {
+      "packId": "commons",
+      "pageId": "section-0",
+      "viewport": 320,
+      "compositionId": "category-index",
+      "htmlSha256": "53b9cfc5a6d6f358dc64e7a2f65c5797eafa2a0ac25e9c2c78f26bc0890b92b0"
+    },
+    {
+      "packId": "commons",
+      "pageId": "section-0",
+      "viewport": 1280,
+      "compositionId": "category-index",
+      "htmlSha256": "53b9cfc5a6d6f358dc64e7a2f65c5797eafa2a0ac25e9c2c78f26bc0890b92b0"
+    },
+    {
+      "packId": "commons",
+      "pageId": "section-1",
+      "viewport": 320,
+      "compositionId": "category-index",
+      "htmlSha256": "82b29f88a87b6f46229cd9c0fd9650dffd158edd7f9d5d5c2c84245195d7d879"
+    },
+    {
+      "packId": "commons",
+      "pageId": "section-1",
+      "viewport": 1280,
+      "compositionId": "category-index",
+      "htmlSha256": "82b29f88a87b6f46229cd9c0fd9650dffd158edd7f9d5d5c2c84245195d7d879"
+    },
+    {
+      "packId": "commons",
+      "pageId": "landing",
+      "viewport": 320,
+      "compositionId": "landing-split",
+      "htmlSha256": "7e90b15e94662b5cbac2d9eb7eae5cbf22aec838296af30196c2026378e24b4e"
+    },
+    {
+      "packId": "commons",
+      "pageId": "landing",
+      "viewport": 1280,
+      "compositionId": "landing-split",
+      "htmlSha256": "7e90b15e94662b5cbac2d9eb7eae5cbf22aec838296af30196c2026378e24b4e"
+    },
+    {
+      "packId": "commons",
+      "pageId": "schedule-mixed",
+      "viewport": 320,
+      "compositionId": "schedule-calendar",
+      "htmlSha256": "3b8b948b5ff4f6b76e7d02d34530508b347a440b9ab3311ac6089b6a80d94d70"
+    },
+    {
+      "packId": "commons",
+      "pageId": "schedule-mixed",
+      "viewport": 1280,
+      "compositionId": "schedule-calendar",
+      "htmlSha256": "3b8b948b5ff4f6b76e7d02d34530508b347a440b9ab3311ac6089b6a80d94d70"
+    },
+    {
+      "packId": "commons",
+      "pageId": "search-mixed",
+      "viewport": 320,
+      "compositionId": "search-unified",
+      "htmlSha256": "0aba4d8f7386db9748ef18a8f6a3f4f5ee1df90c1a3c4f0284f1be64f3ac2f8f"
+    },
+    {
+      "packId": "commons",
+      "pageId": "search-mixed",
+      "viewport": 1280,
+      "compositionId": "search-unified",
+      "htmlSha256": "0aba4d8f7386db9748ef18a8f6a3f4f5ee1df90c1a3c4f0284f1be64f3ac2f8f"
+    },
+    {
+      "packId": "commons",
+      "pageId": "comparison-two",
+      "viewport": 320,
+      "compositionId": "comparison-cards",
+      "htmlSha256": "720ffbe6881ef38bb4d2195640df35399a8bb47b0e00ed0c088b658cc3bc8a3c"
+    },
+    {
+      "packId": "commons",
+      "pageId": "comparison-two",
+      "viewport": 1280,
+      "compositionId": "comparison-cards",
+      "htmlSha256": "720ffbe6881ef38bb4d2195640df35399a8bb47b0e00ed0c088b658cc3bc8a3c"
+    },
+    {
+      "packId": "commons",
+      "pageId": "media-transcript",
+      "viewport": 320,
+      "compositionId": "multimedia-library",
+      "htmlSha256": "13e1c483a862626fee1a30d982d35be425cdbcfeb89ffd7d29835a48bf43786f"
+    },
+    {
+      "packId": "commons",
+      "pageId": "media-transcript",
+      "viewport": 1280,
+      "compositionId": "multimedia-library",
+      "htmlSha256": "13e1c483a862626fee1a30d982d35be425cdbcfeb89ffd7d29835a48bf43786f"
+    },
+    {
+      "packId": "commons",
+      "pageId": "information-index",
+      "viewport": 320,
+      "compositionId": "information-resource",
+      "htmlSha256": "2a7e4a5b87c64fa8fbd7a0a89bd296467d2c9a7c730643fee0be3958c5a823db"
+    },
+    {
+      "packId": "commons",
+      "pageId": "information-index",
+      "viewport": 1280,
+      "compositionId": "information-resource",
+      "htmlSha256": "2a7e4a5b87c64fa8fbd7a0a89bd296467d2c9a7c730643fee0be3958c5a823db"
+    },
+    {
+      "packId": "commons",
+      "pageId": "campaign-no-claims",
+      "viewport": 320,
+      "compositionId": "campaign-impact",
+      "htmlSha256": "63f6f70470bb6a90068a0ea34e6d737b3e3ff10735b84e389eb10c0f231e56fa"
+    },
+    {
+      "packId": "commons",
+      "pageId": "campaign-no-claims",
+      "viewport": 1280,
+      "compositionId": "campaign-impact",
+      "htmlSha256": "63f6f70470bb6a90068a0ea34e6d737b3e3ff10735b84e389eb10c0f231e56fa"
+    },
+    {
+      "packId": "community",
+      "pageId": "home",
+      "viewport": 320,
+      "compositionId": "home-community",
+      "htmlSha256": "9c279d90e125fd680ebaa37c40ef4bf0d0711de3bbe5cc69fa003d709042ef18"
+    },
+    {
+      "packId": "community",
+      "pageId": "home",
+      "viewport": 1280,
+      "compositionId": "home-community",
+      "htmlSha256": "9c279d90e125fd680ebaa37c40ef4bf0d0711de3bbe5cc69fa003d709042ef18"
+    },
+    {
+      "packId": "community",
+      "pageId": "learn",
+      "viewport": 320,
+      "compositionId": "collection-grouped",
+      "htmlSha256": "2a8dae63027a05c4f9eef635e05544d9bd3cdcb4dee1b84b0db42ef5aac0cb64"
+    },
+    {
+      "packId": "community",
+      "pageId": "learn",
+      "viewport": 1280,
+      "compositionId": "collection-grouped",
+      "htmlSha256": "2a8dae63027a05c4f9eef635e05544d9bd3cdcb4dee1b84b0db42ef5aac0cb64"
+    },
+    {
+      "packId": "community",
+      "pageId": "class-one",
+      "viewport": 320,
+      "compositionId": "detail-split",
+      "htmlSha256": "5d4f50e5c546cfe9d252ddd117db4ab9b78ce32f05794fb75c35d26def8126a9"
+    },
+    {
+      "packId": "community",
+      "pageId": "class-one",
+      "viewport": 1280,
+      "compositionId": "detail-split",
+      "htmlSha256": "5d4f50e5c546cfe9d252ddd117db4ab9b78ce32f05794fb75c35d26def8126a9"
+    },
+    {
+      "packId": "community",
+      "pageId": "class-two",
+      "viewport": 320,
+      "compositionId": "detail-split",
+      "htmlSha256": "1965e2a7f78376a8edab5f906d232d3ef8928849eb4ae1e015f9e7ea283b0bfc"
+    },
+    {
+      "packId": "community",
+      "pageId": "class-two",
+      "viewport": 1280,
+      "compositionId": "detail-split",
+      "htmlSha256": "1965e2a7f78376a8edab5f906d232d3ef8928849eb4ae1e015f9e7ea283b0bfc"
+    },
+    {
+      "packId": "community",
+      "pageId": "people",
+      "viewport": 320,
+      "compositionId": "directory-featured",
+      "htmlSha256": "a39b690d16cb2f0541402e34ed34f408462d6e5a1d9fc736298ba0e19b1cd253"
+    },
+    {
+      "packId": "community",
+      "pageId": "people",
+      "viewport": 1280,
+      "compositionId": "directory-featured",
+      "htmlSha256": "a39b690d16cb2f0541402e34ed34f408462d6e5a1d9fc736298ba0e19b1cd253"
+    },
+    {
+      "packId": "community",
+      "pageId": "story",
+      "viewport": 320,
+      "compositionId": "editorial-feature",
+      "htmlSha256": "e2bcc4f9555da838404fb983362017cc61ce4707f24db749d06c004d9371f786"
+    },
+    {
+      "packId": "community",
+      "pageId": "story",
+      "viewport": 1280,
+      "compositionId": "editorial-feature",
+      "htmlSha256": "e2bcc4f9555da838404fb983362017cc61ce4707f24db749d06c004d9371f786"
+    },
+    {
+      "packId": "community",
+      "pageId": "resources",
+      "viewport": 320,
+      "compositionId": "collection-grouped",
+      "htmlSha256": "650cf188e924ad7cd0a8f94d4cce6aca93747e935690d19e3439727b29ea9c49"
+    },
+    {
+      "packId": "community",
+      "pageId": "resources",
+      "viewport": 1280,
+      "compositionId": "collection-grouped",
+      "htmlSha256": "650cf188e924ad7cd0a8f94d4cce6aca93747e935690d19e3439727b29ea9c49"
+    },
+    {
+      "packId": "community",
+      "pageId": "empty",
+      "viewport": 320,
+      "compositionId": "collection-grouped",
+      "htmlSha256": "2a22f7d904ef6da47829f2b5f5af8370f9d0dbfb5884f20c6ab1b2a35ffcb8d2"
+    },
+    {
+      "packId": "community",
+      "pageId": "empty",
+      "viewport": 1280,
+      "compositionId": "collection-grouped",
+      "htmlSha256": "2a22f7d904ef6da47829f2b5f5af8370f9d0dbfb5884f20c6ab1b2a35ffcb8d2"
+    },
+    {
+      "packId": "community",
+      "pageId": "contact",
+      "viewport": 320,
+      "compositionId": "contact-split",
+      "htmlSha256": "9f166526714133fb1accc53cc0cf2b8a4f54b937ebd776509f7ad085b4d96714"
+    },
+    {
+      "packId": "community",
+      "pageId": "contact",
+      "viewport": 1280,
+      "compositionId": "contact-split",
+      "htmlSha256": "9f166526714133fb1accc53cc0cf2b8a4f54b937ebd776509f7ad085b4d96714"
+    },
+    {
+      "packId": "community",
+      "pageId": "interest",
+      "viewport": 320,
+      "compositionId": "form-split",
+      "htmlSha256": "f6206293a11e05c36b80f8b29734162b8d1c606ef3cf20a3d5751300302e5b3c"
+    },
+    {
+      "packId": "community",
+      "pageId": "interest",
+      "viewport": 1280,
+      "compositionId": "form-split",
+      "htmlSha256": "f6206293a11e05c36b80f8b29734162b8d1c606ef3cf20a3d5751300302e5b3c"
+    },
+    {
+      "packId": "community",
+      "pageId": "section-0",
+      "viewport": 320,
+      "compositionId": "category-featured",
+      "htmlSha256": "a181a90e2925bdecd042739d1d9933a77c6ce9e7ef2b19ff089029f07ae575c6"
+    },
+    {
+      "packId": "community",
+      "pageId": "section-0",
+      "viewport": 1280,
+      "compositionId": "category-featured",
+      "htmlSha256": "a181a90e2925bdecd042739d1d9933a77c6ce9e7ef2b19ff089029f07ae575c6"
+    },
+    {
+      "packId": "community",
+      "pageId": "section-1",
+      "viewport": 320,
+      "compositionId": "category-featured",
+      "htmlSha256": "30cc92305b4985366179285894312aadb1ce4f3004295e8a6b7d1ab07ede146f"
+    },
+    {
+      "packId": "community",
+      "pageId": "section-1",
+      "viewport": 1280,
+      "compositionId": "category-featured",
+      "htmlSha256": "30cc92305b4985366179285894312aadb1ce4f3004295e8a6b7d1ab07ede146f"
+    },
+    {
+      "packId": "community",
+      "pageId": "landing",
+      "viewport": 320,
+      "compositionId": "landing-narrative",
+      "htmlSha256": "2c20cc41221a315d7de315c9191d032fd0a5a30728ec7335e83c75e5cb30b686"
+    },
+    {
+      "packId": "community",
+      "pageId": "landing",
+      "viewport": 1280,
+      "compositionId": "landing-narrative",
+      "htmlSha256": "2c20cc41221a315d7de315c9191d032fd0a5a30728ec7335e83c75e5cb30b686"
+    },
+    {
+      "packId": "community",
+      "pageId": "schedule-mixed",
+      "viewport": 320,
+      "compositionId": "schedule-agenda",
+      "htmlSha256": "7c11a2fbf0c6100eab83681198e165171e830fb75b7475518a6934d7415dc448"
+    },
+    {
+      "packId": "community",
+      "pageId": "schedule-mixed",
+      "viewport": 1280,
+      "compositionId": "schedule-agenda",
+      "htmlSha256": "7c11a2fbf0c6100eab83681198e165171e830fb75b7475518a6934d7415dc448"
+    },
+    {
+      "packId": "community",
+      "pageId": "search-mixed",
+      "viewport": 320,
+      "compositionId": "search-unified",
+      "htmlSha256": "bc55c7a5c94a0a439febf8b2c7ce5a548b0cb6f3ea0d4eea3bc55fb2acbc2054"
+    },
+    {
+      "packId": "community",
+      "pageId": "search-mixed",
+      "viewport": 1280,
+      "compositionId": "search-unified",
+      "htmlSha256": "bc55c7a5c94a0a439febf8b2c7ce5a548b0cb6f3ea0d4eea3bc55fb2acbc2054"
+    },
+    {
+      "packId": "community",
+      "pageId": "comparison-two",
+      "viewport": 320,
+      "compositionId": "comparison-cards",
+      "htmlSha256": "146ae7ff14a1dc3d8f89ad13c1ce8579098824b94ab107d56582cd9bdef38035"
+    },
+    {
+      "packId": "community",
+      "pageId": "comparison-two",
+      "viewport": 1280,
+      "compositionId": "comparison-cards",
+      "htmlSha256": "146ae7ff14a1dc3d8f89ad13c1ce8579098824b94ab107d56582cd9bdef38035"
+    },
+    {
+      "packId": "community",
+      "pageId": "media-transcript",
+      "viewport": 320,
+      "compositionId": "multimedia-library",
+      "htmlSha256": "bb2ffaa63c08c7e721105284a811d311945cb535e6dd2ec4dc94de937376b0ec"
+    },
+    {
+      "packId": "community",
+      "pageId": "media-transcript",
+      "viewport": 1280,
+      "compositionId": "multimedia-library",
+      "htmlSha256": "bb2ffaa63c08c7e721105284a811d311945cb535e6dd2ec4dc94de937376b0ec"
+    },
+    {
+      "packId": "community",
+      "pageId": "information-index",
+      "viewport": 320,
+      "compositionId": "information-faq",
+      "htmlSha256": "7c0e862b7feecb84742ebc53788e31ed22cda03f46d4439008f37143ad522324"
+    },
+    {
+      "packId": "community",
+      "pageId": "information-index",
+      "viewport": 1280,
+      "compositionId": "information-faq",
+      "htmlSha256": "7c0e862b7feecb84742ebc53788e31ed22cda03f46d4439008f37143ad522324"
+    },
+    {
+      "packId": "community",
+      "pageId": "campaign-no-claims",
+      "viewport": 320,
+      "compositionId": "campaign-impact",
+      "htmlSha256": "dbf23b615f8fb8000f7860c7a617d6a974db3950418c76471b467b2302a27d4d"
+    },
+    {
+      "packId": "community",
+      "pageId": "campaign-no-claims",
+      "viewport": 1280,
+      "compositionId": "campaign-impact",
+      "htmlSha256": "dbf23b615f8fb8000f7860c7a617d6a974db3950418c76471b467b2302a27d4d"
+    },
+    {
+      "packId": "focus",
+      "pageId": "home",
+      "viewport": 320,
+      "compositionId": "home-focus",
+      "htmlSha256": "e0e47c1f2e0d1bea8ac633d83a6d3999f733bed2a2c7019064ded75b6bfc5d4c"
+    },
+    {
+      "packId": "focus",
+      "pageId": "home",
+      "viewport": 1280,
+      "compositionId": "home-focus",
+      "htmlSha256": "e0e47c1f2e0d1bea8ac633d83a6d3999f733bed2a2c7019064ded75b6bfc5d4c"
+    },
+    {
+      "packId": "focus",
+      "pageId": "learn",
+      "viewport": 320,
+      "compositionId": "collection-grid",
+      "htmlSha256": "c208200e771ff6086153bc245cf54ef333cafdbcd182230cd94f47f6ed0b4bd8"
+    },
+    {
+      "packId": "focus",
+      "pageId": "learn",
+      "viewport": 1280,
+      "compositionId": "collection-grid",
+      "htmlSha256": "c208200e771ff6086153bc245cf54ef333cafdbcd182230cd94f47f6ed0b4bd8"
+    },
+    {
+      "packId": "focus",
+      "pageId": "class-one",
+      "viewport": 320,
+      "compositionId": "detail-product",
+      "htmlSha256": "21b44384f443be29fcfca46bd5a7750da2530235527fe96435e736aa50493735"
+    },
+    {
+      "packId": "focus",
+      "pageId": "class-one",
+      "viewport": 1280,
+      "compositionId": "detail-product",
+      "htmlSha256": "21b44384f443be29fcfca46bd5a7750da2530235527fe96435e736aa50493735"
+    },
+    {
+      "packId": "focus",
+      "pageId": "class-two",
+      "viewport": 320,
+      "compositionId": "detail-product",
+      "htmlSha256": "6a4c0e68c415d2d7edb4519766d61c0738faaf8d82f3ef168cbbca37264b9dd1"
+    },
+    {
+      "packId": "focus",
+      "pageId": "class-two",
+      "viewport": 1280,
+      "compositionId": "detail-product",
+      "htmlSha256": "6a4c0e68c415d2d7edb4519766d61c0738faaf8d82f3ef168cbbca37264b9dd1"
+    },
+    {
+      "packId": "focus",
+      "pageId": "people",
+      "viewport": 320,
+      "compositionId": "directory-featured",
+      "htmlSha256": "34da5be0046030e9f293276d903b5f188791a8eba3e62091b0a0a2d5297dbf68"
+    },
+    {
+      "packId": "focus",
+      "pageId": "people",
+      "viewport": 1280,
+      "compositionId": "directory-featured",
+      "htmlSha256": "34da5be0046030e9f293276d903b5f188791a8eba3e62091b0a0a2d5297dbf68"
+    },
+    {
+      "packId": "focus",
+      "pageId": "story",
+      "viewport": 320,
+      "compositionId": "editorial-multimedia",
+      "htmlSha256": "54b1adf859dc31943d5405ad29b174bd7ee54e97a232209f273706f30d12a4f2"
+    },
+    {
+      "packId": "focus",
+      "pageId": "story",
+      "viewport": 1280,
+      "compositionId": "editorial-multimedia",
+      "htmlSha256": "54b1adf859dc31943d5405ad29b174bd7ee54e97a232209f273706f30d12a4f2"
+    },
+    {
+      "packId": "focus",
+      "pageId": "resources",
+      "viewport": 320,
+      "compositionId": "collection-grid",
+      "htmlSha256": "c76f4e43b8f144235e91ae060d88fc2969c1a170b709604b459e4078119562b6"
+    },
+    {
+      "packId": "focus",
+      "pageId": "resources",
+      "viewport": 1280,
+      "compositionId": "collection-grid",
+      "htmlSha256": "c76f4e43b8f144235e91ae060d88fc2969c1a170b709604b459e4078119562b6"
+    },
+    {
+      "packId": "focus",
+      "pageId": "empty",
+      "viewport": 320,
+      "compositionId": "collection-grid",
+      "htmlSha256": "4592a58eebe2328c6f349f9ddec4f3cd5e32b57b5d668817adf034bef9ee1479"
+    },
+    {
+      "packId": "focus",
+      "pageId": "empty",
+      "viewport": 1280,
+      "compositionId": "collection-grid",
+      "htmlSha256": "4592a58eebe2328c6f349f9ddec4f3cd5e32b57b5d668817adf034bef9ee1479"
+    },
+    {
+      "packId": "focus",
+      "pageId": "contact",
+      "viewport": 320,
+      "compositionId": "contact-split",
+      "htmlSha256": "b56ac94a8217d52daf1259bc274389dd40c650f24dd28da92a125c0328f94f8f"
+    },
+    {
+      "packId": "focus",
+      "pageId": "contact",
+      "viewport": 1280,
+      "compositionId": "contact-split",
+      "htmlSha256": "b56ac94a8217d52daf1259bc274389dd40c650f24dd28da92a125c0328f94f8f"
+    },
+    {
+      "packId": "focus",
+      "pageId": "interest",
+      "viewport": 320,
+      "compositionId": "form-guided",
+      "htmlSha256": "352b2685086364ca6b2c1ddb22d8ea01fdd902931d202e05ae3e2c5feb39e440"
+    },
+    {
+      "packId": "focus",
+      "pageId": "interest",
+      "viewport": 1280,
+      "compositionId": "form-guided",
+      "htmlSha256": "352b2685086364ca6b2c1ddb22d8ea01fdd902931d202e05ae3e2c5feb39e440"
+    },
+    {
+      "packId": "focus",
+      "pageId": "section-0",
+      "viewport": 320,
+      "compositionId": "category-tiles",
+      "htmlSha256": "89253e54e218df3ee286b904ea7599db368aefaff51963f1391e978737dbeed3"
+    },
+    {
+      "packId": "focus",
+      "pageId": "section-0",
+      "viewport": 1280,
+      "compositionId": "category-tiles",
+      "htmlSha256": "89253e54e218df3ee286b904ea7599db368aefaff51963f1391e978737dbeed3"
+    },
+    {
+      "packId": "focus",
+      "pageId": "section-1",
+      "viewport": 320,
+      "compositionId": "category-tiles",
+      "htmlSha256": "7f442a07779b4e15a49ba2284579b9614680ca3da350e041179fcb67dff9fcef"
+    },
+    {
+      "packId": "focus",
+      "pageId": "section-1",
+      "viewport": 1280,
+      "compositionId": "category-tiles",
+      "htmlSha256": "7f442a07779b4e15a49ba2284579b9614680ca3da350e041179fcb67dff9fcef"
+    },
+    {
+      "packId": "focus",
+      "pageId": "landing",
+      "viewport": 320,
+      "compositionId": "landing-conversion",
+      "htmlSha256": "4b59abadcf073c4f4d8216fb3a721ad27c7247e29249717ba463eed8e7924658"
+    },
+    {
+      "packId": "focus",
+      "pageId": "landing",
+      "viewport": 1280,
+      "compositionId": "landing-conversion",
+      "htmlSha256": "4b59abadcf073c4f4d8216fb3a721ad27c7247e29249717ba463eed8e7924658"
+    },
+    {
+      "packId": "focus",
+      "pageId": "schedule-mixed",
+      "viewport": 320,
+      "compositionId": "schedule-agenda",
+      "htmlSha256": "d1460a8a9b27ccd7df5c90668e62a22dd63a2da2d0822f218a50134c0483a1c5"
+    },
+    {
+      "packId": "focus",
+      "pageId": "schedule-mixed",
+      "viewport": 1280,
+      "compositionId": "schedule-agenda",
+      "htmlSha256": "d1460a8a9b27ccd7df5c90668e62a22dd63a2da2d0822f218a50134c0483a1c5"
+    },
+    {
+      "packId": "focus",
+      "pageId": "search-mixed",
+      "viewport": 320,
+      "compositionId": "search-scoped",
+      "htmlSha256": "2be62335f5eca42d94823ecc6aa90faec760694baa2e7405343d8d91d851fa37"
+    },
+    {
+      "packId": "focus",
+      "pageId": "search-mixed",
+      "viewport": 1280,
+      "compositionId": "search-scoped",
+      "htmlSha256": "2be62335f5eca42d94823ecc6aa90faec760694baa2e7405343d8d91d851fa37"
+    },
+    {
+      "packId": "focus",
+      "pageId": "comparison-two",
+      "viewport": 320,
+      "compositionId": "comparison-matrix",
+      "htmlSha256": "d11a0c095d1bbc2afbd439bc4c2cccb4198c5d4fdd7767463aef5ae45492c69d"
+    },
+    {
+      "packId": "focus",
+      "pageId": "comparison-two",
+      "viewport": 1280,
+      "compositionId": "comparison-matrix",
+      "htmlSha256": "d11a0c095d1bbc2afbd439bc4c2cccb4198c5d4fdd7767463aef5ae45492c69d"
+    },
+    {
+      "packId": "focus",
+      "pageId": "media-transcript",
+      "viewport": 320,
+      "compositionId": "multimedia-player",
+      "htmlSha256": "69bc93fd01e08386c1d45b31a8b8170c02fa7000a5e20d80f450f447b6b09915"
+    },
+    {
+      "packId": "focus",
+      "pageId": "media-transcript",
+      "viewport": 1280,
+      "compositionId": "multimedia-player",
+      "htmlSha256": "69bc93fd01e08386c1d45b31a8b8170c02fa7000a5e20d80f450f447b6b09915"
+    },
+    {
+      "packId": "focus",
+      "pageId": "information-index",
+      "viewport": 320,
+      "compositionId": "information-faq",
+      "htmlSha256": "43cd53a0d6bbdc418c0a3843110762ce3a8f39d884bab0ce05b04e644198fc46"
+    },
+    {
+      "packId": "focus",
+      "pageId": "information-index",
+      "viewport": 1280,
+      "compositionId": "information-faq",
+      "htmlSha256": "43cd53a0d6bbdc418c0a3843110762ce3a8f39d884bab0ce05b04e644198fc46"
+    },
+    {
+      "packId": "focus",
+      "pageId": "campaign-no-claims",
+      "viewport": 320,
+      "compositionId": "campaign-seasonal",
+      "htmlSha256": "34452cd02bc30192631a1331beb73f6c2caf7ddfec6e5afa71cee02e74bb83b5"
+    },
+    {
+      "packId": "focus",
+      "pageId": "campaign-no-claims",
+      "viewport": 1280,
+      "compositionId": "campaign-seasonal",
+      "htmlSha256": "34452cd02bc30192631a1331beb73f6c2caf7ddfec6e5afa71cee02e74bb83b5"
+    },
+    {
+      "packId": "folio",
+      "pageId": "home",
+      "viewport": 320,
+      "compositionId": "home-folio",
+      "htmlSha256": "b514aa859ba95926e94f5b6c49a0cc69fef6f9cb35c8efc67ca2d30ee72788d6"
+    },
+    {
+      "packId": "folio",
+      "pageId": "home",
+      "viewport": 1280,
+      "compositionId": "home-folio",
+      "htmlSha256": "b514aa859ba95926e94f5b6c49a0cc69fef6f9cb35c8efc67ca2d30ee72788d6"
+    },
+    {
+      "packId": "folio",
+      "pageId": "learn",
+      "viewport": 320,
+      "compositionId": "collection-editorial",
+      "htmlSha256": "53869424707f5fe4344389450e9d65b7f933995dc0324820dbb5e72cd21aec6c"
+    },
+    {
+      "packId": "folio",
+      "pageId": "learn",
+      "viewport": 1280,
+      "compositionId": "collection-editorial",
+      "htmlSha256": "53869424707f5fe4344389450e9d65b7f933995dc0324820dbb5e72cd21aec6c"
+    },
+    {
+      "packId": "folio",
+      "pageId": "class-one",
+      "viewport": 320,
+      "compositionId": "detail-editorial",
+      "htmlSha256": "12fb1a24232541cf1d16f8be5780d2c42ebd603e0e3b45906fc7522155c769fa"
+    },
+    {
+      "packId": "folio",
+      "pageId": "class-one",
+      "viewport": 1280,
+      "compositionId": "detail-editorial",
+      "htmlSha256": "12fb1a24232541cf1d16f8be5780d2c42ebd603e0e3b45906fc7522155c769fa"
+    },
+    {
+      "packId": "folio",
+      "pageId": "class-two",
+      "viewport": 320,
+      "compositionId": "detail-editorial",
+      "htmlSha256": "1959d05fdb3e9ac10d2e3444e562ca4bc64b9305628da41d99f75f386c63bb83"
+    },
+    {
+      "packId": "folio",
+      "pageId": "class-two",
+      "viewport": 1280,
+      "compositionId": "detail-editorial",
+      "htmlSha256": "1959d05fdb3e9ac10d2e3444e562ca4bc64b9305628da41d99f75f386c63bb83"
+    },
+    {
+      "packId": "folio",
+      "pageId": "people",
+      "viewport": 320,
+      "compositionId": "directory-list",
+      "htmlSha256": "24a7104c1cff493820f4f54104809bedaeec9c6343b375c10feba91420541775"
+    },
+    {
+      "packId": "folio",
+      "pageId": "people",
+      "viewport": 1280,
+      "compositionId": "directory-list",
+      "htmlSha256": "24a7104c1cff493820f4f54104809bedaeec9c6343b375c10feba91420541775"
+    },
+    {
+      "packId": "folio",
+      "pageId": "story",
+      "viewport": 320,
+      "compositionId": "editorial-longform",
+      "htmlSha256": "03b92b035d1afa5f697f571210f78db7e2bc6a856034addaa2b1310279446dd3"
+    },
+    {
+      "packId": "folio",
+      "pageId": "story",
+      "viewport": 1280,
+      "compositionId": "editorial-longform",
+      "htmlSha256": "03b92b035d1afa5f697f571210f78db7e2bc6a856034addaa2b1310279446dd3"
+    },
+    {
+      "packId": "folio",
+      "pageId": "resources",
+      "viewport": 320,
+      "compositionId": "collection-editorial",
+      "htmlSha256": "f8dcb559990aa7676716e12a58892ca914ea73a94eac1682b20dfa6363352b47"
+    },
+    {
+      "packId": "folio",
+      "pageId": "resources",
+      "viewport": 1280,
+      "compositionId": "collection-editorial",
+      "htmlSha256": "f8dcb559990aa7676716e12a58892ca914ea73a94eac1682b20dfa6363352b47"
+    },
+    {
+      "packId": "folio",
+      "pageId": "empty",
+      "viewport": 320,
+      "compositionId": "collection-editorial",
+      "htmlSha256": "d5fbbdd3ed5f4cb0f3784fefe58c1ef573839e14e88bc2865530e1096d11401b"
+    },
+    {
+      "packId": "folio",
+      "pageId": "empty",
+      "viewport": 1280,
+      "compositionId": "collection-editorial",
+      "htmlSha256": "d5fbbdd3ed5f4cb0f3784fefe58c1ef573839e14e88bc2865530e1096d11401b"
+    },
+    {
+      "packId": "folio",
+      "pageId": "contact",
+      "viewport": 320,
+      "compositionId": "contact-directory",
+      "htmlSha256": "7c35fe72d791081de4aa4ec943ec9e1399590dcfcbef647baa228bbe50ed8acf"
+    },
+    {
+      "packId": "folio",
+      "pageId": "contact",
+      "viewport": 1280,
+      "compositionId": "contact-directory",
+      "htmlSha256": "7c35fe72d791081de4aa4ec943ec9e1399590dcfcbef647baa228bbe50ed8acf"
+    },
+    {
+      "packId": "folio",
+      "pageId": "interest",
+      "viewport": 320,
+      "compositionId": "form-single",
+      "htmlSha256": "4dc8ecfa4cddd6ba2c01a7ad7a22bfbacd394d6fca18d5df240b1992d1939ca9"
+    },
+    {
+      "packId": "folio",
+      "pageId": "interest",
+      "viewport": 1280,
+      "compositionId": "form-single",
+      "htmlSha256": "4dc8ecfa4cddd6ba2c01a7ad7a22bfbacd394d6fca18d5df240b1992d1939ca9"
+    },
+    {
+      "packId": "folio",
+      "pageId": "section-0",
+      "viewport": 320,
+      "compositionId": "category-editorial",
+      "htmlSha256": "fa8604e65e60d585e74f0ed9929c185ecf91655359a4794696e6119162d9684c"
+    },
+    {
+      "packId": "folio",
+      "pageId": "section-0",
+      "viewport": 1280,
+      "compositionId": "category-editorial",
+      "htmlSha256": "fa8604e65e60d585e74f0ed9929c185ecf91655359a4794696e6119162d9684c"
+    },
+    {
+      "packId": "folio",
+      "pageId": "section-1",
+      "viewport": 320,
+      "compositionId": "category-editorial",
+      "htmlSha256": "0bc5c9f80eab6b126426c8829640b2f86c3643a970736934185b53ed213879da"
+    },
+    {
+      "packId": "folio",
+      "pageId": "section-1",
+      "viewport": 1280,
+      "compositionId": "category-editorial",
+      "htmlSha256": "0bc5c9f80eab6b126426c8829640b2f86c3643a970736934185b53ed213879da"
+    },
+    {
+      "packId": "folio",
+      "pageId": "landing",
+      "viewport": 320,
+      "compositionId": "landing-narrative",
+      "htmlSha256": "7352a8e7c18347c16770ee65258597f063b7a3d8a35e77a960e7008df76a4f54"
+    },
+    {
+      "packId": "folio",
+      "pageId": "landing",
+      "viewport": 1280,
+      "compositionId": "landing-narrative",
+      "htmlSha256": "7352a8e7c18347c16770ee65258597f063b7a3d8a35e77a960e7008df76a4f54"
+    },
+    {
+      "packId": "folio",
+      "pageId": "schedule-mixed",
+      "viewport": 320,
+      "compositionId": "schedule-agenda",
+      "htmlSha256": "e119bbeb962de66e2f11027d5284047d1a524d7581b6a9d6c892020f03a1349d"
+    },
+    {
+      "packId": "folio",
+      "pageId": "schedule-mixed",
+      "viewport": 1280,
+      "compositionId": "schedule-agenda",
+      "htmlSha256": "e119bbeb962de66e2f11027d5284047d1a524d7581b6a9d6c892020f03a1349d"
+    },
+    {
+      "packId": "folio",
+      "pageId": "search-mixed",
+      "viewport": 320,
+      "compositionId": "search-unified",
+      "htmlSha256": "5665a8e0ba9d6ac3e76940ebb1ea0b807a433c81fd99ef8e794074bae76e7a90"
+    },
+    {
+      "packId": "folio",
+      "pageId": "search-mixed",
+      "viewport": 1280,
+      "compositionId": "search-unified",
+      "htmlSha256": "5665a8e0ba9d6ac3e76940ebb1ea0b807a433c81fd99ef8e794074bae76e7a90"
+    },
+    {
+      "packId": "folio",
+      "pageId": "comparison-two",
+      "viewport": 320,
+      "compositionId": "comparison-cards",
+      "htmlSha256": "2ab5f842eb5b7cd533cf7948f7506d03769cea7e2955c7d1fc6b08a1a8443f05"
+    },
+    {
+      "packId": "folio",
+      "pageId": "comparison-two",
+      "viewport": 1280,
+      "compositionId": "comparison-cards",
+      "htmlSha256": "2ab5f842eb5b7cd533cf7948f7506d03769cea7e2955c7d1fc6b08a1a8443f05"
+    },
+    {
+      "packId": "folio",
+      "pageId": "media-transcript",
+      "viewport": 320,
+      "compositionId": "multimedia-library",
+      "htmlSha256": "c5764649e8956e51aa3218a508297a829fe742604ad40a0e1131b70f101bdaae"
+    },
+    {
+      "packId": "folio",
+      "pageId": "media-transcript",
+      "viewport": 1280,
+      "compositionId": "multimedia-library",
+      "htmlSha256": "c5764649e8956e51aa3218a508297a829fe742604ad40a0e1131b70f101bdaae"
+    },
+    {
+      "packId": "folio",
+      "pageId": "information-index",
+      "viewport": 320,
+      "compositionId": "information-resource",
+      "htmlSha256": "7c2655640a612e16b501a57ecb5cd8736a7d877cf02e91a56873ad1d931b5e1a"
+    },
+    {
+      "packId": "folio",
+      "pageId": "information-index",
+      "viewport": 1280,
+      "compositionId": "information-resource",
+      "htmlSha256": "7c2655640a612e16b501a57ecb5cd8736a7d877cf02e91a56873ad1d931b5e1a"
+    },
+    {
+      "packId": "folio",
+      "pageId": "campaign-no-claims",
+      "viewport": 320,
+      "compositionId": "campaign-impact",
+      "htmlSha256": "16cda91d99a1774cf493ff85620923383287b799b9c33878c8a03ba44d89bfad"
+    },
+    {
+      "packId": "folio",
+      "pageId": "campaign-no-claims",
+      "viewport": 1280,
+      "compositionId": "campaign-impact",
+      "htmlSha256": "16cda91d99a1774cf493ff85620923383287b799b9c33878c8a03ba44d89bfad"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "home",
+      "viewport": 320,
+      "compositionId": "home-heritage",
+      "htmlSha256": "8753b925f2568473278e42dc52cb383eedeeaacafb01346e498ad93b8e509958"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "home",
+      "viewport": 1280,
+      "compositionId": "home-heritage",
+      "htmlSha256": "8753b925f2568473278e42dc52cb383eedeeaacafb01346e498ad93b8e509958"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "learn",
+      "viewport": 320,
+      "compositionId": "collection-editorial",
+      "htmlSha256": "543a8b012c292fad218b46bbac5d2f055258a5b468ca5124295b265d6fb7e72c"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "learn",
+      "viewport": 1280,
+      "compositionId": "collection-editorial",
+      "htmlSha256": "543a8b012c292fad218b46bbac5d2f055258a5b468ca5124295b265d6fb7e72c"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "class-one",
+      "viewport": 320,
+      "compositionId": "detail-editorial",
+      "htmlSha256": "64dc42ddf29e47eb6abe0aedfae4aa1d3a1434b287121f5180b16c075518884b"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "class-one",
+      "viewport": 1280,
+      "compositionId": "detail-editorial",
+      "htmlSha256": "64dc42ddf29e47eb6abe0aedfae4aa1d3a1434b287121f5180b16c075518884b"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "class-two",
+      "viewport": 320,
+      "compositionId": "detail-editorial",
+      "htmlSha256": "c088d6e73e9c5760a796d638a47ef3b9bd0143d9516c6afe4f8dc5da3c320b43"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "class-two",
+      "viewport": 1280,
+      "compositionId": "detail-editorial",
+      "htmlSha256": "c088d6e73e9c5760a796d638a47ef3b9bd0143d9516c6afe4f8dc5da3c320b43"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "people",
+      "viewport": 320,
+      "compositionId": "directory-featured",
+      "htmlSha256": "b4943737358c837732cb5b9aa81500d5fe604a5ecb757c7ee3c8da49a60ee552"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "people",
+      "viewport": 1280,
+      "compositionId": "directory-featured",
+      "htmlSha256": "b4943737358c837732cb5b9aa81500d5fe604a5ecb757c7ee3c8da49a60ee552"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "story",
+      "viewport": 320,
+      "compositionId": "editorial-longform",
+      "htmlSha256": "37bb307da09fa15070fbaa9db038b8d016f10dd192b199160921db8264249ad0"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "story",
+      "viewport": 1280,
+      "compositionId": "editorial-longform",
+      "htmlSha256": "37bb307da09fa15070fbaa9db038b8d016f10dd192b199160921db8264249ad0"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "resources",
+      "viewport": 320,
+      "compositionId": "collection-editorial",
+      "htmlSha256": "099636cc27d19a93b5316bf829ff48fa9b4f0d83a7ddf1056cb7905f76c4c8d1"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "resources",
+      "viewport": 1280,
+      "compositionId": "collection-editorial",
+      "htmlSha256": "099636cc27d19a93b5316bf829ff48fa9b4f0d83a7ddf1056cb7905f76c4c8d1"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "empty",
+      "viewport": 320,
+      "compositionId": "collection-editorial",
+      "htmlSha256": "2c6cb84c7a31b4e498eb730cf6d592872012d26aa02b8fb5635ea3f575796650"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "empty",
+      "viewport": 1280,
+      "compositionId": "collection-editorial",
+      "htmlSha256": "2c6cb84c7a31b4e498eb730cf6d592872012d26aa02b8fb5635ea3f575796650"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "contact",
+      "viewport": 320,
+      "compositionId": "contact-split",
+      "htmlSha256": "2e2a0fdaebc1fe7294748ce34273fb95037f7cf01c2106ba7991a666692dd624"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "contact",
+      "viewport": 1280,
+      "compositionId": "contact-split",
+      "htmlSha256": "2e2a0fdaebc1fe7294748ce34273fb95037f7cf01c2106ba7991a666692dd624"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "interest",
+      "viewport": 320,
+      "compositionId": "form-single",
+      "htmlSha256": "59d5d645072de946106a245fe83d3b98b2ec2c03d664d9e621207c846bfe95af"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "interest",
+      "viewport": 1280,
+      "compositionId": "form-single",
+      "htmlSha256": "59d5d645072de946106a245fe83d3b98b2ec2c03d664d9e621207c846bfe95af"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "section-0",
+      "viewport": 320,
+      "compositionId": "category-editorial",
+      "htmlSha256": "3e0aea0cdef1ff6fef5ed6b7016a6e2ea73915d3bb6569582c71b1ebbf43f96f"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "section-0",
+      "viewport": 1280,
+      "compositionId": "category-editorial",
+      "htmlSha256": "3e0aea0cdef1ff6fef5ed6b7016a6e2ea73915d3bb6569582c71b1ebbf43f96f"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "section-1",
+      "viewport": 320,
+      "compositionId": "category-editorial",
+      "htmlSha256": "e270f635a3877f1140e833bad0266db12ea349e95db468b9217db0424afe7168"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "section-1",
+      "viewport": 1280,
+      "compositionId": "category-editorial",
+      "htmlSha256": "e270f635a3877f1140e833bad0266db12ea349e95db468b9217db0424afe7168"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "landing",
+      "viewport": 320,
+      "compositionId": "landing-split",
+      "htmlSha256": "5609e8660f0cee430b81fdbf061c61afa0343d741f7724e7a2880ad911d7c92c"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "landing",
+      "viewport": 1280,
+      "compositionId": "landing-split",
+      "htmlSha256": "5609e8660f0cee430b81fdbf061c61afa0343d741f7724e7a2880ad911d7c92c"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "schedule-mixed",
+      "viewport": 320,
+      "compositionId": "schedule-agenda",
+      "htmlSha256": "e0f541b8725b3bedb1b4015a884a4ebeed7592fe52b41325d284a138b3fdffa9"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "schedule-mixed",
+      "viewport": 1280,
+      "compositionId": "schedule-agenda",
+      "htmlSha256": "e0f541b8725b3bedb1b4015a884a4ebeed7592fe52b41325d284a138b3fdffa9"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "search-mixed",
+      "viewport": 320,
+      "compositionId": "search-unified",
+      "htmlSha256": "80e301407b81fdc334b84e52ef51efdac9e0a6dc57c93516a1d71e59f4a55cdf"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "search-mixed",
+      "viewport": 1280,
+      "compositionId": "search-unified",
+      "htmlSha256": "80e301407b81fdc334b84e52ef51efdac9e0a6dc57c93516a1d71e59f4a55cdf"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "comparison-two",
+      "viewport": 320,
+      "compositionId": "comparison-cards",
+      "htmlSha256": "fda1603a436f49b5bfe356778489e352c11de86e6c6ae2966d2dfc51f717705b"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "comparison-two",
+      "viewport": 1280,
+      "compositionId": "comparison-cards",
+      "htmlSha256": "fda1603a436f49b5bfe356778489e352c11de86e6c6ae2966d2dfc51f717705b"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "media-transcript",
+      "viewport": 320,
+      "compositionId": "multimedia-library",
+      "htmlSha256": "40583509d79363ae8e08873129c79f3082038d713b428caef4afe1263dab36b4"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "media-transcript",
+      "viewport": 1280,
+      "compositionId": "multimedia-library",
+      "htmlSha256": "40583509d79363ae8e08873129c79f3082038d713b428caef4afe1263dab36b4"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "information-index",
+      "viewport": 320,
+      "compositionId": "information-resource",
+      "htmlSha256": "19d442cc9f70402ef1525825a423d5e5bcc29a11bca0df5f500e2092ecf3c4ad"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "information-index",
+      "viewport": 1280,
+      "compositionId": "information-resource",
+      "htmlSha256": "19d442cc9f70402ef1525825a423d5e5bcc29a11bca0df5f500e2092ecf3c4ad"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "campaign-no-claims",
+      "viewport": 320,
+      "compositionId": "campaign-impact",
+      "htmlSha256": "0fa09753141feac815f0c85bd43f7bc8866498c0680d54eb1475421b64c97c87"
+    },
+    {
+      "packId": "heritage",
+      "pageId": "campaign-no-claims",
+      "viewport": 1280,
+      "compositionId": "campaign-impact",
+      "htmlSha256": "0fa09753141feac815f0c85bd43f7bc8866498c0680d54eb1475421b64c97c87"
+    },
+    {
+      "packId": "modern",
+      "pageId": "home",
+      "viewport": 320,
+      "compositionId": "home-modern",
+      "htmlSha256": "c4259ab2746680e6ff9c623bcc5e6fdb3cf30bb880baf2d6dad18e06d6cb7309"
+    },
+    {
+      "packId": "modern",
+      "pageId": "home",
+      "viewport": 1280,
+      "compositionId": "home-modern",
+      "htmlSha256": "c4259ab2746680e6ff9c623bcc5e6fdb3cf30bb880baf2d6dad18e06d6cb7309"
+    },
+    {
+      "packId": "modern",
+      "pageId": "learn",
+      "viewport": 320,
+      "compositionId": "collection-faceted",
+      "htmlSha256": "136992081108e87fa37cf1ba6e4a73cc7330456cf489d6c91dc624b79e56cfd5"
+    },
+    {
+      "packId": "modern",
+      "pageId": "learn",
+      "viewport": 1280,
+      "compositionId": "collection-faceted",
+      "htmlSha256": "136992081108e87fa37cf1ba6e4a73cc7330456cf489d6c91dc624b79e56cfd5"
+    },
+    {
+      "packId": "modern",
+      "pageId": "class-one",
+      "viewport": 320,
+      "compositionId": "detail-structured",
+      "htmlSha256": "2c98f3d3a2a4c22857f3124d0481e745e1f39a20f7e64cd7cd6e9c7ff1ff9bdf"
+    },
+    {
+      "packId": "modern",
+      "pageId": "class-one",
+      "viewport": 1280,
+      "compositionId": "detail-structured",
+      "htmlSha256": "2c98f3d3a2a4c22857f3124d0481e745e1f39a20f7e64cd7cd6e9c7ff1ff9bdf"
+    },
+    {
+      "packId": "modern",
+      "pageId": "class-two",
+      "viewport": 320,
+      "compositionId": "detail-structured",
+      "htmlSha256": "e4f636d246d5f2280485c37628a86f741e673da076b50cde2fed3f077fd3e78b"
+    },
+    {
+      "packId": "modern",
+      "pageId": "class-two",
+      "viewport": 1280,
+      "compositionId": "detail-structured",
+      "htmlSha256": "e4f636d246d5f2280485c37628a86f741e673da076b50cde2fed3f077fd3e78b"
+    },
+    {
+      "packId": "modern",
+      "pageId": "people",
+      "viewport": 320,
+      "compositionId": "directory-list",
+      "htmlSha256": "3684295bfc0eb3924b96bde0c078eee886ce0e38f149bd608a025bfe43e2679f"
+    },
+    {
+      "packId": "modern",
+      "pageId": "people",
+      "viewport": 1280,
+      "compositionId": "directory-list",
+      "htmlSha256": "3684295bfc0eb3924b96bde0c078eee886ce0e38f149bd608a025bfe43e2679f"
+    },
+    {
+      "packId": "modern",
+      "pageId": "story",
+      "viewport": 320,
+      "compositionId": "editorial-multimedia",
+      "htmlSha256": "d9750de005975ff6a50af135446f19aa27c88bc193968b87d40b74d84460e0d0"
+    },
+    {
+      "packId": "modern",
+      "pageId": "story",
+      "viewport": 1280,
+      "compositionId": "editorial-multimedia",
+      "htmlSha256": "d9750de005975ff6a50af135446f19aa27c88bc193968b87d40b74d84460e0d0"
+    },
+    {
+      "packId": "modern",
+      "pageId": "resources",
+      "viewport": 320,
+      "compositionId": "collection-faceted",
+      "htmlSha256": "5cb30da2a6b716e11a2df066d6e7e96a12f1fda61a80d30390c966d52e6a4001"
+    },
+    {
+      "packId": "modern",
+      "pageId": "resources",
+      "viewport": 1280,
+      "compositionId": "collection-faceted",
+      "htmlSha256": "5cb30da2a6b716e11a2df066d6e7e96a12f1fda61a80d30390c966d52e6a4001"
+    },
+    {
+      "packId": "modern",
+      "pageId": "empty",
+      "viewport": 320,
+      "compositionId": "collection-faceted",
+      "htmlSha256": "b4f8c9f0232fc5a037fa388892020a0ef68b4489e5e6e8950ba4e7f50f71bd43"
+    },
+    {
+      "packId": "modern",
+      "pageId": "empty",
+      "viewport": 1280,
+      "compositionId": "collection-faceted",
+      "htmlSha256": "b4f8c9f0232fc5a037fa388892020a0ef68b4489e5e6e8950ba4e7f50f71bd43"
+    },
+    {
+      "packId": "modern",
+      "pageId": "contact",
+      "viewport": 320,
+      "compositionId": "contact-directory",
+      "htmlSha256": "09d39078ec5400794e382791c4da4364be028bf156ed8022d3061bb6a0d4125c"
+    },
+    {
+      "packId": "modern",
+      "pageId": "contact",
+      "viewport": 1280,
+      "compositionId": "contact-directory",
+      "htmlSha256": "09d39078ec5400794e382791c4da4364be028bf156ed8022d3061bb6a0d4125c"
+    },
+    {
+      "packId": "modern",
+      "pageId": "interest",
+      "viewport": 320,
+      "compositionId": "form-guided",
+      "htmlSha256": "dd1a72ae285d2b276e92c8eef909556233bc63c48c5af3bb8d82abc8fccd7756"
+    },
+    {
+      "packId": "modern",
+      "pageId": "interest",
+      "viewport": 1280,
+      "compositionId": "form-guided",
+      "htmlSha256": "dd1a72ae285d2b276e92c8eef909556233bc63c48c5af3bb8d82abc8fccd7756"
+    },
+    {
+      "packId": "modern",
+      "pageId": "section-0",
+      "viewport": 320,
+      "compositionId": "category-index",
+      "htmlSha256": "dadf968f5de695d6aaba67bd9ff9b821941f8fca7dc9cee82330d2594705cb1d"
+    },
+    {
+      "packId": "modern",
+      "pageId": "section-0",
+      "viewport": 1280,
+      "compositionId": "category-index",
+      "htmlSha256": "dadf968f5de695d6aaba67bd9ff9b821941f8fca7dc9cee82330d2594705cb1d"
+    },
+    {
+      "packId": "modern",
+      "pageId": "section-1",
+      "viewport": 320,
+      "compositionId": "category-index",
+      "htmlSha256": "4187e3619d047a1e7970cb0ae0fefb5d3b15a7cc8f06d9baf98733ffb5c73b6f"
+    },
+    {
+      "packId": "modern",
+      "pageId": "section-1",
+      "viewport": 1280,
+      "compositionId": "category-index",
+      "htmlSha256": "4187e3619d047a1e7970cb0ae0fefb5d3b15a7cc8f06d9baf98733ffb5c73b6f"
+    },
+    {
+      "packId": "modern",
+      "pageId": "landing",
+      "viewport": 320,
+      "compositionId": "landing-conversion",
+      "htmlSha256": "977c9953829003228c191ec4ed9a5aea4e8a5591d2130dc6a41a704cdbb5e851"
+    },
+    {
+      "packId": "modern",
+      "pageId": "landing",
+      "viewport": 1280,
+      "compositionId": "landing-conversion",
+      "htmlSha256": "977c9953829003228c191ec4ed9a5aea4e8a5591d2130dc6a41a704cdbb5e851"
+    },
+    {
+      "packId": "modern",
+      "pageId": "schedule-mixed",
+      "viewport": 320,
+      "compositionId": "schedule-calendar",
+      "htmlSha256": "fba0bfda00a53a58afe5051f2fb4e3f509e3cb1249e89c80956326643c10b3c3"
+    },
+    {
+      "packId": "modern",
+      "pageId": "schedule-mixed",
+      "viewport": 1280,
+      "compositionId": "schedule-calendar",
+      "htmlSha256": "fba0bfda00a53a58afe5051f2fb4e3f509e3cb1249e89c80956326643c10b3c3"
+    },
+    {
+      "packId": "modern",
+      "pageId": "search-mixed",
+      "viewport": 320,
+      "compositionId": "search-scoped",
+      "htmlSha256": "54dd8d96d722c615a790125eb5ac6d0afeae90ca151dd8f11df3b5d665d73a6e"
+    },
+    {
+      "packId": "modern",
+      "pageId": "search-mixed",
+      "viewport": 1280,
+      "compositionId": "search-scoped",
+      "htmlSha256": "54dd8d96d722c615a790125eb5ac6d0afeae90ca151dd8f11df3b5d665d73a6e"
+    },
+    {
+      "packId": "modern",
+      "pageId": "comparison-two",
+      "viewport": 320,
+      "compositionId": "comparison-matrix",
+      "htmlSha256": "a3787b192311ef1ed8ad5763eb67b6f662797f55f558740ccfaedd87cb21c622"
+    },
+    {
+      "packId": "modern",
+      "pageId": "comparison-two",
+      "viewport": 1280,
+      "compositionId": "comparison-matrix",
+      "htmlSha256": "a3787b192311ef1ed8ad5763eb67b6f662797f55f558740ccfaedd87cb21c622"
+    },
+    {
+      "packId": "modern",
+      "pageId": "media-transcript",
+      "viewport": 320,
+      "compositionId": "multimedia-player",
+      "htmlSha256": "10939bc229381780c6e3f761443fd688fd2b3ddf05244ebef1dcb4fc8246d770"
+    },
+    {
+      "packId": "modern",
+      "pageId": "media-transcript",
+      "viewport": 1280,
+      "compositionId": "multimedia-player",
+      "htmlSha256": "10939bc229381780c6e3f761443fd688fd2b3ddf05244ebef1dcb4fc8246d770"
+    },
+    {
+      "packId": "modern",
+      "pageId": "information-index",
+      "viewport": 320,
+      "compositionId": "information-resource",
+      "htmlSha256": "744f49da1dad8394d6bc2e94d958c09c97ac8d5a7d2eca8164d93c3487d4766a"
+    },
+    {
+      "packId": "modern",
+      "pageId": "information-index",
+      "viewport": 1280,
+      "compositionId": "information-resource",
+      "htmlSha256": "744f49da1dad8394d6bc2e94d958c09c97ac8d5a7d2eca8164d93c3487d4766a"
+    },
+    {
+      "packId": "modern",
+      "pageId": "campaign-no-claims",
+      "viewport": 320,
+      "compositionId": "campaign-seasonal",
+      "htmlSha256": "54ddf48ec853317ab3507fb79314e90ee73d3872cae7f699b40f0d12a8ea7e81"
+    },
+    {
+      "packId": "modern",
+      "pageId": "campaign-no-claims",
+      "viewport": 1280,
+      "compositionId": "campaign-seasonal",
+      "htmlSha256": "54ddf48ec853317ab3507fb79314e90ee73d3872cae7f699b40f0d12a8ea7e81"
+    },
+    {
+      "packId": "summit",
+      "pageId": "home",
+      "viewport": 320,
+      "compositionId": "home-summit",
+      "htmlSha256": "66c49080bd411893b18509c730c6d0b1d3ee7734d4ef546bcf59f38d05f60983"
+    },
+    {
+      "packId": "summit",
+      "pageId": "home",
+      "viewport": 1280,
+      "compositionId": "home-summit",
+      "htmlSha256": "66c49080bd411893b18509c730c6d0b1d3ee7734d4ef546bcf59f38d05f60983"
+    },
+    {
+      "packId": "summit",
+      "pageId": "learn",
+      "viewport": 320,
+      "compositionId": "collection-cinematic",
+      "htmlSha256": "21e90105c7a63634633379dda1e2b7c0467d9c6c0c258613cdb23aeea57a5224"
+    },
+    {
+      "packId": "summit",
+      "pageId": "learn",
+      "viewport": 1280,
+      "compositionId": "collection-cinematic",
+      "htmlSha256": "21e90105c7a63634633379dda1e2b7c0467d9c6c0c258613cdb23aeea57a5224"
+    },
+    {
+      "packId": "summit",
+      "pageId": "class-one",
+      "viewport": 320,
+      "compositionId": "detail-immersive",
+      "htmlSha256": "51fe241d03392fc8e71d4b82c44a291a7dae211e040bd3ddebf17da7bcefd7a9"
+    },
+    {
+      "packId": "summit",
+      "pageId": "class-one",
+      "viewport": 1280,
+      "compositionId": "detail-immersive",
+      "htmlSha256": "51fe241d03392fc8e71d4b82c44a291a7dae211e040bd3ddebf17da7bcefd7a9"
+    },
+    {
+      "packId": "summit",
+      "pageId": "class-two",
+      "viewport": 320,
+      "compositionId": "detail-immersive",
+      "htmlSha256": "52714f7d047ccda72d337e16a33af5aab207784c12efcc5c41aec35c0b102157"
+    },
+    {
+      "packId": "summit",
+      "pageId": "class-two",
+      "viewport": 1280,
+      "compositionId": "detail-immersive",
+      "htmlSha256": "52714f7d047ccda72d337e16a33af5aab207784c12efcc5c41aec35c0b102157"
+    },
+    {
+      "packId": "summit",
+      "pageId": "people",
+      "viewport": 320,
+      "compositionId": "directory-featured",
+      "htmlSha256": "bdeb89988cbbabe24f6142e1ab5f2647b9866d8943789d5d816fc6ac0e21102e"
+    },
+    {
+      "packId": "summit",
+      "pageId": "people",
+      "viewport": 1280,
+      "compositionId": "directory-featured",
+      "htmlSha256": "bdeb89988cbbabe24f6142e1ab5f2647b9866d8943789d5d816fc6ac0e21102e"
+    },
+    {
+      "packId": "summit",
+      "pageId": "story",
+      "viewport": 320,
+      "compositionId": "editorial-feature",
+      "htmlSha256": "00d7f689763692d7a481974617cfd14d97e97af7647165bd1ed719c45b0ad473"
+    },
+    {
+      "packId": "summit",
+      "pageId": "story",
+      "viewport": 1280,
+      "compositionId": "editorial-feature",
+      "htmlSha256": "00d7f689763692d7a481974617cfd14d97e97af7647165bd1ed719c45b0ad473"
+    },
+    {
+      "packId": "summit",
+      "pageId": "resources",
+      "viewport": 320,
+      "compositionId": "collection-cinematic",
+      "htmlSha256": "24ba2d63af7a86514b4d92de162a6c7c88dd98a3b9622c268fbcbfa2004cc988"
+    },
+    {
+      "packId": "summit",
+      "pageId": "resources",
+      "viewport": 1280,
+      "compositionId": "collection-cinematic",
+      "htmlSha256": "24ba2d63af7a86514b4d92de162a6c7c88dd98a3b9622c268fbcbfa2004cc988"
+    },
+    {
+      "packId": "summit",
+      "pageId": "empty",
+      "viewport": 320,
+      "compositionId": "collection-cinematic",
+      "htmlSha256": "19ca4b8164defec2b354b3a8624c537facf246267e1661a9cbcc9c331ece2967"
+    },
+    {
+      "packId": "summit",
+      "pageId": "empty",
+      "viewport": 1280,
+      "compositionId": "collection-cinematic",
+      "htmlSha256": "19ca4b8164defec2b354b3a8624c537facf246267e1661a9cbcc9c331ece2967"
+    },
+    {
+      "packId": "summit",
+      "pageId": "contact",
+      "viewport": 320,
+      "compositionId": "contact-location",
+      "htmlSha256": "6e32347f59c7324d33ff7e583e3025856a63032ae9e099b88c2daedfdd62f0e2"
+    },
+    {
+      "packId": "summit",
+      "pageId": "contact",
+      "viewport": 1280,
+      "compositionId": "contact-location",
+      "htmlSha256": "6e32347f59c7324d33ff7e583e3025856a63032ae9e099b88c2daedfdd62f0e2"
+    },
+    {
+      "packId": "summit",
+      "pageId": "interest",
+      "viewport": 320,
+      "compositionId": "form-split",
+      "htmlSha256": "777368cf0e08684b89999fe1f7ce82087e83b04ec4159fcdd7b495f3b6659a22"
+    },
+    {
+      "packId": "summit",
+      "pageId": "interest",
+      "viewport": 1280,
+      "compositionId": "form-split",
+      "htmlSha256": "777368cf0e08684b89999fe1f7ce82087e83b04ec4159fcdd7b495f3b6659a22"
+    },
+    {
+      "packId": "summit",
+      "pageId": "section-0",
+      "viewport": 320,
+      "compositionId": "category-featured",
+      "htmlSha256": "7b136ecefa5f3426f5a4560a299e9da33906216b6c3d4f34175c8de8d10ea27a"
+    },
+    {
+      "packId": "summit",
+      "pageId": "section-0",
+      "viewport": 1280,
+      "compositionId": "category-featured",
+      "htmlSha256": "7b136ecefa5f3426f5a4560a299e9da33906216b6c3d4f34175c8de8d10ea27a"
+    },
+    {
+      "packId": "summit",
+      "pageId": "section-1",
+      "viewport": 320,
+      "compositionId": "category-featured",
+      "htmlSha256": "e4794b4f80639d2c2e73cdb193ea1bffaf187ed49eb052ec3ab0499ff7cceec4"
+    },
+    {
+      "packId": "summit",
+      "pageId": "section-1",
+      "viewport": 1280,
+      "compositionId": "category-featured",
+      "htmlSha256": "e4794b4f80639d2c2e73cdb193ea1bffaf187ed49eb052ec3ab0499ff7cceec4"
+    },
+    {
+      "packId": "summit",
+      "pageId": "landing",
+      "viewport": 320,
+      "compositionId": "landing-immersive",
+      "htmlSha256": "3eb06d8f332c9c811f8783e2e3ab4b459c5efc9fb44f359dbf809c9d1283348c"
+    },
+    {
+      "packId": "summit",
+      "pageId": "landing",
+      "viewport": 1280,
+      "compositionId": "landing-immersive",
+      "htmlSha256": "3eb06d8f332c9c811f8783e2e3ab4b459c5efc9fb44f359dbf809c9d1283348c"
+    },
+    {
+      "packId": "summit",
+      "pageId": "schedule-mixed",
+      "viewport": 320,
+      "compositionId": "schedule-agenda",
+      "htmlSha256": "e82e197c134bec77ad57c4392515c7713e788e2c12467a4f3d0cb7fff646462d"
+    },
+    {
+      "packId": "summit",
+      "pageId": "schedule-mixed",
+      "viewport": 1280,
+      "compositionId": "schedule-agenda",
+      "htmlSha256": "e82e197c134bec77ad57c4392515c7713e788e2c12467a4f3d0cb7fff646462d"
+    },
+    {
+      "packId": "summit",
+      "pageId": "search-mixed",
+      "viewport": 320,
+      "compositionId": "search-unified",
+      "htmlSha256": "2b893cb92bb75b368ad1996a93f2db5e33d6d4b01a99f552e8396f0c56034056"
+    },
+    {
+      "packId": "summit",
+      "pageId": "search-mixed",
+      "viewport": 1280,
+      "compositionId": "search-unified",
+      "htmlSha256": "2b893cb92bb75b368ad1996a93f2db5e33d6d4b01a99f552e8396f0c56034056"
+    },
+    {
+      "packId": "summit",
+      "pageId": "comparison-two",
+      "viewport": 320,
+      "compositionId": "comparison-cards",
+      "htmlSha256": "29e61a06706df517942b8b7307b9788fb744496850e641355133bf46491e378e"
+    },
+    {
+      "packId": "summit",
+      "pageId": "comparison-two",
+      "viewport": 1280,
+      "compositionId": "comparison-cards",
+      "htmlSha256": "29e61a06706df517942b8b7307b9788fb744496850e641355133bf46491e378e"
+    },
+    {
+      "packId": "summit",
+      "pageId": "media-transcript",
+      "viewport": 320,
+      "compositionId": "multimedia-player",
+      "htmlSha256": "c39d827e26e695ce4024fa5bcda138c806796654e2875d452f132e3183bf5d7c"
+    },
+    {
+      "packId": "summit",
+      "pageId": "media-transcript",
+      "viewport": 1280,
+      "compositionId": "multimedia-player",
+      "htmlSha256": "c39d827e26e695ce4024fa5bcda138c806796654e2875d452f132e3183bf5d7c"
+    },
+    {
+      "packId": "summit",
+      "pageId": "information-index",
+      "viewport": 320,
+      "compositionId": "information-faq",
+      "htmlSha256": "2c7019ad58ceb9781d8f733e5eb2ab816ea115b4d7999c3b106a4db739275d9d"
+    },
+    {
+      "packId": "summit",
+      "pageId": "information-index",
+      "viewport": 1280,
+      "compositionId": "information-faq",
+      "htmlSha256": "2c7019ad58ceb9781d8f733e5eb2ab816ea115b4d7999c3b106a4db739275d9d"
+    },
+    {
+      "packId": "summit",
+      "pageId": "campaign-no-claims",
+      "viewport": 320,
+      "compositionId": "campaign-impact",
+      "htmlSha256": "8f13f1901984487bd81505e9ecf1d1fc4ba3016e41ba1cfd65c9f1acdbcb0e24"
+    },
+    {
+      "packId": "summit",
+      "pageId": "campaign-no-claims",
+      "viewport": 1280,
+      "compositionId": "campaign-impact",
+      "htmlSha256": "8f13f1901984487bd81505e9ecf1d1fc4ba3016e41ba1cfd65c9f1acdbcb0e24"
+    }
+  ],
+  "productionApproved": false
+}

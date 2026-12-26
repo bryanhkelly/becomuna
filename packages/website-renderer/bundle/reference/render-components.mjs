@@ -152,18 +152,30 @@ function pageIntro(variant, _node, ctx) {
   const sub =
     comp.startsWith('category-') ? comp.slice(9) : comp.startsWith('collection-') ? comp.slice(11) : variant;
   return `<header class="wt-page-intro wt-page-intro--${escapeHtml(variant)} wt-page-intro--${escapeHtml(sub)}">
-  <p class="wt-eyebrow">${escapeHtml(page.intent)}</p>
   <h1 class="wt-display">${escapeHtml(page.title)}</h1>
   ${page.description ? `<p class="wt-lead">${escapeHtml(page.description)}</p>` : ''}
 </header>`;
 }
 
-export function itemCollection(variant, _node, ctx) {
+function collectionScope(page, website, node, variant) {
+  const scoped = pageItems(page, website);
+  if (node?.bind?.scope !== 'related' && variant !== 'editorial-related') return scoped;
+  const primary = scoped[0];
+  return scoped.filter((item) => item.id !== primary?.id);
+}
+
+export function itemCollection(variant, node, ctx) {
   const { page, website } = ctx;
   const isSearch = variant === 'search-results';
-  const allItems = isSearch ? (website.items ?? []) : pageItems(page, website);
+  let allItems = isSearch ? (website.items ?? []) : collectionScope(page, website, node, variant);
+  const spotlighted = !isSearch && variant === 'editorial' && ctx.compositionId === 'collection-editorial' && allItems.length > 0;
+  if (spotlighted) allItems = allItems.slice(1);
   const items = allItems.slice(0, LIMITS.maxCollectionItems);
   if (items.length === 0 && !isSearch) {
+    if (node?.bind?.scope === 'related' || variant === 'editorial-related' || spotlighted) return '';
+    if (page.offerings === 'open-registration') {
+      return '<section class="wt-empty" role="status"><p class="wt-display">Programs are being planned</p><p class="wt-muted">Details and availability will be confirmed before registration opens.</p></section>';
+    }
     return '<section class="wt-empty" role="status"><p class="wt-display">No items listed</p><p class="wt-muted">Check this page again when new items are available.</p></section>';
   }
   const cardCls = `wt-item wt-item--${escapeHtml(variant)} wt-item--card-${packSkin(ctx.pack).card}`;
@@ -247,11 +259,11 @@ function comparison(variant, _node, ctx) {
   const page = ctx.page;
   const map = itemMap(ctx.website);
   const items = (page.items ?? []).map((id) => map.get(id)).filter(Boolean);
-  const cols = items.length ? items : [{ title: 'Option A' }, { title: 'Option B' }];
+  const cols = items;
   const facts = page.facts ?? [];
   const factRows =
     facts.length > 0
-      ? `<div class="wt-table-scroll" role="region" aria-label="Comparison attributes" tabindex="0"><table class="wt-table"><thead><tr><th scope="col">Attribute</th>${cols.map((c) => `<th scope="col">${escapeHtml(c.title)}</th>`).join('')}</tr></thead><tbody>${facts.map((f) => `<tr><th scope="row">${escapeHtml(f.label)}</th>${(f.values ?? []).map((v) => `<td>${escapeHtml(String(v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+      ? `<div class="wt-table-scroll" role="region" aria-label="Comparison attributes" tabindex="0"><table class="wt-table"><thead><tr><th scope="col">Attribute</th>${cols.map((c) => `<th scope="col">${escapeHtml(c.title)}</th>`).join('')}</tr></thead><tbody>${facts.map((f) => `<tr><th scope="row">${escapeHtml(f.label)}</th>${(f.values ?? []).map((v) => `<td>${v === null || v === undefined || v === '' ? '' : escapeHtml(String(v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
       : '';
   return comparisonInnerHtml(variant, ctx, { cols, facts, factRows });
 }
@@ -265,7 +277,7 @@ function multimedia(variant, _node, ctx) {
     .join('');
   return `<section class="wt-multimedia wt-multimedia--${escapeHtml(variant)}">
   <h1 class="wt-display">${escapeHtml(page.title ?? 'Media library')}</h1>
-  <p class="wt-muted">${escapeHtml(media?.kind ?? 'Demonstration multimedia — no third-party embeds.')}</p>
+  ${ctx.page.description ? `<p class="wt-lead">${escapeHtml(ctx.page.description)}</p>` : ''}
   ${transcript || '<p class="wt-muted">No media or transcript available.</p>'}
   ${chapters ? `<h2>Chapters</h2><ol>${chapters}</ol>` : ''}
 </section>`;
@@ -283,7 +295,7 @@ function campaign(variant, _node, ctx) {
 
 function itemSpotlight(_variant, _node, ctx) {
   const item = firstItem(ctx.page, ctx.website);
-  return item ? `<aside class="wt-spotlight wt-card"><h2 class="wt-display">${escapeHtml(item.title)}</h2><p>${escapeHtml(item.summary ?? '')}</p></aside>` : '';
+  return item ? `<aside class="wt-spotlight wt-card"><h2 class="wt-display">${escapeHtml(item.title)}</h2><p>${escapeHtml(item.summary ?? '')}</p>${offerHtml(item)}</aside>` : '';
 }
 
 function filterChips(variant, _node, ctx) {
@@ -329,12 +341,13 @@ function itemRow(variant, _node, ctx) {
 </article>`;
 }
 
-function factRow() {
-  return `<div class="wt-facts wt-grid wt-grid--3" role="list">
-  <div class="wt-card" role="listitem"><strong>Duration</strong><p class="wt-muted">Sample timing</p></div>
-  <div class="wt-card" role="listitem"><strong>Format</strong><p class="wt-muted">In person / online</p></div>
-  <div class="wt-card" role="listitem"><strong>Outcome</strong><p class="wt-muted">Practice-focused</p></div>
-</div>`;
+function factRow(_variant, _node, ctx) {
+  const facts = (ctx.page.facts ?? []).filter((fact) => fact?.label && Array.isArray(fact.values));
+  if (!facts.length) return '';
+  return `<div class="wt-facts wt-grid wt-grid--3" role="list">${facts.slice(0, 3).map((fact) => {
+    const value = fact.values.find((entry) => entry !== null && entry !== undefined && String(entry).trim() !== '');
+    return `<div class="wt-card" role="listitem"><strong>${escapeHtml(fact.label)}</strong>${value !== undefined ? `<p class="wt-muted">${escapeHtml(String(value))}</p>` : ''}</div>`;
+  }).join('')}</div>`;
 }
 
 function findPage(website, intent) {

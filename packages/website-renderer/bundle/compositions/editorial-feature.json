@@ -28,7 +28,7 @@
           "component": "item-collection",
           "variant": "editorial-related",
           "bind": {
-            "scope": "page"
+            "scope": "related"
           }
         }
       ]

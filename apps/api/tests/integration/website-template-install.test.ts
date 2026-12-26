@@ -153,7 +153,7 @@ void test(
       await signIn('staff-a');
       const body = siteReleaseInstallPayload();
       assert.equal(body.packs.length, 11);
-      // 0176 seeds the catalog: every design is offered before any install.
+      // 0188 seeds the catalog: every design is offered before any install.
       const shipped = await client.GET('/api/v1/website-templates', {
         headers,
       });
@@ -213,7 +213,7 @@ void test(
         body.packs.map((pack) => pack.code),
       );
       // Installing the release that shipped changes nothing.
-      assert.ok(rows.every((row) => row.replayed && row.revision === 1));
+      assert.ok(rows.every((row) => row.replayed && row.revision === 2));
       assert.deepEqual(
         rows.map((row) => row.versionId),
         shippedVersions,
@@ -246,9 +246,16 @@ void test(
       assert.equal(
         scalar(
           `SELECT count(*) FROM website_template_versions
-           WHERE contract->>'kind' = 'becomuna-website-pack/v2'`,
+           WHERE state = 'published' AND contract->>'kind' = 'becomuna-website-pack/v2'`,
         ),
         '11',
+      );
+      assert.equal(
+        scalar(
+          `SELECT count(*) FROM website_template_versions
+           WHERE contract->>'kind' = 'becomuna-website-pack/v2'`,
+        ),
+        '22',
       );
       // The migration is the record of the shipped designs; a replay writes
       // no audit event.
@@ -314,7 +321,7 @@ void test(
              contract = jsonb_set(v.contract, '{renderer,adapterSha256}',
                to_jsonb(repeat('0', 64)))
          FROM website_templates t
-         WHERE t.id = v.template_id AND t.code = 'classic'`,
+         WHERE t.id = v.template_id AND t.code = 'classic' AND v.state = 'published'`,
       );
       const upgraded = await client.POST(INSTALL, { params, headers, body });
       assert.equal(
@@ -325,7 +332,7 @@ void test(
       for (const row of upgraded.data?.installed ?? []) {
         if (row.code === 'classic') {
           assert.equal(row.replayed, false);
-          assert.equal(row.revision, 2);
+          assert.equal(row.revision, 3);
           assert.notEqual(row.versionId, stale);
         } else {
           assert.equal(row.replayed, true, row.code);

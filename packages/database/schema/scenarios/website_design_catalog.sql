@@ -18,11 +18,12 @@ BEGIN
   END IF;
   IF EXISTS (
     SELECT 1 FROM website_template_versions v
-    WHERE v.contract->>'kind' = 'becomuna-website-pack/v2'
+    WHERE v.state = 'published'
+      AND v.contract->>'kind' = 'becomuna-website-pack/v2'
       AND (NOT becomuna_auth.ws06_trusted_template_release(v.contract)
-        OR v.contract->'release'->>'version' <> '1.17.0')
+        OR v.contract->'release'->>'version' <> '1.20.0')
   ) THEN
-    RAISE EXCEPTION 'a seeded design pack is not from the trusted 1.17.0 release';
+    RAISE EXCEPTION 'a seeded design pack is not from the trusted 1.20.0 release';
   END IF;
   IF EXISTS (
     SELECT 1 FROM website_templates t JOIN website_template_versions v ON v.template_id = t.id

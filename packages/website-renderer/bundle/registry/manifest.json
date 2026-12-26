@@ -1,7 +1,7 @@
 {
   "format": "website-templates-registry-manifest/v1",
   "contractVersion": "reference-1.1.0",
-  "rendererVersion": "1.17.0",
+  "rendererVersion": "1.20.0",
   "discovery": {
     "packs": "templates/*/*/pack.json",
     "brands": "brands/presets/*.json",
