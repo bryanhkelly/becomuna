@@ -59,6 +59,14 @@ INSERT INTO class_staff_assignments(
   '10000000-0000-4000-8000-000000001003',
   'teacher',
   now() - interval '1 hour'
+), (
+  -- The teacher also facilitates these sessions. Rescheduling requires each
+  -- session's staff to hold the same role on the class.
+  '1000000d-0000-4000-8000-000000000017',
+  '1000000d-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000001003',
+  'facilitator',
+  now() - interval '1 hour'
 );
 
 INSERT INTO staff_assignments(id, operation_id, person_id, role, valid_from)
@@ -176,6 +184,99 @@ INSERT INTO consents(
   now() - interval '1 hour',
   true,
   '1000000b-0000-4000-8000-00000000000e'
+);
+
+-- Room handoff has its own supervised session. A handoff releases the teacher
+-- from the room, and only on-duty staff may run and finish the session above.
+INSERT INTO spaces(id, site_id, name, capacity, kind, status) VALUES (
+  '1000000d-0000-4000-8000-000000000085',
+  '10000000-0000-4000-8000-000000002001',
+  'Browser handoff room',
+  24,
+  'classroom',
+  'active'
+);
+
+INSERT INTO calendar_events(
+  id, calendar_id, title, kind, starts_at, ends_at, state
+) VALUES (
+  '1000000d-0000-4000-8000-000000000080',
+  '1000000a-0000-4000-8000-000000003001',
+  'Browser room handoff',
+  'instruction',
+  now() - interval '15 minutes',
+  now() + interval '45 minutes',
+  'scheduled'
+);
+
+INSERT INTO class_sessions(
+  id, class_id, delivery_mode, event_id, state, actual_start
+) VALUES (
+  '1000000d-0000-4000-8000-000000000081',
+  '1000000d-0000-4000-8000-000000000001',
+  'facilitated',
+  '1000000d-0000-4000-8000-000000000080',
+  'in_progress',
+  now() - interval '10 minutes'
+);
+
+INSERT INTO session_staff(id, session_id, person_id, role) VALUES
+(
+  '1000000d-0000-4000-8000-000000000082',
+  '1000000d-0000-4000-8000-000000000081',
+  '10000000-0000-4000-8000-000000001003',
+  'facilitator'
+),
+(
+  '1000000d-0000-4000-8000-000000000083',
+  '1000000d-0000-4000-8000-000000000081',
+  '10000000-0000-4000-8000-000000001004',
+  'facilitator'
+);
+
+INSERT INTO resource_reservations(
+  id, event_id, space_id, starts_at, ends_at, state
+)
+SELECT
+  '1000000d-0000-4000-8000-000000000084',
+  id,
+  '1000000d-0000-4000-8000-000000000085',
+  starts_at,
+  ends_at,
+  'confirmed'
+FROM calendar_events
+WHERE id = '1000000d-0000-4000-8000-000000000080';
+
+INSERT INTO supervision_blocks(id, operation_id, event_id, space_id) VALUES (
+  '1000000d-0000-4000-8000-000000000086',
+  '10000000-0000-4000-8000-000000003001',
+  '1000000d-0000-4000-8000-000000000080',
+  '1000000d-0000-4000-8000-000000000085'
+);
+
+INSERT INTO supervision_staff(
+  id, block_id, person_id, role, staff_assignment_id, operation_id,
+  assigned_by, assigned_at
+) VALUES
+(
+  '1000000d-0000-4000-8000-000000000087',
+  '1000000d-0000-4000-8000-000000000086',
+  '10000000-0000-4000-8000-000000001003',
+  'primary',
+  '1000000d-0000-4000-8000-000000000012',
+  '10000000-0000-4000-8000-000000003001',
+  '10000000-0000-4000-8000-000000001003',
+  now() - interval '1 hour'
+),
+(
+  '1000000d-0000-4000-8000-000000000088',
+  '1000000d-0000-4000-8000-000000000086',
+  '10000000-0000-4000-8000-000000001004',
+  'backup',
+  '1000000d-0000-4000-8000-000000000015',
+  '10000000-0000-4000-8000-000000003001',
+  '10000000-0000-4000-8000-000000001004',
+  now() - interval '1 hour'
 );
 
 SELECT becomuna_auth.ensure_role_permission(ra.role_id, 'write_presence')
@@ -301,6 +402,7 @@ VALUES (
   now() - interval '1 day'
 );
 
+-- The reschedule and cancel forms take whole minutes, so their sessions do too.
 INSERT INTO calendar_events(
   id, calendar_id, title, kind, starts_at, ends_at, state
 ) VALUES (
@@ -308,8 +410,8 @@ INSERT INTO calendar_events(
   '1000000a-0000-4000-8000-000000003001',
   'Browser plan sync',
   'instruction',
-  now() + interval '2 hours',
-  now() + interval '3 hours',
+  date_trunc('minute', now()) + interval '2 hours',
+  date_trunc('minute', now()) + interval '3 hours',
   'scheduled'
 );
 
@@ -356,15 +458,15 @@ INSERT INTO calendar_events(
   'scheduled'
 );
 
+-- Scheduled and already started, so the browser regression can open its run.
 INSERT INTO class_sessions(
-  id, class_id, delivery_mode, event_id, state, actual_start
+  id, class_id, delivery_mode, event_id, state
 ) VALUES (
   '1000000d-0000-4000-8000-000000000031',
   '1000000d-0000-4000-8000-000000000001',
   'facilitated',
   '1000000d-0000-4000-8000-000000000030',
-  'in_progress',
-  now() - interval '10 minutes'
+  'scheduled'
 );
 
 INSERT INTO session_staff(id, session_id, person_id, role)
@@ -375,14 +477,18 @@ VALUES (
   'facilitator'
 );
 
--- The backup supervisor checks in from this session page.
-INSERT INTO session_staff(id, session_id, person_id, role)
-VALUES (
-  '1000000d-0000-4000-8000-000000000077',
-  '1000000d-0000-4000-8000-000000000031',
-  '10000000-0000-4000-8000-000000001004',
-  'facilitator'
-);
+-- A role assigned to a site resolves no operation, so its workspace lists no
+-- facilitated sessions and room handoff, which checks manage_supervision on
+-- the operation, is refused. The backup holds the role on the operation too.
+INSERT INTO role_assignments(id, person_id, role_id, scope_id, valid_from)
+SELECT
+  '1000000d-0000-4000-8000-000000000078',
+  person_id,
+  role_id,
+  '10000001-0000-4000-8000-000000003001',
+  valid_from
+FROM role_assignments
+WHERE id = '10000006-0000-4000-8000-000000001004';
 
 INSERT INTO session_participants(id, session_id, class_enrollment_id)
 VALUES (
@@ -523,8 +629,8 @@ INSERT INTO calendar_events(
   '1000000a-0000-4000-8000-000000003001',
   'Browser cancel candidate',
   'instruction',
-  now() + interval '6 hours',
-  now() + interval '7 hours',
+  date_trunc('minute', now()) + interval '6 hours',
+  date_trunc('minute', now()) + interval '7 hours',
   'scheduled'
 );
 
@@ -559,5 +665,14 @@ SELECT becomuna_auth.ensure_role_permission(
 )
 FROM role_assignments ra
 WHERE ra.id = '10000006-0000-4000-8000-000000001004';
+
+-- Device administration runs in an operation workspace, which no synthetic
+-- organization or site role resolves. The teacher's operation role does.
+SELECT becomuna_auth.ensure_role_permission(
+  ra.role_id,
+  'manage_devices'
+)
+FROM role_assignments ra
+WHERE ra.id = '10000006-0000-4000-8000-000000001003';
 
 COMMIT;

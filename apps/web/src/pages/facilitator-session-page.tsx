@@ -404,12 +404,13 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       setRunId(result.runId);
       setOpenAttempt(undefined);
       setNotice(`Instructional run ${result.runId} was opened by the server.`);
-      await sessions.refetch();
+      // Opening adds the Class's active learners as session participants.
+      await Promise.all([sessions.refetch(), participants.refetch()]);
     } catch {
       setError(
         'Run opening was not confirmed. Check the refreshed session or retry the same request.',
       );
-      await sessions.refetch();
+      await Promise.all([sessions.refetch(), participants.refetch()]);
     } finally {
       setPending(undefined);
     }

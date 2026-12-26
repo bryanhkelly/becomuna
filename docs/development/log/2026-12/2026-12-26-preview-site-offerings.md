@@ -10,7 +10,7 @@ Date: 2026-12-26. Product owner directed that unpublished preview show the Progr
 
 ## Verification
 
-- `compile_schema.py --check`, `migrations:check` (189 migrations) and `docs:check` passed.
+- `compile_schema.py --check`, `migrations:check` (190 migrations) and `docs:check` passed.
 - `apps/api` typecheck passed. `website-rendering.test.ts`: 5/5, including preview HTML that names the live offering and the preview origin while `PUBLIC_APP_ORIGIN` is unset.
 - Disposable PostgreSQL: compiled schema applied; `scenarios/site_website_preview_offerings.sql` passed (site editor reads the open offering; another site, another tenant and a closed window do not; the application role cannot call the helper).
 - `website-template-install.test.ts` “every installed pack previews, publishes and serves publicly” passed. Draft rendering and saved preview HTML included `Harbor offering` and `/discover/{deploymentId}` with no hostname and no `PUBLIC_APP_ORIGIN`. Draft rendering still wrote no revision.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import process from 'node:process';
@@ -34,8 +34,9 @@ const classroomConnectOccurrenceId = '1000000d-0000-4000-8000-000000000031';
 let classroomConnectRunId = '1000000d-0000-4000-8000-000000000050';
 const classroomPrimarySupervisionStaffId =
   '1000000d-0000-4000-8000-000000000041';
-const classroomBackupSupervisionStaffId =
-  '1000000d-0000-4000-8000-000000000042';
+const classroomHandoffOccurrenceId = '1000000d-0000-4000-8000-000000000081';
+const classroomHandoffPrimaryId = '1000000d-0000-4000-8000-000000000087';
+const classroomHandoffBackupId = '1000000d-0000-4000-8000-000000000088';
 const classroomCancelOccurrenceId = '1000000d-0000-4000-8000-000000000065';
 const classroomConnectClassId = '1000000d-0000-4000-8000-000000000001';
 const classroomSupervisionBlockId = '1000000d-0000-4000-8000-000000000040';
@@ -198,6 +199,27 @@ async function recordRoomPresence(page, learnerName, action) {
 }
 
 // Reads the canonical room roster entry for one learner.
+async function recordDuty(page, name, supervisionStaffId) {
+  const recorded = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname ===
+        `/api/v1/supervision-assignments/${supervisionStaffId}/duty`,
+  );
+  await page.getByRole('button', { name, exact: true }).click();
+  assert.equal((await recorded).status(), 200);
+}
+
+// Opening and finishing a run each ask for confirmation in a dialog whose
+// confirming button repeats the command's name.
+async function confirmRunCommand(page, name) {
+  await page.getByRole('button', { name, exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name, exact: true })
+    .click();
+}
+
 function toDatetimeLocal(iso) {
   const d = new Date(iso);
   const pad = (value) => String(value).padStart(2, '0');
@@ -1621,35 +1643,12 @@ try {
         });
         visited.add(planDestination);
 
-        const connectDestination = `/sessions/${classroomConnectOccurrenceId}`;
-        await page.goto(new URL(connectDestination, webUrl).toString());
+        // The teacher hands a room to a checked-in backup. This runs on its own
+        // session: a handoff releases the teacher, who must stay on duty below.
+        const handoffDestination = `/sessions/${classroomHandoffOccurrenceId}`;
+        await page.goto(new URL(handoffDestination, webUrl).toString());
         await assertWorkspace(page);
-        await page
-          .getByRole('heading', {
-            level: 1,
-            name: 'Browser classroom connect',
-            exact: true,
-          })
-          .waitFor();
-        const dutyCheckedIn = page.waitForResponse(
-          (response) =>
-            response.request().method() === 'POST' &&
-            new URL(response.url()).pathname ===
-              `/api/v1/supervision-assignments/${classroomPrimarySupervisionStaffId}/duty`,
-        );
-        await page
-          .getByRole('button', { name: 'Check in for duty', exact: true })
-          .click();
-        assert.equal((await dutyCheckedIn).status(), 200);
-        await page
-          .getByText('You are checked in for room duty.', { exact: false })
-          .waitFor();
-        coverage.push({
-          persona: persona.key,
-          destination: connectDestination,
-          check: 'classroom-duty-check-in',
-        });
-        let consolePage = page;
+        await recordDuty(page, 'Check in for duty', classroomHandoffPrimaryId);
         const facilitatorOpened = await openSyntheticNativeSession({
           personaKey: 'facilitator',
           organizationId: '10000000-0000-4000-8000-000000000013',
@@ -1666,55 +1665,65 @@ try {
             '10000000-0000-4000-8000-000000000013',
           );
           await facilitatorPage.goto(
-            new URL(connectDestination, webUrl).toString(),
+            new URL(handoffDestination, webUrl).toString(),
           );
           await assertWorkspace(facilitatorPage);
-          const backupDuty = facilitatorPage.waitForResponse(
-            (response) =>
-              response.request().method() === 'POST' &&
-              new URL(response.url()).pathname ===
-                `/api/v1/supervision-assignments/${classroomBackupSupervisionStaffId}/duty`,
+          await recordDuty(
+            facilitatorPage,
+            'Check in for duty',
+            classroomHandoffBackupId,
           );
+          // The takeover appears once the staff read shows both on duty.
           await facilitatorPage
-            .getByRole('button', { name: 'Check in for duty', exact: true })
-            .click();
-          assert.equal((await backupDuty).status(), 200);
-          const handoffReason = facilitatorPage.getByLabel(/reason/i);
-          if ((await handoffReason.count()) > 0) {
-            await handoffReason.fill('Browser regression primary handoff');
-          } else {
-            await facilitatorPage
-              .getByRole('textbox')
-              .last()
-              .fill('Browser regression primary handoff');
-          }
+            .getByLabel(/^Reason for taking over/)
+            .fill('Browser regression primary handoff');
           const handoffAccepted = facilitatorPage.waitForResponse(
             (response) =>
               response.request().method() === 'POST' &&
               new URL(response.url()).pathname.endsWith('/handoff'),
           );
           await facilitatorPage
-            .getByRole('button', { name: /take over/i })
+            .getByRole('button', { name: /^Take over from/ })
             .click();
           assert.equal((await handoffAccepted).status(), 200);
           coverage.push({
             persona: 'facilitator',
-            destination: connectDestination,
+            destination: handoffDestination,
             check: 'classroom-supervision-handoff',
           });
-          consolePage = facilitatorPage;
-        } catch (error) {
+        } finally {
           await facilitatorContext.close();
-          throw error;
         }
-        const openedRun = consolePage.waitForResponse(
+
+        const connectDestination = `/sessions/${classroomConnectOccurrenceId}`;
+        await page.goto(new URL(connectDestination, webUrl).toString());
+        await assertWorkspace(page);
+        await page
+          .getByRole('heading', {
+            level: 1,
+            name: 'Browser classroom connect',
+            exact: true,
+          })
+          .waitFor();
+        await recordDuty(
+          page,
+          'Check in for duty',
+          classroomPrimarySupervisionStaffId,
+        );
+        await page
+          .getByText('You are checked in for room duty.', { exact: false })
+          .waitFor();
+        coverage.push({
+          persona: persona.key,
+          destination: connectDestination,
+          check: 'classroom-duty-check-in',
+        });
+        const openedRun = page.waitForResponse(
           (response) =>
             response.request().method() === 'POST' &&
             new URL(response.url()).pathname.endsWith('/open'),
         );
-        await consolePage
-          .getByRole('button', { name: 'Open run', exact: true })
-          .click();
+        await confirmRunCommand(page, 'Open run');
         const openResponse = await openedRun;
         assert.equal(openResponse.status(), 200, await openResponse.text());
         const openBody = await openResponse.json();
@@ -1725,13 +1734,13 @@ try {
           destination: connectDestination,
           check: 'classroom-open-run',
         });
-        await consolePage
+        await page
           .getByRole('button', { name: 'Generate new code', exact: true })
           .click();
-        await consolePage
+        await page
           .getByText('Pairing window opened', { exact: false })
           .waitFor();
-        const pairingDisplay = await consolePage
+        const pairingDisplay = await page
           .getByText('Pairing code', { exact: true })
           .first()
           .locator('xpath=following-sibling::p[1]')
@@ -1746,22 +1755,19 @@ try {
         classroomJoinLink.hash = `code=${joinCode}`;
         classroomJoinLink = classroomJoinLink.toString();
 
-        await consolePage
+        await page
           .getByLabel('Activity title', { exact: true })
           .fill(classroomActivityTitle);
-        await consolePage
+        await page
           .getByLabel('Question', { exact: true })
           .fill(classroomActivityPrompt);
-        const kindControl = consolePage.getByLabel('Response kind', {
-          exact: true,
-        });
-        if ((await kindControl.count()) > 0) {
-          await kindControl.selectOption('single');
-          await consolePage
-            .getByLabel('Choices (one per line)', { exact: true })
-            .fill(classroomPollChoices);
-        }
-        const released = consolePage.waitForResponse(
+        await page
+          .getByLabel('Answer format', { exact: true })
+          .selectOption('single');
+        await page
+          .getByLabel('Choices, one per line', { exact: true })
+          .fill(classroomPollChoices);
+        const released = page.waitForResponse(
           (response) =>
             response.request().method() === 'POST' &&
             response
@@ -1770,31 +1776,28 @@ try {
                 `/api/v1/class-runs/${classroomConnectRunId}/activities`,
               ),
         );
-        await consolePage
+        await page
           .getByRole('button', { name: 'Release question', exact: true })
           .click();
         assert.equal((await released).status(), 200);
 
-        await consolePage
+        await page
           .getByRole('heading', {
             name: 'Record an assisted response',
             exact: true,
           })
           .waitFor();
-        await consolePage
-          .getByLabel('Learner', { exact: true })
+        await page
+          .getByRole('combobox', { name: /^Learner(?!'s answer)/ })
           .selectOption({ label: 'Theo Minor' });
-        const assistedAnswer = consolePage.getByLabel(/answer/i);
-        if ((await assistedAnswer.count()) > 0) {
-          await assistedAnswer.first().selectOption('Harbor Hall');
-        }
-        const assistedRecorded = consolePage.waitForResponse(
+        await page.getByLabel(/^Learner's answer/).selectOption('Harbor Hall');
+        const assistedRecorded = page.waitForResponse(
           (response) =>
             response.request().method() === 'POST' &&
             response.url().includes('/api/v1/activity-releases/') &&
             response.url().endsWith('/responses'),
         );
-        await consolePage
+        await page
           .getByRole('button', {
             name: 'Record assisted response',
             exact: true,
@@ -1802,58 +1805,73 @@ try {
           .click();
         assert.equal((await assistedRecorded).status(), 200);
         coverage.push({
-          persona: 'facilitator',
+          persona: persona.key,
           destination: connectDestination,
           check: 'classroom-assisted-response',
         });
 
-        const siteLeaderDeviceSession = await openSyntheticNativeSession({
-          personaKey: 'site-leader',
-          organizationId: '10000000-0000-4000-8000-000000000013',
-          baseUrl: apiUrl,
-          accessCode,
-        });
         const deviceContext = await browser.newContext({
           viewport: { width: 1440, height: 900 },
         });
         try {
-          const devicePage = await signedInPage(
+          // Registered through the API: the settings screen for it needs an
+          // operation workspace and site access, which no persona has together.
+          const deviceId = randomUUID();
+          const deviceKey = randomBytes(32).toString('hex');
+          const deviceRegistered = await opened.client.POST(
+            '/api/v1/sites/{siteId}/devices',
+            {
+              headers: {
+                'x-becomuna-organization':
+                  '10000000-0000-4000-8000-000000000013',
+              },
+              params: {
+                path: { siteId: '10000000-0000-4000-8000-000000002001' },
+              },
+              body: {
+                deviceId,
+                deviceKey,
+                label: 'Browser regression tablet',
+                category: 'tablet',
+                managed: false,
+              },
+            },
+          );
+          assert.equal(
+            deviceRegistered.response.status,
+            200,
+            JSON.stringify(deviceRegistered.error),
+          );
+          await deviceContext.addInitScript(
+            (registration) =>
+              globalThis.localStorage.setItem(
+                'becomuna.classroom-device',
+                JSON.stringify(registration),
+              ),
+            {
+              deviceId,
+              deviceKey,
+              siteId: '10000000-0000-4000-8000-000000002001',
+              label: 'Browser regression tablet',
+            },
+          );
+          const learnerOnDevice = await openSyntheticNativeSession({
+            personaKey: 'learner-harbor',
+            organizationId: '10000000-0000-4000-8000-000000000013',
+            baseUrl: apiUrl,
+            accessCode,
+          });
+          const learnerPage = await signedInPage(
             deviceContext,
-            siteLeaderDeviceSession,
+            learnerOnDevice,
             '10000000-0000-4000-8000-000000000013',
           );
-          const siteDeviceSettings =
-            '/organizations/10000000-0000-4000-8000-000000000013/sites/10000000-0000-4000-8000-000000002001/settings';
-          await devicePage.goto(new URL(siteDeviceSettings, webUrl).toString());
-          await assertWorkspace(devicePage);
-          await devicePage
-            .getByLabel('Device name', { exact: true })
-            .fill('Browser connect registered device');
-          await devicePage
-            .getByLabel('Category', { exact: true })
-            .selectOption('tablet');
-          const deviceRegistered = devicePage.waitForResponse(
-            (response) =>
-              response.request().method() === 'POST' &&
-              new URL(response.url()).pathname.endsWith('/devices'),
-          );
-          await devicePage
-            .getByRole('button', { name: 'Register this device', exact: true })
-            .click();
-          assert.equal((await deviceRegistered).status(), 200);
-          await devicePage.goto(classroomJoinLink);
-          await assertWorkspace(devicePage);
-          const registeredMode = devicePage.getByLabel('Device connection', {
-            exact: true,
-          });
-          if ((await registeredMode.count()) > 0) {
-            await registeredMode.selectOption('registered');
-          } else {
-            await devicePage
-              .getByText('Registered site device', { exact: false })
-              .click();
-          }
-          const registeredJoined = devicePage.waitForResponse(
+          await learnerPage.goto(classroomJoinLink);
+          await assertWorkspace(learnerPage);
+          await learnerPage
+            .getByLabel('Device type', { exact: true })
+            .selectOption('registered');
+          const registeredJoined = learnerPage.waitForResponse(
             (response) =>
               response.request().method() === 'POST' &&
               response
@@ -1862,25 +1880,34 @@ try {
                   `/api/v1/class-runs/${classroomConnectRunId}/device-connections`,
                 ),
           );
-          await devicePage
+          await learnerPage
             .getByRole('button', { name: 'Join classroom', exact: true })
             .click();
           assert.equal((await registeredJoined).status(), 200);
-          await devicePage
+          await learnerPage
             .getByText('Your classroom connection is recorded by the server.', {
               exact: true,
             })
             .waitFor();
           coverage.push({
-            persona: 'site-leader',
+            persona: 'learner-harbor',
             destination: '/learning/classroom-connect',
             check: 'classroom-registered-device-pairing',
           });
+          // One open connection per participant: free it for the later join.
+          await learnerPage
+            .getByRole('button', { name: 'Leave classroom', exact: true })
+            .click();
+          await learnerPage
+            .getByText('The server accepted your disconnect request.', {
+              exact: true,
+            })
+            .waitFor();
         } finally {
           await deviceContext.close();
         }
 
-        const displayLink = consolePage.getByRole('link', {
+        const displayLink = page.getByRole('link', {
           name: 'Open presentation window',
           exact: true,
         });
@@ -1915,16 +1942,16 @@ try {
         // Room presence on the same console: an adult leaves on their own;
         // a minor is released only to a collector the server verifies.
         const adultRow = await recordRoomPresence(
-          consolePage,
+          page,
           'Ada Learner',
           'Check in',
         );
         await adultRow
           .getByText('May leave independently', { exact: true })
           .waitFor();
-        await recordRoomPresence(consolePage, 'Ada Learner', 'Check out');
+        await recordRoomPresence(page, 'Ada Learner', 'Check out');
         const minorRow = await recordRoomPresence(
-          consolePage,
+          page,
           'Theo Minor',
           'Check in',
         );
@@ -1939,20 +1966,20 @@ try {
         await minorRow
           .getByRole('button', { name: /^Release to adult/ })
           .click();
-        await consolePage
+        await page
           .getByLabel('Authorized adult', { exact: false })
           .selectOption({ label: 'Ruth Guardian' });
-        await consolePage
+        await page
           .getByLabel('Identity and release authorization verified', {
             exact: false,
           })
           .check();
-        const releaseAccepted = consolePage.waitForResponse(
+        const releaseAccepted = page.waitForResponse(
           (response) =>
             response.request().method() === 'POST' &&
             new URL(response.url()).pathname.endsWith('/authorized-checkout'),
         );
-        await consolePage
+        await page
           .getByRole('button', { name: 'Confirm release', exact: true })
           .click();
         const releaseResponse = await releaseAccepted;
@@ -2065,7 +2092,9 @@ try {
             destination: classDestination,
             check: 'class-age-designation',
           });
-          const scheduleRead = await classManager.client.GET(
+          // The registrar changes the schedule but only Class staff and learners
+          // can read it, so the teacher supplies the expected times.
+          const scheduleRead = await opened.client.GET(
             '/api/v1/classes/{classId}/schedule',
             {
               params: { path: { classId: classroomConnectClassId } },
@@ -2073,10 +2102,10 @@ try {
           );
           assert.equal(scheduleRead.response.status, 200);
           const planRow = scheduleRead.data?.items?.find(
-            (item) => item.occurrenceId === classroomPlanOccurrenceId,
+            (item) => item.id === classroomPlanOccurrenceId,
           );
           const cancelRow = scheduleRead.data?.items?.find(
-            (item) => item.occurrenceId === classroomCancelOccurrenceId,
+            (item) => item.id === classroomCancelOccurrenceId,
           );
           assert.ok(planRow && cancelRow, 'schedule rows for SC-02-08');
           const movedStart = new Date(
@@ -2085,54 +2114,67 @@ try {
           const movedEnd = new Date(
             new Date(planRow.endsAt).getTime() + 30 * 60_000,
           ).toISOString();
-          await managerPage
-            .getByRole('tab', { name: 'Reschedule', exact: true })
-            .click();
-          await managerPage
-            .getByLabel('Occurrence ID', { exact: true })
+          const commandForm = (submit) =>
+            managerPage.locator('form').filter({
+              has: managerPage.getByRole('button', {
+                name: submit,
+                exact: true,
+              }),
+            });
+          const rescheduleForm = commandForm('Reschedule');
+          const cancelForm = commandForm('Cancel occurrence');
+          await rescheduleForm
+            .getByLabel('Occurrence ID (required)', { exact: true })
             .fill(classroomPlanOccurrenceId);
-          await managerPage
-            .getByLabel('Expected start', { exact: true })
+          await rescheduleForm
+            .getByLabel('Expected start (required)', { exact: true })
             .fill(toDatetimeLocal(planRow.startsAt));
-          await managerPage
-            .getByLabel('Expected end', { exact: true })
+          await rescheduleForm
+            .getByLabel('Expected end (required)', { exact: true })
             .fill(toDatetimeLocal(planRow.endsAt));
-          await managerPage
-            .getByLabel('New start', { exact: true })
+          await rescheduleForm
+            .getByLabel('New start (required)', { exact: true })
             .fill(toDatetimeLocal(movedStart));
-          await managerPage
-            .getByLabel('New end', { exact: true })
+          await rescheduleForm
+            .getByLabel('New end (required)', { exact: true })
             .fill(toDatetimeLocal(movedEnd));
           const rescheduled = managerPage.waitForResponse(
             (response) =>
               response.request().method() === 'POST' &&
               new URL(response.url()).pathname.endsWith('/reschedule'),
           );
-          await managerPage
+          await rescheduleForm
             .getByRole('button', { name: 'Reschedule', exact: true })
             .click();
-          assert.equal((await rescheduled).status(), 200);
-          await managerPage
-            .getByRole('tab', { name: 'Cancellation', exact: true })
-            .click();
-          await managerPage
-            .getByLabel('Occurrence ID', { exact: true })
+          const rescheduledResponse = await rescheduled;
+          assert.equal(
+            rescheduledResponse.status(),
+            200,
+            await rescheduledResponse.text(),
+          );
+          await cancelForm
+            .getByLabel('Occurrence ID (required)', { exact: true })
             .fill(classroomCancelOccurrenceId);
-          await managerPage
-            .getByLabel('Expected start', { exact: true })
+          await cancelForm
+            .getByLabel('Expected start (required)', { exact: true })
             .fill(toDatetimeLocal(cancelRow.startsAt));
-          await managerPage
-            .getByLabel('Expected end', { exact: true })
+          await cancelForm
+            .getByLabel('Expected end (required)', { exact: true })
             .fill(toDatetimeLocal(cancelRow.endsAt));
           const cancelled = managerPage.waitForResponse(
             (response) =>
               response.request().method() === 'POST' &&
               new URL(response.url()).pathname.endsWith('/cancel'),
           );
-          await managerPage
+          await cancelForm
             .getByRole('button', { name: 'Cancel occurrence', exact: true })
             .click();
-          assert.equal((await cancelled).status(), 200);
+          const cancelledResponse = await cancelled;
+          assert.equal(
+            cancelledResponse.status(),
+            200,
+            await cancelledResponse.text(),
+          );
           coverage.push({
             persona: 'registrar',
             destination: classDestination,
@@ -2143,17 +2185,17 @@ try {
           await managerContext.close();
         }
 
-        await consolePage.reload();
-        await assertWorkspace(consolePage);
+        await page.reload();
+        await assertWorkspace(page);
         const independentRow = await recordRoomPresence(
-          consolePage,
+          page,
           'Theo Minor',
           'Check in',
         );
         await independentRow
           .getByText('May leave independently', { exact: true })
           .waitFor();
-        await recordRoomPresence(consolePage, 'Theo Minor', 'Check out');
+        await recordRoomPresence(page, 'Theo Minor', 'Check out');
         const independentEntry = await rosterEntry(opened, 'Theo');
         assert.equal(independentEntry.departure, 'self');
         assert.equal(independentEntry.onSite, false);
@@ -2162,34 +2204,38 @@ try {
           destination: connectDestination,
           check: 'classroom-departure-follows-class',
         });
-        await facilitatorContext.close();
       }
       if (persona.key === 'learner-harbor' && classroomJoinLink) {
         const destination = '/learning/classroom-connect';
+        // Well formed but never issued, so the refusal is the server's.
         const deniedLink = classroomJoinLink.replace(
-          /(\.[A-Za-z0-9]+)$/,
-          '.INVALIDPAIR',
+          /\.[^.]+$/,
+          '.ABCDEFGHJKLMNPQR',
         );
+        assert.notEqual(deniedLink, classroomJoinLink);
         await page.goto(deniedLink);
         await assertWorkspace(page);
         await page
           .getByLabel('Learning location', { exact: true })
-          .selectOption({ label: 'Harbor Hall' })
-          .catch(() => {});
+          .selectOption({ label: 'Harbor Hall' });
         await page
           .getByLabel('Personal device', { exact: true })
-          .selectOption('laptop')
-          .catch(() => {});
-        const deniedJoin = page.getByRole('button', {
-          name: 'Join classroom',
-          exact: true,
-        });
-        if (await deniedJoin.isEnabled()) {
-          await deniedJoin.click();
-        }
+          .selectOption('laptop');
+        const refused = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            new URL(response.url()).pathname ===
+              `/api/v1/class-runs/${classroomConnectRunId}/personal-device-connections`,
+        );
         await page
-          .getByText(/Connection was not confirmed|not confirmed/i)
-          .waitFor();
+          .getByRole('button', { name: 'Join classroom', exact: true })
+          .click();
+        const refusal = await refused;
+        assert.ok(
+          refusal.status() >= 400 && refusal.status() < 500,
+          `unissued pairing code: ${refusal.status()}`,
+        );
+        await page.getByText(/Connection was not confirmed/).waitFor();
         coverage.push({
           persona: persona.key,
           destination,
@@ -2230,20 +2276,15 @@ try {
         await page.getByText(classroomActivityPrompt, { exact: true }).waitFor({
           timeout: 60_000,
         });
-        const pollOption = page.getByRole('radio', { name: 'Harbor Hall' });
         const responded = page.waitForResponse(
           (response) =>
             response.request().method() === 'POST' &&
             response.url().includes('/api/v1/activity-releases/') &&
             response.url().endsWith('/responses'),
         );
-        if ((await pollOption.count()) > 0) {
-          await pollOption.check();
-        } else {
-          await page
-            .getByLabel('Your response (required)', { exact: true })
-            .fill('Browser acceptance response.');
-        }
+        await page
+          .getByLabel(/^Your response/)
+          .selectOption({ label: 'Harbor Hall' });
         await page
           .getByRole('button', { name: 'Submit response', exact: true })
           .click();
@@ -2257,6 +2298,9 @@ try {
             exact: true,
           })
           .waitFor();
+        // Leaving clears the code, so rejoining starts from the link again.
+        await page.goto(classroomJoinLink);
+        await assertWorkspace(page);
         await page
           .getByLabel('Learning location', { exact: true })
           .selectOption({ label: 'Harbor Hall' });
@@ -2316,30 +2360,32 @@ try {
               response.request().method() === 'POST' &&
               new URL(response.url()).pathname.endsWith('/close'),
           );
-          const closeButton = teacherPage.getByRole('button', {
-            name: /^Close /,
+          await teacherPage
+            .getByRole('button', { name: /^Close activity/ })
+            .click();
+          const activityClosed = await closeActivity;
+          assert.equal(
+            activityClosed.status(),
+            200,
+            await activityClosed.text(),
+          );
+          coverage.push({
+            persona: 'teacher',
+            destination: `/sessions/${classroomConnectOccurrenceId}`,
+            check: 'classroom-close-activity',
           });
-          if ((await closeButton.count()) > 0) {
-            await closeButton.first().click();
-            assert.equal(
-              (await closeActivity).status(),
-              200,
-              await (await closeActivity).text(),
-            );
-            coverage.push({
-              persona: 'teacher',
-              destination: `/sessions/${classroomConnectOccurrenceId}`,
-              check: 'classroom-close-activity',
-            });
-          }
+          // A run finishes only after everyone is off duty.
+          await recordDuty(
+            teacherPage,
+            'Check out of duty',
+            classroomPrimarySupervisionStaffId,
+          );
           const finished = teacherPage.waitForResponse(
             (response) =>
               response.request().method() === 'POST' &&
               new URL(response.url()).pathname.endsWith('/finish'),
           );
-          await teacherPage
-            .getByRole('button', { name: 'Finish run', exact: true })
-            .click();
+          await confirmRunCommand(teacherPage, 'Finish run');
           assert.equal(
             (await finished).status(),
             200,
@@ -3146,51 +3192,6 @@ try {
         coverage.push({ persona: persona.key, destination: siteDestination });
         visited.add(settingsDestination);
         visited.add(siteDestination);
-        await page.goto(new URL(siteDestination, webUrl).toString());
-        await assertWorkspace(page);
-        await page
-          .getByRole('heading', {
-            name: 'Registered classroom devices',
-            exact: true,
-          })
-          .waitFor();
-        await page
-          .getByLabel('Device name', { exact: true })
-          .fill('Browser regression tablet');
-        await page
-          .getByLabel('Category', { exact: true })
-          .selectOption('tablet');
-        const deviceRegistered = page.waitForResponse(
-          (response) =>
-            response.request().method() === 'POST' &&
-            new URL(response.url()).pathname.endsWith('/devices'),
-        );
-        await page
-          .getByRole('button', { name: 'Register this device', exact: true })
-          .click();
-        assert.equal((await deviceRegistered).status(), 200);
-        await page.getByText('Device registered.', { exact: true }).waitFor();
-        const deviceList = await opened.client.GET(
-          '/api/v1/sites/{siteId}/devices',
-          {
-            headers: { 'x-becomuna-organization': scope.organizationId },
-            params: {
-              path: { siteId: scope.siteId },
-              query: { limit: 99 },
-            },
-          },
-        );
-        assert.equal(deviceList.response.status, 200);
-        assert.ok(
-          deviceList.data?.items.some(
-            (device) => device.label === 'Browser regression tablet',
-          ),
-        );
-        coverage.push({
-          persona: persona.key,
-          destination: siteDestination,
-          check: 'site-device-register',
-        });
         // Launch Studio's website step (0176, 0177) is the six-step studio
         // over the seeded designs. The site leader, who manages this site but
         // not the organization, chooses a design, writes the content, saves

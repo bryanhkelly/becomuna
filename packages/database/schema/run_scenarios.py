@@ -28,6 +28,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "public_organization_events.sql",
     ROOT / "schema" / "scenarios" / "calendar_lookups.sql",
     ROOT / "schema" / "scenarios" / "calendar_notifications.sql",
+    ROOT / "schema" / "scenarios" / "personal_calendar_invitees.sql",
     ROOT / "schema" / "scenarios" / "notification_channel_policy.sql",
     ROOT / "schema" / "scenarios" / "notification_quiet_hours.sql",
     ROOT / "schema" / "scenarios" / "notification_digests.sql",
