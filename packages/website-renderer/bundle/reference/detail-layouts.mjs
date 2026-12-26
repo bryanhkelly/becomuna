@@ -1,4 +1,5 @@
 import { pageForIntent, itemDestination } from './links.mjs';
+import { offerHtml } from './offer.mjs';
 import { escapeHtml, pageItems } from './util.mjs';
 
 /** The first authored item identifies the detail destination, independent of its kind. */
@@ -23,8 +24,10 @@ export function detailInnerHtml(variant, ctx, blocks) {
   const description = paragraphs.map(p => `<p>${escapeHtml(p)}</p>`).join('');
   const duration = Number.isFinite(primary?.durationMinutes) && primary.durationMinutes > 0
     ? `<dl class="wt-detail__facts"><div><dt>Duration</dt><dd>${escapeHtml(primary.durationMinutes)} min</dd></div></dl>` : '';
+  // Only an offer supplied by the operational binding is shown; without one the page makes no claim.
+  const offer = primary ? offerHtml(primary) : '';
   const heading = `<h1 class="wt-display">${escapeHtml(title)}</h1>`;
-  const copy = `<div class="wt-detail__copy">${heading}${intro}${duration}${description}${cta}</div>`;
+  const copy = `<div class="wt-detail__copy">${heading}${intro}${duration}${description}${offer}${cta}</div>`;
   const media = blocks.media ? `<figure class="wt-detail__media">${blocks.media}</figure>` : '';
   const profile = person && person.id !== primary?.id ? itemDestination(ctx.website, person) : null;
   const profileHref = profile && profile.id !== ctx.page.id && pageHref?.(profile.id);

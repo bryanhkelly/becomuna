@@ -1,6 +1,6 @@
 import { escapeHtml } from './util.mjs';
 
-/** Governed offer presentation for collection items.
+/** Governed offer presentation for collection items and detail pages.
  *
  * An offer is display-ready data supplied by an authorized operational
  * binding (for example Becomuna public offerings): up to four short facts
@@ -38,7 +38,7 @@ export function offerError(offer) {
   return null;
 }
 
-/** Card markup; empty when the item has no valid offer. */
+/** Offer markup; empty when the item has no valid offer. */
 export function offerHtml(item) {
   const offer = item?.offer;
   if (offer === undefined || offerError(offer)) return '';
@@ -69,5 +69,7 @@ export function offerStyles() {
 .wt-collection--list .wt-offer__actions,.wt-collection--grouped .wt-offer__actions{padding-top:.45rem}
 .wt-spotlight>.wt-offer{display:flex;flex-wrap:wrap;gap:.45rem 1.25rem;margin:.55rem 0 0}
 .wt-spotlight>.wt-offer__actions{margin:.65rem 0 0}
+.wt-detail__copy>.wt-offer{display:flex;flex-wrap:wrap;gap:.45rem 1.25rem;margin:1rem 0 0}
+.wt-detail__copy>.wt-offer__actions{margin:1rem 0}
 `.trim();
 }

@@ -232,3 +232,77 @@ test('an editorial collection keeps the spotlighted offering actionable', () => 
   assert.ok(!single.includes('Programs are being planned'));
   assert.ok(!single.includes('No items listed'));
 });
+
+test('a class detail page presents its governed offer once in every detail composition', () => {
+  const registry = loadReferenceRegistry(
+    new URL('../bundle/', import.meta.url).pathname,
+  );
+  const brand = registry.listBrands()[0];
+  const website = (primary) => ({
+    format: 'website-templates-website/v1',
+    id: 'offer-detail',
+    version: '1.0.0',
+    name: 'Offer Detail',
+    notice: 'Offerings are confirmed each term.',
+    items: [
+      primary,
+      {
+        id: 'plain',
+        kind: 'program',
+        title: 'Plain program',
+        summary: 'No offer.',
+      },
+    ],
+    pages: [
+      { id: 'home', intent: 'home', title: 'Home' },
+      { id: 'class', intent: 'detail', title: 'Workshop', items: ['workshop'] },
+      { id: 'contact', intent: 'contact', title: 'Contact' },
+    ],
+    nav: [{ id: 'home' }, { id: 'class' }, { id: 'contact' }],
+  });
+  const { offer: _omitted, ...unavailable } = item;
+  const register = {
+    ...item,
+    offer: { action: { kind: 'register', href: offer.action.href } },
+  };
+  const compositions = new Set();
+  const count = (html) =>
+    html.match(/class="wt-btn wt-offer__action"/g)?.length ?? 0;
+  for (const pack of registry
+    .listPacks()
+    .filter((candidate) => !candidate.acceptanceOnly)) {
+    const render = (primary) =>
+      renderPage({
+        pack,
+        brand,
+        website: website(primary),
+        pageId: 'class',
+        registry,
+      });
+    const paid = render(item);
+    compositions.add(paid.compositionId);
+    assert.equal(count(paid.html), 1, pack.id);
+    assert.ok(paid.html.includes('USD 49.00'), pack.id);
+    assert.ok(
+      paid.html.includes('data-activity-action="website.offer.purchase"'),
+      pack.id,
+    );
+    const free = render(register).html;
+    assert.equal(count(free), 1, pack.id);
+    assert.ok(
+      free.includes('data-activity-action="website.offer.register"'),
+      pack.id,
+    );
+    // Closed, full, expired or unauthorized offerings arrive without an offer: no action and no facts.
+    const none = render(unavailable).html;
+    assert.equal(count(none), 0, pack.id);
+    assert.ok(!none.includes('<dl class="wt-offer">'), pack.id);
+  }
+  assert.deepEqual([...compositions].sort(), [
+    'detail-editorial',
+    'detail-immersive',
+    'detail-product',
+    'detail-split',
+    'detail-structured',
+  ]);
+});
