@@ -52,8 +52,12 @@ slashes. Preserve existing authorized origins; do not allow arbitrary origins.
 Set `PUBLIC_APP_ORIGIN` on the API to the bare HTTPS origin of the Becomuna
 web application (for example `https://app.example.org`). Published composition
 websites then show live open-registration offerings on their bound Programs
-page, linking to `/discover/{deploymentId}` there. Unset, sites embed no
-offerings and the public website page lists them below the site instead.
+page, linking to `/discover/{deploymentId}` there. Unset, published sites embed
+no offerings and the public website page lists them below the site instead.
+Draft preview and saved preview bind those offerings from the site even when
+`PUBLIC_APP_ORIGIN` is unset and before a hostname is published, so the editor
+sees the Programs page. Preview offer links then use
+`https://preview.becomuna.invalid` until the published origin is set.
 
 Renderer 1.20.0 (pinned since 2026-12-26; 1.17.0 from 2026-12-21, 1.16.0 before) changed the composition renderer identity again, and migration 0187 trusts its release. Reinstall every
 installed `becomuna-website-pack/v2` design pack (`node

@@ -92,11 +92,28 @@ function publicOffering(row: repository.PublicOfferingRow) {
   };
 }
 
+/** Preview must show the Programs page a visitor will see even when the
+ * published application origin is unset. The renderer accepts only a bare
+ * HTTPS origin for offer links; this reserved origin is used only in preview. */
+const previewFallbackOrigin = 'https://preview.becomuna.invalid';
+
 export function createLaunchService(
   database: Database,
   signMedia?: SiteMediaSigner,
   publicAppOrigin?: string,
 ) {
+  const previewAppOrigin = publicAppOrigin ?? previewFallbackOrigin;
+
+  function offeringsInput(
+    timeZone: string,
+    rows: repository.PublicOfferingRow[],
+  ) {
+    return {
+      appOrigin: previewAppOrigin,
+      timeZone,
+      response: { items: rows.map(publicOffering) },
+    };
+  }
   function deliverMedia(items: SiteMediaObject[], expiresAt?: Date) {
     if (items.length === 0) return [];
     const expiresInSeconds = expiresAt
@@ -1228,9 +1245,10 @@ export function createLaunchService(
     },
     /**
      * Render an unsaved design-pack draft for the site's editor: the studio's
-     * wireframes and draft preview. Nothing is stored and no media or live
-     * offerings are bound; the database authorizes the site (0177) and the
-     * template must be a published design pack.
+     * wireframes and draft preview. Nothing is stored. Live open-registration
+     * offerings are bound from the site (0190), without a published hostname
+     * or PUBLIC_APP_ORIGIN. The database authorizes the site and the template
+     * must be a published design pack.
      */
     renderWebsiteDraft(
       credential: string,
@@ -1258,6 +1276,10 @@ export function createLaunchService(
           if (!template) {
             throw new ApiError(404, 'not_found', 'The resource was not found.');
           }
+          const offerings = offeringsInput(
+            await repository.siteWebsiteTimeZone(sql, scope),
+            (await repository.siteWebsiteOfferings(sql, scope, 48)).rows,
+          );
           const projected = projectRenderedWebsite(
             {
               template_contract: template.contract,
@@ -1266,6 +1288,7 @@ export function createLaunchService(
               media: [],
             },
             [],
+            offerings,
           );
           const rendered = projected?.['renderedWebsite'] as
             | { title: string; definitionDigest: string; html: string }
@@ -1394,11 +1417,19 @@ export function createLaunchService(
       );
     },
     async resolveWebsitePreview(token: string) {
-      const row = await database.run({ readOnly: true }, async (sql) =>
-        onePublic(
-          (await repository.resolveWebsitePreview(sql, digestCredential(token)))
-            .rows,
-        ),
+      const digest = digestCredential(token);
+      const { row, offerings } = await database.run(
+        { readOnly: true },
+        async (sql) => {
+          const row = onePublic(
+            (await repository.resolveWebsitePreview(sql, digest)).rows,
+          );
+          const offerings = offeringsInput(
+            await repository.previewWebsiteTimeZone(sql, digest),
+            (await repository.previewWebsiteOfferings(sql, digest, 48)).rows,
+          );
+          return { row, offerings };
+        },
       );
       const media = deliverMedia(row.media, row.expires_at);
       return {
@@ -1407,7 +1438,7 @@ export function createLaunchService(
         revisionId: row.revision_id,
         revision: row.revision,
         content:
-          projectRenderedWebsite(row, media) ??
+          projectRenderedWebsite(row, media, offerings) ??
           publicWebsiteContent(row.content),
         templateContract: row.template_contract,
         brandTokens: row.brand_tokens,

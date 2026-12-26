@@ -1888,12 +1888,23 @@
       "version": "0189-personal-calendar-invitees-and-future-starts",
       "sql": "0189-personal-calendar-invitees-and-future-starts.sql",
       "modelSha256": "f588de688118eda4ed4f4e65224b19c61952e2a762d13018f2b39ce5b279da20",
-      "schemaSha256": "122ee8dab1db8d54fd8a236e7085e9495b1321b34dc275a172ff3cbbc65a2bc5",
+      "schemaSha256": "c52648c66c8ab5f9da7710e1dab266a4c9abd49ddc11499dd31d274e112997fb",
       "artifact": "../forward/0189-personal-calendar-invitees-and-future-starts.sql",
       "recordChecksums": true,
       "releaseFirst": true,
       "appliedMessage": "applied 0189-personal-calendar-invitees-and-future-starts and recorded its artifact checksum",
       "skippedMessage": "skipped 0189-personal-calendar-invitees-and-future-starts; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0190-site-website-preview-offerings",
+      "sql": "0190-site-website-preview-offerings.sql",
+      "modelSha256": "f588de688118eda4ed4f4e65224b19c61952e2a762d13018f2b39ce5b279da20",
+      "schemaSha256": "6cf33551ba4aad5ce53eaf056bbc6503773e7cd6e40a3524161e3568f2e91b40",
+      "artifact": "../forward/0190-site-website-preview-offerings.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0190-site-website-preview-offerings and recorded its artifact checksum",
+      "skippedMessage": "skipped 0190-site-website-preview-offerings; recorded checksum matches the forward artifact"
     }
   ]
 }

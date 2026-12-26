@@ -392,9 +392,9 @@ BEGIN
     RAISE EXCEPTION 'personal calendar event not found' USING ERRCODE = '02000';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.persons p WHERE p.id = p_person AND p.status = 'active')
-    OR NOT CASE WHEN calendar_record.operation_id IS NULL
+    OR NOT (CASE WHEN calendar_record.operation_id IS NULL
       THEN becomuna_auth.calendar_colleague(p_person)
-      ELSE becomuna_auth.personal_calendar_operation_person(calendar_record.operation_id, p_person) END THEN
+      ELSE becomuna_auth.personal_calendar_operation_person(calendar_record.operation_id, p_person) END) THEN
     RAISE EXCEPTION 'personal calendar invitee not found' USING ERRCODE = '02000';
   END IF;
   IF NOT EXISTS (
