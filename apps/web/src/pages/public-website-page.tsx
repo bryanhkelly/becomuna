@@ -7,6 +7,7 @@ import {
   QueryState,
   StatusBadge,
 } from '@becomuna/brentwood';
+import { OperationForm, formText } from '../components/operation-form.js';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { WebsiteContent } from '../components/website-content.js';
 import { publicApi, unwrap } from '../lib/api.js';
@@ -62,6 +63,8 @@ function PublicWebsite({ hostname }: { hostname: string }) {
         {!website.loading && !website.error && website.data ? (
           <>
             <WebsiteContent {...website.data} />
+            <PublicInquiry client={client} hostname={hostname} />
+            <PublicEnrichment client={client} hostname={hostname} />
             <PublicEvents client={client} hostname={hostname} />
             {renderedSiteEmbedsOfferings(website.data.content) ? null : (
               <PublicOfferings client={client} hostname={hostname} />
@@ -71,6 +74,115 @@ function PublicWebsite({ hostname }: { hostname: string }) {
         ) : null}
       </QueryState>
     </PageFrame>
+  );
+}
+
+function PublicInquiry({
+  client,
+  hostname,
+}: {
+  client: ReturnType<typeof publicApi>;
+  hostname: string;
+}) {
+  const forms = useSdkQuery(
+    `public-website-inquiry-forms:${hostname}`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/public/websites/{hostname}/inquiry-forms', {
+          params: { path: { hostname } },
+          signal,
+          cache: 'no-store',
+        }),
+      ),
+  );
+  const form = forms.data?.items[0];
+  // A visitor sees the form only when the school offers one that can be used.
+  if (!form) return null;
+  return (
+    <Panel
+      title="Ask about this school"
+      description="Send an inquiry. The school receives it for follow-up. This does not enroll a learner."
+    >
+      {form.consentText ? <p>{form.consentText}</p> : null}
+      <OperationForm
+        fields={[
+          { name: 'name', label: 'Your name', required: true },
+          { name: 'email', label: 'Email', required: true },
+          {
+            name: 'message',
+            label: 'Message',
+            required: true,
+            type: 'textarea',
+          },
+        ]}
+        submitLabel="Send inquiry"
+        successLabel="Inquiry sent."
+        onSubmit={async (values) =>
+          unwrap(
+            await client.POST('/api/v1/public/websites/{hostname}/inquiries', {
+              params: { path: { hostname } },
+              body: {
+                formId: form.formId,
+                versionId: form.versionId,
+                name: formText(values['name']).trim(),
+                email: formText(values['email']).trim(),
+                message: formText(values['message']).trim(),
+                idempotencyKey: String(values.idempotencyKey),
+              },
+            }),
+          )
+        }
+      />
+    </Panel>
+  );
+}
+
+function PublicEnrichment({
+  client,
+  hostname,
+}: {
+  client: ReturnType<typeof publicApi>;
+  hostname: string;
+}) {
+  const seasons = useSdkQuery(
+    `public-website-enrichment:${hostname}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/public/websites/{hostname}/enrichment-seasons',
+          {
+            params: { path: { hostname } },
+            signal,
+            cache: 'no-store',
+          },
+        ),
+      ),
+  );
+  const items = seasons.data?.items ?? [];
+  if (items.length === 0) return null;
+  return (
+    <Panel
+      title="Summer and after-school"
+      description="Sign in to register a learner. Capacity, consent and waitlist follow the class registration rules."
+    >
+      <ul className="workspace-list">
+        {items.map((item) => (
+          <li key={item.classId}>
+            <strong>{item.title}</strong>
+            <span>
+              {item.classTitle} · {item.deploymentName}
+            </span>
+            {item.registrationOpen ? (
+              <Button asChild size="sm">
+                <Link to={item.registrationHref}>Register</Link>
+              </Button>
+            ) : (
+              <StatusBadge>Registration closed</StatusBadge>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 

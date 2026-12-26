@@ -1938,6 +1938,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0193-website-design-catalog-class-pages and recorded its artifact checksum",
       "skippedMessage": "skipped 0193-website-design-catalog-class-pages; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0194-school-operations",
+      "sql": "0194-school-operations.sql",
+      "modelSha256": "54bf8aa5fc438d956db894d280e1c045d13b3caeed07349b4d87d2f74d7bd6c5",
+      "schemaSha256": "1c3a3e83511ebd9685ba1ecb91b8deb3631063be0142a4bf56834c038f83704c",
+      "artifact": "../forward/0194-school-operations.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0194-school-operations and recorded its artifact checksum",
+      "skippedMessage": "skipped 0194-school-operations; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -12,7 +12,7 @@ Learners, teachers, instructors, facilitators and program operators.
 
 ## Capabilities
 
-Curriculum pinning, class staffing, live occurrences, private learner notes, self-paced study, completion and learning progress.
+Curriculum pinning, class staffing, live occurrences, private learner notes, self-paced study, completion and learning progress. A learner's school community page lists assigned field trips, course-change requests, calendar, conferences, announcements and support.
 
 ## Business rules
 

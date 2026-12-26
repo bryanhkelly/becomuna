@@ -981,6 +981,39 @@
           "test_ref": "apps/api/tests/integration/program-configuration.test.ts",
           "positive": "assert.equal(shown.response.status, 200)",
           "negative": "assert.equal((await publicPage()).response.status, 404)"
+        },
+        {
+          "operation_id": "listPublicWebsiteInquiryForms",
+          "method": "get",
+          "path": "/api/v1/public/websites/{hostname}/inquiry-forms",
+          "mode": "public",
+          "workstream": "WS-06",
+          "policy": "Only the active inquiry forms of a published website on an active hostname are listed, with the published version and its consent text. An unpublished website lists nothing.",
+          "test_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+          "positive": "assert.equal(publishedForms.data?.items[0]?.formId, formId)",
+          "negative": "assert.deepEqual(unpublishedForms.data?.items, [])"
+        },
+        {
+          "operation_id": "submitPublicWebsiteInquiry",
+          "method": "post",
+          "path": "/api/v1/public/websites/{hostname}/inquiries",
+          "mode": "public",
+          "workstream": "WS-06",
+          "policy": "Accepts a bounded name, email and message only for the published form version of a published website, at most 30 a minute for each form. A replay returns the first result, changed content conflicts, and nothing about the organization or other visitors is returned.",
+          "test_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+          "positive": "assert.equal(sentInquiry.response.status, 200)",
+          "negative": "assert.equal(unpublishedInquiry.response.status, 422)"
+        },
+        {
+          "operation_id": "listPublicEnrichmentSeasons",
+          "method": "get",
+          "path": "/api/v1/public/websites/{hostname}/enrichment-seasons",
+          "mode": "public",
+          "workstream": "WS-06",
+          "policy": "Only open summer and after-school classes of the organization behind a published website are listed. No person, enrollment or staff data is returned, and an unpublished website lists nothing.",
+          "test_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+          "positive": "assert.equal(publishedSeasons.response.status, 200)",
+          "negative": "assert.deepEqual(unpublishedSeasons.data?.items, [])"
         }
       ]
     },

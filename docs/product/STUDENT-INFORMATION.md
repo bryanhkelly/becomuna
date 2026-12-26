@@ -12,7 +12,7 @@ Registrars, school administrators, authorized student-care staff, learners and g
 
 ## Capabilities
 
-Academic years and terms, student placement, custody, student health/support, safeguarding and conferences.
+Academic years and terms, student placement, custody, student health/support, safeguarding and conferences. Field trips, guardian health updates, school-to-school records transfer, diploma issue and revoke, public website inquiry intake, and the onsite school-day home.
 
 ## Business rules
 
@@ -20,7 +20,7 @@ Institutional records are distinct from community enrollment. Guardian relations
 
 ## Lifecycle
 
-Create academic context and student placement; manage authorized corrections, conference booking/preparation/completion and restricted care lifecycle.
+Create academic context and student placement; manage authorized corrections, conference booking/preparation/completion and restricted care lifecycle. A registrar proposes, authorizes, invites and records a field trip; a guardian signs or declines; a learner sees assigned trips. A guardian sends a health update for registrar review. A guardian requests a records transfer to a named destination; the registrar records the secure handoff. A registrar issues a diploma from an approved graduation decision and may revoke it with a reason.
 
 ## Authorization
 

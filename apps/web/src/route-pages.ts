@@ -496,3 +496,108 @@ export const CurriculumRecordPage = lazy(() =>
     default: module.CurriculumRecordPage,
   })),
 );
+export const FieldTripsPage = lazy(() =>
+  import('./pages/field-trips-page.js').then((module) => ({
+    default: module.FieldTripsPage,
+  })),
+);
+export const FamilyFieldTripsPage = lazy(() =>
+  import('./pages/field-trips-page.js').then((module) => ({
+    default: module.FamilyFieldTripsPage,
+  })),
+);
+export const EnrichmentPage = lazy(() =>
+  import('./pages/enrichment-page.js').then((module) => ({
+    default: module.EnrichmentPage,
+  })),
+);
+export const SchoolYearSetupPage = lazy(() =>
+  import('./pages/school-year-setup-page.js').then((module) => ({
+    default: module.SchoolYearSetupPage,
+  })),
+);
+export const FamilyCourseChangesPage = lazy(() =>
+  import('./pages/family-school-page.js').then((module) => ({
+    default: module.FamilyCourseChangesPage,
+  })),
+);
+export const FamilyRecordsTransferPage = lazy(() =>
+  import('./pages/family-school-page.js').then((module) => ({
+    default: module.FamilyRecordsTransferPage,
+  })),
+);
+export const FamilyHealthPage = lazy(() =>
+  import('./pages/family-school-page.js').then((module) => ({
+    default: module.FamilyHealthPage,
+  })),
+);
+export const FamilyCredentialDeliveryPage = lazy(() =>
+  import('./pages/family-school-page.js').then((module) => ({
+    default: module.FamilyCredentialDeliveryPage,
+  })),
+);
+export const RegistrarCourseChangesPage = lazy(() =>
+  import('./pages/registrar-school-page.js').then((module) => ({
+    default: module.RegistrarCourseChangesPage,
+  })),
+);
+export const RegistrarRecordsTransferPage = lazy(() =>
+  import('./pages/registrar-school-page.js').then((module) => ({
+    default: module.RegistrarRecordsTransferPage,
+  })),
+);
+export const RegistrarCredentialDeliveryPage = lazy(() =>
+  import('./pages/registrar-school-page.js').then((module) => ({
+    default: module.RegistrarCredentialDeliveryPage,
+  })),
+);
+export const RegistrarHealthReviewPage = lazy(() =>
+  import('./pages/registrar-school-page.js').then((module) => ({
+    default: module.RegistrarHealthReviewPage,
+  })),
+);
+export const RegistrarDiplomasPage = lazy(() =>
+  import('./pages/registrar-school-page.js').then((module) => ({
+    default: module.RegistrarDiplomasPage,
+  })),
+);
+export const LearningCourseChangesPage = lazy(() =>
+  import('./pages/learning-school-page.js').then((module) => ({
+    default: module.LearningCourseChangesPage,
+  })),
+);
+export const LearningSchoolPage = lazy(() =>
+  import('./pages/learning-school-page.js').then((module) => ({
+    default: module.LearningSchoolPage,
+  })),
+);
+export const LearnerFieldTripsPage = lazy(() =>
+  import('./pages/field-trips-page.js').then((module) => ({
+    default: module.LearnerFieldTripsPage,
+  })),
+);
+export const RegistrarInquiriesPage = lazy(() =>
+  import('./pages/registrar-school-page.js').then((module) => ({
+    default: module.RegistrarInquiriesPage,
+  })),
+);
+export const SiteDayPage = lazy(() =>
+  import('./pages/site-day-page.js').then((module) => ({
+    default: module.SiteDayPage,
+  })),
+);
+export const FamilyLaunchPage = lazy(() =>
+  import('./pages/launch-paths-page.js').then((module) => ({
+    default: module.FamilyLaunchPage,
+  })),
+);
+export const StudentLaunchPage = lazy(() =>
+  import('./pages/launch-paths-page.js').then((module) => ({
+    default: module.StudentLaunchPage,
+  })),
+);
+export const StaffLaunchPage = lazy(() =>
+  import('./pages/launch-paths-page.js').then((module) => ({
+    default: module.StaffLaunchPage,
+  })),
+);

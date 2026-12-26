@@ -3673,6 +3673,649 @@ void test(
         );
       });
 
+      await test('SCHOOL-OPS-01 trips, course changes, transfer, release, health and diploma', async () => {
+        const chess = 'f5000000-0000-4000-8000-000000000201';
+        const algebra = 'f5000000-0000-4000-8000-000000000205';
+        const closed = 'f5000000-0000-4000-8000-000000000206';
+        psql(
+          DATABASE,
+          `INSERT INTO classes(id,deployment_id,title,state,delivery_mode)
+             VALUES ('${chess}','${IDS.fieldsDeployment}','Chess','active','onsite'),
+               ('${algebra}','${IDS.fieldsDeployment}','Algebra','active','onsite'),
+               ('${closed}','${IDS.fieldsDeployment}','Closed studio','active','onsite');
+           INSERT INTO registration_windows(id,deployment_id,class_id,opens_at,audience,eligibility,state)
+             VALUES ('f5000000-0000-4000-8000-000000000203','${IDS.fieldsDeployment}','${chess}',
+               now()-interval '1 day','enrolled','{}','open'),
+               ('f5000000-0000-4000-8000-000000000204','${IDS.fieldsDeployment}','${algebra}',
+               now()-interval '1 day','enrolled','{}','open');
+           INSERT INTO guardian_authorities(
+             id,guardian_id,dependent_id,scope,verified_by,valid_from
+           ) VALUES ('f5000000-0000-4000-8000-000000000202','${IDS.ruth}','${IDS.milo}',
+             '{"enrollment":true}','${IDS.owen}',now()-interval '1 day');`,
+        );
+        const inFields = async (subject: string) => {
+          await signIn(subject);
+          workspaceOrganization = IDS.fields;
+        };
+        const guardian = async () => {
+          await signIn('guardian-a');
+        };
+        const operation = { query: { operationId: IDS.fieldsOperation } };
+        const refused = (result: { response: Response }, status = 404) =>
+          assert.equal(result.response.status, status);
+
+        // Field trip: staff propose and authorize, the guardian consents, staff take attendance.
+        await inFields('teacher-b');
+        const tripBody = {
+          operationId: IDS.fieldsOperation,
+          title: 'Tide pools',
+          destination: 'North beach',
+          startsAt: '2027-02-01T17:00:00.000Z',
+          endsAt: '2027-02-01T21:00:00.000Z',
+          permissionText: 'I permit this trip.',
+          permissionVersion: '1',
+          idempotencyKey: 'ops-trip-0001',
+        };
+        const trip = await client.POST('/api/v1/field-trips', {
+          body: tripBody,
+        });
+        assert.equal(trip.response.status, 200, JSON.stringify(trip.error));
+        const tripId = field(trip.data ?? {}, 'tripId');
+        const tripReplay = await client.POST('/api/v1/field-trips', {
+          body: tripBody,
+        });
+        assert.deepEqual(tripReplay.data, trip.data);
+        const tripPath = { params: { path: { tripId } } };
+        const invite = (key: string) =>
+          client.POST('/api/v1/field-trips/{tripId}/participants', {
+            ...tripPath,
+            body: { enrollmentId: IDS.fieldsEnrollment, idempotencyKey: key },
+          });
+        refused(await invite('ops-invite-early'), 422);
+        const authorized = await client.POST(
+          '/api/v1/field-trips/{tripId}/authorization',
+          { ...tripPath, body: {} },
+        );
+        assert.equal(authorized.data?.state, 'authorized');
+        const candidates = await client.GET(
+          '/api/v1/field-trips/{tripId}/candidates',
+          tripPath,
+        );
+        assert.deepEqual(
+          candidates.data?.items.map((item) => item.enrollmentId),
+          [IDS.fieldsEnrollment],
+        );
+        const invited = await invite('ops-invite-0001');
+        const participantId = field(invited.data ?? {}, 'participantId');
+        assert.equal((await invite('ops-invite-0002')).response.status, 409);
+        const participantPath = { params: { path: { participantId } } };
+        const attend = (state: 'present' | 'absent', key: string) =>
+          client.POST(
+            '/api/v1/field-trip-participants/{participantId}/attendance',
+            { ...participantPath, body: { state, idempotencyKey: key } },
+          );
+        refused(await attend('present', 'ops-attend-early'), 422);
+
+        const permit = () =>
+          client.POST(
+            '/api/v1/field-trip-participants/{participantId}/permission',
+            { ...participantPath, body: { decision: 'granted' } },
+          );
+        await signIn('learner-b');
+        refused(await permit());
+        await guardian();
+        const family = await client.GET('/api/v1/me/field-trips');
+        assert.equal(family.data?.items[0]?.givenName, 'Milo');
+        const permitted = await permit();
+        assert.equal(
+          permitted.response.status,
+          200,
+          JSON.stringify(permitted.error),
+        );
+        const familyTrip = await client.GET(
+          '/api/v1/field-trips/{tripId}',
+          tripPath,
+        );
+        assert.deepEqual(familyTrip.data?.participants, []);
+        refused(
+          await client.GET('/api/v1/field-trips/{tripId}/candidates', tripPath),
+        );
+
+        await inFields('teacher-b');
+        assert.equal(
+          (await attend('absent', 'ops-attend-0001')).response.status,
+          200,
+        );
+        assert.equal(
+          (await attend('present', 'ops-attend-0002')).response.status,
+          200,
+        );
+        assert.equal(
+          (await attend('absent', 'ops-attend-0002')).response.status,
+          409,
+        );
+        const finished = await client.POST(
+          '/api/v1/field-trips/{tripId}/completion',
+          { ...tripPath, body: {} },
+        );
+        assert.equal(finished.data?.state, 'completed');
+        refused(await attend('absent', 'ops-attend-late'), 422);
+
+        // Course change: a minor's request waits for the guardian, then the registrar places the learner.
+        await signIn('learner-b');
+        const classes = await client.GET('/api/v1/course-change-classes', {
+          params: { query: { learnerId: IDS.milo } },
+        });
+        assert.equal(
+          classes.data?.items.find((item) => item.classId === chess)?.placed,
+          false,
+        );
+        refused(
+          await client.GET('/api/v1/course-change-classes', {
+            params: { query: { learnerId: IDS.ada } },
+          }),
+        );
+        const change = await client.POST('/api/v1/course-change-requests', {
+          body: {
+            learnerId: IDS.milo,
+            kind: 'add',
+            classId: chess,
+            idempotencyKey: 'ops-change-0001',
+          },
+        });
+        assert.equal(change.response.status, 200, JSON.stringify(change.error));
+        const requestId = field(change.data ?? {}, 'requestId');
+        const changePath = { params: { path: { requestId } } };
+        const guardianDecision = () =>
+          client.POST(
+            '/api/v1/course-change-requests/{requestId}/guardian-decision',
+            { ...changePath, body: { decision: 'approved' } },
+          );
+        const decide = () =>
+          client.POST('/api/v1/course-change-requests/{requestId}/decision', {
+            ...changePath,
+            body: {
+              decision: 'approved',
+              creditMode: 'audit',
+              idempotencyKey: 'ops-change-decide',
+            },
+          });
+        refused(await guardianDecision());
+        await inFields('teacher-b');
+        refused(await decide(), 422);
+        await guardian();
+        const mine = await client.GET('/api/v1/me/course-change-requests');
+        assert.equal(mine.data?.items[0]?.canApprove, true);
+        assert.equal((await guardianDecision()).response.status, 200);
+        refused(await decide());
+        await inFields('teacher-b');
+        const decided = await decide();
+        assert.equal(
+          decided.data?.state,
+          'approved',
+          JSON.stringify(decided.error),
+        );
+        assert.equal((await decide()).response.status, 200);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT string_agg(state||':'||credit_mode, ',') FROM class_enrollments
+               WHERE class_id='${chess}' AND person_id='${IDS.milo}'`,
+          ).trim(),
+          'active:audit',
+        );
+
+        // For credit: placement uses the admission the learner already accepted.
+        await guardian();
+        const forCredit = await client.POST('/api/v1/course-change-requests', {
+          body: {
+            learnerId: IDS.milo,
+            kind: 'add',
+            classId: algebra,
+            idempotencyKey: 'ops-change-0002',
+          },
+        });
+        assert.equal(forCredit.response.status, 200);
+        const notOpen = await client.POST('/api/v1/course-change-requests', {
+          body: {
+            learnerId: IDS.milo,
+            kind: 'add',
+            classId: closed,
+            idempotencyKey: 'ops-change-0003',
+          },
+        });
+        refused(notOpen, 422);
+        await inFields('teacher-b');
+        const creditDecision = () =>
+          client.POST('/api/v1/course-change-requests/{requestId}/decision', {
+            params: {
+              path: { requestId: field(forCredit.data ?? {}, 'requestId') },
+            },
+            body: {
+              decision: 'approved',
+              creditMode: 'credit',
+              idempotencyKey: 'ops-credit-decide',
+            },
+          });
+        refused(await creditDecision(), 422);
+        psql(
+          DATABASE,
+          `UPDATE offering_versions SET configuration='{"creditEligible":true}'
+             WHERE id=(SELECT offering_version_id FROM deployments WHERE id='${IDS.fieldsDeployment}');
+           INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name)
+             VALUES ('f5000000-0000-4000-8000-000000000210','${IDS.milo}','${IDS.fieldsOperation}','Milo Learner')
+             ON CONFLICT DO NOTHING;
+           INSERT INTO applications(id,deployment_id,person_id,state)
+             VALUES ('f5000000-0000-4000-8000-000000000207','${IDS.fieldsDeployment}','${IDS.milo}','decided');
+           INSERT INTO admission_decisions(id,application_id,actor_id,decision,reason,decided_at)
+             VALUES ('f5000000-0000-4000-8000-000000000208','f5000000-0000-4000-8000-000000000207',
+               '${IDS.owen}','admit','Synthetic admission',now());
+           INSERT INTO admission_offers(id,decision_id,state)
+             VALUES ('f5000000-0000-4000-8000-000000000209','f5000000-0000-4000-8000-000000000208','accepted');`,
+        );
+        const credited = await creditDecision();
+        assert.equal(
+          credited.response.status,
+          200,
+          JSON.stringify(credited.error),
+        );
+
+        // Leaving a class ends that placement only.
+        await guardian();
+        const drop = await client.POST('/api/v1/course-change-requests', {
+          body: {
+            learnerId: IDS.milo,
+            kind: 'drop',
+            classId: chess,
+            idempotencyKey: 'ops-change-0004',
+          },
+        });
+        assert.equal(drop.response.status, 200, JSON.stringify(drop.error));
+        await inFields('teacher-b');
+        const dropped = await client.POST(
+          '/api/v1/course-change-requests/{requestId}/decision',
+          {
+            params: {
+              path: { requestId: field(drop.data ?? {}, 'requestId') },
+            },
+            body: { decision: 'approved', idempotencyKey: 'ops-drop-decide' },
+          },
+        );
+        assert.equal(
+          dropped.response.status,
+          200,
+          JSON.stringify(dropped.error),
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT string_agg(c.title||':'||ce.state, ',' ORDER BY c.title)
+               FROM class_enrollments ce JOIN classes c ON c.id=ce.class_id
+               WHERE ce.person_id='${IDS.milo}' AND ce.class_id IN ('${chess}','${algebra}')`,
+          ).trim(),
+          'Algebra:active,Chess:withdrawn',
+        );
+
+        // Records transfer: only the learner's own current transcript can be handed off.
+        await guardian();
+        const transfer = await client.POST(
+          '/api/v1/records-transfer-requests',
+          {
+            body: {
+              learnerId: IDS.milo,
+              destinationName: 'Hillside School',
+              lastDay: '2027-01-29',
+              idempotencyKey: 'ops-transfer-0001',
+            },
+          },
+        );
+        assert.equal(
+          transfer.response.status,
+          200,
+          JSON.stringify(transfer.error),
+        );
+        const ownTransfers = await client.GET(
+          '/api/v1/me/records-transfer-requests',
+        );
+        assert.deepEqual(ownTransfers.data?.items[0]?.transcripts, []);
+        await inFields('teacher-b');
+        const transfers = await client.GET(
+          '/api/v1/records-transfer-requests',
+          { params: operation },
+        );
+        const transcripts = transfers.data?.items[0]?.transcripts ?? [];
+        assert.equal(transcripts.length, 1);
+        const currentTranscript = transcripts[0]?.id ?? '';
+        const supersededTranscript = psql(
+          DATABASE,
+          `SELECT supersedes_id FROM academic_record_issuances WHERE id='${currentTranscript}'`,
+        ).trim();
+        const handoff = (transcriptId: string) =>
+          client.POST('/api/v1/records-transfer-requests/{requestId}/handoff', {
+            params: {
+              path: { requestId: field(transfer.data ?? {}, 'requestId') },
+            },
+            body: {
+              transcriptId,
+              deliveryMethod: 'Registered mail',
+              receipt: 'R-100',
+            },
+          });
+        refused(await handoff(supersededTranscript), 422);
+        const handed = await handoff(currentTranscript);
+        assert.equal(handed.response.status, 200, JSON.stringify(handed.error));
+
+        // Credential release: named recipient only, each opening recorded, revocation final.
+        const releasable = await client.GET('/api/v1/releasable-records', {
+          params: operation,
+        });
+        const recipients = releasable.data?.items.find(
+          (item) => item.issuanceId === currentTranscript,
+        )?.recipients;
+        assert.ok(recipients?.some((item) => item.personId === IDS.ruth));
+        const release = (recipientId: string, key: string) =>
+          client.POST('/api/v1/credential-releases', {
+            body: {
+              issuanceId: currentTranscript,
+              recipientId,
+              purpose: 'guardian',
+              expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+              idempotencyKey: key,
+            },
+          });
+        assert.notEqual(
+          (await release(IDS.sam, 'ops-release-wrong')).response.status,
+          200,
+        );
+        const released = await release(IDS.ruth, 'ops-release-0001');
+        assert.equal(
+          released.response.status,
+          200,
+          JSON.stringify(released.error),
+        );
+        const releasePath = {
+          params: {
+            path: { releaseId: field(released.data ?? {}, 'releaseId') },
+          },
+        };
+        const open = () =>
+          client.POST('/api/v1/credential-releases/{releaseId}/access', {
+            ...releasePath,
+            body: {},
+          });
+        refused(await open());
+        await guardian();
+        const inbox = await client.GET('/api/v1/me/credential-releases');
+        assert.equal(inbox.data?.items[0]?.canOpen, true);
+        const opened = await open();
+        assert.equal(opened.response.status, 200, JSON.stringify(opened.error));
+        assert.equal(opened.data?.kind, 'transcript');
+        assert.ok(opened.data?.snapshot['student_number']);
+        await inFields('teacher-b');
+        const revokedRelease = await client.POST(
+          '/api/v1/credential-releases/{releaseId}/revocation',
+          { ...releasePath, body: {} },
+        );
+        assert.equal(revokedRelease.response.status, 200);
+        const access = await client.GET(
+          '/api/v1/credential-releases/{releaseId}/access',
+          releasePath,
+        );
+        assert.deepEqual(access.data?.items.map((item) => item.action).sort(), [
+          'downloaded',
+          'revoked',
+        ]);
+        await guardian();
+        assert.notEqual((await open()).response.status, 200);
+
+        // Health update: the guardian proposes, health staff see the detail and decide.
+        const update = (summary: string, key: string) =>
+          client.POST('/api/v1/guardian-health-updates', {
+            body: {
+              learnerId: IDS.milo,
+              details: { summary },
+              idempotencyKey: key,
+            },
+          });
+        const health = await update('Peanut allergy', 'ops-health-0001');
+        assert.equal(health.response.status, 200, JSON.stringify(health.error));
+        assert.equal(
+          (await update('Something else', 'ops-health-0001')).response.status,
+          409,
+        );
+        const review = () =>
+          client.POST('/api/v1/guardian-health-updates/{updateId}/decision', {
+            params: {
+              path: { updateId: field(health.data ?? {}, 'updateId') },
+            },
+            body: { decision: 'returned', note: 'Please add the care plan.' },
+          });
+        refused(await review());
+        await inFields('teacher-b');
+        const updates = await client.GET('/api/v1/guardian-health-updates', {
+          params: operation,
+        });
+        assert.deepEqual(updates.data?.items[0]?.details, {
+          summary: 'Peanut allergy',
+        });
+        assert.equal((await review()).response.status, 200);
+
+        // Diploma: one per approved graduation decision until it is revoked.
+        const graduates = await client.GET('/api/v1/diploma-candidates', {
+          params: operation,
+        });
+        const graduate = graduates.data?.items[0];
+        assert.ok(graduate);
+        const issue = (key: string) =>
+          client.POST('/api/v1/diplomas', {
+            body: {
+              studentRecordId: graduate.studentRecordId,
+              decisionId: graduate.decisionId,
+              idempotencyKey: key,
+            },
+          });
+        const diploma = await issue('ops-diploma-0001');
+        assert.equal(
+          diploma.response.status,
+          200,
+          JSON.stringify(diploma.error),
+        );
+        assert.deepEqual((await issue('ops-diploma-0001')).data, diploma.data);
+        assert.notEqual((await issue('ops-diploma-0002')).response.status, 200);
+        const diplomas = await client.GET('/api/v1/diplomas', {
+          params: operation,
+        });
+        assert.equal(diplomas.data?.items.length, 1);
+        const revoke = await client.POST(
+          '/api/v1/diplomas/{issuanceId}/revocation',
+          {
+            params: {
+              path: { issuanceId: diplomas.data?.items[0]?.id ?? '' },
+            },
+            body: {
+              reason: 'Issued in error.',
+              idempotencyKey: 'ops-diploma-revoke',
+            },
+          },
+        );
+        assert.equal(revoke.response.status, 200, JSON.stringify(revoke.error));
+
+        // Saved sites come from the family's own schools.
+        await guardian();
+        const related = await client.GET('/api/v1/me/related-sites');
+        assert.equal(related.response.status, 200);
+        assert.ok(
+          related.data?.items.some((item) => item.siteId === IDS.fieldsSite),
+        );
+
+        // A guardian whose authority ended loses every one of these reads.
+        psql(
+          DATABASE,
+          `UPDATE guardian_authorities SET revoked_at=now()
+             WHERE id='f5000000-0000-4000-8000-000000000202'`,
+        );
+        refused(
+          await client.GET('/api/v1/course-change-classes', {
+            params: { query: { learnerId: IDS.milo } },
+          }),
+        );
+        refused(await update('After revocation', 'ops-health-0002'));
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+               WHERE n.nspname='becomuna_auth'
+                 AND has_function_privilege('public', p.oid, 'EXECUTE')`,
+          ).trim(),
+          '0',
+        );
+      });
+
+      await test('SCHOOL-OPS-02 public inquiry and seasons need a published website', async () => {
+        const hostname = 'fields-inquiry.example.test';
+        const formId = 'f5000000-0000-4000-8000-000000000301';
+        const versionId = 'f5000000-0000-4000-8000-000000000302';
+        const websiteId = 'f5000000-0000-4000-8000-000000000303';
+        psql(
+          DATABASE,
+          `INSERT INTO website_templates(id,code,name)
+             VALUES ('f5000000-0000-4000-8000-000000000304','ops-inquiry','Inquiry');
+           INSERT INTO website_template_versions(id,template_id,revision,contract,state)
+             VALUES ('f5000000-0000-4000-8000-000000000305','f5000000-0000-4000-8000-000000000304',1,'{}','published');
+           INSERT INTO brands(id,owner_id,name) VALUES ('f5000000-0000-4000-8000-000000000306','${IDS.fields}','Inquiry');
+           INSERT INTO brand_versions(id,brand_id,revision,tokens,state)
+             VALUES ('f5000000-0000-4000-8000-000000000307','f5000000-0000-4000-8000-000000000306',1,'{}','published');
+           INSERT INTO websites(id,owner_id,name,status) VALUES ('${websiteId}','${IDS.fields}','Fields inquiry','active');
+           INSERT INTO website_domains(id,website_id,hostname,state)
+             VALUES ('f5000000-0000-4000-8000-000000000308','${websiteId}','${hostname}','active');
+           INSERT INTO website_forms(id,website_id,kind,configuration,state)
+             VALUES ('${formId}','${websiteId}','inquiry','{}','active');
+           INSERT INTO website_form_versions(id,form_id,revision,configuration,state,consent_text)
+             VALUES ('${versionId}','${formId}',1,'{}','published','We reply by email.');
+           INSERT INTO website_revisions(id,website_id,revision,template_version_id,brand_version_id,content,state)
+             VALUES ('f5000000-0000-4000-8000-000000000309','${websiteId}',1,
+               'f5000000-0000-4000-8000-000000000305','f5000000-0000-4000-8000-000000000307','{}','published');`,
+        );
+        // No credential at all: this is what a website visitor sends.
+        const visitor = createBecomunaClient({
+          baseUrl: `http://127.0.0.1:${apiPort}`,
+        });
+        const site = { params: { path: { hostname } } };
+        const forms = () =>
+          visitor.GET('/api/v1/public/websites/{hostname}/inquiry-forms', site);
+        const inquire = (message: string) =>
+          visitor.POST('/api/v1/public/websites/{hostname}/inquiries', {
+            ...site,
+            body: {
+              formId,
+              versionId,
+              name: 'Synthetic visitor',
+              email: 'visitor@example.test',
+              message,
+              idempotencyKey: 'ops-inquiry-0001',
+            },
+          });
+        const seasons = () =>
+          visitor.GET(
+            '/api/v1/public/websites/{hostname}/enrichment-seasons',
+            site,
+          );
+
+        const unpublishedForms = await forms();
+        assert.deepEqual(unpublishedForms.data?.items, []);
+        const unpublishedInquiry = await inquire('When do classes start?');
+        assert.equal(unpublishedInquiry.response.status, 422);
+        const unpublishedSeasons = await seasons();
+        assert.deepEqual(unpublishedSeasons.data?.items, []);
+
+        psql(
+          DATABASE,
+          `INSERT INTO website_publications(id,website_id,website_revision_id,published_by,published_at)
+             VALUES ('f5000000-0000-4000-8000-00000000030a','${websiteId}',
+               'f5000000-0000-4000-8000-000000000309','${IDS.owen}',now());`,
+        );
+        const publishedForms = await forms();
+        assert.equal(publishedForms.data?.items[0]?.formId, formId);
+        assert.equal(
+          publishedForms.data?.items[0]?.consentText,
+          'We reply by email.',
+        );
+        const sentInquiry = await inquire('When do classes start?');
+        assert.equal(sentInquiry.response.status, 200);
+        const repeatedInquiry = await inquire('When do classes start?');
+        assert.deepEqual(repeatedInquiry.data, sentInquiry.data);
+        const changedInquiry = await inquire('Something else');
+        assert.equal(changedInquiry.response.status, 409);
+        const publishedSeasons = await seasons();
+        assert.equal(publishedSeasons.response.status, 200);
+
+        await signIn('learner-b');
+        const hidden = await client.GET('/api/v1/website-inquiries', {
+          params: { query: { operationId: IDS.fieldsOperation } },
+        });
+        assert.equal(hidden.response.status, 404);
+        await signIn('teacher-b');
+        workspaceOrganization = IDS.fields;
+        const received = await client.GET('/api/v1/website-inquiries', {
+          params: { query: { operationId: IDS.fieldsOperation } },
+        });
+        assert.equal(
+          received.data?.items[0]?.message,
+          'When do classes start?',
+        );
+      });
+
+      await test('SCHOOL-OPS-03 a school year needs terms and grading periods', async () => {
+        await signIn('teacher-b');
+        workspaceOrganization = IDS.fields;
+        const year = await client.POST('/api/v1/academic-years', {
+          body: {
+            operationId: IDS.fieldsOperation,
+            name: '2027-2028',
+            startsOn: '2027-08-15',
+            endsOn: '2028-06-15',
+            idempotencyKey: 'ops-year-2027',
+          },
+        });
+        const yearId = field(year.data ?? {}, 'academicYearId');
+        const activate = () =>
+          client.POST('/api/v1/academic-years/{yearId}/activation', {
+            params: { path: { yearId } },
+            body: {},
+          });
+        assert.equal((await activate()).response.status, 422);
+        const term = await client.POST('/api/v1/academic-terms', {
+          body: {
+            academicYearId: yearId,
+            name: 'Fall 2027',
+            startsOn: '2027-08-15',
+            endsOn: '2027-12-20',
+            idempotencyKey: 'ops-term-2027',
+          },
+        });
+        assert.equal((await activate()).response.status, 422);
+        const period = await client.POST('/api/v1/school-grading-periods', {
+          body: {
+            operationId: IDS.fieldsOperation,
+            termId: field(term.data ?? {}, 'academicTermId'),
+            code: 'Q1',
+            title: 'Quarter 1',
+            startsOn: '2027-08-15',
+            endsOn: '2027-10-15',
+            idempotencyKey: 'ops-period-2027',
+          },
+        });
+        assert.equal(period.response.status, 200, JSON.stringify(period.error));
+        assert.equal((await activate()).response.status, 200);
+        const studio = await client.GET('/api/v1/academic-year-studio', {
+          params: { query: { operationId: IDS.fieldsOperation } },
+        });
+        assert.equal(
+          studio.data?.items.find((item) => item.id === yearId)?.state,
+          'active',
+        );
+      });
+
       await test('REF-06 invoices, concealment, and pooled session isolation', async () => {
         await signIn('learner-a');
         const invoices = await client.GET('/api/v1/invoices');

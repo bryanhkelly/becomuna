@@ -307,6 +307,94 @@ export const activityRoutePolicies = {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },
+  '/family/field-trips': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/family/enrichment': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/family/course-changes': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/family/records-transfer': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/family/health': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/family/credential-delivery': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/field-trips': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/enrichment': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/registrar/school-year': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/registrar/course-changes': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/registrar/records-transfer': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/registrar/credential-delivery': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/registrar/health-review': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/registrar/diplomas': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/learning/course-changes': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/learning/school': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/learning/field-trips': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/registrar/inquiries': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/site-day': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/start/family': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/start/student': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/start/staff': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
   '/people': {
     policy: 'restricted',
     pageId: 'restricted.surface',
