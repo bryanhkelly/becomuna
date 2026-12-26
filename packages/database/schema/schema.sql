@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: f588de688118eda4ed4f4e65224b19c61952e2a762d13018f2b39ce5b279da20
+-- SHA256: 54bf8aa5fc438d956db894d280e1c045d13b3caeed07349b4d87d2f74d7bd6c5
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -1058,7 +1058,9 @@ CREATE TABLE "academic_years" (
   "name" text NOT NULL,
   "starts_on" date NOT NULL,
   "ends_on" date NOT NULL,
+  "state" text NOT NULL DEFAULT 'draft',
   CONSTRAINT "academic_years_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "academic_years_state_allowed" CHECK (state IN ('draft', 'ready', 'active', 'closed')),
   CONSTRAINT "academic_years_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id")
 );
 COMMENT ON TABLE "academic_years" IS 'Formal academic period';
@@ -4863,6 +4865,9 @@ CREATE TABLE "field_trips" (
   "event_id" uuid NOT NULL,
   "destination" text NOT NULL,
   "state" text NOT NULL,
+  "title" text,
+  "permission_text" text,
+  "permission_version" text,
   CONSTRAINT "field_trips_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "field_trips_id_operation_id_key" UNIQUE ("id", "operation_id"),
   CONSTRAINT "field_trips_state_allowed" CHECK (state IN ('planned', 'authorized', 'completed', 'cancelled')),
@@ -87608,12 +87613,12 @@ $$;
 -- same id with different content is refused.
 
 ALTER TABLE public.field_trips
-  ADD COLUMN title text,
-  ADD COLUMN permission_text text,
-  ADD COLUMN permission_version text;
+  ADD COLUMN IF NOT EXISTS title text,
+  ADD COLUMN IF NOT EXISTS permission_text text,
+  ADD COLUMN IF NOT EXISTS permission_version text;
 
 ALTER TABLE public.academic_years
-  ADD COLUMN state text NOT NULL DEFAULT 'draft'
+  ADD COLUMN IF NOT EXISTS state text NOT NULL DEFAULT 'draft'
     CONSTRAINT academic_years_state_allowed CHECK (state IN ('draft', 'ready', 'active', 'closed'));
 
 CREATE TABLE public.course_change_requests (
@@ -87701,10 +87706,11 @@ CREATE TABLE public.diploma_revocations (
 REVOKE ALL ON public.diploma_revocations FROM PUBLIC, becomuna_app;
 
 CREATE TABLE public.account_favorite_sites (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   person_id uuid NOT NULL REFERENCES public.persons(id),
   site_id uuid NOT NULL REFERENCES public.sites(id),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  PRIMARY KEY (person_id, site_id)
+  UNIQUE (person_id, site_id)
 );
 REVOKE ALL ON public.account_favorite_sites FROM PUBLIC, becomuna_app;
 

@@ -10,12 +10,12 @@
 -- same id with different content is refused.
 
 ALTER TABLE public.field_trips
-  ADD COLUMN title text,
-  ADD COLUMN permission_text text,
-  ADD COLUMN permission_version text;
+  ADD COLUMN IF NOT EXISTS title text,
+  ADD COLUMN IF NOT EXISTS permission_text text,
+  ADD COLUMN IF NOT EXISTS permission_version text;
 
 ALTER TABLE public.academic_years
-  ADD COLUMN state text NOT NULL DEFAULT 'draft'
+  ADD COLUMN IF NOT EXISTS state text NOT NULL DEFAULT 'draft'
     CONSTRAINT academic_years_state_allowed CHECK (state IN ('draft', 'ready', 'active', 'closed'));
 
 CREATE TABLE public.course_change_requests (
@@ -103,10 +103,11 @@ CREATE TABLE public.diploma_revocations (
 REVOKE ALL ON public.diploma_revocations FROM PUBLIC, becomuna_app;
 
 CREATE TABLE public.account_favorite_sites (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   person_id uuid NOT NULL REFERENCES public.persons(id),
   site_id uuid NOT NULL REFERENCES public.sites(id),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  PRIMARY KEY (person_id, site_id)
+  UNIQUE (person_id, site_id)
 );
 REVOKE ALL ON public.account_favorite_sites FROM PUBLIC, becomuna_app;
 

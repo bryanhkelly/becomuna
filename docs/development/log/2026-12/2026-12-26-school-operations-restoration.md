@@ -25,6 +25,11 @@ A second pass on the same day compared the candidate with the repository's own r
 - Staff and families choose people, classes, transcripts, graduates and sites by name. No screen asks for an identifier. Health reviewers see what the family wrote and can return it with a note.
 - The onsite day page uses the local date and learner names.
 
+The eight new tables, and the new columns on `field_trips` and
+`academic_years`, are declared in the logical model, which `db:apply` compares
+with the installed catalog. Saved sites use their own `id` with a unique person
+and site, as the model requires.
+
 ## Verification
 
 - `SCHOOL-OPS-01` in `apps/api/tests/integration/reference-workflows.test.ts` runs field trip, course change, transfer handoff, credential release, health review and diploma through the generated SDK, with the refusals.
