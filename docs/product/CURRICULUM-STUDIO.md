@@ -46,7 +46,7 @@ Use the existing scoped identity, content rights and release authorities. Import
 Migration `0180-curriculum-plan-import` and four Programs operations implement the first revision of an import, in an organization-wide workspace with organization catalog authority:
 
 - `importCurriculumPlan` reads an activated `curriculum-plan/v1` upload whose instruction rights are granted, validates all of it, and creates its courses, units, lessons and activities as drafts in one transaction. The same file replays; a different plan with the same package key conflicts.
-- `loadCurriculumPlanContent` links a batch of up to 20 readings and videos (200 MiB in all) to every activity the plan places them in, all or nothing, after checking stored bytes and rights.
+- `loadCurriculumPlanContent` links a batch of up to 20 planned files (200 MiB in all) to every activity the plan places them in, all or nothing, after checking stored bytes and rights. A file loads when its kind and stored type can be delivered and every planned activity can hold that kind.
 - `getCurriculumPlanImport` and `listCurriculumPlanImports` read back courses, delivery requirements and the state of each planned item: planned, loaded, rights not current, or missing from a lesson. Loaded is not editorial approval.
 
 Migration `0182-curriculum-plan-release` adds readiness, review and publication:
@@ -64,10 +64,10 @@ Follow the [ingestion execution brief](../development/intake/curriculum-ingestio
 
 ## Limitations
 
-- A course whose plan requires content that cannot be loaded yet, such as a guide, stays unpublishable until the plan makes it optional.
+- A course whose plan requires content that cannot be loaded, because the file is unplaced or its activity cannot hold that kind, stays unpublishable until the plan is corrected.
 - Readiness covers a whole course. A course with several delivery plans is not published for one of them alone.
 - Later plan revisions, replacing loaded content, and export are not implemented.
-- Only readings (PDF, text, HTML) and videos (MP4, WebM) placed in an activity of the same kind can be loaded. Presentations, guides, assessments and other companion content stay planned.
+- Readings, guides, transcripts and assessments load as PDF, text or HTML. Videos load as MP4 or WebM, audio as MP3, MP4 or WebM, images as PNG, JPEG or WebP, presentations as PDF or PowerPoint, and captions as WebVTT or plain text. A reading activity can hold a reading, guide, transcript, captions or assessment. A video activity can hold a video or audio file. Exercise, discussion, project, practice and other activities can hold a presentation, image, guide, assessment, activity, other file or reading.
 - Lesson objectives and delivery sessions are kept in the import record, not in native lesson or schedule records.
 - No primary migration or publishing is authorized by this document.
 

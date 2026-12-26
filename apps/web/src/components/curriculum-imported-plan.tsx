@@ -15,6 +15,7 @@ import {
 import { useState } from 'react';
 import {
   contentAccept,
+  contentFileDescription,
   contentBatchMaximumFiles,
   contentStates,
   type CurriculumPlanImport as PlanImport,
@@ -128,7 +129,7 @@ export function ImportedPlanSummary({
   );
 }
 
-/** Choose files for the next planned readings and videos and load them. */
+/** Choose files for the next planned content items and load them. */
 export function ContentLoader({
   plan,
   pending,
@@ -163,11 +164,7 @@ export function ContentLoader({
           label={item.title}
           file={files.get(item.assetKey) ?? null}
           accept={contentAccept(item.kind)}
-          fileDescription={
-            item.kind === 'video'
-              ? 'An MP4 or WebM video up to 100 MB.'
-              : 'A PDF, text or HTML file up to 100 MB.'
-          }
+          fileDescription={contentFileDescription(item.kind)}
           disabled={pending}
           onFileChange={(file) => {
             const next = new Map(files);
@@ -207,7 +204,7 @@ export function ContentLoader({
       {waiting > 0 && plan.sourceRightsCurrent ? (
         <Notice tone="info">
           {waiting} planned {waiting === 1 ? 'item' : 'items'} cannot be loaded
-          here yet. Only readings and videos placed in a matching activity can.
+          here yet. Place each file in an activity that can hold that kind.
         </Notice>
       ) : null}
     </Stack>

@@ -150,7 +150,7 @@ export interface PersonalCalendarParticipant {
   id: string;
   personId: string;
   personName: string;
-  role: 'organizer' | 'invitee';
+  role: 'organizer' | 'invitee' | 'registrant';
   responseState: 'invited' | 'accepted' | 'declined' | 'tentative';
   respondedAt: string | null;
 }

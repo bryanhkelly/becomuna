@@ -1771,6 +1771,42 @@ export interface OrganizationEventInviteeRow extends QueryResultRow {
 const inviteeColumns =
   'participant_id, person_id, display_name, response_state, responded_at';
 
+export interface OrganizationEventRegistrationRow extends QueryResultRow {
+  event_id: string;
+  state: 'none' | 'registered' | 'cancelled';
+  registered_at: Date | null;
+  can_register: boolean;
+}
+
+export function getMyOrganizationEventRegistration(sql: Sql, eventId: string) {
+  return sql.query<OrganizationEventRegistrationRow>(
+    'SELECT * FROM becomuna_auth.my_organization_event_registration($1)',
+    [eventId],
+  );
+}
+
+export function changeMyOrganizationEventRegistration(
+  sql: Sql,
+  action: 'register' | 'cancel',
+  input: { sessionId: string; digest: string; eventId: string },
+) {
+  const command =
+    action === 'register'
+      ? 'register_organization_event'
+      : 'cancel_organization_event_registration';
+  return sql.query<OrganizationEventRegistrationRow>(
+    `SELECT * FROM becomuna_auth.${command}($1,$2,$3)`,
+    [...sessionArgs(input.sessionId, input.digest), input.eventId],
+  );
+}
+
+export function listOrganizationEventRegistrations(sql: Sql, eventId: string) {
+  return sql.query<OrganizationEventInviteeRow>(
+    `SELECT ${inviteeColumns} FROM becomuna_auth.organization_event_registrations($1)`,
+    [eventId],
+  );
+}
+
 export function listOrganizationEventInvitees(sql: Sql, eventId: string) {
   return sql.query<OrganizationEventInviteeRow>(
     `SELECT ${inviteeColumns} FROM becomuna_auth.organization_event_invitees($1)`,

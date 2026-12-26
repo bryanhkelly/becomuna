@@ -2980,6 +2980,69 @@ export function createOrganizationEventService(database: Database) {
       });
     },
 
+    registration(credential: string, eventId: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const row = one(
+            (await repository.getMyOrganizationEventRegistration(sql, eventId))
+              .rows,
+          );
+          return {
+            eventId: row.event_id,
+            state: row.state,
+            registeredAt: row.registered_at ? instant(row.registered_at) : null,
+            canRegister: row.can_register,
+          };
+        },
+      );
+    },
+
+    changeRegistration(
+      credential: string,
+      eventId: string,
+      action: 'register' | 'cancel',
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const row = one(
+            (
+              await repository.changeMyOrganizationEventRegistration(
+                sql,
+                action,
+                {
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                  eventId,
+                },
+              )
+            ).rows,
+          );
+          return {
+            eventId: row.event_id,
+            state: row.state,
+            registeredAt: row.registered_at ? instant(row.registered_at) : null,
+            canRegister: row.can_register,
+          };
+        },
+      );
+    },
+
+    registrations(credential: string, eventId: string) {
+      return withWorkspacePrincipal(database, credential, true, async (sql) => {
+        one((await repository.getOrganizationEvent(sql, eventId)).rows);
+        return organizationEventInvitees(
+          (await repository.listOrganizationEventRegistrations(sql, eventId))
+            .rows,
+        );
+      });
+    },
+
     changeInvitee(
       credential: string,
       eventId: string,

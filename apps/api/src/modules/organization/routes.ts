@@ -4294,7 +4294,7 @@ export function registerOrganizationEventRoutes(
     properties: {
       items: {
         type: 'array',
-        maxItems: 500,
+        maxItems: 2000,
         items: {
           type: 'object',
           additionalProperties: false,
@@ -4425,6 +4425,88 @@ export function registerOrganizationEventRoutes(
         'invite',
       );
     },
+  );
+
+  const registrationSchema = recordSchemaOf({
+    eventId: uuidSchema,
+    state: { type: 'string', enum: ['none', 'registered', 'cancelled'] },
+    registeredAt: { type: ['string', 'null'], format: 'date-time' },
+    canRegister: { type: 'boolean' },
+  });
+
+  app.get(
+    '/api/v1/organization-events/:eventId/registration',
+    {
+      schema: {
+        operationId: 'getMyOrganizationEventRegistration',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        description:
+          'Whether the signed-in person is registered for this published event.',
+        params: eventParams,
+        response: { 200: registrationSchema, ...eventReadErrors },
+      },
+    },
+    async (request) =>
+      service.registration(credential(request), eventId(request)),
+  );
+
+  app.post(
+    '/api/v1/organization-events/:eventId/registration',
+    {
+      schema: {
+        operationId: 'registerOrganizationEvent',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        description:
+          'Registers the signed-in person for a published public or members event. Repeating the registration returns the current registration. Invited events use invitations.',
+        params: eventParams,
+        response: { 200: registrationSchema, ...eventWriteErrors },
+      },
+    },
+    async (request) =>
+      service.changeRegistration(
+        credential(request),
+        eventId(request),
+        'register',
+      ),
+  );
+
+  app.delete(
+    '/api/v1/organization-events/:eventId/registration',
+    {
+      schema: {
+        operationId: 'cancelOrganizationEventRegistration',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        description:
+          'Cancels the signed-in person’s registration. Cancelling when not registered changes nothing.',
+        params: eventParams,
+        response: { 200: registrationSchema, ...eventWriteErrors },
+      },
+    },
+    async (request) =>
+      service.changeRegistration(
+        credential(request),
+        eventId(request),
+        'cancel',
+      ),
+  );
+
+  app.get(
+    '/api/v1/organization-events/:eventId/registrations',
+    {
+      schema: {
+        operationId: 'listOrganizationEventRegistrations',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        description: 'People registered for the event. Organizers only.',
+        params: eventParams,
+        response: { 200: inviteeList, ...eventReadErrors },
+      },
+    },
+    async (request) =>
+      service.registrations(credential(request), eventId(request)),
   );
 
   app.delete(

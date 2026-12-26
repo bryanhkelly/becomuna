@@ -21,8 +21,45 @@ export const contentFileMaximumBytes = 100 * 1024 * 1024;
 
 const contentTypes: Readonly<Record<string, readonly string[]>> = {
   reading: ['application/pdf', 'text/plain', 'text/html'],
+  guide: ['application/pdf', 'text/plain', 'text/html'],
+  transcript: ['application/pdf', 'text/plain', 'text/html'],
+  assessment: ['application/pdf', 'text/plain', 'text/html'],
+  captions: ['text/vtt', 'text/plain'],
+  presentation: [
+    'application/pdf',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  ],
+  image: ['image/png', 'image/jpeg', 'image/webp'],
   video: ['video/mp4', 'video/webm'],
+  audio: ['audio/mpeg', 'audio/mp4', 'audio/webm'],
+  activity: [
+    'application/pdf',
+    'text/plain',
+    'text/html',
+    'image/png',
+    'image/jpeg',
+  ],
+  other: [
+    'application/pdf',
+    'text/plain',
+    'text/html',
+    'image/png',
+    'image/jpeg',
+  ],
 };
+
+const contentDescriptions: Readonly<Record<string, string>> = {
+  video: 'An MP4 or WebM video up to 100 MB.',
+  audio: 'An MP3, MP4 or WebM audio file up to 100 MB.',
+  image: 'A PNG, JPEG or WebP image up to 100 MB.',
+  presentation: 'A PDF or PowerPoint presentation up to 100 MB.',
+  captions: 'A WebVTT or plain text caption file up to 100 MB.',
+};
+
+/** The file description shown beside a planned item's upload. */
+export function contentFileDescription(kind: string) {
+  return contentDescriptions[kind] ?? 'A PDF, text or HTML file up to 100 MB.';
+}
 
 /** The file types a planned item takes, as a file input's accept list. */
 export function contentAccept(kind: string) {
@@ -46,7 +83,7 @@ export function blockerText({ reason, title }: Blocker) {
     case 'not_loaded':
       return `${item} is required and not loaded.`;
     case 'cannot_be_loaded':
-      return `${item} is required, but it cannot be loaded here yet. Make it optional in the plan, or place it in a matching reading or video activity.`;
+      return `${item} is required, but it cannot be loaded here yet. Make it optional in the plan, or place it in an activity that can hold that kind of file.`;
     case 'rights_lapsed':
       return `The rights to ${title ?? 'a planned item'} are no longer current.`;
     case 'not_placed':
@@ -91,9 +128,7 @@ export function contentSelectionProblem(
   }
   for (const { item, file } of selection) {
     if (!contentTypes[item.kind]?.includes(file.type)) {
-      return item.kind === 'video'
-        ? `${item.title} needs an MP4 or WebM video.`
-        : `${item.title} needs a PDF, plain text or HTML file.`;
+      return `${item.title} needs ${contentFileDescription(item.kind).replace(' up to 100 MB.', '')}.`;
     }
     if (file.size < 1 || file.size > contentFileMaximumBytes) {
       return `The file for ${item.title} must have content and be at most 100 MB.`;
