@@ -260,7 +260,8 @@ test('a class detail page presents its governed offer once in every detail compo
     ],
     nav: [{ id: 'home' }, { id: 'class' }, { id: 'contact' }],
   });
-  const { offer: _omitted, ...unavailable } = item;
+  const unavailable = { ...item };
+  delete unavailable.offer;
   const register = {
     ...item,
     offer: { action: { kind: 'register', href: offer.action.href } },
