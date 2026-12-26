@@ -117,6 +117,13 @@ void test('compiled pages use the matching intents without new studio fields', (
     compiled.pages.find((page) => page.id === 'programs')?.items.length,
     0,
   );
+  assert.deepEqual(compiled.items.find((item) => item.id === 'about')?.body, [
+    'Community-rooted learning for adults and families.',
+  ]);
+  assert.equal(
+    compiled.pages.find((page) => page.id === 'about')?.description,
+    undefined,
+  );
 });
 
 void test('a saved revision restores the draft it was made from', () => {

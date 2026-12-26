@@ -1,4 +1,5 @@
 import type { WebsiteBrandDraft } from '@becomuna/brentwood/pages';
+import launchStarterCopy from './launch-starter-copy.json';
 
 /**
  * The six-step website studio's draft and the design-pack revision it saves.
@@ -194,6 +195,13 @@ type Item = {
   kind: 'article' | 'person';
   title: string;
   summary?: string;
+  body?: string[];
+};
+
+const starterPage = (id: string) => {
+  const page = launchStarterCopy.pages.find((entry) => entry.id === id);
+  if (!page) throw new Error('Launch starter copy is missing page ' + id);
+  return page;
 };
 type Page = {
   id: string;
@@ -213,7 +221,12 @@ export function compileStudioWebsite(
   const items: Item[] = [];
   const pages: Page[] = [];
   const article = (id: string, title: string, summary: string) => {
-    items.push({ id, kind: 'article', title, ...(summary ? { summary } : {}) });
+    items.push({
+      id,
+      kind: 'article',
+      title,
+      ...(summary ? { summary, body: [summary] } : {}),
+    });
     return id;
   };
   for (const id of pageOrder(draft)) {
@@ -221,7 +234,7 @@ export function compileStudioWebsite(
       const headline = text(draft.heroHeadline);
       pages.push({
         id,
-        intent: 'home',
+        intent: starterPage('home').intent,
         title: identity,
         items: [
           article('welcome', headline || identity, text(draft.welcomeMessage)),
@@ -241,9 +254,8 @@ export function compileStudioWebsite(
         );
       pages.push({
         id,
-        intent: 'editorial',
-        title: 'About',
-        description: text(draft.about),
+        intent: starterPage('about').intent,
+        title: starterPage('about').title ?? 'About',
         items: about,
       });
     } else if (id === 'leadership') {
@@ -258,8 +270,8 @@ export function compileStudioWebsite(
       }
       pages.push({
         id,
-        intent: 'directory',
-        title: 'Leadership',
+        intent: starterPage('leadership').intent,
+        title: starterPage('leadership').title ?? 'Leadership',
         ...(text(draft.leadershipWelcome)
           ? { description: text(draft.leadershipWelcome) }
           : {}),
@@ -269,8 +281,8 @@ export function compileStudioWebsite(
       // Live open-registration offerings are merged in at public delivery.
       pages.push({
         id,
-        intent: 'collection',
-        title: 'Programs',
+        intent: starterPage('programs').intent,
+        title: starterPage('programs').title ?? 'Programs',
         description: 'Program details and availability must be confirmed.',
         items: [],
         offerings: 'open-registration',
@@ -279,8 +291,8 @@ export function compileStudioWebsite(
       // Keep the contact item so an earlier saved revision still restores.
       pages.push({
         id,
-        intent: 'contact',
-        title: 'Contact',
+        intent: starterPage('contact').intent,
+        title: starterPage('contact').title ?? 'Contact',
         description: text(draft.contact),
         items: [article('contact', 'Contact', text(draft.contact))],
       });

@@ -1,0 +1,22 @@
+{
+  "format": "website-templates-launch-starter-copy/v1",
+  "version": "1.0.0",
+  "pages": [
+    { "id": "home", "intent": "home", "titleFrom": "site identity" },
+    { "id": "about", "intent": "editorial", "title": "About" },
+    { "id": "leadership", "intent": "directory", "title": "Leadership" },
+    {
+      "id": "programs",
+      "intent": "collection",
+      "title": "Programs",
+      "offerings": "open-registration",
+      "emptyState": "planned"
+    },
+    {
+      "id": "contact",
+      "intent": "contact",
+      "title": "Contact",
+      "descriptionFrom": "contact"
+    }
+  ]
+}
