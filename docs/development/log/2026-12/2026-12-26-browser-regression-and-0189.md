@@ -22,8 +22,6 @@ Date: 2026-12-26. Follows the preview offerings branch, which was merged with ma
 
 ## Remaining work
 
-- Commit the `0190` allocation to main first, as the migration sequence requires.
-- Apply the pending migrations to primary only with the owner's authorization.
 - Registering a classroom device through site settings has no browser coverage; the regression registers it through the API. No synthetic persona holds both an operation workspace and access to the site.
 - Roles assigned to a site or an organization resolve no operation. A site facilitator therefore cannot open their sessions or accept a handoff, and organization administrators and site leaders cannot reach Classroom devices. Changing that is an authorization decision.
 
