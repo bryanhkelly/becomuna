@@ -171,6 +171,51 @@ function compositionRow(packId: string) {
   };
 }
 
+void test('composition preview binds live offerings without a published origin', () => {
+  const row = {
+    ...compositionRow('classic'),
+    content: {
+      website: {
+        ...compositionWebsite,
+        pages: compositionWebsite.pages.map((page) =>
+          page.id === 'programs'
+            ? { ...page, offerings: 'open-registration' }
+            : page,
+        ),
+      },
+    },
+  };
+  const preview = projectRenderedWebsite(row, [], {
+    appOrigin: 'https://preview.becomuna.invalid',
+    timeZone: 'UTC',
+    response: {
+      items: [
+        {
+          deploymentId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+          title: 'Harbor offering',
+          description: 'Open registration.',
+          creditEligible: false,
+          startsAt: null,
+          endsAt: null,
+          registrationClosesAt: null,
+          prices: [],
+          action: {
+            kind: 'register',
+            path: '/discover/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+          },
+        },
+      ],
+    },
+  });
+  const rendered = preview?.['renderedWebsite'] as { html: string } | undefined;
+  assert.ok(rendered);
+  assert.match(rendered.html, /Harbor offering/);
+  assert.match(
+    rendered.html,
+    /https:\/\/preview\.becomuna\.invalid\/discover\/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee/,
+  );
+});
+
 void test('composition renderer serves identical preview and published readback', () => {
   const row = compositionRow('classic');
   const preview = projectRenderedWebsite(row, []);

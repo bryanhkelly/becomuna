@@ -587,10 +587,88 @@ void test(
       assert.equal(drawn.response.status, 200);
       assert.match(drawn.data?.html ?? '', /Harbor Learning Collective/);
       assert.match(drawn.data?.definitionDigest ?? '', /^[a-f0-9]{64}$/);
+      assert.doesNotMatch(drawn.data?.html ?? '', /Harbor offering/);
+
+      // Unpublished preview shows the same open offering a visitor will see,
+      // without a hostname and without PUBLIC_APP_ORIGIN.
+      const windowId = 'f5100000-0000-4000-8000-0000000000aa';
+      psql(
+        DATABASE,
+        `INSERT INTO registration_windows(id,deployment_id,opens_at,closes_at,audience,eligibility,state)
+         VALUES('${windowId}','f1000000-0000-4000-8000-000000000010',now()-interval '1 day',now()+interval '9 days','open','{}','open')`,
+      );
+      const boundWebsite = {
+        ...website,
+        pages: website.pages.map((page) =>
+          page.id === 'programs'
+            ? { ...page, offerings: 'open-registration' as const }
+            : page,
+        ),
+      };
+      const liveDraft = await client.POST(DRAFT, {
+        params: { path },
+        headers,
+        body: { ...draftBody, content: { website: boundWebsite } },
+      });
+      assert.equal(liveDraft.response.status, 200);
+      assert.match(liveDraft.data?.html ?? '', /Harbor offering/);
+      assert.match(
+        liveDraft.data?.html ?? '',
+        /https:\/\/preview\.becomuna\.invalid\/discover\/f1000000-0000-4000-8000-000000000010/,
+      );
       assert.equal(
         psql(DATABASE, 'SELECT count(*) FROM website_revisions'),
         before,
       );
+      const boundRevision = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions',
+        {
+          params: { path: { ...path, websiteId: published[0]!.id } },
+          headers,
+          body: {
+            templateVersionId: installed.data!.installed[0]!.versionId,
+            brandVersionId,
+            content: { website: boundWebsite },
+            idempotencyKey: 'template-install-bound-revision',
+          },
+        },
+      );
+      assert.equal(boundRevision.response.status, 200);
+      const boundGrant = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/preview-grants',
+        {
+          params: {
+            path: {
+              ...path,
+              websiteId: published[0]!.id,
+              revisionId: field(boundRevision.data, 'id'),
+            },
+          },
+          headers,
+          body: {
+            expiresAt: new Date(Date.now() + 300_000).toISOString(),
+            idempotencyKey: 'template-install-bound-preview',
+          },
+        },
+      );
+      assert.equal(boundGrant.response.status, 200);
+      const boundPreview = await client.GET('/api/v1/public/website-preview', {
+        headers: {
+          'X-Becomuna-Preview-Token': field(boundGrant.data, 'token'),
+        },
+      });
+      assert.equal(boundPreview.response.status, 200);
+      const boundHtml = String(
+        (
+          (
+            boundPreview.data as {
+              content?: { renderedWebsite?: { html?: string } };
+            }
+          ).content?.renderedWebsite ?? {}
+        ).html ?? '',
+      );
+      assert.match(boundHtml, /Harbor offering/);
+      psql(DATABASE, `DELETE FROM registration_windows WHERE id='${windowId}'`);
       const invalid = await client.POST(DRAFT, {
         params: { path },
         headers,

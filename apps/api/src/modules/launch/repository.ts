@@ -758,6 +758,64 @@ export function publicWebsiteOfferings(
   );
 }
 
+export function siteWebsiteOfferings(
+  sql: Sql,
+  scope: LaunchScope,
+  limit: number,
+) {
+  return sql.query<PublicOfferingRow>(
+    `SELECT deployment_id, title, description, credit_eligible, starts_at,
+            ends_at, registration_closes_at, prices
+     FROM becomuna_auth.ws06_site_website_offerings($1,$2,$3,$4)`,
+    [scope.organizationId, scope.operationId, scope.siteId, limit],
+  );
+}
+
+export async function siteWebsiteTimeZone(
+  sql: Sql,
+  scope: LaunchScope,
+): Promise<string> {
+  const result = await sql.query<{ time_zone: string | null }>(
+    `SELECT becomuna_auth.ws06_site_website_time_zone($1,$2,$3) AS time_zone`,
+    [scope.organizationId, scope.operationId, scope.siteId],
+  );
+  return checkedTimeZone(result.rows[0]?.time_zone);
+}
+
+export function previewWebsiteOfferings(
+  sql: Sql,
+  tokenDigest: string,
+  limit: number,
+) {
+  return sql.query<PublicOfferingRow>(
+    `SELECT deployment_id, title, description, credit_eligible, starts_at,
+            ends_at, registration_closes_at, prices
+     FROM becomuna_auth.ws06_preview_website_offerings($1,$2)`,
+    [tokenDigest, limit],
+  );
+}
+
+export async function previewWebsiteTimeZone(
+  sql: Sql,
+  tokenDigest: string,
+): Promise<string> {
+  const result = await sql.query<{ time_zone: string | null }>(
+    'SELECT becomuna_auth.ws06_preview_website_time_zone($1) AS time_zone',
+    [tokenDigest],
+  );
+  return checkedTimeZone(result.rows[0]?.time_zone);
+}
+
+function checkedTimeZone(zone: string | null | undefined): string {
+  const value = zone ?? 'UTC';
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value });
+    return value;
+  } catch {
+    return 'UTC';
+  }
+}
+
 export async function publicWebsiteTimeZone(
   sql: Sql,
   hostname: string,
@@ -766,13 +824,7 @@ export async function publicWebsiteTimeZone(
     'SELECT becomuna_auth.public_website_time_zone($1) AS time_zone',
     [hostname],
   );
-  const zone = result.rows[0]?.time_zone ?? 'UTC';
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: zone });
-    return zone;
-  } catch {
-    return 'UTC';
-  }
+  return checkedTimeZone(result.rows[0]?.time_zone);
 }
 
 export function createGoLink(

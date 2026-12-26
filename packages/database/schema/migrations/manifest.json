@@ -1883,6 +1883,16 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0188-website-design-catalog-1-19 and recorded its artifact checksum",
       "skippedMessage": "skipped 0188-website-design-catalog-1-19; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0189-site-website-preview-offerings",
+      "sql": "0189-site-website-preview-offerings.sql",
+      "modelSha256": "f588de688118eda4ed4f4e65224b19c61952e2a762d13018f2b39ce5b279da20",
+      "schemaSha256": "1faaf46dfe94f6f9d9672c23bb14c70f50849d8108a0267f1e81c8c4190d581e",
+      "artifact": "../forward/0189-site-website-preview-offerings.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0189-site-website-preview-offerings and recorded its artifact checksum",
+      "skippedMessage": "skipped 0189-site-website-preview-offerings; recorded checksum matches the forward artifact"
     }
   ]
 }
