@@ -93,6 +93,32 @@ void test('every pinned design renders every compiled draft, palette and typogra
   }
 });
 
+void test('compiled pages use the matching intents without new studio fields', () => {
+  const compiled = compileStudioWebsite(full, websiteId).website;
+  assert.deepEqual(
+    compiled.pages.map((page) => [page.id, page.intent]),
+    [
+      ['home', 'home'],
+      ['about', 'editorial'],
+      ['leadership', 'directory'],
+      ['programs', 'collection'],
+      ['contact', 'contact'],
+    ],
+  );
+  assert.equal(
+    compiled.pages.find((page) => page.id === 'contact')?.description,
+    'learning@example.org',
+  );
+  assert.equal(
+    compiled.pages.find((page) => page.id === 'programs')?.offerings,
+    'open-registration',
+  );
+  assert.equal(
+    compiled.pages.find((page) => page.id === 'programs')?.items.length,
+    0,
+  );
+});
+
 void test('a saved revision restores the draft it was made from', () => {
   for (const draft of [full, minimal]) {
     const restored = restoreStudioDraft(
@@ -103,6 +129,41 @@ void test('a saved revision restores the draft it was made from', () => {
     assert.deepEqual(restored, draft);
   }
   assert.equal(restoreStudioDraft({ identity: 'legacy' }, {}, 'x'), null);
+  const legacy = compileStudioWebsite(full, websiteId);
+  legacy.website.items.push(
+    {
+      id: 'leadership',
+      kind: 'article',
+      title: 'Leadership',
+      summary: 'We are glad you are here.',
+    },
+    {
+      id: 'contact',
+      kind: 'article',
+      title: 'Contact',
+      summary: 'learning@example.org',
+    },
+  );
+  for (const page of legacy.website.pages) {
+    if (page.id === 'leadership') {
+      page.intent = 'editorial';
+      page.items = ['leadership', 'faculty'];
+      delete page.description;
+    }
+    if (page.id === 'contact') {
+      page.intent = 'editorial';
+      page.items = ['contact'];
+      delete page.description;
+    }
+  }
+  assert.deepEqual(
+    restoreStudioDraft(
+      legacy,
+      studioBrandTokens(full, websiteId),
+      full.designId,
+    ),
+    full,
+  );
 });
 
 void test('a design card shows the pack name and its principle', () => {
