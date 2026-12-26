@@ -1,4 +1,4 @@
--- 0193: school operations restored from CAN OS (Nov 20, 2026).
+-- 0194: school operations restored from CAN OS (Nov 20, 2026).
 --
 -- Field trips, enrichment season reads, course-change requests, records transfer,
 -- credential delivery, guardian health review, diploma issue and revocation,

@@ -153,7 +153,7 @@ void test(
       await signIn('staff-a');
       const body = siteReleaseInstallPayload();
       assert.equal(body.packs.length, 11);
-      // 0192 seeds the catalog: every design is offered before any install.
+      // 0193 seeds the catalog: every design is offered before any install.
       const shipped = await client.GET('/api/v1/website-templates', {
         headers,
       });
@@ -213,7 +213,7 @@ void test(
         body.packs.map((pack) => pack.code),
       );
       // Installing the release that shipped changes nothing.
-      assert.ok(rows.every((row) => row.replayed && row.revision === 3));
+      assert.ok(rows.every((row) => row.replayed && row.revision === 4));
       assert.deepEqual(
         rows.map((row) => row.versionId),
         shippedVersions,
@@ -255,7 +255,7 @@ void test(
           `SELECT count(*) FROM website_template_versions
            WHERE contract->>'kind' = 'becomuna-website-pack/v2'`,
         ),
-        '33',
+        '44',
       );
       // The migration is the record of the shipped designs; a replay writes
       // no audit event.
@@ -332,7 +332,7 @@ void test(
       for (const row of upgraded.data?.installed ?? []) {
         if (row.code === 'classic') {
           assert.equal(row.replayed, false);
-          assert.equal(row.revision, 4);
+          assert.equal(row.revision, 5);
           assert.notEqual(row.versionId, stale);
         } else {
           assert.equal(row.replayed, true, row.code);
@@ -616,6 +616,11 @@ void test(
         liveDraft.data?.html ?? '',
         /https:\/\/preview\.becomuna\.invalid\/discover\/f1000000-0000-4000-8000-000000000010/,
       );
+      // The offering also opens its own class detail page.
+      const classPage =
+        /id="site-page-offering-f1000000-0000-4000-8000-000000000010"[^>]*data-wt-intent="detail"/;
+      assert.match(liveDraft.data?.html ?? '', classPage);
+      assert.doesNotMatch(drawn.data?.html ?? '', classPage);
       assert.equal(
         psql(DATABASE, 'SELECT count(*) FROM website_revisions'),
         before,
@@ -668,6 +673,7 @@ void test(
         ).html ?? '',
       );
       assert.match(boundHtml, /Harbor offering/);
+      assert.match(boundHtml, classPage);
       psql(DATABASE, `DELETE FROM registration_windows WHERE id='${windowId}'`);
       const invalid = await client.POST(DRAFT, {
         params: { path },

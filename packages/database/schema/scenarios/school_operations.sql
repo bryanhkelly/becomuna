@@ -1,4 +1,4 @@
--- 0193: anonymous website inquiries are bounded and replay-safe, and no 0193
+-- 0194: anonymous website inquiries are bounded and replay-safe, and no 0194
 -- function or table is reachable except through the application role.
 -- Disposable synthetic fixture; every write is rolled back.
 DO $$

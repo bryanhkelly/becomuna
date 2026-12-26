@@ -4,7 +4,7 @@ Date: 2026-12-26. Product owner directed restoration of field trips, summer and 
 
 ## Meaningful changes
 
-- Persistence as migration `0193-school-operations` for field trips, enrichment season reads, course-change requests, records transfer, credential release and access history, guardian health review, diploma issue and revoke, academic-year activation, catalog-authorized school grading periods, public website inquiry, saved sites and site contact sharing.
+- Persistence as migration `0194-school-operations` for field trips, enrichment season reads, course-change requests, records transfer, credential release and access history, guardian health review, diploma issue and revoke, academic-year activation, catalog-authorized school grading periods, public website inquiry, saved sites and site contact sharing.
 - Canonical SIS routes and generated OpenAPI/SDK for those commands and reads. Guardian records-transfer and health writes resolve the learner operation when the workspace has no operation. Bodyless school-operation commands accept an empty JSON object.
 - Authenticated pages composed from Brentwood: field trips, enrichment catalog, school-year studio, family course changes, records transfer, health updates and credential delivery, registrar course changes, transfer handoff, credential delivery, health review, diplomas and website inquiries, learner course changes, school community and field trips, onsite school day, and family/student/staff start pages.
 - Family home and registrar home link to those pages. Account settings save sites and contact sharing. A published public website accepts an inquiry and lists open summer and after-school classes.
@@ -50,7 +50,7 @@ Canonical `verify` and `browser-regression` have not run on this revision. Main 
 
 ## Remaining work
 
-- Apply `0193` to primary, with owner authorization, before the API that carries it is released.
+- Release the API, then apply `0193` and `0194` to primary with owner authorization. Both are release-first. The school operations pages are unavailable until `0194` is applied.
 - Contact shares are recorded, but no screen for site staff reads them yet.
 - An accepted health update is merged over the matching keys of the health profile. The submitted update is kept.
 - The coordinator promotes a CI Brentwood artifact and regenerates OpenAPI/SDK if those surfaces must match a coordinator pin.

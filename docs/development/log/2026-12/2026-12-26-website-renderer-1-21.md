@@ -18,7 +18,7 @@ Date: 2026-12-26. Product owner directed: "adopt 1.21.0 in becomuna and merge to
 
 - Release the API that pins 1.21.0, then apply 0188 to 0192 in order with separate owner authorization. None is applied to primary.
 - Re-save and republish website revisions that name an earlier design pack.
-- Delivery binds live offerings only to pages marked `open-registration`. A class detail page shows an offer only once Becomuna binds one offering to it; that binding is not part of this change.
+- Delivery binds live offerings only to pages marked `open-registration`. A class detail page shows an offer only once Becomuna binds one offering to it; that binding is not part of this change. Since done: [class detail pages](2026-12-26-class-detail-pages.md).
 - Upstream 1.21.0 merged without GitHub Actions, full browser acceptance or independent review.
 
 ## References

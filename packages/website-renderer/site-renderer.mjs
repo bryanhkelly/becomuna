@@ -18,8 +18,9 @@ import { verifyReferenceBundle } from './verify-reference-bundle.mjs';
  * Live public offerings are delivery input, not snapshot content: the API
  * passes the current listPublicWebsiteOfferings response at render time and
  * the pinned bundle binding turns it into governed offers on pages marked
- * `offerings: 'open-registration'`. Tenant content can never author an offer
- * or an external link.
+ * `offerings: 'open-registration'`. Each of those offerings also gets its own
+ * class detail page, generated at delivery and opened from its entry. Tenant
+ * content can never author an offer or an external link.
  */
 export const installedSiteKind = 'becomuna-website-pack/v2';
 export const siteRendererVersion = '1.21.0';
@@ -580,14 +581,47 @@ export function bindSiteSnapshot({ templateContract, brandTokens, content }) {
 }
 
 /**
+ * The pinned release's editorial collection features its first item without
+ * a link. When that item is a class, its title opens the class page.
+ */
+function linkFeaturedClass(html, page, classes, pageHref, rt) {
+  const featured = classes.get(page.items?.[0]);
+  if (!featured || featured.id === page.id) return html;
+  const title = rt.escapeHtml(featured.title);
+  const heading = '<aside class="wt-spotlight wt-card"><h2 class="wt-display">';
+  return html.replace(
+    heading + title + '</h2>',
+    () =>
+      heading +
+      '<a href="' +
+      pageHref(featured.id) +
+      '" data-activity-action="website.content.open">' +
+      title +
+      '</a></h2>',
+  );
+}
+
+/**
  * One script-free, self-contained document holding every page. Navigation
  * uses in-document fragments so it works inside a sandboxed srcdoc frame.
  */
 export function renderSiteDocument(
   { pack, brand, website },
-  { appOrigin } = {},
+  { appOrigin, classPageIds = [] } = {},
 ) {
   const rt = requireRuntime();
+  // The footer lists every page of the site. Class pages open from their
+  // offering's entry instead, so a long schedule never fills each footer.
+  const classIds = new Set(classPageIds);
+  const classes = new Map(
+    website.pages
+      .filter((page) => classIds.has(page.id))
+      .map((page) => [page.id, page]),
+  );
+  const authored = {
+    ...website,
+    pages: website.pages.filter((page) => !classIds.has(page.id)),
+  };
   const pageIds = new Set(website.pages.map((page) => page.id));
   const pageHref = (pageId) =>
     pageIds.has(pageId) ? 'about:srcdoc#' + pageAnchor(pageId) : null;
@@ -616,18 +650,27 @@ export function renderSiteDocument(
       ),
       introRendered: false,
     };
-    const regions = rt.renderRegions(
-      composition.regions ?? [],
-      ctx,
-      rt.createBudget(),
-      rt.registry,
+    const budget = rt.createBudget();
+    const regions = (composition.regions ?? []).flatMap((region) =>
+      rt.renderRegions(
+        [region],
+        region.id === 'footer' ? { ...ctx, website: authored } : ctx,
+        budget,
+        rt.registry,
+      ),
     );
     const isChrome = (html, id) => html.includes('data-region="' + id + '"');
     const masthead = regions.filter((h) => isChrome(h, 'masthead')).join('');
     const footer = regions.filter((h) => isChrome(h, 'footer')).join('');
-    const body = regions
-      .filter((h) => !isChrome(h, 'masthead') && !isChrome(h, 'footer'))
-      .join('\n');
+    const body = linkFeaturedClass(
+      regions
+        .filter((h) => !isChrome(h, 'masthead') && !isChrome(h, 'footer'))
+        .join('\n'),
+      page,
+      classes,
+      pageHref,
+      rt,
+    );
     const anchor = pageAnchor(page.id);
     return (
       '<article class="wt-shell site-page" id="' +
@@ -691,15 +734,41 @@ export function renderSiteDocument(
   return html;
 }
 
+/** Bounds shared by every rendered document. */
+const maxSitePages = 256;
+const maxDocumentLength = 1500000;
+
 /**
- * Merge live offerings into pages bound to them. The snapshot definition
- * and its digest are unchanged; offerings are current delivery data.
+ * One class detail page per live offering, so the offering's entry opens its
+ * own page with the same governed offer. A page is left out, and its entry
+ * keeps only its action, when the site has no room for it or already uses
+ * its id.
  */
-function withOfferings(website, offerings, rt) {
+function classPages(website, items) {
+  const used = new Set(website.pages.map((page) => page.id));
+  return items
+    .filter((item) => !used.has(item.id))
+    .slice(0, Math.max(0, maxSitePages - website.pages.length))
+    .map((item) => ({
+      id: item.id,
+      intent: 'detail',
+      title: item.title,
+      items: [item.id],
+    }));
+}
+
+/**
+ * Merge live offerings into pages bound to them and add their class detail
+ * pages. The snapshot definition and its digest are unchanged; offerings
+ * are current delivery data.
+ */
+function withOfferings({ website, pack }, offerings, rt) {
   const bound = website.pages.filter(
     (page) => page.offerings === offeringsBinding,
   );
-  if (!bound.length || !offerings) return { website, embedded: null };
+  if (!bound.length || !offerings) {
+    return { website, details: [], embedded: null };
+  }
   const { items } = rt.bindPublicOfferings(offerings.response, {
     appOrigin: offerings.appOrigin,
     timeZone: offerings.timeZone ?? 'UTC',
@@ -715,8 +784,15 @@ function withOfferings(website, offerings, rt) {
     ),
   };
   rt.requireWebsiteSpec(merged);
+  const details = classPages(website, items);
+  if (details.length) {
+    rt.requireWebsiteSpec({ ...merged, pages: [...merged.pages, ...details] });
+    const composition = rt.compositionForPage(pack, details[0], rt.registry);
+    assertBoundComponents(composition.regions, rt);
+  }
   return {
     website: merged,
+    details,
     embedded: { pageIds: bound.map((page) => page.id), count: items.length },
   };
 }
@@ -733,16 +809,32 @@ export function renderSiteSnapshot(snapshot, { offerings } = {}) {
   const appOrigin = offerings
     ? rt.applicationOrigin(offerings.appOrigin)
     : null;
-  const { website, embedded } = withOfferings(
-    bound.definition.website,
+  const { website, details, embedded } = withOfferings(
+    bound.definition,
     offerings,
     rt,
   );
-  const html = renderSiteDocument(
-    { ...bound.definition, website },
-    appOrigin ? { appOrigin } : {},
-  );
-  if (html.length > 1500000) throw new Error('Rendered website exceeds bounds');
+  const render = (extra) =>
+    renderSiteDocument(
+      {
+        ...bound.definition,
+        website: { ...website, pages: [...website.pages, ...extra] },
+      },
+      {
+        ...(appOrigin ? { appOrigin } : {}),
+        classPageIds: extra.map((page) => page.id),
+      },
+    );
+  // Near the document bound the site keeps its own pages and offers, and the
+  // earliest offerings keep their class pages.
+  let kept = details;
+  let html = render(kept);
+  while (kept.length && html.length > maxDocumentLength) {
+    kept = kept.slice(0, Math.floor(kept.length / 2));
+    html = render(kept);
+  }
+  if (html.length > maxDocumentLength)
+    throw new Error('Rendered website exceeds bounds');
   return {
     version: siteRendererVersion,
     title: bound.definition.website.name,
