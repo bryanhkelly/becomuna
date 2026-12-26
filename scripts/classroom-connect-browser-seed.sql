@@ -375,6 +375,15 @@ VALUES (
   'facilitator'
 );
 
+-- The backup supervisor checks in from this session page.
+INSERT INTO session_staff(id, session_id, person_id, role)
+VALUES (
+  '1000000d-0000-4000-8000-000000000077',
+  '1000000d-0000-4000-8000-000000000031',
+  '10000000-0000-4000-8000-000000001004',
+  'facilitator'
+);
+
 INSERT INTO session_participants(id, session_id, class_enrollment_id)
 VALUES (
   '1000000d-0000-4000-8000-000000000033',
