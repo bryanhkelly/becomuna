@@ -5,5 +5,6 @@ Input for [WS-PRODUCT-COHESION](../../work/PRODUCT-COHESION.md). The product own
 - [Placement map](PLACEMENT-MAP.md): where every signed-in page belongs, by role, and which pages merge.
 - [Missing lists and the Marketplace for one site](MISSING-LISTS-PROPOSAL.md): approved and built on 2026-12-27.
 - [Private messages and safety alerts](PRIVATE-MESSAGES-PROPOSAL.md): approved on 2026-12-27, being built.
+- [Selling tutoring and materials](TUTORING-MATERIALS-PROPOSAL.md): proposed on 2026-12-27, awaiting the product owner.
 
 Implement one step of the map's order at a time, under the existing work record.

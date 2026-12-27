@@ -478,36 +478,78 @@ void test(
       assert.equal(serviceRequest.response.status, 200);
       const requestId = value(serviceRequest.data, 'requestId');
 
-      const engagement = await client.POST(
-        '/api/v1/professional-service-requests/{requestId}/engagements',
-        {
-          params: { path: { requestId } },
-          body: {
-            providerId: IDS.grace,
-            ownerId: IDS.harbor,
-            rate: '75.00',
-            currency: 'USD',
-            idempotencyKey: 'phase02-pro-match',
+      const match = () =>
+        client.POST(
+          '/api/v1/professional-service-requests/{requestId}/engagements',
+          {
+            params: { path: { requestId } },
+            body: {
+              providerId: IDS.grace,
+              ownerId: IDS.harbor,
+              rate: '75.00',
+              currency: 'USD',
+              idempotencyKey: 'phase02-pro-match',
+            },
           },
-        },
+        );
+      // Naming someone does not make them a verified provider.
+      const unverified = await match();
+      assert.equal(unverified.response.status, 422);
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) FROM professional_qualifications WHERE person_id='${IDS.grace}'`,
+        ).trim(),
+        '0',
       );
+      const qualify = (verifiedBy: string, state: string, ends: string) =>
+        psql(
+          DATABASE,
+          `DELETE FROM professional_qualifications WHERE person_id='${IDS.grace}';
+           INSERT INTO professional_qualifications(id,person_id,organization_id,kind,title,issuer,
+             valid_from,valid_to,state,recorded_by,verified_by,verified_at)
+           VALUES(gen_random_uuid(),'${IDS.grace}','${IDS.harbor}','certification','Tutor','State board',
+             now()-interval '1 year',${ends},'${state}','${verifiedBy}','${verifiedBy}',now());`,
+        );
+      for (const [by, state, ends] of [
+        [IDS.fern, 'pending', 'NULL'],
+        [IDS.fern, 'verified', "now()-interval '1 day'"],
+        [IDS.grace, 'verified', 'NULL'],
+      ] as const) {
+        qualify(by, state, ends);
+        assert.equal((await match()).response.status, 422);
+      }
+      qualify(IDS.fern, 'verified', 'NULL');
+      const engagement = await match();
       assert.equal(engagement.response.status, 200);
       const engagementId = value(engagement.data, 'engagementId');
       assert.equal(value(engagement.data, 'state'), 'accepted');
+      assert.equal(value((await match()).data, 'engagementId'), engagementId);
 
-      const completedEngagement = await client.POST(
-        '/api/v1/professional-engagements/{engagementId}/completion',
-        {
-          params: { path: { engagementId } },
-          body: {
-            quantity: '1.00',
-            amount: '75.00',
-            idempotencyKey: 'phase02-pro-complete',
+      const complete = (amount: string, idempotencyKey: string) =>
+        client.POST(
+          '/api/v1/professional-engagements/{engagementId}/completion',
+          {
+            params: { path: { engagementId } },
+            body: { quantity: '1.00', amount, idempotencyKey },
           },
-        },
+        );
+      const overpaid = await complete('750.00', 'phase02-pro-overpaid');
+      assert.equal(overpaid.response.status, 422);
+
+      const completedEngagement = await complete(
+        '75.00',
+        'phase02-pro-complete',
       );
       assert.equal(completedEngagement.response.status, 200);
       assert.equal(value(completedEngagement.data, 'state'), 'delivered');
+      const repeated = await complete('75.00', 'phase02-pro-complete');
+      assert.equal(
+        value(repeated.data, 'earningId'),
+        value(completedEngagement.data, 'earningId'),
+      );
+      const paidTwice = await complete('75.00', 'phase02-pro-second');
+      assert.equal(paidTwice.response.status, 422);
       assert.equal(
         psql(
           DATABASE,

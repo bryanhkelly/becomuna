@@ -2195,6 +2195,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0217-child-conversations and recorded its artifact checksum",
       "skippedMessage": "skipped 0217-child-conversations; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0218-verified-service-providers",
+      "sql": "0218-verified-service-providers.sql",
+      "modelSha256": "494fba5bcb7a26dbf2222854257c9ac9c1ae51d94bd2d2bdda9b1af1955cc46d",
+      "schemaSha256": "6e1f29ed2d0153391090d6e133d74a909fd82bd42f1342e36050c872d829b20f",
+      "artifact": "../forward/0218-verified-service-providers.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0218-verified-service-providers and recorded its artifact checksum",
+      "skippedMessage": "skipped 0218-verified-service-providers; recorded checksum matches the forward artifact"
     }
   ]
 }
