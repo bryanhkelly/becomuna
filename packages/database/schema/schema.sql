@@ -90269,8 +90269,9 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'becomuna_api_runtime')
     AND NOT EXISTS (
       SELECT 1 FROM pg_auth_members m
-      WHERE m.roleid = 'becomuna_api_email'::regrole
-        AND m.member = 'becomuna_api_runtime'::regrole AND m.set_option) THEN
+      JOIN pg_roles held ON held.oid = m.roleid AND held.rolname = 'becomuna_api_email'
+      JOIN pg_roles login ON login.oid = m.member AND login.rolname = 'becomuna_api_runtime'
+      WHERE m.set_option) THEN
     GRANT becomuna_api_email TO becomuna_api_runtime WITH INHERIT FALSE, SET TRUE;
   END IF;
 END $$;
