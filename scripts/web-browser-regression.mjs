@@ -5764,7 +5764,9 @@ try {
       .getByRole('textbox', { name: /^Message/ })
       .fill('Red clay.');
     await staffMain.getByRole('button', { name: 'Post message' }).click();
-    await staffMain.getByText('Red clay.').waitFor();
+    // The posted message, not the text still in the message box: blocking
+    // before it is sent would refuse it.
+    await staffMain.locator('p', { hasText: 'Red clay.' }).waitFor();
     // Staff may block a learner; the learner still reads, without a reason.
     await staffMain.getByRole('button', { name: /^Block / }).click();
     await staffMain.getByText(/^You blocked /).waitFor();
@@ -5858,7 +5860,10 @@ try {
     await learnerPage
       .getByRole('button', { name: 'Send safety alert' })
       .click();
-    await learnerPage.getByText('Browser safety alert').first().waitFor();
+    await learnerPage
+      .locator('p', { hasText: 'Browser safety alert' })
+      .first()
+      .waitFor();
     await registrarPage.goto(webUrl + '/student-services/safeguarding');
     const alertTeam = registrarPage.getByRole('main');
     await alertTeam.getByRole('button', { name: /^Ada / }).first().click();
@@ -5867,7 +5872,7 @@ try {
       .getByRole('textbox', { name: /^Message/ })
       .fill('We are here to help.');
     await alertTeam.getByRole('button', { name: 'Post message' }).click();
-    await alertTeam.getByText('We are here to help.').waitFor();
+    await alertTeam.locator('p', { hasText: 'We are here to help.' }).waitFor();
     for (const width of [390, 1440]) {
       await inspect(registrarPage, 'team safety alert', width);
       await registrarPage.screenshot({
