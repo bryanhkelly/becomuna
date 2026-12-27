@@ -54,7 +54,7 @@ const recordLabels: Record<RecordKind, string> = {
   'program-enrollment': 'Requirements and history',
   class: 'Class',
   session: 'Session',
-  deployment: 'Deployment',
+  deployment: 'Site program',
   program: 'Program',
   offering: 'Offering',
   event: 'Event',

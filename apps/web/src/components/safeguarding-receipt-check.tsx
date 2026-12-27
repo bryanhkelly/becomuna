@@ -20,7 +20,12 @@ type Receipt = { reportId: string; receivedAt: string };
  * Confirms a safety report the person submitted is on record, from the
  * receipt reference they kept. Only the reporter can read their receipt.
  */
-export function SafeguardingReceiptCheck() {
+export function SafeguardingReceiptCheck({
+  plain = false,
+}: {
+  /** Words for a learner, who may be a child. */
+  plain?: boolean;
+}) {
   const { client, scopeKey } = useScopedSdk();
   const [reference, setReference] = useState('');
   const [receipt, setReceipt] = useState<Receipt>();
@@ -33,7 +38,11 @@ export function SafeguardingReceiptCheck() {
     setReceipt(undefined);
     const reportId = decodeUuidPathParam(reference.trim());
     if (!reportId) {
-      setError('Enter the receipt reference exactly as it was shown.');
+      setError(
+        plain
+          ? 'Type the report number exactly as you saw it.'
+          : 'Enter the receipt reference exactly as it was shown.',
+      );
       return;
     }
     setError('');
@@ -50,7 +59,9 @@ export function SafeguardingReceiptCheck() {
       setError(
         requestErrorMessage(
           cause,
-          'No report you submitted matches this receipt.',
+          plain
+            ? 'We could not find a report from you with that number.'
+            : 'No report you submitted matches this receipt.',
         ),
       );
     } finally {
@@ -61,14 +72,22 @@ export function SafeguardingReceiptCheck() {
   return (
     <Panel
       key={scopeKey}
-      title="Check a report receipt"
-      description="Confirm that a safety concern you reported was stored."
+      title={plain ? 'Check a report you sent' : 'Check a report receipt'}
+      description={
+        plain
+          ? 'Make sure we have a report you sent before.'
+          : 'Confirm that a safety concern you reported was stored.'
+      }
     >
       <form onSubmit={(event) => void check(event)}>
         <Stack>
           <Field
-            label="Receipt reference"
-            description="The receipt shown after you submitted the report."
+            label={plain ? 'Report number' : 'Receipt reference'}
+            description={
+              plain
+                ? 'The number you saw after you sent it.'
+                : 'The receipt shown after you submitted the report.'
+            }
           >
             <Input
               value={reference}
@@ -88,13 +107,17 @@ export function SafeguardingReceiptCheck() {
           {receipt ? (
             <>
               <Notice tone="success" announcement="polite">
-                Your report is on record. This is not confirmation of staff
-                acknowledgment, emergency dispatch or external reporting.
+                {plain
+                  ? 'We have your report. This does not tell you if someone has read it yet. If you need help now, talk to an adult you trust.'
+                  : 'Your report is on record. This is not confirmation of staff acknowledgment, emergency dispatch or external reporting.'}
               </Notice>
               <RecordFacts
                 columns={1}
                 items={[
-                  { label: 'Receipt', value: receipt.reportId },
+                  {
+                    label: plain ? 'Report number' : 'Receipt',
+                    value: receipt.reportId,
+                  },
                   {
                     label: 'Received',
                     value: formatDateTime(receipt.receivedAt),
@@ -104,7 +127,7 @@ export function SafeguardingReceiptCheck() {
             </>
           ) : null}
           <Button type="submit" disabled={pending} loading={pending}>
-            Check receipt
+            {plain ? 'Check' : 'Check receipt'}
           </Button>
         </Stack>
       </form>

@@ -645,6 +645,7 @@ export type PersonDirectoryRow = {
     scopeId: string;
     state: 'pending' | 'active' | 'scheduled';
   }[];
+  enrollment_state: 'enrolled' | 'former' | null;
 };
 
 export function personDirectory(
@@ -656,11 +657,11 @@ export function personDirectory(
     roleCode: string | null;
     name: string | null;
     siteId: string | null;
-    state: 'active' | 'pending' | null;
+    state: 'active' | 'pending' | 'former' | null;
   },
 ) {
   return sql.query<PersonDirectoryRow>(
-    `SELECT person_id, given_name, family_name, preferred_name, roles
+    `SELECT person_id, given_name, family_name, preferred_name, roles, enrollment_state
      FROM becomuna_auth.organization_person_directory($1, $2, $3, $4, $5, $6, $7)`,
     [
       organizationId,
@@ -671,6 +672,24 @@ export function personDirectory(
       filters.siteId,
       filters.state,
     ],
+  );
+}
+
+/** The people the reader may name as a learner's guardian. */
+export function guardianChoices(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<{
+    person_id: string;
+    given_name: string;
+    family_name: string;
+  }>(
+    `SELECT person_id, given_name, family_name
+     FROM becomuna_auth.list_guardian_choices($1, $2, $3)`,
+    [organizationId, limit, after],
   );
 }
 
@@ -723,6 +742,7 @@ export type PersonDetailsRow = {
   qualifications: JsonRecords | null;
   can_offboard: boolean;
   can_record_qualifications: boolean;
+  can_add_guardian: boolean;
 };
 
 /** Workload, safety, communication, audit, finance and professional records. */
@@ -734,7 +754,8 @@ export function organizationPersonDetails(
   return sql.query<PersonDetailsRow>(
     `SELECT adult, teaching_load, class_age, collectors, custody_hold,
             communication, audit, admissions, purchases, invoices, credentials,
-            qualifications, can_offboard, can_record_qualifications
+            qualifications, can_offboard, can_record_qualifications,
+            can_add_guardian
      FROM becomuna_auth.organization_person_details($1, $2)`,
     [organizationId, personId],
   );
@@ -2135,14 +2156,14 @@ export function peopleView(
     roleCode: string | null;
     name: string | null;
     siteId: string | null;
-    state: 'active' | 'pending' | null;
+    state: 'active' | 'pending' | 'former' | null;
     tagId: string | null;
     listId: string | null;
     favorites: boolean;
   },
 ) {
   return sql.query<PeopleViewRow>(
-    `SELECT person_id, given_name, family_name, preferred_name, roles, tags, favorite
+    `SELECT person_id, given_name, family_name, preferred_name, roles, tags, favorite, enrollment_state
      FROM becomuna_auth.organization_people_view($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
     [
       organizationId,

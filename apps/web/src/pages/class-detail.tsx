@@ -1,3 +1,4 @@
+import { usePersonPageOrganization } from '../lib/person-names.js';
 import { useAddressName } from '../lib/use-address-name.js';
 import { ClassAgePolicy } from '../components/class-age-policy.js';
 import { ClassCompletionPanel } from '../components/class-completion-panel.js';
@@ -38,6 +39,7 @@ export function ClassDetailPage() {
   const staffPersonId = search.get('staffPersonId') ?? '';
   const { context, configured, client: api } = useApiContext();
   const { session, scopeKey } = useSession();
+  const personPageOrganization = usePersonPageOrganization();
   const canManageOrganization =
     session?.workspace.capabilities.includes('manage_organization') ?? false;
   const teacher = hasWorkspaceExperience(session?.workspace, 'teacher');
@@ -436,7 +438,7 @@ export function ClassDetailPage() {
                         ? [
                             {
                               name: 'sharedGrantId',
-                              label: 'Or use an authorized shared meeting',
+                              label: 'Or use a shared meeting',
                               description:
                                 'Select a meeting provided to this organization by a national or partner organization. Do not also paste a meeting URL.',
                               type: 'select' as const,
@@ -481,7 +483,7 @@ export function ClassDetailPage() {
                 }
                 if (requestedGrantId && !grantedMeeting?.meetingId) {
                   throw new Error(
-                    'This shared meeting is no longer available. Refresh and select an authorized meeting.',
+                    'This shared meeting is no longer available. Refresh and choose another meeting.',
                   );
                 }
                 const session = unwrap(
@@ -753,8 +755,7 @@ export function ClassDetailPage() {
         !configured
           ? {
               kind: 'restricted',
-              message:
-                'Connect an authorized session. A Class detail requires a verified actor and operation context.',
+              message: 'Sign in to see this class.',
             }
           : data === undefined
             ? query.error != null
@@ -843,7 +844,7 @@ export function ClassDetailPage() {
                     caption:
                       data.roster?.complete === false
                         ? 'Only the first 1,000 people of the Class roster are shown.'
-                        : 'People currently returned by the authoritative Class roster projection.',
+                        : 'People in this class now.',
                     ...(data.roster === null
                       ? {
                           restricted:
@@ -863,6 +864,7 @@ export function ClassDetailPage() {
                         classId,
                         teacher,
                         instructional,
+                        organizationId: personPageOrganization(row.personId),
                       }),
                       person: row.personId,
                       status: { label: row.state, tone: 'neutral' as const },

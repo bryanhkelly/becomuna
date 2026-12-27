@@ -51,10 +51,7 @@ export function AdmissionDecisionForm({
   const invalid = !decision || !trimmed || trimmed.length > 200 || unchanged;
   const name = `${application.givenName} ${application.familyName}`;
   return (
-    <Panel
-      title="Decision"
-      description="Internal reasons are visible to authorized registrars only."
-    >
+    <Panel title="Decision" description="Only registrars see internal reasons.">
       <Stack>
         {allowed.startReview ? (
           <ConfirmedCommand

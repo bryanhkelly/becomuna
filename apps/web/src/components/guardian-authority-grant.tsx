@@ -12,8 +12,11 @@ type GuardianScope = NonNullable<
 
 type GuardianScopeKey = keyof GuardianScope;
 
-type DirectoryPerson =
-  paths['/api/v1/organizations/{organizationId}/people']['get']['responses'][200]['content']['application/json']['items'][number];
+type DirectoryPerson = {
+  personId: string;
+  givenName: string;
+  familyName: string;
+};
 
 /** Plain-language labels for every guardian authority scope the API accepts. */
 const scopeLabels: readonly { key: GuardianScopeKey; label: string }[] = [
@@ -32,16 +35,11 @@ const scopeLabels: readonly { key: GuardianScopeKey; label: string }[] = [
 ];
 
 function personOptions(people: readonly DirectoryPerson[]) {
-  const byPerson = new Map<string, string>();
-  for (const person of people) {
-    if (!byPerson.has(person.personId))
-      byPerson.set(
-        person.personId,
-        `${person.givenName} ${person.familyName}`.trim() || person.personId,
-      );
-  }
-  return [...byPerson.entries()]
-    .map(([value, label]) => ({ value, label }))
+  return people
+    .map((person) => ({
+      value: person.personId,
+      label: `${person.givenName} ${person.familyName}`.trim() || 'No name',
+    }))
     .sort((left, right) => left.label.localeCompare(right.label));
 }
 
@@ -73,33 +71,42 @@ export function GuardianAuthorityGrant({
   const directory = useSdkQuery(
     `${scopeKey}:organization:${organizationId}:guardian-authority-directory`,
     async (signal) => {
-      const load = (roleCode?: string) =>
+      const params = (cursor: string | null) => ({
+        path: { organizationId },
+        query: { limit: 99, ...(cursor ? { cursor } : {}) },
+      });
+      const [choices, learners] = await Promise.all([
         iterateCollection(
           async (cursor) =>
             unwrap(
               await client.GET(
-                '/api/v1/organizations/{organizationId}/people',
-                {
-                  signal,
-                  headers,
-                  params: {
-                    path: { organizationId },
-                    query: {
-                      limit: 99,
-                      ...(roleCode ? { roleCode } : {}),
-                      ...(cursor ? { cursor } : {}),
-                    },
-                  },
-                },
+                '/api/v1/organizations/{organizationId}/guardian-choices',
+                { signal, headers, params: params(cursor) },
               ),
             ),
           { maxPages: 10, signal },
-        );
-      const [everyone, learners] = await Promise.all([load(), load('learner')]);
+        ),
+        iterateCollection(
+          async (cursor) => {
+            const { path, query } = params(cursor);
+            return unwrap(
+              await client.GET(
+                '/api/v1/organizations/{organizationId}/person-directory',
+                {
+                  signal,
+                  headers,
+                  params: { path, query: { ...query, roleCode: 'learner' } },
+                },
+              ),
+            );
+          },
+          { maxPages: 10, signal },
+        ),
+      ]);
       return {
-        guardians: personOptions(everyone.items),
+        guardians: personOptions(choices.items),
         learners: personOptions(learners.items),
-        complete: everyone.complete && learners.complete,
+        complete: choices.complete && learners.complete,
       };
     },
   );
@@ -107,7 +114,10 @@ export function GuardianAuthorityGrant({
   const learners = directory.data?.learners ?? [];
 
   return (
-    <Panel title="Grant guardian authority">
+    <Panel
+      title="Add a guardian"
+      description="Choose what this guardian may see and decide for the learner. If the guardian is not listed, an administrator can add them to People first."
+    >
       {directory.error instanceof Error ? (
         <Notice tone="danger">
           People could not be loaded: {directory.error.message}
@@ -115,8 +125,7 @@ export function GuardianAuthorityGrant({
       ) : null}
       {directory.data && !learners.length ? (
         <Notice tone="info">
-          No learners hold a role in this organization. Assign a learner role
-          before granting guardian authority.
+          No learners yet. Enroll a learner first, then add their guardian.
         </Notice>
       ) : null}
       {directory.data && !directory.data.complete ? (
@@ -153,14 +162,14 @@ export function GuardianAuthorityGrant({
           })),
         ]}
         draftKey={`guardian:${guardianId}:${dependentId}`}
-        submitLabel="Grant authority"
-        successLabel="Guardian authority granted."
+        submitLabel="Add guardian"
+        successLabel="Guardian added."
         {...(onGranted ? { refresh: [onGranted] } : {})}
         onSubmit={async (values) => {
           const scope: GuardianScope = {};
           for (const { key } of scopeLabels) scope[key] = values[key] === true;
           if (!Object.values(scope).some(Boolean))
-            throw new Error('Select at least one area of authority.');
+            throw new Error('Choose at least one area.');
           const authorityId = formText(values['idempotencyKey']);
           return unwrap(
             await client.POST(
@@ -182,12 +191,7 @@ export function GuardianAuthorityGrant({
           const granted = scopeLabels
             .filter(({ key }) => result.scope[key])
             .map(({ label }) => label);
-          return (
-            <p>
-              Authority <code>{result.authorityId}</code> covers{' '}
-              {granted.join(', ') || 'no areas'}.
-            </p>
-          );
+          return <p>They may see and decide: {granted.join(', ')}.</p>;
         }}
       />
     </Panel>

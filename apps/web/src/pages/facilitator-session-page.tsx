@@ -403,7 +403,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       );
       setRunId(result.runId);
       setOpenAttempt(undefined);
-      setNotice(`Instructional run ${result.runId} was opened by the server.`);
+      setNotice(`Instructional run ${result.runId} is open.`);
       // Opening adds the Class's active learners as session participants.
       await Promise.all([sessions.refetch(), participants.refetch()]);
     } catch {
@@ -440,9 +440,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       setPairingRunId(undefined);
       setPairingExpiry(undefined);
       await classroom.refetch();
-      setNotice(
-        `Instructional run ${result.runId} was finished by the server.`,
-      );
+      setNotice(`Instructional run ${result.runId} is finished.`);
       await sessions.refetch();
     } catch {
       setError(
@@ -474,7 +472,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       setPairingExpiry(startedAt + result.expiresInSeconds * 1000);
       setNow(Date.now());
       setNotice(
-        'Pairing window opened. Share the join code only with authorized learners. Current site policy controls device eligibility.',
+        'Pairing window opened. Share the join code only with learners in this class.',
       );
     } catch (cause) {
       setPairingToken(undefined);
@@ -702,7 +700,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
     <FacilitatorSessionView
       frameId="main-content"
       title={session?.title || 'Instructional session'}
-      subtitle="Open and finish a run, release explicit activities, and record distinct participation and attendance evidence."
+      subtitle="Open and finish the session, release activities, and record participation and attendance."
       actions={
         <Button asChild variant="secondary">
           <Link to="/facilitation">Back to sessions and room duties</Link>

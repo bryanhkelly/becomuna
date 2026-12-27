@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import { useAddressName } from '../lib/use-address-name.js';
 import { useSession } from '../lib/session.js';
 import { Button, Panel } from '@becomuna/brentwood';
@@ -37,14 +38,13 @@ export function DeploymentDetailPage() {
   const state: DeploymentRecordPageProps['state'] = !configured
     ? {
         kind: 'restricted',
-        message:
-          'Connect an authorized session. Deployment records are protected by the current institutional and operation scope.',
+        message: 'Sign in to see this site program.',
       }
     : record
       ? {
           kind: 'ready',
           record: {
-            name: record.name || 'Deployment',
+            name: record.name || 'Site program',
             subtitle: deploymentId,
             status: { label: record.state || 'Unknown', tone: 'neutral' },
             facts: [
@@ -73,8 +73,14 @@ export function DeploymentDetailPage() {
                 value: record.creditEligible ? 'Credit eligible' : 'Noncredit',
               },
               { label: 'Timezone', value: record.timezone || '-' },
-              { label: 'Starts', value: record.startsAt || '-' },
-              { label: 'Ends', value: record.endsAt || '-' },
+              {
+                label: 'Starts',
+                value: formatDateTime(record.startsAt, { empty: 'Not set' }),
+              },
+              {
+                label: 'Ends',
+                value: formatDateTime(record.endsAt, { empty: 'Not set' }),
+              },
             ],
             classes: {
               rows: record.classes.map((row) => ({
@@ -88,13 +94,12 @@ export function DeploymentDetailPage() {
                 openAllowed: true,
                 href: recordPath({ kind: 'class', classId: row.id }),
               })),
-              description:
-                'Classes projected from this deployment. The offering version does not itself authorize local operation.',
-              caption: 'Classes in this deployment.',
+              description: 'Classes in this site program.',
+              caption: 'Classes in this site program.',
               empty: {
                 title: 'No Classes deployed',
                 description:
-                  'Create a class once the deployment, curriculum and schedule are ready.',
+                  'Create a class once the site program, curriculum and schedule are ready.',
                 action: {
                   label: 'Create class',
                   href: `${classesHref}&create=1`,
@@ -109,9 +114,9 @@ export function DeploymentDetailPage() {
             message:
               query.error instanceof Error
                 ? query.error.message
-                : 'The deployment could not load.',
+                : 'The site program could not be loaded.',
           }
-        : { kind: 'loading', message: 'Loading deployment...' };
+        : { kind: 'loading', message: 'Loading site program.' };
 
   return (
     <DeploymentRecordView

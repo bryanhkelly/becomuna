@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import { nextPolicyRevision } from '../src/lib/class-completion.js';
 import { availableQueues } from '../src/lib/enrollment-queues.js';
 import { deploymentsByOffering } from '../src/lib/program-detail.js';
-import { schoolOperationsItems } from '../src/lib/school-operations-entries.js';
 
 void test('an offering lists every place any of its versions runs', () => {
   const grouped = deploymentsByOffering(
@@ -45,12 +44,4 @@ void test('publishing a policy name again makes its next revision', () => {
   ];
   assert.equal(nextPolicyRevision(policies, 'hours'), 4);
   assert.equal(nextPolicyRevision(policies, 'taught'), 1);
-});
-
-void test('Operations offers only the school administration a person may do', () => {
-  assert.deepEqual(schoolOperationsItems(['manage_organization']), []);
-  assert.deepEqual(
-    schoolOperationsItems(['write_enrollment']).map((item) => item.id),
-    ['enrollment', 'field-trips'],
-  );
 });

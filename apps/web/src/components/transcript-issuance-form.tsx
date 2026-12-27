@@ -98,7 +98,7 @@ export function TranscriptIssuanceForm({
               },
             ]}
             submitLabel="Issue transcript"
-            successLabel="Transcript issued by the server."
+            successLabel="Transcript issued."
             onSubmit={async (values) => {
               if (refreshing) {
                 throw new Error(

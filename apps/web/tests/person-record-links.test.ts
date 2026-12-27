@@ -36,6 +36,31 @@ void test('a class roster links that learner to existing class and record routes
   );
 });
 
+void test('whoever may open a person’s page gets that one link from every list', () => {
+  const page = {
+    href: '/organizations/org-1/people/person-1',
+    label: 'Person record',
+  };
+  const learner = { classId: 'class-1', organizationId: 'org-1' };
+  const staff = { teacher: true, instructional: true };
+  assert.deepEqual(personRecordLinks({ personId: 'person-1', ...learner }), [
+    page,
+  ]);
+  assert.deepEqual(
+    classRosterRecordLinks({ personId: 'person-1', ...learner, ...staff }),
+    [page],
+  );
+  assert.deepEqual(
+    siteSessionRecordLinks({
+      learnerId: 'person-1',
+      occurrenceId: 'session-1',
+      ...learner,
+      ...staff,
+    }),
+    [{ href: '/classes/class-1', label: 'Class' }, page],
+  );
+});
+
 void test('an academic student has no class support or curriculum route', () => {
   assert.deepEqual(
     personRecordLinks({ personId: 'person-1' }).map((link) => link.label),
@@ -121,7 +146,7 @@ void test('a class record links each learner and an instructional session', () =
 void test('an enrollment placement opens the deployment it already names', () => {
   assert.deepEqual(deploymentRecordLink('deployment-1'), {
     href: '/deployments/deployment-1',
-    label: 'Deployment',
+    label: 'Site program',
   });
 });
 

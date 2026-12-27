@@ -19,11 +19,11 @@ type Roster =
 export function ClassRosterPanel({
   classId,
   roster,
-  organizationId,
+  personPageOrganization,
 }: {
   classId: string;
-  /** The organization whose directory the viewer reads, to open person records. */
-  organizationId?: string | undefined;
+  /** From `usePersonPageOrganization`, to open the pages the viewer can. */
+  personPageOrganization?: (personId: string) => string | undefined;
   roster: Pick<
     QueryResult<Roster & { complete?: boolean }>,
     'data' | 'loading' | 'error' | 'refetch'
@@ -44,7 +44,7 @@ export function ClassRosterPanel({
   );
   return (
     <Panel
-      title="Authorized roster"
+      title="Class roster"
       description="Only learner records permitted for the current teaching or facilitation context are shown."
     >
       <CollectionState
@@ -59,8 +59,8 @@ export function ClassRosterPanel({
         }}
         itemCount={roster.data?.items.length ?? 0}
         loadingLabel="Loading roster."
-        emptyLabel="No authorized roster records"
-        incompleteLabel="Additional authorized roster records may exist beyond this bounded read."
+        emptyLabel="No one is on this roster yet"
+        incompleteLabel="More roster records may exist than are shown here."
       >
         {items.length ? (
           <Inline>
@@ -107,7 +107,7 @@ export function ClassRosterPanel({
               <PersonRecordLinks
                 personId={item.personId}
                 classId={classId}
-                organizationId={organizationId}
+                organizationId={personPageOrganization?.(item.personId)}
                 label={`Records for ${item.givenName} ${item.familyName}`}
               />
             </li>

@@ -1446,7 +1446,7 @@ export function createOrganizationService(
         roleCode?: string;
         name?: string;
         siteId?: string;
-        state?: 'active' | 'pending';
+        state?: 'active' | 'pending' | 'former';
       },
     ) {
       assertOrganization(header, organizationId);
@@ -1476,6 +1476,39 @@ export function createOrganizationService(
               familyName: row.family_name,
               preferredName: row.preferred_name,
               roles: row.roles,
+              enrollmentState: row.enrollment_state,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
+    guardianChoices(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+      query: { limit?: number; cursor?: string },
+    ) {
+      assertOrganization(header, organizationId);
+      const paging = pageInput(query);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const rows = await repository.guardianChoices(
+            sql,
+            organizationId,
+            paging.fetchLimit,
+            paging.after,
+          );
+          const page = pageOf(rows.rows, paging.limit, (row) => row.person_id);
+          return {
+            items: page.items.map((row) => ({
+              personId: row.person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
             })),
             nextCursor: page.nextCursor,
           };
@@ -1493,7 +1526,7 @@ export function createOrganizationService(
         roleCode?: string;
         name?: string;
         siteId?: string;
-        state?: 'active' | 'pending';
+        state?: 'active' | 'pending' | 'former';
         tagId?: string;
         listId?: string;
         favorites?: boolean;
@@ -1529,6 +1562,7 @@ export function createOrganizationService(
               familyName: row.family_name,
               preferredName: row.preferred_name,
               roles: row.roles,
+              enrollmentState: row.enrollment_state,
               tags: row.tags,
               favorite: row.favorite,
             })),
@@ -2378,6 +2412,7 @@ export function createOrganizationService(
             qualifications: section(row.qualifications),
             canOffboard: row.can_offboard,
             canRecordQualifications: row.can_record_qualifications,
+            canAddGuardian: row.can_add_guardian,
           };
         },
       );

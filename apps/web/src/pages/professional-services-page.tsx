@@ -72,7 +72,7 @@ function ServiceRequests({ organizationId }: { organizationId: string }) {
         throw new Error('Confirm your authority first.');
       }
       if (!options.some((item) => item.value === draft.deploymentId)) {
-        throw new Error('Select an authorized deployment.');
+        throw new Error('Choose a site program.');
       }
       const summary = draft.summary.trim();
       if (!summary || summary.length > 500) {
@@ -101,7 +101,7 @@ function ServiceRequests({ organizationId }: { organizationId: string }) {
         organizationId: organizationId,
       })}
       operationSelected={Boolean(context.operationId)}
-      deployments={queryView(deployments, 'Loading deployments.')}
+      deployments={queryView(deployments, 'Loading site programs.')}
       onRetryDeployments={() => void deployments.refetch()}
       canGoToFirstPage={Boolean(cursor) && !deployments.loading}
       canGoToNextPage={

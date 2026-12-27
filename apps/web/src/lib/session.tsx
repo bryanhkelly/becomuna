@@ -454,13 +454,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           headers,
         });
         if (!result.response.ok) {
-          throw new Error('Server session revocation was not confirmed.');
+          throw new Error('Sign-out could not be confirmed.');
         }
       }
     } catch {
       setError(
         new Error(
-          'Signed out on this device. Server session revocation could not be confirmed.',
+          'Signed out on this device. We could not confirm it everywhere.',
         ),
       );
     } finally {

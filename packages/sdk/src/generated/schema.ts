@@ -1035,6 +1035,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizations/{organizationId}/guardian-choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listGuardianChoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/people-view": {
         parameters: {
             query?: never;
@@ -24362,7 +24378,7 @@ export interface operations {
                 roleCode?: string;
                 name?: string;
                 siteId?: string;
-                state?: "active" | "pending";
+                state?: "active" | "pending" | "former";
             };
             header?: {
                 "x-becomuna-organization"?: string;
@@ -24396,6 +24412,116 @@ export interface operations {
                                 /** @enum {string} */
                                 state: "pending" | "active" | "scheduled";
                             }[];
+                            /** @enum {string|null} */
+                            enrollmentState: "enrolled" | "former" | null;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    listGuardianChoices: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            personId: string;
+                            givenName: string;
+                            familyName: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -24483,7 +24609,7 @@ export interface operations {
                 roleCode?: string;
                 name?: string;
                 siteId?: string;
-                state?: "active" | "pending";
+                state?: "active" | "pending" | "former";
                 tagId?: string;
                 listId?: string;
                 favorites?: boolean;
@@ -24520,6 +24646,8 @@ export interface operations {
                                 /** @enum {string} */
                                 state: "pending" | "active" | "scheduled";
                             }[];
+                            /** @enum {string|null} */
+                            enrollmentState: "enrolled" | "former" | null;
                             tags: {
                                 id: string;
                                 label: string;
@@ -26839,6 +26967,7 @@ export interface operations {
                         }[] | null;
                         canOffboard: boolean;
                         canRecordQualifications: boolean;
+                        canAddGuardian: boolean;
                     };
                 };
             };
@@ -61909,6 +62038,7 @@ export interface operations {
                             attendanceId: string;
                             enrollmentId: string;
                             learnerId: string;
+                            learnerName: string;
                             operationId: string;
                             /** Format: date */
                             attendanceDate: string;
@@ -62068,6 +62198,7 @@ export interface operations {
                             attendanceId: string;
                             enrollmentId: string;
                             learnerId: string;
+                            learnerName: string;
                             operationId: string;
                             /** Format: date */
                             attendanceDate: string;
@@ -62699,6 +62830,7 @@ export interface operations {
                             noticeId: string;
                             enrollmentId: string;
                             learnerId: string;
+                            learnerName: string;
                             operationId: string;
                             programName: string;
                             /** Format: date */
@@ -62855,6 +62987,7 @@ export interface operations {
                             noticeId: string;
                             enrollmentId: string;
                             learnerId: string;
+                            learnerName: string;
                             operationId: string;
                             programName: string;
                             /** Format: date */
@@ -72516,6 +72649,7 @@ export interface operations {
                             id: string;
                             enrollmentId: string;
                             learnerId: string;
+                            learnerName: string;
                             /** Format: date */
                             attendanceDate: string;
                             state: string;

@@ -34,7 +34,7 @@ const columns: DirectoryColumn<Grant>[] = [
   },
   {
     id: 'grantee',
-    title: 'Authorized staff',
+    title: 'Staff',
     render: (row) => row.granteeName,
   },
   {

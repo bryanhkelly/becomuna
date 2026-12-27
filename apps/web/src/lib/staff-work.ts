@@ -1,7 +1,7 @@
 import { enrollmentQueuePath } from './enrollment-queues.js';
 import type { paths } from '@becomuna/sdk';
 import type { RegistrarApplication } from './admission-queries.js';
-import { formatDateTime } from './format.js';
+import { formatDate, formatDateTime } from './format.js';
 import type { HomeTask } from './home-tasks.js';
 import {
   launchStudioHref,
@@ -9,6 +9,7 @@ import {
   type MySite,
 } from './site-paths.js';
 import { recordPath } from './record-routes.js';
+import { localDateKey } from './school-operations.js';
 import { submissionNeedsReview } from './work-queues.js';
 
 type Item<TPath extends keyof paths> = paths[TPath] extends {
@@ -32,13 +33,25 @@ export type SiteWebsite =
   Item<'/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites'>;
 export type AttendanceDay = Item<'/api/v1/daily-attendance/period-summary'>;
 
+/**
+ * How soon an item needs the person. Only work with a real date is overdue or
+ * for today; a request that has no deadline is waiting, however old it is.
+ */
+export type WorkUrgency = 'overdue' | 'today' | 'waiting';
+
+export type WorkTask = HomeTask & {
+  urgency: WorkUrgency;
+  /** The date or time it is ordered by, when it has one. */
+  since?: string;
+};
+
 /** One kind of staff work: what is waiting, and whether that is all of it. */
 export interface WorkGroup {
   id: string;
   title: string;
   /** How a count of these reads: one, then several. */
   noun: readonly [string, string];
-  items: readonly HomeTask[];
+  items: readonly WorkTask[];
   complete: boolean;
 }
 
@@ -47,6 +60,42 @@ export const attendanceDays = 14;
 
 const day = 86_400_000;
 
+/** Urgency of work belonging to a local day, both as `YYYY-MM-DD`. */
+function dayUrgency(date: string, today: string): WorkUrgency {
+  return date < today ? 'overdue' : date === today ? 'today' : 'waiting';
+}
+
+const urgencies: readonly { id: WorkUrgency; title: string }[] = [
+  { id: 'overdue', title: 'Overdue' },
+  { id: 'today', title: 'Today' },
+  { id: 'waiting', title: 'Waiting' },
+];
+
+function compareSince(a: WorkTask, b: WorkTask) {
+  if (!a.since || !b.since) return Number(!a.since) - Number(!b.since);
+  return Date.parse(a.since) - Date.parse(b.since);
+}
+
+/** What an item is, for a list that mixes kinds. */
+export function workKind({ noun: [one] }: Pick<WorkGroup, 'noun'>) {
+  return one.charAt(0).toUpperCase() + one.slice(1);
+}
+
+/** The Work queue's order: overdue, today, then waiting, oldest first. */
+export function workByUrgency(groups: readonly WorkGroup[]) {
+  const complete = groups.every((group) => group.complete);
+  return urgencies.flatMap(({ id, title }) => {
+    const items = groups
+      .flatMap((group) =>
+        group.items
+          .filter((item) => item.urgency === id)
+          .map((item) => ({ ...item, kind: workKind(group) })),
+      )
+      .sort(compareSince);
+    return items.length ? [{ id, title, items, complete }] : [];
+  });
+}
+
 /** A count from a bounded list: exact when complete, a lower bound when not. */
 export function boundedCount(count: number, complete: boolean) {
   return complete ? `${count}` : `At least ${count}`;
@@ -54,25 +103,48 @@ export function boundedCount(count: number, complete: boolean) {
 
 /** The heading of a group on the Work queue. */
 export function workGroupTitle(
-  group: Pick<WorkGroup, 'title' | 'items' | 'complete'>,
+  group: Pick<WorkGroup, 'title' | 'complete'> & {
+    items: readonly unknown[];
+  },
 ) {
   const count = boundedCount(group.items.length, group.complete);
   return `${group.title} (${group.complete ? count : count.toLowerCase()})`;
 }
 
-/** Home shows one line for each kind of work; a single item opens directly. */
+/**
+ * Home shows one line for each kind of work, the most urgent kinds first. A
+ * single item opens directly; several open the queue at that kind.
+ */
 export function summarizeWork(groups: readonly WorkGroup[]): HomeTask[] {
-  return groups.flatMap((group) => {
+  const rank = (group: WorkGroup) =>
+    urgencies.findIndex(({ id }) =>
+      group.items.some((item) => item.urgency === id),
+    );
+  const waiting = groups
+    .filter((group) => group.items.length)
+    .sort((a, b) => rank(a) - rank(b));
+  return waiting.flatMap((group): HomeTask[] => {
     const [first] = group.items;
     if (!first) return [];
-    if (group.items.length === 1 && group.complete) return [first];
+    const overdue = group.items.filter(
+      (item) => item.urgency === 'overdue',
+    ).length;
+    if (group.items.length === 1 && group.complete)
+      return [
+        overdue && !first.status
+          ? { ...first, status: 'Overdue', tone: 'attention' as const }
+          : first,
+      ];
     return [
       {
         id: `group:${group.id}`,
         title: `${boundedCount(group.items.length, group.complete)} ${group.noun[group.items.length === 1 ? 0 : 1]}`,
+        ...(overdue
+          ? { status: `${overdue} overdue`, tone: 'attention' as const }
+          : {}),
         actionLabel: 'Open Work queue',
         actionAllowed: true,
-        href: '/work',
+        href: `/work?type=${group.id}`,
       },
     ];
   });
@@ -86,7 +158,7 @@ export function submissionTasks(
     submissions: readonly ClassSubmission[];
   }[],
   need: 'grade' | 'release',
-): HomeTask[] {
+): WorkTask[] {
   return classes
     .flatMap((item) =>
       item.submissions
@@ -103,8 +175,12 @@ export function submissionTasks(
       title: `${submission.assignmentTitle}: ${submission.givenName} ${submission.familyName}`,
       description: item.title,
       ...(submission.submittedAt
-        ? { dueLabel: `Submitted ${formatDateTime(submission.submittedAt)}` }
+        ? {
+            dueLabel: `Submitted ${formatDateTime(submission.submittedAt)}`,
+            since: submission.submittedAt,
+          }
         : {}),
+      urgency: 'waiting' as const,
       actionLabel: need === 'grade' ? 'Grade' : 'Release grade',
       actionAllowed: true,
       href: `/teaching/classes/${item.id}?view=assignments&submission=${encodeURIComponent(submission.id)}`,
@@ -136,7 +212,8 @@ export function sessionAttendanceTasks(
     recordedIds: ReadonlySet<string>;
     recordable: boolean;
   }[],
-): HomeTask[] {
+  today: string,
+): WorkTask[] {
   return sessions.flatMap(
     ({ session, participantIds, recordedIds, recordable }) => {
       const missing = participantIds.filter((id) => !recordedIds.has(id));
@@ -147,6 +224,8 @@ export function sessionAttendanceTasks(
           title: session.title,
           description: `Learners not recorded: ${missing.length} of ${participantIds.length}`,
           dueLabel: `Ended ${formatDateTime(session.endsAt)}`,
+          urgency: dayUrgency(localDateKey(new Date(session.endsAt)), today),
+          since: session.endsAt,
           actionLabel: 'Record attendance',
           actionAllowed: true,
           href: recordPath({ kind: 'session', occurrenceId: session.id }),
@@ -161,7 +240,7 @@ export function roomDutyTasks(
   duties: readonly RoomDuty[],
   now: number,
   endOfDay: string,
-): HomeTask[] {
+): WorkTask[] {
   return duties
     .filter(
       (item) =>
@@ -174,9 +253,11 @@ export function roomDutyTasks(
       id: `duty:${item.id}`,
       title: item.spaceName,
       dueLabel: `${formatDateTime(item.startsAt)} to ${formatDateTime(item.endsAt)}`,
+      urgency: 'today' as const,
+      since: item.startsAt,
       actionLabel: 'Open duty',
       actionAllowed: true,
-      href: '/facilitation',
+      href: `/facilitation?duty=${encodeURIComponent(item.id)}`,
     }));
 }
 
@@ -190,56 +271,56 @@ export function awaitingReview(items: readonly RegistrarApplication[]) {
 
 export function applicationReviewTasks(
   items: readonly RegistrarApplication[],
-): HomeTask[] {
+): WorkTask[] {
   return awaitingReview(items).map((item) => ({
     id: `application:${item.applicationId}`,
     title: `${item.givenName} ${item.familyName}`,
     description: item.deploymentName,
     ...(item.submittedAt
-      ? { dueLabel: `Received ${formatDateTime(item.submittedAt)}` }
+      ? {
+          dueLabel: `Received ${formatDateTime(item.submittedAt)}`,
+          since: item.submittedAt,
+        }
       : {}),
+    urgency: 'waiting' as const,
     actionLabel: 'Review application',
     actionAllowed: true,
     href: `/enrollments?application=${encodeURIComponent(item.applicationId)}`,
   }));
 }
 
-/** A learner's name, or plain words when the directory does not hold it. */
-function learnerName(names: ReadonlyMap<string, string>, learnerId: string) {
-  return names.get(learnerId) ?? 'A learner outside your directory';
-}
-
 export function absenceNoticeTasks(
   items: readonly AbsenceNotice[],
-  names: ReadonlyMap<string, string>,
-): HomeTask[] {
+  today: string,
+): WorkTask[] {
   return items
     .filter((item) => item.state === 'submitted')
     .map((item) => ({
       id: `absence-notice:${item.noticeId}`,
-      title: learnerName(names, item.learnerId),
+      title: item.learnerName,
       description: item.programName,
-      dueLabel: `Absent ${item.attendanceDate}`,
+      dueLabel: `Absent ${formatDate(item.attendanceDate)}`,
+      urgency: dayUrgency(item.attendanceDate, today),
+      since: item.attendanceDate,
       actionLabel: 'Acknowledge',
       actionAllowed: true,
-      href: '/attendance',
+      href: `/attendance?notice=${encodeURIComponent(item.noticeId)}`,
     }));
 }
 
-export function excuseTasks(
-  items: readonly Excuse[],
-  names: ReadonlyMap<string, string>,
-): HomeTask[] {
+export function excuseTasks(items: readonly Excuse[]): WorkTask[] {
   return items
     .filter((item) => item.decision === 'pending' && item.reviewable)
     .map((item) => ({
       id: `excuse:${item.requestId}`,
-      title: learnerName(names, item.learnerId),
+      title: item.learnerName,
       description: item.requestReason,
-      dueLabel: `Absent ${item.attendanceDate}`,
+      dueLabel: `Absent ${formatDate(item.attendanceDate)}`,
+      urgency: 'waiting' as const,
+      since: item.attendanceDate,
       actionLabel: 'Review excuse',
       actionAllowed: true,
-      href: '/attendance',
+      href: `/attendance?excuse=${encodeURIComponent(item.requestId)}`,
     }));
 }
 
@@ -250,7 +331,7 @@ const changeKinds: Record<string, string> = {
 };
 
 /** Class changes the registrar can decide; a pending guardian decides first. */
-export function courseChangeTasks(items: readonly CourseChange[]): HomeTask[] {
+export function courseChangeTasks(items: readonly CourseChange[]): WorkTask[] {
   return items
     .filter((item) => item.state === 'open' && item.guardianState !== 'pending')
     .map((item) => ({
@@ -258,28 +339,42 @@ export function courseChangeTasks(items: readonly CourseChange[]): HomeTask[] {
       title: `${item.givenName} ${item.familyName}`,
       description: `${changeKinds[item.kind] ?? item.kind} ${item.classTitle}`,
       ...(item.createdAt
-        ? { dueLabel: `Requested ${formatDateTime(item.createdAt)}` }
+        ? {
+            dueLabel: `Requested ${formatDateTime(item.createdAt)}`,
+            since: item.createdAt,
+          }
         : {}),
+      urgency: 'waiting' as const,
       actionLabel: 'Decide',
       actionAllowed: true,
-      href: enrollmentQueuePath('course-changes'),
+      href: `${enrollmentQueuePath('course-changes')}&request=${encodeURIComponent(item.id)}`,
     }));
 }
 
-export function transferTasks(items: readonly RecordsTransfer[]): HomeTask[] {
+/** Transfers to send; the records are due by the learner's last day. */
+export function transferTasks(
+  items: readonly RecordsTransfer[],
+  today: string,
+): WorkTask[] {
   return items
     .filter((item) => ['open', 'handoff'].includes(item.state))
     .map((item) => ({
       id: `transfer:${item.id}`,
       title: `${item.givenName} ${item.familyName}`,
       description: `To ${item.destinationName}`,
-      ...(item.lastDay ? { dueLabel: `Last day ${item.lastDay}` } : {}),
+      ...(item.lastDay
+        ? {
+            dueLabel: `Last day ${formatDate(item.lastDay)}`,
+            since: item.lastDay,
+          }
+        : {}),
+      urgency: item.lastDay ? dayUrgency(item.lastDay, today) : 'waiting',
       ...(item.transcripts.length
         ? {}
         : { status: 'Needs a transcript', tone: 'attention' as const }),
       actionLabel: 'Open request',
       actionAllowed: true,
-      href: `/registrar?learnerId=${encodeURIComponent(item.learnerId)}`,
+      href: `/registrar?learnerId=${encodeURIComponent(item.learnerId)}&request=${encodeURIComponent(item.id)}`,
     }));
 }
 
@@ -287,7 +382,7 @@ export function transferTasks(items: readonly RecordsTransfer[]): HomeTask[] {
 export function siteSetupTasks(
   sites: readonly MySite[],
   organizationId: string | null | undefined,
-): HomeTask[] {
+): WorkTask[] {
   return sites
     .filter(
       (site) =>
@@ -297,6 +392,7 @@ export function siteSetupTasks(
     .map((site) => ({
       id: `site:${site.siteId}`,
       title: `${site.openLaunchId ? 'Continue' : 'Start'} setting up ${site.siteName}`,
+      urgency: 'waiting' as const,
       actionLabel: 'Open site setup',
       actionAllowed: true,
       href: launchStudioHref(site),
@@ -306,7 +402,7 @@ export function siteSetupTasks(
 /** Saved website changes that are not the published version. */
 export function websiteTasks(
   sites: readonly { site: MySite; websites: readonly SiteWebsite[] }[],
-): HomeTask[] {
+): WorkTask[] {
   return sites.flatMap(({ site, websites }) =>
     websites
       .filter(
@@ -319,6 +415,7 @@ export function websiteTasks(
         title: item.name,
         description: site.siteName,
         status: item.publishedRevision === null ? 'Not published' : 'Changed',
+        urgency: 'waiting' as const,
         actionLabel: 'Review website',
         actionAllowed: true,
         href: `${siteSettingsHref(site)}/website`,
@@ -329,16 +426,19 @@ export function websiteTasks(
 /** School days with learners whose official attendance is missing. */
 export function attendanceGapTasks(
   items: readonly AttendanceDay[],
-): HomeTask[] {
+  today: string,
+): WorkTask[] {
   return items
     .filter((item) => Number(item.unmarked) > 0)
     .sort((a, b) => b.attendanceDate.localeCompare(a.attendanceDate))
     .map((item) => ({
       id: `attendance-gap:${item.attendanceDate}`,
-      title: item.attendanceDate,
+      title: formatDate(item.attendanceDate),
       description: `Learners not recorded: ${item.unmarked} of ${item.expected}`,
+      urgency: dayUrgency(item.attendanceDate, today),
+      since: item.attendanceDate,
       actionLabel: 'Open attendance',
       actionAllowed: true,
-      href: '/attendance',
+      href: `/attendance?date=${encodeURIComponent(item.attendanceDate)}`,
     }));
 }

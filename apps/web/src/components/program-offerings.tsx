@@ -26,7 +26,7 @@ export function AddOfferingDrawer({
     >
       <OperationForm
         compact
-        draftKey={String(program.nextRevision)}
+        draftKey={program.id}
         fields={[
           { name: 'title', label: 'Offering name', required: true },
           {

@@ -89,7 +89,7 @@ export function CurriculumStructureEditor({
                     />
                   </label>
                   <label>
-                    Authorized asset reference (optional)
+                    File reference (optional)
                     <Input
                       value={entry.assetId || ''}
                       onChange={(event) =>

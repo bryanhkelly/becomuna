@@ -194,6 +194,10 @@
       "status": "canonical",
       "brentwood": "OrganizationAlertPage"
     },
+    "operations-page.tsx": {
+      "status": "canonical",
+      "brentwood": "DirectoryPage"
+    },
     "organization-billing-page.tsx": {
       "status": "canonical",
       "brentwood": "OrganizationInvoicePage"

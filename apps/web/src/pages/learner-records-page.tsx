@@ -91,7 +91,7 @@ function TranscriptRecords({
         records,
         [],
         records.data?.complete === false
-          ? 'Additional issued records may exist beyond this bounded history.'
+          ? 'Additional issued records may exist than are shown here.'
           : undefined,
       )}
       onRetry={() => void records.refetch().catch(() => undefined)}
@@ -132,8 +132,7 @@ export function LearnerRecordsPage({
         navigation={navigation}
         state={{
           kind: 'restricted',
-          message:
-            'Select an authorized operation and account context to view records.',
+          message: 'Choose a workspace to see your records.',
         }}
       />
     );

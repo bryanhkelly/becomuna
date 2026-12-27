@@ -128,7 +128,7 @@ export function PersonTeachingTab({
                       kind: 'deployment',
                       deploymentId: item.deploymentId,
                     }),
-                    label: 'Program offering',
+                    label: 'Site program',
                   },
                 ]}
               />

@@ -10,6 +10,8 @@ import {
   toCsv,
   type PersonDetails,
   personRecordTabs,
+  enrollmentRole,
+  enrollmentState,
   personRoleSummary,
   personStatus,
   type PersonRecord,
@@ -190,6 +192,7 @@ function details(overrides: Partial<PersonDetails> = {}): PersonDetails {
     qualifications: null,
     canOffboard: false,
     canRecordQualifications: false,
+    canAddGuardian: false,
     ...overrides,
   };
 }
@@ -274,5 +277,46 @@ void test('CSV output quotes separators and neutralizes spreadsheet formulas', (
       ['-1', 'plain'],
     ]),
     'Name,Note\r\n"Lee, Ada","said ""hi"""\r\n"\'=HYPERLINK(""x"")",\'@cmd\r\n\'-1,plain\r\n',
+  );
+});
+
+void test('enrollment alone makes someone a learner here, until it ends', () => {
+  const enrolled = (state: string, endsAt: string | null = null) =>
+    [{ state, endsAt }] as unknown as PersonRecord['programEnrollments'];
+  const now = record({ programEnrollments: enrolled('active') });
+  assert.equal(personRoleSummary(now), 'Learner');
+  assert.equal(personStatus(now).label, 'Enrolled');
+  const left = record({ programEnrollments: enrolled('withdrawn') });
+  assert.equal(personRoleSummary(left), 'Former learner');
+  assert.equal(personStatus(left).label, 'Former learner');
+  assert.equal(
+    enrollmentState({
+      programEnrollments: enrolled('active', '2020-01-01T00:00:00Z'),
+    }),
+    'former',
+  );
+  assert.equal(enrollmentState(record({})), null);
+});
+
+void test('a directory row says once that someone is a learner', () => {
+  const learner = [{ roleCode: 'learner' }];
+  assert.equal(
+    enrollmentRole({ enrollmentState: 'enrolled', roles: learner }),
+    null,
+  );
+  assert.equal(
+    enrollmentRole({ enrollmentState: 'enrolled', roles: [] })?.role,
+    'Learner',
+  );
+  assert.equal(
+    enrollmentRole({ enrollmentState: 'former', roles: [] })?.state,
+    'former',
+  );
+  assert.equal(
+    enrollmentRole({
+      enrollmentState: 'former',
+      roles: [{ roleCode: 'teacher' }],
+    }),
+    null,
   );
 });

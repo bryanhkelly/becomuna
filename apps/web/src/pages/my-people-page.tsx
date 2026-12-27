@@ -18,8 +18,13 @@ import { AddPersonDrawer } from '../components/add-person-drawer.js';
 import { unwrap } from '../lib/api.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDateTime } from '../lib/format.js';
+import { useMyPeople } from '../lib/person-names.js';
 import { queryView } from '../lib/page-state.js';
-import { personRecordHref, readableCode } from '../lib/person-record.js';
+import {
+  enrollmentRole,
+  personRecordHref,
+  readableCode,
+} from '../lib/person-record.js';
 import { sessionCircles } from '../lib/session-people.js';
 import { useSessionPeople } from '../lib/session-people-queries.js';
 import type { OrganizationPeopleProps } from '../lib/organization-people.js';
@@ -152,6 +157,7 @@ type OrganizationPerson = {
     scopeKind: string;
     state: 'pending' | 'active' | 'scheduled';
   }[];
+  enrollmentState: 'enrolled' | 'former' | null;
 };
 
 type PlatformAccount = {
@@ -170,10 +176,14 @@ function organizationRow(
   /** Everyone mixes organizations, so each role there names its own. */
   nameOrganization = false,
 ): PeopleDirectoryRow {
+  const enrollment = enrollmentRole(person);
   return {
     id: person.personId,
     name: displayName(person),
-    role: person.roles.map((role) => readableCode(role.roleCode)).join(', '),
+    role: [
+      ...(enrollment ? [enrollment.role] : []),
+      ...person.roles.map((role) => readableCode(role.roleCode)),
+    ].join(', '),
     scope: organization?.name ?? '',
     ...(organization
       ? {
@@ -183,19 +193,24 @@ function organizationRow(
           ),
         }
       : {}),
-    roles: person.roles.map((role) => ({
-      id: role.assignmentId,
-      role: readableCode(role.roleCode),
-      scope:
-        role.scopeKind === 'organization'
-          ? (organization?.name ?? 'Organization')
-          : nameOrganization && organization
-            ? `${organization.name}, ${readableCode(role.scopeKind).toLowerCase()}`
-            : readableCode(role.scopeKind),
-      ...(role.state === 'active'
-        ? {}
-        : { state: role.state === 'pending' ? 'invited' : role.state }),
-    })),
+    roles: [
+      ...(enrollment
+        ? [{ ...enrollment, scope: organization?.name ?? 'Organization' }]
+        : []),
+      ...person.roles.map((role) => ({
+        id: role.assignmentId,
+        role: readableCode(role.roleCode),
+        scope:
+          role.scopeKind === 'organization'
+            ? (organization?.name ?? 'Organization')
+            : nameOrganization && organization
+              ? `${organization.name}, ${readableCode(role.scopeKind).toLowerCase()}`
+              : readableCode(role.scopeKind),
+        ...(role.state === 'active'
+          ? {}
+          : { state: role.state === 'pending' ? 'invited' : role.state }),
+      })),
+    ],
   };
 }
 
@@ -243,9 +258,7 @@ export function MyPeoplePage({
   const [editingContact, setEditingContact] = useState<
     string | null | undefined
   >(undefined);
-  const people = useSdkQuery(`${scopeKey}:me:people`, async (signal) =>
-    unwrap(await client.GET('/api/v1/me/people', { signal })),
-  );
+  const people = useMyPeople();
   const sharing = useSdkQuery(
     `${scopeKey}:me:contact-sharing`,
     async (signal) =>
@@ -884,7 +897,7 @@ export function MyPeoplePage({
               title={choosing ? 'No one to message yet' : 'No people yet'}
               description={
                 choosing
-                  ? 'You can write to the teachers, learners and guardians in your classes once you share a class.'
+                  ? 'You can write to people once they share a class with you, or with a child in your care.'
                   : organizations.length > 0
                     ? 'People appear here when they join your organizations, or when you join a class, teach one, or care for a learner.'
                     : 'People appear here when you join a class, teach one, care for a learner, or work with others in an organization.'

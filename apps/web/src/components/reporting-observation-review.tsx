@@ -104,7 +104,7 @@ export function ReportingObservationReview({
               compact
               fields={[]}
               submitLabel="Prepare review"
-              successLabel="Review prepared. Another authorized person must decide it."
+              successLabel="Review prepared. Another reviewer must decide it."
               onSubmit={async () =>
                 unwrap(
                   await client.POST(

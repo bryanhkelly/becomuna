@@ -138,9 +138,7 @@ export function AssignmentAuthoringPanel({
           },
         }),
       );
-      setNotice(
-        `Assignment published for ${result.recipientCount} authorized recipients.`,
-      );
+      setNotice(`Assignment published for ${result.recipientCount} learners.`);
       setDraft(undefined);
       setTitle('');
       setInstructions('');
@@ -240,6 +238,8 @@ export function SubmissionReviewItem({
   expectedHead,
   revision,
   reload,
+  notice,
+  onNotice,
 }: {
   classId: string;
   submissionRevisionId: string;
@@ -256,6 +256,9 @@ export function SubmissionReviewItem({
   expectedHead: number;
   revision: number;
   reload: () => Promise<void>;
+  /** Held by the page: saving a grade rebuilds this item with its new state. */
+  notice: string | undefined;
+  onNotice: (notice: string) => void;
 }) {
   const { client, headers } = useScopedSdk();
   const [nextPoints, setNextPoints] = useState(points || '');
@@ -270,7 +273,6 @@ export function SubmissionReviewItem({
   const revisionId = releasableGradeRevisionId;
   const confirmation = useBrentwoodConfirmation();
   const [pending, setPending] = useState<'grade' | 'release'>();
-  const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
 
   async function grade() {
@@ -290,7 +292,7 @@ export function SubmissionReviewItem({
         }),
       );
       setSaved(snapshot);
-      setNotice('Grade saved, ready for release.');
+      onNotice('Grade saved, ready for release.');
       await reload();
     } catch (cause) {
       setError(messageOf(cause) || 'The submission grade was not recorded.');
@@ -303,7 +305,7 @@ export function SubmissionReviewItem({
     if (!revisionId || dirty) return;
     if (
       !(await confirmation.ask(
-        'Release this exact grade revision to authorized readers?',
+        'Release this grade to the learner and their guardians?',
       ))
     ) {
       return;
@@ -311,13 +313,13 @@ export function SubmissionReviewItem({
     setPending('release');
     setError(undefined);
     try {
-      const result = unwrap(
+      unwrap(
         await client.POST('/api/v1/grade-revisions/{revisionId}/release', {
           headers,
           params: { path: { revisionId } },
         }),
       );
-      setNotice(`Grade revision ${result.revisionId} is released.`);
+      onNotice(`The grade for ${learner} is released.`);
       await reload();
     } catch (cause) {
       setError(messageOf(cause) || 'The grade revision could not be released.');

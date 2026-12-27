@@ -163,7 +163,7 @@ function ClassroomConnect() {
       : connected
         ? {
             kind: 'connected',
-            roomLabel: 'Your classroom connection is recorded by the server.',
+            roomLabel: 'You are connected to the classroom.',
             observedLabel: contactConfirmed
               ? 'Recent device contact confirmed.'
               : 'Checking device contact and policy. Activities are paused until confirmed.',
@@ -353,7 +353,7 @@ function ClassroomConnect() {
       );
       setCode('');
       setAttempt(undefined);
-      setNotice('The server accepted your disconnect request.');
+      setNotice('You are disconnected.');
       await classroom.refetch();
     } catch {
       setError(

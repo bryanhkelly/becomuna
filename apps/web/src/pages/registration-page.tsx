@@ -49,7 +49,7 @@ export function RegistrationPage() {
         state={{ kind: 'loading' }}
         contextRequired={{
           message:
-            'Registration must be attributed to the signed-in person. Guardians can select an authorized dependent after switching to their own context.',
+            'Registration must be attributed to the signed-in person. Guardians can choose their child after switching to their own account.',
           switchAllowed: Boolean(selfGrant) && !contextPending,
           switching: contextPending,
           onSwitch: () => {
@@ -555,8 +555,8 @@ function RegistrationJourney({ classId }: { classId: string }) {
               <Notice tone="attention">
                 This offering requires an existing valid entitlement. If you
                 have already been sponsored or paid, you can request
-                registration. The server verifies your entitlement. Online
-                checkout is not yet available here.
+                registration. We check that you may join. Online checkout is not
+                yet available here.
               </Notice>
             ),
           }

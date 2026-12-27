@@ -401,9 +401,9 @@ export const PublicDocumentPage = lazy(() =>
     default: module.PublicDocumentPage,
   })),
 );
-export const SiteSettingsShortcutPage = lazy(() =>
-  import('./pages/site-settings-page.js').then((module) => ({
-    default: module.SiteSettingsShortcutPage,
+export const OperationsPage = lazy(() =>
+  import('./pages/operations-page.js').then((module) => ({
+    default: module.OperationsPage,
   })),
 );
 export const SiteNewPage = lazy(() =>

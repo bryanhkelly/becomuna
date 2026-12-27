@@ -94,7 +94,7 @@ export function OutstandingWork({ classId }: { classId: string }) {
         itemCount={outstanding.data?.items.length ?? 0}
         loadingLabel="Loading outstanding work."
         emptyLabel="No outstanding work"
-        incompleteLabel="More outstanding work may exist beyond this bounded read."
+        incompleteLabel="More outstanding work may exist than are shown here."
       >
         <ul className="workspace-list">
           {outstanding.data?.items.map((item) => (

@@ -6,10 +6,11 @@ import {
 import type { SessionData } from './lib/session.js';
 import {
   destinationDefinitions,
-  menuDestinations,
+  menuGroups,
   moreGroup,
   navigationContext,
   ownsPath,
+  phoneDestinations,
   prefixScore,
   type NavigationDestinationDefinition,
 } from './navigation-model.js';
@@ -32,19 +33,31 @@ export function buildWorkspaceNavigation(
     href: destination.href(context),
     current: ownsPath(destination, pathname),
   });
-  const menu = menuDestinations(context);
+  const menu = menuGroups(context);
+  const listed = new Set(menu.flatMap((group) => group.items));
   const more = destinationDefinitions.filter(
     (destination) =>
       !destination.elsewhere &&
-      !menu.includes(destination) &&
+      !listed.has(destination) &&
       destination.visible(context),
   );
   return markCurrentDestination(
     [
-      { id: 'menu', items: menu.map(item) },
+      ...menu.map((group) => ({ ...group, items: group.items.map(item) })),
       ...(more.length ? [{ ...moreGroup, items: more.map(item) }] : []),
     ],
     pathname,
+  );
+}
+
+/** The phone bar: a few of the same menu items, with the same current one. */
+export function buildPhoneNavigation(
+  session: SessionData,
+  groups: readonly ProductNavigationGroup[],
+): ProductNavigationItem[] {
+  const items = groups.flatMap((group) => group.items);
+  return phoneDestinations(navigationContext(session)).flatMap(({ id }) =>
+    items.filter((item) => item.id === id),
   );
 }
 

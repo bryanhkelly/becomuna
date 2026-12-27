@@ -100,6 +100,18 @@ BEGIN
       PERFORM becomuna_auth.submit_safeguarding_observation((sessions->>learner::text)::uuid,'synthetic-care-'||learner,v_report,op,learner,'self',NULL,NULL,at_time,'bullying','disclosed','Changed observation','Contacted designated staff');
       RAISE EXCEPTION 'changed replay accepted';
     EXCEPTION WHEN unique_violation THEN NULL; END;
+    -- The two reviewers are told once, with nothing from the report.
+    IF (SELECT array_agg(n.person_id ORDER BY n.person_id) FROM notifications n WHERE n.payload->>'reportId'=v_report::text)
+      IS DISTINCT FROM (SELECT array_agg(p ORDER BY p) FROM unnest(ARRAY[responder,deputy]) p)
+    THEN RAISE EXCEPTION 'report notice audience mismatch'; END IF;
+    IF EXISTS(SELECT 1 FROM notifications n WHERE n.payload->>'reportId'=v_report::text
+      AND (n.kind<>'safety' OR n.state<>'unread'
+        OR n.payload<>jsonb_build_object('source','safeguarding_report','reportId',v_report,'operationId',op)
+        OR becomuna_auth.notification_class(n.kind,n.payload)<>'emergency'))
+    THEN RAISE EXCEPTION 'report notice content mismatch'; END IF;
+    -- A reviewer who reports, or is reported on, is not told.
+    IF EXISTS(SELECT 1 FROM becomuna_auth.safeguarding_report_reviewers(op,responder,deputy))
+    THEN RAISE EXCEPTION 'reporter or subject would be told'; END IF;
     UPDATE operation_capabilities SET enabled=false WHERE id=capability_key;
     PERFORM becomuna_auth.submit_safeguarding_observation((sessions->>learner::text)::uuid,'synthetic-care-'||learner,v_report,op,learner,'self',NULL,NULL,at_time,'bullying','disclosed','Synthetic observation','Contacted designated staff');
     BEGIN
@@ -155,6 +167,9 @@ BEGIN
     UPDATE enrollments SET state='withdrawn',ends_at=now() WHERE id=en;
     PERFORM becomuna_auth.triage_safeguarding_observation((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_report,v_case,v_access,v_event,'Synthetic review');
     PERFORM becomuna_auth.triage_safeguarding_observation((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_report,v_case,v_access,v_event,'Synthetic review');
+    IF EXISTS(SELECT 1 FROM notifications n WHERE n.payload->>'reportId'=v_report::text AND n.state<>'archived')
+      OR NOT EXISTS(SELECT 1 FROM notifications n WHERE n.payload->>'reportId'=teacher_report::text AND n.state='unread')
+    THEN RAISE EXCEPTION 'triage did not archive only its own notice'; END IF;
     IF NOT EXISTS(SELECT 1 FROM safeguarding_reports r JOIN safeguarding_cases c ON c.id=r.case_id JOIN safeguarding_events e ON e.case_id=c.id WHERE r.id=v_report AND c.id=v_case AND c.case_owner_id=responder AND c.state='triaged' AND e.id=v_event) THEN RAISE EXCEPTION 'triage linkage missing'; END IF;
     IF EXISTS(SELECT 1 FROM safeguarding_case_access a WHERE a.case_id=v_case AND a.person_id<>responder) THEN RAISE EXCEPTION 'case access leaked'; END IF;
     SELECT count(*) INTO read_count FROM becomuna_auth.safeguarding_case_intake((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_case,50,NULL) x WHERE x.report_id=v_report;

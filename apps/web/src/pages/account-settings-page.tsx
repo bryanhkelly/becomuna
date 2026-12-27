@@ -380,7 +380,7 @@ export function AccountSettingsPage({ section: fixed }: { section?: string }) {
     ) : (
       <Panel
         title="Family & dependents"
-        description="Family records stay with the people you are authorized to represent."
+        description="Records for the children in your care."
       >
         <Button asChild variant="secondary">
           <Link to="/family">Open family</Link>
