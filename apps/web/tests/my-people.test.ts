@@ -4,6 +4,7 @@ import {
   accountStatusLabel,
   addPersonErrors,
   addPersonContact,
+  circlesBesideDirectories,
   emptyAddPersonDraft,
   invitationScopeKinds,
   SAVE_TO_CONTACTS,
@@ -240,4 +241,18 @@ void test('organization people are one entry each, without the reader', () => {
     people.get('cy')?.map((place) => place.organization.name),
     ['Harbor School', 'Hill School'],
   );
+});
+
+void test('a readable directory stands for its staff circle', () => {
+  const circles = [
+    { kind: 'teaching' as const, id: 'class' },
+    { kind: 'organization' as const, id: 'school' },
+    { kind: 'organization' as const, id: 'other' },
+  ];
+  assert.deepEqual(
+    circlesBesideDirectories(circles, destinations).map((item) => item.id),
+    ['class', 'other'],
+  );
+  assert.equal(circlesBesideDirectories(circles, undefined).length, 3);
+  assert.equal(relationshipLabel('site_leader'), 'Site leader');
 });

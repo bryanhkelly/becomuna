@@ -24,7 +24,7 @@ The authenticated actor never changes when a represented person is selected. Sco
 
 ## Lifecycle
 
-Invite, verify and activate identities; assign or revoke scoped authority; select workspace independently of identity. An invitation to an email already held by an established member of the organization is refused (`person_exists`) so another role is added to the existing person instead of creating a duplicate. Accepting the invitation activates the account, not the role: a person whose only roles are still offered meets a full-screen step before the workspace, where they accept each role or leave it for later. Until then the People page lists them as invited, under Everyone and under the organization. Program profiles can be corrected in place, with an audit event.
+Invite, verify and activate identities; assign or revoke scoped authority; select workspace independently of identity. An invitation to an email already held by an established member of the organization is refused (`person_exists`) so another role is added to the existing person instead of creating a duplicate. Accepting the invitation activates the account, not the role: a person whose only roles are still offered meets a full-screen step before the workspace, where they accept each role or leave it for later. Until then the People page lists them as invited, under Everyone and under the organization. Staff of one organization (administrators, site leaders, registrars, teachers, room facilitators and partner administrators) see each other's names and roles in People. Learners and guardians neither appear in that list nor receive it, and contact details still need the directory permission. Program profiles can be corrected in place, with an audit event.
 
 ## Authorization
 

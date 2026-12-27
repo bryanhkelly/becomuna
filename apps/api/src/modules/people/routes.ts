@@ -49,14 +49,14 @@ const myPeopleSchema = recordSchemaOf({
     items: recordSchemaOf({
       kind: {
         type: 'string',
-        enum: ['class', 'study_group', 'teaching', 'dependent'],
+        enum: ['class', 'study_group', 'teaching', 'dependent', 'organization'],
         description:
-          'class: a class the reader learns in. study_group: one of their active study groups. teaching: a class they teach. dependent: one of their children.',
+          'class: a class the reader learns in. study_group: one of their active study groups. teaching: a class they teach. dependent: one of their children. organization: the staff of an organization they are on the staff of.',
       },
       id: {
         ...uuidSchema,
         description:
-          'The class, the study group, or the child the circle is about.',
+          'The class, the study group, the child or the organization the circle is about.',
       },
       label: text,
       people: {
@@ -69,7 +69,7 @@ const myPeopleSchema = recordSchemaOf({
           relationship: {
             ...text,
             description:
-              "The person's class staff role (such as teacher), classmate, study_group_member, learner or guardian.",
+              "The person's class or organization staff role (such as teacher or site_leader), classmate, study_group_member, learner or guardian.",
           },
           context: {
             ...nullableText,
@@ -241,7 +241,7 @@ export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
         tags,
         security,
         description:
-          "The reader's circles: the staff, classmates and study group members of the classes they learn in, the learners, co-teachers and guardians of the classes they teach, and each child's class staff and other guardians. Contact details appear only where a learner shared them with the class.",
+          "The reader's circles: the staff, classmates and study group members of the classes they learn in, the learners, co-teachers and guardians of the classes they teach, each child's class staff and other guardians, and, for staff, the names and roles of the other staff of their organizations. Contact details appear only where a learner shared them with the class.",
         response: { 200: myPeopleSchema, ...errors },
       },
     },

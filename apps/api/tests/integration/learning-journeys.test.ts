@@ -824,6 +824,12 @@ void test(
         (circle) => circle.kind === 'class' && circle.id === IDS.classId,
       );
       assert.ok(learnerClass, JSON.stringify(learnerPeople.data));
+      assert.equal(
+        learnerPeople.data?.circles.some(
+          (circle) => circle.kind === 'organization',
+        ),
+        false,
+      );
       assert.deepEqual(
         learnerClass.people.map((person) => [
           person.personId,
@@ -897,6 +903,19 @@ void test(
       // Staff read their directory for contact details; circles share them
       // only between learners.
       assert.equal(taught?.shared, null);
+      // The other staff of the teacher's organization, by name and role (0200).
+      const staff = teacherPeople.data?.circles.find(
+        (circle) => circle.kind === 'organization' && circle.id === IDS.harbor,
+      );
+      assert.ok(staff?.people.length, JSON.stringify(teacherPeople.data));
+      assert.ok(
+        staff.people.every(
+          (person) =>
+            person.personId !== IDS.grace &&
+            !['learner', 'guardian'].includes(person.relationship) &&
+            person.shared === null,
+        ),
+      );
       const teacherShare = await client.PUT(
         '/api/v1/me/contact-sharing/{classId}/{personId}',
         sharingPath,
@@ -969,8 +988,8 @@ void test(
       );
       assert.equal(adminDestinations.response.status, 200);
       assert.equal(adminDestinations.data?.platformAccounts, true);
-      // A teacher has no organization directory: their People come from
-      // their own classes, never from the organization's staff list.
+      // A teacher has no organization directory: staff appear as a circle of
+      // names and roles instead.
       assert.deepEqual(adminDestinations.data?.organizations, []);
       const shortSearch = await client.GET('/api/v1/platform/accounts', {
         params: { query: { query: 'a' } },

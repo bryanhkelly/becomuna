@@ -1,7 +1,8 @@
 /** Presentation helpers for the People page of learners, guardians and
  * instructors: the circles the API returned, gathered by person. */
 
-export type CircleKind = 'class' | 'study_group' | 'teaching' | 'dependent';
+export type CircleKind =
+  'class' | 'study_group' | 'teaching' | 'dependent' | 'organization';
 
 export type SharedContacts = {
   sharedBy: 'self' | 'guardian';
@@ -41,6 +42,8 @@ const relationshipLabels: Record<string, string> = {
   guardian: 'Guardian',
   teacher: 'Teacher',
   registrar: 'Registrar',
+  organization_administrator: 'Organization administrator',
+  site_leader: 'Site leader',
 };
 
 export function relationshipLabel(code: string) {
@@ -102,6 +105,22 @@ export function viewedOrganization(
   const id = view.slice(ORGANIZATION_VIEW.length);
   return destinations?.organizations.find(
     (organization) => organization.organizationId === id,
+  );
+}
+
+/** The staff circles of organizations whose whole directory the reader may
+ * read add nothing to it, so the directory stands for them. */
+export function circlesBesideDirectories<
+  Item extends Pick<Circle, 'kind' | 'id'>,
+>(
+  circles: readonly Item[],
+  destinations: Pick<PeopleDestinations, 'organizations'> | undefined,
+) {
+  const directories = new Set(
+    destinations?.organizations.map((item) => item.organizationId),
+  );
+  return circles.filter(
+    (circle) => circle.kind !== 'organization' || !directories.has(circle.id),
   );
 }
 

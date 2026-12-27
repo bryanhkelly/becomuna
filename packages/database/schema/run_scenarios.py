@@ -85,6 +85,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "learning_requirement_automation.sql",
     ROOT / "schema" / "scenarios" / "review_recording_attendance.sql",
     ROOT / "schema" / "scenarios" / "site_launch_approval.sql",
+    ROOT / "schema" / "scenarios" / "staff_colleagues.sql",
 ]
 
 

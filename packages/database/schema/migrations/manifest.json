@@ -2003,6 +2003,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0199-api-queued-email and recorded its artifact checksum",
       "skippedMessage": "skipped 0199-api-queued-email; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0200-staff-colleagues",
+      "sql": "0200-staff-colleagues.sql",
+      "modelSha256": "1cd0de78aa86ce34f4712182155c0bde3f0261922f5ad3ddba62feaea8d62ae3",
+      "schemaSha256": "ecbcb218b842191a2825faac7f3202fd6b57ba9e9d513a030c17b107cb789142",
+      "artifact": "../forward/0200-staff-colleagues.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0200-staff-colleagues and recorded its artifact checksum",
+      "skippedMessage": "skipped 0200-staff-colleagues; recorded checksum matches the forward artifact"
     }
   ]
 }
