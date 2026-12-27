@@ -74,6 +74,18 @@ void test('offerings without a valid destination are left out', () => {
     undefined,
   );
   assert.equal(
+    offeringStructuredData(
+      [
+        {
+          ...offering,
+          action: { path: '/discover/22222222-2222-4222-8222-222222222222' },
+        },
+      ],
+      'https://app.example.test',
+    ),
+    undefined,
+  );
+  assert.equal(
     offeringStructuredData([], 'https://app.example.test'),
     undefined,
   );

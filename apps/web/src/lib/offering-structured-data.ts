@@ -1,4 +1,4 @@
-import { recordPath } from './record-routes.js';
+import { publicOfferingDestination } from './public-website.js';
 
 /** schema.org structured data for a published website's public offerings, so
  * search engines can show dates and prices. Built only from the public
@@ -14,9 +14,6 @@ export interface PublicOfferingFacts {
   prices: { amount: string; currency: string; validTo: string | null }[];
   action: { path: string };
 }
-
-const discoverPath =
-  /^\/discover\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Decimal text without trailing fractional zeros: "120.000000" -> "120". */
 function decimal(amount: string): string {
@@ -37,14 +34,9 @@ export function offeringStructuredData(
   appOrigin: string,
 ): Record<string, unknown> | undefined {
   const courses = items.flatMap((offering) => {
-    if (
-      !discoverPath.test(offering.action.path) ||
-      offering.action.path !==
-        recordPath({ kind: 'offering', deploymentId: offering.deploymentId })
-    ) {
-      return [];
-    }
-    const url = new URL(offering.action.path, appOrigin).href;
+    const destination = publicOfferingDestination(offering);
+    if (!destination) return [];
+    const url = new URL(destination, appOrigin).href;
     const instance: Record<string, unknown> = { '@type': 'CourseInstance' };
     if (offering.startsAt) instance['startDate'] = offering.startsAt;
     if (offering.endsAt) instance['endDate'] = offering.endsAt;

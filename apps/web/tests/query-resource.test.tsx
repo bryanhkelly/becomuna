@@ -8,6 +8,8 @@ import {
   useSdkQuery,
 } from '../src/lib/query.js';
 import { useSdkMutation } from '../src/lib/use-sdk-mutation.js';
+import { ApiRequestError } from '../src/lib/api-error.js';
+import { queryView } from '../src/lib/page-state.js';
 
 const dom = installTestDom();
 const { act, cleanup, renderHook, waitFor } =
@@ -78,4 +80,74 @@ void test('typed resource keys preserve argument boundaries and reuse matching r
   await waitFor(() => assert.equal(first.result.current.data, 1));
   assert.equal(second.result.current.data, 1);
   assert.equal(calls, 1);
+});
+
+void test('opted-in read-only view retains a successful read on known transient failure only', async () => {
+  let error: Error | undefined;
+  const read = () =>
+    error ? Promise.reject(error) : Promise.resolve('authorized');
+  const retained = renderHook(() =>
+    useSdkQuery('scope:retained', read, { retainOnTransientError: true }),
+  );
+  const legacy = renderHook(() => useSdkQuery('scope:retained', read));
+  await waitFor(() => assert.equal(retained.result.current.data, 'authorized'));
+  const timestamp = retained.result.current.lastUpdatedAt;
+  assert.ok(timestamp);
+  error = new ApiRequestError({
+    code: 'unavailable',
+    correlationId: 'test',
+    message: 'Unavailable',
+  });
+  await act(async () => {
+    await assert.rejects(retained.result.current.refetch());
+  });
+  assert.equal(retained.result.current.data, 'authorized');
+  assert.equal(retained.result.current.lastUpdatedAt, timestamp);
+  assert.equal(queryView(retained.result.current, 'Loading').kind, 'ready');
+  assert.equal(legacy.result.current.data, undefined);
+
+  error = new ApiRequestError({
+    code: 'forbidden',
+    correlationId: 'test',
+    message: 'Forbidden',
+  });
+  await act(async () => {
+    await assert.rejects(retained.result.current.refetch());
+  });
+  assert.equal(retained.result.current.data, undefined);
+  assert.equal(retained.result.current.lastUpdatedAt, undefined);
+  assert.equal(
+    queryView(retained.result.current, 'Loading').kind,
+    'restricted',
+  );
+});
+
+void test('unknown failures drop data and typed resource invalidation stays scoped', async () => {
+  const resource = defineSdkResource<[string], number>('typed');
+  let value = 1;
+  let fail = false;
+  const read = () =>
+    fail
+      ? Promise.reject(new Error('Unknown failure'))
+      : Promise.resolve(value);
+  const first = renderHook(() =>
+    resource.use('scope-a', ['one'], read, { retainOnTransientError: true }),
+  );
+  const second = renderHook(() =>
+    resource.use('scope-b', ['one'], read, { retainOnTransientError: true }),
+  );
+  await waitFor(() => assert.equal(first.result.current.data, 1));
+  await waitFor(() => assert.equal(second.result.current.data, 1));
+  value = 2;
+  await act(async () => {
+    await resource.invalidate('scope-a', ['one']);
+  });
+  assert.equal(first.result.current.data, 2);
+  assert.equal(second.result.current.data, 1);
+  fail = true;
+  await act(async () => {
+    await assert.rejects(resource.invalidate('scope-a', ['one']));
+  });
+  assert.equal(first.result.current.data, undefined);
+  assert.equal(second.result.current.data, 1);
 });

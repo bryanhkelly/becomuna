@@ -18,6 +18,24 @@ export interface DomainProvider {
   inspect(reference: string, hostname: string): Promise<DomainReceipt>;
 }
 
+/** Safe diagnostics only: no response body, token, hostname or raw cause.
+ * A provider error never proves a POST was not applied. A caller must inspect
+ * the provider's authoritative state before retrying an uncertain write. */
+export class DomainProviderError extends Error {
+  constructor(
+    readonly operation: 'inspect' | 'search' | 'provision',
+    readonly kind: 'http' | 'transport' | 'invalid_response' | 'correlation',
+    readonly httpStatus?: number,
+  ) {
+    super('Domain provider outcome unconfirmed');
+    this.name = 'DomainProviderError';
+  }
+
+  get mayHaveApplied(): boolean {
+    return this.operation === 'provision';
+  }
+}
+
 /** Visitors reach the website only once both the domain and its certificate work. */
 export function domainReady(receipt: DomainReceipt): boolean {
   return (

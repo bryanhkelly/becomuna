@@ -1,4 +1,3 @@
-import { URL } from 'node:url';
 import {
   isInstalledRendererContract,
   renderWebsiteSnapshot,
@@ -7,10 +6,10 @@ import type { SiteOfferingsInput } from '../../../../../packages/website-rendere
 import { ApiError } from '../../foundation/errors.js';
 import type { SiteMediaObject } from './contracts.js';
 
-type DeliveredMedia = Omit<SiteMediaObject, 'organizationId' | 'sha256'> & {
-  url: string;
-  expiresInSeconds: number;
-};
+import {
+  projectWebsiteMedia,
+  type DeliveredMedia,
+} from './website-media-projection.js';
 
 /**
  * The SQL resolver is the authority for the exact revision, template, brand
@@ -38,26 +37,14 @@ export function projectRenderedWebsite(
     }
     return null;
   }
+  // A mismatch in an authorized media projection is an internal fault,
+  // not a tenant-curatable revision problem. Keep the renderer's immutable
+  // contract and its validation path unchanged.
+  const { media, mediaOrigins } = projectWebsiteMedia(
+    snapshot.media,
+    delivered,
+  );
   try {
-    const media = delivered.map((item) => {
-      const originals = snapshot.media.filter(
-        (source) =>
-          source.source === item.source &&
-          source.purpose === item.purpose &&
-          source.assetId === item.assetId &&
-          source.contentType === item.contentType &&
-          source.size === item.size,
-      );
-      if (originals.length !== 1 || !originals[0]) {
-        throw new Error('Authorized media projection mismatch');
-      }
-      return { ...item, sha256: originals[0].sha256 };
-    });
-    // URLs come only from the configured trusted SiteMediaSigner. Do not
-    // accept an origin from the stored definition or any HTTP input.
-    const mediaOrigins = [
-      ...new Set(media.map((item) => new URL(item.url).origin)),
-    ];
     const renderedWebsite = renderWebsiteSnapshot(
       {
         templateContract: snapshot.template_contract,

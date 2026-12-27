@@ -67,3 +67,111 @@ void test('all readbacks settle even if one callback fails', async () => {
   assert.equal(result.current.result, 'receipt');
   assert.ok(result.current.refreshError instanceof Error);
 });
+
+void test('changing draft scopes hides feedback and preserves unresolved command keys', async () => {
+  const keys: string[] = [];
+  const command = (key: string) => {
+    keys.push(key);
+    return Promise.reject(new Error('Outcome uncertain'));
+  };
+  const { result, rerender } = renderHook(
+    ({ scope }) => useSdkMutation<string>(scope),
+    { initialProps: { scope: 'record-a' } },
+  );
+  await act(async () => {
+    await result.current.execute(command, { intent: 'same draft' });
+  });
+  assert.ok(result.current.error);
+  rerender({ scope: 'record-b' });
+  assert.equal(result.current.error, undefined);
+  await act(async () => {
+    await result.current.execute(command, { intent: 'same draft' });
+  });
+  rerender({ scope: 'record-a' });
+  assert.equal(result.current.error, undefined);
+  await act(async () => {
+    await result.current.execute(command, { intent: 'same draft' });
+  });
+  assert.notEqual(keys[0], keys[1]);
+  assert.equal(keys[0], keys[2]);
+});
+
+void test('late acceptance from another draft cannot publish or call its callback', async () => {
+  const { result, rerender } = renderHook(
+    ({ scope }) => useSdkMutation<string>(scope),
+    { initialProps: { scope: 'record-a' } },
+  );
+  let finish!: (value: string) => void;
+  let accepted = false;
+  const pending = new Promise<string>((resolve) => {
+    finish = resolve;
+  });
+  let execution: Promise<string | undefined> | undefined;
+  act(() => {
+    execution = result.current.execute(() => pending, {
+      onAccepted: () => {
+        accepted = true;
+      },
+    });
+  });
+  assert.equal(result.current.pending, true);
+  rerender({ scope: 'record-b' });
+  assert.equal(result.current.pending, false);
+  await act(async () => {
+    await result.current.execute(() => Promise.resolve('record-b-receipt'));
+  });
+  await act(async () => {
+    finish('record-a-receipt');
+    await execution;
+  });
+  assert.equal(accepted, false);
+  assert.equal(result.current.result, 'record-b-receipt');
+});
+
+void test('returning to an in-flight draft requires reconciliation without detached callbacks', async () => {
+  const { result, rerender } = renderHook(
+    ({ scope }) => useSdkMutation<string>(scope),
+    { initialProps: { scope: 'record-a' } },
+  );
+  let finish!: (value: string) => void;
+  const keys: string[] = [];
+  let accepted = false;
+  const pending = new Promise<string>((resolve) => {
+    finish = resolve;
+  });
+  let execution: Promise<string | undefined> | undefined;
+  act(() => {
+    execution = result.current.execute(
+      (key) => {
+        keys.push(key);
+        return pending;
+      },
+      {
+        intent: 'same',
+        onAccepted: () => {
+          accepted = true;
+        },
+      },
+    );
+  });
+  rerender({ scope: 'record-b' });
+  rerender({ scope: 'record-a' });
+  assert.equal(result.current.pending, true);
+  await act(async () => {
+    finish('accepted');
+    await execution;
+  });
+  assert.equal(result.current.pending, false);
+  assert.equal(accepted, false);
+  await act(async () => {
+    await result.current.execute(
+      (key) => {
+        keys.push(key);
+        return Promise.resolve('reconciled');
+      },
+      { intent: 'same' },
+    );
+  });
+  assert.equal(keys[0], keys[1]);
+  assert.equal(result.current.result, 'reconciled');
+});

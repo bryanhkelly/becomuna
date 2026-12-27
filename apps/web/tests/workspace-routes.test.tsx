@@ -136,6 +136,13 @@ void test('every record address opens a registered page, not a redirect or the f
     },
     { kind: 'session', occurrenceId: id },
     { kind: 'deployment', deploymentId: id },
+    { kind: 'program', programId: id },
+    {
+      kind: 'program-enrollment',
+      organizationId: id,
+      personId: id,
+      enrollmentId: id,
+    },
     { kind: 'offering', deploymentId: id },
     { kind: 'event', eventId: id },
     { kind: 'personal-event', eventId: id },
@@ -145,11 +152,30 @@ void test('every record address opens a registered page, not a redirect or the f
     { kind: 'purchase', invoiceId: id },
   ];
   const kinds = new Set(refs.map((ref) => ref.kind));
-  assert.equal(kinds.size, 13, 'every record kind is covered');
+  assert.equal(kinds.size, 15, 'every record kind is covered');
   for (const ref of refs) {
     const location = recordPath(ref).split('?')[0] ?? '';
     const match = matchRoutes([...workspaceRoutes], location)?.at(-1);
     assert.ok(match && match.route.path !== '*', `${ref.kind}: ${location}`);
     assert.notEqual(match.route.elementName, 'Navigate', location);
   }
+});
+
+void test('record route parameters and view parameters are encoded exactly once', () => {
+  assert.equal(
+    recordPath({
+      kind: 'person',
+      organizationId: 'org/one',
+      personId: 'person?one',
+    }),
+    '/organizations/org%2Fone/people/person%3Fone',
+  );
+  assert.equal(
+    recordPath({
+      kind: 'class',
+      classId: 'class',
+      view: { as: 'teaching', tab: 'a&b' },
+    }),
+    '/teaching/classes/class?view=a%26b',
+  );
 });

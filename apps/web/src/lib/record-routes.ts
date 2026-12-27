@@ -1,3 +1,5 @@
+import type { ActivityRoutePattern } from './activity-route-policy.js';
+
 /**
  * One address per kind of record. Every link that opens a record builds its
  * address here, so a record has one URL wherever it is named and a kind with
@@ -67,21 +69,48 @@ const recordLabels: Record<RecordKind, string> = {
 
 const segment = encodeURIComponent;
 
+/** Build only classified canonical routes, with their named params checked by
+ * TypeScript and encoded once. Route classification is never authorization. */
+type RouteParam<P extends string> =
+  P extends `${string}:${infer Name}/${infer Tail}`
+    ? Name | RouteParam<Tail>
+    : P extends `${string}:${infer Name}`
+      ? Name
+      : never;
+
+function classifiedPath<P extends ActivityRoutePattern>(
+  path: P,
+  parameters: Record<RouteParam<NoInfer<P>>, string>,
+): string {
+  return path.replace(
+    /:([a-zA-Z][a-zA-Z0-9]*)/g,
+    (_match, name: RouteParam<P>) => segment(parameters[name]),
+  );
+}
+
 function withTab(path: string, tab: string | undefined) {
   return tab ? `${path}?view=${segment(tab)}` : path;
 }
 
 function classPath(classId: string, view: ClassView = { as: 'record' }) {
-  const id = segment(classId);
   switch (view.as) {
     case 'record':
-      return `/classes/${id}`;
+      return classifiedPath('/classes/:classId', { classId });
     case 'learner':
-      return withTab(`/learning/classes/${id}`, view.tab);
+      return withTab(
+        classifiedPath('/learning/classes/:classId', { classId }),
+        view.tab,
+      );
     case 'teaching':
-      return withTab(`/teaching/classes/${id}`, view.tab);
+      return withTab(
+        classifiedPath('/teaching/classes/:classId', { classId }),
+        view.tab,
+      );
     case 'family-grades':
-      return `/family/classes/${id}/grades${view.learnerId ? `?learnerId=${segment(view.learnerId)}` : ''}`;
+      return (
+        classifiedPath('/family/classes/:classId/grades', { classId }) +
+        (view.learnerId ? `?learnerId=${segment(view.learnerId)}` : '')
+      );
   }
 }
 
@@ -93,35 +122,68 @@ export function recordPath(ref: RecordRef): string;
 export function recordPath(ref: RecordRef): string {
   switch (ref.kind) {
     case 'organization':
-      return `/organizations/${segment(ref.organizationId)}`;
+      return classifiedPath('/organizations/:organizationId', {
+        organizationId: ref.organizationId,
+      });
     case 'site':
-      return `/organizations/${segment(ref.organizationId)}/sites/${segment(ref.siteId)}/settings`;
+      return classifiedPath(
+        '/organizations/:organizationId/sites/:siteId/settings',
+        { organizationId: ref.organizationId, siteId: ref.siteId },
+      );
     case 'person':
-      return `/organizations/${segment(ref.organizationId)}/people/${segment(ref.personId)}`;
+      return classifiedPath('/organizations/:organizationId/people/:personId', {
+        organizationId: ref.organizationId,
+        personId: ref.personId,
+      });
     case 'program-enrollment':
-      return `/organizations/${segment(ref.organizationId)}/people/${segment(ref.personId)}?section=learning&enrollment=${segment(ref.enrollmentId)}`;
+      return (
+        classifiedPath('/organizations/:organizationId/people/:personId', {
+          organizationId: ref.organizationId,
+          personId: ref.personId,
+        }) + `?section=learning&enrollment=${segment(ref.enrollmentId)}`
+      );
     case 'class':
       return classPath(ref.classId, ref.view);
     case 'session':
-      return `/sessions/${segment(ref.occurrenceId)}`;
+      return classifiedPath('/sessions/:occurrenceId', {
+        occurrenceId: ref.occurrenceId,
+      });
     case 'deployment':
-      return `/deployments/${segment(ref.deploymentId)}`;
+      return classifiedPath('/deployments/:deploymentId', {
+        deploymentId: ref.deploymentId,
+      });
     case 'program':
-      return `/programs/${segment(ref.programId)}`;
+      return classifiedPath('/programs/:programId', {
+        programId: ref.programId,
+      });
     case 'offering':
-      return `/discover/${segment(ref.deploymentId)}`;
+      return classifiedPath('/discover/:deploymentId', {
+        deploymentId: ref.deploymentId,
+      });
     case 'event':
-      return `/calendar/events/${segment(ref.eventId)}`;
+      return classifiedPath('/calendar/events/:eventId', {
+        eventId: ref.eventId,
+      });
     case 'personal-event':
-      return `/calendar/appointments/${segment(ref.eventId)}`;
+      return classifiedPath('/calendar/appointments/:eventId', {
+        eventId: ref.eventId,
+      });
     case 'alert':
-      return `/alerts/${segment(ref.alertId)}`;
+      return classifiedPath('/alerts/:alertId', { alertId: ref.alertId });
     case 'campaign':
-      return `/organizations/${segment(ref.organizationId)}/campaigns/${segment(ref.campaignId)}`;
+      return classifiedPath(
+        '/organizations/:organizationId/campaigns/:campaignId',
+        { organizationId: ref.organizationId, campaignId: ref.campaignId },
+      );
     case 'invoice':
-      return `/organizations/${segment(ref.organizationId)}/billing/${segment(ref.invoiceId)}`;
+      return classifiedPath(
+        '/organizations/:organizationId/billing/:invoiceId',
+        { organizationId: ref.organizationId, invoiceId: ref.invoiceId },
+      );
     case 'purchase':
-      return `/me/purchases/${segment(ref.invoiceId)}`;
+      return classifiedPath('/me/purchases/:invoiceId', {
+        invoiceId: ref.invoiceId,
+      });
   }
 }
 
