@@ -16,9 +16,15 @@ It is release-first: starting a conversation then shares it with guardians, so t
 - `private-messages.test.ts`, through the API: a guardian without a workspace reads the conversation; after the child sends a safety alert, their conversations and notifications are unchanged and its address is not found.
 - The browser check has a registrar write to a child after seeing the notice, and the guardian read it without a reply box, at 390 and 1440 pixels.
 
+## Primary application
+
+Applied to `becomuna_v1` at 2026-12-27 21:58:17 UTC, as the product owner directed ("Merge and migrate, then start cycle 4"), while the live API reported `a04e8da`, which carries it.
+
+- One guarded statement checked the last ledger row and the artifact checksum, applied the artifact and recorded it.
+- Read back separately: 217 rows with the expected checksums. The app role can run the five reads and none of the four internal functions; the public role can run none. The API stayed ready.
+
 ## Remaining work
 
-- Merge to main and apply to the primary database, each with the product owner's go-ahead.
 - Safety alerts are off everywhere until a qualified review. Until then a child's private way to reach staff is the safety report on the support page.
 - Conversations that began before this stay closed to guardians, and can still be continued.
 
