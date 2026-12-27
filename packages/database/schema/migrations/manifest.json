@@ -1997,7 +1997,7 @@
       "version": "0199-api-queued-email",
       "sql": "0199-api-queued-email.sql",
       "modelSha256": "1cd0de78aa86ce34f4712182155c0bde3f0261922f5ad3ddba62feaea8d62ae3",
-      "schemaSha256": "c9e7e5bf9c9fff00268f45c2468226093786737d97afc22d0d5942c6368c46fd",
+      "schemaSha256": "a3e38e884622a52370790b24727a3606a75a3ffcc452fbe007b3a0fcec82ef6f",
       "artifact": "../forward/0199-api-queued-email.sql",
       "recordChecksums": true,
       "releaseFirst": true,
