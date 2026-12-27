@@ -10,6 +10,7 @@ import { createPageLinker } from './links.mjs';
 import { interactionScript } from './interactions.mjs';
 import { scheduleInteractionScript } from './schedule.mjs';
 import { responsiveCss } from './responsive.mjs';
+import { homeLayoutCss } from './home-layouts.mjs';
 import { navigationScript } from './navigation.mjs';
 import { requireWebsiteSpec } from './validate-website.mjs';
 
@@ -49,6 +50,7 @@ export function renderPage({
     pageHref,
     compositionId: composition.id,
     mediaLibrary: registry.mediaLibrary,
+    presentedItems: new Set(),
     mediaBudget: { embeddedChars:0, heroSeen:false },
   };
   ctx.headingPolicy = { contentOwnsTitle: hasContentHeading(composition.regions, ctx, registry), introRendered: false };
@@ -66,7 +68,7 @@ export function renderPage({
 <title>${escapeHtml(page.title)} · ${escapeHtml(website.name)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="stylesheet" href="${fontLinkForPack(pack, brand)}"/>
-<style>[hidden]{display:none!important} :root{${varDecl}} ${baseCss()} ${componentStyles()} ${presentationCss()} ${responsiveCss()}</style>
+<style>[hidden]{display:none!important} :root{${varDecl}} ${baseCss()} ${componentStyles()} ${presentationCss()} ${responsiveCss()} ${homeLayoutCss()}</style>
 </head><body class="wt-shell wt-pack-${escapeHtml(pack.id)} ${presentationClasses(pack)}" data-activity-page="${escapeHtml(page.id)}" data-wt-pack="${escapeHtml(pack.id)}" data-wt-intent="${escapeHtml(page.intent)}" data-wt-composition="${escapeHtml(composition.id)}">
 <a class="wt-skip" href="#main" data-activity-ignore="accessibility">Skip to content</a>
 ${masthead}

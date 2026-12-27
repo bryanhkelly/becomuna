@@ -9,7 +9,7 @@ import { verifyReferenceBundle } from './verify-reference-bundle.mjs';
  *
  * The executable modules, governed compositions, component vocabulary and
  * design packs live in ./bundle, imported byte-for-byte from the
- * website-templates reference release 1.21.0 and pinned by the manifest
+ * website-templates reference release 1.22.0 and pinned by the manifest
  * digest below. Becomuna owns this copy; this adapter owns the production
  * delivery boundary: strict tenant input, no scripts or remote resources,
  * one sandboxed embedded document, and fail-closed handling of reference
@@ -23,13 +23,13 @@ import { verifyReferenceBundle } from './verify-reference-bundle.mjs';
  * content can never author an offer or an external link.
  */
 export const installedSiteKind = 'becomuna-website-pack/v2';
-export const siteRendererVersion = '1.21.0';
+export const siteRendererVersion = '1.22.0';
 export const bundleManifestPath =
-  'releases/candidate/reference-1.21.0/manifest.json';
+  'releases/candidate/reference-1.22.0/manifest.json';
 export const bundleManifestSha256 =
-  '26ae29804e9cc7a88152aa78761808d1ef2ebb01e855c83bb88e2d574f57ffa3';
+  '85dfdf823bd04e02b7443b277988b38c4a699c7457baf1890afa64148eb983cf';
 /** Upstream website-templates commit the bundle bytes were imported from. */
-export const bundleSourceRevision = '3026418718dab26fa213e72db58c9809946b1940';
+export const bundleSourceRevision = '19eb501d21c74a76cf2f1bb914b1127518167657';
 export const bundleReleaseId = 'website-templates-reference';
 export const bundleRoot = fileURLToPath(new URL('./bundle/', import.meta.url));
 
@@ -53,6 +53,7 @@ try {
     presentationModule,
     componentsModule,
     responsiveModule,
+    homeLayoutsModule,
     utilModule,
     websiteModule,
     brandModule,
@@ -69,6 +70,7 @@ try {
       'presentation.mjs',
       'render-components.mjs',
       'responsive.mjs',
+      'home-layouts.mjs',
       'util.mjs',
       'validate-website.mjs',
       'brand-colors.mjs',
@@ -105,6 +107,7 @@ try {
     validatePresentation: presentationModule.validatePresentation,
     componentStyles: componentsModule.componentStyles,
     responsiveCss: responsiveModule.responsiveCss,
+    homeLayoutCss: homeLayoutsModule.homeLayoutCss,
     escapeHtml: utilModule.escapeHtml,
     requireWebsiteSpec: websiteModule.requireWebsiteSpec,
     brandColors: brandModule.brandColors,
@@ -602,6 +605,21 @@ function linkFeaturedClass(html, page, classes, pageHref, rt) {
 }
 
 /**
+ * The pinned release opens sub-page menus from a scripted button. This
+ * document runs no scripts, so with a mouse or trackpad a menu opens while its
+ * item is hovered or holds keyboard focus. Touch and narrow screens keep every
+ * sub-page listed.
+ */
+const subnavCss =
+  '@media (min-width:800px) and (hover:hover){' +
+  '.wt-nav>li:has(>.wt-subnav){position:relative}' +
+  '.wt-nav>li:has(>.wt-subnav)>a::after{content:"";width:.4rem;height:.4rem;margin-inline-start:.5rem;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-25%) rotate(45deg)}' +
+  '.wt-nav>li>.wt-subnav{display:none;position:absolute;top:100%;inset-inline-start:-.75rem;z-index:5;width:max-content;max-width:min(20rem,80vw);padding:.35rem .75rem;background:var(--wt-canvas);border:1px solid var(--wt-line);border-radius:var(--wt-radius);text-align:start}' +
+  '.wt-nav>li:nth-child(n+3):nth-last-child(-n+2)>.wt-subnav{inset-inline:auto 0}' +
+  '.wt-nav>li:is(:hover,:focus-within)>.wt-subnav{display:block}' +
+  '}';
+
+/**
  * One script-free, self-contained document holding every page. Navigation
  * uses in-document fragments so it works inside a sandboxed srcdoc frame.
  */
@@ -641,6 +659,8 @@ export function renderSiteDocument(
       // reference sample assets never reach a tenant document.
       mediaLibrary: null,
       mediaBudget: { embeddedChars: 0, heroSeen: false },
+      // A detail page's related list omits the person it already presents.
+      presentedItems: new Set(),
     };
     ctx.headingPolicy = {
       contentOwnsTitle: rt.hasContentHeading(
@@ -718,6 +738,10 @@ export function renderSiteDocument(
     rt.presentationCss() +
     ' ' +
     rt.responsiveCss() +
+    ' ' +
+    rt.homeLayoutCss() +
+    ' ' +
+    subnavCss +
     ' .wt-shell.site-page{display:none}' +
     '.wt-shell.site-page:target,.wt-shell.site-page:has(:target){display:flex}' +
     'body:not(:has(.site-page:target,.site-page :target))>.wt-shell.site-page[data-home]{display:flex}' +

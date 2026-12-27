@@ -15,21 +15,28 @@ import { campaignInnerHtml } from './campaign-layouts.mjs';
 import { scheduleInnerHtml } from './schedule.mjs';
 import { mediaHtml } from './media.mjs';
 import { pageForIntent, itemDestination } from './links.mjs';
+import { HOME_COLLECTIONS, HOME_LINK_LAYOUTS, groupByKind } from './home-layouts.mjs';
 
 function navHtml(ctx) {
   const { website, activePageId } = ctx;
   const pagesById = new Map((website.pages ?? []).map((p) => [p.id, p]));
-  function link(node) {
+  let menus = 0;
+  const contains = (node, id) => (node.children ?? []).some((c) => c.id === id || contains(c, id));
+  function link(node, depth = 0) {
     const page = pagesById.get(node.id);
     if (!page) return '';
     const children = (node.children ?? [])
-      .map((c) => link(c))
+      .map((c) => link(c, depth + 1))
       .filter(Boolean)
       .join('');
-    const sub = children ? `<ul class="wt-subnav">${children}</ul>` : '';
+    // Only the first level opens as a menu. Without JavaScript the toggle stays hidden and the list stays visible.
+    const menuId = children && depth === 0 ? `wt-subnav-${++menus}` : '';
+    const toggle = menuId ? `<button class="wt-subnav-toggle" type="button" data-wt-subnav-toggle data-activity-action="website.navigation.toggle" aria-controls="${menuId}" aria-expanded="true" hidden><span class="wt-sr">More in ${escapeHtml(page.title)}</span></button>` : '';
+    const sub = children ? `${toggle}<ul class="wt-subnav"${menuId ? ` id="${menuId}"` : ''}>${children}</ul>` : '';
     const active = node.id === activePageId ? ' aria-current="page"' : '';
     const href = ctx.pageHref ? ctx.pageHref(node.id) : `?page=${escapeHtml(node.id)}`;
-    return `<li><a href="${href}" data-activity-action="website.navigation.select" data-activity-target="${escapeHtml(node.id)}"${active}>${escapeHtml(page.title)}</a>${sub}</li>`;
+    const section = menuId && contains(node, activePageId) ? ' class="is-current-section"' : '';
+    return `<li${section}><a href="${href}" data-activity-action="website.navigation.select" data-activity-target="${escapeHtml(node.id)}"${active}>${escapeHtml(page.title)}</a>${sub}</li>`;
   }
   const items = (website.nav ?? []).map((n) => link(n)).join('');
   return `<ul class="wt-nav">${items}</ul>`;
@@ -129,7 +136,8 @@ function hero(variant, _node, ctx) {
 }
 
 function homeSupport(variant, _node, ctx) {
-  const tone = variant === 'auto' ? packSkin(ctx.pack).heroTone : variant;
+  const arranged = HOME_LINK_LAYOUTS.includes(variant);
+  const tone = variant === 'auto' || arranged ? packSkin(ctx.pack).heroTone : variant;
   const paths = tone === 'workspace'
     ? [['search','collection'],['schedule'],['information']]
     : tone === 'hub'
@@ -138,6 +146,9 @@ function homeSupport(variant, _node, ctx) {
   const seen = new Set();
   const pages = paths.map(intents => pageForIntent(ctx.website, intents, ctx.page.id)).filter(p => p && !seen.has(p.id) && seen.add(p.id));
   if (!pages.length) return '';
+  if (arranged) {
+    return `<nav class="wt-home-support" aria-label="Highlights"><ul class="wt-links wt-links--${escapeHtml(variant)}">${pages.map(p => `<li><a href="${ctx.pageHref(p.id)}" data-activity-action="website.overview.navigate" data-activity-target="${escapeHtml(p.id)}">${escapeHtml(p.title ?? p.id)}</a>${p.description ? `<p>${escapeHtml(p.description)}</p>` : ''}</li>`).join('')}</ul></nav>`;
+  }
   return `<section class="wt-home-support wt-home-support--${escapeHtml(tone)}" aria-label="Highlights">
   <div class="wt-grid wt-grid--3">${pages.map(p => `<article class="wt-card"><h2 class="wt-display"><a href="${ctx.pageHref(p.id)}" data-activity-action="website.overview.navigate" data-activity-target="${escapeHtml(p.id)}">${escapeHtml(p.title ?? p.id)}</a></h2>${p.description ? `<p>${escapeHtml(p.description)}</p>` : ''}</article>`).join('')}</div></section>`;
 }
@@ -168,6 +179,8 @@ export function itemCollection(variant, node, ctx) {
   const { page, website } = ctx;
   const isSearch = variant === 'search-results';
   let allItems = isSearch ? (website.items ?? []) : collectionScope(page, website, node, variant);
+  // A related list does not repeat an entry the page has already presented, such as a class's facilitator.
+  if (node?.bind?.scope === 'related') allItems = allItems.filter((item) => !ctx.presentedItems?.has(item.id));
   const spotlighted = !isSearch && variant === 'editorial' && ctx.compositionId === 'collection-editorial' && allItems.length > 0;
   if (spotlighted) allItems = allItems.slice(1);
   const items = allItems.slice(0, LIMITS.maxCollectionItems);
@@ -180,6 +193,7 @@ export function itemCollection(variant, node, ctx) {
   }
   const cardCls = `wt-item wt-item--${escapeHtml(variant)} wt-item--card-${packSkin(ctx.pack).card}`;
   const sectionIds = new Set(page.items ?? []);
+  const level = variant === 'kinds' ? 'h3' : 'h2';
   const cardList = items.map((item) => {
     const destination = itemLink(ctx, item);
     const href = destination && itemDestination(website, item)?.id !== page.id ? destination : null;
@@ -190,7 +204,7 @@ export function itemCollection(variant, node, ctx) {
         ${image ? `<div class="wt-item__media">${image}</div>` : ''}
         <div class="wt-item__body">
           <p class="wt-item__meta"><span>${escapeHtml(item.kind)}</span>${duration ? `<span class="wt-item__duration">${escapeHtml(duration)}</span>` : ''}</p>
-          <h2 class="wt-display">${href ? `<a href="${href}" data-activity-action="website.content.open">${escapeHtml(item.title)}</a>` : escapeHtml(item.title)}</h2>
+          <${level} class="wt-display">${href ? `<a href="${href}" data-activity-action="website.content.open">${escapeHtml(item.title)}</a>` : escapeHtml(item.title)}</${level}>
           ${summary ? `<p class="wt-item__summary">${escapeHtml(summary)}</p>` : ''}
           ${offerHtml(item)}
         </div>
@@ -205,10 +219,13 @@ export function itemCollection(variant, node, ctx) {
   else if (variant === 'editorial' || variant === 'editorial-related') layout = 'wt-collection wt-collection--editorial';
   else if (variant === 'tiles') layout = 'wt-collection wt-collection--tiles';
   else if (variant === 'featured') layout = 'wt-collection wt-collection--featured';
+  else if (HOME_COLLECTIONS.includes(variant)) layout = `wt-collection wt-collection--home wt-collection--${variant}`;
 
   const cards = variant === 'featured' && cardList.length > 1
     ? cardList[0] + '<div class="wt-collection__rest">' + cardList.slice(1).join('') + '</div>'
-    : cardList.join('');
+    : variant === 'kinds'
+      ? groupByKind(items, cardList).map(({ heading, entries }) => `<section class="wt-kind"><h2 class="wt-display wt-kind__heading">${escapeHtml(heading)}</h2>${entries.join('')}</section>`).join('')
+      : cardList.join('');
   const limitNote = allItems.length > LIMITS.maxCollectionItems
     ? `<p class="wt-muted">Showing the first ${LIMITS.maxCollectionItems} of ${allItems.length} items.</p>` : '';
   const status = !isSearch && allItems.length ? '<p class="wt-sr" role="status" data-wt-search-status></p>' : '';
@@ -217,6 +234,7 @@ export function itemCollection(variant, node, ctx) {
 
 function detailHero(variant, _node, ctx) {
   const content = detailContent(ctx.page, ctx.website);
+  if (content.person) ctx.presentedItems?.add(content.person.id);
   return detailInnerHtml(variant, ctx, {
     ...content,
     pageHref: ctx.pageHref,
