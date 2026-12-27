@@ -2786,7 +2786,7 @@ try {
             },
           });
           assert.equal(registration.response.status, 201);
-          const token = registration.data.credential;
+          let token = registration.data.credential;
           const personal = createBecomunaClient({
             baseUrl: apiUrl,
             accessToken: () => token,
@@ -2855,12 +2855,16 @@ try {
             await accept.click();
             assert.equal((await acceptance).status(), 200);
             await recipient.waitForURL(webUrl + '/');
-            assert.deepEqual(await readPending(), []);
             // Wait for the restored authenticated shell after acceptance before
             // leaving it. Role acceptance can re-resolve the operation and
             // briefly unmount the shell; navigate through the user's actual
             // account action, then prove the empty read survives a full reload.
             await assertWorkspace(recipient);
+            // Opening the accepted workspace replaces the session credential.
+            token = await recipient.evaluate(() =>
+              globalThis.sessionStorage.getItem('becomuna.app.token'),
+            );
+            assert.deepEqual(await readPending(), []);
             const noPending = recipient.getByText(
               'No pending role invitations.',
               { exact: true },

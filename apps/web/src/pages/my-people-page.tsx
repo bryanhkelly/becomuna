@@ -160,6 +160,8 @@ type PlatformAccount = {
 function organizationRow(
   person: OrganizationPerson,
   organization: { organizationId: string; name: string } | undefined,
+  /** Everyone mixes organizations, so each role there names its own. */
+  nameOrganization = false,
 ): PeopleDirectoryRow {
   return {
     id: person.personId,
@@ -180,7 +182,9 @@ function organizationRow(
       scope:
         role.scopeKind === 'organization'
           ? (organization?.name ?? 'Organization')
-          : readableCode(role.scopeKind),
+          : nameOrganization && organization
+            ? `${organization.name}, ${readableCode(role.scopeKind).toLowerCase()}`
+            : readableCode(role.scopeKind),
       ...(role.state === 'active'
         ? {}
         : { state: role.state === 'pending' ? 'invited' : role.state }),
@@ -360,7 +364,7 @@ export function MyPeoplePage() {
   const colleagueRows = new Map(
     [...colleaguePlaces].map(([personId, places]) => {
       const parts = places.map(({ organization, person }) =>
-        organizationRow(person, organization),
+        organizationRow(person, organization, true),
       );
       return [
         personId,
