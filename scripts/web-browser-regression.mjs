@@ -2783,6 +2783,20 @@ try {
           await staffRow.waitFor();
           await managerPage.reload();
           await staffRow.waitFor();
+          // An invited person is listed under Everyone before accepting.
+          await managerPage.goto(new URL('/people', webUrl).toString());
+          await managerPage
+            .getByRole('row')
+            .filter({ hasText: 'Pending Registrar' })
+            .getByText(/invited/i)
+            .first()
+            .waitFor();
+          await managerPage.screenshot({
+            path: evidence + '/people-everyone-invited.png',
+            fullPage: true,
+          });
+          await managerPage.goto(new URL(peopleUrl, webUrl).toString());
+          await staffRow.waitFor();
           const guest = createBecomunaClient({ baseUrl: apiUrl });
           const registration = await guest.POST('/api/v1/auth/registrations', {
             body: {
@@ -2792,7 +2806,7 @@ try {
             },
           });
           assert.equal(registration.response.status, 201);
-          const token = registration.data.credential;
+          let token = registration.data.credential;
           const personal = createBecomunaClient({
             baseUrl: apiUrl,
             accessToken: () => token,
@@ -2821,7 +2835,33 @@ try {
               '/me/role-invitation',
               webUrl,
             ).toString();
-            await recipient.goto(destination);
+            // The offered role is its own screen before the workspace.
+            await recipient.goto(webUrl);
+            const welcome = recipient.getByRole('heading', {
+              name: 'Welcome, Pending',
+            });
+            await welcome.waitFor();
+            assert.equal(
+              await recipient.locator('[data-product-shell]').count(),
+              0,
+            );
+            await recipient.screenshot({
+              path: evidence + '/role-acceptance.png',
+              fullPage: true,
+            });
+            // "Not now" opens the workspace and lasts through a reload.
+            await recipient.getByRole('button', { name: 'Not now' }).click();
+            await assertWorkspace(recipient);
+            await recipient.reload();
+            await assertWorkspace(recipient);
+            assert.deepEqual(await readPending(), [invitation.assignmentId]);
+            await recipient.evaluate(() =>
+              globalThis.sessionStorage.removeItem(
+                'becomuna.app.roles-deferred',
+              ),
+            );
+            await recipient.goto(webUrl);
+            await welcome.waitFor();
             const accept = recipient.getByRole('button', {
               name: /^Accept .+ at .+/,
             });
@@ -2835,12 +2875,16 @@ try {
             await accept.click();
             assert.equal((await acceptance).status(), 200);
             await recipient.waitForURL(webUrl + '/');
-            assert.deepEqual(await readPending(), []);
             // Wait for the restored authenticated shell after acceptance before
             // leaving it. Role acceptance can re-resolve the operation and
             // briefly unmount the shell; navigate through the user's actual
             // account action, then prove the empty read survives a full reload.
             await assertWorkspace(recipient);
+            // Opening the accepted workspace replaces the session credential.
+            token = await recipient.evaluate(() =>
+              globalThis.sessionStorage.getItem('becomuna.app.token'),
+            );
+            assert.deepEqual(await readPending(), []);
             const noPending = recipient.getByText(
               'No pending role invitations.',
               { exact: true },

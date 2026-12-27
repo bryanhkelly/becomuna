@@ -12,7 +12,7 @@ import {
   type PeopleDirectoryRow,
 } from '@becomuna/brentwood/pages';
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ContactDrawer } from '../components/contact-drawer.js';
 import { AddPersonDrawer } from '../components/add-person-drawer.js';
 import { unwrap } from '../lib/api.js';
@@ -28,6 +28,7 @@ import {
   circleView,
   contactDraft,
   contactMatches,
+  gatherOrganizationPeople,
   gatherPeople,
   organizationView,
   relationshipLabel,
@@ -36,6 +37,7 @@ import {
   type CircleKind,
   type Contact,
   type ContactDraft,
+  type OrganizationPeople,
   type Person,
   type SharedContacts,
 } from '../lib/my-people-presentation.js';
@@ -155,6 +157,41 @@ type PlatformAccount = {
   organizations: readonly { organizationId: string; name: string }[];
 };
 
+function organizationRow(
+  person: OrganizationPerson,
+  organization: { organizationId: string; name: string } | undefined,
+  /** Everyone mixes organizations, so each role there names its own. */
+  nameOrganization = false,
+): PeopleDirectoryRow {
+  return {
+    id: person.personId,
+    name: displayName(person),
+    role: person.roles.map((role) => readableCode(role.roleCode)).join(', '),
+    scope: organization?.name ?? '',
+    ...(organization
+      ? {
+          profileHref: personRecordHref(
+            organization.organizationId,
+            person.personId,
+          ),
+        }
+      : {}),
+    roles: person.roles.map((role) => ({
+      id: role.assignmentId,
+      role: readableCode(role.roleCode),
+      scope:
+        role.scopeKind === 'organization'
+          ? (organization?.name ?? 'Organization')
+          : nameOrganization && organization
+            ? `${organization.name}, ${readableCode(role.scopeKind).toLowerCase()}`
+            : readableCode(role.scopeKind),
+      ...(role.state === 'active'
+        ? {}
+        : { state: role.state === 'pending' ? 'invited' : role.state }),
+    })),
+  };
+}
+
 const PLATFORM_VIEW = 'platform';
 const CONTACTS_VIEW = 'contacts';
 
@@ -184,7 +221,8 @@ function useSettled(value: string, delay = 400) {
  * what came back.
  */
 export function MyPeoplePage() {
-  const { client, scopeKey } = useScopedSdk();
+  const { client, scopeKey, session } = useScopedSdk();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
   const [sharingOpen, setSharingOpen] = useState(false);
@@ -245,6 +283,56 @@ export function MyPeoplePage() {
       );
     },
   );
+  // Everyone includes the people of each organization the reader may read,
+  // invited people too. The platform's own people stay under Organizations.
+  const everyoneView =
+    !currentCircle && !currentOrganization && !platformView && !contactsView;
+  const everyoneQuery = everyoneView ? settledQuery : '';
+  const workplaces = (destinations.data?.organizations ?? []).filter(
+    (organization) => !organization.platform,
+  );
+  const colleagues = useSdkQuery(
+    `${scopeKey}:me:people:everyone:${workplaces.map((item) => item.organizationId).join(',')}:${everyoneQuery}`,
+    async (signal) => {
+      const reads = await Promise.allSettled(
+        workplaces.map(async ({ organizationId: id, name }) => {
+          const page = unwrap(
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/people-view',
+              {
+                headers: { 'x-becomuna-organization': id },
+                signal,
+                params: {
+                  path: { organizationId: id },
+                  query: {
+                    limit: 99,
+                    ...(everyoneQuery ? { name: everyoneQuery } : {}),
+                  },
+                },
+              },
+            ),
+          );
+          const loaded: OrganizationPeople<OrganizationPerson> = {
+            organizationId: id,
+            name,
+            people: page.items,
+          };
+          return { loaded, partial: Boolean(page.nextCursor) };
+        }),
+      );
+      return {
+        organizations: reads.flatMap((read) =>
+          read.status === 'fulfilled' ? [read.value.loaded] : [],
+        ),
+        // Named so a missing or shortened list is never shown as complete.
+        incomplete: reads.flatMap((read, index) =>
+          read.status === 'rejected' || read.value.partial
+            ? [workplaces[index]?.name ?? '']
+            : [],
+        ),
+      };
+    },
+  );
   const platformQuery = platformView ? settledQuery : '';
   const platformAccounts = useSdkQuery(
     `${scopeKey}:platform:accounts:${platformQuery}`,
@@ -269,6 +357,42 @@ export function MyPeoplePage() {
   const rows = shown
     .filter((person) => !needle || person.name.toLowerCase().includes(needle))
     .map(rowFor);
+  const colleaguePlaces = gatherOrganizationPeople(
+    colleagues.data?.organizations ?? [],
+    session?.actor.personId,
+  );
+  const colleagueRows = new Map(
+    [...colleaguePlaces].map(([personId, places]) => {
+      const parts = places.map(({ organization, person }) =>
+        organizationRow(person, organization, true),
+      );
+      return [
+        personId,
+        {
+          ...parts[0],
+          role: [...new Set(parts.map((part) => part.role))].join(', '),
+          scope: parts.map((part) => part.scope).join(', '),
+          roles: parts.flatMap((part) => part.roles ?? []),
+        } as PeopleDirectoryRow,
+      ];
+    }),
+  );
+  // One row per person, whichever way the reader knows them.
+  const connected = new Set(everyone.map((person) => person.personId));
+  const everyoneRows = [
+    ...rows.map((row) => {
+      const colleague = colleagueRows.get(row.id);
+      return colleague
+        ? { ...row, roles: [...(row.roles ?? []), ...(colleague.roles ?? [])] }
+        : row;
+    }),
+    ...[...colleagueRows.values()].filter((row) => !connected.has(row.id)),
+  ].sort((left, right) => left.name.localeCompare(right.name));
+  const incomplete = colleagues.data?.incomplete ?? [];
+  const everyoneCount =
+    colleagues.data && !everyoneQuery && !incomplete.length
+      ? new Set([...connected, ...colleagueRows.keys()]).size
+      : undefined;
   const openPerson =
     currentOrganization || platformView || contactsView
       ? undefined
@@ -351,7 +475,11 @@ export function MyPeoplePage() {
     {
       id: 'everyday',
       items: [
-        { id: 'all', label: 'Everyone', count: everyone.length },
+        {
+          id: 'all',
+          label: 'Everyone',
+          ...(everyoneCount === undefined ? {} : { count: everyoneCount }),
+        },
         { id: CONTACTS_VIEW, label: 'My contacts', count: myContacts.length },
       ],
     },
@@ -612,26 +740,7 @@ export function MyPeoplePage() {
   const organizationRows: PeopleDirectoryRow[] = organizationId
     ? (
         (organizationPeople.data?.items ?? []) as readonly OrganizationPerson[]
-      ).map((person) => ({
-        id: person.personId,
-        name: displayName(person),
-        role: person.roles
-          .map((role) => readableCode(role.roleCode))
-          .join(', '),
-        scope: currentOrganization?.name ?? '',
-        profileHref: personRecordHref(organizationId, person.personId),
-        roles: person.roles.map((role) => ({
-          id: role.assignmentId,
-          role: readableCode(role.roleCode),
-          scope:
-            role.scopeKind === 'organization'
-              ? (currentOrganization?.name ?? 'Organization')
-              : readableCode(role.scopeKind),
-          ...(role.state === 'active'
-            ? {}
-            : { state: role.state === 'pending' ? 'invited' : role.state }),
-        })),
-      }))
+      ).map((person) => organizationRow(person, currentOrganization))
     : [];
   const accountRows: PeopleDirectoryRow[] = accounts.map((account) => ({
     id: account.personId,
@@ -735,10 +844,31 @@ export function MyPeoplePage() {
             label: 'People',
             caption: currentCircle
               ? `People in ${currentCircle.label}.`
-              : 'Everyone your classes, study groups and family connect you with.',
-            rows,
-            state: queryView(people, 'Loading people.'),
-            onRetry: () => void people.refetch(),
+              : `Everyone in your organizations, classes, study groups and family.${
+                  incomplete.length
+                    ? ` Some people in ${incomplete.join(', ')} are not shown here; search by name or choose it under Organizations.`
+                    : ''
+                }`,
+            rows: everyoneView ? everyoneRows : rows,
+            state:
+              everyoneView && !everyoneRows.length && !people.error
+                ? queryView(
+                    {
+                      loading:
+                        people.loading ||
+                        destinations.loading ||
+                        colleagues.loading,
+                      error: destinations.error,
+                      data: people.data && destinations.data && colleagues.data,
+                    },
+                    'Loading people.',
+                  )
+                : queryView(people, 'Loading people.'),
+            onRetry: () => {
+              void people.refetch();
+              void destinations.refetch();
+              void colleagues.refetch();
+            },
             empty: needle ? (
               <EmptyState title="No one matches that name" kind="matches" />
             ) : (
@@ -746,7 +876,7 @@ export function MyPeoplePage() {
                 title="No people yet"
                 description={
                   organizations.length > 0
-                    ? 'People appear here when you join a class, teach one, or care for a learner. Your organizations are listed under Organizations.'
+                    ? 'People appear here when they join your organizations, or when you join a class, teach one, or care for a learner.'
                     : 'People appear here when you join a class, teach one, or care for a learner.'
                 }
                 kind="first-use"
@@ -793,8 +923,13 @@ export function MyPeoplePage() {
       {...(currentOrganization
         ? {}
         : {
-            onOpenPerson: (row: PeopleDirectoryRow) =>
-              contactsView ? setEditingContact(row.id) : showPerson(row.id),
+            onOpenPerson: (row: PeopleDirectoryRow) => {
+              if (contactsView) setEditingContact(row.id);
+              // Someone known only through an organization has a record there.
+              else if (everyoneView && !connected.has(row.id)) {
+                if (row.profileHref) void navigate(row.profileHref);
+              } else showPerson(row.id);
+            },
           })}
       {...(openPerson ? { currentPersonId: openPerson.personId } : {})}
       {...(openAccount ? { currentPersonId: openAccount.personId } : {})}
@@ -809,6 +944,10 @@ export function MyPeoplePage() {
             contactPending={contactCommand.pending}
             contactError={contactCommand.error}
             onSaveContact={saveContact}
+            onInvited={() => {
+              void organizationPeople.refetch();
+              void colleagues.refetch();
+            }}
             onClose={() => setAdding(false)}
           />
           {sharingDrawer}
