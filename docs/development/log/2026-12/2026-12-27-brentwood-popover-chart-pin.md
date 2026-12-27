@@ -15,6 +15,10 @@ Date: 2026-12-27. Product-owner directed.
 - Passed locally on Node 24: `lint`, `format`, `typecheck`, `architecture:check`, `brentwood:check`, `brentwood:test`, `brentwood:pages`, `brentwood:audit`, `migrations:check`, `docs:check`, `docs:test`, the web production build and the web tests.
 - `verify` and `browser-regression` must pass on this revision before it reaches main.
 
+## Remaining work
+
+- The Brentwood size budgets for the whole library, domain and analytics remain open.
+
 ## References
 
 - [Brentwood dependency evidence](../../../setup/brentwood-dependency.md)
