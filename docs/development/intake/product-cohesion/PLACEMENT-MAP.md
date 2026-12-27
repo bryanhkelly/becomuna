@@ -1,69 +1,117 @@
 # Placement map
 
-Proposal for the product owner's review, 2026-12-27. Nothing here is approved or built, and no screen has changed.
+Second draft for the product owner's review, 2026-12-27. It includes the owner's comments on the first draft. Nothing here is built, and no screen has changed.
 
-It decides where every signed-in page belongs, so navigation can be fixed without moving the clutter from the menu into the pages. It was made by reading Becomuna at `5c720706` and the Brentwood reference application (the demo) at `08d334e`. Neither was run.
+It decides where every signed-in page belongs, so navigation can be fixed without moving the clutter from the menu into the pages. It was made by reading Becomuna at `5c720706`, the Brentwood reference application (the demo) at `08d334e` and the Hadalian publisher hub (`hadalian-test`) at `bd21767`. None of them was run.
 
 ## Rules used
 
 1. **Update before adding.** If an existing page can hold the content or action, it goes there.
 2. **Links need a reason.** A page links to something only when it belongs to the record or task in view, and where possible only when there is something to do. No page gets a general list of links.
 3. **Menu items are for frequent work.** Everything else has one owner in the menu, which stays highlighted when it is open.
-4. **Follow the demo** unless the product owner has already decided otherwise.
+4. **Follow the demo** unless the product owner has decided otherwise.
 5. **Access does not change.** This moves pages; the API still decides who may see what. Old addresses redirect, so bookmarks and emailed links keep working.
 
 ## Result
 
 | Decision         | Addresses | Meaning                                                                                                   |
 | ---------------- | --------- | --------------------------------------------------------------------------------------------------------- |
-| Menu             | 20        | Shown in the left menu for at least one role                                                              |
-| Merge            | 44        | Its content becomes a section, tab, filter or action on an existing page; the old address redirects there |
+| Menu             | 19        | Shown in the left menu for at least one role                                                              |
+| Merge            | 45        | Its content becomes a section, tab, filter or action on an existing page; the old address redirects there |
 | Open from record | 51        | Keeps its own page, opened from the record or task it belongs to                                          |
 | Account          | 10        | Reached from the account menu or Help                                                                     |
 | Leave            | 17        | Redirect, or reached from the header or a notification; no placement change                               |
 | Retire           | 5         | Removed; the address redirects                                                                            |
 | **Total**        | **147**   | Every signed-in address registered in the web app                                                         |
 
+The only new address is the shared Work queue, which replaces `/teaching/gradebook`.
+
 ## Menus
 
-| Role        | Left menu                                                          | Compared with the demo                             |
-| ----------- | ------------------------------------------------------------------ | -------------------------------------------------- |
-| Learner     | Home, My Learning, Assignments, Calendar, Messages, Discover       | Same                                               |
-| Family      | Home, My Family, Calendar, Messages, Discover                      | Same                                               |
-| Teacher     | Home, My Teaching, Work queue, Calendar, Messages                  | Same                                               |
-| Facilitator | Home, My Sessions, Calendar, Messages                              | Same                                               |
-| Registrar   | Home, Enrollment, Attendance, Calendar                             | Adds Attendance                                    |
-| Site leader | Home, People, Programs, Curriculum, Operations, Calendar, Messages | Adds Curriculum and uses Messages, as you directed |
-| Executive   | Home, Intelligence, Calendar                                       | Same as the demo's intelligence role               |
-| Platform    | Accounts, Launch approvals, Intelligence, Calendar                 | Accounts serves as Home                            |
+| Role        | Left menu                                                                                   | Compared with the demo                                                        |
+| ----------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Learner     | Home, My Learning, Assignments, Calendar, Messages, Discover                                | Same                                                                          |
+| Family      | Home, My Family, Calendar, Messages, Discover                                               | Same                                                                          |
+| Teacher     | Home, Work queue, My Teaching, Calendar, Messages                                           | Same items                                                                    |
+| Facilitator | Home, My Sessions, Calendar, Messages                                                       | Same                                                                          |
+| Registrar   | Home, Work queue, Enrollment, Student records, Calendar                                     | Adds Work queue and Student records                                           |
+| Site leader | Home, Work queue, People, Programs, Curriculum, Marketplace, Operations, Calendar, Messages | Adds Work queue, Curriculum and Marketplace; Messages replaces Communications |
+| Executive   | Home, Intelligence, Calendar                                                                | Same as the demo's intelligence role                                          |
+| Platform    | Home, Accounts, Launch approvals, Intelligence, Calendar                                    | Adds Accounts                                                                 |
 
-Someone with several roles sees one combined menu without repeats. A teacher who is also a parent sees Home, My Teaching, Work queue, My Family, Calendar, Messages and Discover. Home follows the role of the selected workspace.
+Someone with several roles sees one combined menu without repeats. Home follows the role of the selected workspace.
 
 The groups "Not yet placed", "Needs another role" and "Unassigned links" are removed.
 
-## Decisions for you
+## Decided by the product owner
 
-1. **Who has People in the menu?** Today everyone does, by an earlier decision recorded in the code. The demo gives it only to site leaders. I recommend following the demo and letting others reach their contacts from Messages and My profile.
-2. **Does Marketplace leave the site leader's menu?** It is there today. I recommend moving it inside Programs, as in the demo; Programs already shows its offers.
-3. **What do roles the demo does not cover see?** I recommend Attendance for registrars; Home, Student services, Calendar and Messages for student services staff; and Home, Finance, Calendar and Messages for finance staff. Finance would open that section of the organization record.
-4. **When do the "Needs another role" links go?** You asked for them so every screen could be found and placed. I recommend removing them once you approve this map.
+- **Home** is the same place for every role. `/registrar` is not a home page.
+- **Work queue** is for teachers, facilitators, registrars and site leaders.
+- **Registrars do not take attendance.** They keep the official record.
+- **Marketplace** is a different job for a site leader and a learner.
+- **Learners will buy more than classes and programs,** such as tutoring and materials.
+- **The site leader keeps all nine menu items for now.** Merging is reviewed after people have used it.
+
+## Work queue
+
+One page, with the same name and layout for all four roles, showing only what the person is allowed to act on. Home shows the first few items and opens the full list.
+
+| Role        | Items                                                                        |
+| ----------- | ---------------------------------------------------------------------------- |
+| Teacher     | Work to grade, grades to release, attendance not recorded                    |
+| Facilitator | Attendance not recorded, room duties                                         |
+| Registrar   | Applications, absence excuses and notices, course changes, transfer requests |
+| Site leader | Approvals, unfinished setup, attendance gaps                                 |
+
+Facilitators have the queue on Home rather than in the menu, because their work belongs to today's sessions. There is no single API for this list, so it is assembled from existing ones. Where one of those loads only part of the data, the count says "at least".
+
+## Publisher hub
+
+Modeled on the Hadalian publisher hub, as the owner suggested. It is shown only to organizations that sell or are set up to sell; others see an invitation to start.
+
+| Section           | From Hadalian                                              | In Becomuna                                                                                                           |
+| ----------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Overview          | Totals, publishing stages and one "needs attention" notice | Active listings, licenses sold, sales, and listings waiting on someone                                                |
+| Listings          | Products by state, each opening its own record             | Curriculum listings by state: propose, accept or withdraw, with distribution rights and revenue shares on the listing |
+| Sales and payouts | Shown there but switched off                               | Already in the app: payments, refunds, disputes, payout setup and supplier payables                                   |
+
+Worth copying: the status-first overview, the single attention notice, a record for each listing, and the link between browsing and publishing. Not worth copying: two rows of number cards, tabs that do nothing yet, and six separate upload buttons.
+
+## What learners can buy
+
+| Item                                          | Today                                                                                 | Needs                                                |
+| --------------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Classes and programs                          | Already in the app                                                                    | Nothing                                              |
+| Tutoring sold as a program with its own class | Fits the existing purchase                                                            | A product decision that this is good enough to start |
+| Tutoring or services sold on their own        | Staff can request a service, but learners cannot, and it has no price list or payment | A database change, including the matching fix below  |
+| Materials sold on their own                   | Not possible: every price belongs to a program offering                               | A database change                                    |
+
+**Do not connect service matching to a screen yet.** The database function behind it (`match_professional_engagement`) records whichever provider is named as holding a verified certification, issued by "synthetic-test", without checking anything. That must be fixed before tutors or service providers are offered to families.
+
+All of these belong in Discover as types of result, as the demo does for educator services. Discover shows a type only once it can be bought, so there are no empty sections.
+
+## Open questions
+
+1. **Who else has People in the menu?** Today everyone does, by an earlier decision recorded in the code. The menus above follow the demo and give it only to site leaders. Others would reach their contacts from Messages and My profile.
+2. **What do roles the demo does not cover see?** Suggested: Home, Student services, Calendar and Messages for student services staff; Home, Finance, Calendar and Messages for finance staff. Finance opens that section of the organization record.
+3. **When do the "Needs another role" links go?** The owner asked for them so every screen could be found and placed. Suggested: once this map is approved.
 
 ## Page by page
 
-The **Basis** column says where each placement comes from: **Demo** (Brentwood gives it the same place), **Existing** (Becomuna already works this way) or **Proposed** (my recommendation, which needs your judgment most). 49 are Demo, 46 Existing and 52 Proposed.
+The **Basis** column says where each placement comes from: **Demo** (Brentwood gives it the same owner), **Existing** (Becomuna already works this way) or **Proposed** (my recommendation, which needs your judgment most). 48 are Demo, 46 Existing and 53 Proposed.
 
 ### Home
 
-One address, with the page chosen by role. No new page is needed: the five Brentwood role homes are in the version Becomuna already pins.
+Home is `/` for everyone, whatever their role. The Brentwood layouts are already in the version Becomuna pins.
 
-| Address                 | Decision         | What happens                                                                                                                                                                                   | Basis    |
-| ----------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| `/`                     | Menu             | Learners get `LearnerDashboardPage`, families `GuardianDashboardPage` and site leaders `SiteLeaderDashboardPage`. Teachers keep their current home. Registrars see the `/registrar` page here. | Demo     |
-| `/registrar`            | Menu             | Becomes the registrar's Home. The work queue leads; its row of school links goes (see Enrollment and Operations).                                                                              | Demo     |
-| `/intelligence`         | Menu             | A menu item only for executive and platform roles. Everyone else opens it from a "View reporting" action on Home.                                                                              | Demo     |
-| `/intelligence/:domain` | Open from record | A section of Intelligence.                                                                                                                                                                     | Existing |
-| `/reports`              | Merge            | Into Intelligence as its report list. The two pages already share one component and one navigation.                                                                                            | Existing |
-| `/reports/:reportKey`   | Open from record | Opened from Intelligence, or from the class or session it reports on.                                                                                                                          | Existing |
+| Address                 | Decision         | What happens                                                                                                                                                                                                                                                                                                     | Basis    |
+| ----------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `/`                     | Menu             | Always called Home, at one address, with the same order of parts for every role: what needs you, today, then your work. The Brentwood layout for the role supplies the content: `LearnerDashboardPage`, `GuardianDashboardPage`, `TeachingDashboardPage`, `RegistrarDashboardPage` or `SiteLeaderDashboardPage`. | Demo     |
+| `/registrar`            | Menu             | Stops being a home page and becomes **Student records**: students, report cards, transcripts, credits and graduation. Its row of school links goes.                                                                                                                                                              | Proposed |
+| `/intelligence`         | Menu             | A menu item only for executive and platform roles. Everyone else opens it from a "View reporting" action on Home.                                                                                                                                                                                                | Demo     |
+| `/intelligence/:domain` | Open from record | A section of Intelligence.                                                                                                                                                                                                                                                                                       | Existing |
+| `/reports`              | Merge            | Into Intelligence as its report list. The two pages already share one component and one navigation.                                                                                                                                                                                                              | Existing |
+| `/reports/:reportKey`   | Open from record | Opened from Intelligence, or from the class or session it reports on.                                                                                                                                                                                                                                            | Existing |
 
 ### My Learning (learner)
 
@@ -108,30 +156,30 @@ Update `/family`. Each child is the starting point, as in the demo; records and 
 
 ### Discover
 
-For learners and families.
+The marketplace, as a learner or family uses it.
 
-| Address                   | Decision         | What happens                                                                     | Basis    |
-| ------------------------- | ---------------- | -------------------------------------------------------------------------------- | -------- |
-| `/discover`               | Menu             | Adds a summer and after-school filter.                                           | Demo     |
-| `/discover/:deploymentId` | Open from record | Opened from a result.                                                            | Demo     |
-| `/register/:classId`      | Open from record | The Register action on an opportunity.                                           | Demo     |
-| `/enrichment`             | Merge            | Learners and families use the Discover filter. Staff open seasons from Programs. | Proposed |
+| Address                   | Decision         | What happens                                                                                                                                                                                                           | Basis    |
+| ------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `/discover`               | Menu             | Where learners and families find and pay for everything: classes and programs now, tutoring and materials when they can be sold. Adds a summer and after-school filter. Learners do not get a second Marketplace item. | Demo     |
+| `/discover/:deploymentId` | Open from record | Opened from a result.                                                                                                                                                                                                  | Demo     |
+| `/register/:classId`      | Open from record | The Register action on an opportunity.                                                                                                                                                                                 | Demo     |
+| `/enrichment`             | Merge            | Learners and families use the Discover filter. Staff open seasons from Programs.                                                                                                                                       | Proposed |
 
 ### Teaching and sessions
 
 For teachers and facilitators. Class work stays in the class workspace, which already has the needed tabs.
 
-| Address                                        | Decision         | What happens                                                                                                   | Basis    |
-| ---------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------- | -------- |
-| `/teaching`                                    | Menu             | "My Teaching".                                                                                                 | Demo     |
-| `/teaching/gradebook`                          | Menu             | Becomes "Work queue": work to review and grades to release across classes. Each class keeps its own gradebook. | Demo     |
-| `/teaching/classes/:classId`                   | Open from record | Opened from My Teaching. **Class completion is added to its roster**, beside attendance and grade evidence.    | Demo     |
-| `/teaching/classes/:classId/support/:personId` | Open from record | Opened from a learner on the roster.                                                                           | Existing |
-| `/classes/:classId/announcements`              | Merge            | A tab in the class for staff and learners, in place of a header link.                                          | Proposed |
-| `/assessment-scoring/:scoringAssignmentId`     | Open from record | Opened from the work queue.                                                                                    | Demo     |
-| `/facilitation`                                | Menu             | "My Sessions", for facilitators. Teachers see today's sessions on Home and in each class.                      | Demo     |
-| `/sessions/:occurrenceId`                      | Open from record | Opened from a session on Home, Calendar or the class schedule.                                                 | Demo     |
-| `/sessions/:occurrenceId/support/:personId`    | Open from record | Opened from a learner in the session.                                                                          | Existing |
+| Address                                        | Decision         | What happens                                                                                                | Basis    |
+| ---------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------- | -------- |
+| `/teaching`                                    | Menu             | "My Teaching".                                                                                              | Demo     |
+| `/teaching/gradebook`                          | Merge            | Into the shared Work queue, as work to grade and grades to release. Each class keeps its own gradebook.     | Demo     |
+| `/teaching/classes/:classId`                   | Open from record | Opened from My Teaching. **Class completion is added to its roster**, beside attendance and grade evidence. | Demo     |
+| `/teaching/classes/:classId/support/:personId` | Open from record | Opened from a learner on the roster.                                                                        | Existing |
+| `/classes/:classId/announcements`              | Merge            | A tab in the class for staff and learners, in place of a header link.                                       | Proposed |
+| `/assessment-scoring/:scoringAssignmentId`     | Open from record | Opened from the Work queue.                                                                                 | Demo     |
+| `/facilitation`                                | Menu             | "My Sessions", for facilitators. Teachers see today's sessions on Home and in each class.                   | Demo     |
+| `/sessions/:occurrenceId`                      | Open from record | Opened from a session on Home, Calendar or the class schedule.                                              | Demo     |
+| `/sessions/:occurrenceId/support/:personId`    | Open from record | Opened from a learner in the session.                                                                       | Existing |
 
 ### Calendar and messages
 
@@ -156,13 +204,13 @@ Two People pages exist today: a personal one and the organization's.
 
 | Address                                           | Decision         | What happens                                                                               | Basis    |
 | ------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------ | -------- |
-| `/people`                                         | Menu             | The site leader's People. For other roles, see decision 1.                                 | Demo     |
+| `/people`                                         | Menu             | The site leader's People. For other roles, see open question 1.                            | Demo     |
 | `/organizations/:organizationId/people`           | Merge            | Into People, as its invite and access management. One People destination, not two.         | Proposed |
 | `/organizations/:organizationId/people/:personId` | Open from record | Opened from any person's name. Records, attendance and support for that person start here. | Demo     |
 
 ### Programs and Curriculum (site leader)
 
-Update `/programs`. It already lists programs and shows marketplace offers; its six destination cards are replaced by the program record.
+Update `/programs`. It already lists programs. Its six destination cards are replaced by the program record, and the marketplace offers it shows move to Marketplace.
 
 | Address                                                                              | Decision         | What happens                                                                                                | Basis    |
 | ------------------------------------------------------------------------------------ | ---------------- | ----------------------------------------------------------------------------------------------------------- | -------- |
@@ -180,33 +228,42 @@ Update `/programs`. It already lists programs and shows marketplace offers; its 
 | `/classes/:classId`                                                                  | Open from record | Opened from any class name. Gains the class's completion policy.                                            | Demo     |
 | `/classes/:classId/credentials`                                                      | Open from record | Opened from the class.                                                                                      | Existing |
 | `/completion`                                                                        | Merge            | Publishing a policy moves to the program; adopting one moves to the class. Replaces the ID and JSON fields. | Proposed |
-| `/marketplace`                                                                       | Open from record | Opened from Programs, which already shows its offers. See decision 2.                                       | Demo     |
-| `/marketplace/:listingId`                                                            | Open from record | Opened from an offer.                                                                                       | Demo     |
-| `/curriculum`                                                                        | Menu             | Kept in the menu at your direction. The demo places it inside Programs.                                     | Existing |
+| `/curriculum`                                                                        | Menu             | Kept in the menu at your direction, for review after feedback.                                              | Existing |
 | `/curriculum/new`                                                                    | Open from record | The Create action. Its separate ID forms become steps on the course record.                                 | Proposed |
 | `/curriculum/:courseId`                                                              | Open from record | Opened from Curriculum. Review, publish, adopt and withdraw happen here.                                    | Demo     |
+
+### Marketplace (site leader)
+
+One menu item with two sections: **Browse**, for getting curriculum, and **Publisher hub**, for managing what the organization sells. See "Publisher hub" above.
+
+| Address                                       | Decision         | What happens                                                                                                                                  | Basis    |
+| --------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `/marketplace`                                | Menu             | Opens Browse: curriculum other organizations offer, plus what this organization has bought and licensed.                                      | Demo     |
+| `/marketplace/:listingId`                     | Open from record | Opened from an offer or a listing.                                                                                                            | Demo     |
+| `/organizations/:organizationId/purchasing`   | Merge            | Split by job. Buying and licenses held go to Browse; listings, distribution rights, revenue shares and supplier payables go to Publisher hub. | Proposed |
+| `/organizations/:organizationId/online-sales` | Merge            | Into Publisher hub, as Sales and payouts: payments, refunds, disputes and payout setup. Finance staff open the same section.                  | Proposed |
 
 ### Enrollment and student records
 
 For registrars. A site leader reaches Enrollment through Operations.
 
-| Address                                            | Decision         | What happens                                                                       | Basis    |
-| -------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------- | -------- |
-| `/enrollments`                                     | Menu             | "Enrollment": applications, places, waitlists and changes.                         | Demo     |
-| `/registrar/course-changes`                        | Merge            | Into Enrollment, as a queue.                                                       | Proposed |
-| `/registrar/inquiries`                             | Merge            | Into Enrollment, as the queue before applications.                                 | Proposed |
-| `/registrar/health-review`                         | Merge            | Into Enrollment, as a queue, shown only to health reviewers.                       | Proposed |
-| `/registrar/records-transfer`                      | Merge            | Into the registrar's Home queue; the handoff happens on the student.               | Proposed |
-| `/registrar/credential-delivery`                   | Merge            | An action on the student's credential.                                             | Proposed |
-| `/registrar/diplomas`                              | Merge            | The step after a graduation decision, on the student.                              | Proposed |
-| `/registrar/school-year`                           | Open from record | Opened from Operations and the registrar's Home. Used a few times a year.          | Demo     |
-| `/attendance`                                      | Menu             | "Attendance", for registrars. See decision 3.                                      | Proposed |
-| `/site-day`                                        | Merge            | Into Attendance, as a Today filter. It shows the same records for one date.        | Proposed |
-| `/field-trips`                                     | Open from record | Opened from Operations; each trip also appears on Calendar.                        | Demo     |
-| `/student-services`                                | Open from record | Opened from Operations, or a menu item for student services staff. See decision 3. | Demo     |
-| `/student-services/support`                        | Merge            | Into Student services, as the caseload view.                                       | Proposed |
-| `/student-services/safeguarding`                   | Open from record | Opened from Student services. Kept separate because access is restricted.          | Demo     |
-| `/student-services/safeguarding/:caseId/:personId` | Open from record | Opened from Safeguarding.                                                          | Existing |
+| Address                                            | Decision         | What happens                                                                                                                                                                                                                              | Basis    |
+| -------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `/enrollments`                                     | Menu             | "Enrollment": applications, places, waitlists and changes.                                                                                                                                                                                | Demo     |
+| `/registrar/course-changes`                        | Merge            | Into Enrollment, as a queue.                                                                                                                                                                                                              | Proposed |
+| `/registrar/inquiries`                             | Merge            | Into Enrollment, as the queue before applications.                                                                                                                                                                                        | Proposed |
+| `/registrar/health-review`                         | Merge            | Into Enrollment, as a queue, shown only to health reviewers.                                                                                                                                                                              | Proposed |
+| `/registrar/records-transfer`                      | Merge            | Requests go to the Work queue; the handoff happens on the student.                                                                                                                                                                        | Proposed |
+| `/registrar/credential-delivery`                   | Merge            | An action on the student's credential.                                                                                                                                                                                                    | Proposed |
+| `/registrar/diplomas`                              | Merge            | The step after a graduation decision, on the student.                                                                                                                                                                                     | Proposed |
+| `/registrar/school-year`                           | Open from record | Opened from Operations and Student records. Used a few times a year.                                                                                                                                                                      | Demo     |
+| `/attendance`                                      | Open from record | The official record: history, corrections, excuses and absence notices. Opened from Student records. Teachers and facilitators take attendance in the class or session. Front office staff with permission can still record the day here. | Proposed |
+| `/site-day`                                        | Merge            | Into the official attendance page, as a Today filter. It shows the same records for one date.                                                                                                                                             | Proposed |
+| `/field-trips`                                     | Open from record | Opened from Operations; each trip also appears on Calendar.                                                                                                                                                                               | Demo     |
+| `/student-services`                                | Open from record | Opened from Operations, or a menu item for student services staff. See open question 2.                                                                                                                                                   | Demo     |
+| `/student-services/support`                        | Merge            | Into Student services, as the caseload view.                                                                                                                                                                                              | Proposed |
+| `/student-services/safeguarding`                   | Open from record | Opened from Student services. Kept separate because access is restricted.                                                                                                                                                                 | Demo     |
+| `/student-services/safeguarding/:caseId/:personId` | Open from record | Opened from Safeguarding.                                                                                                                                                                                                                 | Existing |
 
 ### Operations: sites (site leader)
 
@@ -239,8 +296,6 @@ Update the existing organization record. It already has section navigation, but 
 | `/organizations/:organizationId/alerts`                | Merge            | Section: Communications.                                                                    | Proposed |
 | `/organizations/:organizationId/billing`               | Merge            | Section: Finance. **Subscriptions belong here.**                                            | Proposed |
 | `/organizations/:organizationId/billing/:invoiceId`    | Open from record | Opened from an invoice.                                                                     | Existing |
-| `/organizations/:organizationId/online-sales`          | Merge            | Section: Finance.                                                                           | Proposed |
-| `/organizations/:organizationId/purchasing`            | Merge            | Section: Finance.                                                                           | Proposed |
 | `/organizations/:organizationId/funding`               | Merge            | Section: Finance.                                                                           | Proposed |
 | `/organizations/:organizationId/professional-services` | Open from record | Opened from the organization. **Matching and completing a request happen on that request.** | Demo     |
 | `/organizations/:organizationId/settings`              | Merge            | Section: Settings.                                                                          | Proposed |
@@ -251,10 +306,10 @@ Update the existing organization record. It already has section navigation, but 
 
 For platform staff only.
 
-| Address                      | Decision | What happens                                | Basis |
-| ---------------------------- | -------- | ------------------------------------------- | ----- |
-| `/platform/accounts`         | Menu     | The platform administrator's accounts page. | Demo  |
-| `/platform/launch-approvals` | Menu     | Keep.                                       | Demo  |
+| Address                      | Decision | What happens                              | Basis |
+| ---------------------------- | -------- | ----------------------------------------- | ----- |
+| `/platform/accounts`         | Menu     | A menu item of its own; Home is separate. | Demo  |
+| `/platform/launch-approvals` | Menu     | Keep.                                     | Demo  |
 
 ### Account menu and help
 
@@ -304,7 +359,7 @@ Each joins an existing page. No new page is proposed.
 | Workflow                             | Where it goes                         | Ready to build?                                                                      |
 | ------------------------------------ | ------------------------------------- | ------------------------------------------------------------------------------------ |
 | Record class completion              | Roster in the teacher's class         | Yes. The demo shows it, and program requirements already update when it is recorded. |
-| Match and complete a service request | The request, on Professional services | Confirm a real user, then design in Brentwood                                        |
+| Match and complete a service request | The request, on Professional services | No. The database function behind it must be fixed first; see What learners can buy   |
 | Site qualification and authorization | Approval section of Operations        | Confirm how it relates to today's launch approval                                    |
 | Issue and cancel subscriptions       | Finance section of the organization   | Confirm a real user, then design in Brentwood                                        |
 | Benefit balances                     | Checkout, and Purchases & receipts    | Confirm a real user, then design in Brentwood                                        |
@@ -315,19 +370,23 @@ The demo's Operations tab is itself a list of 16 links in three panels. Copying 
 
 ## Brentwood work needed first
 
-- **Probably none:** the menu, redirects, the three role homes and the My Learning sections.
-- **Changes to existing pages:** My Family (child records and requests), Programs (offerings, deployments and policies), Enrollment (added queues), Operations and the organization record (grouped sections), and class completion.
+- **Probably none:** the menu, redirects, the role homes and the My Learning sections.
+- **Changes to existing pages:** My Family (child records and requests), Programs (offerings, deployments and policies), Marketplace (Publisher hub), Enrollment (added queues), Operations and the organization record (grouped sections), and class completion.
+- **One new page:** the shared Work queue.
 
 Each needs its slots confirmed against the pinned version before work starts.
 
 ## Order of work
 
 1. **Menus and redirects.** Lands with step 2, so no page becomes unreachable.
-2. **Role homes and My Learning.** Little or no Brentwood work.
+2. **Role homes and My Learning,** with the queue's first items on Home.
 3. **My Family and Conferences.** The heaviest typed-ID screens that families see.
-4. **Teacher class,** including completion.
-5. **Programs, Enrollment and student records.**
-6. **Operations and the organization record.**
+4. **Work queue and teacher class,** including completion.
+5. **Programs, Enrollment and Student records.**
+6. **Marketplace and Publisher hub.**
+7. **Operations and the organization record.**
+
+The nine-item site leader menu is reviewed once people have used it. Selling tutoring and materials on their own is separate work, because it needs a database change.
 
 A page leaves the menu only after its new entry point works. Until then it stays where it is.
 
@@ -336,7 +395,7 @@ A page leaves the menu only after its new entry point works. Until then it stays
 - A person in the role completes the real task from Home, on phone and desktop, without typing an ID or address.
 - Every old address opens the right place.
 - Someone without access still cannot open the page.
-- The navigation test still finds one owner for every address, and a new check limits each role's menu to seven items.
+- The navigation test still finds one owner for every address, and a new check fails if a role's menu differs from the approved list.
 
 ## Limits
 
