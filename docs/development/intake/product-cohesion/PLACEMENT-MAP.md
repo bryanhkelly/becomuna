@@ -239,12 +239,12 @@ Update `/family`. Each child is the starting point, as in the demo; records and 
 
 The marketplace, as a learner or family uses it.
 
-| Address                   | Decision         | What happens                                                                                                                                                                                                           | Basis    |
-| ------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| `/discover`               | Menu             | Where learners and families find and pay for everything: classes and programs now, tutoring and materials when they can be sold. Adds a summer and after-school filter. Learners do not get a second Marketplace item. | Demo     |
-| `/discover/:deploymentId` | Open from record | Opened from a result.                                                                                                                                                                                                  | Demo     |
-| `/register/:classId`      | Open from record | The Register action on an opportunity.                                                                                                                                                                                 | Demo     |
-| `/enrichment`             | Merge            | Learners and families use the Discover filter. Staff open seasons from Programs.                                                                                                                                       | Proposed |
+| Address                   | Decision         | What happens                                                                                                                                                                                                      | Basis    |
+| ------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `/discover`               | Menu             | Where learners and families find and pay for everything: classes, programs and materials now, tutoring when it can be sold. Adds a summer and after-school filter. Learners do not get a second Marketplace item. | Demo     |
+| `/discover/:deploymentId` | Open from record | Opened from a result.                                                                                                                                                                                             | Demo     |
+| `/register/:classId`      | Open from record | The Register action on an opportunity.                                                                                                                                                                            | Demo     |
+| `/enrichment`             | Merge            | Learners and families use the Discover filter. Staff open seasons from Programs.                                                                                                                                  | Proposed |
 
 ### Teaching and sessions
 

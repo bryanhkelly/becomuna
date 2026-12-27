@@ -6445,6 +6445,26 @@ try {
       .first()
       .waitFor();
     await snapshot('publisher-listings');
+    // The same page sells files to the school's own families.
+    await market
+      .getByText('Fractions practice pack')
+      .filter({ visible: true })
+      .first()
+      .waitFor();
+    await market.getByRole('button', { name: 'Sell a material' }).click();
+    const selling = leaderPage.getByRole('dialog', { name: 'Sell a material' });
+    await selling
+      .getByRole('textbox', { name: /^Name/ })
+      .fill('Geometry practice pack');
+    for (const width of [390, 1440]) {
+      await inspect(leaderPage, 'publisher sell material', width);
+      await leaderPage.screenshot({
+        path: `${evidence}/publisher-sell-material-${width}.png`,
+      });
+    }
+    await selling.getByRole('textbox', { name: /^Name/ }).fill('');
+    await leaderPage.keyboard.press('Escape');
+    await selling.waitFor({ state: 'hidden' });
     await leaderPage.goto(
       `${webUrl}/organizations/${harborOrganization}/online-sales`,
     );
@@ -6455,7 +6475,7 @@ try {
         url.searchParams.get('view') === 'sales',
     );
     for (const name of [
-      'Program sales',
+      'Online sales',
       'Curriculum orders',
       'Supplier payables',
       'Disputes',
@@ -6464,6 +6484,52 @@ try {
       await market.getByRole('heading', { name, exact: true }).waitFor();
     await market.getByText('No curriculum orders').waitFor();
     await snapshot('publisher-sales');
+    // A guardian finds it in Discover and gets it for a child, then has it
+    // under My purchases.
+    await family.goto(webUrl + '/discover');
+    await assertWorkspace(family);
+    const familyMain = family.getByRole('main');
+    // The filter is a segmented control: the person clicks the label.
+    await familyMain.getByText('Materials', { exact: true }).click();
+    await familyMain.getByText('Fractions practice pack').first().waitFor();
+    for (const width of [390, 1440]) {
+      await inspect(family, 'guardian materials', width);
+      await family.screenshot({
+        path: `${evidence}/guardian-materials-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await familyMain
+      .getByRole('link', { name: /View material|Fractions practice pack/ })
+      .filter({ visible: true })
+      .first()
+      .click();
+    const pack = family.getByRole('dialog', {
+      name: 'Fractions practice pack',
+    });
+    await pack
+      .getByRole('combobox', { name: /^For/ })
+      .selectOption({ label: 'Mila Harbor' });
+    await family.screenshot({
+      path: `${evidence}/guardian-material-1440.png`,
+    });
+    await pack.getByRole('button', { name: 'Get it free' }).click();
+    await pack.getByRole('link', { name: 'your purchases' }).click();
+    await familyMain
+      .getByRole('button', { name: 'Download Fractions practice pack' })
+      .waitFor();
+    await familyMain.getByText(/^For Mila Harbor/).waitFor();
+    for (const width of [390, 1440]) {
+      await inspect(family, 'guardian my materials', width);
+      await family.screenshot({
+        path: `${evidence}/guardian-my-materials-${width}.png`,
+        fullPage: true,
+      });
+    }
+    coverage.push({
+      persona: 'guardian',
+      destination: '/discover?show=materials',
+    });
     await leaderPage.goto(
       `${webUrl}/organizations/${harborOrganization}/purchasing`,
     );

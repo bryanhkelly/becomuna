@@ -93,6 +93,11 @@ const guestRefusals: readonly (readonly [string, string])[] = [
 ];
 
 /** Why class completion could not be recorded or undone. */
+const materialRefusals: readonly (readonly [string, string])[] = [
+  ['material already owned', 'They already have this material.'],
+  ['a guardian must buy this', 'A parent or guardian needs to buy this.'],
+];
+
 const completionRefusals: readonly (readonly [string, string])[] = [
   [
     'verified learning time requirement unmet',
@@ -238,8 +243,8 @@ function translateKnownDatabaseError(error: unknown): ApiError {
     if (guestRefusal) {
       return new ApiError(422, 'invalid_precondition', guestRefusal[1]);
     }
-    const completionRefusal = completionRefusals.find(([text]) =>
-      message.includes(text),
+    const completionRefusal = [...completionRefusals, ...materialRefusals].find(
+      ([text]) => message.includes(text),
     );
     if (completionRefusal) {
       return new ApiError(422, 'invalid_precondition', completionRefusal[1]);

@@ -11,17 +11,14 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import {
-  checkoutDestination,
   formatPrice,
   isZeroAmount,
   type DeploymentPrice,
 } from '../lib/learner-purchase.js';
+import { payForOrder, type PurchaseOutcome } from '../lib/purchase-checkout.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-
-type PurchaseOutcome =
-  { kind: 'redirect'; url: string } | { kind: 'fulfilled'; orderId: string };
 
 /** Buy access to a deployment. Paid prices continue to hosted checkout; the
  * server records payment only from verified provider evidence. Free prices
@@ -77,23 +74,7 @@ export function PurchasePanel({
                 body: { deploymentId, priceId: price.priceId, idempotencyKey },
               }),
         );
-        if (isZeroAmount(order.unitAmount)) {
-          unwrap(
-            await client.POST('/api/v1/purchases/{orderId}/free-fulfillment', {
-              params: { path: { orderId: order.orderId } },
-              body: { idempotencyKey: `free:${idempotencyKey}` },
-            }),
-          );
-          return { kind: 'fulfilled', orderId: order.orderId };
-        }
-        const checkout = unwrap(
-          await client.POST('/api/v1/purchases/{orderId}/checkout', {
-            params: { path: { orderId: order.orderId } },
-          }),
-        );
-        const url = checkoutDestination(checkout.checkoutUrl);
-        if (!url) throw new Error('The payment page could not be opened.');
-        return { kind: 'redirect', url };
+        return payForOrder(client, order, idempotencyKey);
       },
       {
         intent: `${deploymentId}:${price.priceId}:${beneficiary || 'self'}`,

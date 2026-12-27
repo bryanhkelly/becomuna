@@ -31,6 +31,7 @@ import {
   createIdentityVerifier,
   type IdentityVerifier,
 } from './foundation/identity.js';
+import { registerMaterialRoutes } from './modules/commerce/material-routes.js';
 import { registerCommerceRoutes } from './modules/commerce/routes.js';
 import {
   registerResendReceiptRoute,
@@ -661,6 +662,7 @@ export async function createApp(
       ? loadPaymentProvider(process.env)
       : (overrides.paymentProvider ?? undefined),
   );
+  registerMaterialRoutes(app, database, fileStorage);
   await registerPaymentWebhookRoute(
     app,
     overrides.paymentWebhookTarget === undefined

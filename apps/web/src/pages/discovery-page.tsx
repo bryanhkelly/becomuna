@@ -16,7 +16,7 @@ import {
   DiscoveryPage as BrentwoodDiscoveryPage,
 } from '@becomuna/brentwood/pages';
 import type { ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { collectionView } from '../lib/collection-view.js';
 import { useCollectionViewMode } from '../lib/collection-view-mode.js';
 import { unwrap } from '../lib/api.js';
@@ -24,6 +24,9 @@ import { loadDeployments } from '../lib/learner-data.js';
 import { useSdkQuery } from '../lib/query.js';
 import { recordPath } from '../lib/record-routes.js';
 import { useUrlChoice } from '../lib/url-state.js';
+import { formatPrice } from '../lib/learner-purchase.js';
+import { materialPath, useMaterials } from '../lib/materials.js';
+import { MaterialPurchaseDrawer } from '../components/material-purchase.js';
 
 const seasonKinds: Record<string, string> = {
   summer_camp: 'Summer camp',
@@ -32,7 +35,7 @@ const seasonKinds: Record<string, string> = {
   summer_academic_session: 'Summer academic session',
 };
 
-const shows = ['all', 'seasonal'] as const;
+const shows = ['all', 'seasonal', 'materials'] as const;
 
 /** A lifecycle state as a status badge label, for example "in_progress" as "In progress". */
 function stateLabel(state: string) {
@@ -40,9 +43,12 @@ function stateLabel(state: string) {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** Discover: every program and class, or only summer and after-school ones. */
+/** Discover: every program and class, only summer and after-school ones, or
+ * materials once some are for sale. */
 export function DiscoveryPage() {
   const [show, setShow] = useUrlChoice('show', shows, 'all');
+  const materials = useMaterials();
+  const selling = show === 'materials' || Boolean(materials.data?.items.length);
   const filter = (
     <SegmentedControl
       label="Show"
@@ -50,17 +56,126 @@ export function DiscoveryPage() {
       options={[
         { value: 'all', label: 'All' },
         { value: 'seasonal', label: 'Summer and after-school' },
+        ...(selling ? [{ value: 'materials', label: 'Materials' }] : []),
       ]}
       value={show}
       onValueChange={(value) =>
-        setShow(value === 'seasonal' ? 'seasonal' : 'all')
+        setShow(shows.find((item) => item === value) ?? 'all')
       }
     />
   );
+  if (show === 'materials')
+    return <Materials filter={filter} materials={materials} />;
   return show === 'seasonal' ? (
     <SeasonalOpportunities filter={filter} />
   ) : (
     <AllOpportunities filter={filter} />
+  );
+}
+
+function Materials({
+  filter,
+  materials,
+}: {
+  filter: ReactNode;
+  materials: ReturnType<typeof useMaterials>;
+}) {
+  const [view, setView] = useCollectionViewMode('discover');
+  const [search, setSearch] = useSearchParams();
+  const items = materials.data?.items ?? [];
+  const open = items.find((item) => item.materialId === search.get('material'));
+  return (
+    <BrentwoodDiscoveryPage
+      frameId="main-content"
+      title="Materials"
+      subtitle="Practice packs, guides and other files to download."
+      actions={filter}
+      state={collectionView(
+        materials,
+        items.length,
+        'Loading materials.',
+        'More materials may exist than are shown here.',
+      )}
+      onRetry={() => void materials.refetch().catch(() => undefined)}
+      empty={
+        <EmptyState
+          title="No materials for sale"
+          description="They appear here once your school sells them."
+        />
+      }
+    >
+      <DiscoveryCollection
+        title="Materials"
+        view={{
+          value: view,
+          onValueChange: setView,
+          list: (
+            <DirectoryTable
+              label="Materials"
+              caption={
+                items.length === 1 ? '1 material' : `${items.length} materials`
+              }
+              rows={items}
+              rowKey={(row) => row.materialId}
+              rowLabel={(row) => row.title}
+              columns={[
+                {
+                  id: 'title',
+                  title: 'Material',
+                  render: (row) => (
+                    <Link to={materialPath(row.materialId)}>{row.title}</Link>
+                  ),
+                },
+                {
+                  id: 'seller',
+                  title: 'Sold by',
+                  render: (row) => row.sellerName,
+                },
+                {
+                  id: 'price',
+                  title: 'Price',
+                  align: 'end',
+                  render: (row) =>
+                    row.owned
+                      ? 'You have this'
+                      : formatPrice(row.amount, row.currency),
+                },
+              ]}
+            />
+          ),
+        }}
+      >
+        {items.map((item) => (
+          <OpportunityCard
+            key={item.materialId}
+            title={item.title}
+            description={item.description}
+            href={materialPath(item.materialId)}
+            price={formatPrice(item.amount, item.currency)}
+            delivery="Download"
+            status={{
+              label: item.owned ? 'You have this' : 'On sale',
+              tone: item.owned ? 'neutral' : 'success',
+            }}
+            actionLabel="View material"
+          />
+        ))}
+      </DiscoveryCollection>
+      <MaterialPurchaseDrawer
+        material={open}
+        refresh={materials.refetch}
+        onClose={() =>
+          setSearch(
+            (current) => {
+              const next = new URLSearchParams(current);
+              next.delete('material');
+              return next;
+            },
+            { replace: true },
+          )
+        }
+      />
+    </BrentwoodDiscoveryPage>
   );
 }
 

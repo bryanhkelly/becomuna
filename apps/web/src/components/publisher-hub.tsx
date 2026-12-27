@@ -29,6 +29,7 @@ import {
 } from '../lib/curriculum-distribution-queries.js';
 import { formatPrice } from '../lib/learner-purchase.js';
 import { marketplaceListingPath } from '../lib/marketplace.js';
+import { useOrganizationMaterials } from '../lib/materials.js';
 import { useOnlineSales } from '../lib/online-sales-queries.js';
 import {
   publisherHubPath,
@@ -46,6 +47,7 @@ import { CurriculumListingsPanel } from './curriculum-listings-panel.js';
 import { CurriculumPurchasesPanel } from './curriculum-purchases-panel.js';
 import { CurriculumRevenueSharesPanel } from './curriculum-revenue-shares-panel.js';
 import { CurriculumSupplierPayablesPanel } from './curriculum-supplier-payables-panel.js';
+import { OrganizationMaterials } from './organization-materials.js';
 import {
   DisputesPanel,
   OnlineSalesPanel,
@@ -72,11 +74,13 @@ function usePublisherRecords({ organizationId, access }: HubProps) {
   const purchases = useCurriculumPurchases(organizationId, access.readFinance);
   const payables = useSupplierPayables(organizationId, access.readFinance);
   const online = useOnlineSales(organizationId, access.onlineSales);
+  const materials = useOrganizationMaterials(organizationId, access.open);
   const queries = [
     listings,
     shares,
     purchases,
     payables,
+    materials,
     online.sales,
     online.disputes,
     online.account,
@@ -92,6 +96,8 @@ function usePublisherRecords({ organizationId, access }: HubProps) {
     onlineSales: online.sales.data ?? [],
     supplierPayouts: online.supplierPayouts.data?.length ?? 0,
     payoutAccount: Boolean(online.account.data?.account),
+    materials:
+      materials.data?.items.filter((item) => !item.withdrawnAt).length ?? 0,
   };
   const failed = queries.filter(
     (query) => query.error != null && query.data === undefined,
@@ -100,7 +106,7 @@ function usePublisherRecords({ organizationId, access }: HubProps) {
     records,
     loading: queries.some((query) => query.loading && query.data === undefined),
     error: failed[0]?.error,
-    partial: [listings, shares, purchases, payables].some(
+    partial: [listings, shares, purchases, payables, materials].some(
       (query) => query.data?.complete === false,
     ),
     retry: () => failed.forEach((query) => void query.refetch()),
@@ -154,10 +160,10 @@ function Invitation({
   return (
     <EmptyState
       kind="first-use"
-      title="Offer your curriculum to other organizations"
+      title="Start selling"
       description={
         access.writeFinance
-          ? 'Propose published curriculum to a distributor, or set up payouts to sell program places online. Your listings, orders and payouts then appear here.'
+          ? 'Sell a file to your families, offer published curriculum through a distributor, or set up payouts to sell program places online. Your listings, orders and payouts then appear here.'
           : 'Your organization does not sell anything yet. Someone with finance permission can start, because a listing sets a price.'
       }
       actions={
@@ -240,6 +246,10 @@ function Overview({
                       label: 'Active listings',
                       value: String(totals.activeListings),
                     },
+                    {
+                      label: 'Materials on sale',
+                      value: String(hub.records.materials),
+                    },
                   ]
                 : []),
               ...(access.readFinance
@@ -257,7 +267,7 @@ function Overview({
               ...(access.onlineSales
                 ? [
                     {
-                      label: 'Program sales',
+                      label: 'Online sales',
                       value: money(totals.programSales),
                     },
                   ]
@@ -321,6 +331,12 @@ function Listings({ organizationId, access }: HubProps) {
           Proposing a listing sets its price, so it also needs finance
           permission.
         </Notice>
+      ) : null}
+      {access.open ? (
+        <OrganizationMaterials
+          organizationId={organizationId}
+          canSell={access.sellMaterials}
+        />
       ) : null}
       {access.listings ? (
         <CurriculumListingsPanel

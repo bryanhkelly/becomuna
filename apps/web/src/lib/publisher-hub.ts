@@ -35,6 +35,7 @@ export function marketplaceAccess(capabilities: readonly string[]) {
     // A proposal names a wholesale price, which only finance may read.
     propose: can('manage_organization') && can('write_finance'),
     listings: can('manage_organization') || can('write_catalog'),
+    sellMaterials: can('write_catalog') && can('write_finance'),
     readFinance,
     writeFinance: can('write_finance'),
     onlineSales: can('read_finance'),
@@ -59,6 +60,7 @@ export function siteMarketplaceAccess(may: {
   return {
     manage: may.canSell,
     propose: false,
+    sellMaterials: false,
     listings: may.canSell,
     readFinance: false,
     writeFinance: false,
@@ -85,6 +87,7 @@ export interface PublisherRecords {
   }[];
   supplierPayouts: number;
   payoutAccount: boolean;
+  materials: number;
 }
 
 const sold = (records: PublisherRecords) =>
@@ -96,6 +99,7 @@ const sold = (records: PublisherRecords) =>
 export function sellsAnything(records: PublisherRecords): boolean {
   return (
     records.payoutAccount ||
+    records.materials > 0 ||
     records.supplierPayouts > 0 ||
     records.listings.length > 0 ||
     records.shares.length > 0 ||

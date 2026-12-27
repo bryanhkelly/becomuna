@@ -26,6 +26,7 @@ function records(overrides: Partial<PublisherRecords> = {}): PublisherRecords {
     onlineSales: [],
     supplierPayouts: 0,
     payoutAccount: false,
+    materials: 0,
     ...overrides,
   };
 }

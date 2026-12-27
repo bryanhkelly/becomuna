@@ -22,6 +22,7 @@ import {
   pendingReconciliation,
 } from '../lib/learner-purchase.js';
 import { formText } from '../lib/operation-draft.js';
+import { useMaterialSales } from '../lib/materials.js';
 import { useOnlineSales } from '../lib/online-sales-queries.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
@@ -51,6 +52,15 @@ const readable = (code: string) => {
   const text = code.replaceAll('_', ' ');
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
+
+/** What a sale was, when it was a material, and whether it was downloaded. */
+const materialSale = (sale?: {
+  title: string;
+  firstDownloadedAt: string | null;
+}) =>
+  sale
+    ? `${sale.title} · ${sale.firstDownloadedAt ? `Downloaded ${formatDateTime(sale.firstDownloadedAt)}` : 'Not downloaded'} · `
+    : null;
 
 /** One finance list with its own read state. */
 function FinanceList<T>({
@@ -100,6 +110,7 @@ export function OnlineSalesPanel({
 }) {
   const { client } = useScopedSdk();
   const { sales } = useOnlineSales(organizationId, true);
+  const materials = useMaterialSales(organizationId);
   const headers = { 'x-becomuna-organization': organizationId };
   const reconciliation = useSdkMutation<unknown>();
   const [refunding, setRefunding] = useState<string>();
@@ -131,8 +142,8 @@ export function OnlineSalesPanel({
 
   return (
     <Panel
-      title="Program sales"
-      description="Program places paid for online. A refund goes back to the original payment method. Once the provider confirms it, reconcile it to update the invoice; a full refund then ends the learner's access."
+      title="Online sales"
+      description="Program places and materials paid for online. A refund goes back to the original payment method. Once the provider confirms it, reconcile it to update the invoice; a full refund then ends the learner's access."
     >
       <MutationNotice
         error={reconciliation.error}
@@ -140,11 +151,12 @@ export function OnlineSalesPanel({
         accepted={reconciliation.accepted ? 'Refund reconciled.' : undefined}
       />
       <FinanceList
-        label="Program sales"
+        label="Online sales"
         query={sales}
         empty={{
-          title: 'No program sales',
-          description: 'Program places paid for online appear here.',
+          title: 'No online sales',
+          description:
+            'Program places and materials paid for online appear here.',
         }}
       >
         {(item) => (
@@ -160,6 +172,7 @@ export function OnlineSalesPanel({
             }
             detail={
               <>
+                {materialSale(materials.data?.get(item.orderId))}
                 Paid {formatDateTime(item.settledAt)} ·{' '}
                 {isZeroAmount(item.refundable)
                   ? 'Nothing left to refund'
@@ -227,7 +240,7 @@ export function OnlineSalesPanel({
       <ActionDialog
         open={confirming !== undefined}
         title="Reconcile refund"
-        description="Apply this settled refund to the invoice. When the purchase is fully refunded, the learner loses access to the program."
+        description="Apply this settled refund to the invoice. When the purchase is fully refunded, the learner loses access to it."
         confirmLabel="Reconcile refund"
         pending={reconciliation.pending}
         onConfirm={reconcile}

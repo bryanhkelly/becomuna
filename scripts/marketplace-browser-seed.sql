@@ -63,5 +63,23 @@ BEGIN
         CASE WHEN item.state='active' THEN leader END,CASE WHEN item.state='active' THEN now() END);
     END IF;
   END LOOP;
+  -- One file Harbor gives its families in Discover, where its school runs.
+  IF NOT EXISTS (SELECT 1 FROM operations WHERE id='10000000-0000-4000-8000-000000003001') THEN RETURN; END IF;
+  program:=gen_random_uuid(); pv:=gen_random_uuid(); offering:=gen_random_uuid(); ov:=gen_random_uuid(); cv:=gen_random_uuid();
+  INSERT INTO programs(id,publisher_id,title,status) VALUES(program,harbor,'Fractions practice pack','active');
+  INSERT INTO program_versions(id,program_id,revision,description,configuration,state)
+    VALUES(pv,program,1,'Forty practice pages with answers, for grades 4 and 5.','{}','draft');
+  UPDATE program_versions SET state='published',published_at=now() WHERE id=pv;
+  INSERT INTO offerings(id,program_id,title,status) VALUES(offering,program,'Fractions practice pack','available');
+  INSERT INTO offering_versions(id,offering_id,program_version_id,revision,configuration,state) VALUES(ov,offering,pv,1,'{}','draft');
+  UPDATE offering_versions SET state='published',published_at=now() WHERE id=ov;
+  INSERT INTO prices(id,offering_version_id,amount,currency,valid_from) VALUES(gen_random_uuid(),ov,0,'USD',now()-interval '1 hour');
+  INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
+    VALUES(cv,harbor,'fixture-materials/fractions','application/pdf',md5('fractions')||md5('fractions'),'restricted');
+  INSERT INTO material_listings(id,offering_version_id,operation_id,asset_id,file_name,created_by)
+    VALUES(gen_random_uuid(),ov,'10000000-0000-4000-8000-000000003001',cv,'fractions-practice.pdf',leader);
+  INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
+  SELECT gen_random_uuid(),g.guardian_id,g.dependent_id,'{"purchase":true}',g.verified_by,now()-interval '1 hour'
+  FROM guardian_authorities g WHERE g.dependent_id='10000011-0000-4000-8000-000000000020';
 END $seed$;
 COMMIT;

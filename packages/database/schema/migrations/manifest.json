@@ -2206,6 +2206,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0218-verified-service-providers and recorded its artifact checksum",
       "skippedMessage": "skipped 0218-verified-service-providers; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0219-family-materials",
+      "sql": "0219-family-materials.sql",
+      "modelSha256": "e7c4b7eae3ddcb8b50d8ba4c8c73a7e219a2f18fce1cf9d74cdd5e6761ad2759",
+      "schemaSha256": "6e21b0b88df35b666060df5b85102846b6a2879c357e83a120ca6b1f5965ab18",
+      "artifact": "../forward/0219-family-materials.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0219-family-materials and recorded its artifact checksum",
+      "skippedMessage": "skipped 0219-family-materials; recorded checksum matches the forward artifact"
     }
   ]
 }
