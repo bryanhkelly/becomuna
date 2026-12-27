@@ -183,6 +183,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       label: 'People',
       icon: 'people',
       href: fixed('/people'),
+      owns: ['/organizations/:organizationId/people/*'],
       // People belongs to the person: everyone has one, whatever their
       // workspace, holding their own circles and their organizations' people.
       visible: () => true,
@@ -509,13 +510,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
           manages,
         ],
         [
-          'organization-people',
-          'People and access',
-          'people',
-          '/people',
-          manages,
-        ],
-        [
           'organization-relationships',
           'Networks and affiliations',
           'organization',
@@ -651,8 +645,7 @@ export type WorkspaceRole =
 /**
  * The menu for each role, approved by the product owner on 2026-12-27
  * (docs/development/intake/product-cohesion/PLACEMENT-MAP.md). Facilitators
- * open the Work queue from Home, and get People once it holds the people in
- * their sessions.
+ * open the Work queue from Home.
  */
 export const roleMenus: Readonly<Record<WorkspaceRole, readonly string[]>> = {
   'site-leader': [
@@ -668,7 +661,7 @@ export const roleMenus: Readonly<Record<WorkspaceRole, readonly string[]>> = {
   ],
   registrar: ['home', 'work', 'enrollments', 'registrar', 'people', 'calendar'],
   teacher: ['home', 'work', 'teaching', 'calendar', 'messages'],
-  facilitator: ['home', 'facilitation', 'calendar', 'messages'],
+  facilitator: ['home', 'facilitation', 'people', 'calendar', 'messages'],
   family: ['home', 'family', 'calendar', 'messages', 'discover'],
   learner: [
     'home',

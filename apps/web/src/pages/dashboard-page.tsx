@@ -17,6 +17,7 @@ import {
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useSdkQuery } from '../lib/query.js';
 import { recordPath } from '../lib/record-routes.js';
+import { organizationPeopleHref } from '../lib/my-people-presentation.js';
 
 export function DashboardPage() {
   const { client, session, headers, scopeKey } = useScopedSdk();
@@ -86,7 +87,7 @@ export function DashboardPage() {
     session?.workspace.organizationId
       ? [
           {
-            href: `/organizations/${session.workspace.organizationId}/people`,
+            href: organizationPeopleHref(session.workspace.organizationId),
             label: 'Manage people and access',
           },
         ]

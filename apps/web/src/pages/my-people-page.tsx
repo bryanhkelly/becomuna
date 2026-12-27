@@ -11,7 +11,7 @@ import {
   PeopleDirectoryPage as PeopleDirectoryView,
   type PeopleDirectoryRow,
 } from '@becomuna/brentwood/pages';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ContactDrawer } from '../components/contact-drawer.js';
 import { AddPersonDrawer } from '../components/add-person-drawer.js';
@@ -20,6 +20,9 @@ import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDateTime } from '../lib/format.js';
 import { queryView } from '../lib/page-state.js';
 import { personRecordHref, readableCode } from '../lib/person-record.js';
+import { sessionCircles } from '../lib/session-people.js';
+import { useSessionPeople } from '../lib/session-people-queries.js';
+import type { OrganizationPeopleProps } from '../lib/organization-people.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
@@ -31,6 +34,7 @@ import {
   contactMatches,
   gatherOrganizationPeople,
   gatherPeople,
+  messageHref,
   organizationView,
   relationshipLabel,
   viewedOrganization,
@@ -60,6 +64,7 @@ type SharingChoice = {
 const groupTitles: Record<CircleKind, string> = {
   dependent: 'My children',
   teaching: 'Classes I teach',
+  session: 'My sessions',
   class: 'My classes',
   study_group: 'Study groups',
   organization: 'My organizations',
@@ -68,6 +73,7 @@ const groupTitles: Record<CircleKind, string> = {
 const groupOrder: readonly CircleKind[] = [
   'dependent',
   'teaching',
+  'session',
   'class',
   'study_group',
   'organization',
@@ -98,9 +104,7 @@ function sharedContact(shared: SharedContacts) {
 function rowFor(person: Person): PeopleDirectoryRow {
   const shared = person.connections.find((item) => item.person.shared)?.person
     .shared;
-  const canMessage = person.connections.some(
-    (item) => item.person.messageClassId,
-  );
+  const canMessage = messageHref(person) !== undefined;
   const roles = [
     ...new Set(
       person.connections.map((item) =>
@@ -223,7 +227,11 @@ function useSettled(value: string, delay = 400) {
  * and which contact details each viewer may see; this page only arranges
  * what came back.
  */
-export function MyPeoplePage() {
+export function MyPeoplePage({
+  OrganizationPeople,
+}: {
+  OrganizationPeople: ComponentType<OrganizationPeopleProps>;
+}) {
   const { client, scopeKey, session } = useScopedSdk();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -252,17 +260,41 @@ export function MyPeoplePage() {
     unwrap(await client.GET('/api/v1/me/contacts', { signal })),
   );
   const myContacts = (contacts.data?.items ?? []) as readonly Contact[];
-  const circles = useMemo(
-    () =>
-      circlesBesideDirectories(
-        (people.data?.circles ?? []) as readonly Circle[],
-        destinations.data,
+  const sessionPeople = useSessionPeople();
+  const choosing = params.get('message') === 'new';
+  const circles = useMemo(() => {
+    const own = (people.data?.circles ?? []) as readonly Circle[];
+    const all = [
+      ...circlesBesideDirectories(own, destinations.data),
+      ...sessionCircles(
+        sessionPeople.data?.sessions ?? [],
+        new Set(
+          own.filter((item) => item.kind === 'teaching').map((item) => item.id),
+        ),
       ),
-    [people.data, destinations.data],
-  );
+    ];
+    if (!choosing) return all;
+    // Someone to write to: only people the reader may message.
+    return all
+      .map((circle) => ({
+        ...circle,
+        people: circle.people.filter((person) => person.messageClassId),
+      }))
+      .filter((circle) => circle.people.length);
+  }, [people.data, destinations.data, sessionPeople.data, choosing]);
   const choices = (sharing.data?.items ?? []) as readonly SharingChoice[];
 
-  const view = params.get('view') ?? 'all';
+  const requestedView = params.get('view') ?? 'all';
+  const personalView =
+    requestedView === PLATFORM_VIEW ||
+    requestedView === CONTACTS_VIEW ||
+    requestedView.startsWith('organization:');
+  const view =
+    choosing &&
+    personalView &&
+    !circles.some((c) => circleView(c) === requestedView)
+      ? 'all'
+      : requestedView;
   const openPersonId = params.get('person') ?? undefined;
   const currentCircle = circles.find((circle) => circleView(circle) === view);
   const currentOrganization = viewedOrganization(view, destinations.data);
@@ -270,34 +302,16 @@ export function MyPeoplePage() {
     view === PLATFORM_VIEW && destinations.data?.platformAccounts === true;
   const contactsView = view === CONTACTS_VIEW;
   const settledQuery = useSettled(query.trim());
-  const organizationId = currentOrganization?.organizationId;
-  const organizationPeople = useSdkQuery(
-    `${scopeKey}:me:people:organization:${organizationId ?? 'none'}:${settledQuery}`,
-    async (signal) => {
-      if (!organizationId) return null;
-      return unwrap(
-        await client.GET('/api/v1/organizations/{organizationId}/people-view', {
-          headers: { 'x-becomuna-organization': organizationId },
-          signal,
-          params: {
-            path: { organizationId },
-            query: {
-              limit: 99,
-              ...(settledQuery ? { name: settledQuery } : {}),
-            },
-          },
-        }),
-      );
-    },
-  );
   // Everyone includes the people of each organization the reader may read,
   // invited people too. The platform's own people stay under Organizations.
   const everyoneView =
     !currentCircle && !currentOrganization && !platformView && !contactsView;
   const everyoneQuery = everyoneView ? settledQuery : '';
-  const workplaces = (destinations.data?.organizations ?? []).filter(
-    (organization) => !organization.platform,
-  );
+  const workplaces = choosing
+    ? []
+    : (destinations.data?.organizations ?? []).filter(
+        (organization) => !organization.platform,
+      );
   const colleagues = useSdkQuery(
     `${scopeKey}:me:people:everyone:${workplaces.map((item) => item.organizationId).join(',')}:${everyoneQuery}`,
     async (signal) => {
@@ -401,7 +415,7 @@ export function MyPeoplePage() {
       ? new Set([...connected, ...colleagueRows.keys()]).size
       : undefined;
   const openPerson =
-    currentOrganization || platformView || contactsView
+    platformView || contactsView
       ? undefined
       : everyone.find((person) => person.personId === openPersonId);
 
@@ -473,6 +487,8 @@ export function MyPeoplePage() {
       : []),
   ];
   const [adding, setAdding] = useState(false);
+  // Reloads an organization's directory after an invitation from Add.
+  const [invited, setInvited] = useState(0);
   const invitable = (destinations.data?.organizations ?? []).filter(
     (organization) => organization.canInvite,
   );
@@ -487,7 +503,15 @@ export function MyPeoplePage() {
           label: 'Everyone',
           ...(everyoneCount === undefined ? {} : { count: everyoneCount }),
         },
-        { id: CONTACTS_VIEW, label: 'My contacts', count: myContacts.length },
+        ...(choosing
+          ? []
+          : [
+              {
+                id: CONTACTS_VIEW,
+                label: 'My contacts',
+                count: myContacts.length,
+              },
+            ]),
       ],
     },
     ...groupOrder
@@ -503,8 +527,8 @@ export function MyPeoplePage() {
           })),
       }))
       .filter((group) => group.items.length > 0),
-    ...destinationGroups,
-    ...(choices.length > 0
+    ...(choosing ? [] : destinationGroups),
+    ...(!choosing && choices.length > 0
       ? [
           {
             id: 'sharing',
@@ -528,6 +552,7 @@ export function MyPeoplePage() {
       : []),
   ];
 
+  const openPersonMessage = openPerson && messageHref(openPerson);
   const personDrawer = (
     <Drawer
       title="Person summary"
@@ -540,22 +565,16 @@ export function MyPeoplePage() {
           name={openPerson.name}
           secondary={openPerson.connections.map(describe).join('; ')}
           actions={[
-            ...[
-              ...new Set(
-                openPerson.connections.flatMap((item) =>
-                  item.person.messageClassId
-                    ? [item.person.messageClassId]
-                    : [],
-                ),
-              ),
-            ]
-              .slice(0, 1)
-              .map((classId) => ({
-                id: 'message',
-                label: 'Message',
-                icon: 'communication' as const,
-                href: `/messages?classId=${encodeURIComponent(classId)}`,
-              })),
+            ...(openPersonMessage
+              ? [
+                  {
+                    id: 'message',
+                    label: 'Message',
+                    icon: 'communication' as const,
+                    href: openPersonMessage,
+                  },
+                ]
+              : []),
           ]}
           contact={(() => {
             const shared = openPerson.connections.find(
@@ -743,12 +762,7 @@ export function MyPeoplePage() {
     ? 'My contacts'
     : platformView
       ? 'Find an account'
-      : (currentOrganization?.name ?? currentCircle?.label ?? 'Everyone');
-  const organizationRows: PeopleDirectoryRow[] = organizationId
-    ? (
-        (organizationPeople.data?.items ?? []) as readonly OrganizationPerson[]
-      ).map((person) => organizationRow(person, currentOrganization))
-    : [];
+      : (currentCircle?.label ?? 'Everyone');
   const accountRows: PeopleDirectoryRow[] = accounts.map((account) => ({
     id: account.personId,
     name: displayName(account),
@@ -826,85 +840,133 @@ export function MyPeoplePage() {
               <EmptyState title="No account matches" kind="matches" />
             ),
         }
-      : currentOrganization
-        ? {
-            label: 'People',
-            caption: `People in ${currentOrganization.name} you may see.`,
-            rows: organizationRows,
-            state: queryView(organizationPeople, 'Loading people.'),
-            onRetry: () => void organizationPeople.refetch(),
-            empty: settledQuery ? (
-              <EmptyState title="No one matches that name" kind="matches" />
-            ) : (
-              <EmptyState
-                title="No people yet"
-                description={
-                  currentOrganization.canInvite
-                    ? `Invite people to ${currentOrganization.name} with Add.`
-                    : `No one in ${currentOrganization.name} is visible to you.`
-                }
-                kind="first-use"
-              />
-            ),
-          }
-        : {
-            label: 'People',
-            caption: currentCircle
-              ? `People in ${currentCircle.label}.`
+      : {
+          label: 'People',
+          caption: currentCircle
+            ? `People in ${currentCircle.label}.`
+            : choosing
+              ? 'People you can send a private message to.'
               : `Everyone in your organizations, classes, study groups and family.${
                   incomplete.length
                     ? ` Some people in ${incomplete.join(', ')} are not shown here; search by name or choose it under Organizations.`
                     : ''
+                }${
+                  sessionPeople.error != null ||
+                  sessionPeople.data?.complete === false
+                    ? ' Some people in your sessions may be missing.'
+                    : ''
                 }`,
-            rows: everyoneView ? everyoneRows : rows,
-            state:
-              everyoneView && !everyoneRows.length && !people.error
-                ? queryView(
-                    {
-                      loading:
-                        people.loading ||
-                        destinations.loading ||
-                        colleagues.loading,
-                      error: destinations.error,
-                      data: people.data && destinations.data && colleagues.data,
-                    },
-                    'Loading people.',
-                  )
-                : queryView(people, 'Loading people.'),
-            onRetry: () => {
-              void people.refetch();
-              void destinations.refetch();
-              void colleagues.refetch();
-            },
-            empty: needle ? (
-              <EmptyState title="No one matches that name" kind="matches" />
-            ) : (
-              <EmptyState
-                title="No people yet"
-                description={
-                  organizations.length > 0
+          rows: everyoneView ? everyoneRows : rows,
+          state:
+            everyoneView && !everyoneRows.length && !people.error
+              ? queryView(
+                  {
+                    loading:
+                      people.loading ||
+                      destinations.loading ||
+                      colleagues.loading,
+                    error: destinations.error,
+                    data: people.data && destinations.data && colleagues.data,
+                  },
+                  'Loading people.',
+                )
+              : queryView(people, 'Loading people.'),
+          onRetry: () => {
+            void people.refetch();
+            void destinations.refetch();
+            void colleagues.refetch();
+            void sessionPeople.refetch();
+          },
+          empty: needle ? (
+            <EmptyState title="No one matches that name" kind="matches" />
+          ) : (
+            <EmptyState
+              title={choosing ? 'No one to message yet' : 'No people yet'}
+              description={
+                choosing
+                  ? 'You can write to the teachers, learners and guardians in your classes once you share a class.'
+                  : organizations.length > 0
                     ? 'People appear here when they join your organizations, or when you join a class, teach one, or care for a learner.'
                     : 'People appear here when you join a class, teach one, care for a learner, or work with others in an organization.'
-                }
-                kind="first-use"
-              />
-            ),
-          };
+              }
+              kind="first-use"
+            />
+          ),
+        };
+  const addButton = (
+    <Button
+      onClick={() => {
+        contactCommand.reset();
+        setAdding(true);
+      }}
+    >
+      Add a person
+    </Button>
+  );
+  const addDrawer = (
+    <AddPersonDrawer
+      open={adding}
+      organizations={invitable}
+      contactPending={contactCommand.pending}
+      contactError={contactCommand.error}
+      onSaveContact={saveContact}
+      onInvited={() => {
+        setInvited((count) => count + 1);
+        void colleagues.refetch();
+      }}
+      onClose={() => setAdding(false)}
+    />
+  );
+  // One People page: choosing an organization shows its directory, with the
+  // invitations and access tools the reader may use there.
+  if (currentOrganization)
+    return (
+      <>
+        <OrganizationPeople
+          key={`${currentOrganization.organizationId}:${invited}`}
+          organizationId={currentOrganization.organizationId}
+          organizationName={currentOrganization.name}
+          actions={addButton}
+          placeGroups={[
+            { id: 'people', items: [{ id: 'everyone', label: 'Everyone' }] },
+            ...destinationGroups
+              .map((group) => ({
+                ...group,
+                items: group.items.filter((item) => item.id !== view),
+              }))
+              .filter((group) => group.items.length > 0),
+          ]}
+          onSelectPlace={(id) => {
+            const next = new URLSearchParams();
+            if (id !== 'everyone') next.set('view', id);
+            setQuery('');
+            setParams(next);
+          }}
+        />
+        {addDrawer}
+      </>
+    );
   return (
     <PeopleDirectoryView
       frameId="main-content"
       width="wide"
       title="People"
-      subtitle="Everyone you work with: your classes, study groups and family, and the organizations you belong to."
+      subtitle={
+        choosing
+          ? 'Choose who to message.'
+          : 'Everyone you work with: your classes, study groups and family, and the organizations you belong to.'
+      }
       actions={
-        <Button
-          onClick={() => {
-            contactCommand.reset();
-            setAdding(true);
-          }}
-        >
-          Add a person
-        </Button>
+        choosing ? (
+          <Button
+            variant="secondary"
+            onClick={() => void navigate('/messages')}
+          >
+            Cancel
+          </Button>
+        ) : (
+          addButton
+        )
       }
       query={query}
       onQueryChange={setQuery}
@@ -913,31 +975,28 @@ export function MyPeoplePage() {
         platformView || contactsView ? 'Name or email' : 'Name'
       }
       rolePresentation="assignments"
-      detailColumns={currentOrganization ? [] : ['contact']}
+      detailColumns={['contact']}
       navigation={
         <RailNavigation
           label="People views"
-          current={
-            currentCircle || currentOrganization || platformView || contactsView
-              ? view
-              : 'all'
-          }
+          current={currentCircle || platformView || contactsView ? view : 'all'}
           onSelect={selectView}
           groups={groups}
         />
       }
       navigationSummary={viewLabel}
-      {...(currentOrganization
-        ? {}
-        : {
-            onOpenPerson: (row: PeopleDirectoryRow) => {
-              if (contactsView) setEditingContact(row.id);
-              // Someone known only through an organization has a record there.
-              else if (everyoneView && !connected.has(row.id)) {
-                if (row.profileHref) void navigate(row.profileHref);
-              } else showPerson(row.id);
-            },
-          })}
+      onOpenPerson={(row: PeopleDirectoryRow) => {
+        const chosen = choosing
+          ? everyone.find((person) => person.personId === row.id)
+          : undefined;
+        const chosenHref = chosen && messageHref(chosen);
+        if (chosenHref) void navigate(chosenHref);
+        else if (contactsView) setEditingContact(row.id);
+        // Someone known only through an organization has a record there.
+        else if (everyoneView && !connected.has(row.id)) {
+          if (row.profileHref) void navigate(row.profileHref);
+        } else showPerson(row.id);
+      }}
       {...(openPerson ? { currentPersonId: openPerson.personId } : {})}
       {...(openAccount ? { currentPersonId: openAccount.personId } : {})}
       overlays={
@@ -945,18 +1004,7 @@ export function MyPeoplePage() {
           {personDrawer}
           {accountDrawer}
           {contactDrawer}
-          <AddPersonDrawer
-            open={adding}
-            organizations={invitable}
-            contactPending={contactCommand.pending}
-            contactError={contactCommand.error}
-            onSaveContact={saveContact}
-            onInvited={() => {
-              void organizationPeople.refetch();
-              void colleagues.refetch();
-            }}
-            onClose={() => setAdding(false)}
-          />
+          {addDrawer}
           {sharingDrawer}
         </>
       }

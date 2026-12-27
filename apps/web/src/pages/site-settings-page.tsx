@@ -38,6 +38,7 @@ import { siteSettingsHref } from '../lib/site-paths.js';
 import { useSession } from '../lib/session.js';
 import { launchSetupProgressPath, setupStatus } from '../lib/launch-setup.js';
 import { useSiteLaunchApproval } from '../lib/site-launch-approval.js';
+import { organizationPeopleHref } from '../lib/my-people-presentation.js';
 
 type Space =
   paths['/api/v1/organizations/{organizationId}/spaces']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -412,7 +413,7 @@ export function SiteSettingsPage() {
             ...(status ? { summary: status.team.summary } : {}),
             action: {
               label: 'Manage people',
-              href: `/organizations/${organizationId}/people`,
+              href: organizationPeopleHref(organizationId),
             },
           },
           {
@@ -513,7 +514,7 @@ export function SiteSettingsPage() {
       {...(canManageSite && operationId ? { approval } : {})}
       launchStudioHref={`${sitePath}/launch`}
       {...(setupItems ? { setupItems } : {})}
-      peopleHref={`/organizations/${organizationId}/people`}
+      peopleHref={organizationPeopleHref(organizationId)}
       organizationHref={recordPath({
         kind: 'organization',
         organizationId: organizationId,

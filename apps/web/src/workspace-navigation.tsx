@@ -62,7 +62,11 @@ export function markCurrentDestination(
   let best: { id: string; score: number } | undefined;
   for (const group of groups)
     for (const item of group.items) {
-      const score = prefixScore(pathname, item.href) || (item.current ? 1 : 0);
+      // A page a destination names as its own outranks a broader address.
+      const score = Math.max(
+        prefixScore(pathname, item.href),
+        item.current ? pathname.length : 0,
+      );
       if (score > (best?.score ?? 0)) best = { id: item.id, score };
     }
   return groups.map((group) => ({

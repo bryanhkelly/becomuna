@@ -6,6 +6,7 @@ import {
   Navigate,
   Route,
   Routes,
+  useLocation,
   useNavigate,
   useSearchParams,
   useParams,
@@ -23,6 +24,7 @@ import {
 } from './navigation-model.js';
 import { useSession } from './lib/session.js';
 import type { ActivityRoutePattern } from './lib/activity-route-policy.js';
+import { organizationView } from './lib/my-people-presentation.js';
 import { useScopedSdk } from './lib/use-scoped-sdk.js';
 import { unwrap } from './lib/api.js';
 import { OperationForm, formText } from './components/operation-form.js';
@@ -322,6 +324,21 @@ function WorkQueueRoute() {
     <WorkQueuePage />
   ) : (
     <UnavailableWorkspace />
+  );
+}
+
+/** An organization's people are a part of People; its filters and the form a
+ * link names are kept. */
+function OrganizationPeopleRedirect() {
+  const { organizationId = '' } = useParams();
+  const { search, hash } = useLocation();
+  const next = new URLSearchParams(search);
+  next.set('view', organizationView(organizationId));
+  return (
+    <Navigate
+      to={{ pathname: '/people', search: `?${next.toString()}`, hash }}
+      replace
+    />
   );
 }
 
@@ -629,7 +646,10 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     path: '/start/staff',
     element: <Navigate to="/me/professional-profile" replace />,
   },
-  { path: '/people', element: <MyPeoplePage /> },
+  {
+    path: '/people',
+    element: <MyPeoplePage OrganizationPeople={InstitutionalPeoplePage} />,
+  },
   { path: '/conferences', element: <ConferencesPage /> },
   {
     path: '/discover',
@@ -797,7 +817,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   { path: '/organizations/:organizationId', element: <OrganizationPage /> },
   {
     path: '/organizations/:organizationId/people',
-    element: <InstitutionalPeoplePage />,
+    element: <OrganizationPeopleRedirect />,
   },
   {
     path: '/organizations/:organizationId/people/:personId',

@@ -232,6 +232,11 @@ export const FacilitatorSessionPage = lazy(() =>
     default: module.FacilitatorSessionPage,
   })),
 );
+export const InstitutionalPeoplePage = lazy(() =>
+  import('./pages/institutional-people-page.js').then((module) => ({
+    default: module.InstitutionalPeoplePage,
+  })),
+);
 export const MyPeoplePage = lazy(() =>
   import('./pages/my-people-page.js').then((module) => ({
     default: module.MyPeoplePage,
@@ -245,11 +250,6 @@ export const FamilyPage = lazy(() =>
 export const PersonRecordPage = lazy(() =>
   import('./pages/person-record-page.js').then((module) => ({
     default: module.PersonRecordPage,
-  })),
-);
-export const InstitutionalPeoplePage = lazy(() =>
-  import('./pages/institutional-people-page.js').then((module) => ({
-    default: module.InstitutionalPeoplePage,
   })),
 );
 export const InstitutionalRelationshipsPage = lazy(() =>

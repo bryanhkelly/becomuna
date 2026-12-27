@@ -6,6 +6,7 @@ export function InternalMessagesPage() {
   const [searchParams] = useSearchParams();
   const classId = searchParams.get('classId') ?? undefined;
   const threadId = searchParams.get('thread') ?? undefined;
+  const personId = searchParams.get('person') ?? undefined;
   return (
     <InternalMessagesView
       frameId="main-content"
@@ -14,6 +15,7 @@ export function InternalMessagesPage() {
         <InternalMessagesPanel
           {...(classId ? { classId } : {})}
           {...(threadId ? { threadId } : {})}
+          {...(personId ? { personId } : {})}
         />
       }
     />

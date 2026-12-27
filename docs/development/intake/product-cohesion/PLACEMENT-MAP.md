@@ -1,6 +1,6 @@
 # Placement map
 
-Approved by the product owner on 2026-12-27, including the suggested answers to the open questions. Steps 1 to 4 of the [order of work](#order-of-work) are built, except recording class completion; nothing else here is.
+Approved by the product owner on 2026-12-27, including the suggested answers to the open questions. Steps 1 to 5 of the [order of work](#order-of-work) are built, except recording class completion; nothing else here is.
 
 It decides where every signed-in page belongs, so navigation can be fixed without moving the clutter from the menu into the pages. It was made by reading Becomuna at `5c720706`, the Brentwood reference application (the demo) at `08d334e` and the Hadalian publisher hub (`hadalian-test`) at `bd21767`. None of them was run.
 
@@ -453,6 +453,9 @@ Each needs its slots confirmed against the pinned version before work starts.
    Recording completion needs two things first: a database read of the policy a class uses, and the owner's decision on who records it. Today the command requires `write_enrollment`, which registrars and administrators hold and teachers do not. An earlier version of this map said it was ready to build; that was wrong.
 
 5. **People and Messages.** The facilitator's People menu item appears once their session people do.
+
+   Built ([log](../../log/2026-12/2026-12-27-people-and-messages.md)) with today's rules for who may message whom. Private messaging for every role, guardian access and Safety alerts still need their own plan and a database change.
+
 6. **Programs, Enrollment and Student records.**
 7. **Marketplace and Publisher hub.**
 8. **Operations and the organization record.**
