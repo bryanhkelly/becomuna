@@ -181,17 +181,35 @@ export function choicePicker<D>(
   }[keyof D & string],
   organizationId: string,
   kind: RecordChoiceKind,
-  options: ChoiceOptions & { required?: boolean } = {},
+  {
+    fill,
+    ...options
+  }: ChoiceOptions & {
+    required?: boolean;
+    /** Other fields the chosen record answers, so the form need not ask. */
+    fill?: (record: RecordChoice) => Partial<D>;
+  } = {},
 ) {
+  let chosen: RecordChoice | undefined;
   return (
     <RecordChoiceSelector
       id=""
       value={form.draft[key] as string}
-      onChange={(value) => form.onDraftChange({ ...form.draft, [key]: value })}
+      onChange={(value) =>
+        form.onDraftChange({
+          ...form.draft,
+          ...(chosen ? fill?.(chosen) : {}),
+          [key]: value,
+        })
+      }
       disabled={form.command?.kind === 'pending'}
       organizationId={organizationId}
       kind={kind}
       {...options}
+      onRecord={(record) => {
+        chosen = record;
+        options.onRecord?.(record);
+      }}
     />
   );
 }
