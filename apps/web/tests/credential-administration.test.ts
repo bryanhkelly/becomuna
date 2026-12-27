@@ -41,15 +41,33 @@ void test('credential transition choices preserve independent approval and lifec
   const retired = version('retired', 'd', 1, 'other', 'retired');
   const versions = [own, draft, published, retired];
   assert.deepEqual(
-    credentialTransitionCandidates(versions, 'actor', 'published'),
+    credentialTransitionCandidates(versions, 'actor', 'published', false),
     [draft],
   );
   assert.deepEqual(
-    credentialTransitionCandidates(versions, 'actor', 'retired'),
+    credentialTransitionCandidates(versions, 'actor', 'retired', false),
     [published],
   );
   assert.deepEqual(
-    credentialTransitionCandidates(versions, undefined, 'published'),
+    credentialTransitionCandidates(versions, undefined, 'published', false),
+    [],
+  );
+});
+
+void test('a site leader can publish and retire their own credential versions', () => {
+  const draft = version('draft', 'a', 1, 'actor', 'draft');
+  const published = version('published', 'b', 1, 'actor', 'published');
+  const versions = [draft, published];
+  assert.deepEqual(
+    credentialTransitionCandidates(versions, 'actor', 'published', true),
+    [draft],
+  );
+  assert.deepEqual(
+    credentialTransitionCandidates(versions, 'actor', 'retired', true),
+    [published],
+  );
+  assert.deepEqual(
+    credentialTransitionCandidates(versions, undefined, 'published', true),
     [],
   );
 });

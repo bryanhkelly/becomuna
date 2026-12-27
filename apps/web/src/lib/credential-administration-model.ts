@@ -48,15 +48,18 @@ export function latestCredentialVersions(
   return [...latest.values()];
 }
 
+/** Versions the person can publish or retire. Someone who leads the site or
+ * organization can approve their own; anyone else needs another approver. */
 export function credentialTransitionCandidates(
   versions: readonly CredentialVersion[],
   actorId: string | undefined,
   state: 'published' | 'retired',
+  leadsSite: boolean,
 ) {
   if (!actorId) return [];
   return versions.filter(
     (version) =>
-      version.authorId !== actorId &&
+      (leadsSite || version.authorId !== actorId) &&
       version.state === (state === 'published' ? 'draft' : 'published'),
   );
 }
