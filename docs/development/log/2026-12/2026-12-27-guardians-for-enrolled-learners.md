@@ -23,11 +23,16 @@ Date: 2026-12-27. Product-owner directed ("Yes to both, bring main in and allow 
 
 ## Verification
 
-VERIFICATION
+On Node 22 and PostgreSQL 16. The project pins Node 24 and CI uses PostgreSQL 18; CI has not run on this branch.
+
+- `scenarios/enrolled_learner_guardians.sql` proves who may add a guardian and who may not, that former learners and applicants are refused, that a stranger cannot be named, who each reader is offered, and that the record's offer matches the command. All database scenarios and the reporting scenarios pass.
+- Web 490, API 406 and SDK 75 tests pass, with typecheck, lint, contracts, SDK, architecture, Brentwood, migration and documentation checks.
+- API integration: `organization-journeys` (16), `reference-workflows` (25), `programs-enrollment`, `communications-journeys`, `launch-workflows` and `phase02-closure` pass. The other integration files were not run.
+- The full browser regression passes on the merged code: 10 personas, 67 destinations, 224 checks. A site leader adds and revokes a guardian for a learner without a role, and a registrar is not offered it.
 
 ## Remaining work
 
-- Owner authorization to apply 0202 and 0203 (release-first) and 0204 to 0207 (before their API release) to primary.
+- Owner authorization to apply 0204 to 0207 to primary, before their API release. 0202 and 0203 are already applied.
 - The Enrollment page still asks for typed IDs and has technical wording in several forms ([log](2026-12-27-programs-enrollment-records.md)).
 
 ## References

@@ -35,7 +35,7 @@ Run on the merged code (main at `61d016d2`), on Node 22 and PostgreSQL 16. The p
 
 ## Remaining work
 
-- Owner authorization to apply 0204 and 0205 to primary, after 0202 and 0203 and before the API release that reads learners' names.
+- Owner authorization to apply 0204 and 0205 to primary, before the API release that reads learners' names.
 - Safeguarding review of the learner's form.
 - Steps 6 and 7 of the map, and class completion.
 

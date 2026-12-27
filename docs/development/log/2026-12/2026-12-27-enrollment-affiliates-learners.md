@@ -28,7 +28,7 @@ On Node 22 and PostgreSQL 16. The project pins Node 24 and CI uses PostgreSQL 18
 
 ## Remaining work
 
-- Owner authorization to apply 0204 to 0207 to primary, after 0202 and 0203 and before the API that reads their new columns.
+- Owner authorization to apply 0204 to 0207 to primary, before the API that reads their new columns.
 - Guardians for these learners were allowed next; see [Guardians for enrolled learners](2026-12-27-guardians-for-enrolled-learners.md).
 
 ## References
