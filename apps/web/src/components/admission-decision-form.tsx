@@ -94,7 +94,7 @@ export function AdmissionDecisionForm({
               </Select>
             </Field>
             <Field
-              label="Internal decision reason"
+              label="Reason (staff only)"
               required
               {...(trimmed.length > 200
                 ? { error: 'Use 200 characters or fewer.' }
@@ -117,7 +117,7 @@ export function AdmissionDecisionForm({
                   command.open({
                     title: 'Record application decision',
                     description:
-                      'This records an application decision only; enrollment is a separate action.',
+                      'This records the decision only. Enroll the learner separately.',
                     confirmLabel: 'Record decision',
                     accepted:
                       decision === 'admit'

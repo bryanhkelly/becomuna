@@ -1182,12 +1182,90 @@ try {
           fullPage: true,
         });
       }
-      const enrolled = await enrollJordan();
-      assert.equal(enrolled.status, 200, enrolled.detail);
+      // The registrar holds Jordan's seat and enrolls from it. Every record is
+      // chosen by name, and the held seat already says whose it is.
+      await requester.goto(new URL('/enrollments', webUrl).toString());
+      await assertWorkspace(requester);
+      const holdForm = requester.getByRole('form', { name: 'Hold a seat' });
+      await holdForm.waitFor();
+      const pageText = await requester.getByRole('main').innerText();
+      assert.doesNotMatch(
+        pageText,
+        /[0-9a-f]{8}-[0-9a-f]{4}|\b(IDs?|authoritative|readback|lifecycle|server-side)\b/,
+      );
+      const choose = async (form, label, search, option) => {
+        const field = form.getByRole('combobox', { name: label });
+        await field.click();
+        await field.fill(search);
+        await requester
+          .getByRole('option')
+          .filter({ hasText: option })
+          .first()
+          .click();
+      };
+      const sent = async (path, form, button) => {
+        const response = requester.waitForResponse(
+          (item) =>
+            item.request().method() === 'POST' &&
+            path.test(new URL(item.url()).pathname),
+        );
+        await form.getByRole('button', { name: button, exact: true }).click();
+        const result = await response;
+        assert.equal(result.status(), 200, await result.text());
+      };
+      await choose(holdForm, /^Learner/, 'Jordan', 'Jordan Rivers');
+      await choose(holdForm, /^Class/, 'Young makers lab', 'Young makers lab');
+      await sent(/\/seat-reservations$/, holdForm, 'Hold seat');
+      const heldForm = requester.getByRole('form', {
+        name: 'Enroll from a held seat',
+      });
+      assert.equal(await heldForm.getByLabel(/^Learner/).count(), 0);
+      assert.equal(await heldForm.getByRole('textbox').count(), 0);
+      const offer = heldForm.getByRole('combobox', {
+        name: /^Admission offer/,
+      });
+      assert.equal(await offer.isDisabled(), true);
+      await choose(heldForm, /^Held seat/, 'Jordan', 'Jordan Rivers');
+      assert.equal(await offer.isDisabled(), false);
+      for (const width of [390, 1440]) {
+        await inspect(requester, 'Enrollment held seat', width);
+        await requester.screenshot({
+          path: evidence + '/enrollment-held-seat-' + width + '.png',
+          fullPage: true,
+        });
+      }
+      await sent(/\/seat-reservations\/[^/]+\/claim$/, heldForm, 'Enroll');
+      // Staff see everyone enrolled at their site, by name.
+      for (const [reader, evidenceKey] of [
+        [requester, 'registrar'],
+        [decider, 'site-leader'],
+      ]) {
+        await reader.goto(new URL('/enrollments', webUrl).toString());
+        await assertWorkspace(reader);
+        const jordanRow = reader
+          .getByRole('table', { name: 'Class enrollments' })
+          .getByRole('row')
+          .filter({ hasText: 'Jordan Rivers' })
+          .filter({ hasText: 'Young makers lab' });
+        await jordanRow.waitFor();
+        assert.match(await jordanRow.innerText(), /Active/);
+        for (const width of [390, 1440]) {
+          await inspect(reader, 'Site enrollments', width);
+          await reader.screenshot({
+            path:
+              evidence +
+              '/site-enrollments-' +
+              evidenceKey +
+              '-' +
+              width +
+              '.png',
+          });
+        }
+      }
       coverage.push({
         persona: 'registrar and site-leader',
         destination: '/enrollments',
-        check: 'program-age-exception-request-approve-enroll',
+        check: 'program-age-exception-request-approve-hold-enroll-by-name',
       });
     } finally {
       for (const context of contexts) await context.close();
@@ -1362,6 +1440,20 @@ try {
       );
       await page.screenshot({
         path: evidence + '/guardian-registration-waitlisted-1440.png',
+        fullPage: true,
+      });
+      // Her child's enrollment is listed by name, never by a record's id.
+      await page.goto(new URL('/enrollments', webUrl).toString());
+      await assertWorkspace(page);
+      const milaRow = page
+        .getByRole('table', { name: 'Class enrollments' })
+        .getByRole('row')
+        .filter({ hasText: 'Mila Harbor' })
+        .first();
+      await milaRow.waitFor();
+      assert.doesNotMatch(await milaRow.innerText(), /[0-9a-f]{8}-[0-9a-f]{4}/);
+      await page.screenshot({
+        path: evidence + '/enrollment-by-name-1440.png',
         fullPage: true,
       });
       coverage.push({
@@ -5083,6 +5175,7 @@ try {
       .getByRole('combobox', { name: /^Decision/ })
       .selectOption('declined');
     await registrarPage
+      .getByRole('tabpanel')
       .getByRole('combobox', { name: /^Credit/ })
       .selectOption('noncredit');
     await registrarPage

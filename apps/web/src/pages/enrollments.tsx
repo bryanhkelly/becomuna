@@ -3,7 +3,6 @@ import {
   EnrollmentOperationsPage as EnrollmentOperationsView,
   type EnrollmentCommandDrafts,
 } from '@becomuna/brentwood/pages';
-import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { deploymentRecordLink } from '../lib/person-record-links.js';
 import {
@@ -16,8 +15,7 @@ import { EnrollmentQueues } from '../components/enrollment-queues.js';
 import { useAdministrationForm } from '../lib/administration-form.js';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
-import { queryView } from '../lib/page-state.js';
-import { useSdkQuery } from '../lib/query';
+import { useEnrollmentList } from '../lib/use-enrollment-list.js';
 import { useSession } from '../lib/session';
 import { recordPath } from '../lib/record-routes.js';
 
@@ -41,10 +39,10 @@ function offerReferences(draft: {
 
 export function EnrollmentsPage() {
   const { scopeKey } = useSession();
-  return <EnrollmentWorkspace key={scopeKey} scopeKey={scopeKey} />;
+  return <EnrollmentWorkspace key={scopeKey} />;
 }
 
-function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
+function EnrollmentWorkspace() {
   const { context, configured, client: api } = useApiContext();
   const organizationId = context.organizationId ?? '';
   // Arriving from a class, person or offering keeps that record selected.
@@ -52,22 +50,9 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
   const selectedClassId = search.get('classId') ?? '';
   const selectedPersonId = search.get('personId') ?? '';
   const selectedDeploymentId = search.get('deploymentId') ?? '';
-  const [cursorHistory, setCursorHistory] = useState<string[]>([]);
-  const cursor = cursorHistory.at(-1);
-  const query = useSdkQuery(
-    `${scopeKey}:enrollments:${cursor ?? 'first'}`,
-    async (signal) =>
-      unwrap(
-        await api.GET('/api/v1/enrollments', {
-          params: { query: { limit: 99, ...(cursor ? { cursor } : {}) } },
-          headers: apiHeaders(context),
-          signal,
-        }),
-      ),
-  );
-  const refresh = () => void query.refetch();
+  const list = useEnrollmentList();
   const headers = apiHeaders(context);
-  const refreshAfter = [query.refetch];
+  const refreshAfter = [list.refetch];
 
   const participation = {
     personId: selectedPersonId,
@@ -151,12 +136,11 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
   const claimSeat = useAdministrationForm<Drafts['claimSeat']>({
     initial: {
       reservationId: '',
-      personId: selectedPersonId,
+      personId: '',
       creditMode: 'noncredit',
       ...offers,
     },
-    validate: (draft) =>
-      requiredErrors(draft, ['reservationId', 'personId', 'creditMode']),
+    validate: (draft) => requiredErrors(draft, ['reservationId', 'creditMode']),
     submit: async (draft, idempotencyKey) =>
       unwrap(
         await api.POST('/api/v1/seat-reservations/{reservationId}/claim', {
@@ -253,48 +237,38 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
   });
 
   const required = { required: true };
-  const nextCursor = query.data?.nextCursor;
   return (
     <EnrollmentOperationsView
       frameId="main-content"
       title="Admissions and capacity"
       context="Applications, held seats, waitlists and enrollments for your classes."
       actions={
-        <Button type="button" variant="secondary" onClick={refresh}>
+        <Button type="button" variant="secondary" onClick={list.refresh}>
           Refresh
         </Button>
       }
       connected={configured}
       placements={{
-        state: queryView(query, 'Loading enrollment placements...'),
-        items: (query.data?.items ?? []).map((row) => ({
-          id: row.classEnrollmentId,
-          enrollment: row.enrollmentId,
+        description: list.staff
+          ? 'Everyone enrolled in your classes, current enrollments first.'
+          : 'Classes you and the learners you support are enrolled in.',
+        state: list.state,
+        items: list.items.map((row) => ({
+          id: row.id,
+          learner: row.learner,
           classPlacement: {
-            label: row.classEnrollmentId,
+            label: row.className,
             href: recordPath({ kind: 'class', classId: row.classId }),
           },
           state: row.state,
-          mode: row.creditMode,
+          mode: row.mode,
           deployment: {
-            label: row.deploymentId,
+            label: row.programName,
             href: deploymentRecordLink(row.deploymentId).href,
           },
         })),
-        onRetry: refresh,
-        page: cursorHistory.length + 1,
-        ...(!query.loading && cursorHistory.length
-          ? {
-              onPreviousPage: () =>
-                setCursorHistory((history) => history.slice(0, -1)),
-            }
-          : {}),
-        ...(!query.loading && nextCursor
-          ? {
-              onNextPage: () =>
-                setCursorHistory((history) => [...history, nextCursor]),
-            }
-          : {}),
+        onRetry: list.refresh,
+        ...list.paging,
       }}
       admissions={<EnrollmentQueues />}
       forms={{
@@ -401,13 +375,34 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
               'reservationId',
               organizationId,
               'seat_hold',
-              { required: true },
+              {
+                required: true,
+                // A held seat already names its learner; offers belong to them.
+                fill: (seat) => ({
+                  personId: seat.relatedId ?? '',
+                  ...offers,
+                }),
+              },
             ),
-            personId: personPicker(
+            admissionOfferId: choicePicker(
               claimSeat,
-              'personId',
+              'admissionOfferId',
               organizationId,
-              required,
+              'admission_offer',
+              {
+                relatedId: claimSeat.draft.personId,
+                waitsFor: 'the held seat',
+              },
+            ),
+            repeatAuthorizationId: choicePicker(
+              claimSeat,
+              'repeatAuthorizationId',
+              organizationId,
+              'repeat_authorization',
+              {
+                relatedId: claimSeat.draft.personId,
+                waitsFor: 'the held seat',
+              },
             ),
           },
         },

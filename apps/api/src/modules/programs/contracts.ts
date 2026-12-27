@@ -161,6 +161,20 @@ export const programResponses = {
       creditMode: string,
     }),
   ),
+  listStaffClassEnrollments: page(
+    record({
+      classEnrollmentId: uuidSchema,
+      enrollmentId: uuidSchema,
+      personId: uuidSchema,
+      learnerName: string,
+      classId: uuidSchema,
+      classTitle: string,
+      deploymentId: uuidSchema,
+      deploymentName: string,
+      state: string,
+      creditMode: string,
+    }),
+  ),
   listClassEnrollmentLifecycleEvents: page(
     record({
       eventId: uuidSchema,

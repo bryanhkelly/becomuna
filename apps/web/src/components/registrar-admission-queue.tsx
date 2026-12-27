@@ -2,6 +2,7 @@ import {
   Button,
   DirectoryTable,
   EmptyState,
+  Inline,
   Notice,
   Panel,
   Stack,
@@ -15,7 +16,7 @@ import {
   useRegistrarDeploymentApplications,
   type RegistrarApplication,
 } from '../lib/admission-queries.js';
-import { formatDateTime } from '../lib/format.js';
+import { codeLabel, formatDateTime } from '../lib/format.js';
 import { LearnerName } from './learner-name.js';
 import { AdmissionReviewDrawer } from './admission-review-drawer.js';
 import { isPersonalContext } from '../lib/personal-context.js';
@@ -34,7 +35,7 @@ const columns: DirectoryColumn<RegistrarApplication>[] = [
   },
   {
     id: 'opportunity',
-    title: 'Learning opportunity',
+    title: 'Site program',
     render: (item) => item.deploymentName,
   },
   {
@@ -43,25 +44,31 @@ const columns: DirectoryColumn<RegistrarApplication>[] = [
     render: (item) =>
       formatDateTime(item.submittedAt, { empty: 'Not submitted' }),
   },
-  { id: 'state', title: 'Application state', render: (item) => item.state },
+  {
+    id: 'state',
+    title: 'Application',
+    render: (item) => codeLabel(item.state),
+  },
   {
     id: 'decision',
     title: 'Decision',
-    render: (item) => item.decision ?? 'Not decided',
+    render: (item) =>
+      item.decision ? codeLabel(item.decision) : 'Not decided',
   },
   {
     id: 'reason',
-    title: 'Internal decision reason',
+    title: 'Reason (staff only)',
     render: (item) => item.decisionReason ?? 'Not recorded',
   },
   {
     id: 'offer',
-    title: 'Offer state',
-    render: (item) => item.offerState ?? 'No offer',
+    title: 'Offer',
+    render: (item) =>
+      item.offerState ? codeLabel(item.offerState) : 'No offer',
   },
   {
     id: 'expires',
-    title: 'Offer expiry',
+    title: 'Offer ends',
     render: (item) =>
       formatDateTime(item.offerExpiresAt, { empty: 'Not recorded' }),
   },
@@ -232,7 +239,7 @@ function AdmissionQueue({
             refresh={query.refetch}
           />
         ) : null}
-        <Stack>
+        <Inline>
           <Button
             type="button"
             variant="secondary"
@@ -262,7 +269,7 @@ function AdmissionQueue({
           >
             Refresh
           </Button>
-        </Stack>
+        </Inline>
       </Stack>
     </Panel>
   );

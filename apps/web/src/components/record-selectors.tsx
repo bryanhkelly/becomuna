@@ -382,7 +382,7 @@ const scopeNoun: Record<ScopeKind | RecordKind, string> = {
   site: 'site',
   network: 'network',
   class: 'class',
-  deployment: 'program offering',
+  deployment: 'site program',
 };
 const plural = (noun: string) =>
   noun.endsWith('s') ? noun + 'es' : noun + 's';

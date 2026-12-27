@@ -135,6 +135,36 @@ export function registerAdmissionReadRoutes(
     },
   );
   app.get(
+    '/api/v1/organizations/:organizationId/class-enrollments',
+    {
+      schema: {
+        operationId: 'listStaffClassEnrollments',
+        tags: ['Programs'],
+        security,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId'],
+          properties: { organizationId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: programResponses.listStaffClassEnrollments,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.staffClassEnrollments(
+        bearerCredential(request.headers.authorization),
+        (request.params as { organizationId: string }).organizationId,
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+  app.get(
     '/api/v1/me/applications',
     {
       schema: {

@@ -182,13 +182,13 @@ export function AdmissionOfferConditions({
               fields={[
                 {
                   name: 'expiresAt',
-                  label: 'New offer expiry (local time)',
+                  label: 'New offer end date (local time)',
                   type: 'datetime-local',
                   required: true,
                 },
               ]}
               submitLabel="Extend offer"
-              successLabel="Offer expiry extended."
+              successLabel="Offer extended."
               onSubmit={async (values) => {
                 const instant = futureInstant(
                   formText(values.expiresAt),

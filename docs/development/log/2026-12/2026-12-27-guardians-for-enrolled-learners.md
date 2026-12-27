@@ -32,7 +32,7 @@ On Node 22 and PostgreSQL 16. The project pins Node 24 and CI uses PostgreSQL 18
 
 ## Remaining work
 
-- Owner authorization to apply 0206 to 0209 to primary, before their API release and after 0205.
+- 0206 to 0209 are applied to primary ([log](2026-12-27-primary-0206-0209.md)). Confirm the API release that reads their columns.
 - The Enrollment page still asks for typed IDs and has technical wording in several forms ([log](2026-12-27-programs-enrollment-records.md)).
 
 ## References

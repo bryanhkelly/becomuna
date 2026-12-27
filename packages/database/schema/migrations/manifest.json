@@ -2165,15 +2165,25 @@
       "skippedMessage": "skipped 0214-website-design-catalog-1-23; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0215-site-owned-domains",
-      "sql": "0215-site-owned-domains.sql",
+      "version": "0215-site-class-enrollments",
+      "sql": "0215-site-class-enrollments.sql",
+      "modelSha256": "bdfc0cfed0f2b9056da0a40e4a25174cea5d08d3e54fc398cf1d1273288467f4",
+      "schemaSha256": "77a15778d51e40af168d047550ce3519c6b0fd52f2f964def568b8fdbe4bf946",
+      "artifact": "../forward/0215-site-class-enrollments.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0215-site-class-enrollments and recorded its artifact checksum",
+      "skippedMessage": "skipped 0215-site-class-enrollments; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0216-site-owned-domains",
+      "sql": "0216-site-owned-domains.sql",
       "modelSha256": "bdfc0cfed0f2b9056da0a40e4a25174cea5d08d3e54fc398cf1d1273288467f4",
       "schemaSha256": "f617281bbc997aec1d9f09e29db7fcaae9b5ecc26fba2c800587aae4d0de7a71",
-      "artifact": "../forward/0215-site-owned-domains.sql",
+      "artifact": "../forward/0216-site-owned-domains.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0215-site-owned-domains and recorded its artifact checksum",
-      "skippedMessage": "skipped 0215-site-owned-domains; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0216-site-owned-domains and recorded its artifact checksum",
+      "skippedMessage": "skipped 0216-site-owned-domains; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -72,7 +72,7 @@ export function AdmissionReviewDrawer({
                 : 'Not decided',
             },
             {
-              label: 'Internal decision reason',
+              label: 'Reason (staff only)',
               value: application.decisionReason ?? 'Not recorded',
             },
             {
@@ -101,8 +101,8 @@ export function AdmissionReviewDrawer({
           </Button>
         </Inline>
         <Notice tone="info">
-          Application, offer, consent, capacity and enrollment are independent
-          records. An accepted offer does not place the learner in a Class.
+          Accepting an offer does not enroll the learner in a class. Enroll them
+          separately, once consent is given and a seat is open.
         </Notice>
         <AdmissionDecisionForm application={application} refresh={refresh} />
         <AdmissionReviewItems
@@ -117,15 +117,15 @@ export function AdmissionReviewDrawer({
               label="Admission offer"
               items={[
                 {
-                  label: 'Offer state',
+                  label: 'Offer',
                   value: (
                     <StatusBadge tone={offer.tone}>{offer.label}</StatusBadge>
                   ),
                 },
                 {
-                  label: 'Offer expiry',
+                  label: 'Offer ends',
                   value: formatDateTime(application.offerExpiresAt, {
-                    empty: 'No expiry recorded',
+                    empty: 'No end date',
                   }),
                 },
               ]}

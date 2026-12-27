@@ -170,7 +170,7 @@ export function OrganizationFunding({
               ),
               row(
                 'Award an application',
-                'Approve funding for one learner in one program offering.',
+                'Approve funding for one learner in one site program.',
                 <DrawerAction
                   label="Award"
                   title="Award an application"
@@ -194,7 +194,7 @@ export function OrganizationFunding({
                       recordField(
                         {
                           name: 'deploymentId',
-                          label: 'Program offering',
+                          label: 'Site program',
                           required: true,
                         },
                         organizationId,
