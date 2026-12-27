@@ -6049,6 +6049,18 @@ try {
     await market
       .getByRole('button', { name: 'Set up collecting', exact: true })
       .waitFor();
+    // A dropped connection while a page opens keeps the saved sign-in.
+    const sessionRead = '**/api/v1/auth/sessions/current';
+    await leaderPage.route(sessionRead, (route) => route.abort());
+    await leaderPage.reload();
+    await leaderPage
+      .getByRole('heading', { name: 'We could not open your workspace' })
+      .waitFor();
+    await leaderPage.unroute(sessionRead);
+    await leaderPage
+      .getByRole('button', { name: 'Try again', exact: true })
+      .click();
+    await assertWorkspace(leaderPage);
     // A teacher has no authority over the organization, so an old address
     // opens none of its sections.
     const teacherRecord = await openSchoolPage('teacher');
