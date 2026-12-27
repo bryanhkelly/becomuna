@@ -348,24 +348,24 @@ export const activityRoutePolicies = {
     pageId: 'restricted.surface',
   },
   '/registrar/course-changes': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/registrar/records-transfer': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/registrar/credential-delivery': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/registrar/health-review': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/registrar/diplomas': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/learning/course-changes': {
     policy: 'restricted',
@@ -380,12 +380,12 @@ export const activityRoutePolicies = {
     pageId: 'restricted.surface',
   },
   '/registrar/inquiries': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/site-day': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/start/family': {
     policy: 'redirect',
@@ -444,10 +444,10 @@ export const activityRoutePolicies = {
     policy: 'workspace',
     pageId: 'programs',
   },
-  // The Programs overview, also at the design reference's address.
+  // The Programs overview at the design reference's address.
   '/programs/overview': {
-    policy: 'workspace',
-    pageId: 'programs',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   // Marketplace pages carry prices and licensing terms.
   '/marketplace': {
@@ -459,8 +459,8 @@ export const activityRoutePolicies = {
     pageId: 'restricted.surface',
   },
   '/catalog': {
-    policy: 'workspace',
-    pageId: 'catalog',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/catalog/organizations/:organizationId/offering-versions/:offeringVersionId/prices':
     {
@@ -480,8 +480,8 @@ export const activityRoutePolicies = {
     pageId: 'curriculum',
   },
   '/deployments': {
-    policy: 'workspace',
-    pageId: 'deployments',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/deployments/:deploymentId': {
     policy: 'workspace',
@@ -548,8 +548,8 @@ export const activityRoutePolicies = {
     pageId: 'restricted.surface',
   },
   '/student-services/support': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/student-services/safeguarding': {
     policy: 'restricted',
@@ -560,8 +560,8 @@ export const activityRoutePolicies = {
     pageId: 'restricted.surface',
   },
   '/completion': {
-    policy: 'workspace',
-    pageId: 'completion',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/organizations': {
     policy: 'workspace',

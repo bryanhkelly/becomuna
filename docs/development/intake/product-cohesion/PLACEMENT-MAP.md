@@ -450,13 +450,16 @@ Each needs its slots confirmed against the pinned version before work starts.
 
    Built ([work queue log](../../log/2026-12/2026-12-27-work-queue.md), [completion log](../../log/2026-12/2026-12-27-class-completion.md)). The queue is at `/work`. Announcements are a tab in the class; their own address stays for guardians and notifications.
 
-   The owner decided that both record completion: teachers for the classes they teach, registrars and administrators for any class they manage. Only registrars and administrators choose the policy and undo, with a reason. This needs migration 0201 and its API release. Publishing a policy stays at `/completion` until the program record takes it over.
+   The owner decided that both record completion: teachers for the classes they teach, registrars and administrators for any class they manage. Only registrars and administrators choose the policy and undo, with a reason. This needs migration 0201 and its API release. A policy is published on the program record.
 
 5. **People and Messages.** The facilitator's People menu item appears once their session people do.
 
    Built ([log](../../log/2026-12/2026-12-27-people-and-messages.md)) with today's rules for who may message whom. Private messaging for every role, guardian access and Safety alerts still need their own plan and a database change.
 
 6. **Programs, Enrollment and Student records.**
+
+   Built ([log](../../log/2026-12/2026-12-27-programs-enrollment-records.md)). Offering a program still needs an approval reference typed in, and ten Enrollment and Student records forms still need one, because no read lists those records. Removing them needs a database change.
+
 7. **Marketplace and Publisher hub.**
 8. **Operations and the organization record.**
 

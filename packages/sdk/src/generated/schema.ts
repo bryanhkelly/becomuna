@@ -95471,6 +95471,8 @@ export interface operations {
             content: {
                 "application/json": {
                     operationId: string;
+                    /** @description Adds the offering to this program of the operation organization. Its title must match. Omit to create a program. */
+                    programId?: string;
                     programTitle: string;
                     offeringTitle: string;
                     description: string;

@@ -4850,16 +4850,25 @@ try {
     });
     await registrarPage.getByRole('button', { name: /^Decide/ }).click();
     await registrarPage.waitForURL(
-      (url) => url.pathname === '/registrar/course-changes',
+      (url) =>
+        url.pathname === '/enrollments' &&
+        url.searchParams.get('queue') === 'course-changes',
     );
+    // The queue's old address opens the same place in Enrollment.
     await visitSchoolPage(
       registrarPage,
       'registrar',
       '/registrar/course-changes',
-      'Course changes',
+      'Class changes',
     );
+    assert.equal(new URL(registrarPage.url()).pathname, '/enrollments');
+    await registrarPage.screenshot({
+      path: evidence + '/enrollment-class-changes-1440.png',
+      fullPage: true,
+    });
     await registrarPage.getByText(/Mila Harbor: Add Family robotics/).waitFor();
     await registrarPage
+      .getByRole('tabpanel')
       .getByRole('combobox', { name: /^Decision/ })
       .selectOption('declined');
     await registrarPage
@@ -4891,12 +4900,13 @@ try {
       registrarPage,
       'registrar',
       '/registrar/health-review',
-      'Health review',
+      'Health updates',
     );
     await registrarPage
       .getByText(/Mila Harbor: Browser peanut allergy/)
       .waitFor();
     await registrarPage
+      .getByRole('tabpanel')
       .getByRole('combobox', { name: /^Decision/ })
       .selectOption('returned');
     await registrarPage
@@ -4912,10 +4922,11 @@ try {
     await family.getByText(/School note: Please add the care plan\./).waitFor();
 
     for (const [destination, heading] of [
-      ['/registrar/records-transfer', 'Records transfer'],
-      ['/registrar/credential-delivery', 'Credential delivery'],
-      ['/registrar/diplomas', 'Diplomas'],
+      ['/registrar/records-transfer', 'Work queue'],
+      ['/registrar/credential-delivery', 'Graduates awaiting a diploma'],
+      ['/registrar/diplomas', 'Graduates awaiting a diploma'],
       ['/registrar/inquiries', 'Website inquiries'],
+      ['/site-day', 'Official daily attendance'],
       ['/field-trips', 'Field trips'],
     ])
       await visitSchoolPage(registrarPage, 'registrar', destination, heading);
@@ -4935,6 +4946,29 @@ try {
     await family.keyboard.press('Escape');
     await transferDrawer.waitFor({ state: 'hidden' });
     await family.getByText(/^To Browser Lakeside School/).waitFor();
+    // The transfer reaches the Work queue and is handed off on the student.
+    await registrarPage.goto(webUrl + '/work');
+    await registrarPage
+      .getByRole('button', { name: /^Open request/ })
+      .first()
+      .click();
+    await registrarPage.waitForURL(
+      (url) =>
+        url.pathname === '/registrar' && url.searchParams.has('learnerId'),
+    );
+    await registrarPage
+      .getByText(/Mila Harbor to Browser Lakeside School/)
+      .waitFor();
+    for (const heading of ['Diploma', 'Release a record', 'Records transfer'])
+      await registrarPage
+        .getByRole('heading', { name: heading, exact: true })
+        .waitFor();
+    await inspect(registrarPage, 'registrar student record requests', 390);
+    await registrarPage.setViewportSize({ width: 1440, height: 900 });
+    await registrarPage.screenshot({
+      path: evidence + '/student-record-requests-1440.png',
+      fullPage: true,
+    });
     for (const [name, section] of [
       ['Attendance', 'attendance'],
       ['Report cards', 'report-cards'],
@@ -5215,7 +5249,10 @@ try {
       .fill('Browser: agreed a reading plan.');
     await outcomeDrawer.getByRole('button', { name: 'Record outcome' }).click();
     await outcomeDrawer.getByText('Completed').first().waitFor();
-    await outcomeDrawer.getByText('Browser: agreed a reading plan.').waitFor();
+    await outcomeDrawer
+      .getByRole('region', { name: 'Notes' })
+      .getByText('Browser: agreed a reading plan.')
+      .waitFor();
     coverage.push(
       { persona: 'teacher', destination: '/conferences' },
       { persona: 'guardian', destination: '/conferences' },
@@ -5486,19 +5523,63 @@ try {
       .waitFor();
     await openCompletion();
     await registrarMain
-      .getByRole('link', { name: 'Publish a completion policy' })
+      .getByRole('link', {
+        name: 'Publish one on a program’s Completion tab',
+      })
       .click();
-    await registrarPage.waitForURL((url) => url.pathname === '/completion');
+    await registrarPage.waitForURL((url) => url.pathname === '/programs');
+    await registrarMain
+      .getByRole('link', { name: 'Browser group practice' })
+      .first()
+      .click();
+    await registrarPage.waitForURL((url) =>
+      /^\/programs\/[^/]+$/.test(url.pathname),
+    );
+    // Another offering is added to the program from its Offerings tab.
+    await registrarPage
+      .getByRole('tab', { name: 'Offerings', exact: true })
+      .click();
+    await registrarMain
+      .getByRole('button', { name: 'Add an offering' })
+      .click();
+    const offeringDrawer = registrarPage.getByRole('dialog', {
+      name: 'Add an offering',
+    });
+    await offeringDrawer.getByLabel(/^Offering name/).fill('Browser evenings');
+    await offeringDrawer
+      .getByLabel(/^Description/)
+      .fill('The same program in the evening.');
+    await offeringDrawer
+      .getByRole('button', { name: 'Publish offering' })
+      .click();
+    await offeringDrawer.getByText('Offering published.').waitFor();
+    await registrarPage.keyboard.press('Escape');
+    await offeringDrawer.waitFor({ state: 'hidden' });
+    await registrarMain
+      .getByText('Browser evenings')
+      .filter({ visible: true })
+      .first()
+      .waitFor();
+    for (const width of [390, 1440]) {
+      await inspect(registrarPage, 'registrar program offerings', width);
+      await registrarPage.screenshot({
+        path: evidence + `/program-offerings-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await registrarPage
+      .getByRole('tab', { name: 'Completion', exact: true })
+      .click();
     for (const [code, minutes] of [
       ['browser-hours', '60'],
       ['browser-taught', ''],
     ]) {
       await registrarMain
-        .getByRole('textbox', { name: /^(Policy )?code/i })
+        .getByRole('textbox', { name: /^Policy name/ })
         .fill(code);
-      const timed = registrarMain.getByLabel('Requires verified time');
-      if ((await timed.isChecked()) !== Boolean(minutes)) await timed.click();
-      await registrarMain.getByLabel('Minimum verified minutes').fill(minutes);
+      await registrarMain
+        .getByLabel(/^Verified learning minutes/)
+        .fill(minutes);
       await registrarMain
         .getByRole('button', { name: 'Publish policy' })
         .click();

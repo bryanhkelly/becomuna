@@ -98,7 +98,7 @@ export function OfferingPricesPage() {
     <OfferingPricesView
       frameId="main-content"
       offeringVersionId={offeringVersionId}
-      catalogHref="/catalog"
+      catalogHref="/programs"
       prices={queryView(prices, 'Loading prices.')}
       items={items.map((row) => ({
         id: row.priceId,

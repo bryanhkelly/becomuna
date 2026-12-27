@@ -1,7 +1,10 @@
 import { Notice, Stack } from '@becomuna/brentwood';
 import { Link } from 'react-router-dom';
 import { personName, type PersonRecord } from '../../lib/person-record.js';
-import { canManageSupport } from '../../lib/student-support.js';
+import {
+  canManageSupport,
+  supportCaseloadPath,
+} from '../../lib/student-support.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { LearnerSupport } from '../student-support/learner-support.js';
 
@@ -28,7 +31,7 @@ export function PersonSupportTab({
   return (
     <Stack>
       {canManageSupport(session?.workspace.capabilities ?? []) ? (
-        <Link to="/student-services/support">Open the support caseload</Link>
+        <Link to={supportCaseloadPath}>Open the support caseload</Link>
       ) : null}
       <LearnerSupport
         operationId={operationId}

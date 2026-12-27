@@ -35,6 +35,7 @@ import { useSiteCompliance } from '../lib/site-compliance.js';
 import { useSiteSetupDetails } from '../lib/site-setup-details.js';
 import { useMySites, useOpenSite } from '../lib/my-sites.js';
 import { siteSettingsHref } from '../lib/site-paths.js';
+import { schoolOperationsItems } from '../lib/school-operations-entries.js';
 import { useSession } from '../lib/session.js';
 import { launchSetupProgressPath, setupStatus } from '../lib/launch-setup.js';
 import { useSiteLaunchApproval } from '../lib/site-launch-approval.js';
@@ -423,6 +424,7 @@ export function SiteSettingsPage() {
             ...(status ? { summary: status.programs.summary } : {}),
             action: { label: 'Open programs', href: '/programs' },
           },
+          ...schoolOperationsItems(session?.workspace.capabilities ?? []),
           {
             id: 'answers',
             title: 'Launch answers and readiness',

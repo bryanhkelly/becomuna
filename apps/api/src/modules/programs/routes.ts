@@ -589,6 +589,11 @@ export function registerProgramsRoutes(
           ],
           properties: {
             operationId: uuidSchema,
+            programId: {
+              ...uuidSchema,
+              description:
+                'Adds the offering to this program of the operation organization. Its title must match. Omit to create a program.',
+            },
             programTitle: text,
             offeringTitle: text,
             description: text,
@@ -620,6 +625,7 @@ export function registerProgramsRoutes(
         credential(request.headers.authorization),
         request.body as {
           operationId: string;
+          programId?: string;
           programTitle: string;
           offeringTitle: string;
           description: string;

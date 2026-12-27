@@ -184,11 +184,14 @@ export function planTitle(goals: Record<string, unknown>): string {
   return typeof goal === 'string' && goal.trim() ? goal.trim() : 'Support plan';
 }
 
+/** The support caseload, a view of Student services. */
+export const supportCaseloadPath = '/student-services?section=support';
+
 /** The learner's support, opened at one plan when given. */
 export function learnerSupportPath(personId: string, planId?: string): string {
-  const query = new URLSearchParams({ person: personId });
+  const query = new URLSearchParams({ section: 'support', person: personId });
   if (planId) query.set('plan', planId);
-  return `/student-services/support?${query.toString()}`;
+  return `/student-services?${query.toString()}`;
 }
 
 export function canManageSupport(capabilities: readonly string[]): boolean {
