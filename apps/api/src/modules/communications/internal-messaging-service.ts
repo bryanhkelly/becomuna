@@ -57,6 +57,7 @@ export function createInternalMessagingService(database: Database) {
             unreadCount: row.unread_count,
             canPost: row.can_post,
             canModerate: row.can_moderate,
+            guardiansCanRead: row.guardians_can_read ?? false,
           })),
           limit,
           (row) => row.threadId,

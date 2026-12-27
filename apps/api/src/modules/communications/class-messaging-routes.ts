@@ -35,6 +35,8 @@ const contactProjection = recordSchemaOf({
       dependentName: text,
     }),
   },
+  /** Writing to them directly starts a conversation guardians can read. */
+  guardiansCanRead: boolean,
 });
 const discussionProjection = recordSchemaOf({
   threadId: uuidSchema,

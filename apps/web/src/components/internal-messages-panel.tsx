@@ -7,12 +7,16 @@ import {
   StatusBadge,
   Notice,
   Panel,
+  Select,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useEffect, useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { isPersonalContext } from '../lib/personal-context.js';
-import { canUseMessages } from '../lib/private-messages.js';
+import {
+  canUseMessages,
+  guardiansCanReadText,
+} from '../lib/private-messages.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { MessageThreadPanel } from './message-thread-panel.js';
@@ -42,6 +46,48 @@ function errorMessage(error: unknown): string | undefined {
 
 function dateTime(value: string | null) {
   return value ? formatDateTime(value) : 'No messages yet';
+}
+
+/** Who to write to, and whether guardians will be able to read it. */
+function ClassRecipient({
+  id,
+  value,
+  onChange,
+  disabled,
+  choices,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+  choices: readonly {
+    value: string;
+    label: string;
+    guardiansCanRead: boolean;
+  }[];
+}) {
+  const shared = choices.find((choice) => choice.value === value);
+  return (
+    <div>
+      <Select
+        id={id}
+        required
+        disabled={disabled}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value="">Select an option</option>
+        {choices.map((choice) => (
+          <option key={choice.value} value={choice.value}>
+            {choice.label}
+          </option>
+        ))}
+      </Select>
+      {shared?.guardiansCanRead ? (
+        <Notice tone="info">{guardiansCanReadText}</Notice>
+      ) : null}
+    </div>
+  );
 }
 
 function PrivateComposer({
@@ -84,6 +130,7 @@ function PrivateComposer({
             label: contact.displayName,
             personId: contact.personId,
             guardianAuthorityId: undefined,
+            guardiansCanRead: contact.guardiansCanRead,
           },
         ]
       : []),
@@ -92,6 +139,7 @@ function PrivateComposer({
       label: `${contact.displayName} (regarding ${relationship.dependentName})`,
       personId: contact.personId,
       guardianAuthorityId: relationship.guardianAuthorityId,
+      guardiansCanRead: false,
     })),
   ]);
   return (
@@ -121,9 +169,16 @@ function PrivateComposer({
               {
                 name: 'recipient',
                 label: 'Recipient',
-                type: 'select',
                 required: true,
-                options: choices,
+                renderControl: ({ id, value, onChange, disabled }) => (
+                  <ClassRecipient
+                    id={id}
+                    value={formText(value)}
+                    onChange={onChange}
+                    disabled={disabled}
+                    choices={choices}
+                  />
+                ),
                 ...(chosen.length && choices.length === 1 && choices[0]
                   ? { initialValue: choices[0].value }
                   : {}),
@@ -392,6 +447,9 @@ function ThreadHistory({
   }
   return (
     <div className="page-stack">
+      {thread.guardiansCanRead ? (
+        <Notice tone="info">{guardiansCanReadText}</Notice>
+      ) : null}
       <QueryState
         loading={
           history.loading && !history.data ? 'Loading conversation.' : undefined
@@ -825,8 +883,8 @@ export function InternalMessagesPanel({
   if (!canUseMessages(session)) {
     return (
       <Notice tone="info">
-        Switch back to your own account to read and send messages. You cannot
-        read a child&apos;s private messages.
+        Switch back to your own account to read and send messages. A
+        child&apos;s messages with staff are on their page in My Family.
       </Notice>
     );
   }

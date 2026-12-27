@@ -139,6 +139,7 @@ void test(
       const admin1 = await signUp('admin@example.test', 'Message Site');
       const teacher = await signUp('teacher@example.test', 'Teacher Site');
       const learner = await signUp('learner@example.test', 'Learner Site');
+      const guardian = await signUp('guardian@example.test', 'Guardian Site');
       const organizationId = admin1.site.organizationId;
       const headers = { 'X-Becomuna-Organization': organizationId };
       const path = { organizationId };
@@ -150,6 +151,7 @@ void test(
         );
       const teacherId = personOf(teacher.site.organizationId);
       const learnerId = personOf(learner.site.organizationId);
+      const guardianId = personOf(guardian.site.organizationId);
       const [operation, program, version, offering, offeringVersion] =
         Array.from({ length: 5 }, () => randomUUID());
       const [deployment, classId, enrollment] = Array.from({ length: 3 }, () =>
@@ -160,7 +162,9 @@ void test(
         `UPDATE organizations SET status='active';
          UPDATE sites SET status='active';
          -- The two hold no role besides the ones given here.
-         UPDATE role_assignments SET revoked_at=now() WHERE person_id IN ('${teacherId}','${learnerId}');
+         UPDATE role_assignments SET revoked_at=now() WHERE person_id IN ('${teacherId}','${learnerId}','${guardianId}');
+         INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
+           VALUES(gen_random_uuid(),'${guardianId}','${learnerId}','{"learning":true}','${teacherId}',now()-interval '1 day');
          UPDATE persons SET given_name='Theo' WHERE id='${teacherId}';
          UPDATE persons SET given_name='Lena' WHERE id='${learnerId}';
          INSERT INTO operations(id,operator_id,name,kind,status) VALUES('${operation}','${organizationId}','Messages','school','active');
@@ -175,6 +179,7 @@ void test(
          INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
            SELECT gen_random_uuid(),'${teacherId}',becomuna_auth.ensure_role('teacher','Teacher'),e.id,now()-interval '1 day'
            FROM entity_refs e WHERE e.operation_id='${operation}' AND e.kind='operation';
+         SELECT becomuna_auth.ensure_role_permission(becomuna_auth.ensure_role('teacher','Teacher'),'read_learner');
          INSERT INTO enrollments(id,person_id,deployment_id,state,starts_at) VALUES('${enrollment}','${learnerId}','${deployment}','active',now()-interval '1 day');
          INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id)
            VALUES(gen_random_uuid(),'${classId}','${enrollment}','${learnerId}','active','noncredit',now()-interval '1 day','${deployment}','${operation}');`,
@@ -207,7 +212,63 @@ void test(
       const threadId = started.data?.threadId ?? '';
       const thread = { headers, params: { path: { threadId } } };
 
+      // A guardian without a workspace reads it, and does nothing else.
+      const childThreads = () =>
+        client.GET('/api/v1/dependents/{learnerId}/message-threads', {
+          params: { path: { learnerId }, query: { limit: 50 } },
+        });
+      const childMessages = (id = threadId) =>
+        client.GET(
+          '/api/v1/dependents/{learnerId}/message-threads/{threadId}/messages',
+          {
+            params: {
+              path: { learnerId, threadId: id },
+              query: { limit: 50 },
+            },
+          },
+        );
+      as(guardian);
+      const shared = await childThreads();
+      assert.equal(shared.response.status, 200, JSON.stringify(shared.error));
+      assert.deepEqual(
+        shared.data?.items.map((item) => [
+          item.threadId,
+          item.staffName,
+          item.subject,
+        ]),
+        [[threadId, 'Theo Lovelace', 'Clay']],
+      );
+      assert.deepEqual(
+        (await childMessages()).data?.items.map((item) => [
+          item.authorName,
+          item.body,
+        ]),
+        [['Lena Lovelace', 'Hello']],
+      );
+      assert.equal((await childMessages(randomUUID())).response.status, 404);
+      const guardianReply = await client.POST(
+        '/api/v1/me/communication-threads/{threadId}/messages',
+        {
+          params: { path: { threadId } },
+          body: { body: 'Hi', idempotencyKey: randomUUID() },
+        },
+      );
+      assert.equal(guardianReply.response.status, 404);
+      as(admin1);
+      assert.equal((await childThreads()).response.status, 404);
+
       as(teacher);
+      assert.equal((await childMessages()).response.status, 404);
+      const people = await client.GET('/api/v1/me/message-contacts', {
+        headers,
+        params: { query: {} },
+      });
+      assert.deepEqual(
+        people.data?.items
+          .filter((item) => item.guardiansCanRead)
+          .map((item) => item.personId),
+        [learnerId],
+      );
       const inbox = await client.GET('/api/v1/me/communication-threads', {
         headers,
         params: { query: { limit: 50 } },
@@ -217,6 +278,7 @@ void test(
       );
       assert.equal(listed?.classId, null);
       assert.equal(listed?.canPost, true);
+      assert.equal(listed?.guardiansCanRead, true);
       const context = async () =>
         (
           await client.GET(
@@ -391,6 +453,26 @@ void test(
         },
       );
       assert.equal(answer.response.status, 200, JSON.stringify(answer.error));
+      // Nothing a guardian can open says there was an alert.
+      as(guardian);
+      assert.deepEqual(
+        (await childThreads()).data?.items.map((item) => item.threadId),
+        [threadId],
+      );
+      assert.equal(
+        (await childMessages(sent.data?.reportId ?? '')).response.status,
+        404,
+      );
+      const told = await client.GET('/api/v1/me/notifications', {
+        params: { query: { limit: 50 } },
+      });
+      assert.equal(told.response.status, 200);
+      assert.deepEqual(
+        told.data?.items.filter((item) =>
+          ['message', 'safety'].includes(item.kind),
+        ),
+        [],
+      );
       as(learner);
       const conversation = await client.GET(
         '/api/v1/safety-alerts/{reportId}/messages',

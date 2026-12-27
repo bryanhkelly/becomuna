@@ -476,7 +476,7 @@ Each needs its slots confirmed against the pinned version before work starts.
 
 5. **People and Messages.** The facilitator's People menu item appears once their session people do.
 
-   Built ([log](../../log/2026-12/2026-12-27-people-and-messages.md)) with today's rules for who may message whom. Private messaging for every role and Safety alerts followed ([log](../../log/2026-12/2026-12-27-private-messages-and-safety-alerts.md)); New message now finds people by name inside Messages. Guardian access to a child's messages is still to come.
+   Built ([log](../../log/2026-12/2026-12-27-people-and-messages.md)) with today's rules for who may message whom. Private messaging for every role and Safety alerts followed ([log](../../log/2026-12/2026-12-27-private-messages-and-safety-alerts.md)); New message now finds people by name inside Messages. Guardians read a child's messages with staff on the child's page in My Family ([log](../../log/2026-12/2026-12-27-guardians-read-child-messages.md)).
 
 6. **Programs, Enrollment and Student records.**
 

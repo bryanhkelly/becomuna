@@ -10,6 +10,22 @@ export interface ContactRow {
   about: string | null;
   organization_id: string;
   organization_name: string;
+  guardians_can_read?: boolean;
+}
+
+export interface ChildThreadRow {
+  thread_id: string;
+  subject: string;
+  staff_name: string;
+  organization_name: string;
+  last_message_at: Date | null;
+}
+
+export interface ChildMessageRow {
+  message_id: string;
+  author_name: string;
+  body: string;
+  sent_at: Date;
 }
 
 export interface PrivateThreadRow {
@@ -100,6 +116,31 @@ export function reportMessage(
   return sql.query<{ id: string }>(
     'SELECT becomuna_auth.report_thread_message($1,$2,$3,$4,$5,$6) AS id',
     [...context, threadId, messageId, reportId, reason],
+  );
+}
+
+export function childThreads(
+  sql: Sql,
+  context: ScopedContext,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<ChildThreadRow>(
+    'SELECT * FROM becomuna_auth.list_child_private_threads($1,$2,$3,$4,$5)',
+    [...context, limit, after],
+  );
+}
+
+export function childMessages(
+  sql: Sql,
+  context: ScopedContext,
+  threadId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<ChildMessageRow>(
+    'SELECT * FROM becomuna_auth.list_child_private_messages($1,$2,$3,$4,$5,$6)',
+    [...context, threadId, limit, after],
   );
 }
 

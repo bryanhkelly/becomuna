@@ -91,6 +91,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "site_approval_covers_programs.sql",
     ROOT / "schema" / "scenarios" / "record_choices.sql",
     ROOT / "schema" / "scenarios" / "private_messages.sql",
+    ROOT / "schema" / "scenarios" / "child_conversations.sql",
     ROOT / "schema" / "scenarios" / "safety_alerts.sql",
     ROOT / "schema" / "scenarios" / "enrolled_learner_affiliation.sql",
     ROOT / "schema" / "scenarios" / "enrolled_learner_guardians.sql",

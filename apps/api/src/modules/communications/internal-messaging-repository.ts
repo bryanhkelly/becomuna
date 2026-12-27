@@ -21,6 +21,7 @@ export interface InboxThreadRow {
   unread_count: number;
   can_post: boolean;
   can_moderate: boolean;
+  guardians_can_read?: boolean;
 }
 
 export interface InboxMessageRow {

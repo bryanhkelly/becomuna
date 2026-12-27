@@ -14916,11 +14916,18 @@
           "type": "uuid",
           "nullable": true,
           "references": "session_delivery_runs.id"
+        },
+        {
+          "name": "guardian_child_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
         }
       ],
       "constraints": [],
       "index_candidates": [
-        "scope_id"
+        "scope_id",
+        "guardian_child_id"
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
@@ -14958,6 +14965,11 @@
           "name": "communication_thread_guardian_context",
           "kind": "check",
           "expression": "guardian_authority_id IS NULL OR thread_kind='private'"
+        },
+        {
+          "name": "communication_thread_guardian_child",
+          "kind": "check",
+          "expression": "guardian_child_id IS NULL OR (thread_kind='private' AND guardian_authority_id IS NULL)"
         },
         {
           "name": "communication_thread_session_context",

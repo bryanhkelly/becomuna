@@ -43,6 +43,8 @@ const threadProjection = recordSchemaOf({
   unreadCount: { type: 'integer', minimum: 0 },
   canPost: bool,
   canModerate: bool,
+  /** The guardians of the learner in it can read this conversation. */
+  guardiansCanRead: bool,
 });
 const inboxQuerySchema = {
   ...pageQuerySchema,

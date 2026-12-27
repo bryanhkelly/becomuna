@@ -57,6 +57,7 @@ export function createPrivateMessagingService(database: Database) {
             about: row.about,
             organizationId: row.organization_id,
             organizationName: row.organization_name,
+            guardiansCanRead: row.guardians_can_read ?? false,
           })),
           limit,
           (row) => row.personId,
@@ -143,6 +144,58 @@ export function createPrivateMessagingService(database: Database) {
         );
         receipt(result.rows, reportId);
         return { reportId };
+      });
+    },
+    /** Conversations between staff and a child, for a guardian to read. */
+    childThreads(credential: string, learnerId: string, query: Page) {
+      return withActor(database, credential, true, async (sql, principal) => {
+        const { limit, fetchLimit, after } = pageInput(query);
+        const result = await repository.childThreads(
+          sql,
+          scoped(principal, learnerId),
+          fetchLimit,
+          after,
+        );
+        return pageOf(
+          result.rows.map((row) => ({
+            threadId: row.thread_id,
+            subject: row.subject,
+            staffName: row.staff_name,
+            organizationName: row.organization_name,
+            lastMessageAt: row.last_message_at
+              ? instant(row.last_message_at)
+              : null,
+          })),
+          limit,
+          (row) => row.threadId,
+        );
+      });
+    },
+    childMessages(
+      credential: string,
+      learnerId: string,
+      threadId: string,
+      query: Page,
+    ) {
+      return withActor(database, credential, true, async (sql, principal) => {
+        const { limit, fetchLimit, after } = pageInput(query);
+        const result = await repository.childMessages(
+          sql,
+          scoped(principal, learnerId),
+          threadId,
+          fetchLimit,
+          after,
+        );
+        return pageOf(
+          result.rows.map((row) => ({
+            messageId: row.message_id,
+            authorName: row.author_name,
+            body: row.body,
+            sentAt: instant(row.sent_at),
+          })),
+          limit,
+          (row) => row.messageId,
+        );
       });
     },
     reports(credential: string, organizationId: string, query: Page) {

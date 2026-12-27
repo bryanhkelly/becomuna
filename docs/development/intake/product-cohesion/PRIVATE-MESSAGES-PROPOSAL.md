@@ -48,6 +48,20 @@ It extends the safety report; the wording and rules are the [placement map](PLAC
 
 This stays in cycle 3, so a child has the private way to reach staff first. Conversations started before cycle 3 stay closed to guardians, because they began without the notice.
 
+Built as cycle 3 ([log](../../log/2026-12/2026-12-27-guardians-read-child-messages.md)), not yet on main or the primary database:
+
+| Part          | Rule                                                                                                                               |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Which ones    | New private messages between staff and a learner under 18, started from Messages or from a class. Staff cannot leave a child's out |
+| Who can read  | A guardian with current authority over the child's instruction, learning, enrollment or custody                                    |
+| How long      | Until the authority ends or the child is 18. Leaving the school does not close them, because the child can still read them too     |
+| What they do  | Read and report a message. They cannot reply, are not notified, and nothing is marked as read                                      |
+| What both see | "Guardians can read this conversation", when choosing the person and in the conversation                                           |
+| Where         | Messages with staff, on the child's page in My Family                                                                              |
+| Not included  | The child's messages with a guardian, including a guardian who also works there; safety alerts, of which there is no sign          |
+
+An unknown birth date counts as under 18, as it does for who may write to whom.
+
 ## Order
 
 | Migration           | Changes                                              | Order                                |

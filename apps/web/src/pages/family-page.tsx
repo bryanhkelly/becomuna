@@ -13,6 +13,7 @@ import { ChildAccess } from '../components/family/child-access.js';
 import { ChildCare } from '../components/family/child-care.js';
 import { ChildClasses } from '../components/family/child-classes.js';
 import { ChildConferences } from '../components/family/child-conferences.js';
+import { ChildMessages } from '../components/family/child-messages.js';
 import { ChildRecords } from '../components/family/child-records.js';
 import { ChildRequests } from '../components/family/child-requests.js';
 import { FamilyApplications } from '../components/my-applications.js';
@@ -187,6 +188,12 @@ function ChildPage({ child }: { child: Child }) {
     holdsAuthority(held, child.personId, purpose);
   // Requests are made by the guardian, never in the child's name.
   const mayRequest = self && may('enrollment');
+  const mayReadMessages = [
+    'instruction',
+    'learning',
+    'enrollment',
+    'custody',
+  ].some(may);
   const items = classes.of(child.personId);
   const current = items.filter((item) => item.current);
   const classIds = new Set(current.map((item) => item.classId));
@@ -273,6 +280,16 @@ function ChildPage({ child }: { child: Child }) {
             mayRequest={mayRequest}
             requestsOpen={self && section === 'course-changes'}
           />
+          {self && mayReadMessages ? (
+            <ChildMessages
+              learnerId={child.personId}
+              childName={child.name}
+              open={section === 'messages'}
+              onOpenChange={(next) =>
+                setSection(next ? 'messages' : 'overview')
+              }
+            />
+          ) : null}
           <ChildRecords
             learnerId={child.personId}
             childName={child.name}

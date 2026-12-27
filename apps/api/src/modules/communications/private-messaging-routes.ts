@@ -38,6 +38,7 @@ const errors = {
 
 type OrganizationPath = { organizationId: string };
 type ThreadPath = { threadId: string };
+type ChildPath = { learnerId: string };
 
 /** Private conversations between two people of one organization. Reading,
  * replying and read receipts use the shared inbox routes. */
@@ -48,6 +49,7 @@ export function registerPrivateMessagingRoutes(
   const service = createPrivateMessagingService(database);
   const organization = '/api/v1/organizations/:organizationId';
   const thread = '/api/v1/me/communication-threads/:threadId';
+  const child = '/api/v1/dependents/:learnerId';
   const organizationParams = recordSchemaOf({ organizationId: uuidSchema });
   const threadParams = recordSchemaOf({ threadId: uuidSchema });
   app.get(
@@ -73,6 +75,8 @@ export function registerPrivateMessagingRoutes(
               about: { ...text, nullable: true },
               organizationId: uuidSchema,
               organizationName: text,
+              /** Said before writing: the learner's guardians can read it. */
+              guardiansCanRead: bool,
             }),
           ),
           ...errors,
@@ -176,6 +180,66 @@ export function registerPrivateMessagingRoutes(
         path.threadId,
         path.messageId,
         request.body as ReportMessage,
+      );
+    },
+  );
+  app.get(
+    `${child}/message-threads`,
+    {
+      schema: {
+        ...shared,
+        operationId: 'listChildMessageThreads',
+        params: recordSchemaOf({ learnerId: uuidSchema }),
+        querystring: pageQuerySchema,
+        response: {
+          200: collectionSchemaOf(
+            recordSchemaOf({
+              threadId: uuidSchema,
+              subject: text,
+              staffName: text,
+              organizationName: text,
+              lastMessageAt: { ...timestamp, nullable: true },
+            }),
+          ),
+          ...errors,
+        },
+      },
+    },
+    async (request) =>
+      service.childThreads(
+        bearerCredential(request.headers.authorization),
+        (request.params as ChildPath).learnerId,
+        request.query as Page,
+      ),
+  );
+  app.get(
+    `${child}/message-threads/:threadId/messages`,
+    {
+      schema: {
+        ...shared,
+        operationId: 'listChildMessages',
+        params: recordSchemaOf({ learnerId: uuidSchema, threadId: uuidSchema }),
+        querystring: pageQuerySchema,
+        response: {
+          200: collectionSchemaOf(
+            recordSchemaOf({
+              messageId: uuidSchema,
+              authorName: text,
+              body: text,
+              sentAt: timestamp,
+            }),
+          ),
+          ...errors,
+        },
+      },
+    },
+    async (request) => {
+      const path = request.params as ChildPath & ThreadPath;
+      return service.childMessages(
+        bearerCredential(request.headers.authorization),
+        path.learnerId,
+        path.threadId,
+        request.query as Page,
       );
     },
   );

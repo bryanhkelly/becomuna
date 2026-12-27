@@ -67,6 +67,7 @@ export function createClassMessagingService(database: Database) {
             displayName: row.display_name,
             directAllowed: row.direct_allowed,
             guardianContexts: row.guardian_contexts,
+            guardiansCanRead: row.guardians_can_read ?? false,
           })),
           limit,
           (row) => row.personId,

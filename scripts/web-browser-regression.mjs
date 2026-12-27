@@ -4955,6 +4955,53 @@ try {
         .waitFor();
       coverage.push({ persona: 'guardian', destination: retired });
     };
+    // The registrar writes to Mila and is told first that guardians can read
+    // it. Her guardian then reads it on her page, and cannot reply.
+    await registrarPage.goto(webUrl + '/messages');
+    await assertWorkspace(registrarPage);
+    await registrarPage.getByRole('button', { name: 'New message' }).click();
+    const child = registrarPage.getByRole('combobox', { name: /^To/ });
+    await child.fill('Mila');
+    await registrarPage.getByRole('option', { name: /^Mila Harbor/ }).click();
+    await registrarPage
+      .getByText('Guardians can read this conversation.')
+      .waitFor();
+    await registrarPage
+      .getByRole('textbox', { name: /^Subject/ })
+      .fill('Browser robotics kit');
+    await registrarPage
+      .getByRole('textbox', { name: /^Message/ })
+      .fill('Your kit is at the office.');
+    await inspect(registrarPage, 'registrar message guardians can read', 390);
+    await registrarPage.setViewportSize({ width: 1440, height: 900 });
+    await registrarPage.screenshot({
+      path: evidence + '/guardians-can-read-1440.png',
+      fullPage: true,
+    });
+    await registrarPage.getByRole('button', { name: 'Send message' }).click();
+    await registrarPage.getByRole('button', { name: 'Post message' }).waitFor();
+    await registrarPage
+      .getByText('Guardians can read this conversation.')
+      .waitFor();
+    await openChild('/family?section=messages', 'messages', 'Mila Harbor');
+    await family
+      .getByRole('button', { name: 'Read Browser robotics kit' })
+      .click();
+    await family.getByText('Your kit is at the office.').waitFor();
+    assert.equal(
+      await family
+        .getByRole('button', { name: /^(Post message|Reply)$/ })
+        .count(),
+      0,
+      'a guardian reads and does not write',
+    );
+    for (const width of [390, 1440]) {
+      await inspect(family, 'guardian child messages', width);
+      await family.screenshot({
+        path: evidence + `/guardian-child-messages-${width}.png`,
+        fullPage: true,
+      });
+    }
     await openChild('/family/course-changes', 'course-changes', 'Mila Harbor');
     for (const width of [390, 1440]) {
       await inspect(family, 'guardian child page', width);

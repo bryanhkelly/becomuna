@@ -8,6 +8,7 @@ export interface ContactRow {
   display_name: string;
   direct_allowed: boolean;
   guardian_contexts: { guardianAuthorityId: string; dependentName: string }[];
+  guardians_can_read?: boolean;
 }
 
 export interface PrivateThreadRow {

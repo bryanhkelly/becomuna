@@ -9,6 +9,7 @@ export const childSections = [
   'overview',
   'field-trips',
   'course-changes',
+  'messages',
   'attendance',
   'report-cards',
   'transcripts',
@@ -29,6 +30,7 @@ export const childSectionLabels: Record<
 > = {
   'field-trips': 'field trip permission',
   'course-changes': 'class changes',
+  messages: 'messages with staff',
   attendance: 'attendance',
   'report-cards': 'report cards',
   transcripts: 'transcripts',

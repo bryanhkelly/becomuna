@@ -7,12 +7,13 @@ import { useScopedSdk } from './use-scoped-sdk.js';
 
 type Session = NonNullable<ReturnType<typeof useSession>['session']>;
 
-type Contact = {
+export type Contact = {
   personId: string;
   displayName: string;
   relationship: string;
   about: string | null;
   organizationId: string;
+  guardiansCanRead: boolean;
 };
 
 /** Someone to write to, with what connects them: "Guardian of Theo Minor". */
@@ -29,6 +30,9 @@ export function contactOption(contact: Contact) {
           : label,
   };
 }
+
+/** Said before writing and in the conversation, to both people. */
+export const guardiansCanReadText = 'Guardians can read this conversation.';
 
 /**
  * Whether the reader is somewhere they can write from: an organization they

@@ -1,15 +1,14 @@
-import {
-  Button,
-  Combobox,
-  Notice,
-  Panel,
-  type ComboboxOption,
-} from '@becomuna/brentwood';
+import { Button, Combobox, Notice, Panel } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
 import { useState, type FormEvent } from 'react';
 import { unwrap } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
-import { contactOption, useMessageContacts } from '../lib/private-messages.js';
+import {
+  contactOption,
+  guardiansCanReadText,
+  useMessageContacts,
+  type Contact,
+} from '../lib/private-messages.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useDebounced } from '../lib/use-debounced.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -29,7 +28,7 @@ function RecipientSelector({
   onChange: (value: string) => void;
   disabled: boolean;
   /** Someone already chosen in People. */
-  chosen?: ComboboxOption;
+  chosen?: Contact;
 }) {
   const [query, setQuery] = useState('');
   const search = useDebounced(query.trim());
@@ -37,11 +36,11 @@ function RecipientSelector({
   const contacts = useMessageContacts({
     ...(search ? { search } : {}),
   });
-  const listed = (contacts.data?.items ?? []).map(contactOption);
-  const options =
+  const listed = contacts.data?.items ?? [];
+  const known =
     value &&
-    selected?.value === value &&
-    !listed.some((option) => option.value === value)
+    selected?.personId === value &&
+    !listed.some((contact) => contact.personId === value)
       ? [selected, ...listed]
       : listed;
   return (
@@ -53,10 +52,10 @@ function RecipientSelector({
     >
       <Combobox
         id={id}
-        options={options}
+        options={known.map(contactOption)}
         value={value}
         onValueChange={(next) => {
-          setSelected(options.find((option) => option.value === next));
+          setSelected(known.find((contact) => contact.personId === next));
           onChange(next);
         }}
         placeholder="Search by name"
@@ -72,6 +71,9 @@ function RecipientSelector({
         disabled={disabled}
         required
       />
+      {known.find((contact) => contact.personId === value)?.guardiansCanRead ? (
+        <Notice tone="info">{guardiansCanReadText}</Notice>
+      ) : null}
     </div>
   );
 }
@@ -91,8 +93,7 @@ export function PrivateMessageComposer({
     enabled: Boolean(personId),
     ...(personId ? { personId } : {}),
   });
-  const contact = person.data?.items.find((item) => item.personId === personId);
-  const chosen = contact && contactOption(contact);
+  const chosen = person.data?.items.find((item) => item.personId === personId);
   const alerts = useSafetyAlertPlaces();
   const navigate = useGuardedNavigate();
   const loading = Boolean(personId) && person.loading && !person.data;
@@ -126,13 +127,13 @@ export function PrivateMessageComposer({
       ) : null}
       {loading ? null : (
         <OperationForm
-          key={chosen?.value ?? ''}
+          key={chosen?.personId ?? ''}
           fields={[
             {
               name: 'recipient',
               label: 'To',
               required: true,
-              ...(chosen ? { initialValue: chosen.value } : {}),
+              ...(chosen ? { initialValue: chosen.personId } : {}),
               renderControl: ({ id, value, onChange, disabled }) => (
                 <RecipientSelector
                   id={id}

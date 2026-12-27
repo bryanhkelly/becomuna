@@ -134,7 +134,7 @@ BEGIN
   PERFORM pg_temp.act(10);
   PERFORM pg_temp.refused($q$SELECT * FROM becomuna_auth.list_internal_thread_messages(pg_temp.k(610),'fixture-message-10',pg_temp.k(1000),50,NULL)$q$,'42501','an administrator reads a private thread');
   PERFORM pg_temp.act(30);
-  PERFORM pg_temp.refused($q$SELECT * FROM becomuna_auth.list_internal_thread_messages(pg_temp.k(630),'fixture-message-30',pg_temp.k(1200),50,NULL)$q$,'42501','a guardian reads their child''s thread before cycle 3');
+  PERFORM pg_temp.refused($q$SELECT * FROM becomuna_auth.list_internal_thread_messages(pg_temp.k(630),'fixture-message-30',pg_temp.k(1200),50,NULL)$q$,'42501','a guardian opens their child''s thread as their own');
   IF EXISTS (SELECT 1 FROM becomuna_auth.list_my_internal_threads(pg_temp.k(630),'fixture-message-30',50,NULL,NULL) WHERE thread_id=pg_temp.k(1200)) THEN RAISE EXCEPTION 'a guardian sees the thread'; END IF;
   -- Another selected workspace does not show it.
   PERFORM pg_temp.act(20);
