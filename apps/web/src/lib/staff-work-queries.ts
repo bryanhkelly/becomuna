@@ -395,8 +395,8 @@ function useSiteWork(enabled: boolean) {
     },
     {
       id: 'websites',
-      title: 'Website changes to approve',
-      noun: ['website change to approve', 'website changes to approve'],
+      title: 'Unpublished website changes',
+      noun: ['unpublished website change', 'unpublished website changes'],
       items: websiteTasks(websites.data ?? []),
       complete: own.length <= siteLimit,
     },
