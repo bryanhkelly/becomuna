@@ -389,7 +389,10 @@ try {
     // The rules are stated before submitting, and a refusal lands on its field.
     const chosen = page.getByLabel('Choose a password');
     const repeated = page.getByLabel('Confirm password');
-    await page.getByText('Use 12–256 characters').waitFor();
+    const lengthRule = page.locator('li', {
+      hasText: 'At least 12 characters',
+    });
+    await lengthRule.waitFor();
     await page.getByLabel('Invitation code').fill('x'.repeat(32));
     await chosen.fill('eleven-char');
     await repeated.fill('eleven-char');
@@ -401,6 +404,9 @@ try {
       .first()
       .waitFor();
     assert.equal(await chosen.getAttribute('aria-invalid'), 'true');
+    assert.equal(await lengthRule.getAttribute('data-met'), 'false');
+    await chosen.fill('twelve-chars');
+    assert.equal(await lengthRule.getAttribute('data-met'), 'true');
     await page.screenshot({
       path: evidence + '/accept-invitation.png',
       fullPage: true,

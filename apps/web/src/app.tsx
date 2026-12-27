@@ -68,8 +68,9 @@ import { confirmLeave } from './lib/unsaved-changes.js';
 import { useInAppLinks } from './lib/in-app-links.js';
 import {
   accessFieldErrors,
+  confirmationChecklist,
   newPasswordErrors,
-  passwordRequirement,
+  passwordChecklist,
   type AccessField,
 } from './lib/new-password.js';
 
@@ -336,7 +337,11 @@ function SignInPage() {
               confirmation,
               onChange: edit('accessCode', setAccessCode),
               onConfirmationChange: edit('confirmation', setConfirmation),
-              requirement: passwordRequirement,
+              requirements: passwordChecklist(accessCode),
+              confirmationRequirements: confirmationChecklist(
+                accessCode,
+                confirmation,
+              ),
               ...(fieldErrors.accessCode
                 ? { error: fieldErrors.accessCode }
                 : {}),

@@ -12,8 +12,9 @@ import { unwrap } from '../lib/api.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDateTime } from '../lib/format.js';
 import {
+  confirmationChecklist,
   newPasswordErrors,
-  passwordRequirement,
+  passwordChecklist,
   type NewPasswordErrors,
 } from '../lib/new-password.js';
 import { invalidateSdkQuery, useSdkQuery } from '../lib/query.js';
@@ -125,7 +126,7 @@ export function PasswordPanel() {
           ) : null}
           <Field
             label="New password"
-            description={passwordRequirement}
+            requirements={passwordChecklist(next)}
             {...(errors.error ? { error: errors.error } : {})}
           >
             <Input
@@ -141,6 +142,7 @@ export function PasswordPanel() {
           </Field>
           <Field
             label="Repeat new password"
+            requirements={confirmationChecklist(next, repeat)}
             {...(errors.confirmationError
               ? { error: errors.confirmationError }
               : {})}

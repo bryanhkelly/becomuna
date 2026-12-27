@@ -22,8 +22,9 @@ import {
 } from '../lib/my-sites.js';
 import { ApiRequestError, unwrap } from '../lib/api.js';
 import {
+  confirmationChecklist,
   newPasswordErrors,
-  passwordRequirement,
+  passwordChecklist,
   type NewPasswordErrors,
 } from '../lib/new-password.js';
 import { useAuthentication, useSession } from '../lib/session.js';
@@ -257,7 +258,11 @@ function SiteSignupForm() {
                 setConfirmation(value);
                 setPasswordErrors({});
               },
-              requirement: passwordRequirement,
+              requirements: passwordChecklist(accessCode),
+              confirmationRequirements: confirmationChecklist(
+                accessCode,
+                confirmation,
+              ),
               ...passwordErrors,
             },
           }

@@ -1,10 +1,42 @@
+import type { FieldRequirement } from '@becomuna/brentwood';
 import { ApiRequestError } from './api-error.js';
 
 const minimumLength = 12;
 const maximumLength = 256;
 
-/** The API's rule for a chosen password, shown beside every field that sets one. */
+/** The API's rule for a chosen password, for a refusal it does not explain. */
 export const passwordRequirement = `Use ${minimumLength}–${maximumLength} characters without leading or trailing spaces.`;
+
+function withoutOuterSpaces(password: string): boolean {
+  return password.trim() === password;
+}
+
+/** The rules shown beneath a new password, each marked as the person meets it. */
+export function passwordChecklist(password: string): FieldRequirement[] {
+  return [
+    {
+      label: `At least ${minimumLength} characters`,
+      met: password.length >= minimumLength,
+    },
+    {
+      label: 'No spaces at the start or end',
+      met: password !== '' && withoutOuterSpaces(password),
+    },
+  ];
+}
+
+/** The rule shown beneath the repeated password. */
+export function confirmationChecklist(
+  password: string,
+  confirmation: string,
+): FieldRequirement[] {
+  return [
+    {
+      label: 'Passwords match',
+      met: password !== '' && password === confirmation,
+    },
+  ];
+}
 
 export interface NewPasswordErrors {
   error?: string;
@@ -21,7 +53,7 @@ export function newPasswordErrors(
     errors.error = `Use at least ${minimumLength} characters.`;
   } else if (password.length > maximumLength) {
     errors.error = `Use no more than ${maximumLength} characters.`;
-  } else if (password.trim() !== password) {
+  } else if (!withoutOuterSpaces(password)) {
     errors.error = 'Remove the spaces at the start or end.';
   }
   if (password !== confirmation) {
