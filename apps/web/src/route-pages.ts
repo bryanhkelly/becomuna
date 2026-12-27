@@ -101,11 +101,6 @@ export const LaunchWorkspacePage = lazy(() =>
     default: module.LaunchWorkspacePage,
   })),
 );
-export const CampaignsPage = lazy(() =>
-  import('./pages/campaigns-page.js').then((module) => ({
-    default: module.CampaignsPage,
-  })),
-);
 export const CampaignDetailPage = lazy(() =>
   import('./pages/campaigns-page.js').then((module) => ({
     default: module.CampaignDetailPage,
@@ -124,16 +119,6 @@ export const WebsiteTemplatesPage = lazy(() =>
 export const ProfessionalServicesPage = lazy(() =>
   import('./pages/professional-services-page.js').then((module) => ({
     default: module.ProfessionalServicesPage,
-  })),
-);
-export const FundingWorkspacePage = lazy(() =>
-  import('./pages/funding-workspace-page.js').then((module) => ({
-    default: module.FundingWorkspacePage,
-  })),
-);
-export const OrganizationBillingPage = lazy(() =>
-  import('./pages/organization-billing-page.js').then((module) => ({
-    default: module.OrganizationBillingPage,
   })),
 );
 export const OrganizationInvoicePage = lazy(() =>
@@ -227,29 +212,9 @@ export const PersonRecordPage = lazy(() =>
     default: module.PersonRecordPage,
   })),
 );
-export const InstitutionalRelationshipsPage = lazy(() =>
-  import('./pages/institutional-relationships-page.js').then((module) => ({
-    default: module.InstitutionalRelationshipsPage,
-  })),
-);
-export const InstitutionalSettingsPage = lazy(() =>
-  import('./pages/institutional-settings-page.js').then((module) => ({
-    default: module.InstitutionalSettingsPage,
-  })),
-);
-export const GoLinksPage = lazy(() =>
-  import('./pages/go-links-page.js').then((module) => ({
-    default: module.GoLinksPage,
-  })),
-);
 export const SiteSettingsPage = lazy(() =>
   import('./pages/site-settings-page.js').then((module) => ({
     default: module.SiteSettingsPage,
-  })),
-);
-export const InstitutionalTagsPage = lazy(() =>
-  import('./pages/institutional-tags-page.js').then((module) => ({
-    default: module.InstitutionalTagsPage,
   })),
 );
 export const MyLearningPage = lazy(() =>
@@ -314,11 +279,6 @@ export const ClassAnnouncementsPage = lazy(() =>
     default: module.ClassAnnouncementsPage,
   })),
 );
-export const OrganizationAlertsPage = lazy(() =>
-  import('./pages/organization-alerts-page.js').then((module) => ({
-    default: module.OrganizationAlertsPage,
-  })),
-);
 export const OrganizationAlertPage = lazy(() =>
   import('./pages/organization-alerts-page.js').then((module) => ({
     default: module.OrganizationAlertPage,
@@ -327,11 +287,6 @@ export const OrganizationAlertPage = lazy(() =>
 export const NotificationsPage = lazy(() =>
   import('./pages/notifications-page.js').then((module) => ({
     default: module.NotificationsPage,
-  })),
-);
-export const SurveyAdministrationPage = lazy(() =>
-  import('./pages/survey-administration-page.js').then((module) => ({
-    default: module.SurveyAdministrationPage,
   })),
 );
 export const OrganizationPage = lazy(() =>

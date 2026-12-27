@@ -14,15 +14,15 @@ const people = readFileSync(
   'utf8',
 );
 const relationships = readFileSync(
-  new URL('src/pages/institutional-relationships-page.tsx', root),
+  new URL('src/components/organization-partners.tsx', root),
   'utf8',
 );
 const classification = readFileSync(
-  new URL('src/pages/institutional-tags-page.tsx', root),
+  new URL('src/components/organization-classification.tsx', root),
   'utf8',
 );
 const settings = readFileSync(
-  new URL('src/pages/institutional-settings-page.tsx', root),
+  new URL('src/components/organization-settings.tsx', root),
   'utf8',
 );
 const accountSettings = readFileSync(
@@ -84,7 +84,7 @@ void test('personal choices are not institutional policy', () => {
   assert.match(accountSettings, /AccountSettingsPage as AccountSettingsLayout/);
   assert.match(accountSettings, /AccountIdentityCard/);
   assert.match(accountSettings, /AccountAppearancePreview/);
-  assert.match(settings, /InstitutionalSettingsPage/);
+  assert.match(overview, /OrganizationSettings/);
   assert.match(
     settings,
     /\/api\/v1\/organizations\/\{organizationId\}\/settings/,

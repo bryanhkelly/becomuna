@@ -225,8 +225,8 @@ export const activityRoutePolicies = {
     pageId: 'restricted.surface',
   },
   '/organizations/:organizationId/alerts': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/surveys/:invitationId': {
     policy: 'restricted',
@@ -266,8 +266,8 @@ export const activityRoutePolicies = {
         'organizations.by-organization-id.operations.by-operation-id.sites.by-site-id.website',
     },
   '/organizations/:organizationId/go-links': {
-    policy: 'workspace',
-    pageId: 'organizations.by-organization-id.go-links',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/organizations/:organizationId/sites/:siteId/settings': {
     policy: 'workspace',
@@ -296,12 +296,12 @@ export const activityRoutePolicies = {
         'organizations.by-organization-id.sites.by-site-id.launches.by-launch-id',
     },
   '/organizations/:organizationId/surveys': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/organizations/:organizationId/campaigns': {
-    policy: 'workspace',
-    pageId: 'organizations.by-organization-id.campaigns',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/organizations/:organizationId/campaigns/:campaignId': {
     policy: 'workspace',
@@ -580,16 +580,16 @@ export const activityRoutePolicies = {
     pageId: 'organizations.by-organization-id.professional-services',
   },
   '/organizations/:organizationId/funding': {
-    policy: 'workspace',
-    pageId: 'organizations.by-organization-id.funding',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/organizations/:organizationId/purchasing': {
     policy: 'redirect',
     pageId: 'redirect.surface',
   },
   '/organizations/:organizationId/billing': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/organizations/:organizationId/online-sales': {
     policy: 'redirect',
@@ -618,16 +618,16 @@ export const activityRoutePolicies = {
     pageId: 'restricted.surface',
   },
   '/organizations/:organizationId/relationships': {
-    policy: 'workspace',
-    pageId: 'organizations.by-organization-id.relationships',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/organizations/:organizationId/classification': {
-    policy: 'workspace',
-    pageId: 'organizations.by-organization-id.classification',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/organizations/:organizationId/settings': {
-    policy: 'workspace',
-    pageId: 'organizations.by-organization-id.settings',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   // Resolves a claimed organization and site name, then opens the page.
   '/o/:organizationSlug/:siteSlug/*': {

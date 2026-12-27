@@ -120,6 +120,14 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       owns: [
         '/organizations/:organizationId/sites/:siteId/settings',
         '/organizations/:organizationId/sites/:siteId/settings/:section',
+        '/organizations/:organizationId/sites/:siteId/launch',
+        '/organizations/:organizationId/operations/:operationId/sites/:siteId/*',
+        // The organization record and what opens from it.
+        '/organizations',
+        '/organizations/:organizationId',
+        '/organizations/:organizationId/campaigns/:campaignId',
+        '/organizations/:organizationId/billing/:invoiceId',
+        '/organizations/:organizationId/professional-services',
       ],
       visible: inOrganization(manages),
     },
@@ -129,6 +137,8 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       icon: 'site',
       href: fixed('/site/new'),
       visible: always,
+      // Opened from the organization's Sites and the sign-in page.
+      elsewhere: true,
     },
     {
       id: 'calendar',
@@ -210,11 +220,12 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       id: 'funding',
       label: 'Funding',
       icon: 'overview',
-      href: organizationPath('/funding'),
-      owns: ['/organizations/:organizationId/funding/*'],
+      href: organizationPath('?section=finance&view=funding'),
       visible: inOrganization(
         (context) => context.can('write_finance') || manages(context),
       ),
+      // A view of Finance on the organization record.
+      elsewhere: true,
     },
     {
       id: 'professional-services',
@@ -223,14 +234,20 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       href: organizationPath('/professional-services'),
       owns: ['/organizations/:organizationId/professional-services/*'],
       visible: inOrganization((context) => context.can('write_enrollment')),
+      // Opened from People and partners on the organization record.
+      elsewhere: true,
     },
     {
       id: 'billing',
       label: 'Finance',
       icon: 'billing',
-      href: organizationPath('/billing'),
+      href: organizationPath('?section=finance'),
       owns: ['/organizations/:organizationId/billing/*'],
-      visible: inOrganization((context) => context.can('read_finance')),
+      visible: inOrganization((context) =>
+        context.canAny(/^(read|write)_finance$/),
+      ),
+      // In the finance menu; others open it from the organization record.
+      elsewhere: true,
     },
     {
       id: 'platform-accounts',
@@ -250,17 +267,17 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       id: 'surveys',
       label: 'Surveys',
       icon: 'overview',
-      href: organizationPath('/surveys'),
-      owns: ['/organizations/:organizationId/surveys/*'],
+      href: organizationPath('?section=communications&view=surveys'),
       visible: inOrganization(manages),
+      elsewhere: true,
     },
     {
       id: 'campaigns',
       label: 'Campaigns',
       icon: 'overview',
-      href: organizationPath('/campaigns'),
-      owns: ['/organizations/:organizationId/campaigns/*'],
+      href: organizationPath('?section=communications'),
       visible: inOrganization(manages),
+      elsewhere: true,
     },
     {
       id: 'marketplace',
@@ -280,6 +297,8 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       icon: 'site',
       href: fixed('/website-templates'),
       visible: inOrganization(manages),
+      // Opened from the site's website.
+      elsewhere: true,
     },
     {
       id: 'organizations',
@@ -288,6 +307,8 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       href: fixed('/organizations'),
       visible: (context) =>
         manages(context) || context.can('establish_organization'),
+      // Opened from My organizations and from an organization's record.
+      elsewhere: true,
     },
     {
       id: 'teaching',
@@ -515,31 +536,37 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
         ],
         [
           'organization-relationships',
-          'Networks and affiliations',
+          'Partners and networks',
           'organization',
-          '/relationships',
+          '?section=partners',
           manages,
         ],
         [
           'organization-classification',
           'Classification',
           'overview',
-          '/classification',
+          '?section=settings&view=classification',
           manages,
         ],
         [
           'organization-alerts',
           'Urgent alerts',
           'notifications',
-          '/alerts',
+          '?section=communications&view=alerts',
           manages,
         ],
-        ['organization-go-links', 'Go links', 'share', '/go-links', manages],
+        [
+          'organization-go-links',
+          'Go links',
+          'share',
+          '?section=settings&view=go-links',
+          manages,
+        ],
         [
           'organization-settings',
           'Organization settings',
           'settings',
-          '/settings',
+          '?section=settings',
           manages,
         ],
       ] as const
@@ -550,6 +577,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
         icon,
         href: organizationPath(href),
         visible: inOrganization(visible),
+        elsewhere: true,
       }),
     ),
     {

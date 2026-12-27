@@ -33,7 +33,7 @@ void test('Operations groups the jobs a site leader may open', () => {
       'Organization',
       [
         'Organization overview',
-        'Networks and affiliations',
+        'Partners and networks',
         'Organization settings',
       ],
     ],

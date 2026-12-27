@@ -1,6 +1,6 @@
 # Placement map
 
-Approved by the product owner on 2026-12-27, including the suggested answers to the open questions. Steps 1 to 5 of the [order of work](#order-of-work) are built; nothing else here is. The same day the owner asked for six usability changes to them, recorded where they apply below and in their [log](../../log/2026-12/2026-12-27-menus-queue-and-safety-report.md): Messages in every menu, a bar on phones, one icon for each item, a Work queue ordered by urgency, items that open the exact request, and a safety report written for learners.
+Approved by the product owner on 2026-12-27, including the suggested answers to the open questions. All eight steps of the [order of work](#order-of-work) are built, with the limits recorded under each. The same day the owner asked for six usability changes to them, recorded where they apply below and in their [log](../../log/2026-12/2026-12-27-menus-queue-and-safety-report.md): Messages in every menu, a bar on phones, one icon for each item, a Work queue ordered by urgency, items that open the exact request, and a safety report written for learners.
 
 It decides where every signed-in page belongs, so navigation can be fixed without moving the clutter from the menu into the pages. It was made by reading Becomuna at `5c720706`, the Brentwood reference application (the demo) at `08d334e` and the Hadalian publisher hub (`hadalian-test`) at `bd21767`. None of them was run.
 
@@ -487,6 +487,8 @@ Each needs its slots confirmed against the pinned version before work starts.
    Built ([log](../../log/2026-12/2026-12-27-marketplace-publisher-hub.md)). Distribution rights and Record a license still need a reference typed in, because no read lists those records. A site leader whose role covers one site cannot use the Marketplace, which the database opens only to organization-wide roles. Both need a database change.
 
 8. **Operations and the organization record.**
+
+   Built ([log](../../log/2026-12/2026-12-27-organization-record-sections.md)). An organization administrator's "More" now holds only Discover. Website templates left the menu but keeps its own page, because Brentwood's Website and Launch pages always link to it. Surveys, funding, tags, networks and senders are not listed by any read, so returning to one still needs its reference; listing them needs a database change. Not built: site qualification, subscriptions and benefit balances (each waits for the owner's answer) and service matching (its database function must be fixed first).
 
 The nine-item site leader menu is reviewed once people have used it. Selling tutoring and materials on their own is separate work, because it needs a database change. So is private messaging for every role; it should come before or with step 5. Safety alerts ship with it, because guardians should not gain access to a child's messages before the child has a private way to reach staff.
 

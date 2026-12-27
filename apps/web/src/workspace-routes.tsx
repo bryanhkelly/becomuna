@@ -1,4 +1,8 @@
 import { LearningWorkspace } from './components/learning-workspace.js';
+import type {
+  OrganizationSection,
+  OrganizationView,
+} from './lib/organization-sections.js';
 import { useSdkQuery } from './lib/query.js';
 import { Notice, PageFrame, Panel, QueryState } from '@becomuna/brentwood';
 import type { ReactNode } from 'react';
@@ -41,13 +45,10 @@ import {
   LaunchEntryPage,
   LaunchStudioPage,
   LaunchWorkspacePage,
-  CampaignsPage,
   CampaignDetailPage,
   WebsiteBrandPage,
   WebsiteTemplatesPage,
   ProfessionalServicesPage,
-  FundingWorkspacePage,
-  OrganizationBillingPage,
   OrganizationInvoicePage,
   AttendancePage,
   AssessmentScoringPage,
@@ -69,11 +70,7 @@ import {
   MyPeoplePage,
   InstitutionalPeoplePage,
   PersonRecordPage,
-  InstitutionalRelationshipsPage,
-  GoLinksPage,
-  InstitutionalSettingsPage,
   SiteSettingsPage,
-  InstitutionalTagsPage,
   MyLearningPage,
   ClassroomConnectPage,
   ReportCardsPage,
@@ -87,9 +84,7 @@ import {
   InternalMessagesPage,
   NotificationsPage,
   ClassAnnouncementsPage,
-  OrganizationAlertsPage,
   OrganizationAlertPage,
-  SurveyAdministrationPage,
   OrganizationPage,
   OrganizationsPage,
   SiteNewPage,
@@ -374,6 +369,34 @@ function MarketplaceRedirect({ to }: { to: string }) {
   );
 }
 
+/** A page that became a section of the organization record. Filters a link
+ * carries are kept; the record decides whether the section opens. */
+function OrganizationSectionRedirect({
+  section,
+  view,
+}: {
+  section: OrganizationSection;
+  view?: OrganizationView;
+}) {
+  const { organizationId = '' } = useParams();
+  const { search, hash } = useLocation();
+  const next = new URLSearchParams(search);
+  next.delete('cursor');
+  next.set('section', section);
+  if (view) next.set('view', view);
+  else next.delete('view');
+  return (
+    <Navigate
+      to={{
+        pathname: `/organizations/${encodeURIComponent(organizationId)}`,
+        search: `?${next.toString()}`,
+        hash,
+      }}
+      replace
+    />
+  );
+}
+
 /** Payout onboarding returns here from the payment provider with the
  * organization in the query; continue on that organization's sales. */
 function PayoutReturn() {
@@ -570,7 +593,9 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   {
     path: '/organizations/:organizationId/alerts',
-    element: <OrganizationAlertsPage />,
+    element: (
+      <OrganizationSectionRedirect section="communications" view="alerts" />
+    ),
   },
   { path: '/surveys/:invitationId', element: <SurveyInvitationPage /> },
   { path: '/website-templates', element: <WebsiteTemplatesPage /> },
@@ -600,11 +625,15 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   {
     path: '/organizations/:organizationId/surveys',
-    element: <SurveyAdministrationPage />,
+    element: (
+      <OrganizationSectionRedirect section="communications" view="surveys" />
+    ),
   },
   {
     path: '/organizations/:organizationId/campaigns',
-    element: <CampaignsPage />,
+    element: (
+      <OrganizationSectionRedirect section="communications" view="campaigns" />
+    ),
   },
   {
     path: '/organizations/:organizationId/campaigns/:campaignId',
@@ -852,7 +881,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   {
     path: '/organizations/:organizationId/funding',
-    element: <FundingWorkspacePage />,
+    element: <OrganizationSectionRedirect section="finance" view="funding" />,
   },
   {
     path: '/organizations/:organizationId/purchasing',
@@ -864,11 +893,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   {
     path: '/organizations/:organizationId/billing',
-    element: (
-      <PermittedRoute capability="read_finance">
-        <OrganizationBillingPage />
-      </PermittedRoute>
-    ),
+    element: <OrganizationSectionRedirect section="finance" />,
   },
   {
     path: '/organizations/:organizationId/online-sales',
@@ -894,19 +919,21 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   {
     path: '/organizations/:organizationId/relationships',
-    element: <InstitutionalRelationshipsPage />,
+    element: <OrganizationSectionRedirect section="partners" />,
   },
   {
     path: '/organizations/:organizationId/classification',
-    element: <InstitutionalTagsPage />,
+    element: (
+      <OrganizationSectionRedirect section="settings" view="classification" />
+    ),
   },
   {
     path: '/organizations/:organizationId/settings',
-    element: <InstitutionalSettingsPage />,
+    element: <OrganizationSectionRedirect section="settings" />,
   },
   {
     path: '/organizations/:organizationId/go-links',
-    element: <GoLinksPage />,
+    element: <OrganizationSectionRedirect section="settings" view="go-links" />,
   },
   { path: '/o/:organizationSlug/:siteSlug/*', element: <SiteAddressPage /> },
   { path: '*', element: <NotFoundPage /> },
