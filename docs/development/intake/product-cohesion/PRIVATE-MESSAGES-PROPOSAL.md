@@ -1,6 +1,6 @@
 # Proposal: private messages for everyone, and safety alerts
 
-Status: **approved by the product owner on 2026-12-27** ("Yes all three items approved. Proceed"). Built ([log](../../log/2026-12/2026-12-27-private-messages-and-safety-alerts.md)). Building it does not apply it to the primary database, which needs its own go-ahead.
+Status: **approved by the product owner on 2026-12-27** ("Yes all three items approved. Proceed"). Built ([log](../../log/2026-12/2026-12-27-private-messages-and-safety-alerts.md)). On the primary database since 2026-12-27 ([log](../../log/2026-12/2026-12-27-primary-0211-0212.md)).
 
 Input for [WS-PRODUCT-COHESION](../../work/PRODUCT-COHESION.md), cycle 2 after the [placement map](PLACEMENT-MAP.md), whose decisions it follows. It was made by reading the messaging and safeguarding database functions on 2026-12-27.
 
