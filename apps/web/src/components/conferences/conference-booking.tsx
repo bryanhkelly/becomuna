@@ -306,7 +306,11 @@ function StaffConference({
               options: visibilityOptions,
               initialValue: 'staff_private',
             },
-            { name: 'followUpTitle', label: 'Follow-up' },
+            {
+              name: 'followUpTitle',
+              label: 'Follow-up',
+              description: 'Added to the learner’s support plan.',
+            },
           ]}
           submitLabel="Record outcome"
           successLabel="Outcome recorded."

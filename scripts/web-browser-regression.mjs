@@ -4918,6 +4918,74 @@ try {
     await family
       .getByText('Nothing for Mila Harbor is waiting for your answer.')
       .waitFor();
+    // The registrar authorizes a trip and invites Mila; her guardian answers
+    // on her page, and the request then leaves it.
+    const registrarOpened = await openSyntheticNativeSession({
+      personaKey: 'registrar',
+      organizationId: harborOrganization,
+      baseUrl: apiUrl,
+      accessCode,
+    });
+    const tripHeaders = {
+      'x-becomuna-organization': harborOrganization,
+      'x-becomuna-operation': '10000000-0000-4000-8000-000000003001',
+    };
+    const trip = await registrarOpened.client.POST('/api/v1/field-trips', {
+      headers: tripHeaders,
+      body: {
+        operationId: tripHeaders['x-becomuna-operation'],
+        title: 'Browser tide pools',
+        destination: 'Harbor shore',
+        startsAt: new Date(Date.now() + 6 * 86_400_000).toISOString(),
+        endsAt: new Date(Date.now() + 6 * 86_400_000 + 7_200_000).toISOString(),
+        permissionText: 'I allow my child to join the shore walk.',
+        permissionVersion: 'field-trip/v1',
+        idempotencyKey: randomUUID(),
+      },
+    });
+    assert.ok(trip.data, JSON.stringify(trip.error));
+    const tripPath = { path: { tripId: trip.data.tripId } };
+    const authorized = await registrarOpened.client.POST(
+      '/api/v1/field-trips/{tripId}/authorization',
+      { headers: tripHeaders, params: tripPath, body: {} },
+    );
+    assert.ok(authorized.data, JSON.stringify(authorized.error));
+    const candidates = await registrarOpened.client.GET(
+      '/api/v1/field-trips/{tripId}/candidates',
+      { headers: tripHeaders, params: tripPath },
+    );
+    const milaCandidate = candidates.data?.items.find(
+      (item) => item.givenName === 'Mila',
+    );
+    assert.ok(milaCandidate, 'Mila can be invited to the trip');
+    const invited = await registrarOpened.client.POST(
+      '/api/v1/field-trips/{tripId}/participants',
+      {
+        headers: tripHeaders,
+        params: tripPath,
+        body: {
+          enrollmentId: milaCandidate.enrollmentId,
+          idempotencyKey: randomUUID(),
+        },
+      },
+    );
+    assert.ok(invited.data, JSON.stringify(invited.error));
+    await family.reload();
+    await family
+      .getByText('I allow my child to join the shore walk.')
+      .waitFor();
+    await inspect(family, 'guardian field trip permission', 390);
+    await family.setViewportSize({ width: 1440, height: 900 });
+    await family
+      .getByRole('button', { name: 'Give permission for Mila Harbor' })
+      .click();
+    await family
+      .getByText('You gave permission for Browser tide pools.')
+      .waitFor();
+    await family.reload();
+    await family
+      .getByText('Nothing for Mila Harbor is waiting for your answer.')
+      .waitFor();
     // Released results open from the child's class and lead back to the child.
     await family
       .getByRole('link', { name: 'Grades in Family clay studio' })
@@ -5092,6 +5160,23 @@ try {
       .getByRole('button', { name: 'Cancel conference' })
       .click();
     await conferenceDrawer.getByText('Cancelled').first().waitFor();
+    // The guardian books again and the teacher records what happened.
+    await family.keyboard.press('Escape');
+    await conferenceDrawer.waitFor({ state: 'hidden' });
+    await choices.first().click();
+    await bookDrawer.getByRole('button', { name: 'Confirm booking' }).click();
+    await bookDrawer.getByText('Conference booked.').waitFor();
+    await teacherPage.reload();
+    const outcomeDrawer = await openConference(teacherPage);
+    await outcomeDrawer
+      .getByRole('combobox', { name: /^Outcome/ })
+      .selectOption('held');
+    await outcomeDrawer
+      .getByRole('textbox', { name: /^Outcome note/ })
+      .fill('Browser: agreed a reading plan.');
+    await outcomeDrawer.getByRole('button', { name: 'Record outcome' }).click();
+    await outcomeDrawer.getByText('Completed').first().waitFor();
+    await outcomeDrawer.getByText('Browser: agreed a reading plan.').waitFor();
     coverage.push(
       { persona: 'teacher', destination: '/conferences' },
       { persona: 'guardian', destination: '/conferences' },

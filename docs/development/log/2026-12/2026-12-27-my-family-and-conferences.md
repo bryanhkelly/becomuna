@@ -24,10 +24,10 @@ Date: 2026-12-27. Product-owner directed: step 3 of the approved [placement map]
 ## Verification
 
 - Passed locally (Node 22, not the pinned Node 24): 439 web tests, web typecheck, lint, formatting, web production build, architecture check, documentation checks, and `brentwood:check`, `brentwood:test`, `brentwood:pages` and `brentwood:audit`.
-- `web-browser-regression.mjs` passed in full on a disposable PostgreSQL 16 database (CI uses 18), with 10 synthetic personas. New journeys: a guardian opens a child and requests a class, a health update and a records transfer; opens each record; follows the older addresses; and reads a class's released grades. A teacher offers conference times, and the guardian books, moves, reads the shared preparation and cancels.
+- `web-browser-regression.mjs` passed in full on a disposable PostgreSQL 16 database (CI uses 18), with 10 synthetic personas. New journeys: a guardian opens a child and requests a class, a health update and a records transfer; opens each record; follows the older addresses; and reads a class's released grades and gives permission for a field trip. A teacher offers conference times; the guardian books, moves, reads the shared preparation, cancels and books again; the teacher records the outcome.
 - The run used the container's installed Chromium and a pause after each Program Studio step, for the fault recorded in the [previous log](2026-12-27-role-menus-and-homes.md).
 - Two synthetic guardian relationships in the browser fixtures gained conference and attendance access, so these journeys could run.
-- Not covered by a browser journey: answering a field trip permission, approving a child's class change, ending a relationship, recording a conference outcome, and viewing report cards, transcripts or certificates while acting for a child.
+- Not covered by a browser journey: approving a child's class change, ending a relationship, and viewing report cards, transcripts or certificates while acting for a child.
 
 ## Remaining work
 
