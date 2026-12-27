@@ -9,5 +9,5 @@
   "node": "v24.24.0",
   "ciRunId": null,
   "ciRunAttempt": null,
-  "verification": "local pack of Brentwood claude/enrollment-page-wording 8549c217; not a CI integration-candidate artifact"
+  "verification": "local pack of Brentwood main 8549c217; not a CI integration-candidate artifact"
 }
