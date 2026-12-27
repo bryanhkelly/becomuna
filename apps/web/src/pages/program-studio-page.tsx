@@ -361,6 +361,7 @@ function ProgramStudio({ programId }: { programId: string }) {
   const audience = useAdministrationForm<ProgramAudienceDraft, Settings>({
     initial: audienceDraft,
     draftKey: studioDraftKey(data?.programVersionId, audienceDraft),
+    commandScope: data?.programVersionId ?? '',
     validate: audienceErrors,
     accepted: "Who it's for saved.",
     submit: async (draft, idempotencyKey) =>
@@ -385,6 +386,7 @@ function ProgramStudio({ programId }: { programId: string }) {
   const outcomes = useAdministrationForm<ProgramOutcomesDraft, Settings>({
     initial: outcomesDraft,
     draftKey: studioDraftKey(data?.programVersionId, outcomesDraft),
+    commandScope: data?.programVersionId ?? '',
     validate: (draft) => outcomesCheck(draft, options.data).errors,
     accepted: 'What learners earn saved.',
     submit: async (draft, idempotencyKey) =>
@@ -411,6 +413,7 @@ function ProgramStudio({ programId }: { programId: string }) {
   const rules = useAdministrationForm<ProgramRulesDraft, Settings>({
     initial: rulesDraft,
     draftKey: studioDraftKey(data?.programVersionId, rulesDraft),
+    commandScope: data?.programVersionId ?? '',
     validate: (draft) => rulesCheck(draft).errors,
     accepted: 'Rules saved.',
     submit: async (draft, idempotencyKey) =>
@@ -435,6 +438,7 @@ function ProgramStudio({ programId }: { programId: string }) {
   const calendar = useAdministrationForm<ProgramCalendarDraft, Settings>({
     initial: calendarDraft,
     draftKey: studioDraftKey(data?.programVersionId, calendarDraft),
+    commandScope: data?.programVersionId ?? '',
     validate: (draft) => calendarCheck(draft).errors,
     accepted: 'Calendar saved.',
     submit: async (draft, idempotencyKey) =>
@@ -459,6 +463,7 @@ function ProgramStudio({ programId }: { programId: string }) {
   const admission = useAdministrationForm<ProgramAdmissionDraft, Settings>({
     initial: admissionDraft,
     draftKey: studioDraftKey(data?.programVersionId, admissionDraft),
+    commandScope: data?.programVersionId ?? '',
     validate: (draft) => admissionCheck(draft).errors,
     accepted: 'Admission saved.',
     submit: async (draft, idempotencyKey) =>
@@ -483,6 +488,7 @@ function ProgramStudio({ programId }: { programId: string }) {
   const pricing = useAdministrationForm<ProgramPricingDraft, Settings>({
     initial: pricingDraft,
     draftKey: studioDraftKey(data?.programVersionId, pricingDraft),
+    commandScope: data?.programVersionId ?? '',
     validate: pricingCheck,
     accepted: 'Pricing saved.',
     submit: async (draft, idempotencyKey) =>
@@ -523,6 +529,7 @@ function ProgramStudio({ programId }: { programId: string }) {
   const page = useAdministrationForm<ProgramWebsiteDraft, Settings>({
     initial: pageDraft,
     draftKey: studioDraftKey(data?.programVersionId, pageDraft),
+    commandScope: data?.programVersionId ?? '',
     validate: (draft) => pageCheck(draft).errors,
     accepted: 'Page saved.',
     submit: async (draft, idempotencyKey) =>

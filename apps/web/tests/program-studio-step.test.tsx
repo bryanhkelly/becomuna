@@ -59,6 +59,7 @@ async function studio() {
     const outcomes = useAdministrationForm({
       initial: outcomesDraft,
       draftKey: studioDraftKey('version', outcomesDraft),
+      commandScope: 'version',
       validate: () => ({}),
       submit: (draft) => save('outcomes', revision, draft.answer),
       onAccepted: advance('rules', [query.refetch]),
@@ -67,6 +68,7 @@ async function studio() {
     const rules = useAdministrationForm({
       initial: rulesDraft,
       draftKey: studioDraftKey('version', rulesDraft),
+      commandScope: 'version',
       validate: () => ({}),
       submit: (draft) => save('rules', revision, draft.answer),
       onAccepted: advance('calendar', [query.refetch]),

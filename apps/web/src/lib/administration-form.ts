@@ -12,6 +12,8 @@ interface AdministrationFormOptions<D, R> {
   initial: D;
   /** The draft is replaced by `initial` when this changes (and on a new query epoch). */
   draftKey?: string;
+  /** Stable command target when readback changes the draft’s saved values. */
+  commandScope?: string;
   validate: (draft: D) => Errors<D>;
   /** Confirmation for the accepted command. */
   accepted?: string;
@@ -50,6 +52,7 @@ function serverFields(error: unknown): Record<string, string> {
 export function useAdministrationForm<D, R = unknown>({
   initial,
   draftKey = '',
+  commandScope = draftKey,
   validate,
   accepted = 'Changes saved.',
   submit,
@@ -75,7 +78,7 @@ export function useAdministrationForm<D, R = unknown>({
       JSON.stringify(draftState.draft) === draftState.base);
   const draft = restart ? initial : draftState.draft;
   if (restart) setDraftState({ identity, base, draft });
-  const mutation = useSdkMutation<R>(draftKey);
+  const mutation = useSdkMutation<R>(commandScope);
   const [owner] = useState(() => Symbol('administration-form'));
   const dirty = !mutation.accepted && changed(initial, draft);
   useUnsavedChangesRegistration(owner, dirty);
