@@ -9,7 +9,6 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { codeLabel } from '../lib/format.js';
-import { referenceError } from '../lib/organization-sections.js';
 import { queryView } from '../lib/page-state.js';
 import { institutionalScopeLink } from '../lib/person-record-links.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -20,7 +19,6 @@ import { Pages } from './organization-campaigns.js';
 import { loadedRecordField } from './record-selectors.js';
 
 const kinds = ['organization', 'operation', 'site', 'network'] as const;
-type Tag = { id: string; label: string };
 type Assignment = { id: string; label: string };
 
 /** Tags that group the organization's own records. Tags give no access. */
@@ -36,8 +34,20 @@ export function OrganizationClassification({
   const [params, setParams] = useSearchParams();
   const tagId = params.get('tagId') ?? '';
   const [cursor, setCursor] = useState<string>();
-  // No read lists tags or assignments, so only those made here are offered.
-  const [tags, setTags] = useState<Tag[]>([]);
+  const catalog = useSdkQuery(
+    `${scopeKey}:organization:${organizationId}:tag-catalog`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/organizations/{organizationId}/tag-catalog', {
+          headers,
+          signal,
+          params: { path: { organizationId } },
+        }),
+      ),
+  );
+  const tags = catalog.data?.items ?? [];
+  // No read lists which record carries which tag assignment, so only the ones
+  // made here can be removed.
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const records = useSdkQuery(
     `${scopeKey}:organization:${organizationId}:records:${tagId}:${cursor || 'first'}`,
@@ -70,28 +80,15 @@ export function OrganizationClassification({
       { replace: true },
     );
   };
-  const tagFields = [
-    ...(tags.length
-      ? [
-          {
-            name: 'tag',
-            label: 'Tag',
-            type: 'select' as const,
-            options: tags.map((tag) => ({ value: tag.id, label: tag.label })),
-          },
-        ]
-      : []),
-    {
-      name: 'tagReference',
-      label: tags.length ? 'Another tag’s reference' : 'Tag reference',
-      description: 'Shown when the tag was created.',
-      required: tags.length === 0,
-      validate: referenceError,
-    },
-  ];
+  const tagField = {
+    name: 'tag',
+    label: 'Tag',
+    type: 'select' as const,
+    required: true,
+    options: tags.map((tag) => ({ value: tag.id, label: tag.label })),
+  };
   const chosenTag = (values: Record<string, unknown>) => {
-    const id =
-      formText(values['tagReference']).trim() || formText(values['tag']);
+    const id = formText(values['tag']);
     if (!id) throw new Error('Choose a tag.');
     return id;
   };
@@ -99,7 +96,7 @@ export function OrganizationClassification({
   return (
     <Panel
       title="Classification"
-      description="Tags group this organization’s sites, operations and networks. A tag gives nobody access. Tags are not listed yet, so keep a new tag’s reference."
+      description="Tags group this organization’s sites, operations and networks. A tag gives nobody access."
       actions={
         <>
           {canManage ? (
@@ -113,11 +110,8 @@ export function OrganizationClassification({
                   compact
                   submitLabel="Create tag"
                   successLabel="Tag created."
-                  renderResult={(tag: Tag) => (
-                    <p>
-                      Tag reference: <code>{tag.id}</code>
-                    </p>
-                  )}
+                  renderResult={() => null}
+                  refresh={[catalog.refetch]}
                   fields={[{ name: 'label', label: 'Name', required: true }]}
                   onSubmit={async (values) =>
                     unwrap(
@@ -133,12 +127,6 @@ export function OrganizationClassification({
                         },
                       ),
                     )
-                  }
-                  onSuccess={(tag) =>
-                    setTags((current) => [
-                      ...current,
-                      { id: tag.id, label: tag.label },
-                    ])
                   }
                 />
               </DrawerAction>
@@ -163,7 +151,7 @@ export function OrganizationClassification({
                       })),
                       'No matching record on this page.',
                     ),
-                    ...tagFields,
+                    tagField,
                   ]}
                   onSubmit={async (values) => {
                     const record = items.find(
@@ -254,7 +242,7 @@ export function OrganizationClassification({
               submitLabel="Show records"
               successLabel="Showing its records."
               renderResult={() => null}
-              fields={tagFields}
+              fields={[tagField]}
               onSubmit={(values) =>
                 new Promise<string>((resolve) => resolve(chosenTag(values)))
               }

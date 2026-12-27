@@ -6049,6 +6049,28 @@ try {
     await market
       .getByRole('button', { name: 'Set up collecting', exact: true })
       .waitFor();
+    // A new tag is offered from the organization's catalog after a reload.
+    await leaderPage.goto(`${organizationUrl}/classification`);
+    await market.getByRole('button', { name: 'New tag', exact: true }).click();
+    const tagForm = leaderPage.getByRole('dialog', { name: 'New tag' });
+    await tagForm.getByRole('textbox', { name: /^Name/ }).fill('Pilot sites');
+    await tagForm
+      .getByRole('button', { name: 'Create tag', exact: true })
+      .click();
+    await tagForm.getByText('Tag created.').waitFor();
+    await leaderPage.reload();
+    await market
+      .getByRole('button', { name: 'Show one tag', exact: true })
+      .click();
+    const tagFilter = leaderPage.getByRole('dialog', { name: 'Show one tag' });
+    await tagFilter
+      .getByRole('combobox', { name: /^Tag/ })
+      .selectOption({ label: 'Pilot sites' });
+    await tagFilter
+      .getByRole('button', { name: 'Show records', exact: true })
+      .click();
+    await leaderPage.keyboard.press('Escape');
+    await market.getByText('No records found').waitFor();
     // A dropped connection while a page opens keeps the saved sign-in.
     const sessionRead = '**/api/v1/auth/sessions/current';
     await leaderPage.route(sessionRead, (route) => route.abort());
