@@ -1,0 +1,426 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import {
+  createBecomunaClient,
+  credentialStore,
+} from '../../../../packages/sdk/src/index.js';
+import { createApp } from '../../src/app.js';
+import { loadConfig } from '../../src/config.js';
+
+const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
+const supported = Boolean(
+  adminUrl &&
+  process.env['BECOMUNA_DISPOSABLE'] === '1' &&
+  ['localhost', '127.0.0.1', '[::1]'].includes(new URL(adminUrl).hostname),
+);
+const schema = fileURLToPath(
+  new URL('../../../../packages/database/schema/schema.sql', import.meta.url),
+);
+const PASSWORD = 'private-messages-test';
+
+void test(
+  'People write privately, block and report, and a learner alerts the safeguarding team',
+  { skip: !supported },
+  async () => {
+    assert.ok(adminUrl);
+    const databaseName =
+      'becomuna_test_messages_' + randomBytes(6).toString('hex');
+    const admin = new URL(adminUrl);
+    admin.pathname = '/postgres';
+    const database = new URL(admin);
+    database.pathname = '/' + databaseName;
+    const psql = (url: URL, sql: string) =>
+      execFileSync(
+        'psql',
+        ['-v', 'ON_ERROR_STOP=1', '-X', '-qAt', '-d', url.toString()],
+        { encoding: 'utf8', input: sql, stdio: ['pipe', 'pipe', 'pipe'] },
+      ).trim();
+
+    psql(admin, 'CREATE DATABASE ' + databaseName);
+    let app: Awaited<ReturnType<typeof createApp>> | undefined;
+    try {
+      execFileSync(
+        'psql',
+        [
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-X',
+          '-q',
+          '-d',
+          database.toString(),
+          '-f',
+          schema,
+        ],
+        { stdio: 'ignore' },
+      );
+      psql(
+        database,
+        `DO $$ BEGIN
+           CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
+             NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+         EXCEPTION WHEN duplicate_object THEN
+           ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
+         END $$;
+         GRANT becomuna_app TO becomuna_api_runtime;
+         GRANT CONNECT ON DATABASE ${databaseName} TO becomuna_api_runtime;`,
+      );
+      const runtime = new URL(database);
+      runtime.username = 'becomuna_api_runtime';
+      runtime.password = PASSWORD;
+
+      const mailbox = new Map<string, string>();
+      app = await createApp(
+        loadConfig({
+          NODE_ENV: 'test',
+          HOST: '127.0.0.1',
+          PORT: '3000',
+          LOG_LEVEL: 'fatal',
+          DATABASE_URL: runtime.toString(),
+          DATABASE_NAME: databaseName,
+          DB_POOL_MAX: '2',
+        }),
+        {
+          accountEmail: {
+            from: 'access@example.test',
+            key: randomUUID(),
+            provider: {
+              send(message) {
+                const code = message.text.match(/\b[0-9]{8}\b/)?.[0];
+                if (code) mailbox.set(message.deliveryId, code);
+                return Promise.resolve({ state: 'accepted' });
+              },
+            },
+          },
+        },
+      );
+      await app.listen({ host: '127.0.0.1', port: 0 });
+      const bound = app.server.address();
+      assert.ok(bound && typeof bound !== 'string');
+      const credentials = credentialStore();
+      const client = createBecomunaClient({
+        baseUrl: `http://127.0.0.1:${bound.port}`,
+        accessToken: credentials.accessToken,
+      });
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+      /** A new person signs up and creates a site in a new organization. */
+      const signUp = async (email: string, siteName: string) => {
+        const sent = await client.POST('/api/v1/site-signups', {
+          body: {
+            email,
+            givenName: 'Ada',
+            familyName: 'Lovelace',
+            siteName,
+            timezone: 'America/New_York',
+            siteKind: 'physical',
+          },
+        });
+        assert.equal(sent.response.status, 202);
+        const challengeId = sent.data?.challengeId ?? '';
+        await settle();
+        const created = await client.POST(
+          '/api/v1/site-signups/{challengeId}/completion',
+          {
+            params: { path: { challengeId } },
+            body: {
+              email,
+              code: mailbox.get(challengeId) ?? '',
+              accessCode: 'Curriculum-Reads-2026!',
+            },
+          },
+        );
+        assert.equal(created.response.status, 201);
+        assert.ok(created.data);
+        return created.data;
+      };
+      const admin1 = await signUp('admin@example.test', 'Message Site');
+      const teacher = await signUp('teacher@example.test', 'Teacher Site');
+      const learner = await signUp('learner@example.test', 'Learner Site');
+      const organizationId = admin1.site.organizationId;
+      const headers = { 'X-Becomuna-Organization': organizationId };
+      const path = { organizationId };
+      const personOf = (id: string) =>
+        psql(
+          database,
+          `SELECT DISTINCT ra.person_id FROM role_assignments ra
+           WHERE becomuna_auth.organization_of_ref(ra.scope_id)='${id}'`,
+        );
+      const teacherId = personOf(teacher.site.organizationId);
+      const learnerId = personOf(learner.site.organizationId);
+      const [operation, program, version, offering, offeringVersion] =
+        Array.from({ length: 5 }, () => randomUUID());
+      const [deployment, classId, enrollment] = Array.from({ length: 3 }, () =>
+        randomUUID(),
+      );
+      psql(
+        database,
+        `UPDATE organizations SET status='active';
+         UPDATE sites SET status='active';
+         -- The two hold no role besides the ones given here.
+         UPDATE role_assignments SET revoked_at=now() WHERE person_id IN ('${teacherId}','${learnerId}');
+         UPDATE persons SET given_name='Theo' WHERE id='${teacherId}';
+         UPDATE persons SET given_name='Lena' WHERE id='${learnerId}';
+         INSERT INTO operations(id,operator_id,name,kind,status) VALUES('${operation}','${organizationId}','Messages','school','active');
+         INSERT INTO entity_refs(id,operation_id,kind) VALUES(gen_random_uuid(),'${operation}','operation') ON CONFLICT DO NOTHING;
+         INSERT INTO programs(id,publisher_id,title,status) VALUES('${program}','${organizationId}','Program','active');
+         INSERT INTO program_versions(id,program_id,revision,description,configuration,state) VALUES('${version}','${program}',1,'Fixture','{}','published');
+         INSERT INTO offerings(id,program_id,title,status) VALUES('${offering}','${program}','Offering','available');
+         INSERT INTO offering_versions(id,offering_id,program_version_id,revision,configuration,state) VALUES('${offeringVersion}','${offering}','${version}',1,'{}','published');
+         INSERT INTO deployments(id,operation_id,offering_version_id,name,state) VALUES('${deployment}','${operation}','${offeringVersion}','Now','active');
+         INSERT INTO classes(id,deployment_id,title,state,delivery_mode,capacity) VALUES('${classId}','${deployment}','Clay','active','onsite',10);
+         INSERT INTO class_staff_assignments(id,class_id,person_id,role,valid_from) VALUES(gen_random_uuid(),'${classId}','${teacherId}','teacher',now()-interval '1 day');
+         INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+           SELECT gen_random_uuid(),'${teacherId}',becomuna_auth.ensure_role('teacher','Teacher'),e.id,now()-interval '1 day'
+           FROM entity_refs e WHERE e.operation_id='${operation}' AND e.kind='operation';
+         INSERT INTO enrollments(id,person_id,deployment_id,state,starts_at) VALUES('${enrollment}','${learnerId}','${deployment}','active',now()-interval '1 day');
+         INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id)
+           VALUES(gen_random_uuid(),'${classId}','${enrollment}','${learnerId}','active','noncredit',now()-interval '1 day','${deployment}','${operation}');`,
+      );
+      const as = (session: { credential?: string | null }) =>
+        credentials.replace(session.credential ?? '');
+      const contacts = async (query: { search?: string } = {}) => {
+        const read = await client.GET('/api/v1/me/message-contacts', {
+          headers,
+          params: { query },
+        });
+        assert.equal(read.response.status, 200);
+        return (read.data?.items ?? []).map((item) => item.personId);
+      };
+
+      as(learner);
+      assert.ok((await contacts()).includes(teacherId));
+      assert.deepEqual(await contacts({ search: 'theo' }), [teacherId]);
+      const start = (idempotencyKey: string, recipientId = teacherId) =>
+        client.POST('/api/v1/organizations/{organizationId}/private-threads', {
+          headers,
+          params: { path },
+          body: { recipientId, subject: 'Clay', body: 'Hello', idempotencyKey },
+        });
+      const key = randomUUID();
+      const started = await start(key);
+      assert.equal(started.response.status, 200, JSON.stringify(started.error));
+      assert.deepEqual((await start(key)).data, started.data);
+      assert.equal((await start(randomUUID(), learnerId)).response.status, 404);
+      const threadId = started.data?.threadId ?? '';
+      const thread = { headers, params: { path: { threadId } } };
+
+      as(teacher);
+      const inbox = await client.GET('/api/v1/me/communication-threads', {
+        headers,
+        params: { query: { limit: 50 } },
+      });
+      const listed = inbox.data?.items.find(
+        (item) => item.threadId === threadId,
+      );
+      assert.equal(listed?.classId, null);
+      assert.equal(listed?.canPost, true);
+      const context = async () =>
+        (
+          await client.GET(
+            '/api/v1/me/communication-threads/{threadId}/private-context',
+            thread,
+          )
+        ).data;
+      assert.equal((await context())?.canBlock, true);
+      const reply = await client.POST(
+        '/api/v1/me/communication-threads/{threadId}/messages',
+        { ...thread, body: { body: 'Red clay', idempotencyKey: randomUUID() } },
+      );
+      assert.equal(reply.response.status, 200, JSON.stringify(reply.error));
+      const block = (blocked: boolean) =>
+        client.PUT('/api/v1/me/communication-threads/{threadId}/block', {
+          ...thread,
+          body: { blocked },
+        });
+      assert.equal((await block(true)).response.status, 200);
+
+      as(learner);
+      const closed = await context();
+      assert.equal(closed?.canPost, false);
+      assert.equal(closed?.blocked, false);
+      assert.equal(closed?.canBlock, false);
+      assert.notEqual((await block(true)).response.status, 200);
+      assert.equal((await start(randomUUID())).response.status, 404);
+      const history = await client.GET(
+        '/api/v1/me/communication-threads/{threadId}/messages',
+        { headers, params: { path: { threadId }, query: { limit: 50 } } },
+      );
+      const messageId =
+        history.data?.items.find((item) => item.body === 'Red clay')
+          ?.messageId ?? '';
+      assert.ok(messageId);
+      const reported = await client.POST(
+        '/api/v1/me/communication-threads/{threadId}/messages/{messageId}/report',
+        {
+          headers,
+          params: { path: { threadId, messageId } },
+          body: { reason: 'Unkind' },
+        },
+      );
+      assert.equal(
+        reported.response.status,
+        200,
+        JSON.stringify(reported.error),
+      );
+
+      const reports = async () => {
+        const read = await client.GET(
+          '/api/v1/organizations/{organizationId}/message-reports',
+          { headers, params: { path } },
+        );
+        assert.equal(read.response.status, 200);
+        return read.data?.items ?? [];
+      };
+      as(teacher);
+      assert.deepEqual(await reports(), []);
+      as(admin1);
+      const open = await reports();
+      assert.deepEqual(
+        open.map((item) => [item.body, item.reason]),
+        [['Red clay', 'Unkind']],
+      );
+      const unread = await client.GET(
+        '/api/v1/me/communication-threads/{threadId}/messages',
+        { headers, params: { path: { threadId }, query: { limit: 50 } } },
+      );
+      assert.equal(unread.response.status, 404, 'a manager opens no thread');
+      const decided = await client.POST(
+        '/api/v1/organizations/{organizationId}/message-reports/{reportId}/decision',
+        {
+          headers,
+          params: {
+            path: { organizationId, reportId: open[0]?.reportId ?? '' },
+          },
+          body: { remove: true, reason: 'Against our rules' },
+        },
+      );
+      assert.equal(decided.response.status, 200, JSON.stringify(decided.error));
+      assert.deepEqual(await reports(), []);
+      as(learner);
+      const after = await client.GET(
+        '/api/v1/me/communication-threads/{threadId}/messages',
+        { headers, params: { path: { threadId }, query: { limit: 50 } } },
+      );
+      assert.deepEqual(
+        after.data?.items.map((item) => item.body),
+        ['Hello'],
+      );
+
+      // Safety alerts stay off until a manager records a review.
+      psql(
+        database,
+        `INSERT INTO operation_capabilities(id,operation_id,capability_id,capability_code,enabled)
+           SELECT gen_random_uuid(),'${operation}',id,code,true FROM capabilities WHERE code='safeguarding_intake';
+         SELECT becomuna_auth.ensure_role_permission(role_id,'write_safeguarding') FROM role_assignments
+           WHERE revoked_at IS NULL AND person_id IN ('${teacherId}','${
+             personOf(organizationId)
+               .split('\n')
+               .find((id) => id !== teacherId) ?? ''
+           }');`,
+      );
+      const places = async () =>
+        (await client.GET('/api/v1/me/safety-alert-places', { headers })).data
+          ?.items ?? [];
+      const alert = (body: string, idempotencyKey: string) =>
+        client.POST('/api/v1/safety-alerts', {
+          headers,
+          body: { operationId: operation ?? '', body, idempotencyKey },
+        });
+      assert.deepEqual(await places(), []);
+      assert.equal((await alert('Help', randomUUID())).response.status, 404);
+      as(admin1);
+      const setting = { headers, params: { path } };
+      const before = await client.GET(
+        '/api/v1/organizations/{organizationId}/safety-alert-setting',
+        setting,
+      );
+      assert.deepEqual(
+        [before.data?.enabled, before.data?.ready],
+        [false, true],
+      );
+      const turnedOn = await client.PUT(
+        '/api/v1/organizations/{organizationId}/safety-alert-setting',
+        {
+          ...setting,
+          body: {
+            enabled: true,
+            reviewerName: 'Dr Lee',
+            reviewerRole: 'Counsel',
+            reviewedOn: '2026-01-15',
+            idempotencyKey: randomUUID(),
+          },
+        },
+      );
+      assert.equal(
+        turnedOn.response.status,
+        200,
+        JSON.stringify(turnedOn.error),
+      );
+      as(learner);
+      const offered = await places();
+      assert.equal(offered.length, 1);
+      assert.equal(
+        offered[0]?.people.filter((person) => person.readsAlerts).length,
+        2,
+      );
+      const alertKey = randomUUID();
+      const sent = await alert('I do not feel safe', alertKey);
+      assert.equal(sent.response.status, 200, JSON.stringify(sent.error));
+      assert.deepEqual(
+        (await alert('I do not feel safe', alertKey)).data,
+        sent.data,
+      );
+      const reportPath = {
+        headers,
+        params: { path: { reportId: sent.data?.reportId ?? '' } },
+      };
+      as(teacher);
+      const team = await client.GET('/api/v1/safety-alerts', {
+        headers,
+        params: { query: { operationId: operation ?? '' } },
+      });
+      assert.equal(team.data?.items.length, 1, JSON.stringify(team.error));
+      const answer = await client.POST(
+        '/api/v1/safety-alerts/{reportId}/messages',
+        {
+          ...reportPath,
+          body: { body: 'We are here', idempotencyKey: randomUUID() },
+        },
+      );
+      assert.equal(answer.response.status, 200, JSON.stringify(answer.error));
+      as(learner);
+      const conversation = await client.GET(
+        '/api/v1/safety-alerts/{reportId}/messages',
+        reportPath,
+      );
+      assert.deepEqual(
+        conversation.data?.items.map((item) => item.body),
+        ['I do not feel safe', 'We are here'],
+      );
+      const mine = await client.GET('/api/v1/me/safety-alerts', { headers });
+      assert.equal(mine.data?.items.length, 1);
+      const threads = await client.GET('/api/v1/me/communication-threads', {
+        headers,
+        params: { query: { limit: 50 } },
+      });
+      assert.equal(threads.data?.items.length, 1, 'only the ordinary thread');
+      // Someone who has left the team finds nothing.
+      psql(
+        database,
+        `UPDATE role_assignments SET revoked_at=now() WHERE person_id='${teacherId}'`,
+      );
+      as(teacher);
+      const former = await client.GET(
+        '/api/v1/safety-alerts/{reportId}/messages',
+        reportPath,
+      );
+      assert.equal(former.response.status, 404);
+    } finally {
+      await app?.close();
+      psql(admin, `DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
+    }
+  },
+);

@@ -138,12 +138,15 @@ function hero(variant, _node, ctx) {
 function homeSupport(variant, _node, ctx) {
   const arranged = HOME_LINK_LAYOUTS.includes(variant);
   const tone = variant === 'auto' || arranged ? packSkin(ctx.pack).heroTone : variant;
-  const paths = tone === 'workspace'
-    ? [['search','collection'],['schedule'],['information']]
-    : tone === 'hub'
-      ? [['directory'],['schedule','collection'],['information','contact']]
-      : [['editorial'],['collection','form'],['information','directory']];
-  const seen = new Set();
+  // Pillars lead to the site's main sections, never to a page the home entries below already open.
+  const paths = variant === 'pillars'
+    ? [['collection'],['directory'],['information','contact']]
+    : tone === 'workspace'
+      ? [['search','collection'],['schedule'],['information']]
+      : tone === 'hub'
+        ? [['directory'],['schedule','collection'],['information','contact']]
+        : [['editorial'],['collection','form'],['information','directory']];
+  const seen = new Set(variant === 'pillars' ? pageItems(ctx.page, ctx.website).map(item => itemDestination(ctx.website, item)?.id) : []);
   const pages = paths.map(intents => pageForIntent(ctx.website, intents, ctx.page.id)).filter(p => p && !seen.has(p.id) && seen.add(p.id));
   if (!pages.length) return '';
   if (arranged) {

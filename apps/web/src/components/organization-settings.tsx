@@ -5,6 +5,7 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formText, OperationForm } from './operation-form.js';
 import { OrganizationNativeMediaPanel } from './organization-native-media-panel.js';
 import { OrganizationSecurityEventsPanel } from './organization-security-events-panel.js';
+import { SafetyAlertSetting } from './safety-alert-setting.js';
 import { OrganizationSessionPolicyPanel } from './organization-session-policy-panel.js';
 
 const timezones = [
@@ -26,6 +27,7 @@ export function OrganizationSettings({
     <Stack>
       <ContactSettings organizationId={organizationId} />
       <OrganizationSessionPolicyPanel organizationId={organizationId} />
+      <SafetyAlertSetting organizationId={organizationId} />
       <OrganizationSecurityEventsPanel organizationId={organizationId} />
       <OrganizationNativeMediaPanel organizationId={organizationId} />
     </Stack>

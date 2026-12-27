@@ -46,6 +46,7 @@ const definitions = {
     "bar",
     "columns",
     "index",
+    "pillars",
     "pills"
   ],
   "page-intro": [
