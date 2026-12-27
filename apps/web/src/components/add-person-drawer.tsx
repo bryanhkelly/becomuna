@@ -78,6 +78,7 @@ export function AddPersonDrawer({
   contactPending,
   contactError,
   onSaveContact,
+  onInvited,
   onClose,
 }: {
   open: boolean;
@@ -87,6 +88,8 @@ export function AddPersonDrawer({
   contactError: unknown;
   /** Saves the contact; resolves true once it is saved. */
   onSaveContact: (draft: ContactDraft, contactId: string) => Promise<boolean>;
+  /** The organization's people changed; reload lists that show them. */
+  onInvited: () => void;
   onClose: () => void;
 }) {
   const { client } = useScopedSdk();
@@ -200,7 +203,10 @@ export function AddPersonDrawer({
       },
       { intent: `invite:${organizationId}:${email}` },
     );
-    if (result) setInvitation({ result, organization: target });
+    if (result) {
+      setInvitation({ result, organization: target });
+      onInvited();
+    }
   }
 
   const failure = target ? invite.error : contactError;
