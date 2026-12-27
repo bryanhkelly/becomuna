@@ -26,7 +26,7 @@ type CompletionProvider = {
  * Removal, breakage, version drift, repaired or truncated model output and
  * count mismatches produce explicit findings; nothing falls back silently.
  */
-export const OPENMAIC_GENERATION_VERSION = '0.3.37';
+export const OPENMAIC_GENERATION_VERSION = '0.3.45';
 const ADAPTER = 'openmaic-assessment/v1';
 
 type OpenMaicGeneration = Pick<
