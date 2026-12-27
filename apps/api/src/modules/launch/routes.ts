@@ -1254,6 +1254,33 @@ export function registerLaunchRoutes(
         request.params.websiteId,
       ),
   );
+  app.get<{ Params: LaunchScope & { websiteId: string } }>(
+    '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/address',
+    {
+      schema: {
+        operationId: 'getWebsiteAddress',
+        tags,
+        security,
+        params: record({ ...scope, websiteId: uuidSchema }),
+        response: {
+          200: record({
+            state: {
+              type: 'string',
+              enum: ['not_published', 'awaiting_launch_approval', 'live'],
+            },
+            address: { type: 'string', nullable: true },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.getWebsiteAddress(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.params.websiteId,
+      ),
+  );
   app.post<{
     Params: LaunchScope & { websiteId: string };
     Body: { hostname: string; idempotencyKey: string };

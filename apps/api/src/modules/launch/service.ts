@@ -1105,6 +1105,25 @@ export function createLaunchService(
         },
       );
     },
+    /** The website's address on Becomuna, and whether the public can open it. */
+    getWebsiteAddress(
+      credential: string,
+      scope: LaunchScope,
+      websiteId: string,
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireLaunchScope(principal, scope);
+          const row = one(
+            (await repository.websiteAddress(sql, scope, websiteId)).rows,
+          );
+          return { state: row.state, address: row.address };
+        },
+      );
+    },
     requestWebsiteDomain(
       credential: string,
       scope: LaunchScope,
