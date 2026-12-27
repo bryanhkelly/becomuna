@@ -1,6 +1,6 @@
 # Proposal: selling tutoring and materials to families
 
-Status: **approved on 2026-12-27.** The matching fix and materials are built on a branch and not merged. Tutoring is next.
+Status: **approved on 2026-12-27.** The matching fix, materials and tutoring are built on a branch and not merged.
 
 Input for [WS-PRODUCT-COHESION](../../work/PRODUCT-COHESION.md), cycle 4 after the [placement map](PLACEMENT-MAP.md). It was made by reading the database functions, the API and the web pages on 2026-12-27.
 
@@ -42,7 +42,7 @@ Marketplace curriculum is different and does not change: that is one organizatio
 
 1. **Matching fix.** Built. Naming someone no longer records them as a verified provider; the tutor needs a current qualification verified by another person, and a delivery is paid once at the agreed rate. The live database holds no service requests, so nothing needs correcting.
 2. **Materials.** Built: list, price, buy, download, refund.
-3. **Tutoring.** List, price, buy, assign a tutor, schedule, mark as held, refund.
+3. **Tutoring.** Built: list, price, buy, assign a tutor, schedule, mark as held, refund.
 
 Each goes through its API release first, then the database.
 

@@ -18,20 +18,20 @@ import {
   type PurchaseMaterial,
 } from './material-service.js';
 
-const text = { type: 'string' } as const;
-const bool = { type: 'boolean' } as const;
-const timestamp = { type: 'string', format: 'date-time' } as const;
-const amount = {
+export const text = { type: 'string' } as const;
+export const bool = { type: 'boolean' } as const;
+export const timestamp = { type: 'string', format: 'date-time' } as const;
+export const amount = {
   type: 'string',
   pattern: '^[0-9]{1,12}(\\.[0-9]{1,6})?$',
 } as const;
-const currency = { type: 'string', pattern: '^[A-Z]{3}$' } as const;
-const optional = <T extends object>(schema: T) => ({
+export const currency = { type: 'string', pattern: '^[A-Z]{3}$' } as const;
+export const optional = <T extends object>(schema: T) => ({
   ...schema,
   nullable: true,
 });
-const shared = { tags: ['Commerce'], security: [{ bearerAuth: [] }] };
-const errors = {
+export const shared = { tags: ['Commerce'], security: [{ bearerAuth: [] }] };
+export const errors = {
   400: errorSchema,
   401: errorSchema,
   403: errorSchema,

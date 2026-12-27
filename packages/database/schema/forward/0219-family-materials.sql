@@ -35,6 +35,13 @@ CREATE TABLE public.material_downloads (
 CREATE INDEX material_downloads_entitlement ON public.material_downloads (entitlement_id);
 REVOKE ALL ON public.material_downloads FROM PUBLIC, becomuna_app;
 
+-- An offering sold on its own is not a program place, so program lists leave it out.
+CREATE FUNCTION becomuna_auth.sold_alone(p_version uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM material_listings m WHERE m.offering_version_id = p_version)
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.sold_alone(uuid) FROM PUBLIC;
+
 -- Listing sets a price, so it needs the catalog and finance permissions.
 CREATE FUNCTION becomuna_auth.publish_material(
   p_session uuid, p_digest text, p_organization uuid, p_operation uuid, p_material uuid, p_program uuid,
@@ -177,65 +184,78 @@ BEGIN
   ORDER BY m.id LIMIT greatest(1, least(coalesce(p_limit, 50), 101));
 END $$;
 
-CREATE FUNCTION becomuna_auth.submit_material_purchase(
-  p_session uuid, p_digest text, p_material uuid, p_price uuid, p_beneficiary uuid, p_order uuid, p_line uuid, p_request uuid
+-- Orders one thing sold on its own, for the buyer or a child they may buy for. A repeat returns the first order.
+CREATE FUNCTION becomuna_auth.place_family_order(
+  p_actor uuid, p_operation uuid, p_version uuid, p_price uuid, p_beneficiary uuid, p_once boolean, p_order uuid, p_line uuid, p_request uuid
 ) RETURNS TABLE(order_id uuid, line_id uuid, offering_version_id uuid, price_id uuid, currency text, unit_amount numeric, quantity integer, state text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE
-  v_actor uuid := becomuna_auth.require_command_actor(p_session, p_digest);
-  v_for uuid := coalesce(p_beneficiary, v_actor);
-  v_order purchase_orders%ROWTYPE; v_line purchase_order_lines%ROWTYPE; v_price prices%ROWTYPE;
-  v_seller uuid; v_version uuid; v_operation uuid;
+  v_for uuid := coalesce(p_beneficiary, p_actor);
+  v_order purchase_orders%ROWTYPE; v_line purchase_order_lines%ROWTYPE; v_price prices%ROWTYPE; v_seller uuid;
 BEGIN
-  PERFORM pg_advisory_xact_lock(hashtextextended('material-purchase:' || p_request::text, 0));
+  PERFORM pg_advisory_xact_lock(hashtextextended('family-order:' || p_request::text, 0));
   SELECT * INTO v_order FROM purchase_orders WHERE request_key = p_request;
   IF FOUND THEN
-    IF v_order.buyer_person_id IS DISTINCT FROM v_actor THEN
+    IF v_order.buyer_person_id IS DISTINCT FROM p_actor THEN
       RAISE EXCEPTION 'purchase not authorized' USING ERRCODE = 'insufficient_privilege';
     END IF;
     SELECT * INTO v_line FROM purchase_order_lines WHERE id = p_line AND order_id = v_order.id;
     IF v_order.id IS DISTINCT FROM p_order OR v_line.id IS NULL OR v_line.price_id IS DISTINCT FROM p_price
-       OR v_line.beneficiary_person_id IS DISTINCT FROM v_for
-       OR NOT EXISTS (SELECT 1 FROM material_listings m WHERE m.id = p_material AND m.offering_version_id = v_line.offering_version_id) THEN
+       OR v_line.beneficiary_person_id IS DISTINCT FROM v_for OR v_line.offering_version_id IS DISTINCT FROM p_version THEN
       RAISE EXCEPTION 'purchase payload conflict' USING ERRCODE = 'unique_violation';
     END IF;
     RETURN QUERY SELECT v_order.id, v_line.id, v_line.offering_version_id, v_line.price_id, v_line.currency,
       v_line.unit_amount, v_line.quantity, v_order.state;
     RETURN;
   END IF;
-  SELECT o.operator_id, ov.id, m.operation_id INTO v_seller, v_version, v_operation
-  FROM material_listings m
-  JOIN operations o ON o.id = m.operation_id AND o.status = 'active'
-  JOIN offering_versions ov ON ov.id = m.offering_version_id AND ov.state = 'published'
-  JOIN offerings off ON off.id = ov.offering_id AND off.status = 'available'
-  WHERE m.id = p_material AND m.withdrawn_at IS NULL
-  FOR SHARE OF m, ov, off;
-  IF v_version IS NULL OR NOT becomuna_auth.sees_operation_materials(v_operation) THEN
+  SELECT o.operator_id INTO v_seller FROM operations o, offering_versions ov JOIN offerings off ON off.id = ov.offering_id
+  WHERE o.id = p_operation AND o.status = 'active' AND ov.id = p_version AND ov.state = 'published' AND off.status = 'available'
+  FOR SHARE OF ov, off;
+  IF v_seller IS NULL OR NOT becomuna_auth.sees_operation_materials(p_operation) THEN
     RAISE EXCEPTION 'purchase not authorized' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  IF v_for = v_actor THEN
-    IF NOT becomuna_auth.buys_materials_alone(v_seller, v_actor) THEN
+  IF v_for = p_actor THEN
+    IF NOT becomuna_auth.buys_materials_alone(v_seller, p_actor) THEN
       RAISE EXCEPTION 'a guardian must buy this' USING ERRCODE = 'check_violation';
     END IF;
-  ELSIF NOT EXISTS (SELECT 1 FROM becomuna_auth.material_dependents(v_actor, v_operation) child(id) WHERE child.id = v_for) THEN
+  ELSIF NOT EXISTS (SELECT 1 FROM becomuna_auth.material_dependents(p_actor, p_operation) child(id) WHERE child.id = v_for) THEN
     RAISE EXCEPTION 'guardian purchase not authorized' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  -- Paying twice for the same file is never intended.
-  PERFORM pg_advisory_xact_lock(hashtextextended('material-access:' || v_version::text || v_for::text, 0));
-  IF EXISTS (SELECT 1 FROM entitlements e WHERE e.offering_version_id = v_version AND e.person_id = v_for AND e.state = 'active') THEN
-    RAISE EXCEPTION 'material already owned' USING ERRCODE = 'check_violation';
+  IF p_once THEN
+    -- Paying twice for the same file is never intended.
+    PERFORM pg_advisory_xact_lock(hashtextextended('family-access:' || p_version::text || v_for::text, 0));
+    IF EXISTS (SELECT 1 FROM entitlements e WHERE e.offering_version_id = p_version AND e.person_id = v_for AND e.state = 'active') THEN
+      RAISE EXCEPTION 'material already owned' USING ERRCODE = 'check_violation';
+    END IF;
   END IF;
-  SELECT * INTO v_price FROM prices WHERE id = p_price AND offering_version_id = v_version
+  SELECT * INTO v_price FROM prices WHERE id = p_price AND offering_version_id = p_version
     AND valid_from <= now() AND (valid_to IS NULL OR valid_to > now()) FOR SHARE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'price unavailable' USING ERRCODE = 'check_violation';
   END IF;
   INSERT INTO purchase_orders(id, buyer_person_id, seller_organization_id, currency, request_key, state)
-  VALUES (p_order, v_actor, v_seller, v_price.currency, p_request, 'submitted');
+  VALUES (p_order, p_actor, v_seller, v_price.currency, p_request, 'submitted');
   INSERT INTO purchase_order_lines(id, order_id, offering_version_id, price_id, quantity, unit_amount, currency, beneficiary_person_id, state)
-  VALUES (p_line, p_order, v_version, v_price.id, 1, v_price.amount, v_price.currency, v_for, 'open');
-  RETURN QUERY SELECT p_order, p_line, v_version, v_price.id, v_price.currency, v_price.amount, 1, 'submitted'::text;
+  VALUES (p_line, p_order, p_version, v_price.id, 1, v_price.amount, v_price.currency, v_for, 'open');
+  RETURN QUERY SELECT p_order, p_line, p_version, v_price.id, v_price.currency, v_price.amount, 1, 'submitted'::text;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.place_family_order(uuid, uuid, uuid, uuid, uuid, boolean, uuid, uuid, uuid) FROM PUBLIC;
+
+CREATE FUNCTION becomuna_auth.submit_material_purchase(
+  p_session uuid, p_digest text, p_material uuid, p_price uuid, p_beneficiary uuid, p_order uuid, p_line uuid, p_request uuid
+) RETURNS TABLE(order_id uuid, line_id uuid, offering_version_id uuid, price_id uuid, currency text, unit_amount numeric, quantity integer, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE v_actor uuid := becomuna_auth.require_command_actor(p_session, p_digest); m material_listings%ROWTYPE;
+BEGIN
+  SELECT * INTO m FROM material_listings WHERE id = p_material FOR SHARE;
+  -- A withdrawn file is not sold, but a repeated order for it still returns the first one.
+  IF m.id IS NULL OR (m.withdrawn_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM purchase_orders o WHERE o.request_key = p_request)) THEN
+    RAISE EXCEPTION 'purchase not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN QUERY SELECT * FROM becomuna_auth.place_family_order(v_actor, m.operation_id, m.offering_version_id, p_price,
+    p_beneficiary, true, p_order, p_line, p_request);
 END $$;
 
 -- What the person has, or bought for someone and still has authority over. Refunding ends it.
@@ -323,7 +343,7 @@ AS $function$
   FROM programs p
   WHERE (p_after IS NULL OR p.id > p_after)
     AND NOT EXISTS (SELECT 1 FROM public.offerings mo JOIN public.offering_versions mv ON mv.offering_id = mo.id
-      JOIN public.material_listings ml ON ml.offering_version_id = mv.id WHERE mo.program_id = p.id)
+      WHERE mo.program_id = p.id AND becomuna_auth.sold_alone(mv.id))
     AND (
       EXISTS (
         SELECT 1 FROM operations o
@@ -358,7 +378,7 @@ AS $function$
   JOIN programs p ON p.id = off.program_id
   WHERE ov.state = 'published' AND off.status = 'available'
     AND (p_after IS NULL OR ov.id > p_after)
-    AND NOT EXISTS (SELECT 1 FROM material_listings ml WHERE ml.offering_version_id = ov.id)
+    AND NOT becomuna_auth.sold_alone(ov.id)
     AND (
       EXISTS (
         SELECT 1 FROM operations o
@@ -430,7 +450,7 @@ BEGIN
    FROM public.programs p
    WHERE p.publisher_id=p_organization AND to_tsvector('simple'::regconfig,p.title) @@ q
      AND NOT EXISTS (SELECT 1 FROM public.offerings mo JOIN public.offering_versions mv ON mv.offering_id = mo.id
-      JOIN public.material_listings ml ON ml.offering_version_id = mv.id WHERE mo.program_id = p.id)
+      WHERE mo.program_id = p.id AND becomuna_auth.sold_alone(mv.id))
      AND (EXISTS(SELECT 1 FROM public.operations o WHERE o.operator_id=p.publisher_id
        AND (becomuna_auth.has_role_permission(o.id,NULL,NULL,'read_catalog')
          OR becomuna_auth.has_role_permission(o.id,NULL,NULL,'write_catalog')))
@@ -489,7 +509,7 @@ BEGIN
       SELECT count(*)::integer FROM programs p
       WHERE p.publisher_id=p_organization AND p.status<>'retired'
         AND NOT EXISTS (SELECT 1 FROM public.offerings mo JOIN public.offering_versions mv ON mv.offering_id = mo.id
-      JOIN public.material_listings ml ON ml.offering_version_id = mv.id WHERE mo.program_id = p.id)),
+      WHERE mo.program_id = p.id AND becomuna_auth.sold_alone(mv.id))),
     'classes',(
       SELECT count(*)::integer FROM classes c JOIN deployments d ON d.id=c.deployment_id
       WHERE d.operation_id=p_operation AND c.state<>'cancelled')
@@ -506,7 +526,7 @@ AS $function$
      WHERE po.id=p_order AND po.buyer_person_id=becomuna_auth.actor()) THEN NULL
    ELSE NOT EXISTS(SELECT 1 FROM purchase_order_lines pl
      WHERE pl.order_id=p_order AND pl.state='open'
-       AND NOT EXISTS(SELECT 1 FROM material_listings ml WHERE ml.offering_version_id=pl.offering_version_id)
+       AND NOT becomuna_auth.sold_alone(pl.offering_version_id)
        AND NOT EXISTS(SELECT 1 FROM deployments d
          WHERE d.offering_version_id=pl.offering_version_id AND d.state='active'
            AND becomuna_auth.deployment_open_seat(d.id))) END
@@ -517,6 +537,6 @@ CREATE OR REPLACE FUNCTION becomuna_auth.my_entitlements(p_limit integer DEFAULT
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
-AS $function$ SELECT e.id,e.offering_version_id,o.title,e.state,e.valid_from,e.valid_to FROM entitlements e JOIN offering_versions v ON v.id=e.offering_version_id JOIN offerings o ON o.id=v.offering_id WHERE e.person_id=becomuna_auth.actor() AND NOT EXISTS (SELECT 1 FROM material_listings m WHERE m.offering_version_id=e.offering_version_id) AND (p_after IS NULL OR e.id>p_after) ORDER BY e.id LIMIT greatest(1,least(coalesce(p_limit,50),100)) $function$
+AS $function$ SELECT e.id,e.offering_version_id,o.title,e.state,e.valid_from,e.valid_to FROM entitlements e JOIN offering_versions v ON v.id=e.offering_version_id JOIN offerings o ON o.id=v.offering_id WHERE e.person_id=becomuna_auth.actor() AND NOT becomuna_auth.sold_alone(e.offering_version_id) AND (p_after IS NULL OR e.id>p_after) ORDER BY e.id LIMIT greatest(1,least(coalesce(p_limit,50),100)) $function$
 
 ;

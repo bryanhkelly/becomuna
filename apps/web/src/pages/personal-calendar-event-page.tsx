@@ -2,6 +2,7 @@ import { PersonalCalendarEventPage as PersonalCalendarEventView } from '@becomun
 import { decodeUuidPathParam } from '@becomuna/sdk';
 import { AppointmentInvitees } from '../components/appointment-invitees.js';
 import { AppointmentVideo } from '../components/appointment-video.js';
+import { EventTutoring } from '../components/event-tutoring.js';
 import { EventVideo } from '../components/event-video.js';
 import { MeetingLinkPanel } from '../components/meeting-link-panel.js';
 import {
@@ -136,6 +137,7 @@ export function PersonalCalendarEventPage() {
       meetingLink={
         eventId ? (
           <>
+            <EventTutoring eventId={eventId} />
             <MeetingLinkPanel eventId={eventId} open={editor.open} />
             <EventVideo eventId={eventId} />
             <AppointmentVideo eventId={eventId} />

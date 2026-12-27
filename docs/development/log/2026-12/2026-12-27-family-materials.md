@@ -25,7 +25,7 @@ An organization sells a file. Its learners and families find it in Discover, pay
 - Paid checkout was not run against the payment provider. No organization has a payout account yet; free files work without one.
 - The browser run does not upload or download a file, because it has no file storage. The integration test covers both against a stand-in.
 - Existing gap, not changed: a full refund of a class a guardian bought does not end the child's access. Materials are not affected.
-- Tutoring.
+- Tutoring, in the [next step](2026-12-27-family-tutoring.md).
 
 ## References
 

@@ -30,6 +30,7 @@ import {
 import { formatPrice } from '../lib/learner-purchase.js';
 import { marketplaceListingPath } from '../lib/marketplace.js';
 import { useOrganizationMaterials } from '../lib/materials.js';
+import { useOrganizationTutoring } from '../lib/tutoring.js';
 import { useOnlineSales } from '../lib/online-sales-queries.js';
 import {
   publisherHubPath,
@@ -48,6 +49,7 @@ import { CurriculumPurchasesPanel } from './curriculum-purchases-panel.js';
 import { CurriculumRevenueSharesPanel } from './curriculum-revenue-shares-panel.js';
 import { CurriculumSupplierPayablesPanel } from './curriculum-supplier-payables-panel.js';
 import { OrganizationMaterials } from './organization-materials.js';
+import { OrganizationTutoring } from './organization-tutoring.js';
 import {
   DisputesPanel,
   OnlineSalesPanel,
@@ -75,12 +77,14 @@ function usePublisherRecords({ organizationId, access }: HubProps) {
   const payables = useSupplierPayables(organizationId, access.readFinance);
   const online = useOnlineSales(organizationId, access.onlineSales);
   const materials = useOrganizationMaterials(organizationId, access.open);
+  const tutoring = useOrganizationTutoring(organizationId, access.open);
   const queries = [
     listings,
     shares,
     purchases,
     payables,
     materials,
+    tutoring,
     online.sales,
     online.disputes,
     online.account,
@@ -98,6 +102,8 @@ function usePublisherRecords({ organizationId, access }: HubProps) {
     payoutAccount: Boolean(online.account.data?.account),
     materials:
       materials.data?.items.filter((item) => !item.withdrawnAt).length ?? 0,
+    tutoring:
+      tutoring.data?.items.filter((item) => !item.withdrawnAt).length ?? 0,
   };
   const failed = queries.filter(
     (query) => query.error != null && query.data === undefined,
@@ -106,7 +112,7 @@ function usePublisherRecords({ organizationId, access }: HubProps) {
     records,
     loading: queries.some((query) => query.loading && query.data === undefined),
     error: failed[0]?.error,
-    partial: [listings, shares, purchases, payables, materials].some(
+    partial: [listings, shares, purchases, payables, materials, tutoring].some(
       (query) => query.data?.complete === false,
     ),
     retry: () => failed.forEach((query) => void query.refetch()),
@@ -163,7 +169,7 @@ function Invitation({
       title="Start selling"
       description={
         access.writeFinance
-          ? 'Sell a file to your families, offer published curriculum through a distributor, or set up payouts to sell program places online. Your listings, orders and payouts then appear here.'
+          ? 'Sell a file or tutoring to your families, offer published curriculum through a distributor, or set up payouts to sell program places online. Your listings, orders and payouts then appear here.'
           : 'Your organization does not sell anything yet. Someone with finance permission can start, because a listing sets a price.'
       }
       actions={
@@ -250,6 +256,10 @@ function Overview({
                       label: 'Materials on sale',
                       value: String(hub.records.materials),
                     },
+                    {
+                      label: 'Tutoring on sale',
+                      value: String(hub.records.tutoring),
+                    },
                   ]
                 : []),
               ...(access.readFinance
@@ -333,10 +343,16 @@ function Listings({ organizationId, access }: HubProps) {
         </Notice>
       ) : null}
       {access.open ? (
-        <OrganizationMaterials
-          organizationId={organizationId}
-          canSell={access.sellMaterials}
-        />
+        <>
+          <OrganizationTutoring
+            organizationId={organizationId}
+            canSell={access.sellMaterials}
+          />
+          <OrganizationMaterials
+            organizationId={organizationId}
+            canSell={access.sellMaterials}
+          />
+        </>
       ) : null}
       {access.listings ? (
         <CurriculumListingsPanel

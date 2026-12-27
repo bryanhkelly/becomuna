@@ -8,7 +8,7 @@ import { MutationNotice } from './mutation-notice.js';
 
 /** Files the person bought or was bought, shown once there is one. */
 export function MyMaterials() {
-  const { client } = useScopedSdk();
+  const { client, headers } = useScopedSdk();
   const materials = useMyMaterials();
   const download = useSdkMutation<string>();
   const items = materials.data?.items ?? [];
@@ -40,6 +40,7 @@ export function MyMaterials() {
                         await client.POST(
                           '/api/v1/me/materials/{entitlementId}/download',
                           {
+                            headers,
                             params: {
                               path: { entitlementId: item.entitlementId },
                             },

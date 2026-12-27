@@ -26,7 +26,9 @@ import { recordPath } from '../lib/record-routes.js';
 import { useUrlChoice } from '../lib/url-state.js';
 import { formatPrice } from '../lib/learner-purchase.js';
 import { materialPath, useMaterials } from '../lib/materials.js';
+import { tutoringPath, tutoringSize, useTutoring } from '../lib/tutoring.js';
 import { MaterialPurchaseDrawer } from '../components/material-purchase.js';
+import { TutoringPurchaseDrawer } from '../components/tutoring-purchase.js';
 
 const seasonKinds: Record<string, string> = {
   summer_camp: 'Summer camp',
@@ -35,7 +37,7 @@ const seasonKinds: Record<string, string> = {
   summer_academic_session: 'Summer academic session',
 };
 
-const shows = ['all', 'seasonal', 'materials'] as const;
+const shows = ['all', 'seasonal', 'tutoring', 'materials'] as const;
 
 /** A lifecycle state as a status badge label, for example "in_progress" as "In progress". */
 function stateLabel(state: string) {
@@ -44,10 +46,11 @@ function stateLabel(state: string) {
 }
 
 /** Discover: every program and class, only summer and after-school ones, or
- * materials once some are for sale. */
+ * tutoring and materials once some are for sale. */
 export function DiscoveryPage() {
   const [show, setShow] = useUrlChoice('show', shows, 'all');
   const materials = useMaterials();
+  const tutoring = useTutoring();
   const selling = show === 'materials' || Boolean(materials.data?.items.length);
   const filter = (
     <SegmentedControl
@@ -56,6 +59,9 @@ export function DiscoveryPage() {
       options={[
         { value: 'all', label: 'All' },
         { value: 'seasonal', label: 'Summer and after-school' },
+        ...(show === 'tutoring' || tutoring.data?.items.length
+          ? [{ value: 'tutoring', label: 'Tutoring' }]
+          : []),
         ...(selling ? [{ value: 'materials', label: 'Materials' }] : []),
       ]}
       value={show}
@@ -66,6 +72,8 @@ export function DiscoveryPage() {
   );
   if (show === 'materials')
     return <Materials filter={filter} materials={materials} />;
+  if (show === 'tutoring')
+    return <TutoringForSale filter={filter} tutoring={tutoring} />;
   return show === 'seasonal' ? (
     <SeasonalOpportunities filter={filter} />
   ) : (
@@ -73,59 +81,79 @@ export function DiscoveryPage() {
   );
 }
 
-function Materials({
+interface ForSaleItem {
+  id: string;
+  href: string;
+  title: string;
+  description: string;
+  sellerName: string;
+  kind: string;
+  price: string;
+  owned: boolean;
+}
+
+/** Things sold on their own, opened one at a time in a drawer. */
+function ForSale({
   filter,
-  materials,
+  title,
+  subtitle,
+  noun,
+  query,
+  items,
+  children,
 }: {
   filter: ReactNode;
-  materials: ReturnType<typeof useMaterials>;
+  title: string;
+  subtitle: string;
+  /** How a count of these reads: one, then several. */
+  noun: readonly [string, string];
+  query: Parameters<typeof collectionView>[0] & {
+    refetch: () => Promise<void>;
+  };
+  items: readonly ForSaleItem[];
+  children: ReactNode;
 }) {
   const [view, setView] = useCollectionViewMode('discover');
-  const [search, setSearch] = useSearchParams();
-  const items = materials.data?.items ?? [];
-  const open = items.find((item) => item.materialId === search.get('material'));
+  const [one, several] = noun;
   return (
     <BrentwoodDiscoveryPage
       frameId="main-content"
-      title="Materials"
-      subtitle="Practice packs, guides and other files to download."
+      title={title}
+      subtitle={subtitle}
       actions={filter}
       state={collectionView(
-        materials,
+        query,
         items.length,
-        'Loading materials.',
-        'More materials may exist than are shown here.',
+        `Loading ${several}.`,
+        `More ${several} may exist than are shown here.`,
       )}
-      onRetry={() => void materials.refetch().catch(() => undefined)}
+      onRetry={() => void query.refetch().catch(() => undefined)}
       empty={
         <EmptyState
-          title="No materials for sale"
+          title={`No ${several} for sale`}
           description="They appear here once your school sells them."
         />
       }
     >
       <DiscoveryCollection
-        title="Materials"
+        title={title}
         view={{
           value: view,
           onValueChange: setView,
           list: (
             <DirectoryTable
-              label="Materials"
-              caption={
-                items.length === 1 ? '1 material' : `${items.length} materials`
-              }
+              label={title}
+              caption={`${items.length} ${items.length === 1 ? one : several}`}
               rows={items}
-              rowKey={(row) => row.materialId}
+              rowKey={(row) => row.id}
               rowLabel={(row) => row.title}
               columns={[
                 {
                   id: 'title',
-                  title: 'Material',
-                  render: (row) => (
-                    <Link to={materialPath(row.materialId)}>{row.title}</Link>
-                  ),
+                  title: 'Name',
+                  render: (row) => <Link to={row.href}>{row.title}</Link>,
                 },
+                { id: 'kind', title: 'What it is', render: (row) => row.kind },
                 {
                   id: 'seller',
                   title: 'Sold by',
@@ -135,10 +163,7 @@ function Materials({
                   id: 'price',
                   title: 'Price',
                   align: 'end',
-                  render: (row) =>
-                    row.owned
-                      ? 'You have this'
-                      : formatPrice(row.amount, row.currency),
+                  render: (row) => (row.owned ? 'You have this' : row.price),
                 },
               ]}
             />
@@ -146,36 +171,108 @@ function Materials({
         }}
       >
         {items.map((item) => (
-          <OpportunityCard
-            key={item.materialId}
+          <ProgramCard
+            key={item.id}
             title={item.title}
             description={item.description}
-            href={materialPath(item.materialId)}
-            price={formatPrice(item.amount, item.currency)}
-            delivery="Download"
+            href={item.href}
+            price={item.price}
+            kind={item.kind}
+            provider={{ name: item.sellerName }}
             status={{
               label: item.owned ? 'You have this' : 'On sale',
               tone: item.owned ? 'neutral' : 'success',
             }}
-            actionLabel="View material"
+            actionLabel={`View ${one}`}
           />
         ))}
       </DiscoveryCollection>
-      <MaterialPurchaseDrawer
-        material={open}
-        refresh={materials.refetch}
-        onClose={() =>
-          setSearch(
-            (current) => {
-              const next = new URLSearchParams(current);
-              next.delete('material');
-              return next;
-            },
-            { replace: true },
-          )
-        }
-      />
+      {children}
     </BrentwoodDiscoveryPage>
+  );
+}
+
+/** The item a drawer shows, held in the address so it can be linked to. */
+function useOpenItem(name: string) {
+  const [search, setSearch] = useSearchParams();
+  return [
+    search.get(name),
+    () =>
+      setSearch(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.delete(name);
+          return next;
+        },
+        { replace: true },
+      ),
+  ] as const;
+}
+
+function Materials({
+  filter,
+  materials,
+}: {
+  filter: ReactNode;
+  materials: ReturnType<typeof useMaterials>;
+}) {
+  const [open, close] = useOpenItem('material');
+  const items = materials.data?.items ?? [];
+  return (
+    <ForSale
+      filter={filter}
+      title="Materials"
+      subtitle="Practice packs, guides and other files to download."
+      noun={['material', 'materials']}
+      query={materials}
+      items={items.map((item) => ({
+        ...item,
+        id: item.materialId,
+        href: materialPath(item.materialId),
+        kind: 'Download',
+        price: formatPrice(item.amount, item.currency),
+      }))}
+    >
+      <MaterialPurchaseDrawer
+        material={items.find((item) => item.materialId === open)}
+        refresh={materials.refetch}
+        onClose={close}
+      />
+    </ForSale>
+  );
+}
+
+function TutoringForSale({
+  filter,
+  tutoring,
+}: {
+  filter: ReactNode;
+  tutoring: ReturnType<typeof useTutoring>;
+}) {
+  const [open, close] = useOpenItem('tutoring');
+  const items = tutoring.data?.items ?? [];
+  return (
+    <ForSale
+      filter={filter}
+      title="Tutoring"
+      subtitle="Sessions with a verified tutor your school assigns."
+      noun={['tutoring package', 'tutoring packages']}
+      query={tutoring}
+      items={items.map((item) => ({
+        ...item,
+        id: item.packageId,
+        href: tutoringPath(item.packageId),
+        kind: tutoringSize(item),
+        price: formatPrice(item.amount, item.currency),
+        owned: false,
+      }))}
+    >
+      <TutoringPurchaseDrawer
+        tutoring={items.find((item) => item.packageId === open)}
+        refresh={tutoring.refetch}
+        onClose={close}
+      />
+    </ForSale>
   );
 }
 

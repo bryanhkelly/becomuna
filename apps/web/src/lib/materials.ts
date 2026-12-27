@@ -28,12 +28,13 @@ const page = (cursor?: string | null) => ({
 
 /** Files on sale to this person. A failed read hides the choice, not the page. */
 export function useMaterials() {
-  const { client, scopeKey } = useScopedSdk();
+  const { client, headers, scopeKey } = useScopedSdk();
   return useSdkQuery(`${scopeKey}:materials`, (signal) =>
     iterateCollection(
       async (cursor) =>
         unwrap(
           await client.GET('/api/v1/materials', {
+            headers,
             signal,
             params: { query: page(cursor) },
           }),
@@ -45,12 +46,13 @@ export function useMaterials() {
 
 /** Files this person has, or bought for a child. */
 export function useMyMaterials() {
-  const { client, scopeKey } = useScopedSdk();
+  const { client, headers, scopeKey } = useScopedSdk();
   return useSdkQuery(`${scopeKey}:my-materials`, (signal) =>
     iterateCollection(
       async (cursor) =>
         unwrap(
           await client.GET('/api/v1/me/materials', {
+            headers,
             signal,
             params: { query: page(cursor) },
           }),

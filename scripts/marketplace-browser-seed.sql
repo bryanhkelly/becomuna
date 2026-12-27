@@ -78,6 +78,21 @@ BEGIN
     VALUES(cv,harbor,'fixture-materials/fractions','application/pdf',md5('fractions')||md5('fractions'),'restricted');
   INSERT INTO material_listings(id,offering_version_id,operation_id,asset_id,file_name,created_by)
     VALUES(gen_random_uuid(),ov,'10000000-0000-4000-8000-000000003001',cv,'fractions-practice.pdf',leader);
+  -- Two tutoring sessions Harbor sells, and a teacher who may give them.
+  program:=gen_random_uuid(); pv:=gen_random_uuid(); offering:=gen_random_uuid(); ov:=gen_random_uuid();
+  INSERT INTO programs(id,publisher_id,title,status) VALUES(program,harbor,'Fractions tutoring','active');
+  INSERT INTO program_versions(id,program_id,revision,description,configuration,state)
+    VALUES(pv,program,1,'One to one help with fractions, for grades 4 and 5.','{}','draft');
+  UPDATE program_versions SET state='published',published_at=now() WHERE id=pv;
+  INSERT INTO offerings(id,program_id,title,status) VALUES(offering,program,'Fractions tutoring','available');
+  INSERT INTO offering_versions(id,offering_id,program_version_id,revision,configuration,state) VALUES(ov,offering,pv,1,'{}','draft');
+  UPDATE offering_versions SET state='published',published_at=now() WHERE id=ov;
+  INSERT INTO prices(id,offering_version_id,amount,currency,valid_from) VALUES(gen_random_uuid(),ov,0,'USD',now()-interval '1 hour');
+  INSERT INTO tutoring_packages(id,offering_version_id,operation_id,session_count,session_minutes,created_by)
+    VALUES(gen_random_uuid(),ov,'10000000-0000-4000-8000-000000003001',2,45,leader);
+  INSERT INTO professional_qualifications(id,person_id,organization_id,kind,title,issuer,valid_from,state,recorded_by,verified_by,verified_at)
+  SELECT gen_random_uuid(),'10000000-0000-4000-8000-000000001003',harbor,kind,title,'State',now()-interval '1 day','verified',leader,leader,now()
+  FROM (VALUES('certification','Mathematics teaching'),('clearance','Background check')) q(kind,title);
   INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
   SELECT gen_random_uuid(),g.guardian_id,g.dependent_id,'{"purchase":true}',g.verified_by,now()-interval '1 hour'
   FROM guardian_authorities g WHERE g.dependent_id='10000011-0000-4000-8000-000000000020';

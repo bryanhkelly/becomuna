@@ -93,9 +93,24 @@ const guestRefusals: readonly (readonly [string, string])[] = [
 ];
 
 /** Why class completion could not be recorded or undone. */
-const materialRefusals: readonly (readonly [string, string])[] = [
+const familySaleRefusals: readonly (readonly [string, string])[] = [
   ['material already owned', 'They already have this material.'],
   ['a guardian must buy this', 'A parent or guardian needs to buy this.'],
+  [
+    'verified tutor required',
+    'The tutor needs a verified qualification, and a verified clearance to teach someone under 18.',
+  ],
+  [
+    'every tutoring session is planned',
+    'Every session that was bought already has a time.',
+  ],
+  ['tutor is busy', 'The tutor is busy at that time.'],
+  ['learner is busy', 'The learner is busy at that time.'],
+  ['tutoring session was held', 'This session was already held.'],
+  [
+    'tutoring session has not happened',
+    'This session has not happened yet, or was cancelled.',
+  ],
 ];
 
 const completionRefusals: readonly (readonly [string, string])[] = [
@@ -243,9 +258,10 @@ function translateKnownDatabaseError(error: unknown): ApiError {
     if (guestRefusal) {
       return new ApiError(422, 'invalid_precondition', guestRefusal[1]);
     }
-    const completionRefusal = [...completionRefusals, ...materialRefusals].find(
-      ([text]) => message.includes(text),
-    );
+    const completionRefusal = [
+      ...completionRefusals,
+      ...familySaleRefusals,
+    ].find(([text]) => message.includes(text));
     if (completionRefusal) {
       return new ApiError(422, 'invalid_precondition', completionRefusal[1]);
     }

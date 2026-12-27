@@ -12,6 +12,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChildAccess } from '../components/family/child-access.js';
 import { ChildCare } from '../components/family/child-care.js';
 import { ChildClasses } from '../components/family/child-classes.js';
+import { ChildTutoring } from '../components/my-tutoring.js';
 import { ChildConferences } from '../components/family/child-conferences.js';
 import { ChildMessages } from '../components/family/child-messages.js';
 import { ChildRecords } from '../components/family/child-records.js';
@@ -323,6 +324,7 @@ function ChildPage({ child }: { child: Child }) {
               ) : null}
             </DisclosureSection>
           </DashboardPanel>
+          {self ? <ChildTutoring learnerId={child.personId} /> : null}
           <ChildConferences
             learnerId={child.personId}
             mayBook={self && may('conference')}

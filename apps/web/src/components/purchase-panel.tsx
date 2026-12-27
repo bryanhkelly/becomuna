@@ -30,7 +30,7 @@ export function PurchasePanel({
   deploymentId: string;
   available: boolean;
 }) {
-  const { client, scopeKey } = useScopedSdk();
+  const { client, headers, scopeKey } = useScopedSdk();
   const prices = useSdkQuery(
     `${scopeKey}:purchase-prices:${deploymentId}`,
     async (signal) =>
@@ -63,6 +63,7 @@ export function PurchasePanel({
         const order = unwrap(
           beneficiary
             ? await client.POST('/api/v1/guardian-purchases', {
+                headers,
                 body: {
                   deploymentId,
                   priceId: price.priceId,
@@ -71,10 +72,11 @@ export function PurchasePanel({
                 },
               })
             : await client.POST('/api/v1/purchases', {
+                headers,
                 body: { deploymentId, priceId: price.priceId, idempotencyKey },
               }),
         );
-        return payForOrder(client, order, idempotencyKey);
+        return payForOrder({ client, headers }, order, idempotencyKey);
       },
       {
         intent: `${deploymentId}:${price.priceId}:${beneficiary || 'self'}`,

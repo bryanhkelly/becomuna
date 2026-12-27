@@ -8,7 +8,10 @@ export type PurchaseOutcome =
 /** The step after any personal order: a free one is given at once, a paid one
  * continues to hosted checkout. Only verified provider evidence records payment. */
 export async function payForOrder(
-  client: ReturnType<typeof useScopedSdk>['client'],
+  {
+    client,
+    headers,
+  }: Pick<ReturnType<typeof useScopedSdk>, 'client' | 'headers'>,
   order: { orderId: string; unitAmount: string },
   idempotencyKey: string,
 ): Promise<PurchaseOutcome> {
@@ -16,6 +19,7 @@ export async function payForOrder(
   if (isZeroAmount(order.unitAmount)) {
     unwrap(
       await client.POST('/api/v1/purchases/{orderId}/free-fulfillment', {
+        headers,
         params,
         body: { idempotencyKey: `free:${idempotencyKey}` },
       }),
@@ -23,7 +27,10 @@ export async function payForOrder(
     return { kind: 'fulfilled', orderId: order.orderId };
   }
   const checkout = unwrap(
-    await client.POST('/api/v1/purchases/{orderId}/checkout', { params }),
+    await client.POST('/api/v1/purchases/{orderId}/checkout', {
+      headers,
+      params,
+    }),
   );
   const url = checkoutDestination(checkout.checkoutUrl);
   if (!url) throw new Error('The payment page could not be opened.');

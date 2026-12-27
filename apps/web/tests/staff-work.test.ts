@@ -11,6 +11,8 @@ import {
   submissionTasks,
   summarizeWork,
   transferTasks,
+  tutoringTasks,
+  tutorSessionTasks,
   websiteTasks,
   workByUrgency,
   workGroupTitle,
@@ -400,5 +402,63 @@ void test('only work with a real date is overdue, and each item opens itself', (
       }),
     ])[0]?.href,
     '/enrollments?queue=course-changes&request=c1',
+  );
+});
+
+void test('tutoring waits for a tutor, for times, and for held sessions', () => {
+  const purchase = (id: string, fields: object) =>
+    as<Arg<typeof tutoringTasks>>({
+      entitlementId: id,
+      title: 'Fractions',
+      learnerName: id,
+      sessionCount: 2,
+      tutorId: 't',
+      boughtAt: '2026-12-20T12:00:00Z',
+      sessions: [],
+      ...fields,
+    });
+  const at = (day: number, state = 'planned') => ({
+    sessionId: `s${day}`,
+    startsAt: `2026-12-${day}T09:00:00Z`,
+    endsAt: `2026-12-${day}T10:00:00Z`,
+    state,
+  });
+  const tasks = tutoringTasks(
+    [
+      purchase('new', { tutorId: null }),
+      purchase('times', { sessions: [at(28)] }),
+      purchase('confirm', { sessions: [at(20, 'held'), at(21)] }),
+      purchase('settled', { sessions: [at(28), at(20, 'confirmed')] }),
+    ],
+    now,
+  );
+  assert.deepEqual(
+    tasks.map((item) => [item.title, item.description]),
+    [
+      ['new', 'Fractions · Needs a tutor'],
+      ['times', 'Fractions · Needs 1 time'],
+      ['confirm', 'Fractions · 2 sessions to confirm'],
+    ],
+  );
+  assert.equal(tasks[0]?.href, '/work?tutoring=new');
+});
+
+void test('a tutor marks only their sessions that are over', () => {
+  const session = (id: string, day: number, state = 'planned') =>
+    as<Arg<typeof tutorSessionTasks>>({
+      sessionId: id,
+      eventId: `event-${id}`,
+      title: 'Fractions',
+      learnerName: 'Mila',
+      startsAt: `2026-12-${day}T09:00:00Z`,
+      endsAt: `2026-12-${day}T10:00:00Z`,
+      state,
+    });
+  assert.deepEqual(
+    tutorSessionTasks(
+      [session('a', 20), session('b', 28), session('c', 20, 'held')],
+      now,
+    ).map((item) => item.href),
+    ['/calendar/appointments/event-a'],
   );
 });

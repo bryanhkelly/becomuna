@@ -2211,12 +2211,23 @@
       "version": "0219-family-materials",
       "sql": "0219-family-materials.sql",
       "modelSha256": "e7c4b7eae3ddcb8b50d8ba4c8c73a7e219a2f18fce1cf9d74cdd5e6761ad2759",
-      "schemaSha256": "6e21b0b88df35b666060df5b85102846b6a2879c357e83a120ca6b1f5965ab18",
+      "schemaSha256": "a26d19b757a7865b868c06a17dd847af43a82ecbac3d16ffa6a5e53178694c56",
       "artifact": "../forward/0219-family-materials.sql",
       "recordChecksums": true,
       "releaseFirst": true,
       "appliedMessage": "applied 0219-family-materials and recorded its artifact checksum",
       "skippedMessage": "skipped 0219-family-materials; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0220-family-tutoring",
+      "sql": "0220-family-tutoring.sql",
+      "modelSha256": "703e892c0f7dbaf11862a9e6bc18c3a7c5807f2cc36f2f0f94e02128a213bc4c",
+      "schemaSha256": "39bac34b51ee7fd15ed20d7d42ad88de45d538493de263dd83c3f4de4364bbc2",
+      "artifact": "../forward/0220-family-tutoring.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0220-family-tutoring and recorded its artifact checksum",
+      "skippedMessage": "skipped 0220-family-tutoring; recorded checksum matches the forward artifact"
     }
   ]
 }

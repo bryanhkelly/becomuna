@@ -10,6 +10,7 @@ import {
 } from './site-paths.js';
 import { recordPath } from './record-routes.js';
 import { localDateKey } from './school-operations.js';
+import type { SessionITutor, TutoringPurchase } from './tutoring.js';
 import { submissionNeedsReview } from './work-queues.js';
 
 type Item<TPath extends keyof paths> = paths[TPath] extends {
@@ -348,6 +349,66 @@ export function courseChangeTasks(items: readonly CourseChange[]): WorkTask[] {
       actionLabel: 'Decide',
       actionAllowed: true,
       href: `${enrollmentQueuePath('course-changes')}&request=${encodeURIComponent(item.id)}`,
+    }));
+}
+
+/** Tutoring people bought: a tutor, its times, or a held session to confirm. */
+export function tutoringTasks(
+  items: readonly TutoringPurchase[],
+  now: number,
+): WorkTask[] {
+  return items.flatMap((item) => {
+    const unplanned = item.sessionCount - item.sessions.length;
+    const past = item.sessions.filter(
+      (session) =>
+        session.state === 'held' ||
+        (session.state === 'planned' && Date.parse(session.endsAt) < now),
+    ).length;
+    const needs = [
+      ...(past
+        ? [past === 1 ? '1 session to confirm' : `${past} sessions to confirm`]
+        : []),
+      ...(!item.tutorId
+        ? ['Needs a tutor']
+        : unplanned
+          ? [unplanned === 1 ? 'Needs 1 time' : `Needs ${unplanned} times`]
+          : []),
+    ];
+    return needs.length
+      ? [
+          {
+            id: `tutoring:${item.entitlementId}`,
+            title: item.learnerName,
+            description: `${item.title} · ${needs.join(' · ')}`,
+            dueLabel: `Bought ${formatDateTime(item.boughtAt)}`,
+            since: item.boughtAt,
+            urgency: 'waiting' as const,
+            actionLabel: 'Arrange',
+            actionAllowed: true,
+            href: `/work?tutoring=${encodeURIComponent(item.entitlementId)}`,
+          },
+        ]
+      : [];
+  });
+}
+
+/** Sessions the person gave as tutor and has not marked as held. */
+export function tutorSessionTasks(
+  items: readonly SessionITutor[],
+  now: number,
+): WorkTask[] {
+  return items
+    .filter((item) => item.state === 'planned' && Date.parse(item.endsAt) < now)
+    .map((item) => ({
+      id: `tutoring-session:${item.sessionId}`,
+      title: item.learnerName,
+      description: item.title,
+      dueLabel: formatDateTime(item.startsAt),
+      since: item.startsAt,
+      urgency: 'waiting' as const,
+      actionLabel: 'Mark as held',
+      actionAllowed: true,
+      href: recordPath({ kind: 'personal-event', eventId: item.eventId }),
     }));
 }
 

@@ -88,6 +88,7 @@ export interface PublisherRecords {
   supplierPayouts: number;
   payoutAccount: boolean;
   materials: number;
+  tutoring: number;
 }
 
 const sold = (records: PublisherRecords) =>
@@ -100,6 +101,7 @@ export function sellsAnything(records: PublisherRecords): boolean {
   return (
     records.payoutAccount ||
     records.materials > 0 ||
+    records.tutoring > 0 ||
     records.supplierPayouts > 0 ||
     records.listings.length > 0 ||
     records.shares.length > 0 ||

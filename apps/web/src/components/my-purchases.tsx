@@ -9,6 +9,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { recordPath } from '../lib/record-routes.js';
 import { MyMaterials } from './my-materials.js';
+import { MyTutoring } from './my-tutoring.js';
 
 /** The signed-in person's own access and receipts, hosted in Settings under Billing. */
 export function MyPurchases() {
@@ -36,6 +37,7 @@ export function MyPurchases() {
   );
   return (
     <Stack>
+      <MyTutoring />
       <MyMaterials />
       <MyPurchasesContent
         access={queryView(entitlements, 'Loading your access.')}

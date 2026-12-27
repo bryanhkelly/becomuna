@@ -21,6 +21,8 @@ import {
   siteSetupTasks,
   submissionTasks,
   transferTasks,
+  tutoringTasks,
+  tutorSessionTasks,
   websiteTasks,
   type AbsenceNotice,
   type ClassSubmission,
@@ -29,6 +31,7 @@ import {
   type RoomDuty,
   type WorkGroup,
 } from './staff-work.js';
+import { useSessionsITutor, useTutoringToArrange } from './tutoring.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
 
 /** Most classes, sessions and sites read one by one for the queue. */
@@ -291,6 +294,7 @@ function useRegistrarWork(enabled: boolean) {
         }),
       ),
   );
+  const tutoring = useTutoringToArrange(enrolls);
   const today = localDateKey(new Date());
   const groups: WorkGroup[] = [
     {
@@ -322,6 +326,13 @@ function useRegistrarWork(enabled: boolean) {
       complete: !changes.data?.nextCursor,
     },
     {
+      id: 'tutoring',
+      title: 'Tutoring to arrange',
+      noun: ['tutoring purchase to arrange', 'tutoring purchases to arrange'],
+      items: tutoringTasks(tutoring.data?.items ?? [], Date.now()),
+      complete: tutoring.data?.complete !== false,
+    },
+    {
       id: 'transfers',
       title: 'Records transfers',
       noun: ['records transfer to send', 'records transfers to send'],
@@ -331,7 +342,14 @@ function useRegistrarWork(enabled: boolean) {
   ];
   return {
     groups,
-    reads: [applications, notices, excuses, changes, records] as const,
+    reads: [
+      applications,
+      notices,
+      excuses,
+      changes,
+      tutoring,
+      records,
+    ] as const,
   };
 }
 
@@ -428,18 +446,29 @@ export function useStaffWork() {
   const sessions = useSessionWork(
     roles.includes('teacher') || roles.includes('facilitator'),
   );
+  // Anyone on staff can be a tutor.
+  const tutored = useSessionsITutor(roles.length > 0);
+  const tutoring: WorkGroup = {
+    id: 'tutoring-sessions',
+    title: 'Tutoring you gave',
+    noun: ['tutoring session to mark', 'tutoring sessions to mark'],
+    items: tutorSessionTasks(tutored.data?.items ?? [], Date.now()),
+    complete: tutored.data?.complete !== false,
+  };
   const registrar = useRegistrarWork(roles.includes('registrar'));
   const site = useSiteWork(roles.includes('site-leader'));
   return {
     groups: [
       ...teaching.groups,
       ...sessions.groups,
+      tutoring,
       ...registrar.groups,
       ...site.groups,
     ],
     reads: [
       teaching.read,
       ...sessions.reads,
+      tutored,
       ...registrar.reads,
       ...site.reads,
     ] as const,

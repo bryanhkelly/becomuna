@@ -14,6 +14,8 @@ import {
 } from '@becomuna/brentwood';
 import { TeachingDashboardPage as WorkQueueView } from '@becomuna/brentwood/pages';
 import { iterateCollection } from '@becomuna/sdk';
+import { useSearchParams } from 'react-router-dom';
+import { TutoringArrangementDrawer } from '../components/tutoring-arrangement.js';
 import { useGuardedNavigate } from '../components/unsaved-changes-guard.js';
 import { unwrap } from '../lib/api.js';
 import { homeReads } from '../lib/home-tasks.js';
@@ -37,6 +39,7 @@ export function WorkQueuePage() {
   const navigate = useGuardedNavigate();
   const work = useStaffWork();
   const { loading, failed } = homeReads(work.reads);
+  const [search, setSearch] = useSearchParams();
   const [type, setType] = useUrlChoice<string>(
     'type',
     ['', ...work.groups.map((group) => group.id)],
@@ -177,6 +180,19 @@ export function WorkQueuePage() {
               }
             />
           ) : null}
+          <TutoringArrangementDrawer
+            entitlementId={search.get('tutoring')}
+            onClose={() =>
+              setSearch(
+                (current) => {
+                  const next = new URLSearchParams(current);
+                  next.delete('tutoring');
+                  return next;
+                },
+                { replace: true },
+              )
+            }
+          />
         </Stack>
       }
       {...(scorerOnly

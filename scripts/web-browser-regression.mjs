@@ -6530,6 +6530,144 @@ try {
       persona: 'guardian',
       destination: '/discover?show=materials',
     });
+    // The guardian gets tutoring, the registrar assigns a tutor and a time in
+    // the Work queue, and the tutor says it was held.
+    await family.goto(webUrl + '/discover');
+    await assertWorkspace(family);
+    await familyMain.getByText('Tutoring', { exact: true }).click();
+    await familyMain.getByText('Fractions tutoring').first().waitFor();
+    for (const width of [390, 1440]) {
+      await inspect(family, 'guardian tutoring', width);
+      await family.screenshot({
+        path: `${evidence}/guardian-tutoring-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await familyMain
+      .getByRole('link', { name: /View tutoring|Fractions tutoring/ })
+      .filter({ visible: true })
+      .first()
+      .click();
+    const lessons = family.getByRole('dialog', { name: 'Fractions tutoring' });
+    await lessons
+      .getByRole('combobox', { name: /^For/ })
+      .selectOption({ label: 'Mila Harbor' });
+    await family.screenshot({
+      path: `${evidence}/guardian-tutoring-drawer-1440.png`,
+    });
+    await lessons.getByRole('button', { name: 'Get it free' }).click();
+    await lessons.getByRole('link', { name: 'your purchases' }).click();
+    await familyMain
+      .getByText(/2 of 2 sessions left · Your school is finding a tutor/)
+      .waitFor();
+    await registrarPage.goto(webUrl + '/work?type=tutoring');
+    await assertWorkspace(registrarPage);
+    await registrarPage
+      .getByRole('button', { name: 'Arrange: Mila Harbor' })
+      .click();
+    const arranging = registrarPage.getByRole('dialog', {
+      name: 'Tutoring for Mila Harbor',
+    });
+    const tutorChoice = arranging.getByRole('combobox', { name: /^Tutor/ });
+    await tutorChoice.waitFor();
+    await tutorChoice.selectOption({ index: 1 });
+    await arranging
+      .getByRole('textbox', { name: /earns per session/ })
+      .fill('20');
+    await registrarPage.screenshot({
+      path: `${evidence}/registrar-tutoring-tutor-1440.png`,
+    });
+    await arranging.getByRole('button', { name: 'Assign tutor' }).click();
+    const tutoringStart = arranging.getByLabel(/^Start of the next session/);
+    await tutoringStart.waitFor();
+    const sessionDay = new Date(Date.now() + 40 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    await tutoringStart.fill(`${sessionDay}T21:00`);
+    await arranging.getByRole('button', { name: 'Add session' }).click();
+    await arranging.getByText('Planned', { exact: true }).waitFor();
+    await arranging.getByText(/1 to plan/).waitFor();
+    for (const width of [390, 1440]) {
+      await inspect(registrarPage, 'registrar arranging tutoring', width);
+      await registrarPage.screenshot({
+        path: `${evidence}/registrar-tutoring-${width}.png`,
+      });
+    }
+    await family.goto(webUrl + '/family');
+    await assertWorkspace(family);
+    const milaTutoring = familyMain.getByText(/2 of 2 sessions left · With/);
+    if (!(await milaTutoring.isVisible()))
+      await familyMain
+        .getByRole('link', { name: /Mila Harbor/ })
+        .first()
+        .click();
+    await milaTutoring.waitFor();
+    for (const width of [390, 1440]) {
+      await inspect(family, 'guardian child tutoring', width);
+      await family.screenshot({
+        path: `${evidence}/guardian-child-tutoring-${width}.png`,
+        fullPage: true,
+      });
+    }
+    execFileSync(
+      'psql',
+      [
+        '-d',
+        owner.toString(),
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-q',
+        '-c',
+        `UPDATE calendar_events SET starts_at=now()-interval '2 hours',ends_at=now()-interval '75 minutes'
+         WHERE kind='tutoring' AND title='Fractions tutoring'`,
+      ],
+      { stdio: 'inherit' },
+    );
+    await teacherPage.goto(webUrl + '/work?type=tutoring-sessions');
+    await assertWorkspace(teacherPage);
+    await teacherPage
+      .getByRole('button', { name: 'Mark as held: Mila Harbor' })
+      .click();
+    await teacherPage.waitForURL((url) =>
+      url.pathname.startsWith('/calendar/appointments/'),
+    );
+    const markHeld = teacherPage.getByRole('button', {
+      name: 'Mark as held',
+      exact: true,
+    });
+    await markHeld.waitFor();
+    for (const width of [390, 1440]) {
+      await inspect(teacherPage, 'tutor session', width);
+      await teacherPage.screenshot({
+        path: `${evidence}/tutor-session-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await markHeld.click();
+    await teacherPage.getByText(/Your school confirms it next/).waitFor();
+    await registrarPage.goto(webUrl + '/work?type=tutoring');
+    await assertWorkspace(registrarPage);
+    await registrarPage
+      .getByRole('button', { name: 'Arrange: Mila Harbor' })
+      .click();
+    await arranging
+      .getByRole('button', { name: /^Confirm it was held/ })
+      .click();
+    await arranging.getByText('The session is confirmed.').waitFor();
+    await leaderPage.goto(
+      webUrl + '/marketplace?section=publisher&view=listings',
+    );
+    await market.getByRole('button', { name: 'Sell tutoring' }).waitFor();
+    await market
+      .getByText('Fractions tutoring')
+      .filter({ visible: true })
+      .first()
+      .waitFor();
+    await snapshot('publisher-listings-tutoring');
+    coverage.push({
+      persona: 'registrar',
+      destination: '/work?type=tutoring',
+    });
     await leaderPage.goto(
       `${webUrl}/organizations/${harborOrganization}/purchasing`,
     );

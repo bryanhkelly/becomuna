@@ -48538,6 +48538,186 @@
       "verbs": "Written by download_material",
       "history": "Append only",
       "security": "No direct table access"
+    },
+    "tutoring_packages": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "A set number of tutoring sessions an organization sells to learners and families, as an offering",
+      "introduced_by_forward": "0220-family-tutoring.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "offering_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "offering_versions.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "session_count",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "session_minutes",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "withdrawn_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "offering_version_id"
+        ]
+      ],
+      "structured_constraints": [],
+      "index_candidates": [],
+      "constraints": [
+        "Its offering is never deployed and never listed as a program"
+      ],
+      "verbs": "Written by publish_tutoring and withdraw_tutoring",
+      "history": "Withdrawn, never deleted",
+      "security": "No direct table access"
+    },
+    "tutoring_assignments": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "The tutor who gives the sessions one learner was bought",
+      "introduced_by_forward": "0220-family-tutoring.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "entitlement_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "entitlements.id"
+        },
+        {
+          "name": "service_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "professional_service_offerings.id"
+        },
+        {
+          "name": "assigned_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "ended_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [],
+      "index_candidates": [],
+      "constraints": [
+        "One current tutor for each purchase"
+      ],
+      "verbs": "Written by assign_tutor",
+      "history": "Ended, never deleted",
+      "security": "No direct table access"
+    },
+    "tutoring_sessions": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "One tutoring session: its time, its tutor's work and when it was held",
+      "introduced_by_forward": "0220-family-tutoring.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "assignment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "tutoring_assignments.id"
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendar_events.id"
+        },
+        {
+          "name": "engagement_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "professional_service_engagements.id"
+        },
+        {
+          "name": "held_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "held_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [
+        [
+          "event_id"
+        ],
+        [
+          "engagement_id"
+        ]
+      ],
+      "structured_constraints": [],
+      "index_candidates": [],
+      "constraints": [
+        "Its time and cancellation are those of its calendar event"
+      ],
+      "verbs": "Written by schedule_tutoring_session and mark_tutoring_session_held",
+      "history": "Never deleted",
+      "security": "No direct table access"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -48983,6 +49163,9 @@
     "safety_alerts": "module",
     "safety_alert_messages": "module",
     "material_listings": "module",
-    "material_downloads": "module"
+    "material_downloads": "module",
+    "tutoring_packages": "module",
+    "tutoring_assignments": "module",
+    "tutoring_sessions": "module"
   }
 }

@@ -23,6 +23,7 @@ import {
 } from '../lib/learner-purchase.js';
 import { formText } from '../lib/operation-draft.js';
 import { useMaterialSales } from '../lib/materials.js';
+import { useTutoringSales } from '../lib/tutoring.js';
 import { useOnlineSales } from '../lib/online-sales-queries.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
@@ -60,6 +61,16 @@ const materialSale = (sale?: {
 }) =>
   sale
     ? `${sale.title} · ${sale.firstDownloadedAt ? `Downloaded ${formatDateTime(sale.firstDownloadedAt)}` : 'Not downloaded'} · `
+    : null;
+
+/** What a sale was, when it was tutoring, and how much of it was held. */
+const tutoringSale = (sale?: {
+  title: string;
+  held: number;
+  sessionCount: number;
+}) =>
+  sale
+    ? `${sale.title} · ${sale.held} of ${sale.sessionCount} sessions held · `
     : null;
 
 /** One finance list with its own read state. */
@@ -111,6 +122,7 @@ export function OnlineSalesPanel({
   const { client } = useScopedSdk();
   const { sales } = useOnlineSales(organizationId, true);
   const materials = useMaterialSales(organizationId);
+  const tutoring = useTutoringSales(organizationId);
   const headers = { 'x-becomuna-organization': organizationId };
   const reconciliation = useSdkMutation<unknown>();
   const [refunding, setRefunding] = useState<string>();
@@ -143,7 +155,7 @@ export function OnlineSalesPanel({
   return (
     <Panel
       title="Online sales"
-      description="Program places and materials paid for online. A refund goes back to the original payment method. Once the provider confirms it, reconcile it to update the invoice; a full refund then ends the learner's access."
+      description="Program places, tutoring and materials paid for online. A refund goes back to the original payment method. Once the provider confirms it, reconcile it to update the invoice; a full refund then ends the learner's access."
     >
       <MutationNotice
         error={reconciliation.error}
@@ -156,7 +168,7 @@ export function OnlineSalesPanel({
         empty={{
           title: 'No online sales',
           description:
-            'Program places and materials paid for online appear here.',
+            'Program places, tutoring and materials paid for online appear here.',
         }}
       >
         {(item) => (
@@ -172,6 +184,7 @@ export function OnlineSalesPanel({
             }
             detail={
               <>
+                {tutoringSale(tutoring.data?.get(item.orderId))}
                 {materialSale(materials.data?.get(item.orderId))}
                 Paid {formatDateTime(item.settledAt)} ·{' '}
                 {isZeroAmount(item.refundable)
