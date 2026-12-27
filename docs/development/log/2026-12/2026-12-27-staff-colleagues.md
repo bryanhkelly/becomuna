@@ -16,7 +16,7 @@ Date: 2026-12-27 UTC. Product owner directed: a teacher who cannot see the site 
 
 ## Remaining work
 
-- Release the API, then apply 0200 to primary with the owner's authorization.
+- None. 0200 is applied to primary ([log](2026-12-27-primary-0200.md)).
 
 ## References
 
