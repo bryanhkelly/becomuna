@@ -143,3 +143,7 @@ The address bar shows readable addresses while routes, links and API calls use c
 ### Administration draft identity
 
 The draft key scopes the mutation activation as well as the form fields. Switching targets removes the previous feedback immediately, suppresses detached callbacks, and retains the original same-payload retry key for an unresolved command while the form and authenticated epoch live. An explicit edit starts a new logical command. Accepted receipts come from that same mutation instead of a second independent receipt state. A detached outcome is reconciled with the original key, never automatically resubmitted.
+
+### Candidate package consumer check
+
+Before requesting Brentwood package promotion, build the exact candidate in its own checkout, prepare Becomuna's SDK declarations with `npm run sdk:prepare`, then run `npm run brentwood:consumer:candidate -- ../brentwood`. The consumer check evaluates the actual page composition inventory against the candidate catalog and typechecks Becomuna against the candidate's exported declarations. An absent candidate export does not fall back to the installed package. The test does not alter the approved archive, provenance or lockfile, and it does not replace package smoke, runtime browser acceptance or the approved-pin checks.
