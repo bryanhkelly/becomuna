@@ -16,7 +16,7 @@ Date: 2026-12-27. Product owner directed: "Yes. Merge and migrate to production"
 
 ## Remaining work
 
-- Release the API that pins 1.22.0, then apply 0195 and 0196 to primary.
+- 0195 and 0196 were [applied to primary](2026-12-27-primary-0195-0197.md) later that day.
 - A sub-page menu opened by hover closes when the pointer or focus leaves; Escape does not close it, because the document runs no scripts.
 - Upstream 1.22.0 merged without GitHub Actions, the full browser acceptance matrix or independent review.
 
