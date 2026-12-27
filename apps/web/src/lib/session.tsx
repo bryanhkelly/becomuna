@@ -15,6 +15,7 @@ import { apiHeaders, createApi, unwrap } from './api.js';
 import { useApiContext } from './api-context.js';
 import { clearQueryCache } from './query.js';
 import { clearAllRecentDestinations } from './recent-destinations.js';
+import { clearDeferredRoleAcceptance } from './role-acceptance.js';
 import { namedScope } from './session-scope.js';
 import {
   createSessionEndMonitor,
@@ -228,6 +229,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const endLocally = useCallback(
     (reason: SessionEndReason = 'ended') => {
       clearAllRecentDestinations();
+      clearDeferredRoleAcceptance();
       clearQueryCache();
       update({ accessToken: '', organizationId: '', operationId: '' });
       setSession(undefined);
@@ -349,7 +351,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       try {
         const response = await client.POST('/api/v1/auth/registrations', {
           headers: signInHeaders(),
-          body: { email, invitationCode, accessCode },
+          // Both are usually pasted, often with a stray space or line break.
+          body: {
+            email: email.trim(),
+            invitationCode: invitationCode.trim(),
+            accessCode,
+          },
         });
         return await acceptSession(unwrap(response));
       } catch (cause) {
@@ -443,6 +450,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       );
     } finally {
       clearAllRecentDestinations();
+      clearDeferredRoleAcceptance();
       clearQueryCache();
       update({ accessToken: '', organizationId: '', operationId: '' });
       setSession(undefined);
