@@ -31,6 +31,7 @@ import {
   personPicker,
   requiredErrors,
 } from '../components/form-pickers.js';
+import { choicePicker } from '../components/record-choice.js';
 import { TranscriptIssuanceForm } from '../components/transcript-issuance-form.js';
 import { useAdministrationForm } from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
@@ -43,7 +44,7 @@ import { recordPath } from '../lib/record-routes.js';
 
 type Drafts = RegistrarCommandDrafts;
 
-/** A trimmed optional value, sent only when typed. */
+/** A trimmed optional value, sent only when given. */
 function optional<K extends string>(key: K, value: string) {
   const text = value.trim();
   return (text ? { [key]: text } : {}) as Partial<Record<K, string>>;
@@ -280,11 +281,20 @@ export function RegistrarPage() {
       value: item.id,
       label: `${personLabel(personNames, item.personId)}, ${item.studentNumber}`,
     }));
+  /** Another student's records do not carry over to the newly chosen one. */
   const studentPicker = <D extends { studentRecordId: string }>(
     form: AdministrationFormState<D>,
+    dependents: readonly (keyof D)[] = [],
   ) =>
     listPicker<{ studentRecordId: string }>(
-      form as unknown as AdministrationFormState<{ studentRecordId: string }>,
+      {
+        ...form,
+        onDraftChange: (draft: { studentRecordId: string }) =>
+          form.onDraftChange({
+            ...(draft as D),
+            ...Object.fromEntries(dependents.map((key) => [key, ''])),
+          }),
+      } as unknown as AdministrationFormState<{ studentRecordId: string }>,
       'studentRecordId',
       studentOptions,
       'Create the academic student first',
@@ -418,7 +428,20 @@ export function RegistrarPage() {
           placeStudent: {
             ...placeStudent,
             controls: {
-              studentRecordId: studentPicker(placeStudent),
+              studentRecordId: studentPicker(placeStudent, ['enrollmentId']),
+              enrollmentId: choicePicker(
+                placeStudent,
+                'enrollmentId',
+                organizationId,
+                'program_enrollment',
+                {
+                  required: true,
+                  relatedId: students.data?.items.find(
+                    (item) => item.id === placeStudent.draft.studentRecordId,
+                  )?.personId,
+                  waitsFor: 'the student',
+                },
+              ),
               academicYearId: listPicker(
                 placeStudent,
                 'academicYearId',
@@ -432,17 +455,84 @@ export function RegistrarPage() {
           },
           adoptGrade: {
             ...adoptGrade,
-            controls: { studentRecordId: studentPicker(adoptGrade) },
+            controls: {
+              studentRecordId: studentPicker(adoptGrade, [
+                'outcomeId',
+                'priorGradeId',
+              ]),
+              outcomeId: choicePicker(
+                adoptGrade,
+                'outcomeId',
+                organizationId,
+                'class_grade',
+                {
+                  required: true,
+                  relatedId: adoptGrade.draft.studentRecordId,
+                  waitsFor: 'the student',
+                },
+              ),
+              priorGradeId: choicePicker(
+                adoptGrade,
+                'priorGradeId',
+                organizationId,
+                'official_grade',
+                {
+                  relatedId: adoptGrade.draft.studentRecordId,
+                  waitsFor: 'the student',
+                },
+              ),
+            },
           },
-          awardCredit,
+          awardCredit: {
+            ...awardCredit,
+            controls: {
+              officialGradeId: choicePicker(
+                awardCredit,
+                'officialGradeId',
+                organizationId,
+                'official_grade',
+                { required: true },
+              ),
+            },
+          },
           checkEligibility: {
             ...checkEligibility,
-            controls: { studentRecordId: studentPicker(checkEligibility) },
+            controls: {
+              studentRecordId: studentPicker(checkEligibility),
+              requirementId: choicePicker(
+                checkEligibility,
+                'requirementId',
+                organizationId,
+                'graduation_requirement',
+                { required: true },
+              ),
+            },
             ...(decision ? { decision } : {}),
           },
           recordGraduation: {
             ...recordGraduation,
-            controls: { studentRecordId: studentPicker(recordGraduation) },
+            controls: {
+              studentRecordId: studentPicker(recordGraduation, [
+                'priorDecisionId',
+              ]),
+              requirementId: choicePicker(
+                recordGraduation,
+                'requirementId',
+                organizationId,
+                'graduation_requirement',
+                { required: true },
+              ),
+              priorDecisionId: choicePicker(
+                recordGraduation,
+                'priorDecisionId',
+                organizationId,
+                'graduation_decision',
+                {
+                  relatedId: recordGraduation.draft.studentRecordId,
+                  waitsFor: 'the student',
+                },
+              ),
+            },
           },
         },
       }}

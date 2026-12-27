@@ -12,7 +12,7 @@ import {
 } from '../lib/personal-calendar.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { useDebounced } from './record-selectors.js';
+import { useDebounced } from '../lib/use-debounced.js';
 
 const nothing: ComboboxOption = { value: '', label: 'Nothing' };
 

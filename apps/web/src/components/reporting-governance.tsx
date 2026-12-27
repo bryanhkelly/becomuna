@@ -1,19 +1,11 @@
-import {
-  Button,
-  Field,
-  Input,
-  Notice,
-  Panel,
-  Select,
-  Stack,
-} from '@becomuna/brentwood';
+import { Field, Notice, Panel, Select, Stack } from '@becomuna/brentwood';
 import { useState } from 'react';
 import {
   anyReportingAuthority,
-  identifierError,
   reportingAuthority,
 } from '../lib/reporting-governance.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { RecordChoiceSelector } from './record-choice.js';
 import { ReportingCaptureForm } from './reporting-capture-form.js';
 import { ReportingCoverageDecision } from './reporting-coverage-forms.js';
 import { ReportingObservationReview } from './reporting-observation-review.js';
@@ -82,27 +74,21 @@ export function ReportingGovernance({
             </Select>
           </Field>
           <Field
-            label="Or observation identifier"
-            description="For an observation from another month, such as one you captured earlier."
-            {...(identifierError(other, false)
-              ? { error: 'Enter a valid record identifier.' }
-              : {})}
+            label="Or one from another month"
+            description="Values nothing has replaced yet."
           >
-            <Input
-              value={other}
-              onChange={(event) => setOther(event.target.value)}
+            <RecordChoiceSelector
+              id=""
+              value={
+                choices.some((item) => item.value === selected) ? '' : selected
+              }
+              onChange={setSelected}
+              disabled={false}
+              organizationId={organizationId}
+              kind="metric_observation"
+              onRecord={(record) => setOther(record?.label ?? '')}
             />
           </Field>
-          <div className="action-row">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={!other.trim() || Boolean(identifierError(other, false))}
-              onClick={() => setSelected(other.trim())}
-            >
-              Open observation
-            </Button>
-          </div>
         </Stack>
       </Panel>
       {selected ? (
@@ -112,7 +98,7 @@ export function ReportingGovernance({
           observationId={selected}
           label={
             observations.find((item) => item.id === selected)?.label ??
-            'Selected observation'
+            (other || 'Selected observation')
           }
           authority={authority}
           onChanged={onChanged}

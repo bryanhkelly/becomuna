@@ -3,7 +3,8 @@ import {
   Button,
   Notice,
   Panel,
-  Input,
+  RecordList,
+  RecordRow,
   Textarea,
   Field,
 } from '@becomuna/brentwood';
@@ -11,21 +12,48 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import type { paths } from '@becomuna/sdk';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { formatPrompt as promptOf } from '../lib/format.js';
+import { formatDateTime, formatPrompt as promptOf } from '../lib/format.js';
+import { purposeLabels } from '../lib/assessment-labels.js';
+import { useSdkQuery } from '../lib/query.js';
+import { CollectionState } from './collection-state.js';
 import { requestId, unwrap } from '../lib/api.js';
 
+type OpenAssessment =
+  paths['/api/v1/classes/{classId}/my-assessments']['get']['responses'][200]['content']['application/json']['items'][number];
 type AssessmentItem =
   paths['/api/v1/assessment-attempts/{attemptId}/items']['get']['responses'][200]['content']['application/json']['items'][number];
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-export function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
-  const { client, headers } = useScopedSdk();
+export function AssessmentPanel({
+  classId,
+  enrollmentId,
+}: {
+  classId: string;
+  enrollmentId: string;
+}) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  const open = useSdkQuery(
+    `${scopeKey}:class:${classId}:open-assessments`,
+    async (signal) => ({
+      items: unwrap(
+        await client.GET('/api/v1/classes/{classId}/my-assessments', {
+          headers,
+          signal,
+          params: { path: { classId } },
+        }),
+      ).items,
+      complete: true,
+    }),
+  );
   const [searchParams] = useSearchParams();
   // A teacher's learner assessment link names the administration.
-  const [administrationId, setAdministrationId] = useState(
-    () => searchParams.get('administration') ?? '',
+  const linked = searchParams.get('administration') ?? '';
+  const available = [...(open.data?.items ?? [])].sort(
+    (a, b) =>
+      Number(b.administrationId === linked) -
+      Number(a.administrationId === linked),
   );
   const [attemptId, setAttemptId] = useState('');
   const [items, setItems] = useState<AssessmentItem[]>([]);
@@ -35,8 +63,8 @@ export function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
   const [notice, setNotice] = useState<string>();
   const [submitOpen, setSubmitOpen] = useState(false);
 
-  async function start() {
-    setPending('start');
+  async function start({ administrationId, accessGrantId }: OpenAssessment) {
+    setPending(administrationId);
     setError(undefined);
     try {
       const attempt = unwrap(
@@ -45,7 +73,11 @@ export function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
           {
             headers,
             params: { path: { administrationId } },
-            body: { enrollmentId, idempotencyKey: requestId() },
+            body: {
+              enrollmentId,
+              ...(accessGrantId ? { grantId: accessGrantId } : {}),
+              idempotencyKey: requestId(),
+            },
           },
         ),
       );
@@ -68,7 +100,7 @@ export function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
           ]),
         ),
       );
-      setNotice(`Assessment attempt ${attempt.attemptId} started.`);
+      setNotice('Assessment started.');
     } catch (cause) {
       setError(messageOf(cause, 'The assessment could not be started.'));
     } finally {
@@ -146,33 +178,49 @@ export function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
   return (
     <Panel
       title="Assessment"
-      description="Open an exact authorized administration. Learner discovery of administrations is not exposed by the accepted contract."
+      description="Assessments your teacher has opened for you in this class."
     >
-      <Notice tone="attention">
-        No assessment administration list or result projection is available to
-        this learner client. Open the assessment link your teacher shared, which
-        fills in the administration; unsupported practice, accommodation, retry,
-        and replay policy remains an owner handoff.
-      </Notice>
       {!attemptId ? (
-        <div className="form-stack">
-          <Field label="Authorized administration ID">
-            <Input
-              value={administrationId}
-              onChange={(event) => setAdministrationId(event.target.value)}
-            />
-          </Field>
-          <div>
-            <Button
-              type="button"
-              onClick={() => void start()}
-              loading={pending === 'start'}
-              disabled={!administrationId}
-            >
-              Start assessment
-            </Button>
-          </div>
-        </div>
+        <CollectionState
+          query={open}
+          itemCount={available.length}
+          loadingLabel="Loading assessments."
+          emptyLabel="No open assessments"
+          emptyDescription="An assessment appears here when your teacher opens it for you."
+          incompleteLabel="More assessments may exist."
+        >
+          {linked &&
+          !available.some((item) => item.administrationId === linked) ? (
+            <Notice tone="attention">
+              The assessment in this link is not open to you.
+            </Notice>
+          ) : null}
+          <RecordList label="Open assessments" presentation="plain">
+            {available.map((item) => (
+              <RecordRow
+                key={item.administrationId}
+                title={item.title}
+                context={purposeLabels[item.purpose]}
+                detail={
+                  item.closesAt
+                    ? `Closes ${formatDateTime(item.closesAt)}`
+                    : 'No closing time'
+                }
+                actions={
+                  <Button
+                    type="button"
+                    onClick={() => void start(item)}
+                    loading={pending === item.administrationId}
+                    disabled={Boolean(pending)}
+                    aria-label={`Start ${item.title}`}
+                  >
+                    Start
+                  </Button>
+                }
+              />
+            ))}
+          </RecordList>
+        </CollectionState>
       ) : (
         <div className="page-stack">
           {items.map((item) => (

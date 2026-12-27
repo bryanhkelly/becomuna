@@ -22,24 +22,53 @@ export function publisherHubPath(view: PublisherView = 'overview'): string {
     : `/marketplace?section=publisher&view=${view}`;
 }
 
-/** Shown in a workspace limited to one site: licenses and listings belong to
- * the whole organization, and the server opens them only to roles over it. */
+/** Shown in a site workspace of someone who does not lead that site. */
 export const organizationWideMarketplace =
-  'The Marketplace covers your whole organization, and you are working in one site. Switch to the organization, or ask someone who manages it.';
+  'The Marketplace is for people who lead a site or manage the organization. Switch to the organization, or ask someone who manages it.';
 
-/** What a person may do in the Marketplace for the selected organization. */
+/** What a person whose role covers the organization may do in its Marketplace. */
 export function marketplaceAccess(capabilities: readonly string[]) {
   const can = (name: string) => capabilities.includes(name);
+  const readFinance = can('read_finance') || can('write_finance');
   const access = {
     manage: can('manage_organization'),
     // A proposal names a wholesale price, which only finance may read.
     propose: can('manage_organization') && can('write_finance'),
     listings: can('manage_organization') || can('write_catalog'),
-    readFinance: can('read_finance') || can('write_finance'),
+    readFinance,
     writeFinance: can('write_finance'),
     onlineSales: can('read_finance'),
+    browse: true,
+    order: can('write_finance'),
+    purchases: readFinance,
+    hub: true,
   };
   return { ...access, open: access.listings || access.readFinance };
+}
+
+export type MarketplaceAccess = ReturnType<typeof marketplaceAccess>;
+
+/** What the leader of one site may do there, as the server answers it: only
+ * the leader of an organization's one open site also sells for it. Money
+ * stays with finance. */
+export function siteMarketplaceAccess(may: {
+  canBrowse: boolean;
+  canOrder: boolean;
+  canSell: boolean;
+}): MarketplaceAccess {
+  return {
+    manage: may.canSell,
+    propose: false,
+    listings: may.canSell,
+    readFinance: false,
+    writeFinance: false,
+    onlineSales: false,
+    browse: may.canBrowse,
+    order: may.canOrder,
+    purchases: may.canOrder,
+    hub: may.canSell,
+    open: may.canBrowse,
+  };
 }
 
 export interface PublisherRecords {

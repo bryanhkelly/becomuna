@@ -55,6 +55,9 @@ INSERT INTO enrollments(id,person_id,deployment_id,state,starts_at) VALUES
   (pg_temp.k(49),pg_temp.k(23),pg_temp.k(44),'active',now()-interval '1 day');
 INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id) VALUES
   (pg_temp.k(50),pg_temp.k(46),pg_temp.k(49),pg_temp.k(23),'active','credit',now()-interval '1 day',pg_temp.k(44),pg_temp.k(4));
+INSERT INTO entity_refs(id,kind,class_id) VALUES (pg_temp.k(73),'class',pg_temp.k(46)) ON CONFLICT DO NOTHING;
+INSERT INTO consent_scopes(id,controller_id,scope_id,purpose,policy_version)
+  SELECT pg_temp.k(74),pg_temp.k(1),ref.id,'study_group_participation','v1' FROM entity_refs ref WHERE ref.class_id=pg_temp.k(46);
 INSERT INTO tags(id,owner_id,label) VALUES (pg_temp.k(51),pg_temp.k(1),'Pilot');
 INSERT INTO entity_tags(id,entity_id,tag_id) VALUES (pg_temp.k(52),pg_temp.k(12),pg_temp.k(51));
 INSERT INTO survey_definitions(id,owner_id,code,title,purpose) VALUES (pg_temp.k(53),pg_temp.k(1),'choice','Family survey','feedback');
@@ -92,7 +95,9 @@ BEGIN
   FOR expected IN SELECT * FROM (VALUES
     (20,'network','Choice network'), (20,'tag_assignment','Pilot'), (20,'survey_version','Family survey'),
     (20,'sender','news@choice.test'), (20,'funding_application','denied'), (20,'item_bank','denied'),
-    (20,'cohort',NULL), (20,'assessment_version',NULL),
+    (20,'cohort',NULL), (20,'assessment_version',NULL), (20,'class_placement','Learner Choice'),
+    (20,'participation_policy','v1'), (20,'metric_observation','denied'), (21,'class_placement',NULL),
+    (21,'participation_policy','denied'), (22,'class_placement',NULL), (23,'class_placement',NULL),
     (21,'cohort','Morning group'), (21,'program_enrollment','Learner Choice'), (21,'survey_version','denied'),
     (21,'network','denied'), (21,'funding_claim','denied'), (21,'assessment_administration',NULL),
     (22,'assessment_version','Quiz'), (22,'assessment_administration','Quiz,Quiz,Quiz'), (22,'cohort',NULL),
@@ -143,7 +148,8 @@ BEGIN
   -- Every kind can be read, and an unknown one is refused.
   FOREACH kind_name IN ARRAY ARRAY['repeat_authorization','prior_class_enrollment','seat_hold','class_grade',
     'official_grade','graduation_requirement','graduation_decision','assessment_result','document_version',
-    'brand_version','course_version','competency_version'] LOOP
+    'brand_version','course_version','competency_version','class_placement','class_calendar','class_room','class_session','admission_offer',
+    'registered_file'] LOOP
     PERFORM becomuna_auth.list_record_choices(pg_temp.k(1), kind_name);
   END LOOP;
   BEGIN

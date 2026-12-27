@@ -118,7 +118,7 @@ export function captureBody(
     throw new Error('No eligible reporting grants are available.');
   const scopeId = formText(values['scopeId']).trim();
   if (!union && identifierError(scopeId))
-    throw new Error('Enter the scope identifier for a direct capture.');
+    throw new Error('Choose the scope for a direct capture.');
   const currency = formText(values['currency']).trim().toUpperCase();
   return {
     metricVersionId: formText(values['metricVersionId']),

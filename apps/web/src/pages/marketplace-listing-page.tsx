@@ -15,11 +15,10 @@ import { formatDateTime } from '../lib/format.js';
 import { listingPrice, useMarketplaceListings } from '../lib/marketplace.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
 import {
-  marketplaceAccess,
   organizationWideMarketplace,
   publisherHubPath,
 } from '../lib/publisher-hub.js';
-import { useSession } from '../lib/session.js';
+import { useMarketplaceAccess } from '../lib/marketplace-access.js';
 
 /**
  * One marketplace listing, found in the marketplace read or among the
@@ -28,14 +27,13 @@ import { useSession } from '../lib/session.js';
  */
 export function MarketplaceListingPage() {
   const { listingId = '' } = useParams();
-  const { session } = useSession();
-  const listings = useMarketplaceListings();
+  const permission = useMarketplaceAccess();
+  const { access, organizationId } = permission;
+  const listings = useMarketplaceListings(access.browse);
   const [tab, setTab] = useState('overview');
   const listing = listings.data?.items.find(
     (item) => item.listingId.toLowerCase() === listingId.toLowerCase(),
   );
-  const organizationId = session?.workspace.organizationId ?? '';
-  const access = marketplaceAccess(session?.workspace.capabilities ?? []);
   const managed = useManagedListings(
     organizationId,
     Boolean(organizationId) && access.listings,
@@ -50,71 +48,85 @@ export function MarketplaceListingPage() {
     ? { to: publisherHubPath('listings'), label: 'Back to your listings' }
     : { to: '/marketplace', label: 'Back to the marketplace' };
 
-  const state: CourseProfilePageProps['state'] = session?.workspace.siteScoped
-    ? { kind: 'restricted', message: organizationWideMarketplace }
-    : listing
+  const state: CourseProfilePageProps['state'] = permission.loading
+    ? { kind: 'loading', message: 'Loading the listing.' }
+    : permission.error
       ? {
-          kind: 'ready',
-          record: {
-            name: listing.title,
-            subtitle: listing.supplierName,
-            status: { label: listingPrice(listing), tone: 'neutral' },
-            facts: [
-              {
-                label: 'Publisher',
-                value: (
-                  <Link to={organizationRecordLink(listing.supplierId).href}>
-                    {listing.supplierName}
-                  </Link>
-                ),
-              },
-              {
-                label: 'Offered by',
-                value: (
-                  <Link to={organizationRecordLink(listing.distributorId).href}>
-                    {listing.distributorName}
-                  </Link>
-                ),
-              },
-              { label: 'Version', value: String(listing.revision) },
-              { label: 'Price', value: listingPrice(listing) },
-              {
-                label: 'License ends',
-                value: formatDateTime(listing.licenseValidTo, {
-                  empty: 'No fixed end',
-                }),
-              },
-            ],
-          },
+          kind: 'error',
+          message: requestErrorMessage(
+            permission.error,
+            'The marketplace could not be loaded.',
+          ),
         }
-      : own && stage
-        ? {
-            kind: 'ready',
-            record: {
-              name: own.title,
-              subtitle: 'Your listing',
-              status: { label: stage.label, tone: stage.tone },
-              facts: [
-                { label: 'Version', value: String(own.revision) },
-                { label: 'Price', value: listingPrice(own) },
-              ],
-            },
-          }
-        : listings.error != null && listings.data === undefined
+      : !access.browse
+        ? { kind: 'restricted', message: organizationWideMarketplace }
+        : listing
           ? {
-              kind: 'error',
-              message: requestErrorMessage(
-                listings.error,
-                'The marketplace could not be loaded.',
-              ),
+              kind: 'ready',
+              record: {
+                name: listing.title,
+                subtitle: listing.supplierName,
+                status: { label: listingPrice(listing), tone: 'neutral' },
+                facts: [
+                  {
+                    label: 'Publisher',
+                    value: (
+                      <Link
+                        to={organizationRecordLink(listing.supplierId).href}
+                      >
+                        {listing.supplierName}
+                      </Link>
+                    ),
+                  },
+                  {
+                    label: 'Offered by',
+                    value: (
+                      <Link
+                        to={organizationRecordLink(listing.distributorId).href}
+                      >
+                        {listing.distributorName}
+                      </Link>
+                    ),
+                  },
+                  { label: 'Version', value: String(listing.revision) },
+                  { label: 'Price', value: listingPrice(listing) },
+                  {
+                    label: 'License ends',
+                    value: formatDateTime(listing.licenseValidTo, {
+                      empty: 'No fixed end',
+                    }),
+                  },
+                ],
+              },
             }
-          : listings.data && (managed.data || managed.error != null)
+          : own && stage
             ? {
-                kind: 'restricted',
-                message:
-                  'This listing is not available to your organization, or it was withdrawn.',
+                kind: 'ready',
+                record: {
+                  name: own.title,
+                  subtitle: 'Your listing',
+                  status: { label: stage.label, tone: stage.tone },
+                  facts: [
+                    { label: 'Version', value: String(own.revision) },
+                    { label: 'Price', value: listingPrice(own) },
+                  ],
+                },
               }
-            : { kind: 'loading', message: 'Loading the listing.' };
+            : listings.error != null && listings.data === undefined
+              ? {
+                  kind: 'error',
+                  message: requestErrorMessage(
+                    listings.error,
+                    'The marketplace could not be loaded.',
+                  ),
+                }
+              : listings.data && (managed.data || managed.error != null)
+                ? {
+                    kind: 'restricted',
+                    message:
+                      'This listing is not available to your organization, or it was withdrawn.',
+                  }
+                : { kind: 'loading', message: 'Loading the listing.' };
 
   return (
     <CourseProfilePage
@@ -123,6 +135,7 @@ export function MarketplaceListingPage() {
       selectedTab={tab}
       onTabChange={setTab}
       onRetry={() => {
+        void permission.refetch();
         void listings.refetch();
         void managed.refetch();
       }}
@@ -155,7 +168,7 @@ export function MarketplaceListingPage() {
                   title="Buy this curriculum"
                   description="A purchase request gives your organization a license once payment and fulfillment complete."
                 >
-                  {access.writeFinance ? (
+                  {access.order ? (
                     <MarketplacePurchase
                       key={listing.listingId + ':' + listing.priceId}
                       organizationId={organizationId}

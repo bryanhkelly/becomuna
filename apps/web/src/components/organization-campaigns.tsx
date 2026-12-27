@@ -10,7 +10,6 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { codeLabel, formatDateTime } from '../lib/format.js';
-import { referenceError } from '../lib/organization-sections.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { recordPath } from '../lib/record-routes.js';
@@ -18,6 +17,7 @@ import { useAddressNames } from '../lib/use-address-name.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { DrawerAction } from './drawer-action.js';
 import { formText, OperationForm } from './operation-form.js';
+import { choiceField } from './record-choice.js';
 import { RecruitmentPanel } from './recruitment-panel.js';
 
 /** Campaigns to people who agreed to hear from the organization, with the
@@ -46,10 +46,6 @@ export function OrganizationCampaigns({
   );
   const items = campaigns.data?.items ?? [];
   useAddressNames(campaigns.data?.items);
-  // No read names sender identities, so an earlier campaign stands for its own.
-  const senders = [
-    ...new Map(items.map((item) => [item.senderId, item.title])),
-  ].map(([value, title]) => ({ value, label: `Same as “${title}”` }));
 
   return (
     <Stack>
@@ -80,32 +76,19 @@ export function OrganizationCampaigns({
               refresh={[campaigns.refetch]}
               fields={[
                 { name: 'title', label: 'Campaign title', required: true },
-                ...(senders.length
-                  ? [
-                      {
-                        name: 'sender',
-                        label: 'Send from',
-                        type: 'select' as const,
-                        options: senders,
-                      },
-                    ]
-                  : []),
-                {
-                  name: 'senderReference',
-                  label: senders.length
-                    ? 'Another sender’s reference'
-                    : 'Sender reference',
-                  description:
-                    'The verified sender set up for this organization.',
-                  required: senders.length === 0,
-                  validate: referenceError,
-                },
+                choiceField(
+                  {
+                    name: 'senderId',
+                    label: 'Send from',
+                    required: true,
+                    description:
+                      'A verified address set up for this organization.',
+                  },
+                  organizationId,
+                  'sender',
+                ),
               ]}
               onSubmit={async (values) => {
-                const senderId =
-                  formText(values['senderReference']).trim() ||
-                  formText(values['sender']);
-                if (!senderId) throw new Error('Choose who it is sent from.');
                 return unwrap(
                   await client.POST(
                     '/api/v1/organizations/{organizationId}/campaigns',
@@ -115,7 +98,7 @@ export function OrganizationCampaigns({
                       body: {
                         id: values.idempotencyKey,
                         title: formText(values['title']).trim(),
-                        senderId,
+                        senderId: formText(values['senderId']),
                       },
                     },
                   ),

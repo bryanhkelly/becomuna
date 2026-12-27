@@ -2205,8 +2205,17 @@ try {
             destination: classDestination,
             check: 'class-age-designation',
           });
-          // The registrar changes the schedule but only Class staff and learners
-          // can read it, so the teacher supplies the expected times.
+          // The registrar chooses from the sessions that may still change; the
+          // whole schedule stays with Class staff and learners.
+          const chooseSession = async (form, title) => {
+            const field = form.getByRole('combobox', { name: /^Session/ });
+            await field.click();
+            await field.fill(title);
+            await managerPage
+              .getByRole('option', { name: new RegExp(title) })
+              .first()
+              .click();
+          };
           const scheduleRead = await opened.client.GET(
             '/api/v1/classes/{classId}/schedule',
             {
@@ -2235,16 +2244,8 @@ try {
               }),
             });
           const rescheduleForm = commandForm('Reschedule');
-          const cancelForm = commandForm('Cancel occurrence');
-          await rescheduleForm
-            .getByLabel('Occurrence ID (required)', { exact: true })
-            .fill(classroomPlanOccurrenceId);
-          await rescheduleForm
-            .getByLabel('Expected start (required)', { exact: true })
-            .fill(toDatetimeLocal(planRow.startsAt));
-          await rescheduleForm
-            .getByLabel('Expected end (required)', { exact: true })
-            .fill(toDatetimeLocal(planRow.endsAt));
+          const cancelForm = commandForm('Cancel session');
+          await chooseSession(rescheduleForm, planRow.title);
           await rescheduleForm
             .getByLabel('New start (required)', { exact: true })
             .fill(toDatetimeLocal(movedStart));
@@ -2265,22 +2266,14 @@ try {
             200,
             await rescheduledResponse.text(),
           );
-          await cancelForm
-            .getByLabel('Occurrence ID (required)', { exact: true })
-            .fill(classroomCancelOccurrenceId);
-          await cancelForm
-            .getByLabel('Expected start (required)', { exact: true })
-            .fill(toDatetimeLocal(cancelRow.startsAt));
-          await cancelForm
-            .getByLabel('Expected end (required)', { exact: true })
-            .fill(toDatetimeLocal(cancelRow.endsAt));
+          await chooseSession(cancelForm, cancelRow.title);
           const cancelled = managerPage.waitForResponse(
             (response) =>
               response.request().method() === 'POST' &&
               new URL(response.url()).pathname.endsWith('/cancel'),
           );
           await cancelForm
-            .getByRole('button', { name: 'Cancel occurrence', exact: true })
+            .getByRole('button', { name: 'Cancel session', exact: true })
             .click();
           const cancelledResponse = await cancelled;
           assert.equal(

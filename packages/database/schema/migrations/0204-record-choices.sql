@@ -7,11 +7,11 @@ DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.becomuna_migration_history
-    WHERE version='0203-site-approval-covers-programs'
+    WHERE version='0204-record-choices'
       AND model_sha256='88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81'
-      AND schema_sha256='eead5f37e4ace17edfeca761bff04fb558f04f1cb2a0c7f1b56ac54338446add'
+      AND schema_sha256='a895fa6e2101014dd16f3f292461e0e4dbe1b3d5f12d2b99d0a09c2482c8d576'
   ) THEN
-    RAISE EXCEPTION '0204-record-choices requires the 0203-site-approval-covers-programs ledger row';
+    RAISE EXCEPTION '0204-record-choices requires the 0204-record-choices ledger row';
   END IF;
   IF EXISTS (
     SELECT 1 FROM public.becomuna_migration_history WHERE version='0204-record-choices'

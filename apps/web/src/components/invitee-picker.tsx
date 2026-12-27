@@ -10,7 +10,7 @@ import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { typedEmail } from '../lib/event-guest-text.js';
-import { useDebounced } from './record-selectors.js';
+import { useDebounced } from '../lib/use-debounced.js';
 
 export interface Invitee {
   personId: string;

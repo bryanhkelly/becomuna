@@ -5,7 +5,7 @@ import {
   RecordRow,
   Stack,
 } from '@becomuna/brentwood';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { futureInstant } from '../lib/future-instant.js';
 import { referenceError } from '../lib/organization-sections.js';
@@ -18,6 +18,7 @@ import {
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { DrawerAction } from './drawer-action.js';
 import { formText, OperationForm } from './operation-form.js';
+import { choiceField, type RecordChoice } from './record-choice.js';
 import { loadedRecordField, personField } from './record-selectors.js';
 
 const purposes = [
@@ -49,8 +50,8 @@ type Round = { campaignId: string; open: boolean };
 
 /**
  * A survey from its first question to its invitations, one step at a time.
- * Each step carries the record the last one made. No read lists surveys, so
- * an earlier one continues from the reference it was given.
+ * Each step carries the record the last one made, or an earlier survey chosen
+ * by name. Answers are never listed.
  */
 export function OrganizationSurveys({
   organizationId,
@@ -61,10 +62,6 @@ export function OrganizationSurveys({
   const [round, setRound] = useState<Round>();
   return (
     <Stack>
-      <Notice tone="info">
-        Surveys are not listed yet. Keep the reference each step shows to come
-        back to a survey later.
-      </Notice>
       <SurveyQuestions
         organizationId={organizationId}
         survey={survey}
@@ -93,6 +90,7 @@ function SurveyQuestions({
   onChange: (survey: Survey) => void;
 }) {
   const { client } = useScopedSdk();
+  const chosen = useRef<RecordChoice>(undefined);
   const headers = { 'x-becomuna-organization': organizationId };
   const path = { organizationId, versionId: survey?.versionId ?? '' };
   // The first version's own id, kept so a retry names the same one.
@@ -116,7 +114,7 @@ function SurveyQuestions({
           ? survey.published
             ? 'Published. Its questions can no longer change.'
             : 'Draft. Add its questions, then publish it.'
-          : 'Start a survey, or continue one from its reference.'
+          : 'Start a survey, or continue one.'
       }
       actions={
         <>
@@ -173,7 +171,7 @@ function SurveyQuestions({
                 );
                 return { versionId: record.versionId, title };
               }}
-              renderResult={(record) => <Reference id={record.versionId} />}
+              renderResult={() => null}
               onSuccess={(record) => {
                 setVersionId(crypto.randomUUID());
                 onChange({ ...record, published: false, questions: [] });
@@ -183,7 +181,7 @@ function SurveyQuestions({
           <DrawerAction
             label="Continue a survey"
             title="Continue a survey"
-            description="Use the reference shown when it was created."
+            description="Choose one your organization started."
           >
             <OperationForm
               compact
@@ -191,27 +189,45 @@ function SurveyQuestions({
               successLabel="Ready. Close this to continue."
               renderResult={() => null}
               fields={[
-                {
-                  name: 'reference',
-                  label: 'Survey reference',
-                  required: true,
-                  validate: referenceError,
-                },
-                {
-                  name: 'published',
-                  label: 'It is already published',
-                  type: 'checkbox',
-                },
+                choiceField(
+                  { name: 'surveyVersion', label: 'Survey', required: true },
+                  organizationId,
+                  'survey_version',
+                  { onRecord: (record) => (chosen.current = record) },
+                ),
               ]}
-              onSubmit={(values) =>
-                Promise.resolve({
-                  versionId: formText(values['reference']).trim(),
-                  published: values['published'] === true,
-                })
-              }
-              onSuccess={(record) =>
-                onChange({ ...record, title: 'Earlier survey', questions: [] })
-              }
+              onSubmit={async () => {
+                const record = chosen.current;
+                if (!record) throw new Error('Choose the survey again.');
+                const listed = unwrap(
+                  await client.GET(
+                    '/api/v1/organizations/{organizationId}/record-choices',
+                    {
+                      headers,
+                      params: {
+                        path: { organizationId },
+                        query: {
+                          kind: 'survey_question',
+                          relatedId: record.id,
+                          limit: 99,
+                        },
+                      },
+                    },
+                  ),
+                );
+                return {
+                  versionId: record.id,
+                  title: record.label,
+                  published: record.state !== 'draft',
+                  questions: listed.items.map((item) => ({
+                    id: item.id,
+                    key: `question_${item.reference}`,
+                    position: Number(item.reference),
+                    prompt: item.label,
+                  })),
+                };
+              }}
+              onSuccess={onChange}
             />
           </DrawerAction>
         </>
@@ -435,7 +451,6 @@ function SurveyQuestions({
               />
             </>
           ) : null}
-          <Reference id={survey.versionId} />
         </Stack>
       ) : (
         <p>No survey is open.</p>
@@ -456,6 +471,7 @@ function SurveyResponses({
   onChange: (round: Round) => void;
 }) {
   const { client, scopeKey } = useScopedSdk();
+  const chosen = useRef<RecordChoice>(undefined);
   const headers = { 'x-becomuna-organization': organizationId };
   const records = useSdkQuery(
     `${scopeKey}:survey-scopes:${organizationId}`,
@@ -483,7 +499,7 @@ function SurveyResponses({
         <DrawerAction
           label="Continue collecting"
           title="Continue collecting"
-          description="Use the reference shown when collecting was set up."
+          description="Choose a survey that is already set up to collect answers."
         >
           <OperationForm
             compact
@@ -491,24 +507,22 @@ function SurveyResponses({
             successLabel="Ready. Close this to continue."
             renderResult={() => null}
             fields={[
-              {
-                name: 'reference',
-                label: 'Collection reference',
-                required: true,
-                validate: referenceError,
-              },
-              {
-                name: 'open',
-                label: 'It is already open',
-                type: 'checkbox',
-              },
+              choiceField(
+                { name: 'campaign', label: 'Survey', required: true },
+                organizationId,
+                'survey_campaign',
+                { onRecord: (record) => (chosen.current = record) },
+              ),
             ]}
-            onSubmit={(values) =>
-              Promise.resolve({
-                campaignId: formText(values['reference']).trim(),
-                open: values['open'] === true,
-              })
-            }
+            onSubmit={() => {
+              const record = chosen.current;
+              return record
+                ? Promise.resolve({
+                    campaignId: record.id,
+                    open: record.state === 'open',
+                  })
+                : Promise.reject(new Error('Choose the survey again.'));
+            }}
             onSuccess={onChange}
           />
         </DrawerAction>
@@ -577,7 +591,6 @@ function SurveyResponses({
               onSuccess={() => onChange({ ...round, open: true })}
             />
           )}
-          <Reference id={round.campaignId} />
         </Stack>
       ) : survey ? (
         <OperationForm
@@ -665,13 +678,5 @@ function SurveyResponses({
         <p>Publish a survey to collect answers.</p>
       )}
     </Panel>
-  );
-}
-
-function Reference({ id }: { id: string }) {
-  return (
-    <p>
-      Reference: <code>{id}</code>
-    </p>
   );
 }

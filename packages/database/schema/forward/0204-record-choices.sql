@@ -121,7 +121,7 @@ BEGIN
   allowed := CASE
     WHEN p_kind = 'network' THEN becomuna_auth.actor_has_any_directory(p_organization)
     WHEN p_kind IN ('tag_assignment', 'survey_version', 'survey_question', 'survey_campaign',
-      'sender', 'recruitment_list') THEN manages
+      'sender', 'recruitment_list', 'participation_policy') THEN manages
     WHEN p_kind IN ('curriculum_file', 'distribution_grant') THEN
       becomuna_auth.actor_sells_curriculum(p_organization)
     WHEN p_kind IN ('funding_opportunity', 'funding_application', 'funding_allocation',
@@ -131,6 +131,12 @@ BEGIN
       becomuna_auth.actor_has_organization_permission(p_organization, 'reporting_coverage_review')
     WHEN p_kind = 'coverage_attestation' THEN
       becomuna_auth.actor_has_organization_permission(p_organization, 'reporting_coverage_prepare')
+    WHEN p_kind = 'metric_observation' THEN
+      becomuna_auth.actor_has_organization_permission(p_organization, 'reporting_capture')
+      OR becomuna_auth.actor_has_organization_permission(p_organization, 'reporting_prepare')
+      OR becomuna_auth.actor_has_organization_permission(p_organization, 'reporting_review')
+    WHEN p_kind IN ('admission_offer', 'class_calendar', 'class_placement', 'class_room', 'class_session',
+      'registered_file') THEN true
     WHEN p_kind IN ('cohort', 'seat_hold', 'repeat_authorization', 'prior_class_enrollment',
       'program_enrollment', 'class_grade', 'official_grade', 'graduation_requirement',
       'graduation_decision', 'assessment_version', 'assessment_administration',
@@ -308,6 +314,77 @@ BEGIN
       AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, NULL, 'write_enrollment')
 
     UNION ALL
+    -- Placements whose credentials or gradebook a manager may share with staff.
+    SELECT placement.id, becomuna_auth.record_choice_person(placement.person_id), class.title,
+      placement.state, operation.id, class.id::text, placement.starts_at
+    FROM class_enrollments placement
+    JOIN classes class ON class.id = placement.class_id
+    JOIN operations operation ON operation.id = placement.operation_id
+    WHERE p_kind = 'class_placement' AND operation.operator_id = p_organization
+      AND placement.state IN ('active', 'completed')
+      AND becomuna_auth.actor_works_in_operation(operation.id, NULL, NULL, 'manage_organization')
+
+    UNION ALL
+    SELECT calendar.id, calendar.name, calendar.timezone, NULL, class.id, NULL, NULL
+    FROM calendars calendar
+    JOIN operations operation ON operation.id = calendar.operation_id
+    JOIN deployments deployment ON deployment.operation_id = operation.id
+    JOIN classes class ON class.deployment_id = deployment.id
+    WHERE p_kind = 'class_calendar' AND operation.operator_id = p_organization
+      AND class.id = p_related
+      AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, class.id, 'write_catalog')
+
+    UNION ALL
+    -- Sessions that may still be moved, cancelled or given a room. The
+    -- reference is the end, so a command can name the times it was shown.
+    SELECT session.id, event.title, NULL, NULL, class.id,
+      to_char(event.ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), event.starts_at
+    FROM class_sessions session
+    JOIN calendar_events event ON event.id = session.event_id
+    JOIN classes class ON class.id = session.class_id
+    JOIN deployments deployment ON deployment.id = class.deployment_id
+    JOIN operations operation ON operation.id = deployment.operation_id
+    WHERE p_kind = 'class_session' AND operation.operator_id = p_organization
+      AND session.state = 'scheduled' AND event.state = 'scheduled' AND event.ends_at > now()
+      AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, class.id, 'write_catalog')
+
+    UNION ALL
+    -- Rooms a session of the class may be held in.
+    SELECT space.id, space.name, site.name || coalesce(' · ' || space.capacity || ' places', ''),
+      NULL, class.id, NULL, NULL
+    FROM spaces space
+    JOIN sites site ON site.id = space.site_id
+    JOIN operation_sites placed ON placed.site_id = site.id AND placed.valid_from <= now()
+      AND (placed.valid_to IS NULL OR placed.valid_to > now())
+    JOIN operations operation ON operation.id = placed.operation_id
+    JOIN deployments deployment ON deployment.operation_id = operation.id
+    JOIN classes class ON class.deployment_id = deployment.id
+    WHERE p_kind = 'class_room' AND operation.operator_id = p_organization
+      AND class.id = p_related AND space.status = 'active'
+      AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, class.id, 'write_catalog')
+
+    UNION ALL
+    SELECT offer.id, becomuna_auth.record_choice_person(application.person_id), deployment.name,
+      offer.state, application.person_id, NULL, offer.expires_at
+    FROM admission_offers offer
+    JOIN admission_decisions decision ON decision.id = offer.decision_id
+    JOIN applications application ON application.id = decision.application_id
+    JOIN deployments deployment ON deployment.id = application.deployment_id
+    JOIN operations operation ON operation.id = deployment.operation_id
+    WHERE p_kind = 'admission_offer' AND operation.operator_id = p_organization
+      AND offer.state IN ('pending', 'accepted') AND (offer.expires_at IS NULL OR offer.expires_at > now())
+      AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, NULL, 'write_enrollment')
+
+    UNION ALL
+    SELECT policy.id, policy.policy_version, class.title, NULL, class.id, NULL, policy.created_at
+    FROM consent_scopes policy
+    JOIN entity_refs ref ON ref.id = policy.scope_id AND ref.kind = 'class'
+    JOIN classes class ON class.id = ref.class_id
+    WHERE p_kind = 'participation_policy' AND policy.controller_id = p_organization
+      AND policy.purpose = 'study_group_participation'
+      AND (policy.recipient_id IS NULL OR policy.recipient_id = p_organization)
+
+    UNION ALL
     -- Released grades a registrar has not made official yet.
     SELECT outcome.id, becomuna_auth.record_choice_person(enrollment.person_id), class.title, NULL,
       student.id, NULL, outcome.decided_at
@@ -359,6 +436,20 @@ BEGIN
       AND becomuna_auth.actor_works_in_operation(operation.id, NULL, NULL, 'issue_academic_record')
 
     UNION ALL
+    -- Files registered in Create curriculum that have no rights yet.
+    SELECT asset.id, 'File registered', asset.mime_type, NULL, NULL, NULL, asset.created_at
+    FROM assets asset
+    WHERE p_kind = 'registered_file' AND asset.owner_id = p_organization
+      AND asset.rights_state = 'restricted'
+      AND NOT EXISTS (SELECT 1 FROM asset_rights_grants own WHERE own.asset_id = asset.id)
+      AND NOT EXISTS (SELECT 1 FROM credential_artifact_uploads x WHERE x.upload_id = asset.id)
+      AND NOT EXISTS (SELECT 1 FROM file_upload_intents upload WHERE upload.activated_asset_id = asset.id
+        AND (upload.recipient_id IS NOT NULL OR upload.assignment_revision_id IS NOT NULL))
+      AND (authors OR EXISTS (SELECT 1 FROM operations operation
+        WHERE operation.operator_id = p_organization
+          AND becomuna_auth.actor_works_in_operation(operation.id, NULL, NULL, 'write_catalog')))
+
+    UNION ALL
     -- Files from Create curriculum that the organization may let others use.
     SELECT asset.id, coalesce(
         (SELECT document.title FROM document_versions version
@@ -401,13 +492,13 @@ BEGIN
       assessment.id, NULL, version.published_at
     FROM assessment_versions version JOIN assessments assessment ON assessment.id = version.assessment_id
     WHERE p_kind = 'assessment_version' AND assessment.owner_id = p_organization
-      AND (authors OR (version.state = 'published' AND EXISTS (
+      AND version.state = 'published' AND (authors OR EXISTS (
         SELECT 1 FROM class_staff_assignments staff
         JOIN classes class ON class.id = staff.class_id
         JOIN deployments deployment ON deployment.id = class.deployment_id
         JOIN operations operation ON operation.id = deployment.operation_id
         WHERE staff.person_id = becomuna_auth.actor() AND operation.operator_id = p_organization
-          AND becomuna_auth.actor_teaches_class(class.id))))
+          AND becomuna_auth.actor_teaches_class(class.id)))
 
     UNION ALL
     SELECT bank.id, bank.name, NULL, NULL, NULL, NULL, bank.created_at
@@ -423,7 +514,12 @@ BEGIN
     WHERE p_kind = 'item_version' AND bank.owner_id = p_organization AND version.state = 'published'
 
     UNION ALL
-    SELECT administration.id, assessment.title, class.title, administration.state, class.id, NULL,
+    -- The reference carries the settings later steps follow: purpose, then the
+    -- rules that apply.
+    SELECT administration.id, assessment.title, class.title, administration.state, class.id,
+      concat_ws(' ', administration.purpose,
+        CASE WHEN administration.requires_access_grant THEN 'access_grant' END,
+        CASE WHEN administration.requires_result_review THEN 'result_review' END),
       administration.opens_at
     FROM assessment_administrations administration
     JOIN assessment_versions version ON version.id = administration.assessment_version_id
@@ -432,6 +528,7 @@ BEGIN
     JOIN deployments deployment ON deployment.id = class.deployment_id
     JOIN operations operation ON operation.id = deployment.operation_id
     WHERE p_kind = 'assessment_administration' AND operation.operator_id = p_organization
+      AND administration.state IN ('draft', 'open')
       AND becomuna_auth.actor_teaches_class(class.id)
 
     UNION ALL
@@ -451,6 +548,17 @@ BEGIN
       AND becomuna_auth.actor_teaches_class(class.id)
       AND NOT EXISTS (SELECT 1 FROM assessment_result_reviews review
         WHERE review.result_id = result.id AND review.decision IN ('accepted', 'rejected'))
+
+    UNION ALL
+    -- Captured values nothing has replaced yet. The value itself is not here.
+    SELECT observation.id, metric.name,
+      observation.period_start || ' to ' || observation.period_end, NULL, version.id, NULL,
+      observation.computed_at
+    FROM metric_observations observation
+    JOIN metric_versions version ON version.id = observation.metric_version_id
+    JOIN metric_definitions metric ON metric.id = version.metric_id
+    WHERE p_kind = 'metric_observation' AND observation.capture_owner_id = p_organization
+      AND NOT EXISTS (SELECT 1 FROM metric_observations later WHERE later.supersedes_id = observation.id)
 
     UNION ALL
     -- Proposals someone else prepared and nobody has decided.

@@ -129,7 +129,6 @@ void test('the lifecycle follows the reference stages', () => {
       form: { ...form, state: 'published' },
       administration: {
         administrationId: 'ad',
-        assessmentVersionId: 'f',
         title: 'T',
         purpose: 'assessed',
         requiresAccessGrant: true,

@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { useDebounced } from './record-selectors.js';
+import { useDebounced } from '../lib/use-debounced.js';
 
 export interface MeetingHost {
   personId: string;

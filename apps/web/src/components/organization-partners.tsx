@@ -31,6 +31,7 @@ import { organizationRecordLink } from '../lib/person-record-links.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { DrawerAction } from './drawer-action.js';
+import { choiceField } from './record-choice.js';
 import { MutationNotice } from './mutation-notice.js';
 import { formText, OperationForm } from './operation-form.js';
 
@@ -73,7 +74,7 @@ export function OrganizationPartners({
     item: Affiliation;
   } | null>(null);
   const [last, setLast] = useState<Decision>('accept');
-  // Networks created here; no read lists an organization's networks yet.
+  // Networks created here, to name them in the list below at once.
   const [networks, setNetworks] = useState<{ id: string; name: string }[]>([]);
 
   const partnerName = (item: Affiliation) => {
@@ -231,19 +232,15 @@ export function OrganizationPartners({
                               },
                             ]
                           : []),
-                        ...(networks.length
-                          ? [
-                              {
-                                name: 'network',
-                                label: 'Network',
-                                type: 'select' as const,
-                                options: networks.map((network) => ({
-                                  value: network.id,
-                                  label: network.name,
-                                })),
-                              },
-                            ]
-                          : []),
+                        choiceField(
+                          {
+                            name: 'network',
+                            label: 'Network',
+                            description: 'Networks your organization runs.',
+                          },
+                          organizationId,
+                          'network',
+                        ),
                         {
                           name: 'reference',
                           label: 'Reference from the partner',
@@ -293,7 +290,7 @@ export function OrganizationPartners({
                     <OperationForm
                       compact
                       submitLabel="Create network"
-                      successLabel="Network created. Give its reference to organizations that should join; it is not listed again after you leave this page."
+                      successLabel="Network created. Give its reference to organizations that should join."
                       fields={[
                         { name: 'name', label: 'Network name', required: true },
                       ]}
