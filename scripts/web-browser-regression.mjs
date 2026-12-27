@@ -389,7 +389,7 @@ try {
     // The rules are stated before submitting, and a refusal lands on its field.
     const chosen = page.getByLabel('Choose a password');
     const repeated = page.getByLabel('Confirm password');
-    const lengthRule = page.locator('li', {
+    const lengthRule = page.locator('li[data-met]', {
       hasText: 'At least 12 characters',
     });
     await lengthRule.waitFor();
