@@ -95,9 +95,7 @@ function AssignmentFiles({
             Prepare resource ({file.contentType})
           </Button>
         ))}
-        {!files.data?.items.length ? (
-          <span>No authorized assignment files.</span>
-        ) : null}
+        {!files.data?.items.length ? <span>No files.</span> : null}
       </div>
       {downloadError ? <Notice tone="danger">{downloadError}</Notice> : null}
       {downloadLink &&
@@ -341,7 +339,7 @@ export function AssignmentsPanel({
       itemCount={data.data?.assignments.length ?? 0}
       loadingLabel="Loading assignments and your submissions."
       emptyLabel="No assignments published"
-      incompleteLabel="Additional assignments may exist beyond this bounded read."
+      incompleteLabel="Additional assignments may exist than are shown here."
     >
       {data.data?.submissionsComplete === false ? (
         <Notice tone="attention">
@@ -359,8 +357,8 @@ export function AssignmentsPanel({
         ) : null}
         {requestedAssignmentId && visible?.length === 0 ? (
           <Notice tone="attention">
-            This assignment was not found in the authorized results. Open all
-            assignments to review available work.
+            This assignment was not found in this list. Open all assignments to
+            review available work.
           </Notice>
         ) : null}
         {visible?.map((assignment) => (

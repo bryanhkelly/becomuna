@@ -496,6 +496,11 @@ const personDirectoryEntry = recordSchemaOf({
       state: { type: 'string', enum: ['pending', 'active', 'scheduled'] },
     }),
   },
+  /** Enrollment affiliates a learner, with or without a role. */
+  enrollmentState: {
+    type: ['string', 'null'],
+    enum: ['enrolled', 'former', null],
+  },
 });
 const tagAudience = { type: 'string', enum: ['staff', 'admin'] } as const;
 const peopleViewEntry = recordSchemaOf({
@@ -720,6 +725,7 @@ const personDetails = recordSchemaOf({
   ),
   canOffboard: { type: 'boolean' },
   canRecordQualifications: { type: 'boolean' },
+  canAddGuardian: { type: 'boolean' },
 });
 const roleEnd = recordSchemaOf({
   assignmentId: uuidSchema,
@@ -2031,7 +2037,7 @@ export function registerOrganizationRoutes(
             roleCode: { type: 'string', maxLength: 80 },
             name: { type: 'string', maxLength: 80 },
             siteId: uuidSchema,
-            state: { type: 'string', enum: ['active', 'pending'] },
+            state: { type: 'string', enum: ['active', 'pending', 'former'] },
           },
         },
         response: {
@@ -2051,8 +2057,45 @@ export function registerOrganizationRoutes(
           roleCode?: string;
           name?: string;
           siteId?: string;
-          state?: 'active' | 'pending';
+          state?: 'active' | 'pending' | 'former';
         },
+      ),
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/guardian-choices',
+    {
+      schema: {
+        operationId: 'listGuardianChoices',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            limit: { type: 'integer', minimum: 1, maximum: 99 },
+            cursor: { type: 'string', minLength: 1, maxLength: 200 },
+          },
+        },
+        response: {
+          200: collectionSchemaOf(
+            recordSchemaOf({
+              personId: uuidSchema,
+              givenName: text,
+              familyName: text,
+            }),
+          ),
+          ...readErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.guardianChoices(
+        credential(request),
+        organizationId(request),
+        selectedOrganization(request),
+        request.query as { limit?: number; cursor?: string },
       ),
   );
 
@@ -2073,7 +2116,7 @@ export function registerOrganizationRoutes(
             roleCode: { type: 'string', maxLength: 80 },
             name: { type: 'string', maxLength: 80 },
             siteId: uuidSchema,
-            state: { type: 'string', enum: ['active', 'pending'] },
+            state: { type: 'string', enum: ['active', 'pending', 'former'] },
             tagId: uuidSchema,
             listId: uuidSchema,
             favorites: { type: 'boolean' },
@@ -2093,7 +2136,7 @@ export function registerOrganizationRoutes(
           roleCode?: string;
           name?: string;
           siteId?: string;
-          state?: 'active' | 'pending';
+          state?: 'active' | 'pending' | 'former';
           tagId?: string;
           listId?: string;
           favorites?: boolean;

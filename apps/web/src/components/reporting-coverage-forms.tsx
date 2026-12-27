@@ -28,7 +28,7 @@ export function ReportingCoverageProposal({
   return (
     <Panel
       title="Propose source coverage"
-      description="Coverage evidence lets a reviewer approve a value that needs it. Another authorized person decides the proposal."
+      description="Coverage evidence lets a reviewer approve a value that needs it. Another reviewer decides."
     >
       <OperationForm
         compact

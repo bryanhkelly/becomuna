@@ -62,7 +62,11 @@ import {
 } from './route-pages.js';
 import { publicDocumentLinks } from './content/public-documents.js';
 import { RoleWorkspaceRoute, WorkspaceRoutes } from './workspace-routes.js';
-import { buildWorkspaceNavigation } from './workspace-navigation.js';
+import {
+  buildPhoneNavigation,
+  buildWorkspaceNavigation,
+} from './workspace-navigation.js';
+import { WorkRunBar } from './components/work-run-bar.js';
 import { moreGroup } from './navigation-model.js';
 import {
   UnsavedChangesGuard,
@@ -577,6 +581,10 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
     () => (session ? buildWorkspaceNavigation(session, location.pathname) : []),
     [session, location.pathname],
   );
+  const phoneItems = useMemo(
+    () => (session ? buildPhoneNavigation(session, groups) : []),
+    [session, groups],
+  );
   // More starts folded; a group holding the current page stays open.
   const [collapsedGroupIds, setCollapsedGroupIds] = useState<string[]>([
     moreGroup.id,
@@ -597,6 +605,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
   return (
     <ProductShell
       groups={groups}
+      mobileDestinations={phoneItems}
       onNavigate={navigateApp}
       {...(foldable
         ? {
@@ -661,6 +670,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
         />
       }
     >
+      <WorkRunBar />
       <AccountPreferencesProvider>{children}</AccountPreferencesProvider>
       <IdleSessionWarning key={scopeKey} />
       <UnsavedChangesGuard />
@@ -800,7 +810,7 @@ export function App() {
     return (
       <PageFrame id="main-content" tabIndex={-1}>
         <h1 tabIndex={-1}>Restoring your session</h1>
-        <Spinner label="Checking your authorized workspace." />
+        <Spinner label="Opening your workspace." />
       </PageFrame>
     );
   }

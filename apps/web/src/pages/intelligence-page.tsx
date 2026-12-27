@@ -240,13 +240,13 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
               {
                 id: 'connected',
                 title: 'Ready to use',
-                description: 'Reports connected to canonical source reads.',
+                description: 'Reports you can open.',
                 reports: connected.map(reportLink),
                 empty: 'No connected reports for this context yet',
               },
             ],
             domainLinks: {
-              title: 'Intelligence domains',
+              title: 'Report topics',
               description:
                 'Governed analytics will appear here as the reporting service is released.',
               links: availableDomains.map((item) => ({
@@ -307,7 +307,7 @@ function SourceReport({
       }
       switch (reader) {
         case 'assignments': {
-          if (!classId) throw new Error('Select an authorized Class.');
+          if (!classId) throw new Error('Choose a class.');
           const result = unwrap(
             await client.GET('/api/v1/classes/{classId}/assignments', {
               headers,
@@ -327,7 +327,7 @@ function SourceReport({
         }
         case 'grades': {
           if (!classId || !learnerId)
-            throw new Error('Select an authorized learner and Class.');
+            throw new Error('Choose a learner and a class.');
           const result = unwrap(
             await client.GET(
               '/api/v1/learners/{learnerId}/classes/{classId}/gradebook',
@@ -352,7 +352,7 @@ function SourceReport({
         }
         case 'attendance-records': {
           if (!operationId || !learnerId)
-            throw new Error('Select an authorized operation and learner.');
+            throw new Error('Choose a workspace and a learner.');
           const result = unwrap(
             await client.GET('/api/v1/daily-attendance', {
               headers,
@@ -372,7 +372,7 @@ function SourceReport({
         }
         case 'transcripts': {
           if (!operationId || !learnerId)
-            throw new Error('Select an authorized operation and learner.');
+            throw new Error('Choose a workspace and a learner.');
           const result = unwrap(
             await client.GET('/api/v1/academic-transcripts', {
               headers,
@@ -515,7 +515,7 @@ function SourceReport({
     <Panel title="Source evidence">
       <DirectoryTable
         label="Report records"
-        caption="Authorized records in the active context. No population totals are inferred."
+        caption="The records you can see. They may not be everyone."
         rows={data?.items ?? []}
         rowKey={(row) => row.id}
         columns={[
@@ -629,7 +629,7 @@ function ClassProgress({
                 label="Completed activities"
                 value={values.activities}
                 measureContext={measures.activities}
-                hint="Server-computed curriculum activity counts"
+                hint="Activities completed"
               />
               <MetricCard
                 label="Verified learning minutes"
@@ -641,7 +641,7 @@ function ClassProgress({
                 label="Active study seconds"
                 value={values.seconds}
                 measureContext={measures.seconds}
-                hint="Server-computed study activity time"
+                hint="Time spent studying"
               />
             </div>
             {values.partition && values.partition.total > 0 ? (
@@ -653,7 +653,7 @@ function ClassProgress({
                     'Current completed and not-completed activities.',
                   valueLabel: 'Activities',
                   format: 'count',
-                  population: 'Current authorized enrollment',
+                  population: 'Current enrollment',
                   total: values.partition.total,
                   points: values.partition.points,
                 }}
@@ -662,7 +662,7 @@ function ClassProgress({
             ) : (
               <Notice tone="info">
                 {values.partition
-                  ? 'No curriculum activities in this projection.'
+                  ? 'No curriculum activities yet.'
                   : 'Activity counts do not reconcile; chart unavailable.'}
               </Notice>
             )}
@@ -732,13 +732,13 @@ function ClassReport({
     <>
       <Panel title="Select a Class">
         <QueryState
-          loading={classes.loading ? 'Loading authorized Classes.' : undefined}
+          loading={classes.loading ? 'Loading Classes.' : undefined}
           error={
             classes.error instanceof Error ? classes.error.message : undefined
           }
           onRetry={() => void classes.refetch()}
           isEmpty={data?.complete === true && data.items.length === 0}
-          empty={<EmptyState title="No authorized Classes" />}
+          empty={<EmptyState title="No classes" />}
         >
           <ul className="workspace-list">
             {data?.items.map((item) => (

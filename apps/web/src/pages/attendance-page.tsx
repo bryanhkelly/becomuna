@@ -14,18 +14,16 @@ import {
   matchingLearner,
   personRecordLinks,
 } from '../lib/person-record-links.js';
-import { useDirectoryOrganization } from '../lib/directory-organization.js';
+import { usePersonPageOrganization } from '../lib/person-names.js';
 import { AttendanceOperationsPanel } from '../components/attendance-operations-panel.js';
 import { SiteSessionAttendancePage } from '../components/site-session-attendance-panel.js';
-import { OperationForm, formText } from '../components/operation-form.js';
+import { AttendanceCorrectionForm } from '../components/attendance-correction-form.js';
 import {
-  attendanceDateField,
-  attendanceLearnerField,
-} from '../components/attendance-learner-field.js';
-import { presenceEvidence } from '../lib/attendance-roster.js';
+  attendanceStateLabel,
+  attendanceStates,
+} from '../lib/attendance-states.js';
+import { formatDate } from '../lib/format.js';
 import { unwrap } from '../lib/api.js';
-import { usePersonNames } from '../lib/person-names.js';
-import { personLabel } from '../lib/person-record.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { localDateKey } from '../lib/school-operations.js';
@@ -34,17 +32,6 @@ import { useUrlChoice } from '../lib/url-state.js';
 
 type DailyAttendance =
   paths['/api/v1/daily-attendance']['get']['responses'][200]['content']['application/json']['items'][number];
-
-type AttendanceState =
-  paths['/api/v1/daily-attendance']['post']['requestBody']['content']['application/json']['state'];
-
-const stateOptions = [
-  { value: 'present', label: 'Present' },
-  { value: 'absent', label: 'Absent' },
-  { value: 'late', label: 'Late' },
-  { value: 'excused', label: 'Excused' },
-  { value: 'partial', label: 'Partial' },
-] as const;
 
 export function AttendancePage() {
   const { operationId, scopeKey, session } = useSession();
@@ -63,8 +50,7 @@ export function AttendancePage() {
 }
 
 function AttendanceWorkspace({ operationId }: { operationId: string }) {
-  const directoryOrganization = useDirectoryOrganization();
-  const personNames = usePersonNames(directoryOrganization);
+  const personPageOrganization = usePersonPageOrganization();
   const { client, headers, scopeKey, session } = useScopedSdk();
   const [correctionId, setCorrectionId] = useState<string>();
   const [confirmation, setConfirmation] = useState<string>();
@@ -80,7 +66,7 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
   };
   const [stateFilter, setStateFilter] = useUrlChoice<string>(
     'state',
-    ['', ...stateOptions.map((option) => option.value)],
+    ['', ...attendanceStates.map((option) => option.value)],
     '',
   );
   const [historyFilter, setHistoryFilter] = useUrlChoice<string>(
@@ -90,7 +76,6 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
   );
   const [windows, setWindows] = useState<(string | null)[]>([null]);
   const windowCursor = windows.at(-1) ?? null;
-  const [formEpoch, setFormEpoch] = useState(0);
   const canWrite =
     session?.context.grantKind === 'self' &&
     session.context.representedPersonId === session.actor.personId &&
@@ -135,7 +120,7 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
   return (
     <AttendanceView
       frameId="main-content"
-      context="Day-level attendance for the selected operation, with explicit correction lineage."
+      context="Mark each day's attendance, then correct a record if something changes."
       notices={
         <Inline>
           <Button
@@ -181,6 +166,8 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
       }
       operations={
         <AttendanceOperationsPanel
+          // Another day from the Work queue starts its own roster.
+          key={searchParams.get('date') ?? ''}
           operationId={operationId}
           onChange={() => void attendance.refetch()}
         />
@@ -200,20 +187,20 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
               onChange={(event) => setStateFilter(event.target.value)}
             >
               <option value="">All states</option>
-              {stateOptions.map((option) => (
+              {attendanceStates.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label="Revision visibility">
+          <Field label="Records to show">
             <Select
               value={historyFilter}
               onChange={(event) => setHistoryFilter(event.target.value)}
             >
               <option value="current">Current records</option>
-              <option value="all">All revisions</option>
+              <option value="all">Current and replaced records</option>
             </Select>
           </Field>
         </div>
@@ -221,8 +208,7 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
       {...(learnerId
         ? {
             scope: {
-              message:
-                'Showing attendance for this learner in the current window.',
+              message: 'Showing attendance for this learner on this page.',
               action: {
                 label: 'Show all learners',
                 href: '/attendance',
@@ -230,31 +216,25 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
             },
           }
         : {})}
-      resultSummary={`${visibleRows.length} matching records in window ${windows.length}. Filters apply to this window, not the entire attendance history.`}
+      resultSummary={`${visibleRows.length} matching records on page ${windows.length}. Filters apply to this page only.`}
       state={recordWindow(
         attendance,
         () =>
           visibleRows.map((item) => {
-            const learner = personLabel(personNames, item.learnerId);
             return {
               id: item.id,
-              learner,
+              learner: item.learnerName,
               recordLinks: personRecordLinks({
                 personId: item.learnerId,
-                ...(directoryOrganization
-                  ? { organizationId: directoryOrganization }
-                  : {}),
+                organizationId: personPageOrganization(item.learnerId),
               }),
-              date: item.attendanceDate,
-              enrollment: item.enrollmentId,
+              date: formatDate(item.attendanceDate),
               status: {
-                label: item.state,
+                label: attendanceStateLabel(item.state),
                 tone: item.isCurrent ? 'info' : 'neutral',
               },
-              revision: item.supersedesId
-                ? `Supersedes ${item.supersedesId}`
-                : 'Initial record',
-              currency: item.isCurrent ? 'Current' : 'Superseded',
+              revision: item.supersedesId ? 'Correction' : 'First record',
+              currency: item.isCurrent ? 'Current' : 'Replaced',
               correctionAllowed: canWrite && item.isCurrent,
             };
           }),
@@ -262,97 +242,46 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
         (data) =>
           data.complete && windows.length === 1
             ? undefined
-            : 'This window is part of the attendance history. Use Previous records or More records to explore the rest.',
+            : 'This page is part of the attendance history. Use Previous records or More records to see the rest.',
       )}
       onRetry={() => void attendance.refetch()}
       onCorrect={(id) => {
         setConfirmation(undefined);
         setCorrectionId(id);
       }}
-      {...(operationId && canWrite
+      {...(operationId && canWrite && (correctionId || confirmation)
         ? {
             recording: {
-              mode: correctionId ? 'correct' : 'record',
+              mode: 'correct' as const,
               stale: Boolean(correctionId && !correction),
-              onCancelCorrection: () => setCorrectionId(undefined),
+              ...(correctionId
+                ? { onCancelCorrection: () => setCorrectionId(undefined) }
+                : {}),
               ...(correction
                 ? {
-                    correction: `Correcting ${correction.attendanceDate} for learner ${personLabel(personNames, correction.learnerId)}. Current state: ${correction.state}.`,
+                    correction: `${correction.learnerName}, ${formatDate(correction.attendanceDate)}. Recorded as ${attendanceStateLabel(correction.state).toLowerCase()}.`,
+                    form: (
+                      <AttendanceCorrectionForm
+                        key={correction.id}
+                        operationId={operationId}
+                        record={correction}
+                        onSaved={() => {
+                          setConfirmation('Correction saved.');
+                          setCorrectionId(undefined);
+                          return attendance.refetch();
+                        }}
+                      />
+                    ),
                   }
                 : {}),
               ...(confirmation
                 ? {
-                    command: { kind: 'accepted', detail: confirmation },
+                    command: {
+                      kind: 'accepted' as const,
+                      detail: confirmation,
+                    },
                   }
                 : {}),
-              form: (
-                <OperationForm
-                  key={correctionId ?? `new:${formEpoch}`}
-                  fields={[
-                    ...(!correction
-                      ? [
-                          attendanceDateField(today),
-                          attendanceLearnerField(operationId),
-                        ]
-                      : []),
-                    {
-                      name: 'state',
-                      label: 'State',
-                      required: true,
-                      type: 'select',
-                      initialValue: correction?.state ?? '',
-                      options: [...stateOptions],
-                    },
-                  ]}
-                  submitLabel={
-                    correction ? 'Save correction' : 'Record attendance'
-                  }
-                  onSubmit={async (values) => {
-                    const state = formText(values['state']) as AttendanceState;
-                    const attendanceDate =
-                      correction?.attendanceDate ??
-                      formText(values['attendanceDate']);
-                    const enrollmentId =
-                      correction?.enrollmentId ??
-                      formText(values['enrollmentId']);
-                    // Arrivals recorded that day are the evidence.
-                    const presenceIds =
-                      state === 'present' ||
-                      state === 'late' ||
-                      state === 'partial'
-                        ? await presenceEvidence(
-                            { client, headers },
-                            { operationId, attendanceDate, enrollmentId },
-                          )
-                        : [];
-                    return unwrap(
-                      await client.POST('/api/v1/daily-attendance', {
-                        headers,
-                        body: {
-                          enrollmentId,
-                          attendanceDate,
-                          state,
-                          ...(correction
-                            ? { priorAttendanceId: correction.id }
-                            : {}),
-                          presenceIds,
-                          idempotencyKey: formText(values['idempotencyKey']),
-                        },
-                      }),
-                    );
-                  }}
-                  onSuccess={() => {
-                    setConfirmation(
-                      correction
-                        ? 'Correction accepted by the server.'
-                        : 'Attendance accepted by the server.',
-                    );
-                    setCorrectionId(undefined);
-                    setFormEpoch((epoch) => epoch + 1);
-                  }}
-                  refresh={[attendance.refetch]}
-                />
-              ),
             },
           }
         : {})}

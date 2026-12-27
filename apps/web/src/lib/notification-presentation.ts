@@ -114,6 +114,8 @@ export function notificationDestination(
       return `/classes/${encodeURIComponent(subject.classId)}/announcements`;
     case 'organization_alert':
       return recordPath({ kind: 'alert', alertId: subject.alertId });
+    case 'safeguarding_report':
+      return '/student-services/safeguarding';
   }
 }
 
@@ -246,6 +248,8 @@ function notificationBody(subject: NotificationSubject | undefined): string {
         : 'Your class posted an announcement.';
     case 'organization_alert':
       return 'Read this urgent notice now.';
+    case 'safeguarding_report':
+      return 'Someone sent a safety report. Review it now.';
     default:
       return 'Open the related workspace for details.';
   }
@@ -323,6 +327,8 @@ function actionLabel(subject: NotificationSubject): string {
       return 'Read announcement';
     case 'organization_alert':
       return 'Read alert';
+    case 'safeguarding_report':
+      return 'Review report';
   }
 }
 

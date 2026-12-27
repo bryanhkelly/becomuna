@@ -1638,6 +1638,19 @@ void test(
           ).trim(),
           '0',
         );
+        const choices = await client.GET(
+          '/api/v1/organizations/{organizationId}/guardian-choices',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { limit: 99 },
+            },
+          },
+        );
+        assert.equal(choices.response.status, 200);
+        assert.ok(
+          choices.data?.items.some((item) => item.personId === IDS.guardian),
+        );
         const authority = await client.POST(
           '/api/v1/organizations/{organizationId}/guardian-authorities',
           {
@@ -2578,6 +2591,7 @@ void test(
         assert.equal(managerDetails.response.status, 200);
         assert.equal(managerDetails.data?.canOffboard, true);
         assert.equal(managerDetails.data?.canRecordQualifications, true);
+        assert.equal(managerDetails.data?.canAddGuardian, true);
         assert.deepEqual(managerDetails.data?.purchases, []);
         assert.ok(managerDetails.data?.communication);
         assert.deepEqual(

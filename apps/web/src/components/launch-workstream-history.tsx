@@ -121,7 +121,7 @@ export function LaunchWorkstreamHistory({
           onRetry={() => void outputs.refetch()}
         >
           {outputs.data?.items.length === 0 ? (
-            <p>No canonical deliverables have been linked yet.</p>
+            <p>Nothing has been linked yet.</p>
           ) : null}
           <ul className="workspace-list">
             {outputs.data?.items.map((item) => (

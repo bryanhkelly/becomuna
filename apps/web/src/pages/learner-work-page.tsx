@@ -171,7 +171,7 @@ export function LearnerWorkPage({ view }: { view: 'assignments' | 'grades' }) {
         learning,
         [],
         learning.data?.complete === false
-          ? 'Additional authorized Classes exist beyond this bounded read.'
+          ? 'More Classes exist than are shown here.'
           : undefined,
       )}
       onRetry={() => void learning.refetch()}

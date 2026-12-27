@@ -3,12 +3,10 @@ import { navigationContext, workspaceRoles } from '../navigation-model.js';
 import { useRegistrarAdmissionQueue } from './admission-queries.js';
 import { unwrap } from './api.js';
 import { localDayRange } from './daily-agenda.js';
-import { useDirectoryOrganization } from './directory-organization.js';
 import { localDaysRange } from './home-tasks.js';
 import { inBatches } from './in-batches.js';
 import { useMySites } from './my-sites.js';
 import { isPersonalContext } from './personal-context.js';
-import { usePersonNames } from './person-names.js';
 import { useOptionalSdkQuery } from './query.js';
 import { localDateKey } from './school-operations.js';
 import {
@@ -210,7 +208,10 @@ function useSessionWork(enabled: boolean) {
       id: 'session-attendance',
       title: 'Attendance not recorded',
       noun: ['session without attendance', 'sessions without attendance'],
-      items: sessionAttendanceTasks(attendance.data?.sessions ?? []),
+      items: sessionAttendanceTasks(
+        attendance.data?.sessions ?? [],
+        localDateKey(new Date()),
+      ),
       complete: attendance.data?.complete !== false,
     },
     {
@@ -232,10 +233,11 @@ function useRegistrarWork(enabled: boolean) {
   const ready = enabled && Boolean(operationId);
   const enrolls =
     ready && !session?.workspace.siteScoped && can('write_enrollment');
-  const attends = ready && can('write_attendance');
+  // Notices and excuses are decided in the operation-wide attendance page.
+  const attends =
+    ready && !session?.workspace.siteScoped && can('write_attendance');
   const transfers =
     ready && (can('write_academic_record') || can('write_enrollment'));
-  const directory = useDirectoryOrganization();
   const applications = useRegistrarAdmissionQueue(operationId, null, enrolls);
   const notices = useOptionalSdkQuery(
     attends,
@@ -289,10 +291,7 @@ function useRegistrarWork(enabled: boolean) {
         }),
       ),
   );
-  // These two lists carry no names, so the directory supplies them.
-  const unnamed =
-    (notices.data?.items.length ?? 0) + (excuses.data?.items.length ?? 0);
-  const names = usePersonNames(unnamed ? directory : undefined);
+  const today = localDateKey(new Date());
   const groups: WorkGroup[] = [
     {
       id: 'applications',
@@ -305,14 +304,14 @@ function useRegistrarWork(enabled: boolean) {
       id: 'absence-notices',
       title: 'Absence notices',
       noun: ['absence notice to acknowledge', 'absence notices to acknowledge'],
-      items: absenceNoticeTasks(notices.data?.items ?? [], names),
+      items: absenceNoticeTasks(notices.data?.items ?? [], today),
       complete: notices.data?.complete !== false,
     },
     {
       id: 'excuses',
       title: 'Excuse requests',
       noun: ['excuse request to review', 'excuse requests to review'],
-      items: excuseTasks(excuses.data?.items ?? [], names),
+      items: excuseTasks(excuses.data?.items ?? []),
       complete: excuses.data?.complete !== false,
     },
     {
@@ -326,7 +325,7 @@ function useRegistrarWork(enabled: boolean) {
       id: 'transfers',
       title: 'Records transfers',
       noun: ['records transfer to send', 'records transfers to send'],
-      items: transferTasks(records.data?.items ?? []),
+      items: transferTasks(records.data?.items ?? [], today),
       complete: !records.data?.nextCursor,
     },
   ];
@@ -404,7 +403,7 @@ function useSiteWork(enabled: boolean) {
       id: 'attendance-gaps',
       title: 'Attendance gaps, last 7 days',
       noun: ['day with missing attendance', 'days with missing attendance'],
-      items: attendanceGapTasks(attendance.data?.items ?? []),
+      items: attendanceGapTasks(attendance.data?.items ?? [], to),
       complete: true,
     },
   ];

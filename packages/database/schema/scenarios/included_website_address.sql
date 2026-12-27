@@ -1,4 +1,4 @@
--- 0206 A published website opens at an address on Becomuna, only while its
+-- 0210 A published website opens at an address on Becomuna, only while its
 -- site's launch approval stands, whichever of the two comes first. Nobody can
 -- request one, another tenant reads nothing, and a withdrawn site closes.
 -- Rolled back.

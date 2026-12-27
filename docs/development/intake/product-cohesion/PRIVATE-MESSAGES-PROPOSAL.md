@@ -55,7 +55,7 @@ This stays in cycle 3, so a child has the private way to reach staff first. Conv
 | A. Private messages | Adds a conversation kind; changes the inbox's rules  | API release first, then the database |
 | B. Safety alerts    | Adds replies and notices; narrows who opens a report | API release first, then the database |
 
-Another workstream is taking 0206, so these are expected to be 0207 and 0208. They are reserved on main only after approval.
+These are 0211 and 0212.
 
 ## How it is accepted
 

@@ -12,17 +12,19 @@ import {
   RecordFacts,
   Stack,
 } from '@becomuna/brentwood';
-import { iterateCollection, type paths } from '@becomuna/sdk';
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { iterateCollection } from '@becomuna/sdk';
+import { useMemo, useState, type FormEvent } from 'react';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import {
+  isSelf,
+  useSafeguardingSubmission,
+  type ReportBody,
+} from '../lib/safeguarding-submission.js';
+import { LearnerSafetyReport } from './learner-safety-report.js';
 
-type ReportBody =
-  paths['/api/v1/safeguarding-reports']['post']['requestBody']['content']['application/json'];
-type Receipt =
-  paths['/api/v1/safeguarding-reports']['post']['responses'][200]['content']['application/json'];
 type Category = ReportBody['category'];
 type Source = ReportBody['source'];
 
@@ -50,35 +52,22 @@ interface ReportTarget {
   contextId: string | null;
 }
 
-function isSelf(session: ReturnType<typeof useSession>['session']): boolean {
-  return Boolean(
-    session &&
-    session.context.grantKind === 'self' &&
-    session.context.representedPersonId === session.actor.personId,
-  );
-}
-
 export function SafeguardingReportForm({ target }: { target: ReportTarget }) {
-  const { context } = useApiContext();
-  const { headers, session } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { session } = useSession();
   const [category, setCategory] = useState<Category | ''>('');
   const [source, setSource] = useState<Source | ''>('');
   const [observedAt, setObservedAt] = useState('');
   const [observation, setObservation] = useState('');
   const [actionTaken, setActionTaken] = useState('');
-  const [attempt, setAttempt] = useState<ReportBody>();
-  const [receipt, setReceipt] = useState<Receipt>();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
-  const busy = useRef(false);
+  const { attempt, receipt, pending, error, setError, send } =
+    useSafeguardingSubmission(
+      target.contextKind,
+      'No receipt was confirmed. Use your designated reporting channel now if help is needed. You can retry this exact report without creating a duplicate.',
+    );
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy.current || receipt || !isSelf(session)) return;
-    setError('');
-    let body = attempt;
-    if (!body) {
+    const accepted = await send(() => {
       const time = new Date(observedAt);
       if (
         !category ||
@@ -93,9 +82,9 @@ export function SafeguardingReportForm({ target }: { target: ReportTarget }) {
         setError(
           'Complete the fields with factual information and a valid time.',
         );
-        return;
+        return undefined;
       }
-      body = {
+      return {
         operationId: target.operationId,
         personId: target.personId,
         contextKind: target.contextKind,
@@ -107,34 +96,11 @@ export function SafeguardingReportForm({ target }: { target: ReportTarget }) {
         actionTaken: actionTaken.trim(),
         idempotencyKey: crypto.randomUUID(),
       };
-      setAttempt(body);
-    }
-    busy.current = true;
-    setPending(true);
-    try {
-      const result = await client.POST('/api/v1/safeguarding-reports', {
-        ...(target.contextKind === 'self' ? {} : { headers }),
-        body,
-      });
-      const accepted = unwrap(result);
-      if (accepted.state !== 'received' || !accepted.reportId) {
-        throw new Error('Receipt unavailable.');
-      }
-      setReceipt(accepted);
-      setAttempt(undefined);
-      setObservation('');
-      setActionTaken('');
-      setObservedAt('');
-    } catch {
-      // Keep the exact request and idempotency key for an uncertain outcome.
-      // Do not echo restricted narrative, internal exceptions or raw payloads.
-      setError(
-        'No receipt was confirmed. Use your designated reporting channel now if help is needed. You can retry this exact report without creating a duplicate.',
-      );
-    } finally {
-      busy.current = false;
-      setPending(false);
-    }
+    });
+    if (!accepted) return;
+    setObservation('');
+    setActionTaken('');
+    setObservedAt('');
   }
 
   if (!isSelf(session)) {
@@ -267,84 +233,6 @@ export function SafeguardingReportForm({ target }: { target: ReportTarget }) {
   );
 }
 
-function LearnerReports() {
-  const { context } = useApiContext();
-  const { session, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
-  const [placementId, setPlacementId] = useState('');
-  const choices = useSdkQuery(scopeKey + ':safeguarding-placements', (signal) =>
-    iterateCollection(
-      async (cursor) =>
-        unwrap(
-          await client.GET('/api/v1/me/participation', {
-            signal,
-            params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
-          }),
-        ),
-      { maxPages: 10, signal },
-    ),
-  );
-  const active = (choices.data?.items ?? []).filter(
-    (item) =>
-      item.state === 'active' &&
-      (!item.startsAt || Date.parse(item.startsAt) <= Date.now()) &&
-      (!item.endsAt || Date.parse(item.endsAt) > Date.now()),
-  );
-  const selected = active.find((item) => item.id === placementId);
-  return (
-    <Panel title="Choose the learning program">
-      <QueryState
-        loading={
-          choices.loading ? 'Loading your authorized placements.' : undefined
-        }
-        error={
-          choices.error instanceof Error ? choices.error.message : undefined
-        }
-        onRetry={() => void choices.refetch()}
-        isEmpty={!choices.loading && active.length === 0}
-        empty={
-          <EmptyState
-            title="No active reporting placement"
-            description="Use the designated reporting channel for other concerns."
-          />
-        }
-      >
-        <Field label="Class">
-          <Select
-            value={placementId}
-            onChange={(event) => setPlacementId(event.target.value)}
-          >
-            <option value="">Select your Class</option>
-            {active.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.title}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        {selected && session ? (
-          <SafeguardingReportForm
-            key={scopeKey + ':' + selected.id}
-            target={{
-              operationId: selected.operationId,
-              personId: session.actor.personId,
-              label: selected.title,
-              contextKind: 'self',
-              contextId: null,
-            }}
-          />
-        ) : null}
-        {choices.data && !choices.data.complete ? (
-          <Notice tone="info">
-            This is a bounded placement list. Use the designated reporting
-            channel if your Class is not shown.
-          </Notice>
-        ) : null}
-      </QueryState>
-    </Panel>
-  );
-}
-
 function GuardianReports() {
   const { context } = useApiContext();
   const { session, operationId, scopeKey, organizationHeaders } = useSession();
@@ -440,8 +328,9 @@ export function PersonalSafeguardingReports({ family }: { family: boolean }) {
     return (
       <Panel title="Report a safety concern">
         <p>
-          Reports must be attributed to the person submitting them, not the
-          represented learner.
+          {family
+            ? 'Reports must be attributed to the person submitting them, not the represented learner.'
+            : 'You can only send a report from your own account.'}
         </p>
         {own ? (
           <Button
@@ -449,7 +338,7 @@ export function PersonalSafeguardingReports({ family }: { family: boolean }) {
             disabled={contextPending}
             onClick={() => void selectContext(own.grantId)}
           >
-            Switch to my own context
+            {family ? 'Switch to my own context' : 'Switch to my account'}
           </Button>
         ) : null}
       </Panel>
@@ -458,6 +347,6 @@ export function PersonalSafeguardingReports({ family }: { family: boolean }) {
   return family ? (
     <GuardianReports key={scopeKey} />
   ) : (
-    <LearnerReports key={scopeKey} />
+    <LearnerSafetyReport key={scopeKey} />
   );
 }

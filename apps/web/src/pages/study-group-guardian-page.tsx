@@ -131,7 +131,7 @@ function GuardianQueue({ classId }: { classId: string }) {
     <GuardianPermissionsPage
       {...frame}
       permissions={{
-        state: queryView(query, 'Loading authorized guardian permissions.'),
+        state: queryView(query, 'Loading guardian permissions.'),
         items: items.map((item) => {
           const child = children.find(
             (entry) => entry.personId === item.dependentId,

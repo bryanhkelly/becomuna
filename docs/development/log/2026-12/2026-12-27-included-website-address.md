@@ -6,7 +6,7 @@ Date: 2026-12-27 UTC. Product owner directed, December 27: "Yes, start on making
 
 No published website could be opened. A requested address was saved as pending and nothing ever made one active; the launch test did it by hand in the database.
 
-- **Migration `0206-included-website-address`.** Publishing a website, or approving its site's launch, gives it an address such as `harbor-school--new-hall`. It is live only while the launch approval stands. A requested domain must have a dot, so nobody can request an included address. Two triggers bring the address up to date; no existing function is replaced.
+- **Migration `0210-included-website-address`.** Publishing a website, or approving its site's launch, gives it an address such as `harbor-school--new-hall`. It is live only while the launch approval stands. A requested domain must have a dot, so nobody can request an included address. Two triggers bring the address up to date; no existing function is replaced.
 - **API.** `getWebsiteAddress` returns the address and whether it is live, awaiting launch approval or not published.
 - **Web.** Website and brand shows the address after publishing, as a link, and beside the published revision. The public website page accepts it.
 
@@ -19,7 +19,7 @@ Nobody has opened the page in a browser yet.
 
 ## Remaining work
 
-- Release the API, then apply the migration to primary after `0204` and `0205`, each with the product owner's authorization. Until then published websites there cannot be opened.
+- Release the API, then apply the migration to primary after `0205` to `0209`. The product owner authorized that on December 27. Until then published websites there cannot be opened.
 - A site's own domain: Cloudflare configuration, ownership and certificate checks, and a web application that recognizes the domain.
 
 ## References

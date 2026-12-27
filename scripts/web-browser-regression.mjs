@@ -1998,7 +1998,7 @@ try {
             .click();
           assert.equal((await registeredJoined).status(), 200);
           await learnerPage
-            .getByText('Your classroom connection is recorded by the server.', {
+            .getByText('You are connected to the classroom.', {
               exact: true,
             })
             .waitFor();
@@ -2012,7 +2012,7 @@ try {
             .getByRole('button', { name: 'Leave classroom', exact: true })
             .click();
           await learnerPage
-            .getByText('The server accepted your disconnect request.', {
+            .getByText('You are disconnected.', {
               exact: true,
             })
             .waitFor();
@@ -2372,7 +2372,7 @@ try {
           .click();
         assert.equal((await joined).status(), 200);
         await page
-          .getByText('Your classroom connection is recorded by the server.', {
+          .getByText('You are connected to the classroom.', {
             exact: true,
           })
           .waitFor();
@@ -2400,7 +2400,7 @@ try {
           .getByRole('button', { name: 'Leave classroom', exact: true })
           .click();
         await page
-          .getByText('The server accepted your disconnect request.', {
+          .getByText('You are disconnected.', {
             exact: true,
           })
           .waitFor();
@@ -3967,7 +3967,7 @@ try {
         visited.add(studioDestination);
 
         // Create a site returns to the unfinished launch instead of starting
-        // another site, and /site/settings opens this person's site settings.
+        // another site, and Operations groups the work and opens the site.
         await page.goto(new URL('/site/new', webUrl).toString());
         await page.waitForURL(opens(studioDestination));
         await page
@@ -3978,6 +3978,35 @@ try {
           .getByRole('heading', { name: 'Create your site', exact: true })
           .waitFor();
         await page.goto(new URL('/site/settings', webUrl).toString());
+        await page
+          .getByRole('heading', { level: 1, name: 'Operations', exact: true })
+          .waitFor();
+        // This leader holds no student permissions, so Students is left out.
+        for (const name of [
+          'Needs attention',
+          'Communications',
+          'Organization',
+        ])
+          await page
+            .getByRole('main')
+            .getByRole('heading', { level: 2, name, exact: true })
+            .waitFor();
+        await page
+          .getByRole('main')
+          .getByRole('status')
+          .filter({ hasText: 'Checking' })
+          .waitFor({ state: 'detached' });
+        for (const width of [390, 1440]) {
+          await inspect(page, 'site leader operations', width);
+          await page.screenshot({
+            path: evidence + `/operations-${width}.png`,
+            fullPage: true,
+          });
+        }
+        await page
+          .getByRole('button', { name: /^Open settings for / })
+          .first()
+          .click();
         await page.waitForURL((url) =>
           /^\/organizations\/[^/]+\/sites\/[^/]+\/settings$/.test(appPath(url)),
         );
@@ -4052,7 +4081,7 @@ try {
         assert.equal((await initialAttendance).status(), 200);
         const state = page.getByRole('combobox', { name: 'Attendance state' });
         const history = page.getByRole('combobox', {
-          name: 'Revision visibility',
+          name: 'Records to show',
         });
         await state.selectOption('late');
         await page.waitForURL(
@@ -4696,6 +4725,21 @@ try {
           check: 'people-my-contacts',
         });
       }
+      // Everyone reaches People from Messages, in their menu or not.
+      await page.goto(webUrl + '/messages');
+      await page
+        .getByRole('main')
+        .getByRole('button', { name: 'People', exact: true })
+        .click();
+      await page.waitForURL((url) => url.pathname === '/people');
+      await page
+        .getByRole('heading', { level: 1, name: 'People', exact: true })
+        .waitFor();
+      coverage.push({
+        persona: persona.key,
+        destination: '/people',
+        check: 'people-from-messages',
+      });
       assert.deepEqual(pageErrors, [], persona.key + ': browser errors');
     } finally {
       await context.close();
@@ -4840,14 +4884,169 @@ try {
     await family.keyboard.press('Escape');
     await changeDrawer.waitFor({ state: 'hidden' });
     await family.getByText(/^Add.*, Family robotics \(open\)/).waitFor();
-    // The request reaches the registrar's Work queue by name and opens there.
-    await visitSchoolPage(
-      registrarPage,
-      'registrar',
-      '/work',
-      'Class changes to decide (1)',
+    // Two absence notices, one for a past day and one for later, so
+    // the queue has overdue and waiting work of more than one kind.
+    execFileSync(
+      'psql',
+      [
+        '-d',
+        owner.toString(),
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-X',
+        '-q',
+        '-c',
+        `INSERT INTO attendance_absence_notices(id,enrollment_id,attendance_date,reported_by,reason)
+           SELECT gen_random_uuid(),e.id,current_date+gap.days,e.person_id,gap.reason
+           FROM (SELECT e.id,e.person_id FROM enrollments e
+             JOIN persons p ON p.id=e.person_id
+             JOIN deployments d ON d.id=e.deployment_id
+             WHERE p.given_name='Mila' AND p.family_name='Harbor' AND e.state='active'
+               AND d.operation_id='10000000-0000-4000-8000-000000003001'
+             LIMIT 1) e
+           CROSS JOIN (VALUES (-2,'Browser past absence'),(3,'Browser later absence')) gap(days,reason);`,
+      ],
+      { stdio: 'inherit' },
     );
-    await registrarPage.getByText('Add Family robotics').waitFor();
+    // The request reaches the registrar's Work queue by name: overdue work
+    // first, one kind at a time when chosen, and each item leads to the next.
+    await visitSchoolPage(registrarPage, 'registrar', '/work', 'Work queue');
+    await registrarPage.getByText(/Add Family robotics/).waitFor();
+    const queueHeadings = await registrarPage
+      .getByRole('main')
+      .getByRole('heading', { level: 3 })
+      .allTextContents();
+    assert.match(queueHeadings[0] ?? '', /^Overdue \(/);
+    await registrarPage
+      .getByRole('combobox', { name: /^Show/ })
+      .selectOption({ label: 'Absence notices (2)' });
+    await registrarPage.waitForURL(
+      (url) => url.searchParams.get('type') === 'absence-notices',
+    );
+    await registrarPage
+      .getByText(/Add Family robotics/)
+      .waitFor({ state: 'detached' });
+    await registrarPage
+      .getByRole('button', { name: /^Acknowledge/ })
+      .first()
+      .click();
+    await registrarPage.waitForURL(
+      (url) => url.pathname === '/attendance' && url.searchParams.has('notice'),
+    );
+    const progress = registrarPage.getByRole('region', {
+      name: 'Work queue progress',
+    });
+    await progress.getByText('Work queue: 1 of 2').waitFor();
+    await registrarPage.getByText('Browser past absence').waitFor();
+    // Mila holds no role in the organization. Enrollment alone affiliates a
+    // learner, so the name opens Mila's record and People lists them.
+    await registrarPage
+      .getByRole('main')
+      .getByRole('link', { name: 'Mila Harbor', exact: true })
+      .click();
+    await registrarPage.waitForURL((url) =>
+      /^\/organizations\/[^/]+\/people\/[^/]+$/.test(appPath(url)),
+    );
+    await registrarPage
+      .getByRole('heading', { name: /Mila Harbor/ })
+      .first()
+      .waitFor();
+    await registrarPage
+      .getByText('Enrolled', { exact: true })
+      .first()
+      .waitFor();
+    for (const width of [390, 1440]) {
+      await inspect(registrarPage, 'registrar enrolled learner', width);
+      await registrarPage.screenshot({
+        path: evidence + `/enrolled-learner-record-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await registrarPage.goBack();
+    await registrarPage.getByText('Browser past absence').waitFor();
+    assert.equal(
+      await registrarPage.getByText('Browser later absence').count(),
+      0,
+      'only the chosen notice is shown',
+    );
+    for (const width of [390, 1440]) {
+      await inspect(registrarPage, 'registrar one absence notice', width);
+      await registrarPage.screenshot({
+        path: evidence + `/work-item-notice-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await registrarPage
+      .getByRole('button', { name: 'Acknowledge notice' })
+      .click();
+    await registrarPage
+      .getByRole('group', { name: 'Selected request' })
+      .getByText('acknowledged', { exact: true })
+      .waitFor();
+    await progress.getByRole('button', { name: /^Next item: / }).click();
+    await registrarPage.getByText('Browser later absence').waitFor();
+    await progress.getByText('Work queue: 2 of 2').waitFor();
+    assert.equal(
+      await progress.getByRole('button', { name: /^Next/ }).count(),
+      0,
+    );
+    await progress.getByRole('button', { name: 'Back to Work queue' }).click();
+    await registrarPage.waitForURL((url) => url.pathname === '/work');
+    // Attendance is marked and corrected by choosing, never by typing an ID.
+    await registrarPage.goto(webUrl + '/attendance');
+    await registrarPage
+      .getByRole('combobox', { name: /^Learners to show/ })
+      .selectOption({ label: 'Everyone enrolled' });
+    await registrarPage
+      .getByRole('combobox', { name: /^Mark Mila Harbor/ })
+      .first()
+      .selectOption('absent');
+    await registrarPage
+      .getByRole('button', { name: 'Save attendance' })
+      .click();
+    await registrarPage.getByText('Attendance saved for 1 learner.').waitFor();
+    assert.equal(await registrarPage.getByLabel(/ID/).count(), 0);
+    const records = registrarPage.getByRole('table', {
+      name: /^Official daily attendance/,
+    });
+    await records
+      .getByRole('row', { name: /Mila Harbor/ })
+      .first()
+      .getByRole('button')
+      .click();
+    await registrarPage
+      .getByRole('menuitem', { name: /^Correct attendance/ })
+      .click();
+    const correction = registrarPage.getByRole('group', {
+      name: 'Attendance correction',
+    });
+    await correction
+      .getByText(/only absent or excused can be chosen/)
+      .waitFor();
+    for (const width of [390, 1440]) {
+      await inspect(registrarPage, 'registrar corrects attendance', width);
+      await registrarPage.screenshot({
+        path: evidence + `/attendance-correction-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await correction
+      .getByRole('combobox', { name: /^Correct attendance to/ })
+      .selectOption('excused');
+    await correction.getByRole('button', { name: 'Save correction' }).click();
+    await registrarPage.getByText('Correction saved.').waitFor();
+    await registrarPage.goto(webUrl + '/people');
+    await registrarPage
+      .getByRole('main')
+      .getByText('Mila Harbor')
+      .first()
+      .waitFor();
+    await registrarPage.screenshot({
+      path: evidence + '/people-enrolled-learners-1440.png',
+      fullPage: true,
+    });
+    await visitSchoolPage(registrarPage, 'registrar', '/work', 'Work queue');
+    await registrarPage.getByText(/Add Family robotics/).waitFor();
     await registrarPage.screenshot({
       path: evidence + '/work-queue-registrar-1440.png',
       fullPage: true,
@@ -4856,8 +5055,16 @@ try {
     await registrarPage.waitForURL(
       (url) =>
         url.pathname === '/enrollments' &&
-        url.searchParams.get('queue') === 'course-changes',
+        url.searchParams.get('queue') === 'course-changes' &&
+        url.searchParams.has('request'),
     );
+    await registrarPage
+      .getByRole('link', { name: 'Show all class changes' })
+      .waitFor();
+    await registrarPage.screenshot({
+      path: evidence + '/work-item-class-change-1440.png',
+      fullPage: true,
+    });
     // The queue's old address opens the same place in Enrollment.
     await visitSchoolPage(
       registrarPage,
@@ -5358,9 +5565,7 @@ try {
     await staffMain
       .getByRole('heading', { name: 'Work queue', exact: true })
       .waitFor();
-    await staffMain
-      .getByRole('heading', { name: 'Work to grade (1)', exact: true })
-      .waitFor();
+    await staffMain.getByText(/^Submission to grade · /).waitFor();
     await staffMain.getByText('Browser unrecorded session').waitFor();
     await staffMain.getByText('Learners not recorded: 1 of 1').waitFor();
     for (const width of [390, 1440]) {
@@ -5379,19 +5584,18 @@ try {
     await staffMain.getByLabel('Points', { exact: true }).fill('9');
     await staffMain.getByRole('button', { name: 'Save grade draft' }).click();
     await staffMain.getByText('Current points 9').waitFor();
+    await staffMain.getByText('Grade saved, ready for release.').waitFor();
     // The retired gradebook address opens the queue, now holding the release.
     await teacherPage.goto(webUrl + '/teaching/gradebook');
     await teacherPage.waitForURL((url) => url.pathname === '/work');
-    await staffMain
-      .getByRole('heading', { name: 'Grades to release (1)', exact: true })
-      .waitFor();
+    await staffMain.getByText(/^Grade to release · /).waitFor();
     await staffMain.getByRole('button', { name: /^Release grade/ }).click();
     await staffMain.getByRole('button', { name: 'Release revision' }).click();
     await teacherPage
       .getByRole('dialog')
       .getByRole('button', { name: /^(Confirm|Continue|Release)/ })
       .click();
-    await staffMain.getByText(/ is released\.$/).waitFor();
+    await staffMain.getByText(/^The grade for .+ is released\.$/).waitFor();
     await teacherPage.goto(webUrl + '/work');
     await staffMain.getByText('Browser unrecorded session').waitFor();
     assert.equal(
@@ -5431,7 +5635,105 @@ try {
         fullPage: true,
       });
     }
+    // A learner's safety report asks two questions and names its readers.
+    await learnerPage.goto(webUrl + '/learning/support');
+    await learnerPage
+      .getByRole('heading', { name: 'Tell us about something unsafe' })
+      .waitFor();
+    await learnerPage
+      .getByText(/Only the safeguarding team can open/)
+      .waitFor();
+    const classChoice = learnerPage.getByRole('combobox', {
+      name: /^Which class are you in/,
+    });
+    if (await classChoice.count()) await classChoice.selectOption({ index: 1 });
+    await learnerPage.getByRole('button', { name: 'Send report' }).click();
+    await learnerPage.getByText('Tell us what happened.').waitFor();
+    await learnerPage
+      .getByRole('textbox', { name: /^What happened/ })
+      .fill('Browser safety report');
+    await learnerPage.getByRole('radio', { name: 'No', exact: true }).check();
+    await learnerPage.getByText(/^Get help now\./).waitFor();
+    for (const width of [390, 1440]) {
+      await inspect(learnerPage, 'learner safety report', width);
+      await learnerPage.screenshot({
+        path: evidence + `/learner-safety-report-${width}.png`,
+        fullPage: true,
+      });
+    }
+    // Without a safeguarding team the server refuses, and the learner is told
+    // plainly that nothing was sent.
+    await learnerPage.getByRole('button', { name: 'Send report' }).click();
+    await learnerPage.getByText(/^Your report was not sent\./).waitFor();
+    execFileSync(
+      'psql',
+      [
+        '-d',
+        owner.toString(),
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-X',
+        '-q',
+        '-c',
+        `INSERT INTO capabilities(id,code,name)
+           SELECT gen_random_uuid(),'safeguarding_intake','Safeguarding intake'
+           WHERE NOT EXISTS(SELECT 1 FROM capabilities WHERE code='safeguarding_intake');
+         INSERT INTO operation_capabilities(id,operation_id,capability_id,capability_code,enabled)
+           SELECT gen_random_uuid(),'10000000-0000-4000-8000-000000003001',id,code,true
+           FROM capabilities WHERE code='safeguarding_intake';`,
+      ],
+      { stdio: 'inherit' },
+    );
+    await learnerPage.getByRole('button', { name: 'Send report' }).click();
+    await learnerPage.getByText(/^We got your report\./).waitFor();
+    // The registrar may review reports here, so they are told, without a word
+    // of what the report says.
+    await registrarPage.goto(webUrl + '/notifications');
+    await registrarPage
+      .getByRole('main')
+      .getByText('New safety report to review')
+      .first()
+      .waitFor();
+    assert.equal(
+      await registrarPage.getByText('Browser safety report').count(),
+      0,
+      'the notice carries nothing from the report',
+    );
+    for (const width of [390, 1440]) {
+      await inspect(registrarPage, 'registrar safety report notice', width);
+      await registrarPage.screenshot({
+        path: evidence + `/safety-report-notice-${width}.png`,
+        fullPage: true,
+      });
+    }
+    // The phone bar holds the most used places, and the rest is under More.
+    await learnerPage.setViewportSize({ width: 390, height: 844 });
+    const phoneBar = learnerPage.getByRole('navigation', {
+      name: 'Mobile primary destinations',
+    });
+    assert.deepEqual(await phoneBar.getByRole('link').allTextContents(), [
+      'Home',
+      'My Learning',
+      'Assignments',
+      'Messages',
+    ]);
+    await phoneBar.getByRole('link', { name: 'Messages' }).click();
+    await learnerPage.waitForURL((url) => url.pathname === '/messages');
+    await learnerPage.screenshot({ path: evidence + '/phone-bar-390.png' });
+    // Everyone reaches People from Messages, in their menu or not.
+    await learnerPage
+      .getByRole('main')
+      .getByRole('button', { name: 'People', exact: true })
+      .click();
+    await learnerPage.waitForURL(
+      (url) => url.pathname === '/people' && !url.searchParams.has('message'),
+    );
+    await learnerPage
+      .getByRole('heading', { name: 'People' })
+      .first()
+      .waitFor();
     // New message: find someone by name in Messages, then talk both ways.
+    await learnerPage.setViewportSize({ width: 1440, height: 900 });
     await learnerPage.goto(webUrl + '/messages');
     await learnerPage.getByRole('button', { name: 'New message' }).click();
     const recipient = learnerPage.getByRole('combobox', { name: /^To/ });
@@ -5813,6 +6115,38 @@ try {
     );
     // The leader of the organization's only site browses, orders and sells.
     const siteLeaderPage = await openSchoolPage('site-leader');
+    // Noor is enrolled without a role, and Ruth's guardian role is not at the
+    // site. The site's leader can still add Ruth as a guardian, and undo it.
+    const leaderMain = siteLeaderPage.getByRole('main');
+    await siteLeaderPage.goto(
+      webUrl +
+        `/organizations/${harborOrganization}/people/10000011-0000-4000-8000-000000000030?section=relationships`,
+    );
+    await leaderMain
+      .getByRole('heading', { name: 'Add a guardian', exact: true })
+      .waitFor();
+    await leaderMain
+      .getByRole('combobox', { name: /^Guardian/ })
+      .selectOption({ label: 'Ruth Guardian' });
+    await leaderMain.getByRole('checkbox', { name: 'Attendance' }).check();
+    for (const width of [390, 1440]) {
+      await inspect(siteLeaderPage, 'site leader adds a guardian', width);
+      await siteLeaderPage.screenshot({
+        path: evidence + `/add-guardian-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await leaderMain.getByRole('button', { name: 'Add guardian' }).click();
+    await leaderMain.getByText('Guardian added.').waitFor();
+    await leaderMain
+      .getByRole('button', { name: 'Revoke authority for Ruth Guardian' })
+      .click();
+    await leaderMain.getByText(/^Revoked /).waitFor();
+    // A registrar reads the record but is not offered this.
+    await registrarPage.goto(siteLeaderPage.url());
+    await registrarPage
+      .getByText('An administrator or the site leader can add a guardian.')
+      .waitFor();
     await siteLeaderPage.goto(webUrl + '/marketplace');
     await siteLeaderPage
       .getByRole('tab', { name: 'Publisher hub', exact: true })

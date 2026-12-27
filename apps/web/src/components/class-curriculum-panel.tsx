@@ -141,7 +141,7 @@ function StudyControls({
       },
       (id) => {
         setCompleted((current) => new Set([...current, activityId]));
-        setNotice(`Completion ${id} was recorded by the server.`);
+        setNotice(`Completion ${id} was recorded.`);
       },
       true,
     );
@@ -174,7 +174,7 @@ function StudyControls({
   return (
     <Panel
       title="Study and completion"
-      description="Only explicit events and API-confirmed completion are recorded. Playback and elapsed browser time are not evidence."
+      description="Your progress is saved when you finish an activity. Watching a video alone does not count."
     >
       <div className="action-row">
         <Button
@@ -278,7 +278,7 @@ function LessonNotes({
   return (
     <Panel
       title="Private lesson note"
-      description="Visible only through the learner's authorized note projection."
+      description="Only you and people allowed to see your notes can read this."
     >
       <QueryState
         loading={notes.loading ? 'Loading your private note.' : undefined}
@@ -481,12 +481,12 @@ export function CurriculumPanel({
                       variant="outline"
                       onClick={() => openResource(selected.activityId, assetId)}
                     >
-                      Open authorized resource
+                      Open file
                     </Button>
                   ))}
                 </div>
               ) : (
-                <p>No authorized resource is attached.</p>
+                <p>No file is attached.</p>
               )}
             </Panel>
             <LessonNotes
@@ -499,7 +499,7 @@ export function CurriculumPanel({
         ) : null}
         <Panel
           title="Course attempts"
-          description="A repeat is a distinct server-authorized attempt, never a duplicate enrollment."
+          description="Take the class again as a new attempt."
         >
           <Button
             type="button"

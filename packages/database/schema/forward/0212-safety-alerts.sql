@@ -28,7 +28,7 @@ CREATE TABLE public.safety_alerts (
   about_id uuid,
   CONSTRAINT safety_alerts_pkey PRIMARY KEY (id),
   CONSTRAINT safety_alerts_report_id_key UNIQUE (report_id),
-  CONSTRAINT safety_alerts_report_id_fkey FOREIGN KEY (report_id) REFERENCES public.safeguarding_reports(id),
+  CONSTRAINT safety_alerts_report_id_fkey FOREIGN KEY (report_id) REFERENCES public.safeguarding_reports(id) DEFERRABLE INITIALLY DEFERRED,
   CONSTRAINT safety_alerts_about_id_fkey FOREIGN KEY (about_id) REFERENCES public.persons(id)
 );
 REVOKE ALL ON public.safety_alerts FROM PUBLIC, becomuna_app;
@@ -332,9 +332,10 @@ BEGIN
     RAISE EXCEPTION 'safety alerts unavailable' USING ERRCODE='insufficient_privilege';
   END IF;
   PERFORM becomuna_auth.require_safeguarding_coverage(p_operation, v_actor, v_actor, p_about);
+  -- First, so the report's own notice knows this is an alert.
+  INSERT INTO safety_alerts(id, report_id, about_id) VALUES (gen_random_uuid(), p_report, p_about);
   PERFORM becomuna_auth.submit_safeguarding_observation(p_session, p_digest, p_report, p_operation, v_actor,
     'self', NULL, NULL, now(), 'other', 'disclosed', p_body, 'Not asked in a safety alert.');
-  INSERT INTO safety_alerts(id, report_id, about_id) VALUES (gen_random_uuid(), p_report, p_about);
   PERFORM becomuna_auth.notify_safety_alert_team(p_report);
   RETURN p_report;
 END $$;
@@ -452,6 +453,49 @@ BEGIN
   ORDER BY r.received_at DESC, r.id DESC LIMIT greatest(1, least(coalesce(p_limit, 50), 100));
 END $$;
 
+-- As 0206, with a learner's guardians left out here too: they cannot open the
+-- report, so they are not told there is one.
+CREATE OR REPLACE FUNCTION becomuna_auth.safeguarding_report_reviewers(
+  p_operation uuid,p_reporter uuid,p_subject uuid
+) RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT DISTINCT pe.id
+  FROM public.entity_refs ref
+  JOIN public.role_assignments ra ON becomuna_auth.scope_covers(ra.scope_id,ref.id)
+  JOIN public.role_permissions rp ON rp.role_id=ra.role_id
+  JOIN public.permissions perm ON perm.id=rp.permission_id AND perm.code='write_safeguarding'
+  JOIN public.persons pe ON pe.id=ra.person_id AND pe.status='active'
+  WHERE ref.kind='operation' AND ref.operation_id=p_operation
+    AND ra.revoked_at IS NULL AND ra.valid_from<=now() AND (ra.valid_to IS NULL OR ra.valid_to>now())
+    AND pe.id IS DISTINCT FROM p_reporter AND pe.id IS DISTINCT FROM p_subject
+    AND NOT coalesce(becomuna_auth.safeguarding_left_out(pe.id,p_subject,NULL),false)
+    AND EXISTS(SELECT 1 FROM public.account_person_grants g JOIN public.accounts a ON a.id=g.account_id
+      WHERE g.person_id=pe.id AND g.grant_kind='self' AND g.revoked_at IS NULL
+        AND g.valid_from<=now() AND (g.valid_to IS NULL OR g.valid_to>now()) AND a.status='active')
+$$;
+
+-- As 0206, except that a safety alert sends its own notice.
+CREATE OR REPLACE FUNCTION becomuna_auth.notify_safeguarding_report_received()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v_recipient uuid;
+BEGIN
+  IF EXISTS(SELECT 1 FROM public.safety_alerts alert WHERE alert.report_id=NEW.id) THEN RETURN NEW; END IF;
+  FOR v_recipient IN
+    SELECT becomuna_auth.safeguarding_report_reviewers(
+      NEW.operation_id,NEW.reporter_id,(NEW.report->>'subjectId')::uuid)
+  LOOP
+    INSERT INTO public.notifications(id,person_id,kind,payload,state)
+    VALUES(md5('safeguarding-report:'||NEW.id::text||':'||v_recipient::text)::uuid,v_recipient,'safety',
+      jsonb_build_object('source','safeguarding_report','reportId',NEW.id::text,
+        'operationId',NEW.operation_id::text),'unread')
+    ON CONFLICT (id) DO NOTHING;
+  END LOOP;
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  RAISE WARNING 'safeguarding report % was kept, but its notice failed: %',NEW.id,SQLSTATE;
+  RETURN NEW;
+END $$;
+
 -- ---------------------------------------------------------------------------
 -- Notifications. Replies to the learner stay inside the app: an email or a
 -- push message could reach a guardian.
@@ -522,7 +566,7 @@ AS $$
     WHEN p_kind='message' AND p_payload->>'source' IN ('private_class_message','private_message','safety_alert_reply') THEN 'activity'
     WHEN p_kind='workflow' AND p_payload->>'event'='message.reported' THEN 'action_required'
     WHEN p_kind='announcement' AND p_payload->>'source'='class_announcement' THEN 'activity'
-    WHEN p_kind='safety' AND p_payload->>'source' IN ('organization_alert','safety_alert') THEN 'emergency'
+    WHEN p_kind='safety' AND p_payload->>'source' IN ('organization_alert','safety_alert','safeguarding_report') THEN 'emergency'
     WHEN p_kind='workflow' THEN CASE p_payload->>'event'
       WHEN 'calendar.event.changed' THEN 'action_required'
       WHEN 'attendance.absence.recorded' THEN 'action_required'
@@ -566,6 +610,7 @@ AS $$
     WHEN p_kind='announcement' AND p_payload->>'source'='class_announcement' THEN 'New class announcement'
     WHEN p_kind='safety' AND p_payload->>'source'='safety_alert' THEN 'Safety alert needs attention'
     WHEN p_kind='safety' AND p_payload->>'source'='organization_alert' THEN 'Urgent notice'
+    WHEN p_kind='safety' AND p_payload->>'source'='safeguarding_report' THEN 'New safety report to review'
     WHEN p_kind='workflow' AND p_payload->>'event'='purchase.fulfilled' THEN 'Purchase complete'
     WHEN p_kind='workflow' AND p_payload->>'event'='purchase.refunded' THEN 'Refund issued'
     WHEN p_kind='workflow' THEN CASE p_payload->>'event'

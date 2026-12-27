@@ -174,9 +174,7 @@ export function CurriculumAssetUpload({
       >
         {manifest ? 'Upload plan file' : 'Upload and activate'}
       </Button>
-      {!context.operationId ? (
-        <p>Select an authorized operation first.</p>
-      ) : null}
+      {!context.operationId ? <p>Choose a workspace first.</p> : null}
       {assetId ? (
         <Notice tone="success" announcement="polite">
           {manifest

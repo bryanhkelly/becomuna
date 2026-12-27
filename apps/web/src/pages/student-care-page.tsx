@@ -44,7 +44,7 @@ const kinds: readonly CareKind[] = [
 ];
 
 const recordedNotice =
-  'The server accepted the record. This is not confirmation of a referral, external report, medical clearance, or follow-up.';
+  'Saved. This does not send a referral, an outside report or a medical clearance, or arrange a follow-up.';
 
 function requiredText(value: string): string {
   const text = value.trim();
@@ -110,7 +110,7 @@ function useCareRecords({
       );
     },
   );
-  const view = queryView(data, 'Loading authorized records.');
+  const view = queryView(data, 'Loading records.');
   const records = data.data ?? [];
   return {
     state:
@@ -351,7 +351,7 @@ function StaffCare({
     (item) => item.personId === personId,
   );
   const participant = {
-    state: queryView(subjects, 'Verifying the authorized participant.'),
+    state: queryView(subjects, 'Checking who this is about.'),
     onRetry: () => void subjects.refetch(),
   };
   if (!subject || !operationId) {

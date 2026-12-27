@@ -25,7 +25,7 @@ function CurriculumWorkspace() {
         frameId="main-content"
         title="Create curriculum"
         subtitle="Upload its files, set their rights and write the draft. Review, publishing and use in classes happen on the curriculum itself."
-        unavailable="Connect an authorized session. Authoring, review, publication, and adoption are protected operations."
+        unavailable="Sign in to work on curriculum."
       />
     );
 
@@ -151,7 +151,7 @@ function CurriculumWorkspace() {
                     2,
                   ),
                   description:
-                    'Build units, lessons and activities. Optional asset references must have authorized content rights.',
+                    'Build units, lessons and activities. Only add files you have the right to use.',
                 },
               ]}
               submitLabel="Create draft"

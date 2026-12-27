@@ -149,6 +149,13 @@ BEGIN
   IF EXISTS (SELECT 1 FROM notifications WHERE payload->>'source' LIKE 'safety_alert%' AND person_id IN (pg_temp.k(30),pg_temp.k(31),pg_temp.k(14)))
     OR EXISTS (SELECT 1 FROM notification_deliveries d JOIN notifications n ON n.id=d.notification_id WHERE n.payload->>'source'='safety_alert_reply') THEN
     RAISE EXCEPTION 'a guardian was told, or a reply left the app'; END IF;
+  -- 0206 tells reviewers about ordinary reports. An alert is not told twice,
+  -- and an ordinary report about Minor does not reach Minor's guardian.
+  IF EXISTS (SELECT 1 FROM notifications WHERE payload->>'source'='safeguarding_report'
+      AND payload->>'reportId' IN (pg_temp.k(1000)::text,pg_temp.k(1100)::text)) THEN RAISE EXCEPTION 'an alert is told twice'; END IF;
+  IF (SELECT count(*) FROM becomuna_auth.safeguarding_report_reviewers(pg_temp.k(4),pg_temp.k(30),pg_temp.k(22)) r WHERE r=pg_temp.k(14))<>0
+    OR (SELECT count(*) FROM becomuna_auth.safeguarding_report_reviewers(pg_temp.k(4),pg_temp.k(30),pg_temp.k(21)) r WHERE r=pg_temp.k(14))<>1 THEN
+    RAISE EXCEPTION 'the wrong reviewers hear of a report'; END IF;
 END $$;
 SET LOCAL ROLE becomuna_app;
 DO $$

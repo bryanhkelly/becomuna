@@ -16,7 +16,9 @@ import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { OperationForm, formText } from './operation-form.js';
-import { formatDateTime } from '../lib/format.js';
+import { RequestScope } from './request-scope.js';
+import { formatDate, formatDateTime } from '../lib/format.js';
+import { LearnerName } from './learner-name.js';
 
 type Notice =
   paths['/api/v1/me/attendance-absence-notices']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -153,7 +155,7 @@ export function PersonalAdvanceAttendance({
                   <option value="">Choose a scheduled day</option>
                   {eligible.map((day) => (
                     <option key={dayKey(day)} value={dayKey(day)}>
-                      {day.attendanceDate} · {day.operationName} ·{' '}
+                      {formatDate(day.attendanceDate)} · {day.operationName} ·{' '}
                       {day.programName}
                     </option>
                   ))}
@@ -222,7 +224,7 @@ export function PersonalAdvanceAttendance({
         {history.map((notice) => (
           <Panel
             key={notice.noticeId}
-            title={notice.attendanceDate}
+            title={formatDate(notice.attendanceDate)}
             description={notice.programName}
           >
             <StatusBadge>{notice.state}</StatusBadge>
@@ -266,8 +268,11 @@ export function PersonalAdvanceAttendance({
 
 export function StaffAdvanceAttendance({
   operationId,
+  requested = null,
 }: {
   operationId: string;
+  /** Shows only this notice. */
+  requested?: string | null;
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
   const query = useSdkQuery(
@@ -291,6 +296,9 @@ export function StaffAdvanceAttendance({
         { signal, maxPages: 10 },
       ),
   );
+  const items = (query.data?.items ?? []).filter(
+    (notice) => !requested || notice.noticeId === requested,
+  );
   return (
     <Panel
       title="Advance absence notices"
@@ -301,53 +309,68 @@ export function StaffAdvanceAttendance({
         error={query.error instanceof Error ? query.error.message : undefined}
         onRetry={() => void query.refetch()}
         isEmpty={query.data?.complete === true && query.data.items.length === 0}
-        empty={<EmptyState title="No authorized absence notices" />}
+        empty={<EmptyState title="No absence notices" />}
       >
         {query.data && !query.data.complete ? (
           <Notice tone="attention">Additional notice history may exist.</Notice>
         ) : null}
-        {query.data?.items.map((notice) => (
-          <Panel
-            key={notice.noticeId}
-            title={notice.attendanceDate}
-            description={notice.programName}
-          >
-            <p>Learner reference: {notice.learnerId}</p>
-            <StatusBadge>{notice.state}</StatusBadge>
-            <p>{notice.reason}</p>
-            {notice.state === 'submitted' ? (
-              <OperationForm
-                compact
-                fields={[]}
-                submitLabel="Acknowledge notice"
-                onSubmit={async (values) =>
-                  unwrap(
-                    await client.POST(
-                      '/api/v1/attendance-absence-notices/{noticeId}/resolve',
-                      {
-                        headers,
-                        params: { path: { noticeId: notice.noticeId } },
-                        body: {
-                          state: 'acknowledged',
-                          operationId,
-                          idempotencyKey: formText(values['idempotencyKey']),
+        <RequestScope
+          requested={requested}
+          ready={Boolean(query.data)}
+          found={items.length > 0}
+          allHref="/attendance"
+          allLabel="Show all attendance"
+        >
+          {items.map((notice) => (
+            <Panel
+              key={notice.noticeId}
+              title={formatDate(notice.attendanceDate)}
+              description={notice.programName}
+            >
+              <p>
+                Learner:{' '}
+                <LearnerName id={notice.learnerId} name={notice.learnerName} />
+              </p>
+              <StatusBadge>{notice.state}</StatusBadge>
+              <p>{notice.reason}</p>
+              {notice.state === 'submitted' ? (
+                <OperationForm
+                  compact
+                  fields={[]}
+                  submitLabel="Acknowledge notice"
+                  onSubmit={async (values) =>
+                    unwrap(
+                      await client.POST(
+                        '/api/v1/attendance-absence-notices/{noticeId}/resolve',
+                        {
+                          headers,
+                          params: { path: { noticeId: notice.noticeId } },
+                          body: {
+                            state: 'acknowledged',
+                            operationId,
+                            idempotencyKey: formText(values['idempotencyKey']),
+                          },
                         },
-                      },
-                    ),
-                  )
-                }
-                onSuccess={() => query.refetch()}
-              />
-            ) : null}
-          </Panel>
-        ))}
+                      ),
+                    )
+                  }
+                  onSuccess={() => query.refetch()}
+                />
+              ) : null}
+            </Panel>
+          ))}
+        </RequestScope>
       </QueryState>
     </Panel>
   );
 }
 
 const summaryColumns: DirectoryColumn<Summary>[] = [
-  { id: 'date', title: 'Date', render: (row) => row.attendanceDate },
+  {
+    id: 'date',
+    title: 'Date',
+    render: (row) => formatDate(row.attendanceDate),
+  },
   { id: 'expected', title: 'Expected', render: (row) => row.expected },
   { id: 'marked', title: 'Marked', render: (row) => row.marked },
   { id: 'unmarked', title: 'Unmarked', render: (row) => row.unmarked },
@@ -383,7 +406,7 @@ export function AttendancePeriodSummary({
   return (
     <Panel
       title="Attendance period summary"
-      description="Reconciled counts of scheduled onsite learner-days and their current official decisions."
+      description="How many learners were expected each day, and how they were marked."
     >
       <Field label="From date">
         <Input
@@ -402,15 +425,17 @@ export function AttendancePeriodSummary({
         />
       </Field>
       <Notice tone="info">
-        Unmarked is not absent. These scheduled learner-day counts are not
-        formal district attendance rates.
+        Unmarked does not mean absent. These counts are not official attendance
+        rates.
       </Notice>
       {!valid ? (
-        <Notice tone="attention">Select at most 31 days through today.</Notice>
+        <Notice tone="attention">
+          Choose up to 31 days, ending today or earlier.
+        </Notice>
       ) : (
         <DirectoryTable
           label="Attendance summary by date"
-          caption="Expected days equal marked plus unmarked; marked equals the five explicit attendance states."
+          caption="Expected is marked plus unmarked."
           columns={summaryColumns}
           rows={
             summary.loading || summary.error ? [] : (summary.data?.items ?? [])
@@ -421,7 +446,7 @@ export function AttendancePeriodSummary({
             ? { error: summary.error.message }
             : {})}
           onRetry={() => void summary.refetch()}
-          empty={<EmptyState title="No authorized summary" />}
+          empty={<EmptyState title="No attendance to summarize" />}
         />
       )}
     </Panel>

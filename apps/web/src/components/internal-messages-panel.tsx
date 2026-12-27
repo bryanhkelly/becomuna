@@ -2,6 +2,7 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   EmptyState,
+  Inline,
   QueryState,
   StatusBadge,
   Notice,
@@ -22,6 +23,7 @@ import {
   ReportedMessages,
 } from './private-messages.js';
 import { formatDateTime } from '../lib/format.js';
+import { useGuardedNavigate } from './unsaved-changes-guard.js';
 
 type Thread =
   paths['/api/v1/me/communication-threads']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -95,16 +97,16 @@ function PrivateComposer({
   return (
     <Panel
       title="New private message"
-      description="Choose a current authorized relationship. A guardian conversation is separate from a learner's private messages."
+      description="Choose who to write to. A message to a guardian is separate from the learner's own messages."
     >
       <QueryState
-        loading={contacts.loading ? 'Loading authorized contacts.' : undefined}
+        loading={contacts.loading ? 'Loading contacts.' : undefined}
         error={errorMessage(contacts.error)}
         onRetry={() => void contacts.refetch()}
       >
         {contacts.data && !contacts.data.complete ? (
           <Notice tone="info">
-            Only part of the authorized contact list was loaded.
+            Not everyone could be loaded. Someone may be missing from this list.
           </Notice>
         ) : null}
         {personId && contacts.data && !chosen.length ? (
@@ -139,8 +141,7 @@ function PrivateComposer({
               const recipient = choices.find(
                 (choice) => choice.value === formText(values['recipient']),
               );
-              if (!recipient)
-                throw new Error('Choose an authorized recipient.');
+              if (!recipient) throw new Error('Choose who to write to.');
               const result = unwrap(
                 await client.POST('/api/v1/classes/{classId}/private-threads', {
                   headers,
@@ -163,8 +164,8 @@ function PrivateComposer({
           />
         ) : contacts.data ? (
           <EmptyState
-            title="No authorized contacts"
-            description="Current Class relationships determine who you can contact."
+            title="No one to message here"
+            description="You can write to people who share a class with you, or with a child in your care."
           />
         ) : null}
       </QueryState>
@@ -216,7 +217,7 @@ function DiscussionComposer({
   return (
     <Panel
       title="Start a discussion"
-      description="Create a Class-wide or pinned lesson discussion for authorized participants."
+      description="Start a discussion with the whole class, or about one lesson."
     >
       {curriculum.error ? (
         <Notice tone="info">
@@ -341,7 +342,7 @@ function DiscussionLifecycle({
             }}
           />
         ) : (
-          <p>No authorized discussion lifecycle action is available.</p>
+          <p>There is nothing you can change about this discussion.</p>
         )}
       </QueryState>
     </Panel>
@@ -393,9 +394,7 @@ function ThreadHistory({
     <div className="page-stack">
       <QueryState
         loading={
-          history.loading && !history.data
-            ? 'Loading authorized conversation.'
-            : undefined
+          history.loading && !history.data ? 'Loading conversation.' : undefined
         }
         error={errorMessage(history.error)}
         onRetry={() => void history.refetch()}
@@ -591,7 +590,7 @@ export function StudyGroupConversation({
         <Panel title="Discussion">
           <Notice tone="info">
             {inbox.data.complete
-              ? 'No authorized group conversation is available.'
+              ? 'There is no group conversation yet.'
               : 'The conversation list is incomplete. Refresh to try again.'}
           </Notice>
           <Button
@@ -640,7 +639,7 @@ function AuthorizedSessionConversation({
       ) : inbox.data ? (
         <Panel title="Classroom chat">
           <Notice tone="info">
-            Chat becomes available after an authorized classroom connection.
+            Chat opens once you join the classroom.
             {inbox.data.complete ? '' : ' The conversation list is incomplete.'}
           </Notice>
           <Button
@@ -688,6 +687,7 @@ function AuthorizedMessages({
   /** Absent for a learner or guardian without a staff role. */
   organizationId?: string;
 }) {
+  const navigate = useGuardedNavigate();
   const { scopeKey, session } = useSession();
   // A linked thread opens only if the authorized inbox returns it.
   const [selectedId, setSelectedId] = useState(threadId ?? '');
@@ -734,14 +734,18 @@ function AuthorizedMessages({
       ) : null}
       <Panel
         title="Conversations"
-        description="Internal messages and discussions only; external outreach campaigns are separate."
-        {...(classId || composing
-          ? {}
-          : {
-              actions: (
-                <Button onClick={() => setComposing(true)}>New message</Button>
-              ),
-            })}
+        description="Your messages and class discussions."
+        actions={
+          <Inline wrap>
+            {/* People is open to everyone, in their menu or not. */}
+            <Button variant="outline" onClick={() => navigate('/people')}>
+              People
+            </Button>
+            {classId || composing ? null : (
+              <Button onClick={() => setComposing(true)}>New message</Button>
+            )}
+          </Inline>
+        }
       >
         <QueryState
           loading={inbox.loading ? 'Loading conversations.' : undefined}
@@ -821,9 +825,8 @@ export function InternalMessagesPanel({
   if (!canUseMessages(session)) {
     return (
       <Notice tone="info">
-        Select your own identity and an authorized organization workspace to
-        read and send messages. Represented learner contexts cannot access
-        private correspondence.
+        Switch back to your own account to read and send messages. You cannot
+        read a child&apos;s private messages.
       </Notice>
     );
   }

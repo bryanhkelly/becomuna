@@ -104,11 +104,7 @@ function IssueCredentialForm({
   ];
   return (
     <QueryState
-      loading={
-        eligible.loading
-          ? 'Checking authorized completion evidence.'
-          : undefined
-      }
+      loading={eligible.loading ? 'Checking completed work.' : undefined}
       error={
         eligible.error instanceof Error ? eligible.error.message : undefined
       }
@@ -116,7 +112,7 @@ function IssueCredentialForm({
       isEmpty={
         !eligible.loading && eligible.data?.complete === true && !items.length
       }
-      empty={<EmptyState title="No authorized eligible learners" />}
+      empty={<EmptyState title="No learners are ready for this yet" />}
     >
       {eligible.data && !eligible.data.complete ? (
         <Notice tone="attention">
@@ -172,9 +168,7 @@ export function CredentialIssuancePanel({
       description="Issuance history is not a public verification statement."
     >
       <QueryState
-        loading={
-          records.loading ? 'Loading authorized issuance history.' : undefined
-        }
+        loading={records.loading ? 'Loading issuance history.' : undefined}
         error={
           records.error instanceof Error ? records.error.message : undefined
         }
@@ -186,16 +180,14 @@ export function CredentialIssuancePanel({
       >
         <DirectoryTable
           label="Issued credentials"
-          caption="Authorized learner awards"
+          caption="Awards for this class"
           columns={columns}
           rows={items}
           rowKey={(row) => row.id}
         />
       </QueryState>
       {records.data && !records.data.complete ? (
-        <Notice tone="attention">
-          Additional authorized issuance history may exist.
-        </Notice>
+        <Notice tone="attention">More issuance history may exist.</Notice>
       ) : null}
       {permission === 'issue_learning_credential' ? (
         scope.kind === 'class' ? (

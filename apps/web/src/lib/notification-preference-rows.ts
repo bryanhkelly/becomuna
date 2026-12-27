@@ -14,7 +14,7 @@ const groupText: Record<string, { label: string; description: string }> = {
   emergency: {
     label: 'Emergencies',
     description:
-      'Closures, lockdowns and other urgent notices from your school. Always sent by email.',
+      'Closures, lockdowns and other urgent notices from your school, and new safety reports if you review them. Always sent by email.',
   },
   action_required: {
     label: 'Needs your attention',

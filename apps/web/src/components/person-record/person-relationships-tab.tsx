@@ -10,41 +10,42 @@ import { formatDate } from '../../lib/format.js';
 import {
   authorityAreas,
   guardianFeaturesApply,
-  personRecordHref,
+  learnsHere,
   readableCode,
   stateTone,
   type PersonAuthority,
   type PersonDetails,
   type PersonRecord,
 } from '../../lib/person-record.js';
+import { usePersonHref } from '../../lib/person-names.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { GuardianAuthorityGrant } from '../guardian-authority-grant.js';
 import { OperationForm } from '../operation-form.js';
 
 function AuthorityRows({
-  organizationId,
   label,
   items,
   empty,
   refresh,
 }: {
-  organizationId: string;
   label: string;
   items: readonly PersonAuthority[];
   empty: string;
   refresh: () => Promise<void>;
 }) {
   const { client } = useScopedSdk();
+  const personHref = usePersonHref();
   return (
     <RecordList label={label} presentation="plain" empty={empty}>
       {items.map((item) => {
         const name = `${item.givenName} ${item.familyName}`;
+        const href = personHref(item.personId);
         return (
           <RecordRow
             key={item.authorityId}
             title={name}
-            href={personRecordHref(organizationId, item.personId)}
-            context={`Authorized for ${authorityAreas(item.scope)}`}
+            {...(href ? { href } : {})}
+            context={`May decide ${authorityAreas(item.scope)}`}
             detail={
               item.revokedAt
                 ? `Revoked ${formatDate(item.revokedAt)}`
@@ -98,11 +99,11 @@ export function PersonRelationshipsTab({
 }) {
   const minorRules = guardianFeaturesApply(details);
   const name = `${record.givenName} ${record.familyName}`;
-  const isLearner = record.roles.some(
-    (role) =>
-      role.roleCode === 'learner' &&
-      (role.state === 'active' || role.state === 'pending'),
-  );
+  const isLearner = learnsHere(record);
+  // A learner's guardian may be added by whoever leads where they learn;
+  // choosing a learner for this person needs a role the reader manages.
+  const addsGuardian = isLearner && minorRules;
+  const mayGrant = addsGuardian ? details?.canAddGuardian : record.canManage;
   return (
     <>
       <Panel
@@ -110,7 +111,6 @@ export function PersonRelationshipsTab({
         description={`People with authority to act for ${name}, and the areas each may see or manage.`}
       >
         <AuthorityRows
-          organizationId={record.organizationId}
           label={`Guardians of ${name}`}
           items={record.guardians}
           empty={
@@ -126,7 +126,6 @@ export function PersonRelationshipsTab({
         description={`Learners ${name} has authority to act for.`}
       >
         <AuthorityRows
-          organizationId={record.organizationId}
           label={`Dependents of ${name}`}
           items={record.dependents}
           empty="Not a guardian of anyone you can see."
@@ -139,19 +138,19 @@ export function PersonRelationshipsTab({
           authority is granted over them here. They manage their own records.
         </Notice>
       ) : null}
-      {record.canManage ? (
+      {mayGrant ? (
         <GuardianAuthorityGrant
           organizationId={record.organizationId}
-          {...(isLearner && minorRules
+          {...(addsGuardian
             ? { dependentId: record.personId }
             : { guardianId: record.personId })}
           onGranted={refresh}
         />
-      ) : (
+      ) : mayGrant === false ? (
         <Notice tone="info">
-          Guardian authority is granted by an organization manager.
+          An administrator or the site leader can add a guardian.
         </Notice>
-      )}
+      ) : null}
     </>
   );
 }

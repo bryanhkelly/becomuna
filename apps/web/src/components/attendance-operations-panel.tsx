@@ -14,12 +14,21 @@ import {
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   AttendancePeriodSummary,
   StaffAdvanceAttendance,
 } from './advance-attendance-panel.js';
 import { OperationForm, formText } from './operation-form.js';
+import { LearnerName } from './learner-name.js';
+import { RequestScope } from './request-scope.js';
 import { unwrap } from '../lib/api.js';
+import {
+  attendanceStateLabel,
+  attendanceStates as states,
+  requiresEvidence,
+} from '../lib/attendance-states.js';
+import { formatDate } from '../lib/format.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -30,21 +39,8 @@ type ExpectedRow =
 type Batch =
   paths['/api/v1/daily-attendance/batches']['post']['requestBody']['content']['application/json'];
 type Entry = Batch['entries'][number];
-type State = Entry['state'];
 type Excuse =
   paths['/api/v1/attendance-excuses']['get']['responses'][200]['content']['application/json']['items'][number];
-
-const states: { value: State; label: string }[] = [
-  { value: 'present', label: 'Present' },
-  { value: 'late', label: 'Late' },
-  { value: 'partial', label: 'Partial' },
-  { value: 'absent', label: 'Absent' },
-  { value: 'excused', label: 'Excused' },
-];
-
-function requiresEvidence(state: State) {
-  return state === 'present' || state === 'late' || state === 'partial';
-}
 
 function localDate() {
   const today = new Date();
@@ -62,7 +58,16 @@ export function AttendanceOperationsPanel({
   onChange: () => void;
 }) {
   const { session, scopeKey } = useSession();
-  const [date, setDate] = useState(localDate);
+  const [params] = useSearchParams();
+  // A Work queue item names the day, notice or excuse request it is about.
+  const linkedDate = params.get('date') ?? '';
+  const [date, setDate] = useState(() =>
+    /^\d{4}-\d{2}-\d{2}$/.test(linkedDate) && linkedDate <= localDate()
+      ? linkedDate
+      : localDate(),
+  );
+  const noticeId = params.get('notice');
+  const excuseId = params.get('excuse');
   const canWrite =
     session?.context.grantKind === 'self' &&
     session.context.representedPersonId === session.actor.personId &&
@@ -70,16 +75,29 @@ export function AttendanceOperationsPanel({
   if (!operationId || session?.workspace.siteScoped) {
     return (
       <Notice tone="info">
-        Select an authorized operation-wide workspace for the recording roster
-        and excuse review. A site selection must not expand attendance access.
+        Choose a workspace for the whole program, not one site, to mark
+        attendance and review excuses.
       </Notice>
     );
   }
+  if (canWrite && excuseId)
+    return (
+      <ExcuseQueue
+        key={`${scopeKey}:${operationId}:excuses`}
+        operationId={operationId}
+        requested={excuseId}
+        onChange={onChange}
+      />
+    );
+  if (canWrite && noticeId)
+    return (
+      <StaffAdvanceAttendance operationId={operationId} requested={noticeId} />
+    );
   return (
     <div className="page-stack">
       <Panel
         title="Attendance roster"
-        description="Choose the date at the delivery location. Unmarked rows are never automatically absent."
+        description="Choose the day, then mark each learner. Room arrivals are attached for you. A learner left unmarked is not counted as absent."
       >
         <Field label="Attendance date">
           <Input
@@ -249,7 +267,7 @@ function RecordingRoster({
         }),
       );
       setNotice(
-        `Server accepted ${result.items.length} explicit attendance decisions.`,
+        `Attendance saved for ${result.items.length} ${result.items.length === 1 ? 'learner' : 'learners'}.`,
       );
       setDraft({});
       setAttempt(undefined);
@@ -259,7 +277,7 @@ function RecordingRoster({
       setFailure(
         error instanceof Error
           ? error.message
-          : 'Attendance submission was not confirmed.',
+          : 'We could not confirm that attendance was saved.',
       );
     } finally {
       setPending(false);
@@ -275,32 +293,36 @@ function RecordingRoster({
     { id: 'program', title: 'Program', render: (row) => row.deploymentName },
     {
       id: 'expected',
-      title: 'Expectation',
+      title: 'Schedule',
       render: (row) =>
         !expectedUsable
-          ? 'Not verified'
+          ? 'Not known'
           : expectedIds.has(row.enrollmentId)
-            ? 'Scheduled onsite'
-            : 'Not in scheduled roster',
+            ? 'Expected onsite'
+            : 'Not scheduled',
     },
     {
       id: 'state',
-      title: 'Current decision',
+      title: 'Recorded',
       render: (row) => (
-        <StatusBadge>{row.attendanceState ?? 'Unmarked'}</StatusBadge>
+        <StatusBadge>
+          {row.attendanceState
+            ? attendanceStateLabel(row.attendanceState)
+            : 'Unmarked'}
+        </StatusBadge>
       ),
     },
     {
       id: 'evidence',
-      title: 'Presence records',
+      title: 'Room arrivals',
       render: (row) => row.presenceIds.length,
     },
     {
       id: 'decision',
-      title: 'New decision',
+      title: 'Mark as',
       render: (row) =>
         canWrite ? (
-          <Field label={`Decision for ${row.givenName} ${row.familyName}`}>
+          <Field label={`Mark ${row.givenName} ${row.familyName}`}>
             <Select
               value={draft[row.enrollmentId]?.state ?? ''}
               disabled={pending || Boolean(attempt)}
@@ -329,17 +351,16 @@ function RecordingRoster({
     <div className="page-stack">
       {expectedUsable ? (
         <p>
-          {expectedRows.length} scheduled onsite learner-days; {marked} marked;{' '}
-          {expectedRows.length - marked} unmarked. This is record completion,
-          not an attendance rate.
+          Expected onsite: {expectedRows.length}. Marked: {marked}. Still to
+          mark: {expectedRows.length - marked}.
         </p>
       ) : (
         <Notice tone="attention">
-          The complete scheduled expectation is unavailable. Do not interpret
-          this as zero expected attendance.
+          We could not load everyone expected that day, so this list may be
+          incomplete.
         </Notice>
       )}
-      <Field label="Roster view">
+      <Field label="Learners to show">
         <Select
           value={onlyExpected ? 'expected' : 'recording'}
           disabled={pending || Boolean(attempt) || selected.length > 0}
@@ -347,13 +368,13 @@ function RecordingRoster({
             setOnlyExpected(event.target.value === 'expected')
           }
         >
-          <option value="expected">Scheduled onsite expectations</option>
-          <option value="recording">Authorized recording roster</option>
+          <option value="expected">Expected onsite that day</option>
+          <option value="recording">Everyone enrolled</option>
         </Select>
       </Field>
       <DirectoryTable
         label="Daily attendance roster"
-        caption="Current decisions and explicit recording choices for the selected day."
+        caption="What is recorded for the day, and what you want to mark."
         rows={rows}
         columns={columns}
         rowKey={(row) => row.enrollmentId}
@@ -370,33 +391,31 @@ function RecordingRoster({
         onRetry={() => void Promise.all([roster.refetch(), expected.refetch()])}
         empty={
           <EmptyState
-            title="No matching authorized roster rows"
-            description="Check the date, schedule and selected operation."
+            title="No learners match"
+            description="Check the day, or show everyone enrolled."
           />
         }
       />
       {roster.data && !roster.data.complete ? (
         <Notice tone="attention">
-          Additional recording roster rows may exist. The loaded rows are not
-          the full attendance denominator.
+          There are more learners than are shown here.
         </Notice>
       ) : null}
       {canWrite ? (
         <div className="page-stack">
           <p>
-            {selected.length} explicit decisions selected. Up to 50 may be
-            submitted atomically. All matching presence records are pinned for a
-            presence-based decision.
+            {selected.length} selected. You can save up to 50 at a time.
+            Present, late and partial need a room arrival that day.
           </p>
           {stale && !attempt ? (
             <Notice tone="attention">
-              A selected record changed or its evidence is unavailable. Clear
-              the selection and review the current roster.
+              Something you selected has changed. Clear the selection and check
+              the list again.
             </Notice>
           ) : null}
           {failure ? (
             <Notice tone="danger" announcement="assertive">
-              {failure} The original request is retained for an exact retry.
+              {failure} Your choices are kept, so you can try again.
             </Notice>
           ) : null}
           {notice ? <Notice tone="success">{notice}</Notice> : null}
@@ -413,9 +432,7 @@ function RecordingRoster({
             loading={pending}
             onClick={() => void submit()}
           >
-            {attempt
-              ? 'Retry same attendance batch'
-              : 'Record selected decisions'}
+            {attempt ? 'Try again' : 'Save attendance'}
           </Button>
           <Button
             type="button"
@@ -428,7 +445,7 @@ function RecordingRoster({
               void Promise.all([roster.refetch(), expected.refetch()]);
             }}
           >
-            {attempt ? 'Discard retry and refresh records' : 'Clear selection'}
+            {attempt ? 'Discard and refresh' : 'Clear selection'}
           </Button>
         </div>
       ) : null}
@@ -438,9 +455,12 @@ function RecordingRoster({
 
 function ExcuseQueue({
   operationId,
+  requested = null,
   onChange,
 }: {
   operationId: string;
+  /** Shows only this request. */
+  requested?: string | null;
   onChange: () => void;
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
@@ -465,95 +485,112 @@ function ExcuseQueue({
         { maxPages: 10, signal },
       ),
   );
+  const items = (queue.data?.items ?? []).filter(
+    (item) => !requested || item.requestId === requested,
+  );
   return (
     <Panel
       title="Absence excuse requests"
-      description="Review an explicit absence request. Approval creates an official corrected decision; denial preserves the absence."
+      description="Approve a request to change the absence to excused. Deny it to keep the absence."
     >
       <QueryState
         loading={queue.loading ? 'Loading excuse requests.' : undefined}
         error={queue.error instanceof Error ? queue.error.message : undefined}
         onRetry={() => void queue.refetch()}
         isEmpty={queue.data?.complete === true && queue.data.items.length === 0}
-        empty={<EmptyState title="No authorized excuse requests" />}
+        empty={<EmptyState title="No excuse requests" />}
       >
         {queue.data && !queue.data.complete ? (
           <Notice tone="attention">
-            Additional requests may exist beyond the loaded history.
+            There are more requests than are shown here.
           </Notice>
         ) : null}
-        <div className="page-stack">
-          {queue.data?.items.map((item) => (
-            <Panel
-              key={item.requestId}
-              title={`Absence on ${item.attendanceDate}`}
-            >
-              <p>Learner: {item.learnerId}</p>
-              <p>Request: {item.requestReason}</p>
-              <StatusBadge>{item.decision}</StatusBadge>
-              {item.reviewReason ? <p>Review: {item.reviewReason}</p> : null}
-              {item.reviewable ? (
-                <OperationForm
-                  compact
-                  fields={[
-                    {
-                      name: 'decision',
-                      label: 'Review decision',
-                      type: 'select',
-                      required: true,
-                      options: [
-                        { value: 'approved', label: 'Approve and excuse' },
-                        { value: 'denied', label: 'Deny' },
-                      ],
-                    },
-                    {
-                      name: 'reason',
-                      label: 'Review reason',
-                      type: 'textarea',
-                      required: true,
-                    },
-                  ]}
-                  submitLabel="Submit review"
-                  onSubmit={async (values) => {
-                    const decision = formText(values['decision']);
-                    const reason = formText(values['reason']).trim();
-                    if (
-                      (decision !== 'approved' && decision !== 'denied') ||
-                      !reason ||
-                      reason.length > 2000
-                    )
-                      throw new Error(
-                        'Select a decision and provide a reason of 1–2,000 characters.',
-                      );
-                    return unwrap(
-                      await client.POST(
-                        '/api/v1/attendance-excuses/{requestId}/review',
-                        {
-                          headers,
-                          params: { path: { requestId: item.requestId } },
-                          body: {
-                            operationId,
-                            decision,
-                            reason,
-                            idempotencyKey: formText(values['idempotencyKey']),
+        <RequestScope
+          requested={requested}
+          ready={Boolean(queue.data)}
+          found={items.length > 0}
+          allHref="/attendance"
+          allLabel="Show all attendance"
+        >
+          <div className="page-stack">
+            {items.map((item) => (
+              <Panel
+                key={item.requestId}
+                title={`Absence on ${formatDate(item.attendanceDate)}`}
+              >
+                <p>
+                  Learner:{' '}
+                  <LearnerName id={item.learnerId} name={item.learnerName} />
+                </p>
+                <p>Request: {item.requestReason}</p>
+                <StatusBadge>{item.decision}</StatusBadge>
+                {item.reviewReason ? <p>Review: {item.reviewReason}</p> : null}
+                {item.reviewable ? (
+                  <OperationForm
+                    compact
+                    fields={[
+                      {
+                        name: 'decision',
+                        label: 'Review decision',
+                        type: 'select',
+                        required: true,
+                        options: [
+                          { value: 'approved', label: 'Approve and excuse' },
+                          { value: 'denied', label: 'Deny' },
+                        ],
+                      },
+                      {
+                        name: 'reason',
+                        label: 'Review reason',
+                        type: 'textarea',
+                        required: true,
+                      },
+                    ]}
+                    submitLabel="Submit review"
+                    onSubmit={async (values) => {
+                      const decision = formText(values['decision']);
+                      const reason = formText(values['reason']).trim();
+                      if (
+                        (decision !== 'approved' && decision !== 'denied') ||
+                        !reason ||
+                        reason.length > 2000
+                      )
+                        throw new Error(
+                          'Select a decision and provide a reason of 1–2,000 characters.',
+                        );
+                      return unwrap(
+                        await client.POST(
+                          '/api/v1/attendance-excuses/{requestId}/review',
+                          {
+                            headers,
+                            params: { path: { requestId: item.requestId } },
+                            body: {
+                              operationId,
+                              decision,
+                              reason,
+                              idempotencyKey: formText(
+                                values['idempotencyKey'],
+                              ),
+                            },
                           },
-                        },
-                      ),
-                    );
-                  }}
-                  onSuccess={() => {
-                    void queue.refetch();
-                    onChange();
-                  }}
-                />
-              ) : item.decision === 'pending' ? (
-                <Notice tone="info">
-                  The original absence has changed and is no longer reviewable.
-                </Notice>
-              ) : null}
-            </Panel>
-          ))}
-        </div>
+                        ),
+                      );
+                    }}
+                    onSuccess={() => {
+                      void queue.refetch();
+                      onChange();
+                    }}
+                  />
+                ) : item.decision === 'pending' ? (
+                  <Notice tone="info">
+                    The absence has changed since, so there is nothing to
+                    review.
+                  </Notice>
+                ) : null}
+              </Panel>
+            ))}
+          </div>
+        </RequestScope>
       </QueryState>
     </Panel>
   );

@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import { useAddressNames } from '../lib/use-address-name.js';
 import { dailyAgenda, localDayRange } from '../lib/daily-agenda.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -9,6 +10,7 @@ import { useOptionalSdkQuery } from '../lib/query.js';
 import { recordWindow } from '../lib/window-state.js';
 import { iterateCollection } from '@becomuna/sdk';
 import { isPersonalContext } from '../lib/personal-context.js';
+import { RequestScope } from '../components/request-scope.js';
 import { SupervisionLearnerPresence } from '../components/supervision-learner-presence.js';
 import { SupervisionDutyActions } from '../components/supervision-duty-actions.js';
 import { HomeTaskQueue, OpenWorkQueue } from '../components/home-panels.js';
@@ -111,12 +113,16 @@ export function TeachingDashboardPage({
       : [...(facilitated.data?.items ?? [])].sort(
           (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt),
         );
-  const dutyItems =
+  // The Work queue names the one duty it opens.
+  const [params] = useSearchParams();
+  const requestedDuty = view === 'sessions' ? params.get('duty') : null;
+  const dutyItems = (
     view === 'home'
       ? dailyAgenda(supervision.data?.items ?? [], range)
       : [...(supervision.data?.items ?? [])].sort(
           (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt),
-        );
+        )
+  ).filter((item) => !requestedDuty || item.id === requestedDuty);
 
   const partial = (data: { complete: boolean }) =>
     data.complete
@@ -152,31 +158,48 @@ export function TeachingDashboardPage({
       subtitle="Your classes, sessions and room duties."
       {...(view === 'home' || view === 'sessions'
         ? {
-            facilitatedSessions: {
-              scope,
-              onRetry: () => void facilitated.refetch(),
-              state: recordWindow(
-                facilitated,
-                () =>
-                  sessionItems.map((item) => ({
-                    id: item.id,
-                    title: item.title,
-                    href: recordPath({
-                      kind: 'session',
-                      occurrenceId: item.id,
-                    }),
-                    status: { label: item.state, tone: 'neutral' as const },
-                    when: `${dateTime(item.startsAt)} – ${dateTime(item.endsAt)}`,
-                    scheduleHref: recordPath({
-                      kind: 'class',
-                      classId: item.classId,
-                      view: { as: 'teaching', tab: 'schedule' },
-                    }),
-                  })),
-                'Facilitated sessions could not be loaded.',
-                partial,
-              ),
-            },
+            ...(requestedDuty
+              ? {
+                  notice: (
+                    <RequestScope
+                      requested={requestedDuty}
+                      ready={Boolean(supervision.data)}
+                      found={dutyItems.length > 0}
+                      allHref="/facilitation"
+                      allLabel="Show all sessions and duties"
+                    />
+                  ),
+                }
+              : {
+                  facilitatedSessions: {
+                    scope,
+                    onRetry: () => void facilitated.refetch(),
+                    state: recordWindow(
+                      facilitated,
+                      () =>
+                        sessionItems.map((item) => ({
+                          id: item.id,
+                          title: item.title,
+                          href: recordPath({
+                            kind: 'session',
+                            occurrenceId: item.id,
+                          }),
+                          status: {
+                            label: item.state,
+                            tone: 'neutral' as const,
+                          },
+                          when: `${dateTime(item.startsAt)} – ${dateTime(item.endsAt)}`,
+                          scheduleHref: recordPath({
+                            kind: 'class',
+                            classId: item.classId,
+                            view: { as: 'teaching', tab: 'schedule' },
+                          }),
+                        })),
+                      'Facilitated sessions could not be loaded.',
+                      partial,
+                    ),
+                  },
+                }),
             supervisionDuties: {
               scope,
               onRetry: () => void supervision.refetch(),

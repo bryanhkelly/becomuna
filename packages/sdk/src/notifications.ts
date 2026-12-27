@@ -109,6 +109,7 @@ export type NotificationSubject =
       family: boolean;
     }
   | { type: 'organization_alert'; organizationId: string; alertId: string }
+  | { type: 'safeguarding_report'; operationId: string; reportId: string }
   | {
       type: 'report_card';
       event: 'published' | 'corrected';
@@ -413,6 +414,12 @@ export const notificationTypes: Readonly<
     kind: 'safety',
     producerKey: { field: 'source', value: 'organization_alert' },
     category: 'Community',
+    messageClass: 'emergency',
+  },
+  safeguarding_report: {
+    kind: 'safety',
+    producerKey: { field: 'source', value: 'safeguarding_report' },
+    category: 'Operations',
     messageClass: 'emergency',
   },
   report_card: {
@@ -956,6 +963,13 @@ export function classifyNotification(notification: {
       ? { type: 'organization_alert', organizationId, alertId }
       : undefined;
   }
+  if (kind === 'safety' && source === 'safeguarding_report') {
+    const operationId = text(payload['operationId']);
+    const reportId = text(payload['reportId']);
+    return operationId && reportId
+      ? { type: 'safeguarding_report', operationId, reportId }
+      : undefined;
+  }
   if (kind === 'academic' && source === 'report_card') {
     const reportEvent = oneOf(event, ['published', 'corrected'] as const);
     return reportEvent
@@ -1062,6 +1076,8 @@ export function notificationTitle(subject: NotificationSubject): string {
       return 'New class announcement';
     case 'organization_alert':
       return 'Urgent notice';
+    case 'safeguarding_report':
+      return 'New safety report to review';
     case 'admission_submitted':
       return 'New application to review';
     case 'admission_decided':

@@ -414,6 +414,7 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
       family: false,
     },
     { type: 'organization_alert', organizationId: id, alertId: id },
+    { type: 'safeguarding_report', operationId: id, reportId: id },
     {
       type: 'admission_submitted',
       applicationId: id,

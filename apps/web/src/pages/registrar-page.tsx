@@ -37,7 +37,10 @@ import { useAdministrationForm } from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
 import { queryView } from '../lib/page-state.js';
 import { returnedSupersededTranscripts } from '../lib/learner-records.js';
-import { usePersonNames } from '../lib/person-names.js';
+import {
+  usePersonNames,
+  usePersonPageOrganization,
+} from '../lib/person-names.js';
 import { personLabel } from '../lib/person-record.js';
 import { useSdkQuery } from '../lib/query.js';
 import { recordPath } from '../lib/record-routes.js';
@@ -55,6 +58,7 @@ type AcademicStudent =
 
 export function RegistrarPage() {
   const directoryOrganization = useDirectoryOrganization();
+  const personPageOrganization = usePersonPageOrganization();
   const personNames = usePersonNames(directoryOrganization);
   const { client, headers, scopeKey, operationId, session } = useScopedSdk();
   const organizationId = session?.workspace.organizationId || '';
@@ -339,7 +343,7 @@ export function RegistrarPage() {
             records: (
               <PersonRecordLinks
                 personId={item.personId}
-                organizationId={directoryOrganization}
+                organizationId={personPageOrganization(item.personId)}
                 label={`Records for student ${item.studentNumber}`}
               />
             ),

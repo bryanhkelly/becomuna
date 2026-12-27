@@ -200,7 +200,7 @@ export function StudyGroupsPanel({
   };
   return (
     <QueryState
-      loading={query.loading ? 'Loading authorized study groups.' : undefined}
+      loading={query.loading ? 'Loading study groups.' : undefined}
       error={errorOf(query.error)}
       onRetry={refresh}
     >
@@ -676,7 +676,7 @@ function GroupWorkspace({
           </Panel>
           <Panel
             title="Sessions"
-            description="Times are shown in your local timezone. Scheduled sessions appear on authorized personal calendars."
+            description="Times are shown in your local timezone. Sessions appear on members' calendars."
           >
             {manage && active ? (
               <OperationForm

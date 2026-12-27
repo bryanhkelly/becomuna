@@ -178,7 +178,7 @@ function PeriodPreview({
   return (
     <Panel
       title="Grade readiness and finalization"
-      description="The server calculates the grade from the approved policy and released, current evidence. Finalization does not issue an official academic record."
+      description="Grades are worked out from released work and the grading policy. Finalizing a grade does not add it to the official record."
     >
       <MutationNotice error={error} refreshError={refreshError} />
       {notice ? <Notice tone="success">{notice}</Notice> : null}
@@ -188,13 +188,11 @@ function PeriodPreview({
         </Notice>
       ) : null}
       {preview.data && !preview.data.complete ? (
-        <Notice tone="attention">
-          Additional authorized learners may exist.
-        </Notice>
+        <Notice tone="attention">More learners may exist.</Notice>
       ) : null}
       <DirectoryTable
         label="Teacher period grade preview"
-        caption="Authorized learner evidence and grade readiness"
+        caption="Learners, their work and whether a grade is ready"
         rows={items}
         columns={columns}
         rowKey={(row) => row.id}
@@ -203,7 +201,7 @@ function PeriodPreview({
           ? { error: preview.error.message }
           : {})}
         onRetry={() => void preview.refetch()}
-        empty={<EmptyState title="No authorized academic grade rows" />}
+        empty={<EmptyState title="No grades yet" />}
       />
       {correction ? (
         <Field label="Correction reason" required>

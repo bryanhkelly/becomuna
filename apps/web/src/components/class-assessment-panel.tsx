@@ -268,7 +268,7 @@ export function AssessmentPanel({
       <ActionDialog
         open={submitOpen}
         title="Submit assessment?"
-        description="Submission is final only as defined by the server's current administration policy. A receipt does not imply a score or release."
+        description="A receipt means we have your work. It does not mean it has been scored."
         confirmLabel="Submit assessment"
         pending={pending === 'submit'}
         pendingLabel="Submitting"

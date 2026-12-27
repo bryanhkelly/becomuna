@@ -122,6 +122,9 @@ EXPECTED_TRIGGERS = {
     # Forward 0175 provisions learning requirements and applies class outcomes.
     ("enrollments", "provision_learning_requirements_on_enrollment"),
     ("class_outcomes", "apply_learning_requirements_on_outcome"),
+    # Forward 0206 tells safeguarding reviewers about a report.
+    ("safeguarding_reports", "notify_safeguarding_report_received"),
+    ("safeguarding_reports", "archive_safeguarding_report_notice"),
     # Forward 0173 learner journey and admissions notifications.
     ("applications", "notify_admission_application_submitted"),
     ("admission_decisions", "notify_admission_decision"),
@@ -315,7 +318,7 @@ EXPECTED_TRIGGERS = {
     ("session_attendance", "session_attendance_open_session"),
     ("invoices", "invoices_defer_void"),
     ("invoices", "invoices_void_lines"),
-    # Forward 0206 included website addresses.
+    # Forward 0210 included website addresses.
     ("operating_authorizations", "address_authorized_websites"),
     ("website_publications", "address_published_website"),
 }

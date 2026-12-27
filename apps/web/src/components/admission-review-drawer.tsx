@@ -13,6 +13,7 @@ import { Link } from 'react-router-dom';
 import type { RegistrarApplication } from '../lib/admission-queries.js';
 import { admissionStatus } from '../lib/admission-workflow.js';
 import { formatDateTime } from '../lib/format.js';
+import { usePersonHref } from '../lib/person-names.js';
 import { recordPath } from '../lib/record-routes.js';
 import { readableCode } from '../lib/person-record.js';
 import { AdmissionDecisionForm } from './admission-decision-form.js';
@@ -26,16 +27,15 @@ import { AdmissionReviewItems } from './admission-review-items.js';
  */
 export function AdmissionReviewDrawer({
   application,
-  organizationId,
   onClose,
   refresh,
 }: {
   application: RegistrarApplication;
-  organizationId: string;
   onClose: () => void;
   refresh: () => Promise<void>;
 }) {
   const name = `${application.givenName} ${application.familyName}`;
+  const personHref = usePersonHref()(application.personId);
   const status = admissionStatus(application.state);
   const offer = application.offerId
     ? admissionStatus(application.offerState)
@@ -84,17 +84,9 @@ export function AdmissionReviewDrawer({
           ]}
         />
         <Inline>
-          {organizationId ? (
+          {personHref ? (
             <Button asChild variant="secondary">
-              <Link
-                to={recordPath({
-                  kind: 'person',
-                  organizationId,
-                  personId: application.personId,
-                })}
-              >
-                Open {name}’s record
-              </Link>
+              <Link to={personHref}>Open {name}’s record</Link>
             </Button>
           ) : null}
           <Button asChild variant="secondary">

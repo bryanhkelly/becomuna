@@ -28,6 +28,25 @@ export function isAccessRefusal(error: unknown): boolean {
   );
 }
 
+/** Answers that mean the server stored nothing. */
+const refusals: readonly string[] = [
+  'context_required',
+  'forbidden',
+  'invalid_precondition',
+  'invalid_request',
+  'not_found',
+  'unauthenticated',
+];
+
+/** True when a first try was turned down, rather than left uncertain. */
+export function isDefiniteRefusal(error: unknown): boolean {
+  return (
+    error instanceof ApiRequestError &&
+    error.body !== undefined &&
+    refusals.includes(error.body.code)
+  );
+}
+
 /**
  * Plain-language explanation of a failed request. Access refusals say what the
  * person can do next; the server remains the authority on what was refused.

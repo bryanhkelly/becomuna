@@ -2070,37 +2070,77 @@
       "skippedMessage": "skipped 0205-marketplace-for-sites; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0206-included-website-address",
-      "sql": "0206-included-website-address.sql",
+      "version": "0206-safeguarding-report-notices",
+      "sql": "0206-safeguarding-report-notices.sql",
+      "modelSha256": "88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81",
+      "schemaSha256": "5ae11af7b943d354504040e1f818806915cb9473ceb52ede4faa4d975229ba59",
+      "artifact": "../forward/0206-safeguarding-report-notices.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0206-safeguarding-report-notices and recorded its artifact checksum",
+      "skippedMessage": "skipped 0206-safeguarding-report-notices; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0207-attendance-learner-names",
+      "sql": "0207-attendance-learner-names.sql",
+      "modelSha256": "88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81",
+      "schemaSha256": "ef10235dcdc32eac6474b42787209276f091d5ba14c16a62f1f8f8d4aae7d83e",
+      "artifact": "../forward/0207-attendance-learner-names.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0207-attendance-learner-names and recorded its artifact checksum",
+      "skippedMessage": "skipped 0207-attendance-learner-names; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0208-enrolled-learner-affiliation",
+      "sql": "0208-enrolled-learner-affiliation.sql",
+      "modelSha256": "88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81",
+      "schemaSha256": "02827900c0cda147b10b4f2d3a54f03dfd331b8d41592076721e731a6841ab4a",
+      "artifact": "../forward/0208-enrolled-learner-affiliation.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0208-enrolled-learner-affiliation and recorded its artifact checksum",
+      "skippedMessage": "skipped 0208-enrolled-learner-affiliation; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0209-enrolled-learner-guardians",
+      "sql": "0209-enrolled-learner-guardians.sql",
+      "modelSha256": "88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81",
+      "schemaSha256": "c520244149795277b0dc4dcc69b4b2578c8186076f0f09d552758d5733a8131e",
+      "artifact": "../forward/0209-enrolled-learner-guardians.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0209-enrolled-learner-guardians and recorded its artifact checksum",
+      "skippedMessage": "skipped 0209-enrolled-learner-guardians; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0210-included-website-address",
+      "sql": "0210-included-website-address.sql",
       "modelSha256": "88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81",
       "schemaSha256": "749299a7f65aaf6461a534f58f5f50fb03928be5b6d40d7fda982070bf60835b",
-      "artifact": "../forward/0206-included-website-address.sql",
+      "artifact": "../forward/0210-included-website-address.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0206-included-website-address and recorded its artifact checksum",
-      "skippedMessage": "skipped 0206-included-website-address; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0210-included-website-address and recorded its artifact checksum",
+      "skippedMessage": "skipped 0210-included-website-address; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0207-private-messages",
-      "sql": "0207-private-messages.sql",
-      "modelSha256": "6f4a375111bdf43c710ad3751228b642e9481526c35101f44950d7f622cfd5f1",
-      "schemaSha256": "c5395f17e9088df6571f9da928094d9b5da87188fe88d8593c36ad0936c539ed",
-      "artifact": "../forward/0207-private-messages.sql",
+      "version": "0211-private-messages",
+      "sql": "0211-private-messages.sql",
+      "modelSha256": "bdfc0cfed0f2b9056da0a40e4a25174cea5d08d3e54fc398cf1d1273288467f4",
+      "schemaSha256": "123e88a3ea81e46504600761697f538d5ce92be1db3c476eeed6a35c207c75df",
+      "artifact": "../forward/0211-private-messages.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0207-private-messages and recorded its artifact checksum",
-      "skippedMessage": "skipped 0207-private-messages; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0211-private-messages and recorded its artifact checksum",
+      "skippedMessage": "skipped 0211-private-messages; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0208-safety-alerts",
-      "sql": "0208-safety-alerts.sql",
-      "modelSha256": "6f4a375111bdf43c710ad3751228b642e9481526c35101f44950d7f622cfd5f1",
-      "schemaSha256": "830362455fca83372a5096f55d3e3d921d1114a966b835ec1bb79fc91f7826da",
-      "artifact": "../forward/0208-safety-alerts.sql",
+      "version": "0212-safety-alerts",
+      "sql": "0212-safety-alerts.sql",
+      "modelSha256": "bdfc0cfed0f2b9056da0a40e4a25174cea5d08d3e54fc398cf1d1273288467f4",
+      "schemaSha256": "63134102324fced5e21110559b30063d05acb29c5922d41584a93fc4abb70d69",
+      "artifact": "../forward/0212-safety-alerts.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0208-safety-alerts and recorded its artifact checksum",
-      "skippedMessage": "skipped 0208-safety-alerts; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0212-safety-alerts and recorded its artifact checksum",
+      "skippedMessage": "skipped 0212-safety-alerts; recorded checksum matches the forward artifact"
     }
   ]
 }

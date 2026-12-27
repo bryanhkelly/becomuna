@@ -9,9 +9,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
-import { usePersonNames } from '../lib/person-names.js';
+import { usePersonHref, usePersonNames } from '../lib/person-names.js';
 import { useSdkQuery } from '../lib/query.js';
-import { recordPath } from '../lib/record-routes.js';
 import {
   prospectStatusLabel,
   type RecruitmentList,
@@ -47,6 +46,7 @@ function RecruitmentWorkspace({ organizationId }: { organizationId: string }) {
   const { client, scopeKey } = useScopedSdk();
   const headers = { 'x-becomuna-organization': organizationId };
   const names = usePersonNames(organizationId);
+  const personHref = usePersonHref();
   const [lists, setLists] = useState<RecruitmentList[]>([]);
   const prospects = useSdkQuery(
     `${scopeKey}:prospects:${organizationId}`,
@@ -88,18 +88,12 @@ function RecruitmentWorkspace({ organizationId }: { organizationId: string }) {
               id: 'person',
               title: 'Person',
               render: (row) =>
-                row.personId ? (
-                  <Link
-                    to={recordPath({
-                      kind: 'person',
-                      organizationId,
-                      personId: row.personId,
-                    })}
-                  >
+                row.personId && personHref(row.personId) ? (
+                  <Link to={personHref(row.personId) ?? ''}>
                     {personName(row.personId)}
                   </Link>
                 ) : (
-                  personName(null)
+                  personName(row.personId)
                 ),
             },
             {

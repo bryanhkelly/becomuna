@@ -13,6 +13,7 @@ export interface AttendanceRow extends QueryResultRow {
   id: string;
   enrollment_id: string;
   learner_id: string;
+  learner_name: string;
   attendance_date: string;
   state: string;
   recorded_by: string;
@@ -296,8 +297,8 @@ export function attendance(
   after: string | null,
 ) {
   return sql.query<AttendanceRow>(
-    `SELECT attendance_id AS id, enrollment_id, learner_id, attendance_date::text,
-            state, recorded_by, is_current, supersedes_id
+    `SELECT attendance_id AS id, enrollment_id, learner_id, learner_name,
+            attendance_date::text, state, recorded_by, is_current, supersedes_id
      FROM becomuna_auth.my_daily_attendance($1,$2,$3)`,
     [operationId, limit, after],
   );
@@ -533,6 +534,7 @@ export interface AttendanceExcuseRow extends QueryResultRow {
   attendance_id: string;
   enrollment_id: string;
   learner_id: string;
+  learner_name: string;
   operation_id: string;
   attendance_date: string;
   request_actor_id: string;
@@ -604,7 +606,7 @@ export function attendanceExcuses(
   after: string | null,
 ) {
   return sql.query<AttendanceExcuseRow>(
-    `SELECT request_id, attendance_id, enrollment_id, learner_id,
+    `SELECT request_id, attendance_id, enrollment_id, learner_id, learner_name,
             operation_id, attendance_date::text, request_actor_id,
             request_reason, review_id, review_decision, review_reason,
             review_actor_id, reviewable, requested_at, reviewed_at
@@ -717,6 +719,7 @@ export interface AbsenceNoticeRow extends QueryResultRow {
   notice_id: string;
   enrollment_id: string;
   learner_id: string;
+  learner_name: string;
   operation_id: string;
   program_name: string;
   attendance_date: string;
@@ -736,7 +739,7 @@ export function absenceNotices(
   after: string | null,
 ) {
   return sql.query<AbsenceNoticeRow>(
-    `SELECT notice_id, enrollment_id, learner_id, operation_id, program_name,
+    `SELECT notice_id, enrollment_id, learner_id, learner_name, operation_id, program_name,
        attendance_date::text, reported_by, reason, state, resolved_by, resolved_at, created_at
      FROM becomuna_auth.list_attendance_absence_notices($1,$2,$3,$4)`,
     [learnerId, operationId, limit, after],

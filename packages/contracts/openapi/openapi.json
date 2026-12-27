@@ -32995,7 +32995,8 @@
               "type": "string",
               "enum": [
                 "active",
-                "pending"
+                "pending",
+                "former"
               ]
             },
             "in": "query",
@@ -33067,7 +33068,8 @@
                           "givenName",
                           "familyName",
                           "preferredName",
-                          "roles"
+                          "roles",
+                          "enrollmentState"
                         ],
                         "properties": {
                           "personId": {
@@ -33123,6 +33125,305 @@
                                 }
                               }
                             }
+                          },
+                          "enrollmentState": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "enrolled",
+                              "former",
+                              null
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/guardian-choices": {
+      "get": {
+        "operationId": "listGuardianChoices",
+        "tags": [
+          "Organization"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "cursor",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "path",
+            "name": "organizationId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-organization",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-operation",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-site",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "personId",
+                          "givenName",
+                          "familyName"
+                        ],
+                        "properties": {
+                          "personId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "givenName": {
+                            "type": "string"
+                          },
+                          "familyName": {
+                            "type": "string"
                           }
                         }
                       }
@@ -33368,7 +33669,8 @@
               "type": "string",
               "enum": [
                 "active",
-                "pending"
+                "pending",
+                "former"
               ]
             },
             "in": "query",
@@ -33467,6 +33769,7 @@
                           "familyName",
                           "preferredName",
                           "roles",
+                          "enrollmentState",
                           "tags",
                           "favorite"
                         ],
@@ -33524,6 +33827,17 @@
                                 }
                               }
                             }
+                          },
+                          "enrollmentState": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "enrolled",
+                              "former",
+                              null
+                            ]
                           },
                           "tags": {
                             "type": "array",
@@ -39427,7 +39741,8 @@
                     "credentials",
                     "qualifications",
                     "canOffboard",
-                    "canRecordQualifications"
+                    "canRecordQualifications",
+                    "canAddGuardian"
                   ],
                   "properties": {
                     "adult": {
@@ -39957,6 +40272,9 @@
                       "type": "boolean"
                     },
                     "canRecordQualifications": {
+                      "type": "boolean"
+                    },
+                    "canAddGuardian": {
                       "type": "boolean"
                     }
                   }
@@ -133899,6 +134217,7 @@
                           "attendanceId",
                           "enrollmentId",
                           "learnerId",
+                          "learnerName",
                           "operationId",
                           "attendanceDate",
                           "requestActorId",
@@ -133927,6 +134246,9 @@
                           "learnerId": {
                             "type": "string",
                             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "learnerName": {
+                            "type": "string"
                           },
                           "operationId": {
                             "type": "string",
@@ -134346,6 +134668,7 @@
                           "attendanceId",
                           "enrollmentId",
                           "learnerId",
+                          "learnerName",
                           "operationId",
                           "attendanceDate",
                           "requestActorId",
@@ -134374,6 +134697,9 @@
                           "learnerId": {
                             "type": "string",
                             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "learnerName": {
+                            "type": "string"
                           },
                           "operationId": {
                             "type": "string",
@@ -136083,6 +136409,7 @@
                           "noticeId",
                           "enrollmentId",
                           "learnerId",
+                          "learnerName",
                           "operationId",
                           "programName",
                           "attendanceDate",
@@ -136105,6 +136432,9 @@
                           "learnerId": {
                             "type": "string",
                             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "learnerName": {
+                            "type": "string"
                           },
                           "operationId": {
                             "type": "string",
@@ -136510,6 +136840,7 @@
                           "noticeId",
                           "enrollmentId",
                           "learnerId",
+                          "learnerName",
                           "operationId",
                           "programName",
                           "attendanceDate",
@@ -136532,6 +136863,9 @@
                           "learnerId": {
                             "type": "string",
                             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "learnerName": {
+                            "type": "string"
                           },
                           "operationId": {
                             "type": "string",
@@ -161321,6 +161655,7 @@
                           "id",
                           "enrollmentId",
                           "learnerId",
+                          "learnerName",
                           "attendanceDate",
                           "state",
                           "recordedBy",
@@ -161339,6 +161674,9 @@
                           "learnerId": {
                             "type": "string",
                             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "learnerName": {
+                            "type": "string"
                           },
                           "attendanceDate": {
                             "type": "string",

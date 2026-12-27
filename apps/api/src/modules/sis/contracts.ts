@@ -181,6 +181,7 @@ export const sisProjections = {
       id: uuidSchema,
       enrollmentId: uuidSchema,
       learnerId: uuidSchema,
+      learnerName: text,
       attendanceDate: { type: 'string', format: 'date' },
       state: text,
       recordedBy: uuidSchema,

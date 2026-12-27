@@ -59,7 +59,7 @@ export function SupportWorkspace() {
       onQueryChange={setQuery}
       searchLabel="Search referrals"
       searchPlaceholder="Learner or reason"
-      {...(personId && directory
+      {...(personId && names.has(personId)
         ? {
             actions: (
               <Link

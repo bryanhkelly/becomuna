@@ -4,10 +4,10 @@ Date: 2026-12-27 UTC. Product owner directed, December 27: "Yes all three items 
 
 ## Meaningful changes
 
-- Migration `0207-private-messages`: a private conversation can belong to an organization instead of a class. It uses the existing threads, messages and notifications. The database decides who may write to whom, and checks again on every message.
+- Migration `0211-private-messages`: a private conversation can belong to an organization instead of a class. It uses the existing threads, messages and notifications. The database decides who may write to whom, and checks again on every message.
 - New message on Messages finds people by name. People and a person's record show Message only for people the viewer may write to.
 - Anyone in a conversation can report a message. A manager sees the reported message and its reason, not the conversation, and removes it or keeps it. A person can block a learner or guardian, never staff. A block also covers the older conversations tied to a class.
-- Migration `0208-safety-alerts`: a learner tells the safeguarding team something privately and they write back, outside the ordinary conversations. It extends the existing safety report, so alerts also appear in the team's queue and become cases there.
+- Migration `0212-safety-alerts`: a learner tells the safeguarding team something privately and they write back, outside the ordinary conversations. It extends the existing safety report, so alerts also appear in the team's queue and become cases there.
 - A team member who is or was the learner's guardian, or whom the alert is about, is left out of the notification, the queue, the conversation and the case. This now holds for every safety report, and those left out no longer count toward the two people a report needs.
 - Safety alerts are off until an organization manager records who reviewed them, in which role and when. Until then learners see the current report form.
 - The team's notification has no name or details and is always sent. A reply notifies the learner inside the app only, as "New message", because an email or push message could reach a guardian.

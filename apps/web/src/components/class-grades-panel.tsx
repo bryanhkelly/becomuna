@@ -47,7 +47,7 @@ export function GradesPanel({
       loadingLabel="Loading released gradebook items."
       emptyLabel="No released gradebook items"
       emptyDescription="Draft results and withheld grades are not exposed here."
-      incompleteLabel="Additional released gradebook items may exist beyond this bounded read."
+      incompleteLabel="Additional released gradebook items may exist than are shown here."
     >
       <div className="page-stack">
         {grades.data?.items.map((item) => (
