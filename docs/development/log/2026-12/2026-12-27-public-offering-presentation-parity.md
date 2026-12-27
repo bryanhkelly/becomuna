@@ -10,6 +10,10 @@ Eight focused Node tests passed using current helper source and existing install
 
 Base candidate: `a8f203b6bb2ae415ef5a5caa63e828408b687b09`. Related Website Templates candidate: `25143462e9e93e7bfbf12c52f4a2187c46299097`.
 
+## Remaining work
+
+Full lint, build, browser and API acceptance on the exact integration revision, adoption of the related Website Templates candidate, and independent review.
+
 ## References
 
 - [Application composition](../../../engineering/WEB-APPLICATION-COMPOSITION.md)
