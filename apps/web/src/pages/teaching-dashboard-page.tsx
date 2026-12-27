@@ -3,79 +3,43 @@ import { dailyAgenda, localDayRange } from '../lib/daily-agenda.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { TeachingDashboardPage as TeachingDashboardView } from '@becomuna/brentwood/pages';
-import { Link } from 'react-router-dom';
 import { useReportLinks } from '../components/reporting-links.js';
 import { unwrap } from '../lib/api.js';
 import { useOptionalSdkQuery } from '../lib/query.js';
-import { CollectionState } from '../components/collection-state.js';
 import { recordWindow } from '../lib/window-state.js';
-import { submissionNeedsReview } from '../lib/work-queues.js';
 import { iterateCollection } from '@becomuna/sdk';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { SupervisionLearnerPresence } from '../components/supervision-learner-presence.js';
 import { SupervisionDutyActions } from '../components/supervision-duty-actions.js';
-import { HomeTaskQueue } from '../components/home-panels.js';
+import { HomeTaskQueue, OpenWorkQueue } from '../components/home-panels.js';
 import { homeReads } from '../lib/home-tasks.js';
 import { usePersonalTasks } from '../lib/home-work.js';
+import { summarizeWork } from '../lib/staff-work.js';
+import { useStaffWork } from '../lib/staff-work-queries.js';
 import { recordPath } from '../lib/record-routes.js';
 
-function ClassReviewQueue({ classId }: { classId: string }) {
-  const { client, headers, scopeKey } = useScopedSdk();
-  const submissions = useOptionalSdkQuery(
-    true,
-    `${scopeKey}:staff-class:${classId}:submissions`,
-    (signal) =>
-      iterateCollection(
-        async (cursor) =>
-          unwrap(
-            await client.GET('/api/v1/classes/{classId}/submissions', {
-              headers,
-              signal,
-              params: {
-                path: { classId },
-                query: { limit: 50, ...(cursor ? { cursor } : {}) },
-              },
-            }),
-          ),
-        { maxPages: 4, signal },
-      ),
-  );
-  const outstanding = (submissions.data?.items ?? []).filter((item) =>
-    submissionNeedsReview(item),
-  );
+/** Work waiting for the person; duties have their own list on this page. */
+function StaffTasks() {
+  const work = useStaffWork();
+  const personal = usePersonalTasks();
   return (
-    <CollectionState
-      query={submissions}
-      itemCount={outstanding.length}
-      loadingLabel="Checking submissions."
-      emptyLabel="No submissions awaiting review or release"
-      incompleteLabel="More submissions may exist; this is not a complete queue."
-    >
-      <ul className="workspace-list">
-        {outstanding.map((item) => (
-          <li key={item.id}>
-            <Link
-              to={`/teaching/classes/${classId}?view=assignments&submission=${encodeURIComponent(item.id)}`}
-            >
-              {submissionNeedsReview(item) === 'release'
-                ? 'Release grade'
-                : 'Review submission'}
-              : {item.assignmentTitle}
-            </Link>
-            <small>
-              {item.givenName} {item.familyName}
-            </small>
-          </li>
-        ))}
-      </ul>
-    </CollectionState>
+    <HomeTaskQueue
+      tasks={[
+        ...summarizeWork(
+          work.groups.filter((group) => group.id !== 'room-duties'),
+        ),
+        ...personal.tasks,
+      ]}
+      action={<OpenWorkQueue />}
+      {...homeReads([...work.reads, ...personal.reads])}
+    />
   );
 }
 
 export function TeachingDashboardPage({
   view = 'home',
 }: {
-  view?: 'home' | 'classes' | 'grades' | 'sessions';
+  view?: 'home' | 'classes' | 'sessions';
 }) {
   const { client, session, headers, scopeKey } = useScopedSdk();
   const teaching = useOptionalSdkQuery(
@@ -171,7 +135,6 @@ export function TeachingDashboardPage({
     'facilitator-period',
     'supervision-duties',
   ]);
-  const personal = usePersonalTasks();
   const scope = view === 'home' ? 'today' : 'all';
 
   return (
@@ -182,11 +145,9 @@ export function TeachingDashboardPage({
       title={
         view === 'classes'
           ? 'My Teaching'
-          : view === 'grades'
-            ? 'Gradebook'
-            : view === 'sessions'
-              ? 'My Sessions'
-              : `${session?.actor.givenName || 'Staff'}'s ${teacher || grader ? 'teaching day' : 'day'}`
+          : view === 'sessions'
+            ? 'My Sessions'
+            : `${session?.actor.givenName || 'Staff'}'s ${teacher || grader ? 'teaching day' : 'day'}`
       }
       subtitle="Your classes, sessions and room duties."
       {...(view === 'home' || view === 'sessions'
@@ -253,40 +214,9 @@ export function TeachingDashboardPage({
             },
           }
         : {})}
-      {...((view === 'home' || view === 'grades') && teacher
-        ? {
-            gradingQueue: {
-              onRetry: () => void teaching.refetch(),
-              state: recordWindow(
-                teaching,
-                (data) =>
-                  data.items.slice(0, 10).map((item) => ({
-                    id: item.id,
-                    title: item.title,
-                    queue: <ClassReviewQueue classId={item.id} />,
-                  })),
-                'Teaching Classes could not be loaded.',
-                (data) =>
-                  data.complete
-                    ? undefined
-                    : 'Additional teaching Classes may exist.',
-              ),
-              ...((teaching.data?.items.length ?? 0) > 10
-                ? {
-                    truncated:
-                      'Showing the first 10 Classes. Open other Class assignment workspaces below.',
-                  }
-                : {}),
-            },
-          }
-        : {})}
       {...(view !== 'sessions' && (view !== 'home' || teacher || grader)
         ? {
             teachingClasses: {
-              presentation:
-                view === 'grades'
-                  ? ('gradebooks' as const)
-                  : ('classes' as const),
               onRetry: () => void teaching.refetch(),
               state: recordWindow(
                 teaching,
@@ -297,10 +227,7 @@ export function TeachingDashboardPage({
                     href: recordPath({
                       kind: 'class',
                       classId: item.id,
-                      view:
-                        view === 'grades'
-                          ? { as: 'teaching', tab: 'grades' }
-                          : { as: 'teaching' },
+                      view: { as: 'teaching' },
                     }),
                     status: { label: item.state, tone: 'neutral' as const },
                     delivery: item.deliveryMode,
@@ -387,12 +314,7 @@ export function TeachingDashboardPage({
       }
       {...(view === 'home'
         ? {
-            tasks: (
-              <HomeTaskQueue
-                tasks={personal.tasks}
-                {...homeReads(personal.reads)}
-              />
-            ),
+            tasks: <StaffTasks />,
           }
         : {})}
     />

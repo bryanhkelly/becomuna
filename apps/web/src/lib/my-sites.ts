@@ -1,12 +1,9 @@
-import type { paths } from '@becomuna/sdk';
 import { useNavigate } from 'react-router-dom';
 import { unwrap } from './api.js';
+import type { MySite } from './site-paths.js';
 import { useSdkQuery } from './query.js';
 import { useSession } from './session.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
-
-export type MySite =
-  paths['/api/v1/me/sites']['get']['responses'][200]['content']['application/json']['items'][number];
 
 /**
  * The sites the signed-in person can manage, in every organization where they
@@ -25,17 +22,6 @@ export function useMySites(enabled = true) {
 /** A site whose setup is unfinished: its launch is open or never started. */
 export function unfinishedSite(sites: readonly MySite[]): MySite | undefined {
   return sites.find((site) => site.openLaunchId || !site.launchCompleted);
-}
-
-/** Where a site's unfinished setup continues. */
-export function launchStudioHref(site: MySite): string {
-  return site.openLaunchId && site.operationId
-    ? `/organizations/${site.organizationId}/operations/${site.operationId}/sites/${site.siteId}/launches/${site.openLaunchId}/studio`
-    : `/organizations/${site.organizationId}/sites/${site.siteId}/launch`;
-}
-
-export function siteSettingsHref(site: MySite): string {
-  return `/organizations/${site.organizationId}/sites/${site.siteId}/settings`;
 }
 
 /**

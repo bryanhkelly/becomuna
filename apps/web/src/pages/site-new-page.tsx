@@ -14,12 +14,8 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { publicDocumentLinks } from '../content/public-documents.js';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  launchStudioHref,
-  unfinishedSite,
-  useMySites,
-  useOpenSite,
-} from '../lib/my-sites.js';
+import { unfinishedSite, useMySites, useOpenSite } from '../lib/my-sites.js';
+import { launchStudioHref } from '../lib/site-paths.js';
 import { ApiRequestError, unwrap } from '../lib/api.js';
 import {
   confirmationChecklist,

@@ -1,6 +1,6 @@
 # Placement map
 
-Approved by the product owner on 2026-12-27, including the suggested answers to the open questions. Steps 1 to 3 of the [order of work](#order-of-work) are built; nothing else here is.
+Approved by the product owner on 2026-12-27, including the suggested answers to the open questions. Steps 1 to 4 of the [order of work](#order-of-work) are built, except recording class completion; nothing else here is.
 
 It decides where every signed-in page belongs, so navigation can be fixed without moving the clutter from the menu into the pages. It was made by reading Becomuna at `5c720706`, the Brentwood reference application (the demo) at `08d334e` and the Hadalian publisher hub (`hadalian-test`) at `bd21767`. None of them was run.
 
@@ -415,13 +415,13 @@ No visible page of their own. Leave as they are.
 
 Each joins an existing page. No new page is proposed.
 
-| Workflow                             | Where it goes                         | Ready to build?                                                                      |
-| ------------------------------------ | ------------------------------------- | ------------------------------------------------------------------------------------ |
-| Record class completion              | Roster in the teacher's class         | Yes. The demo shows it, and program requirements already update when it is recorded. |
-| Match and complete a service request | The request, on Professional services | No. The database function behind it must be fixed first; see What learners can buy   |
-| Site qualification and authorization | Approval section of Operations        | Confirm how it relates to today's launch approval                                    |
-| Issue and cancel subscriptions       | Finance section of the organization   | Confirm a real user, then design in Brentwood                                        |
-| Benefit balances                     | Checkout, and Purchases & receipts    | Confirm a real user, then design in Brentwood                                        |
+| Workflow                             | Where it goes                         | Ready to build?                                                                                                                    |
+| ------------------------------------ | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Record class completion              | Roster in the teacher's class         | No. The app cannot read which completion policy a class uses, and teachers lack the permission that recording requires. See step 4 |
+| Match and complete a service request | The request, on Professional services | No. The database function behind it must be fixed first; see What learners can buy                                                 |
+| Site qualification and authorization | Approval section of Operations        | Confirm how it relates to today's launch approval                                                                                  |
+| Issue and cancel subscriptions       | Finance section of the organization   | Confirm a real user, then design in Brentwood                                                                                      |
+| Benefit balances                     | Checkout, and Purchases & receipts    | Confirm a real user, then design in Brentwood                                                                                      |
 
 ## Where not to copy the demo
 
@@ -447,6 +447,11 @@ Each needs its slots confirmed against the pinned version before work starts.
    Built ([log](../../log/2026-12/2026-12-27-my-family-and-conferences.md)). 49 of the 73 pages now have a settled place and 24 wait in "More". Teachers reach Conferences from Create event on Calendar. A guardian's own account still cannot read a child's report cards, transcripts and certificates; that is part of the separate guardian access work.
 
 4. **Work queue and teacher class,** including completion.
+
+   Built except completion ([log](../../log/2026-12/2026-12-27-work-queue.md)). The queue is at `/work`. Announcements are a tab in the class; their own address stays for guardians and notifications.
+
+   Recording completion needs two things first: a database read of the policy a class uses, and the owner's decision on who records it. Today the command requires `write_enrollment`, which registrars and administrators hold and teachers do not. An earlier version of this map said it was ready to build; that was wrong.
+
 5. **People and Messages.** The facilitator's People menu item appears once their session people do.
 6. **Programs, Enrollment and Student records.**
 7. **Marketplace and Publisher hub.**

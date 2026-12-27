@@ -6,6 +6,7 @@ import {
   Link,
   Notice,
 } from '@becomuna/brentwood';
+import type { ReactNode } from 'react';
 import { unwrap } from '../lib/api.js';
 import type { HomeTask } from '../lib/home-tasks.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -33,8 +34,11 @@ export function HomeTaskQueue({
   tasks,
   loading,
   failed,
+  action,
 }: {
   tasks: readonly HomeTask[];
+  /** Where the full list opens. */
+  action?: ReactNode;
   loading: boolean;
   failed: boolean;
 }) {
@@ -45,6 +49,7 @@ export function HomeTaskQueue({
       <DashboardTaskQueue
         title="What needs you"
         items={tasks}
+        {...(action ? { action } : {})}
         onOpen={(id) => {
           const task = tasks.find((item) => item.id === id);
           if (task) void navigate(task.href);
@@ -110,6 +115,11 @@ export function HomeRecentPages() {
       />
     </DashboardPanel>
   ) : null;
+}
+
+/** Opens every waiting item, where Home shows a line for each kind. */
+export function OpenWorkQueue() {
+  return <Link href="/work">Open Work queue</Link>;
 }
 
 export function ViewReporting() {

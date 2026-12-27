@@ -4833,6 +4833,22 @@ try {
     await family.keyboard.press('Escape');
     await changeDrawer.waitFor({ state: 'hidden' });
     await family.getByText(/^Add.*, Family robotics \(open\)/).waitFor();
+    // The request reaches the registrar's Work queue by name and opens there.
+    await visitSchoolPage(
+      registrarPage,
+      'registrar',
+      '/work',
+      'Class changes to decide (1)',
+    );
+    await registrarPage.getByText('Add Family robotics').waitFor();
+    await registrarPage.screenshot({
+      path: evidence + '/work-queue-registrar-1440.png',
+      fullPage: true,
+    });
+    await registrarPage.getByRole('button', { name: /^Decide/ }).click();
+    await registrarPage.waitForURL(
+      (url) => url.pathname === '/registrar/course-changes',
+    );
     await visitSchoolPage(
       registrarPage,
       'registrar',
@@ -5202,6 +5218,184 @@ try {
       { persona: 'guardian', destination: '/conferences' },
     );
     visited.add('/conferences');
+    // One Work queue: submitted work, missing attendance and announcements for
+    // the teacher; each item opens where the work is done.
+    const practiceClass = '1000000b-0000-4000-8000-000000000007';
+    const schoolSession = (personaKey) =>
+      openSyntheticNativeSession({
+        personaKey,
+        organizationId: harborOrganization,
+        baseUrl: apiUrl,
+        accessCode,
+      });
+    const teacherApi = await schoolSession('teacher');
+    const learnerApi = await schoolSession('learner-harbor');
+    const accepted = (result) => {
+      assert.ok(result.data, JSON.stringify(result.error));
+      return result.data;
+    };
+    const drafted = accepted(
+      await teacherApi.client.POST('/api/v1/classes/{classId}/assignments', {
+        headers: teacherApi.headers,
+        params: { path: { classId: practiceClass } },
+        body: {
+          title: 'Browser reflection',
+          instructions: 'Write one paragraph.',
+          idempotencyKey: randomUUID(),
+        },
+      }),
+    );
+    accepted(
+      await teacherApi.client.POST(
+        '/api/v1/assignments/{assignmentId}/publish',
+        {
+          headers: teacherApi.headers,
+          params: { path: { assignmentId: drafted.assignmentId } },
+          body: {
+            revisionId: drafted.revisionId,
+            maxPoints: '10',
+            idempotencyKey: randomUUID(),
+          },
+        },
+      ),
+    );
+    accepted(
+      await learnerApi.client.POST(
+        '/api/v1/assignments/{assignmentId}/submissions',
+        {
+          headers: learnerApi.headers,
+          params: { path: { assignmentId: drafted.assignmentId } },
+          body: {
+            response: { text: 'Browser reflection response' },
+            idempotencyKey: randomUUID(),
+          },
+        },
+      ),
+    );
+    execFileSync(
+      'psql',
+      [
+        '-d',
+        owner.toString(),
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-X',
+        '-q',
+        '-c',
+        `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+           VALUES('1000000c-0000-4000-8000-000000000011','1000000a-0000-4000-8000-000000003001',
+             'Browser unrecorded session','instruction',now()-interval '3 hours',now()-interval '2 hours','scheduled');
+         INSERT INTO class_sessions(id,class_id,delivery_mode,event_id,state,actual_start)
+           VALUES('1000000c-0000-4000-8000-000000000012','${practiceClass}','online_live',
+             '1000000c-0000-4000-8000-000000000011','in_progress',now()-interval '3 hours');
+         INSERT INTO session_staff(id,session_id,person_id,role)
+           VALUES('1000000c-0000-4000-8000-000000000013','1000000c-0000-4000-8000-000000000012',
+             '10000000-0000-4000-8000-000000001003','facilitator');
+         INSERT INTO session_participants(id,session_id,class_enrollment_id)
+           VALUES('1000000c-0000-4000-8000-000000000014','1000000c-0000-4000-8000-000000000012',
+             '1000000b-0000-4000-8000-00000000000a');
+         -- Grading needs its own class-scoped grant under the same consent.
+         INSERT INTO individual_access_grants(id,subject_id,grantee_id,scope_id,role_assignment_id,permission_id,granted_by,purpose,basis,consent_id,valid_from,valid_to)
+           SELECT gen_random_uuid(),'10000000-0000-4000-8000-000000001001','10000000-0000-4000-8000-000000001003',
+             '1000000b-0000-4000-8000-000000000008','10000006-0000-4000-8000-000000001003',p.id,
+             '10000000-0000-4000-8000-000000001001','instruction','consent','1000000b-0000-4000-8000-00000000000f',
+             now()-interval '1 hour',now()+interval '30 days'
+           FROM permissions p WHERE p.code='write_gradebook';`,
+      ],
+      { stdio: 'inherit' },
+    );
+    const staffMain = teacherPage.getByRole('main');
+    await teacherPage.keyboard.press('Escape');
+    await teacherPage.goto(webUrl + '/');
+    await assertWorkspace(teacherPage);
+    await staffMain.getByText(/^Browser reflection: /).waitFor();
+    await staffMain.getByRole('link', { name: 'Open Work queue' }).click();
+    await teacherPage.waitForURL((url) => url.pathname === '/work');
+    await staffMain
+      .getByRole('heading', { name: 'Work queue', exact: true })
+      .waitFor();
+    await staffMain
+      .getByRole('heading', { name: 'Work to grade (1)', exact: true })
+      .waitFor();
+    await staffMain.getByText('Browser unrecorded session').waitFor();
+    await staffMain.getByText('Learners not recorded: 1 of 1').waitFor();
+    for (const width of [390, 1440]) {
+      await inspect(teacherPage, 'teacher work queue', width);
+      await teacherPage.screenshot({
+        path: evidence + `/work-queue-teacher-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await staffMain.getByRole('button', { name: /^Grade/ }).click();
+    await teacherPage.waitForURL(
+      (url) =>
+        url.pathname.startsWith('/teaching/classes/') &&
+        url.searchParams.has('submission'),
+    );
+    await staffMain.getByLabel('Points', { exact: true }).fill('9');
+    await staffMain.getByRole('button', { name: 'Save grade draft' }).click();
+    await staffMain.getByText('Current points 9').waitFor();
+    // The retired gradebook address opens the queue, now holding the release.
+    await teacherPage.goto(webUrl + '/teaching/gradebook');
+    await teacherPage.waitForURL((url) => url.pathname === '/work');
+    await staffMain
+      .getByRole('heading', { name: 'Grades to release (1)', exact: true })
+      .waitFor();
+    await staffMain.getByRole('button', { name: /^Release grade/ }).click();
+    await staffMain.getByRole('button', { name: 'Release revision' }).click();
+    await teacherPage
+      .getByRole('dialog')
+      .getByRole('button', { name: /^(Confirm|Continue|Release)/ })
+      .click();
+    await staffMain.getByText(/ is released\.$/).waitFor();
+    await teacherPage.goto(webUrl + '/work');
+    await staffMain.getByText('Browser unrecorded session').waitFor();
+    assert.equal(
+      await staffMain.getByText(/^Browser reflection: /).count(),
+      0,
+      'released work leaves the queue',
+    );
+    // Announcements are a tab of the class for its teacher and its learners.
+    await teacherPage.goto(
+      webUrl + `/teaching/classes/${practiceClass}?view=announcements`,
+    );
+    await staffMain
+      .getByRole('textbox', { name: /^Title/ })
+      .fill('Browser class news');
+    await staffMain
+      .getByRole('textbox', { name: /^Message/ })
+      .fill('Bring your clay on Friday.');
+    await staffMain.getByRole('button', { name: 'Post announcement' }).click();
+    await staffMain.getByText('Announcement posted.').waitFor();
+    await inspect(teacherPage, 'teacher announcements tab', 1440);
+    const learnerPage = await openSchoolPage('learner-harbor');
+    await learnerPage.goto(webUrl + `/learning/classes/${practiceClass}`);
+    await assertWorkspace(learnerPage);
+    await learnerPage
+      .getByRole('tab', { name: 'Announcements', exact: true })
+      .click();
+    await learnerPage.getByText('Bring your clay on Friday.').waitFor();
+    assert.equal(
+      await learnerPage.getByRole('button', { name: 'Withdraw' }).count(),
+      0,
+      'a learner is not offered staff commands',
+    );
+    for (const width of [390, 1440]) {
+      await inspect(learnerPage, 'learner announcements tab', width);
+      await learnerPage.screenshot({
+        path: evidence + `/class-announcements-tab-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await learnerPage.goto(webUrl + '/work');
+    await learnerPage
+      .getByRole('heading', { name: 'Workspace unavailable', exact: true })
+      .waitFor();
+    coverage.push(
+      { persona: 'teacher', destination: '/work' },
+      { persona: 'learner-harbor', destination: '/work', check: 'refused' },
+    );
+    visited.add('/work');
     process.stdout.write('School operations browser journeys passed.\n');
   } finally {
     for (const context of schoolContexts) await context.close();

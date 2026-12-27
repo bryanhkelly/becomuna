@@ -386,6 +386,10 @@
       "status": "canonical",
       "brentwood": "WebsiteTemplatesPage"
     },
+    "work-queue-page.tsx": {
+      "status": "canonical",
+      "brentwood": "TeachingDashboardPage"
+    },
     "learner-home-page.tsx": {
       "status": "canonical",
       "brentwood": "LearnerDashboardPage"

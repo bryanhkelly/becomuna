@@ -307,13 +307,12 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
         context.experience('instructional') && context.experience('teacher'),
     },
     {
-      id: 'teaching-grades',
-      label: 'Gradebook',
+      id: 'work',
+      label: 'Work queue',
       icon: 'assessment',
-      href: fixed('/teaching/gradebook'),
+      href: fixed('/work'),
       owns: ['/assessment-scoring/:scoringAssignmentId'],
-      visible: (context) =>
-        context.experience('instructional') && context.experience('scorer'),
+      visible: hasStaffWork,
     },
     {
       id: 'facilitation',
@@ -651,13 +650,14 @@ export type WorkspaceRole =
 
 /**
  * The menu for each role, approved by the product owner on 2026-12-27
- * (docs/development/intake/product-cohesion/PLACEMENT-MAP.md). The shared Work
- * queue is not built yet: the gradebook keeps its place for teachers, and
- * facilitators get People once it holds the people in their sessions.
+ * (docs/development/intake/product-cohesion/PLACEMENT-MAP.md). Facilitators
+ * open the Work queue from Home, and get People once it holds the people in
+ * their sessions.
  */
 export const roleMenus: Readonly<Record<WorkspaceRole, readonly string[]>> = {
   'site-leader': [
     'home',
+    'work',
     'people',
     'program-overview',
     'curriculum',
@@ -666,8 +666,8 @@ export const roleMenus: Readonly<Record<WorkspaceRole, readonly string[]>> = {
     'calendar',
     'messages',
   ],
-  registrar: ['home', 'enrollments', 'registrar', 'people', 'calendar'],
-  teacher: ['home', 'teaching-grades', 'teaching', 'calendar', 'messages'],
+  registrar: ['home', 'work', 'enrollments', 'registrar', 'people', 'calendar'],
+  teacher: ['home', 'work', 'teaching', 'calendar', 'messages'],
   facilitator: ['home', 'facilitation', 'calendar', 'messages'],
   family: ['home', 'family', 'calendar', 'messages', 'discover'],
   learner: [
@@ -694,10 +694,10 @@ export const roleMenus: Readonly<Record<WorkspaceRole, readonly string[]>> = {
 /** One order for every menu, so a person with several roles gets one menu. */
 const menuOrder: readonly string[] = [
   'home',
+  'work',
   'learning',
   'learning-assignments',
   'family',
-  'teaching-grades',
   'teaching',
   'facilitation',
   'enrollments',
@@ -761,6 +761,21 @@ export function workspaceRoles(
     ...(named(/executive/i) ? (['executive'] as const) : []),
   ];
   return roles.length ? roles : ['member'];
+}
+
+const workRoles: readonly WorkspaceRole[] = [
+  'site-leader',
+  'registrar',
+  'teacher',
+  'facilitator',
+];
+
+/** Whether the person holds a role whose work the Work queue gathers. */
+export function hasStaffWork(context: NavigationContext): boolean {
+  return (
+    context.personal &&
+    workspaceRoles(context).some((role) => workRoles.includes(role))
+  );
 }
 
 /** The menu for the person's roles: the union, once each, in one order. */

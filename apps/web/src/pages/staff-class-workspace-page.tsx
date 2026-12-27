@@ -23,6 +23,7 @@ import {
   AssignmentAuthoringPanel,
   SubmissionReviewItem,
 } from '../components/teacher-assignment-controls.js';
+import { ClassAnnouncementsPanel } from '../components/class-announcements-panel.js';
 import { ClassRosterPanel } from '../components/class-roster-panel.js';
 import { ClassAssessmentsTab } from '../components/class-assessments-tab.js';
 import { useDirectoryOrganization } from '../lib/directory-organization.js';
@@ -240,6 +241,7 @@ export function StaffClassWorkspacePage() {
     'curriculum',
     'schedule',
     'roster',
+    'announcements',
     ...(canTeach
       ? ['messages', 'period-grades', 'study-groups', 'assignments']
       : []),
@@ -258,9 +260,6 @@ export function StaffClassWorkspacePage() {
         <>
           <Button asChild variant="secondary">
             <Link to="/teaching">Back to teaching classes</Link>
-          </Button>
-          <Button asChild variant="secondary">
-            <Link to={`/classes/${classId}/announcements`}>Announcements</Link>
           </Button>
           <Button asChild variant="secondary">
             <Link to={`/classes/${classId}/credentials`}>Credentials</Link>
@@ -411,6 +410,17 @@ export function StaffClassWorkspacePage() {
               organizationId={directoryOrganization}
             />
           ),
+        },
+        {
+          id: 'announcements',
+          label: 'Announcements',
+          content:
+            selectedTab === 'announcements' ? (
+              <ClassAnnouncementsPanel
+                key={`${scopeKey}:${classId}`}
+                classId={classId}
+              />
+            ) : null,
         },
         ...(canScore
           ? [
