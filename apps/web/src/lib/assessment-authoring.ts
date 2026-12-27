@@ -39,13 +39,31 @@ export type FormReceipt = {
 
 export type AdministrationReceipt = {
   administrationId: string;
-  assessmentVersionId: string;
   title: string;
   purpose: 'formative' | 'assessed';
   requiresAccessGrant: boolean;
   requiresResultReview: boolean;
   state: 'draft' | 'open';
 };
+
+/** An administration set up in an earlier visit, as the record list names it:
+ * its reference holds the purpose, then the rules that apply. */
+export function earlierAdministration(record: {
+  id: string;
+  label: string;
+  state: string | null;
+  reference: string | null;
+}): AdministrationReceipt {
+  const settings = (record.reference ?? '').split(' ');
+  return {
+    administrationId: record.id,
+    title: record.label,
+    purpose: settings.includes('formative') ? 'formative' : 'assessed',
+    requiresAccessGrant: settings.includes('access_grant'),
+    requiresResultReview: settings.includes('result_review'),
+    state: record.state === 'open' ? 'open' : 'draft',
+  };
+}
 
 export type LifecycleRecord = { id: string; label: string };
 
@@ -204,7 +222,7 @@ export function authoringIssues(
   const issues: ReadinessIssue[] = [];
   const bankError = bankId.trim()
     ? referenceError(bankId)
-    : 'Enter the item bank reference.';
+    : 'Choose the item bank.';
   if (bankError) issues.push({ label: 'Item bank', message: bankError });
   if (!questions.length)
     issues.push({ label: 'Items', message: 'Add at least one item.' });

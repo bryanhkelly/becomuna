@@ -1,4 +1,4 @@
-import { Notice, Panel, RecordFacts, Stack } from '@becomuna/brentwood';
+import { Panel, RecordFacts, Stack } from '@becomuna/brentwood';
 import { unwrap } from '../lib/api.js';
 import {
   optionalFutureInstant,
@@ -8,6 +8,7 @@ import { formatDateTime } from '../lib/format.js';
 import { formText } from '../lib/operation-draft.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { OperationForm } from './operation-form.js';
+import { choiceField } from './record-choice.js';
 
 type Grant = {
   grantId: string;
@@ -31,8 +32,6 @@ function GrantFacts({
           label: 'Distributor',
           value: organizationLabel(grant.granteeId, names),
         },
-        { label: 'Grant ID', value: <code>{grant.grantId}</code> },
-        { label: 'Asset ID', value: <code>{grant.assetId}</code> },
         {
           label: 'Valid until',
           value: formatDateTime(grant.validTo, { empty: 'No fixed end' }),
@@ -64,20 +63,15 @@ export function CurriculumDistributionRightsPanel({
       description="Let this distributor deliver a curriculum file your organization owns and holds instructional rights to. Revoking a right stops new deliveries; licenses already issued keep their own terms."
     >
       <Stack>
-        <Notice>
-          Granted rights are not listed here yet. Keep the grant ID shown after
-          granting to revoke the right later.
-        </Notice>
         <OperationForm<string, Grant>
           compact
           draftKey={`distribution-right:${organizationId}:${distributorId}`}
           fields={[
-            {
-              name: 'assetId',
-              label: 'Curriculum file asset ID',
-              required: true,
-              description: 'From the file’s upload in Curriculum Studio.',
-            },
+            choiceField(
+              { name: 'assetId', label: 'Curriculum file', required: true },
+              organizationId,
+              'curriculum_file',
+            ),
             {
               name: 'validTo',
               label: 'Ends (optional)',
@@ -110,8 +104,15 @@ export function CurriculumDistributionRightsPanel({
         />
         <OperationForm<string, Grant>
           compact
-          draftKey={`distribution-right-revocation:${organizationId}`}
-          fields={[{ name: 'grantId', label: 'Grant ID', required: true }]}
+          draftKey={`distribution-right-revocation:${organizationId}:${distributorId}`}
+          fields={[
+            choiceField(
+              { name: 'grantId', label: 'Right to revoke', required: true },
+              organizationId,
+              'distribution_grant',
+              { relatedId: distributorId },
+            ),
+          ]}
           submitLabel="Revoke distribution right"
           submitTone="danger"
           successLabel="Distribution right revoked."

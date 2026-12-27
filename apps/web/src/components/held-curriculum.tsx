@@ -13,11 +13,12 @@ import { iterateCollection } from '@becomuna/sdk';
 import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { useHeldLicenses } from '../lib/curriculum-distribution-queries.js';
-import { formatDateTime } from '../lib/format.js';
+import { codeLabel, formatDateTime } from '../lib/format.js';
+import { useRecordChoices } from '../lib/record-choice-queries.js';
 import { institutionalPurchaseFacts } from '../lib/institutional-purchase-receipt.js';
 import { formatPrice } from '../lib/learner-purchase.js';
 import { formText } from '../lib/operation-draft.js';
-import type { marketplaceAccess } from '../lib/publisher-hub.js';
+import type { MarketplaceAccess } from '../lib/publisher-hub.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { CollectionState } from './collection-state.js';
@@ -30,9 +31,15 @@ export function HeldCurriculum({
   access,
 }: {
   organizationId: string;
-  access: ReturnType<typeof marketplaceAccess>;
+  access: MarketplaceAccess;
 }) {
   const licenses = useHeldLicenses(organizationId);
+  const recorded = useRecordChoices(
+    organizationId,
+    'direct_license',
+    access.writeFinance,
+  );
+  const direct = recorded.data?.items ?? [];
   const [drawer, setDrawer] = useState<'program' | 'license' | null>(null);
   const items = licenses.data?.items ?? [];
   return (
@@ -80,7 +87,30 @@ export function HeldCurriculum({
           </RecordList>
         </CollectionState>
       </Panel>
-      {access.readFinance ? (
+      {direct.length ? (
+        <Panel
+          title="Licenses recorded by hand"
+          description="Curriculum your organization licensed outside the marketplace."
+        >
+          <RecordList label="Licenses recorded by hand" presentation="plain">
+            {direct.map((item) => (
+              <RecordRow
+                key={item.id}
+                title={item.label}
+                detail={`${item.detail ?? ''} · ends ${formatDateTime(item.occursAt, { empty: 'on no fixed date' })}`}
+                status={
+                  <StatusBadge
+                    tone={item.state === 'active' ? 'success' : 'neutral'}
+                  >
+                    {codeLabel(item.state ?? '')}
+                  </StatusBadge>
+                }
+              />
+            ))}
+          </RecordList>
+        </Panel>
+      ) : null}
+      {access.purchases ? (
         <CurriculumPurchasesPanel
           organizationId={organizationId}
           side="buyer"
@@ -110,11 +140,14 @@ export function HeldCurriculum({
       </Drawer>
       <Drawer
         title="Record a license"
-        description="For curriculum licensed outside the marketplace. Marketplace curriculum is licensed by its purchase, and only those licenses are listed."
+        description="For curriculum licensed outside the marketplace. Marketplace curriculum is licensed by its purchase."
         open={drawer === 'license'}
         onClose={() => setDrawer(null)}
       >
-        <DirectLicenseForm organizationId={organizationId} />
+        <DirectLicenseForm
+          organizationId={organizationId}
+          onRecorded={recorded.refetch}
+        />
       </Drawer>
     </Stack>
   );
@@ -278,7 +311,13 @@ function ProgramPlacesForm({ organizationId }: { organizationId: string }) {
   );
 }
 
-function DirectLicenseForm({ organizationId }: { organizationId: string }) {
+function DirectLicenseForm({
+  organizationId,
+  onRecorded,
+}: {
+  organizationId: string;
+  onRecorded: () => Promise<void>;
+}) {
   const { client, headers } = useScopedSdk();
   return (
     <OperationForm
@@ -315,6 +354,7 @@ function DirectLicenseForm({ organizationId }: { organizationId: string }) {
           required: true,
         },
       ]}
+      refresh={[onRecorded]}
       submitLabel="Record license"
       successLabel="License recorded."
       onSubmit={async (values) => {

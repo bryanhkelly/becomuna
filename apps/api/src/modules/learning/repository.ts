@@ -996,6 +996,23 @@ export function assessmentItems(
   );
 }
 
+export function myOpenAssessments(sql: Sql, classId: string) {
+  return sql.query<{
+    administration_id: string;
+    title: string;
+    purpose: string;
+    opens_at: Date;
+    closes_at: Date | null;
+    access_grant_id: string | null;
+    class_enrollment_id: string;
+  }>(
+    `SELECT administration_id, title, purpose, opens_at, closes_at,
+            access_grant_id, class_enrollment_id
+     FROM becomuna_auth.my_open_assessments($1)`,
+    [classId],
+  );
+}
+
 export function startStudy(
   sql: Sql,
   input: {

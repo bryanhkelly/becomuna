@@ -22,10 +22,12 @@ import {
   type MarketplaceSort,
 } from '../lib/marketplace.js';
 import {
-  marketplaceAccess,
+  type MarketplaceAccess,
   marketplaceSections,
   organizationWideMarketplace,
 } from '../lib/publisher-hub.js';
+import { requestErrorMessage } from '../lib/api-error.js';
+import { useMarketplaceAccess } from '../lib/marketplace-access.js';
 import { useSession } from '../lib/session.js';
 import { useUrlChoice } from '../lib/url-state.js';
 
@@ -39,33 +41,55 @@ const initial: MarketplaceFilters = {
 /** Curriculum other organizations offer, what this organization has bought,
  * and, apart from it, what this organization sells. */
 export function MarketplacePage() {
-  const { session, scopeKey } = useSession();
+  const { scopeKey } = useSession();
   const [section, setSection] = useUrlChoice(
     'section',
     marketplaceSections,
     'browse',
   );
-  const organizationId = session?.workspace.organizationId ?? '';
-  const access = marketplaceAccess(session?.workspace.capabilities ?? []);
+  const { access, organizationId, loading, error, refetch } =
+    useMarketplaceAccess();
   const props = { organizationId, access };
   return (
     <BrentwoodDiscoveryPage
       frameId="main-content"
       title="Marketplace"
-      subtitle="Find curriculum for your organization, and manage what it sells."
-      {...(session?.workspace.siteScoped
+      subtitle={
+        access.hub
+          ? 'Find curriculum for your organization, and manage what it sells.'
+          : 'Find curriculum for your organization.'
+      }
+      {...(loading
         ? {
             state: {
-              kind: 'restricted' as const,
-              message: organizationWideMarketplace,
+              kind: 'loading' as const,
+              message: 'Loading the Marketplace.',
             },
           }
-        : {})}
+        : error
+          ? {
+              state: {
+                kind: 'error' as const,
+                message: requestErrorMessage(
+                  error,
+                  'The marketplace could not be loaded.',
+                ),
+              },
+              onRetry: () => void refetch(),
+            }
+          : access.browse
+            ? {}
+            : {
+                state: {
+                  kind: 'restricted' as const,
+                  message: organizationWideMarketplace,
+                },
+              })}
     >
       <ContentTabs
         key={`${scopeKey}:${organizationId}`}
         label="Marketplace"
-        selected={section}
+        selected={access.hub ? section : 'browse'}
         onChange={(id) => {
           const next = marketplaceSections.find((item) => item === id);
           if (next) setSection(next);
@@ -74,14 +98,23 @@ export function MarketplacePage() {
           {
             id: 'browse',
             label: 'Browse',
-            content: section === 'browse' ? <Browse {...props} /> : null,
-          },
-          {
-            id: 'publisher',
-            label: 'Publisher hub',
             content:
-              section === 'publisher' ? <PublisherHub {...props} /> : null,
+              section === 'browse' || !access.hub ? (
+                <Browse {...props} />
+              ) : null,
           },
+          ...(access.hub
+            ? [
+                {
+                  id: 'publisher',
+                  label: 'Publisher hub',
+                  content:
+                    section === 'publisher' ? (
+                      <PublisherHub {...props} />
+                    ) : null,
+                },
+              ]
+            : []),
         ]}
       />
     </BrentwoodDiscoveryPage>
@@ -93,7 +126,7 @@ function Browse({
   access,
 }: {
   organizationId: string;
-  access: ReturnType<typeof marketplaceAccess>;
+  access: MarketplaceAccess;
 }) {
   const listings = useMarketplaceListings();
   const [filters, setFilters] = useState(initial);

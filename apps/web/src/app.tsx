@@ -1,5 +1,6 @@
 import {
   ActionDialog,
+  Button,
   Inline,
   PageFrame,
   ProductAccountMenu,
@@ -668,8 +669,30 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** The saved sign-in could not be checked, so it is kept and tried again. */
+function SessionRetry() {
+  const { reload, signOut } = useSession();
+  return (
+    <PageFrame id="main-content" tabIndex={-1}>
+      <h1 tabIndex={-1}>We could not open your workspace</h1>
+      <Notice tone="attention">
+        You are still signed in, but Becomuna did not answer. Check your
+        connection and try again.
+      </Notice>
+      <Inline>
+        <Button type="button" onClick={() => void reload()}>
+          Try again
+        </Button>
+        <Button type="button" variant="outline" onClick={() => void signOut()}>
+          Sign out
+        </Button>
+      </Inline>
+    </PageFrame>
+  );
+}
+
 export function App() {
-  const { session, restoring, scopeKey } = useSession();
+  const { session, restoring, restoreFailed, scopeKey } = useSession();
   const location = useLocation();
   const [pairedDisplayRunId, setPairedDisplayRunId] = useState<string>();
 
@@ -827,7 +850,10 @@ export function App() {
             </Suspense>
           }
         />
-        <Route path="*" element={<SignInPage />} />
+        <Route
+          path="*"
+          element={restoreFailed ? <SessionRetry /> : <SignInPage />}
+        />
       </Routes>
     );
   }

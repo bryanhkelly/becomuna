@@ -18,6 +18,11 @@ import { useDirectoryOrganization } from '../lib/directory-organization.js';
 import { AttendanceOperationsPanel } from '../components/attendance-operations-panel.js';
 import { SiteSessionAttendancePage } from '../components/site-session-attendance-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
+import {
+  attendanceDateField,
+  attendanceLearnerField,
+} from '../components/attendance-learner-field.js';
+import { presenceEvidence } from '../lib/attendance-roster.js';
 import { unwrap } from '../lib/api.js';
 import { usePersonNames } from '../lib/person-names.js';
 import { personLabel } from '../lib/person-record.js';
@@ -286,16 +291,8 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
                   fields={[
                     ...(!correction
                       ? [
-                          {
-                            name: 'enrollmentId',
-                            label: 'Enrollment ID',
-                            required: true,
-                          },
-                          {
-                            name: 'attendanceDate',
-                            label: 'Attendance date (YYYY-MM-DD)',
-                            required: true,
-                          },
+                          attendanceDateField(today),
+                          attendanceLearnerField(operationId),
                         ]
                       : []),
                     {
@@ -306,49 +303,34 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
                       initialValue: correction?.state ?? '',
                       options: [...stateOptions],
                     },
-                    {
-                      name: 'presenceIds',
-                      label: 'Presence evidence IDs',
-                      description:
-                        'Comma-separated UUIDs. Required for present, late or partial; leave blank for absent or excused.',
-                    },
                   ]}
                   submitLabel={
                     correction ? 'Save correction' : 'Record attendance'
                   }
                   onSubmit={async (values) => {
                     const state = formText(values['state']) as AttendanceState;
-                    const presenceIds = formText(values['presenceIds'])
-                      .split(',')
-                      .map((item) => item.trim())
-                      .filter(Boolean);
-                    const needsPresence =
+                    const attendanceDate =
+                      correction?.attendanceDate ??
+                      formText(values['attendanceDate']);
+                    const enrollmentId =
+                      correction?.enrollmentId ??
+                      formText(values['enrollmentId']);
+                    // Arrivals recorded that day are the evidence.
+                    const presenceIds =
                       state === 'present' ||
                       state === 'late' ||
-                      state === 'partial';
-                    if (needsPresence && presenceIds.length === 0) {
-                      throw new Error(
-                        'This attendance state requires presence evidence.',
-                      );
-                    }
-                    if (!needsPresence && presenceIds.length > 0) {
-                      throw new Error(
-                        'Absent and excused records cannot include presence evidence.',
-                      );
-                    }
-                    if (new Set(presenceIds).size !== presenceIds.length) {
-                      throw new Error('Presence evidence IDs must be unique.');
-                    }
+                      state === 'partial'
+                        ? await presenceEvidence(
+                            { client, headers },
+                            { operationId, attendanceDate, enrollmentId },
+                          )
+                        : [];
                     return unwrap(
                       await client.POST('/api/v1/daily-attendance', {
                         headers,
                         body: {
-                          enrollmentId:
-                            correction?.enrollmentId ??
-                            formText(values['enrollmentId']).trim(),
-                          attendanceDate:
-                            correction?.attendanceDate ??
-                            formText(values['attendanceDate']).trim(),
+                          enrollmentId,
+                          attendanceDate,
                           state,
                           ...(correction
                             ? { priorAttendanceId: correction.id }

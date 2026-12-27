@@ -232,6 +232,7 @@ export function ClassWorkspacePage() {
           label: 'Assessment',
           content: (
             <AssessmentPanel
+              classId={classId}
               enrollmentId={workspace.data.progress.classEnrollmentId}
             />
           ),

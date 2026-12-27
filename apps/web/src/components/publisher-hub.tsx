@@ -37,7 +37,7 @@ import {
   publisherViews,
   sellsAnything,
   waitingListings,
-  type marketplaceAccess,
+  type MarketplaceAccess,
   type PublisherRecords,
 } from '../lib/publisher-hub.js';
 import { useUrlChoice } from '../lib/url-state.js';
@@ -53,7 +53,7 @@ import {
   PayoutsPanel,
 } from './online-sales.js';
 
-type Access = ReturnType<typeof marketplaceAccess>;
+type Access = MarketplaceAccess;
 type HubProps = { organizationId: string; access: Access };
 
 const viewLabels = {
@@ -307,7 +307,7 @@ function Overview({
 
 function Listings({ organizationId, access }: HubProps) {
   const names = useOrganizationNames(organizationId);
-  const partners = useDistributionPartners(organizationId, access.manage);
+  const partners = useDistributionPartners(organizationId, access.propose);
   const shares = useRevenueShares(
     organizationId,
     access.manage || access.readFinance,

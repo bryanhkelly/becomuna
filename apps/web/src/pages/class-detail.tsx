@@ -13,6 +13,7 @@ import {
 } from '@becomuna/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { choiceField, type RecordChoice } from '../components/record-choice.js';
 import { personField } from '../components/record-selectors.js';
 import {
   classOccurrenceLink,
@@ -49,6 +50,7 @@ export function ClassDetailPage() {
     session?.workspace.capabilities.some(
       (item) => item === 'write_enrollment' || item === 'manage_completion',
     ) ?? false;
+  const chosenSessions = useRef(new Map<string, RecordChoice>());
   const [selectedTab, setSelectedTab] = useState('overview');
   const meetingScheduleRequests = useRef(
     new Map<string, { occurrenceId: string; eventId: string }>(),
@@ -159,6 +161,28 @@ export function ClassDetailPage() {
   }, [staffPersonId, query.data]);
 
   const data = query.data;
+  const scheduledSession = choiceField(
+    { name: 'occurrenceId', label: 'Session', required: true },
+    session?.workspace.organizationId ?? '',
+    'class_session',
+    {
+      relatedId: classId,
+      onRecord: (record) => {
+        if (record) chosenSessions.current.set(record.id, record);
+      },
+    },
+  );
+  // A change names the times shown when the session was chosen, so a change
+  // made meanwhile is refused rather than overwritten.
+  const expectedTimes = (values: Record<string, unknown>) => {
+    const chosen = chosenSessions.current.get(formText(values['occurrenceId']));
+    if (!chosen?.occursAt || !chosen.reference)
+      throw new Error('Choose the session again.');
+    return {
+      expectedStart: chosen.occursAt,
+      expectedEnd: new Date(chosen.reference).toISOString(),
+    };
+  };
   const meetingNotices = [
     ...(canManageOrganization && grantedMeetings.error
       ? [
@@ -362,11 +386,12 @@ export function ClassDetailPage() {
             <OperationForm
               compact
               fields={[
-                {
-                  name: 'calendarId',
-                  label: 'Calendar ID',
-                  required: true,
-                },
+                choiceField(
+                  { name: 'calendarId', label: 'Calendar', required: true },
+                  session?.workspace.organizationId ?? '',
+                  'class_calendar',
+                  { relatedId: classId },
+                ),
                 { name: 'title', label: 'Session title', required: true },
                 {
                   name: 'startsAt',
@@ -425,7 +450,7 @@ export function ClassDetailPage() {
                     ]
                   : []),
               ]}
-              submitLabel="Schedule occurrence"
+              submitLabel="Schedule session"
               onSubmit={async (values) => {
                 const key = formText(values['idempotencyKey']);
                 const previous = meetingScheduleRequests.current.get(key);
@@ -534,12 +559,13 @@ export function ClassDetailPage() {
             <OperationForm
               compact
               fields={[
-                {
-                  name: 'occurrenceId',
-                  label: 'Occurrence ID',
-                  required: true,
-                },
-                { name: 'spaceId', label: 'Space ID', required: true },
+                scheduledSession,
+                choiceField(
+                  { name: 'spaceId', label: 'Room', required: true },
+                  session?.workspace.organizationId ?? '',
+                  'class_room',
+                  { relatedId: classId },
+                ),
               ]}
               submitLabel="Reserve room"
               onSubmit={async (values) =>
@@ -570,23 +596,7 @@ export function ClassDetailPage() {
             <OperationForm
               compact
               fields={[
-                {
-                  name: 'occurrenceId',
-                  label: 'Occurrence ID',
-                  required: true,
-                },
-                {
-                  name: 'expectedStart',
-                  label: 'Expected start',
-                  required: true,
-                  type: 'datetime-local',
-                },
-                {
-                  name: 'expectedEnd',
-                  label: 'Expected end',
-                  required: true,
-                  type: 'datetime-local',
-                },
+                scheduledSession,
                 {
                   name: 'startsAt',
                   label: 'New start',
@@ -613,12 +623,7 @@ export function ClassDetailPage() {
                       },
                       headers: apiHeaders(context),
                       body: {
-                        expectedStart: new Date(
-                          String(values['expectedStart']),
-                        ).toISOString(),
-                        expectedEnd: new Date(
-                          String(values['expectedEnd']),
-                        ).toISOString(),
+                        ...expectedTimes(values),
                         startsAt: new Date(
                           String(values['startsAt']),
                         ).toISOString(),
@@ -638,26 +643,8 @@ export function ClassDetailPage() {
           form: (
             <OperationForm
               compact
-              fields={[
-                {
-                  name: 'occurrenceId',
-                  label: 'Occurrence ID',
-                  required: true,
-                },
-                {
-                  name: 'expectedStart',
-                  label: 'Expected start',
-                  required: true,
-                  type: 'datetime-local',
-                },
-                {
-                  name: 'expectedEnd',
-                  label: 'Expected end',
-                  required: true,
-                  type: 'datetime-local',
-                },
-              ]}
-              submitLabel="Cancel occurrence"
+              fields={[scheduledSession]}
+              submitLabel="Cancel session"
               submitTone="danger"
               onSubmit={async (values) =>
                 unwrap(
@@ -671,12 +658,7 @@ export function ClassDetailPage() {
                       },
                       headers: apiHeaders(context),
                       body: {
-                        expectedStart: new Date(
-                          String(values['expectedStart']),
-                        ).toISOString(),
-                        expectedEnd: new Date(
-                          String(values['expectedEnd']),
-                        ).toISOString(),
+                        ...expectedTimes(values),
                       },
                     },
                   ),

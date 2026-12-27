@@ -19,7 +19,7 @@ Nobody has opened the page in a browser yet.
 
 ## Remaining work
 
-- Register the migration after `0204-record-choices` and `0205-marketplace-for-sites`, which another session holds, then merge, release and apply it.
+- Release the API, then apply the migration to primary after `0204` and `0205`, each with the product owner's authorization. Until then published websites there cannot be opened.
 - A site's own domain: Cloudflare configuration, ownership and certificate checks, and a web application that recognizes the domain.
 
 ## References

@@ -11,6 +11,7 @@ import {
   recordPicker,
   requiredErrors,
 } from '../components/form-pickers.js';
+import { choicePicker } from '../components/record-choice.js';
 import { EnrollmentQueues } from '../components/enrollment-queues.js';
 import { useAdministrationForm } from '../lib/administration-form.js';
 import { apiHeaders, unwrap } from '../lib/api';
@@ -23,7 +24,7 @@ import { recordPath } from '../lib/record-routes.js';
 type CreditMode = 'credit' | 'noncredit' | 'audit';
 type Drafts = EnrollmentCommandDrafts;
 
-/** The optional offer and repeat references, sent only when typed. */
+/** The optional offer and repeat references, sent only when chosen. */
 function offerReferences(draft: {
   admissionOfferId: string;
   repeatAuthorizationId: string;
@@ -313,6 +314,20 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
         enroll: {
           ...enroll,
           controls: {
+            admissionOfferId: choicePicker(
+              enroll,
+              'admissionOfferId',
+              organizationId,
+              'admission_offer',
+              { relatedId: enroll.draft.personId, waitsFor: 'the learner' },
+            ),
+            repeatAuthorizationId: choicePicker(
+              enroll,
+              'repeatAuthorizationId',
+              organizationId,
+              'repeat_authorization',
+              { relatedId: enroll.draft.personId, waitsFor: 'the learner' },
+            ),
             personId: personPicker(
               enroll,
               'personId',
@@ -331,6 +346,20 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
         holdSeat: {
           ...holdSeat,
           controls: {
+            admissionOfferId: choicePicker(
+              holdSeat,
+              'admissionOfferId',
+              organizationId,
+              'admission_offer',
+              { relatedId: holdSeat.draft.personId, waitsFor: 'the learner' },
+            ),
+            repeatAuthorizationId: choicePicker(
+              holdSeat,
+              'repeatAuthorizationId',
+              organizationId,
+              'repeat_authorization',
+              { relatedId: holdSeat.draft.personId, waitsFor: 'the learner' },
+            ),
             personId: personPicker(
               holdSeat,
               'personId',
@@ -367,6 +396,13 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
         claimSeat: {
           ...claimSeat,
           controls: {
+            reservationId: choicePicker(
+              claimSeat,
+              'reservationId',
+              organizationId,
+              'seat_hold',
+              { required: true },
+            ),
             personId: personPicker(
               claimSeat,
               'personId',
@@ -375,8 +411,30 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
             ),
           },
         },
-        releaseSeat,
-        authorizeRepeat,
+        releaseSeat: {
+          ...releaseSeat,
+          controls: {
+            reservationId: choicePicker(
+              releaseSeat,
+              'reservationId',
+              organizationId,
+              'seat_hold',
+              { required: true },
+            ),
+          },
+        },
+        authorizeRepeat: {
+          ...authorizeRepeat,
+          controls: {
+            priorClassEnrollmentId: choicePicker(
+              authorizeRepeat,
+              'priorClassEnrollmentId',
+              organizationId,
+              'prior_class_enrollment',
+              { required: true },
+            ),
+          },
+        },
         openCohort: {
           ...openCohort,
           controls: {
@@ -389,10 +447,35 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
             ),
           },
         },
-        joinCohort,
+        joinCohort: {
+          ...joinCohort,
+          controls: {
+            cohortId: choicePicker(
+              joinCohort,
+              'cohortId',
+              organizationId,
+              'cohort',
+              { required: true },
+            ),
+            enrollmentId: choicePicker(
+              joinCohort,
+              'enrollmentId',
+              organizationId,
+              'program_enrollment',
+              { required: true },
+            ),
+          },
+        },
         associateCohortClass: {
           ...associateCohortClass,
           controls: {
+            cohortId: choicePicker(
+              associateCohortClass,
+              'cohortId',
+              organizationId,
+              'cohort',
+              { required: true },
+            ),
             classId: recordPicker(
               associateCohortClass,
               'classId',

@@ -757,6 +757,52 @@ const qualificationKinds = [
   'training',
   'other',
 ] as const;
+/** What forms may offer by name; becomuna_auth.list_record_choices decides who. */
+const recordChoiceKinds = [
+  'admission_offer',
+  'assessment_administration',
+  'assessment_result',
+  'assessment_version',
+  'brand_version',
+  'class_calendar',
+  'class_grade',
+  'class_placement',
+  'class_room',
+  'class_session',
+  'cohort',
+  'competency_version',
+  'course_version',
+  'coverage_attestation',
+  'coverage_proposal',
+  'curriculum_file',
+  'direct_license',
+  'distribution_grant',
+  'document_version',
+  'funding_allocation',
+  'funding_application',
+  'funding_claim',
+  'funding_opportunity',
+  'graduation_decision',
+  'graduation_requirement',
+  'item_bank',
+  'item_version',
+  'metric_observation',
+  'network',
+  'official_grade',
+  'participation_policy',
+  'prior_class_enrollment',
+  'program_enrollment',
+  'recruitment_list',
+  'registered_file',
+  'repeat_authorization',
+  'seat_hold',
+  'sender',
+  'survey_campaign',
+  'survey_question',
+  'survey_version',
+  'tag_assignment',
+];
+
 const readErrors = {
   400: errorSchema,
   401: errorSchema,
@@ -3165,6 +3211,68 @@ export function registerOrganizationRoutes(
         selectedOrganization(request),
       );
     },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/record-choices',
+    {
+      schema: {
+        operationId: 'listRecordChoices',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['kind'],
+          properties: {
+            kind: { type: 'string', enum: recordChoiceKinds },
+            relatedId: uuidSchema,
+            search: { type: 'string', maxLength: 200 },
+            limit: { type: 'integer', minimum: 1, maximum: 99 },
+            cursor: { type: 'string', minLength: 1, maxLength: 200 },
+          },
+        },
+        response: {
+          200: collectionSchemaOf({
+            type: 'object',
+            additionalProperties: false,
+            required: [
+              'id',
+              'label',
+              'detail',
+              'state',
+              'relatedId',
+              'reference',
+              'occursAt',
+            ],
+            properties: {
+              id: uuidSchema,
+              label: { type: 'string' },
+              detail: { type: ['string', 'null'] },
+              state: { type: ['string', 'null'] },
+              relatedId: { ...uuidSchema, type: ['string', 'null'] },
+              reference: { type: ['string', 'null'] },
+              occursAt: { type: ['string', 'null'], format: 'date-time' },
+            },
+          }),
+          ...readErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.listRecordChoices(
+        credential(request),
+        organizationId(request),
+        selectedOrganization(request),
+        request.query as {
+          kind: string;
+          relatedId?: string;
+          search?: string;
+          limit?: number;
+          cursor?: string;
+        },
+      ),
   );
 
   app.get(
