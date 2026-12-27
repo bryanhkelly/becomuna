@@ -16,12 +16,12 @@ Date: 2026-12-27 UTC. Product owner directed, December 27: "Send from the API", 
 - Database: all scenarios pass, and fresh, upgraded and compiled schemas match.
 - The built server ran against a database upgraded from 0197. It started sending, stayed ready and stopped cleanly. With the role withheld it stayed ready and logged one warning.
 - An earlier draft granted the communications worker role itself. The migration check refused it, because 0030 forbids that, so the migration uses its own role.
-- The first merged version of `0199` failed on a server without the API login, which stopped `browser-regression` on main `e9415aec`. It had been applied to no lasting database, so the artifact was corrected. The corrected chain, seed, compiled schema, scenarios and communications journey pass on a new PostgreSQL cluster.
+- The first merged version of `0199` failed on a server without the API login, which stopped `browser-regression` on main `e9415aec`. The artifact was corrected on the belief that no lasting database had it, but primary had received the first version minutes earlier ([log](2026-12-27-primary-0199.md)). The corrected chain, seed, compiled schema, scenarios and communications journey pass on a new PostgreSQL cluster.
 - Not done: the full integration suite, `browser-regression`, and a real email through Resend.
 
 ## Remaining work
 
-- Apply `0198` and `0199` to primary, with separate owner authorization, once the API release that lists `0198` is live.
+- Release the API. `0198` and `0199` are applied to primary.
 - Confirm one real guest invitation after release.
 - Provider receipts (bounces, complaints) need the Resend webhook and its restricted target. Until then an accepted email shows as sent.
 
