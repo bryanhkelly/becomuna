@@ -32,7 +32,7 @@ import {
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { formatDateTime } from '../lib/format.js';
-import { websiteAddressFact } from '../lib/public-website.js';
+import { domainFacts, websiteAddressFact } from '../lib/public-website.js';
 import { commandState, queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
@@ -951,15 +951,33 @@ function useWebsiteDistribution(
   const path = { ...scope, websiteId };
   const [link, setLink] = useKeyedState(websiteId, { id: '', code: '' });
 
+  const domains = useSdkQuery(
+    `${scope.organizationId}:${scope.operationId}:${scope.siteId}:website:${websiteId}:domains`,
+    async (signal) =>
+      websiteId
+        ? unwrap(
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/domains',
+              { headers, signal, params: { path } },
+            ),
+          )
+        : null,
+  );
+  const [checked, setChecked] = useKeyedState<{
+    hostname: string;
+    state: string;
+    connection: string;
+  } | null>(websiteId, null);
   const domainForm = useAdministrationForm({
-    initial: { hostname: '' },
+    initial: { hostname: domains.data?.items[0]?.hostname ?? '' },
     draftKey: websiteId,
+    accepted: 'Domain checked.',
     validate: (draft) =>
       formErrors<{ hostname: string }>({
         hostname: requiredError(draft.hostname),
       }),
-    submit: async (draft, idempotencyKey) =>
-      unwrap(
+    submit: async (draft, idempotencyKey) => {
+      const domain = unwrap(
         await client.POST(
           '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/domains',
           {
@@ -971,8 +989,19 @@ function useWebsiteDistribution(
             },
           },
         ),
-      ),
+      );
+      setChecked(domain);
+      return domain;
+    },
+    refresh: [domains.refetch],
   });
+  // The saved state, with the last check's answer where it says more.
+  const domainReceipt = (domains.data?.items ?? []).flatMap((item) =>
+    domainFacts(
+      checked?.hostname === item.hostname ? checked : item,
+      domains.data?.target ?? null,
+    ),
+  );
   const goLinkForm = useAdministrationForm({
     initial: { code: '', destination: '', expiresAt: '' },
     draftKey: websiteId,
@@ -1040,7 +1069,10 @@ function useWebsiteDistribution(
     },
   });
   return {
-    domainForm,
+    domainForm: {
+      ...domainForm,
+      ...(domainReceipt.length ? { receipt: domainReceipt } : {}),
+    },
     goLinkForm,
     ...(link.code ? { createdGoLinkHref: `/go/${link.code}` } : {}),
     revokeGoLinkForm,

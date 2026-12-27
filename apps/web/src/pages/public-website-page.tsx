@@ -38,7 +38,7 @@ export function PublicWebsitePage() {
   return <PublicWebsite key={normalized} hostname={normalized} />;
 }
 
-function PublicWebsite({ hostname }: { hostname: string }) {
+export function PublicWebsite({ hostname }: { hostname: string }) {
   const client = publicApi();
   const website = useSdkQuery(`public-website:${hostname}`, async (signal) =>
     unwrap(
