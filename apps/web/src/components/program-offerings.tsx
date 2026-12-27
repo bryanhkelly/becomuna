@@ -120,13 +120,6 @@ export function OfferProgramDrawer({
                   ? 'The end must follow the start.'
                   : undefined,
             },
-            {
-              name: 'authorizationId',
-              label: 'Operating approval reference',
-              description:
-                'From the platform administrator who approved your site. Each approval covers one program.',
-              required: true,
-            },
           ]}
           submitLabel="Offer program"
           successLabel="The program is offered."
@@ -147,7 +140,6 @@ export function OfferProgramDrawer({
                 body: {
                   operationId,
                   offeringVersionId: offering.versionId,
-                  authorizationId: formText(values['authorizationId']).trim(),
                   name: formText(values['name']).trim(),
                   startsAt: new Date(
                     formText(values['startsAt']),

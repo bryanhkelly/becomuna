@@ -2036,6 +2036,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0202-site-leader-self-approval and recorded its artifact checksum",
       "skippedMessage": "skipped 0202-site-leader-self-approval; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0203-site-approval-covers-programs",
+      "sql": "0203-site-approval-covers-programs.sql",
+      "modelSha256": "88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81",
+      "schemaSha256": "eead5f37e4ace17edfeca761bff04fb558f04f1cb2a0c7f1b56ac54338446add",
+      "artifact": "../forward/0203-site-approval-covers-programs.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0203-site-approval-covers-programs and recorded its artifact checksum",
+      "skippedMessage": "skipped 0203-site-approval-covers-programs; recorded checksum matches the forward artifact"
     }
   ]
 }

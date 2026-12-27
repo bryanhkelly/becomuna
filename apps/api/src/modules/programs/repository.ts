@@ -330,7 +330,7 @@ export function deployOffering(
     operationId: string;
     offeringVersionId: string;
     deploymentId: string;
-    authorizationId: string;
+    authorizationId: string | null;
     name: string;
     startsAt: Date;
     endsAt: Date;

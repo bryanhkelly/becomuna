@@ -1023,7 +1023,6 @@ void test(
         body: {
           operationId: IDS.operation,
           offeringVersionId: localOfferingVersionId,
-          authorizationId: localAuthorizationId,
           name: 'Community practice delivery',
           startsAt: new Date(Date.now() - 60_000).toISOString(),
           endsAt: new Date(Date.now() + 86_400_000).toISOString(),
@@ -1034,6 +1033,11 @@ void test(
         localDeployment.response.status,
         200,
         JSON.stringify(localDeployment.error),
+      );
+      // Nobody names the approval; the site's own is found and not used up.
+      assert.equal(
+        text(localDeployment.data, 'authorizationId'),
+        localAuthorizationId,
       );
       const localDeploymentId = text(localDeployment.data, 'deploymentId');
       const localClass = await client.POST('/api/v1/classes', {
@@ -1189,7 +1193,7 @@ void test(
       assert.equal(
         scalar(
           `SELECT
-             (SELECT count(*) FROM operating_authorizations WHERE id='${localAuthorizationId}' AND deployment_id='${localDeploymentId}' AND qualification_decision_id='${approvedDecisionId}' AND state='approved') || '|' ||
+             (SELECT count(*) FROM operating_authorizations WHERE id='${localAuthorizationId}' AND deployment_id IS NULL AND qualification_decision_id='${approvedDecisionId}' AND state='approved') || '|' ||
              (SELECT count(*) FROM deployments WHERE id='${localDeploymentId}' AND offering_version_id='${localOfferingVersionId}') || '|' ||
              (SELECT count(*) FROM class_curriculum_adoptions cca JOIN course_adoptions ca ON ca.id=cca.adoption_id WHERE cca.class_id='${localClassId}' AND ca.course_version_id='${localCourseVersionId}') || '|' ||
              (SELECT count(*) FROM class_enrollments WHERE id='${localEnrollmentId}' AND class_id='${localClassId}' AND state='active' AND credit_mode='noncredit')`,
