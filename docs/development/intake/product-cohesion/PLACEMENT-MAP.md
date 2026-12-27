@@ -1,6 +1,6 @@
 # Placement map
 
-Second draft for the product owner's review, 2026-12-27. It includes the owner's comments on the first draft. Nothing here is built, and no screen has changed.
+Third draft for the product owner's review, 2026-12-27. It includes the owner's comments on the earlier drafts. Nothing here is built, and no screen has changed.
 
 It decides where every signed-in page belongs, so navigation can be fixed without moving the clutter from the menu into the pages. It was made by reading Becomuna at `5c720706`, the Brentwood reference application (the demo) at `08d334e` and the Hadalian publisher hub (`hadalian-test`) at `bd21767`. None of them was run.
 
@@ -33,8 +33,8 @@ The only new address is the shared Work queue, which replaces `/teaching/gradebo
 | Learner     | Home, My Learning, Assignments, Calendar, Messages, Discover                                | Same                                                                          |
 | Family      | Home, My Family, Calendar, Messages, Discover                                               | Same                                                                          |
 | Teacher     | Home, Work queue, My Teaching, Calendar, Messages                                           | Same items                                                                    |
-| Facilitator | Home, My Sessions, Calendar, Messages                                                       | Same                                                                          |
-| Registrar   | Home, Work queue, Enrollment, Student records, Calendar                                     | Adds Work queue and Student records                                           |
+| Facilitator | Home, My Sessions, People, Calendar, Messages                                               | Adds People                                                                   |
+| Registrar   | Home, Work queue, Enrollment, Student records, People, Calendar                             | Adds Work queue, Student records and People                                   |
 | Site leader | Home, Work queue, People, Programs, Curriculum, Marketplace, Operations, Calendar, Messages | Adds Work queue, Curriculum and Marketplace; Messages replaces Communications |
 | Executive   | Home, Intelligence, Calendar                                                                | Same as the demo's intelligence role                                          |
 | Platform    | Home, Accounts, Launch approvals, Intelligence, Calendar                                    | Adds Accounts                                                                 |
@@ -50,6 +50,7 @@ The groups "Not yet placed", "Needs another role" and "Unassigned links" are rem
 - **Registrars do not take attendance.** They keep the official record.
 - **Marketplace** is a different job for a site leader and a learner.
 - **Learners will buy more than classes and programs,** such as tutoring and materials.
+- **People is in the menu for site leaders, registrars and room facilitators.** Messages links to it for everyone.
 - **The site leader keeps all nine menu items for now.** Merging is reviewed after people have used it.
 
 ## Work queue
@@ -64,6 +65,20 @@ One page, with the same name and layout for all four roles, showing only what th
 | Site leader | Approvals, unfinished setup, attendance gaps                                 |
 
 Facilitators have the queue on Home rather than in the menu, because their work belongs to today's sessions. There is no single API for this list, so it is assembled from existing ones. Where one of those loads only part of the data, the count says "at least".
+
+## People and Messages
+
+| Role             | What People shows                                                    | Today                                                                      |
+| ---------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Site leader      | Everyone in the organization, with invitations and access            | The directory works; invitations are on the second People page             |
+| Registrar        | The same directory, for looking people up                            | Their role already allows it                                               |
+| Room facilitator | Learners and staff in their own sessions, not the whole organization | Nearly empty: the page knows only about classes someone teaches or attends |
+| Everyone else    | People from their classes, study groups and family                   | Works                                                                      |
+
+- **People and Student records differ.** People finds anyone; Student records is for work such as transcripts and report cards. Both open the same person record.
+- **Facilitators' people come from their sessions.** The app already loads each session's participants, so this probably needs no database change. Confirm before building.
+- **Messages has one New message button.** It opens People; choosing someone returns to Messages with that person selected. Today People opens the class's messages and the person must be chosen again.
+- **No dead ends.** Message appears only for people the viewer may message. Room facilitators do not see it until the rules allow them to send private messages.
 
 ## Publisher hub
 
@@ -92,13 +107,13 @@ All of these belong in Discover as types of result, as the demo does for educato
 
 ## Open questions
 
-1. **Who else has People in the menu?** Today everyone does, by an earlier decision recorded in the code. The menus above follow the demo and give it only to site leaders. Others would reach their contacts from Messages and My profile.
-2. **What do roles the demo does not cover see?** Suggested: Home, Student services, Calendar and Messages for student services staff; Home, Finance, Calendar and Messages for finance staff. Finance opens that section of the organization record.
-3. **When do the "Needs another role" links go?** The owner asked for them so every screen could be found and placed. Suggested: once this map is approved.
+1. **What do roles the demo does not cover see?** Suggested: Home, Student services, Calendar and Messages for student services staff; Home, Finance, Calendar and Messages for finance staff. Finance opens that section of the organization record.
+2. **When do the "Needs another role" links go?** The owner asked for them so every screen could be found and placed. Suggested: once this map is approved.
+3. **Should room facilitators be able to send private messages?** They cannot today, and allowing it needs a database change. Suggested: yes, starting with staff only.
 
 ## Page by page
 
-The **Basis** column says where each placement comes from: **Demo** (Brentwood gives it the same owner), **Existing** (Becomuna already works this way) or **Proposed** (my recommendation, which needs your judgment most). 48 are Demo, 46 Existing and 53 Proposed.
+The **Basis** column says where each placement comes from: **Demo** (Brentwood gives it the same owner), **Existing** (Becomuna already works this way) or **Proposed** (my recommendation, which needs your judgment most). 46 are Demo, 46 Existing and 55 Proposed.
 
 ### Home
 
@@ -193,20 +208,20 @@ For everyone with a workspace.
 | `/calendar/events/:eventId`       | Open from record | Opened from Calendar.                                                                                                 | Existing |
 | `/calendar/:source/:eventId`      | Open from record | Opened from Calendar.                                                                                                 | Existing |
 | `/conferences`                    | Open from record | Reached from Calendar, a child or a booking notification, not the menu. The page itself is rebuilt without typed IDs. | Demo     |
-| `/messages`                       | Menu             | Keep.                                                                                                                 | Demo     |
+| `/messages`                       | Menu             | Keep. A New message button opens People, in place of the instruction to find a class first.                           | Proposed |
 | `/notifications`                  | Leave            | The bell in the header.                                                                                               | Existing |
 | `/alerts/:alertId`                | Leave            | Opened from the alert's notification.                                                                                 | Existing |
 | `/surveys/:invitationId`          | Leave            | Opened from the survey invitation.                                                                                    | Existing |
 
-### People (site leader)
+### People
 
-Two People pages exist today: a personal one and the organization's.
+One page for everyone, with contents that depend on role. Two exist today: a personal one and the organization's. See "People and Messages" above.
 
-| Address                                           | Decision         | What happens                                                                               | Basis    |
-| ------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------ | -------- |
-| `/people`                                         | Menu             | The site leader's People. For other roles, see open question 1.                            | Demo     |
-| `/organizations/:organizationId/people`           | Merge            | Into People, as its invite and access management. One People destination, not two.         | Proposed |
-| `/organizations/:organizationId/people/:personId` | Open from record | Opened from any person's name. Records, attendance and support for that person start here. | Demo     |
+| Address                                           | Decision         | What happens                                                                                                         | Basis    |
+| ------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------- | -------- |
+| `/people`                                         | Menu             | In the menu for site leaders, registrars and room facilitators. Everyone else opens it from New message in Messages. | Proposed |
+| `/organizations/:organizationId/people`           | Merge            | Into People, as its invite and access management. One People destination, not two.                                   | Proposed |
+| `/organizations/:organizationId/people/:personId` | Open from record | Opened from any person's name. Records, attendance and support for that person start here.                           | Demo     |
 
 ### Programs and Curriculum (site leader)
 
@@ -260,7 +275,7 @@ For registrars. A site leader reaches Enrollment through Operations.
 | `/attendance`                                      | Open from record | The official record: history, corrections, excuses and absence notices. Opened from Student records. Teachers and facilitators take attendance in the class or session. Front office staff with permission can still record the day here. | Proposed |
 | `/site-day`                                        | Merge            | Into the official attendance page, as a Today filter. It shows the same records for one date.                                                                                                                                             | Proposed |
 | `/field-trips`                                     | Open from record | Opened from Operations; each trip also appears on Calendar.                                                                                                                                                                               | Demo     |
-| `/student-services`                                | Open from record | Opened from Operations, or a menu item for student services staff. See open question 2.                                                                                                                                                   | Demo     |
+| `/student-services`                                | Open from record | Opened from Operations, or a menu item for student services staff. See open question 1.                                                                                                                                                   | Demo     |
 | `/student-services/support`                        | Merge            | Into Student services, as the caseload view.                                                                                                                                                                                              | Proposed |
 | `/student-services/safeguarding`                   | Open from record | Opened from Student services. Kept separate because access is restricted.                                                                                                                                                                 | Demo     |
 | `/student-services/safeguarding/:caseId/:personId` | Open from record | Opened from Safeguarding.                                                                                                                                                                                                                 | Existing |
@@ -371,7 +386,7 @@ The demo's Operations tab is itself a list of 16 links in three panels. Copying 
 ## Brentwood work needed first
 
 - **Probably none:** the menu, redirects, the role homes and the My Learning sections.
-- **Changes to existing pages:** My Family (child records and requests), Programs (offerings, deployments and policies), Marketplace (Publisher hub), Enrollment (added queues), Operations and the organization record (grouped sections), and class completion.
+- **Changes to existing pages:** People and Messages (session people, New message), My Family (child records and requests), Programs (offerings, deployments and policies), Marketplace (Publisher hub), Enrollment (added queues), Operations and the organization record (grouped sections), and class completion.
 - **One new page:** the shared Work queue.
 
 Each needs its slots confirmed against the pinned version before work starts.
@@ -382,9 +397,10 @@ Each needs its slots confirmed against the pinned version before work starts.
 2. **Role homes and My Learning,** with the queue's first items on Home.
 3. **My Family and Conferences.** The heaviest typed-ID screens that families see.
 4. **Work queue and teacher class,** including completion.
-5. **Programs, Enrollment and Student records.**
-6. **Marketplace and Publisher hub.**
-7. **Operations and the organization record.**
+5. **People and Messages.** The facilitator's People menu item appears once their session people do.
+6. **Programs, Enrollment and Student records.**
+7. **Marketplace and Publisher hub.**
+8. **Operations and the organization record.**
 
 The nine-item site leader menu is reviewed once people have used it. Selling tutoring and materials on their own is separate work, because it needs a database change.
 
