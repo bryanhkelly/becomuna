@@ -322,6 +322,11 @@ EXPECTED_TRIGGERS = {
     # Forward 0210 included website addresses.
     ("operating_authorizations", "address_authorized_websites"),
     ("website_publications", "address_published_website"),
+    # Forward 0219 keeps a learner's file from being sold.
+    ("material_listings", "material_listings_learner_asset"),
+    # Forward 0220 follows a cancelled session time and a refund.
+    ("calendar_events", "follow_tutoring_event"),
+    ("purchase_fulfillments", "follow_tutoring_refund"),
 }
 
 

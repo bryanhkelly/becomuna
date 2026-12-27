@@ -48497,7 +48497,16 @@
       ],
       "verbs": "Written by publish_material and withdraw_material",
       "history": "Withdrawn, never deleted",
-      "security": "No direct table access"
+      "security": "No direct table access",
+      "structured_indexes": [
+        {
+          "name": "material_listings_operation",
+          "columns": [
+            "operation_id",
+            "id"
+          ]
+        }
+      ]
     },
     "material_downloads": {
       "domain": "06 Commerce partnerships intelligence",
@@ -48537,7 +48546,15 @@
       ],
       "verbs": "Written by download_material",
       "history": "Append only",
-      "security": "No direct table access"
+      "security": "No direct table access",
+      "structured_indexes": [
+        {
+          "name": "material_downloads_entitlement",
+          "columns": [
+            "entitlement_id"
+          ]
+        }
+      ]
     },
     "tutoring_packages": {
       "domain": "06 Commerce partnerships intelligence",
@@ -48602,7 +48619,16 @@
       ],
       "verbs": "Written by publish_tutoring and withdraw_tutoring",
       "history": "Withdrawn, never deleted",
-      "security": "No direct table access"
+      "security": "No direct table access",
+      "structured_indexes": [
+        {
+          "name": "tutoring_packages_operation",
+          "columns": [
+            "operation_id",
+            "id"
+          ]
+        }
+      ]
     },
     "tutoring_assignments": {
       "domain": "06 Commerce partnerships intelligence",
@@ -48646,14 +48672,31 @@
         }
       ],
       "unique": [],
-      "structured_constraints": [],
+      "structured_constraints": [
+        {
+          "kind": "partial_unique",
+          "name": "tutoring_assignments_current",
+          "columns": [
+            "entitlement_id"
+          ],
+          "predicate": "ended_at is null"
+        }
+      ],
       "index_candidates": [],
       "constraints": [
         "One current tutor for each purchase"
       ],
       "verbs": "Written by assign_tutor",
       "history": "Ended, never deleted",
-      "security": "No direct table access"
+      "security": "No direct table access",
+      "structured_indexes": [
+        {
+          "name": "tutoring_assignments_service",
+          "columns": [
+            "service_id"
+          ]
+        }
+      ]
     },
     "tutoring_sessions": {
       "domain": "06 Commerce partnerships intelligence",
@@ -48717,7 +48760,15 @@
       ],
       "verbs": "Written by schedule_tutoring_session and mark_tutoring_session_held",
       "history": "Never deleted",
-      "security": "No direct table access"
+      "security": "No direct table access",
+      "structured_indexes": [
+        {
+          "name": "tutoring_sessions_assignment",
+          "columns": [
+            "assignment_id"
+          ]
+        }
+      ]
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
