@@ -4,8 +4,8 @@ import './styles.css';
 import { StrictMode, Suspense } from 'react';
 import { BrentwoodProvider, Spinner } from '@becomuna/brentwood';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
 import { App } from './app.js';
+import { AddressRouter } from './components/address-router.js';
 import { ApiContextProvider } from './lib/api-context.js';
 import { SessionProvider } from './lib/session.js';
 import { DeviceAppearanceProvider } from './lib/device-appearance-context.js';
@@ -19,7 +19,7 @@ createRoot(root).render(
       locale={navigator.language}
       timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone}
     >
-      <BrowserRouter>
+      <AddressRouter>
         <ApiContextProvider>
           <SessionProvider>
             <DeviceAppearanceProvider>
@@ -29,7 +29,7 @@ createRoot(root).render(
             </DeviceAppearanceProvider>
           </SessionProvider>
         </ApiContextProvider>
-      </BrowserRouter>
+      </AddressRouter>
     </BrentwoodProvider>
   </StrictMode>,
 );

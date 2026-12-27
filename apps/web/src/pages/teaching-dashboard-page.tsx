@@ -1,3 +1,4 @@
+import { useAddressNames } from '../lib/use-address-name.js';
 import { dailyAgenda, localDayRange } from '../lib/daily-agenda.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
@@ -94,6 +95,7 @@ export function TeachingDashboardPage({
       ),
   );
 
+  useAddressNames(teaching.data?.items);
   const facilitated = useOptionalSdkQuery(
     view === 'home' || view === 'sessions',
     `${scopeKey}:facilitated-sessions`,

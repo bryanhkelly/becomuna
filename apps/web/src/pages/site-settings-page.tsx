@@ -14,7 +14,7 @@ import {
   type SiteProfileDraft,
   type SiteRouteIdentityDraft,
 } from '@becomuna/brentwood/pages';
-import { iterateCollection, type paths } from '@becomuna/sdk';
+import { becomunaError, iterateCollection, type paths } from '@becomuna/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { SiteDeviceAdministration } from '../components/site-device-administration.js';
@@ -30,6 +30,7 @@ import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { recordPath } from '../lib/record-routes.js';
+import { siteAddressNames } from '../lib/site-address-names.js';
 import { useSiteCompliance } from '../lib/site-compliance.js';
 import { useSiteSetupDetails } from '../lib/site-setup-details.js';
 import { siteSettingsHref, useMySites, useOpenSite } from '../lib/my-sites.js';
@@ -248,8 +249,12 @@ export function SiteSettingsPage() {
     refresh: [site.refetch, profile.refetch],
   });
 
+  const addressNames = saved && siteAddressNames(saved);
   const routeIdentityForm = useAdministrationForm({
-    initial: { organizationSlug: saved?.organizationSlug ?? '', siteSlug: '' },
+    initial: {
+      organizationSlug: addressNames?.organizationSlug ?? '',
+      siteSlug: addressNames?.siteSlug ?? '',
+    },
     // The form starts from the loaded profile, as the mounted form did.
     draftKey: `${sitePath}:${saved ? 'loaded' : ''}`,
     validate: (draft) =>
@@ -257,20 +262,24 @@ export function SiteSettingsPage() {
         organizationSlug: slugError(draft.organizationSlug),
         siteSlug: slugError(draft.siteSlug),
       }),
-    submit: async (draft) =>
-      unwrap(
-        await client.POST(
-          '/api/v1/organizations/{organizationId}/sites/{siteId}/route-identity',
-          {
-            headers,
-            params: { path },
-            body: {
-              organizationSlug: draft.organizationSlug.trim(),
-              siteSlug: draft.siteSlug.trim(),
-            },
+    submit: async (draft) => {
+      const result = await client.POST(
+        '/api/v1/organizations/{organizationId}/sites/{siteId}/route-identity',
+        {
+          headers,
+          params: { path },
+          body: {
+            organizationSlug: draft.organizationSlug.trim(),
+            siteSlug: draft.siteSlug.trim(),
           },
-        ),
-      ),
+        },
+      );
+      if (becomunaError(result.error)?.code === 'conflict')
+        throw new Error(
+          'One of these names is already used, or is kept for an old link. Choose a different name.',
+        );
+      return unwrap(result);
+    },
     onAccepted: async (result) => {
       const resolved = unwrap(
         await client.GET(
@@ -456,8 +465,8 @@ export function SiteSettingsPage() {
         ? {
             profileFacts: {
               organization: saved.organizationName,
-              organizationRoute: saved.organizationSlug ?? 'Unclaimed',
-              siteRoute: saved.siteSlug ?? 'Unclaimed',
+              organizationRoute: saved.organizationSlug ?? 'Not set',
+              siteRoute: saved.siteSlug ?? 'Not set',
             },
             ...(roomsBlocked ? { roomsBlocked } : {}),
             profileLockedStatus: saved.status,
@@ -475,7 +484,7 @@ export function SiteSettingsPage() {
             websiteHref: `/organizations/${organizationId}/operations/${data.operationId}/sites/${siteId}/website`,
           }
         : {})}
-      {...(canManageOrganization && saved && !saved.siteSlug && !closed
+      {...(canManageOrganization && saved && !closed
         ? { routeIdentityForm }
         : {})}
       {...(canManageOrganization

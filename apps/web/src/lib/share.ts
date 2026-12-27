@@ -1,3 +1,5 @@
+import { toBrowserPath } from './address.js';
+
 /**
  * Sharing helpers. They build links to destinations that already exist and
  * hand text to the person's own clipboard or system share sheet. They never
@@ -11,7 +13,7 @@ export function applicationUrl(
   path: string,
   origin: string = window.location.origin,
 ): string {
-  return new URL(path, origin).href;
+  return new URL(toBrowserPath(path), origin).href;
 }
 
 export interface ShareContent {

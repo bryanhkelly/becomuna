@@ -25,12 +25,14 @@ import {
 import { useMyLearningClasses } from '../lib/my-learning-queries.js';
 import { readableCode } from '../lib/person-record.js';
 import { useSession } from '../lib/session.js';
+import { useAddressNames } from '../lib/use-address-name.js';
 
 /** A learner's Home: what needs them, today, then their classes. */
 export function LearnerHomePage() {
   const { session } = useSession();
   const navigate = useGuardedNavigate();
   const learning = useMyLearningClasses();
+  useAddressNames(learning.data?.items);
   const assignments = useAssignmentTasks();
   const personal = usePersonalTasks();
   const applications = useMyAdmissionApplications();

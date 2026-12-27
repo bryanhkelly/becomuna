@@ -6,7 +6,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import process from 'node:process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, URL } from 'node:url';
-import { createBecomunaClient } from '../packages/sdk/dist/index.js';
+import {
+  createBecomunaClient,
+  parseResourceSegment,
+} from '../packages/sdk/dist/index.js';
 import { chromium } from 'playwright';
 import { openSyntheticNativeSession } from './synthetic-native-session.mjs';
 import {
@@ -75,6 +78,21 @@ execFileSync('psql', ['-d', owner.toString(), '-v', 'ON_ERROR_STOP=1', '-X'], {
     GRANT CONNECT ON DATABASE becomuna_test_migration TO becomuna_api_runtime;`,
   stdio: ['pipe', 'inherit', 'inherit'],
 });
+
+// The address bar shows names and short ids; these read it back as UUIDs.
+const claimedSites = new Map();
+const recordId = (segment) => parseResourceSegment(segment)?.id ?? segment;
+function appPath(url) {
+  const claimed = /^\/o\/([^/]+\/[^/]+)(\/.*)$/.exec(url.pathname);
+  const site = claimed && claimedSites.get(claimed[1]);
+  if (!site) return url.pathname.split('/').map(recordId).join('/');
+  const page = claimed[2].split('/').map(recordId).join('/');
+  const operation = /^\/(website|launches)(\/|$)/.test(page)
+    ? `/operations/${site.operationId}`
+    : '';
+  return `/organizations/${site.organizationId}${operation}/sites/${site.siteId}${page}`;
+}
+const opens = (path) => (url) => appPath(url) === path;
 
 const children = [];
 const coverage = [];
@@ -2550,9 +2568,7 @@ try {
             .getByRole('link', { name: 'Location and delivery', exact: true })
             .last()
             .click();
-          await managerPage.waitForURL(
-            new URL(siteDestination + '/location', webUrl).toString(),
-          );
+          await managerPage.waitForURL(opens(siteDestination + '/location'));
           await managerPage
             .getByLabel(/^Address line 1/)
             .fill('1 Harbor Hall Way');
@@ -2617,6 +2633,76 @@ try {
             persona: 'platform-administrator',
             destination: siteDestination,
             check: 'facility-create-read-reload',
+          });
+          // Claiming the site's names moves its pages to /o/<names>, which
+          // also opens directly; the UUID address keeps working.
+          const names = { organizationSlug: 'harbor', siteSlug: 'harbor-hall' };
+          const claimed = await manager.client.POST(
+            '/api/v1/organizations/{organizationId}/sites/{siteId}/route-identity',
+            {
+              headers,
+              params: {
+                path: {
+                  organizationId: scope.organizationId,
+                  siteId: scope.siteId,
+                },
+              },
+              body: names,
+            },
+          );
+          assert.equal(claimed.response.status, 200);
+          claimedSites.set('harbor/harbor-hall', {
+            organizationId: scope.organizationId,
+            operationId: scope.operationId,
+            siteId: scope.siteId,
+          });
+          const friendlyRooms = new URL(
+            '/o/harbor/harbor-hall/settings/rooms',
+            webUrl,
+          ).toString();
+          for (const address of [
+            new URL(siteDestination + '/rooms', webUrl).toString(),
+            friendlyRooms,
+          ]) {
+            await managerPage.goto(address);
+            await assertWorkspace(managerPage);
+            await managerPage.waitForURL(friendlyRooms);
+            await row.waitFor();
+          }
+          coverage.push({
+            persona: 'platform-administrator',
+            destination: friendlyRooms,
+            check: 'site-name-address-opens-directly',
+          });
+          // The name can change; the old address then opens the same page.
+          claimedSites.set(
+            'harbor/harbor-main',
+            claimedSites.get('harbor/harbor-hall'),
+          );
+          await managerPage.goto(
+            new URL(siteDestination + '/routes', webUrl).toString(),
+          );
+          await assertWorkspace(managerPage);
+          const siteName = managerPage.getByLabel(/^Site name in the address/);
+          await siteName.waitFor();
+          assert.equal(await siteName.inputValue(), 'harbor-hall');
+          await siteName.fill('harbor-main');
+          await managerPage
+            .getByRole('button', { name: 'Save site address', exact: true })
+            .click();
+          await managerPage.waitForURL(
+            new URL('/o/harbor/harbor-main/settings/routes', webUrl).toString(),
+          );
+          await managerPage.goto(friendlyRooms);
+          await assertWorkspace(managerPage);
+          await managerPage.waitForURL(
+            new URL('/o/harbor/harbor-main/settings/rooms', webUrl).toString(),
+          );
+          await row.waitFor();
+          coverage.push({
+            persona: 'platform-administrator',
+            destination: friendlyRooms,
+            check: 'renamed-site-old-address-opens',
           });
           // Documents and compliance: record a fire inspection that expires
           // within its reminder window; it reads back as expiring soon.
@@ -3033,7 +3119,9 @@ try {
             // address; the drawer leads on to the full record.
             await personLink.click();
             await managerPage.waitForURL(
-              (url) => url.searchParams.get('person') === invitation.personId,
+              (url) =>
+                recordId(url.searchParams.get('person') ?? '') ===
+                invitation.personId,
             );
             const summary = managerPage.getByRole('dialog', {
               name: 'Person summary',
@@ -3080,7 +3168,7 @@ try {
             // record's breadcrumb leads back to the same filtered directory.
             await managerPage.waitForURL(
               (url) =>
-                url.pathname === new URL(recordUrl, webUrl).pathname &&
+                appPath(url) === new URL(recordUrl, webUrl).pathname &&
                 new URL(
                   '?' + (url.searchParams.get('people') ?? ''),
                   url,
@@ -3151,7 +3239,7 @@ try {
         await page
           .getByRole('link', { name: 'Harbor Hall', exact: true })
           .click();
-        await page.waitForURL(new URL(siteDestination, webUrl).toString());
+        await page.waitForURL(opens(siteDestination));
         await page
           .getByRole('heading', { name: 'Site settings', exact: true })
           .waitFor();
@@ -3185,9 +3273,7 @@ try {
         await settingsMenu
           .getByRole('link', { name: 'Website and brand', exact: true })
           .click();
-        await page.waitForURL(
-          new URL(siteDestination + '/website', webUrl).toString(),
-        );
+        await page.waitForURL(opens(siteDestination + '/website'));
         await page
           .getByRole('link', { name: 'Manage website and brand', exact: true })
           .waitFor();
@@ -3195,7 +3281,7 @@ try {
         await assertWorkspace(page);
         assert.equal(
           await page
-            .getByRole('button', { name: 'Claim route identity', exact: true })
+            .getByRole('button', { name: 'Save site address', exact: true })
             .count(),
           0,
           'Delegated site leader does not receive organization-only commands',
@@ -3779,7 +3865,7 @@ try {
           .click();
         await page.waitForURL(
           (url) =>
-            url.pathname === studioDestination &&
+            appPath(url) === studioDestination &&
             url.searchParams.get('section') === 'programs',
         );
         // CI configures no assistant, so Launch Studio stays on forms and
@@ -3833,7 +3919,7 @@ try {
           .click();
         await page.waitForURL(
           (url) =>
-            url.pathname === destination &&
+            appPath(url) === destination &&
             url.searchParams.get('section') === 'website_brand',
         );
         await name
@@ -3845,7 +3931,7 @@ try {
         // Create a site returns to the unfinished launch instead of starting
         // another site, and /site/settings opens this person's site settings.
         await page.goto(new URL('/site/new', webUrl).toString());
-        await page.waitForURL((url) => url.pathname === studioDestination);
+        await page.waitForURL(opens(studioDestination));
         await page
           .getByRole('heading', { name: 'Launch Studio', exact: true })
           .waitFor();
@@ -3855,7 +3941,7 @@ try {
           .waitFor();
         await page.goto(new URL('/site/settings', webUrl).toString());
         await page.waitForURL((url) =>
-          /^\/organizations\/[^/]+\/sites\/[^/]+\/settings$/.test(url.pathname),
+          /^\/organizations\/[^/]+\/sites\/[^/]+\/settings$/.test(appPath(url)),
         );
         await page
           .getByRole('heading', { name: 'Site settings', exact: true })
@@ -4165,8 +4251,9 @@ try {
           .click();
         await page.waitForURL(
           (url) =>
-            /^\/programs\/[0-9a-f-]{36}\/studio$/.test(url.pathname) &&
-            url.searchParams.get('step') === 'outcomes',
+            /^\/programs\/evening-robotics-[\w-]{22}\/studio$/.test(
+              url.pathname,
+            ) && url.searchParams.get('step') === 'outcomes',
         );
         await page
           .getByText('Evening robotics', { exact: true })

@@ -16,6 +16,7 @@ import { useSession } from '../lib/session.js';
 import { useSiteLaunchApproval } from '../lib/site-launch-approval.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { siteAddressNames } from '../lib/site-address-names.js';
 import { useSiteSetupDetails } from '../lib/site-setup-details.js';
 import { useLaunchSiteStory } from '../lib/site-story.js';
 import {
@@ -118,6 +119,7 @@ function turns(conversation: Conversation): LaunchStudioTurn[] {
  */
 const formSections = [
   { id: 'site_details', title: 'Site details' },
+  { id: 'site_address', title: 'Site address' },
   { id: 'website_brand', title: 'Website and brand' },
   { id: 'team', title: 'Your team' },
   { id: 'programs', title: 'Programs and classes' },
@@ -365,19 +367,44 @@ function LaunchStudio({ target }: { target: Target }) {
   };
 
   if (mode === 'forms') {
+    // Only an organization administrator can save the site's address.
+    const sections = formSections.filter(
+      (item) => item.id !== 'site_address' || managesOrganization,
+    );
     const formCurrent =
-      formSections.find((item) => item.id === requested)?.id ?? 'site_details';
+      sections.find((item) => item.id === requested)?.id ?? 'site_details';
     const status = setupStatus(progress.data);
+    const address = setup.profile.data && siteAddressNames(setup.profile.data);
     const studioHref = `${overviewHref}/studio?mode=forms&section=${formCurrent}`;
     const back = (href: string) => withLaunchReturn(href, studioHref);
     const done: Record<(typeof formSections)[number]['id'], boolean> = {
       site_details: status?.siteDetails.done ?? false,
+      site_address: address?.saved ?? false,
       website_brand: status?.website.done ?? false,
       team: status?.team.done ?? false,
       programs: status?.programs.done ?? false,
       readiness: workspace.data?.readiness.operate.ready ?? false,
     };
     const destinations = {
+      site_address: {
+        purpose: "Choose a short, readable address for your site's pages.",
+        description: address?.saved
+          ? 'You can change the address. Links with the old names still work.'
+          : 'We suggest an address from the names of your organization and site. Check it, change it if you like, then save it.',
+        action: {
+          label: address?.saved ? 'Change the address' : 'Review and save',
+          href: back(
+            `/organizations/${target.organizationId}/sites/${target.siteId}/settings/routes`,
+          ),
+        },
+        ...(address?.path
+          ? {
+              summary: address.saved
+                ? address.path
+                : `Suggested: ${address.path}`,
+            }
+          : {}),
+      },
       website_brand: {
         purpose: 'Choose a look for your site and shape its public pages.',
         description:
@@ -428,7 +455,7 @@ function LaunchStudio({ target }: { target: Target }) {
         onModeChange={onModeChange}
         assistantAvailable={assistantAvailable}
         siteName={site.data?.name ?? ''}
-        sections={formSections.map((item) => ({
+        sections={sections.map((item) => ({
           id: item.id,
           title: item.title,
           status:

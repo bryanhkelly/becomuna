@@ -1,3 +1,4 @@
+import { useAddressNames } from '../lib/use-address-name.js';
 import { Button, EmptyState } from '@becomuna/brentwood';
 import {
   DiscoveryCollection,
@@ -31,6 +32,7 @@ export function MarketplacePage() {
   const listings = useMarketplaceListings();
   const [filters, setFilters] = useState(initial);
   const items = listings.data?.items ?? [];
+  useAddressNames(listings.data?.items, 'listingId');
   const shown = useMemo(() => filterListings(items, filters), [items, filters]);
   const suppliers = useMemo(() => listingSuppliers(items), [items]);
   const [view, setView] = useCollectionViewMode('marketplace');

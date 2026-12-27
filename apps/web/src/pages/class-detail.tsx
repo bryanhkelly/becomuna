@@ -1,3 +1,4 @@
+import { useAddressName } from '../lib/use-address-name.js';
 import { ClassAgePolicy } from '../components/class-age-policy.js';
 import { classConnections } from '../lib/class-connections.js';
 import { ClassRegistrationLink } from '../components/class-registration-link.js';
@@ -135,6 +136,7 @@ export function ClassDetailPage() {
       schedule,
     };
   });
+  useAddressName(classId, query.data?.registration.title);
   useRecordRecentDestination(
     useRecentDestinationScope(),
     query.data?.registration.title

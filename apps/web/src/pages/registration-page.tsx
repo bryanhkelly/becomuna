@@ -1,3 +1,4 @@
+import { useAddressName } from '../lib/use-address-name.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
@@ -311,6 +312,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
   const registrationFailure = queryFailure(registration);
   const readbackState = queryView(readback, 'Checking registration records.');
   const summary = registration.data;
+  useAddressName(classId, summary?.title);
 
   const participant = canRepresent ? (
     <div className="form-stack">

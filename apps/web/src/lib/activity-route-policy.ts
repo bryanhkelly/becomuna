@@ -625,6 +625,11 @@ export const activityRoutePolicies = {
     policy: 'workspace',
     pageId: 'organizations.by-organization-id.settings',
   },
+  // Resolves a claimed organization and site name, then opens the page.
+  '/o/:organizationSlug/:siteSlug/*': {
+    policy: 'system',
+    pageId: 'system.surface',
+  },
   '*': {
     policy: 'system',
     pageId: 'system.surface',
@@ -687,4 +692,9 @@ const routes = Object.entries(activityRoutePolicies).map(
 export function resolveActivityRoute(pathname: string) {
   const matches = matchRoutes(routes, pathname);
   return matches?.at(-1)?.route.activity;
+}
+
+/** The authored pattern a pathname opens, such as `/classes/:classId`. */
+export function matchRoutePattern(pathname: string): string | undefined {
+  return matchRoutes(routes, pathname)?.at(-1)?.route.path;
 }
