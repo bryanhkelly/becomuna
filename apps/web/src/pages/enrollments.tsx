@@ -11,8 +11,7 @@ import {
   recordPicker,
   requiredErrors,
 } from '../components/form-pickers.js';
-import { ProgramAgeExceptions } from '../components/program-age-exceptions.js';
-import { RegistrarAdmissionQueue } from '../components/registrar-admission-queue.js';
+import { EnrollmentQueues } from '../components/enrollment-queues.js';
 import { useAdministrationForm } from '../lib/administration-form.js';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
@@ -184,38 +183,6 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
       ),
     refresh: refreshAfter,
   });
-  const withdraw = useAdministrationForm<Drafts['withdraw']>({
-    initial: { classEnrollmentId: '' },
-    validate: (draft) => requiredErrors(draft, ['classEnrollmentId']),
-    submit: async (draft) =>
-      unwrap(
-        await api.POST(
-          '/api/v1/class-enrollments/{classEnrollmentId}/withdrawal',
-          {
-            params: { path: { classEnrollmentId: draft.classEnrollmentId } },
-            headers,
-          },
-        ),
-      ),
-    refresh: refreshAfter,
-  });
-  const transfer = useAdministrationForm<Drafts['transfer']>({
-    initial: { classEnrollmentId: '', targetClassId: '' },
-    validate: (draft) =>
-      requiredErrors(draft, ['classEnrollmentId', 'targetClassId']),
-    submit: async (draft, idempotencyKey) =>
-      unwrap(
-        await api.POST(
-          '/api/v1/class-enrollments/{classEnrollmentId}/transfer',
-          {
-            params: { path: { classEnrollmentId: draft.classEnrollmentId } },
-            headers,
-            body: { targetClassId: draft.targetClassId, idempotencyKey },
-          },
-        ),
-      ),
-    refresh: refreshAfter,
-  });
   const authorizeRepeat = useAdministrationForm<Drafts['authorizeRepeat']>({
     initial: { priorClassEnrollmentId: '' },
     validate: (draft) => requiredErrors(draft, ['priorClassEnrollmentId']),
@@ -328,12 +295,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
             }
           : {}),
       }}
-      admissions={
-        <>
-          <RegistrarAdmissionQueue review />
-          <ProgramAgeExceptions />
-        </>
-      }
+      admissions={<EnrollmentQueues />}
       forms={{
         apply: {
           ...apply,
@@ -414,19 +376,6 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
           },
         },
         releaseSeat,
-        withdraw,
-        transfer: {
-          ...transfer,
-          controls: {
-            targetClassId: recordPicker(
-              transfer,
-              'targetClassId',
-              organizationId,
-              'class',
-              required,
-            ),
-          },
-        },
         authorizeRepeat,
         openCohort: {
           ...openCohort,

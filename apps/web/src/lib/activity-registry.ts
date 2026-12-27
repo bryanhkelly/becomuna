@@ -67,6 +67,17 @@ export const personalActivityActions = {
   'organizations.by-organization-id.go-links': {},
 } as const satisfies Record<string, Record<string, string>>;
 
+/**
+ * Pages whose address now opens another page. The database keeps their
+ * identifiers and people keep them in their history, so they keep a label;
+ * no route records them again.
+ */
+export const retiredActivityPages = [
+  'catalog',
+  'completion',
+  'deployments',
+] as const satisfies readonly (keyof typeof personalActivityActions)[];
+
 export type PersonalActivityPage = keyof typeof personalActivityActions;
 
 export const personalActivityPageLabels: Record<PersonalActivityPage, string> =

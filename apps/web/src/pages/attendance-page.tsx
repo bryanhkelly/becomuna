@@ -23,6 +23,7 @@ import { usePersonNames } from '../lib/person-names.js';
 import { personLabel } from '../lib/person-record.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { localDateKey } from '../lib/school-operations.js';
 import { recordWindow } from '../lib/window-state.js';
 import { useUrlChoice } from '../lib/url-state.js';
 
@@ -64,7 +65,14 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
   const [confirmation, setConfirmation] = useState<string>();
   const [searchParams] = useSearchParams();
   const learnerId = searchParams.get('learnerId');
-  const [dateFilter, setDateFilter] = useState('');
+  const [day, setDay] = useUrlChoice<string>('day', ['', 'today'], '');
+  const [chosenDate, setChosenDate] = useState('');
+  const today = localDateKey(new Date());
+  const dateFilter = day === 'today' ? today : chosenDate;
+  const setDateFilter = (value: string) => {
+    setChosenDate(value);
+    setDay(value === today ? 'today' : '');
+  };
   const [stateFilter, setStateFilter] = useUrlChoice<string>(
     'state',
     ['', ...stateOptions.map((option) => option.value)],
@@ -125,6 +133,14 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
       context="Day-level attendance for the selected operation, with explicit correction lineage."
       notices={
         <Inline>
+          <Button
+            type="button"
+            variant={day === 'today' ? 'secondary' : 'outline'}
+            aria-pressed={day === 'today'}
+            onClick={() => setDateFilter(day === 'today' ? '' : today)}
+          >
+            Today
+          </Button>
           <Button
             type="button"
             variant="outline"

@@ -65,10 +65,11 @@ export function CurriculumLicensingSection({
           description="Propose a published wholesale offering of your curriculum to a partner organization. The distributor accepts the listing before buyers can request it."
         >
           <p>
-            Prices are set and retired on the offering’s price list in the{' '}
-            <Link to="/catalog">Catalog</Link>. Curriculum versions and files
-            come from <Link to="/curriculum/new">Curriculum Studio</Link>.
-            Partner organizations come from{' '}
+            Prices are set and retired on the offering, in the{' '}
+            <Link to="/programs">program</Link> it belongs to. Curriculum
+            versions and files come from{' '}
+            <Link to="/curriculum">Curriculum</Link>. Partner organizations come
+            from{' '}
             <Link to={`/organizations/${organizationId}/relationships`}>
               Networks and affiliations
             </Link>

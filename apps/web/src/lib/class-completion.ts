@@ -35,3 +35,18 @@ export function missingEvidence(
         : 'no final grade',
   );
 }
+
+/** Publishing a policy under a name in use makes its next revision. */
+export function nextPolicyRevision(
+  policies: readonly Pick<CompletionPolicy, 'code' | 'revision'>[],
+  code: string,
+) {
+  return (
+    Math.max(
+      0,
+      ...policies
+        .filter((policy) => policy.code === code)
+        .map((policy) => policy.revision),
+    ) + 1
+  );
+}

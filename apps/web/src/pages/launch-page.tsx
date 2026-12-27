@@ -309,7 +309,7 @@ function LaunchWorkspace({
       siteLaunchHref: `/organizations/${scope.organizationId}/sites/${scope.siteId}/launch`,
       websiteHref: `/organizations/${scope.organizationId}/operations/${scope.operationId}/sites/${scope.siteId}/website`,
       templatesHref: '/website-templates',
-      catalogHref: '/catalog',
+      catalogHref: '/programs',
     },
     overview: queryView(overview, 'Loading launch.'),
     onRetryOverview: () => void overview.refetch(),

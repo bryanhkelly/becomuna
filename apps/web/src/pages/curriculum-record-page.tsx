@@ -10,7 +10,13 @@ import {
   CourseProfilePage,
   type CourseProfilePageProps,
 } from '@becomuna/brentwood/pages';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import {
+  CurriculumVersionStepDrawer,
+  type CurriculumStepTarget,
+  type CurriculumVersionStep,
+} from '../components/curriculum-version-actions.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDateTime } from '../lib/format.js';
 import {
@@ -22,6 +28,7 @@ import {
 import { percent } from '../lib/program-detail.js';
 import { recordPath } from '../lib/record-routes.js';
 import { useUrlChoice } from '../lib/url-state.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
 type CurriculumMeasures = NonNullable<
   ReturnType<typeof useCurriculumMeasures>['data']
@@ -91,6 +98,36 @@ export function CurriculumRecordPage() {
     'overview',
   );
   const record = query.data;
+  const { session, operationId } = useScopedSdk();
+  const [target, setTarget] = useState<CurriculumStepTarget | null>(null);
+  const manages =
+    Boolean(operationId) &&
+    session?.workspace.capabilities.includes('write_catalog') === true;
+  const versionOf = (id: string) =>
+    record?.versions.find((version) => version.courseVersionId === id);
+  /** A step in a version's menu, offered while the version is in that state. */
+  const versionStep = (
+    kind: Exclude<CurriculumVersionStep['kind'], 'supplement'>,
+    label: string,
+    allowed: (version: NonNullable<ReturnType<typeof versionOf>>) => boolean,
+  ) => ({
+    id: kind,
+    label,
+    ...(kind === 'withdraw' ? { destructive: true } : {}),
+    allowed: (row: { id: string }) => {
+      const version = versionOf(row.id);
+      return manages && version !== undefined && allowed(version);
+    },
+    onClick: (row: { id: string }) => {
+      const version = versionOf(row.id);
+      if (version)
+        setTarget({
+          step: { kind },
+          courseVersionId: version.courseVersionId,
+          revision: version.revision,
+        });
+    },
+  });
   useAddressName(courseId, record?.title);
   const latest = record?.versions[0];
   const published = record?.versions.find(
@@ -206,6 +243,32 @@ export function CurriculumRecordPage() {
             })),
             description:
               'Published versions are immutable; a change makes a new version.',
+            rowActions: [
+              versionStep(
+                'review',
+                'Record a review',
+                (version) =>
+                  version.state === 'draft' &&
+                  version.reviewDecision !== 'approved',
+              ),
+              versionStep(
+                'publish',
+                'Publish',
+                (version) =>
+                  version.state === 'draft' &&
+                  version.reviewDecision === 'approved',
+              ),
+              versionStep(
+                'adopt',
+                'Use in a class',
+                (version) => version.state === 'published',
+              ),
+              versionStep(
+                'withdraw',
+                'Withdraw',
+                (version) => version.state === 'published',
+              ),
+            ],
             ...(record.versions.length >= 200
               ? { partial: 'Showing up to 200 versions. More may exist.' }
               : {}),
@@ -220,6 +283,29 @@ export function CurriculumRecordPage() {
               href: recordPath({ kind: 'class', classId: adoption.classId }),
             })),
             description: 'Classes teaching from this curriculum.',
+            rowActions: [
+              {
+                id: 'supplement',
+                label: 'Add a supplement',
+                allowed: () => manages,
+                onClick: (row) => {
+                  const adoption = record.adoptions.find(
+                    (item) =>
+                      item.classId + ':' + item.courseVersionId === row.id,
+                  );
+                  if (adoption)
+                    setTarget({
+                      step: {
+                        kind: 'supplement',
+                        classId: adoption.classId,
+                        className: adoption.className,
+                      },
+                      courseVersionId: adoption.courseVersionId,
+                      revision: adoption.revision,
+                    });
+                },
+              },
+            ],
             ...(record.adoptions.length >= 200
               ? { partial: 'Showing up to 200 adoptions. More may exist.' }
               : {}),
@@ -237,24 +323,33 @@ export function CurriculumRecordPage() {
       : { kind: 'loading', message: 'Loading curriculum.' };
 
   return (
-    <CourseProfilePage
-      frameId="main-content"
-      state={state}
-      selectedTab={tab === 'intelligence' && !measures.data ? 'overview' : tab}
-      onTabChange={setTab}
-      onRetry={() => void query.refetch()}
-      breadcrumbs={
-        <>
-          <Link to="/curriculum">Curriculum</Link>
-          <span aria-hidden="true"> / </span>
-          <span aria-current="page">{record?.title ?? 'Curriculum'}</span>
-        </>
-      }
-      actions={
-        <Button asChild variant="outline">
-          <Link to={curriculumCreatePath}>Open Curriculum Studio</Link>
-        </Button>
-      }
-    />
+    <>
+      <CourseProfilePage
+        frameId="main-content"
+        state={state}
+        selectedTab={
+          tab === 'intelligence' && !measures.data ? 'overview' : tab
+        }
+        onTabChange={setTab}
+        onRetry={() => void query.refetch()}
+        breadcrumbs={
+          <>
+            <Link to="/curriculum">Curriculum</Link>
+            <span aria-hidden="true"> / </span>
+            <span aria-current="page">{record?.title ?? 'Curriculum'}</span>
+          </>
+        }
+        actions={
+          <Button asChild variant="outline">
+            <Link to={curriculumCreatePath}>Create curriculum</Link>
+          </Button>
+        }
+      />
+      <CurriculumVersionStepDrawer
+        target={target}
+        onClose={() => setTarget(null)}
+        refresh={[query.refetch, measures.refetch]}
+      />
+    </>
   );
 }

@@ -1,7 +1,6 @@
 import { useAddressNames } from '../lib/use-address-name.js';
 import { ProgramsOverviewPage } from '@becomuna/brentwood/pages';
 import { useSearchParams } from 'react-router-dom';
-import { AvailableCurriculums } from '../components/marketplace-cards.js';
 import { collectionView } from '../lib/collection-view.js';
 import { useCollectionViewMode } from '../lib/collection-view-mode.js';
 import { launchReturnHref } from '../lib/launch-setup.js';
@@ -11,47 +10,19 @@ import {
   useOrganizationPrograms,
 } from '../lib/programs.js';
 
-/** Program administration destinations, in the order the work usually happens. */
+/** Offerings, prices and completion policies are on each program. */
 const destinations = [
   {
-    title: 'Program catalog',
-    href: '/catalog',
-    description:
-      'Browse programs and their offering versions, and publish new ones.',
-  },
-  {
-    title: 'Curriculum',
-    href: '/curriculum',
-    description:
-      'Author, review and publish curriculum, local supplements and class tracks.',
-  },
-  {
-    title: 'Deployments',
-    href: '/deployments',
-    description: 'Offer a program at your organization and create its classes.',
-  },
-  {
-    title: 'Classes',
+    title: 'All classes',
     href: '/classes',
     description:
-      'Create classes, set registration and consent, and check roster readiness.',
-  },
-  {
-    title: 'Admissions and capacity',
-    href: '/enrollments',
-    description:
-      'Review applications, enroll learners, hold seats, manage waitlists and transfers.',
-  },
-  {
-    title: 'Completion policy',
-    href: '/completion',
-    description: 'Publish completion policies and adopt them for classes.',
+      'Every class across your programs. Each program also lists its own.',
   },
 ] as const;
 
 /**
- * Programs: the organization's programs as cards or a list, the marketplace
- * channel second, and the program administration destinations last.
+ * Programs: the organization's programs as cards or a list. Each program
+ * holds its own offerings, classes, learners and completion policies.
  */
 export function OverviewPage() {
   const [search] = useSearchParams();
@@ -85,7 +56,6 @@ export function OverviewPage() {
           : {}),
         actionLabel: 'Open program',
       }))}
-      marketplace={<AvailableCurriculums />}
     />
   );
 }

@@ -139,7 +139,7 @@ export function DeploymentDetailPage() {
         configured ? (
           <>
             <Button asChild variant="outline">
-              <Link to="/deployments">Directory</Link>
+              <Link to="/programs">Programs</Link>
             </Button>
             <Button asChild variant="outline">
               <Link to={`/deployments/${deploymentId}/credentials`}>
