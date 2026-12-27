@@ -60,10 +60,10 @@ void test('detail pages highlight exactly one destination', () => {
     current(
       buildWorkspaceNavigation(
         session,
-        `/organizations/${organizationId}/people`,
+        `/organizations/${organizationId}/people/abc`,
       ),
     ),
-    ['organization-people'],
+    ['people'],
   );
   assert.deepEqual(
     buildWorkspaceNavigation(session, '/').map((group) => [

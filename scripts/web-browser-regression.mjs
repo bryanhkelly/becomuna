@@ -4574,7 +4574,7 @@ try {
           .click();
         await page
           .getByRole('main')
-          .getByRole('link', { name: /^Alex / })
+          .getByRole('button', { name: /^Alex / })
           .first()
           .waitFor();
         // Add opens one panel at the side of the People page; where the
@@ -4608,6 +4608,9 @@ try {
         await invite.getByRole('button', { name: 'Done' }).click();
         await invite.waitFor({ state: 'hidden' });
         await page.setViewportSize({ width: 1440, height: 900 });
+        await peopleRail
+          .getByRole('button', { name: 'Everyone', exact: true })
+          .click();
         await peopleRail
           .getByRole('button', { name: /^Find an account/ })
           .click();
@@ -5387,6 +5390,83 @@ try {
         fullPage: true,
       });
     }
+    // New message: choose someone in People and return to Messages with them.
+    await learnerPage.goto(webUrl + '/messages');
+    await learnerPage.getByRole('button', { name: 'New message' }).click();
+    await learnerPage.waitForURL((url) => url.pathname === '/people');
+    await learnerPage.getByText('Choose who to message.').waitFor();
+    await inspect(learnerPage, 'learner chooses who to message', 390);
+    await learnerPage.setViewportSize({ width: 1440, height: 900 });
+    await learnerPage
+      .getByRole('main')
+      .getByRole('button', { name: /^Grace Teacher/ })
+      .first()
+      .click();
+    await learnerPage.waitForURL((url) => url.pathname === '/messages');
+    const recipient = learnerPage.getByRole('combobox', {
+      name: /^Recipient/,
+    });
+    await recipient.waitFor();
+    assert.ok(await recipient.inputValue(), 'the chosen person is selected');
+    await learnerPage
+      .getByRole('textbox', { name: /^Subject/ })
+      .fill('Browser clay question');
+    await learnerPage
+      .getByRole('textbox', { name: /^Message/ })
+      .fill('Which clay should I bring?');
+    await inspect(learnerPage, 'learner new message', 1440);
+    await learnerPage.screenshot({
+      path: evidence + '/new-message-1440.png',
+      fullPage: true,
+    });
+    await learnerPage.getByRole('button', { name: 'Send message' }).click();
+    await learnerPage.getByText('Which clay should I bring?').first().waitFor();
+    // A facilitator's People holds the learners in their own sessions.
+    execFileSync(
+      'psql',
+      [
+        '-d',
+        owner.toString(),
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-X',
+        '-q',
+        '-c',
+        `INSERT INTO session_staff(id,session_id,person_id,role)
+           SELECT gen_random_uuid(),'1000000c-0000-4000-8000-000000000012',ra.person_id,'facilitator'
+           FROM role_assignments ra JOIN roles r ON r.id=ra.role_id
+           WHERE r.code='room_facilitator' LIMIT 1;`,
+      ],
+      { stdio: 'inherit' },
+    );
+    const facilitatorPage = await openSchoolPage('facilitator');
+    await facilitatorPage.goto(webUrl + '/people');
+    await facilitatorPage
+      .getByRole('navigation', { name: 'People views' })
+      .getByRole('button', { name: /^Browser unrecorded session/ })
+      .click();
+    await facilitatorPage
+      .getByRole('main')
+      .getByRole('button', { name: /^Ada / })
+      .waitFor();
+    await facilitatorPage.screenshot({
+      path: evidence + '/people-facilitator-1440.png',
+      fullPage: true,
+    });
+    // The registrar's old directory address opens inside People.
+    await registrarPage.goto(
+      webUrl + `/organizations/${harborOrganization}/people`,
+    );
+    await registrarPage.waitForURL((url) => url.pathname === '/people');
+    await registrarPage
+      .getByRole('button', { name: 'Apply filters' })
+      .waitFor();
+    await inspect(registrarPage, 'registrar organization people', 390);
+    await registrarPage.setViewportSize({ width: 1440, height: 900 });
+    await registrarPage.screenshot({
+      path: evidence + '/people-organization-1440.png',
+      fullPage: true,
+    });
     await learnerPage.goto(webUrl + '/work');
     await learnerPage
       .getByRole('heading', { name: 'Workspace unavailable', exact: true })

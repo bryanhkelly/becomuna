@@ -33,6 +33,7 @@ import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { canReadSupport } from '../lib/student-support.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { recordPath } from '../lib/record-routes.js';
+import { organizationPeopleHref } from '../lib/my-people-presentation.js';
 
 const tabLabels: Record<PersonRecordTab, string> = {
   access: 'Roles and access',
@@ -138,9 +139,13 @@ export function PersonRecordPage() {
       </Link>
       <span aria-hidden="true"> / </span>
       <Link
-        to={`/organizations/${organizationId}/people${peopleSearch ? `?${peopleSearch}` : ''}`}
+        to={
+          peopleSearch
+            ? `/people?${peopleSearch}`
+            : organizationPeopleHref(organizationId)
+        }
       >
-        People and access
+        People
       </Link>
       <span aria-hidden="true"> / </span>
       <span aria-current="page">{data ? personName(data) : 'Person'}</span>

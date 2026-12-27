@@ -9,11 +9,11 @@ import {
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { useGuardedNavigate } from './unsaved-changes-guard.js';
 import { MessageThreadPanel } from './message-thread-panel.js';
 import { formText, OperationForm } from './operation-form.js';
 import { formatDateTime } from '../lib/format.js';
@@ -39,9 +39,12 @@ function dateTime(value: string | null) {
 
 function PrivateComposer({
   classId,
+  personId,
   onCreated,
 }: {
   classId: string;
+  /** Someone already chosen in People. */
+  personId?: string;
   onCreated: (threadId: string) => void;
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
@@ -64,7 +67,9 @@ function PrivateComposer({
         { signal },
       ),
   );
-  const choices = (contacts.data?.items ?? []).flatMap((contact) => [
+  const available = contacts.data?.items ?? [];
+  const chosen = available.filter((contact) => contact.personId === personId);
+  const choices = (chosen.length ? chosen : available).flatMap((contact) => [
     ...(contact.directAllowed
       ? [
           {
@@ -97,6 +102,11 @@ function PrivateComposer({
             Only part of the authorized contact list was loaded.
           </Notice>
         ) : null}
+        {personId && contacts.data && !chosen.length ? (
+          <Notice tone="info">
+            You cannot message that person here now. Choose someone else.
+          </Notice>
+        ) : null}
         {choices.length ? (
           <OperationForm
             key={revision}
@@ -107,6 +117,9 @@ function PrivateComposer({
                 type: 'select',
                 required: true,
                 options: choices,
+                ...(chosen.length && choices.length === 1 && choices[0]
+                  ? { initialValue: choices[0].value }
+                  : {}),
               },
               { name: 'subject', label: 'Subject', required: true },
               {
@@ -642,10 +655,13 @@ export function SessionConversation({
 function AuthorizedMessages({
   classId,
   threadId,
+  personId,
 }: {
   classId?: string;
   threadId?: string;
+  personId?: string;
 }) {
+  const navigate = useGuardedNavigate();
   const { scopeKey, session } = useSession();
   // A linked thread opens only if the authorized inbox returns it.
   const [selectedId, setSelectedId] = useState(threadId ?? '');
@@ -665,18 +681,29 @@ function AuthorizedMessages({
     setSelectedId(threadId);
     void inbox.refetch();
   }
+  const composer = classId ? (
+    <PrivateComposer
+      key={`${scopeKey}:${classId}:${personId ?? ''}:private`}
+      classId={classId}
+      {...(personId ? { personId } : {})}
+      onCreated={onCreated}
+    />
+  ) : null;
   return (
     <div className="page-stack">
-      {!classId ? (
-        <Notice tone="info">
-          To start a new conversation, open an authorized Class from your
-          learning, teaching, registrar, or family workspace.{' '}
-          <Link to="/classes">Classes</Link>
-        </Notice>
-      ) : null}
+      {personId && !selected ? composer : null}
       <Panel
         title="Conversations"
         description="Internal messages and discussions only; external outreach campaigns are separate."
+        {...(classId
+          ? {}
+          : {
+              actions: (
+                <Button onClick={() => void navigate('/people?message=new')}>
+                  New message
+                </Button>
+              ),
+            })}
       >
         <QueryState
           loading={inbox.loading ? 'Loading conversations.' : undefined}
@@ -728,11 +755,7 @@ function AuthorizedMessages({
       ) : null}
       {classId ? (
         <>
-          <PrivateComposer
-            key={`${scopeKey}:${classId}:private`}
-            classId={classId}
-            onCreated={onCreated}
-          />
+          {personId ? null : composer}
           {canCreateDiscussion ? (
             <DiscussionComposer
               key={`${scopeKey}:${classId}:discussion`}
@@ -749,9 +772,12 @@ function AuthorizedMessages({
 export function InternalMessagesPanel({
   classId,
   threadId,
+  personId,
 }: {
   classId?: string;
   threadId?: string;
+  /** Someone already chosen in People to write to. */
+  personId?: string;
 }) {
   const { scopeKey, session } = useSession();
   if (!isPersonalContext(session) || !session?.workspace.organizationId) {
@@ -765,9 +791,10 @@ export function InternalMessagesPanel({
   }
   return (
     <AuthorizedMessages
-      key={`${scopeKey}:${classId ?? 'all'}:${threadId ?? ''}`}
+      key={`${scopeKey}:${classId ?? 'all'}:${threadId ?? ''}:${personId ?? ''}`}
       {...(classId ? { classId } : {})}
       {...(threadId ? { threadId } : {})}
+      {...(personId ? { personId } : {})}
     />
   );
 }

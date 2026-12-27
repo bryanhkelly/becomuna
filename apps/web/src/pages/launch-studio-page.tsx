@@ -24,6 +24,7 @@ import {
   setupStatus,
   withLaunchReturn,
 } from '../lib/launch-setup.js';
+import { organizationPeopleHref } from '../lib/my-people-presentation.js';
 
 const launchPath =
   '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}' as const;
@@ -423,7 +424,7 @@ function LaunchStudio({ target }: { target: Target }) {
           'Invite teachers, administrators, families and learners from People.',
         action: {
           label: 'Invite people',
-          href: back(`/organizations/${target.organizationId}/people`),
+          href: back(organizationPeopleHref(target.organizationId)),
         },
         ...(status ? { summary: status.team.summary } : {}),
       },

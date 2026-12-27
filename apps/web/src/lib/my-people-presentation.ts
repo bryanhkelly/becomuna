@@ -2,7 +2,12 @@
  * instructors: the circles the API returned, gathered by person. */
 
 export type CircleKind =
-  'class' | 'study_group' | 'teaching' | 'dependent' | 'organization';
+  | 'class'
+  | 'study_group'
+  | 'teaching'
+  | 'session'
+  | 'dependent'
+  | 'organization';
 
 export type SharedContacts = {
   sharedBy: 'self' | 'guardian';
@@ -89,11 +94,25 @@ export type PeopleDestinations = {
   platformAccounts: boolean;
 };
 
+/** Opens Messages with this person chosen, when the reader may write to them. */
+export function messageHref(person: Pick<Person, 'personId' | 'connections'>) {
+  const classId = person.connections.find((item) => item.person.messageClassId)
+    ?.person.messageClassId;
+  return classId
+    ? `/messages?${new URLSearchParams({ classId, person: person.personId }).toString()}`
+    : undefined;
+}
+
 const ORGANIZATION_VIEW = 'organization:';
 
 /** The rail view id of an organization's people. */
 export function organizationView(organizationId: string) {
   return `${ORGANIZATION_VIEW}${organizationId}`;
+}
+
+/** People opened at one organization, with its directory and access tools. */
+export function organizationPeopleHref(organizationId: string) {
+  return `/people?view=${encodeURIComponent(organizationView(organizationId))}`;
 }
 
 /** The organization a rail view shows, if it is one the reader may read. */

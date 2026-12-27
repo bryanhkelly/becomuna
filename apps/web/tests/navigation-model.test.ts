@@ -121,7 +121,7 @@ void test('each role sees its approved menu, in the approved order', () => {
       'facilitator',
       ['room_facilitator'],
       ['facilitate_room', 'write_presence'],
-      ['Home', 'My Sessions', 'Calendar', 'Messages'],
+      ['Home', 'My Sessions', 'People', 'Calendar', 'Messages'],
     ],
     [
       'registrar',

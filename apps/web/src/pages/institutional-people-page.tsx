@@ -22,12 +22,9 @@ import {
 } from '@becomuna/brentwood/pages';
 import { iterateCollection } from '@becomuna/sdk';
 import { useEffect, useRef, useMemo, useState } from 'react';
-import {
-  Link,
-  useLocation,
-  useParams,
-  useSearchParams,
-} from 'react-router-dom';
+import type { OrganizationPeopleProps } from '../lib/organization-people.js';
+import { organizationView } from '../lib/my-people-presentation.js';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { GuardianAuthorityGrant } from '../components/guardian-authority-grant.js';
 import {
   CirclesCommandNotice,
@@ -73,7 +70,6 @@ import {
 import { requestErrorMessage } from '../lib/api-error.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
-import { recordPath } from '../lib/record-routes.js';
 import { launchReturnHref } from '../lib/launch-setup.js';
 
 type PersonRow = {
@@ -189,13 +185,23 @@ function withScopeReset<D extends { scopeKind: string; scopeId: string }>(
   return next.scopeKind !== current.scopeKind ? { ...next, scopeId: '' } : next;
 }
 
-export function InstitutionalPeoplePage() {
-  const { organizationId = '' } = useParams();
+/**
+ * One organization inside People: its directory, invitations and access
+ * tools. `placeGroups` keep the rest of People one choice away.
+ */
+export function InstitutionalPeoplePage({
+  organizationId,
+  organizationName,
+  actions,
+  placeGroups,
+  onSelectPlace,
+}: OrganizationPeopleProps) {
   const { client, scopeKey, session } = useScopedSdk();
   const headers = useMemo(
     () => ({ 'x-becomuna-organization': organizationId }),
     [organizationId],
   );
+  const place = organizationView(organizationId);
   const [params, setParams] = useSearchParams();
   const returnToLaunch = launchReturnHref(params);
   const location = useLocation();
@@ -249,10 +255,6 @@ export function InstitutionalPeoplePage() {
   const signOut = useOrganizationAccountSignOutState(organizationId);
   const withdrawal = useSdkMutation<unknown>();
   const ownPersonId = session?.personId;
-  const organizationName =
-    workspace?.organizationId === organizationId
-      ? workspace.organizationName || 'our organization'
-      : 'our organization';
   const draftIds = useRef<{
     assignmentId: string;
     personId: string;
@@ -346,8 +348,8 @@ export function InstitutionalPeoplePage() {
     recentScope,
     people.data
       ? {
-          path: `/organizations/${organizationId}/people`,
-          label: 'People and access',
+          path: '/people',
+          label: 'People',
           kind: 'administration',
         }
       : null,
@@ -422,7 +424,7 @@ export function InstitutionalPeoplePage() {
   }
 
   function filterPeople() {
-    const next = new URLSearchParams();
+    const next = new URLSearchParams({ view: place });
     if (nameDraft.trim()) next.set('name', nameDraft.trim());
     if (roleCode) next.set('roleCode', roleCode);
     if (siteDraft) next.set('siteId', siteDraft);
@@ -435,7 +437,13 @@ export function InstitutionalPeoplePage() {
 
   /** A rail view replaces the current view and keeps the search and site. */
   function selectView(view: string) {
-    const next = new URLSearchParams();
+    if (
+      placeGroups.some((group) => group.items.some((item) => item.id === view))
+    ) {
+      onSelectPlace(view);
+      return;
+    }
+    const next = new URLSearchParams({ view: place });
     if (name) next.set('name', name);
     if (siteId) next.set('siteId', siteId);
     if (view.startsWith('role:')) next.set('roleCode', view.slice(5));
@@ -836,7 +844,8 @@ export function InstitutionalPeoplePage() {
       current={currentView}
       onSelect={selectView}
       groups={[
-        { id: 'everyday', items: everydayViews },
+        ...placeGroups,
+        { id: 'everyday', title: organizationName, items: everydayViews },
         {
           id: 'roles',
           title: 'By role',
@@ -1053,30 +1062,14 @@ export function InstitutionalPeoplePage() {
       <PeopleDirectoryView
         frameId="main-content"
         width="wide"
-        title="People and access"
-        subtitle="Find people, invite staff and manage who can do what, and where."
-        breadcrumbs={
-          <>
-            <Link to="/organizations">Organizations</Link>
-            <span aria-hidden="true"> / </span>
-            <Link
-              to={recordPath({
-                kind: 'organization',
-                organizationId: organizationId,
-              })}
-            >
-              {scopeRecords.data?.organization[0]?.label ?? 'Organization'}
-            </Link>
-            <span aria-hidden="true"> / </span>
-            <span aria-current="page">People and access</span>
-            {returnToLaunch ? (
-              <>
-                <span aria-hidden="true"> · </span>
-                <Link to={returnToLaunch}>Return to Launch Studio</Link>
-              </>
-            ) : null}
-          </>
+        title="People"
+        subtitle={
+          canManage
+            ? `Find people in ${organizationName}, invite staff and manage who can do what, and where.`
+            : `Find people in ${organizationName}.`
         }
+        actions={actions}
+        {...(returnToLaunch ? { returnToLaunchHref: returnToLaunch } : {})}
         query={nameDraft}
         onQueryChange={setNameDraft}
         searchLabel="Search"
@@ -1084,9 +1077,7 @@ export function InstitutionalPeoplePage() {
         rolePresentation="assignments"
         {...(circles.tagsAvailable ? { detailColumns: ['tags'] as const } : {})}
         navigation={navigation}
-        navigationSummary={
-          views.find((view) => view.id === currentView)?.label ?? 'All people'
-        }
+        navigationSummary={`${organizationName}: ${views.find((view) => view.id === currentView)?.label ?? 'All people'}`}
         onOpenPerson={(row) => openPerson(row.id)}
         {...(openPersonId ? { currentPersonId: openPersonId } : {})}
         overlays={personDrawer}
