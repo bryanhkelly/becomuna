@@ -95987,7 +95987,7 @@ CREATE TABLE public.safety_alerts (
   about_id uuid,
   CONSTRAINT safety_alerts_pkey PRIMARY KEY (id),
   CONSTRAINT safety_alerts_report_id_key UNIQUE (report_id),
-  CONSTRAINT safety_alerts_report_id_fkey FOREIGN KEY (report_id) REFERENCES public.safeguarding_reports(id) DEFERRABLE INITIALLY DEFERRED,
+  CONSTRAINT safety_alerts_report_id_fkey FOREIGN KEY (report_id) REFERENCES public.safeguarding_reports(id) DEFERRABLE,
   CONSTRAINT safety_alerts_about_id_fkey FOREIGN KEY (about_id) REFERENCES public.persons(id)
 );
 REVOKE ALL ON public.safety_alerts FROM PUBLIC, becomuna_app;
@@ -96292,9 +96292,11 @@ BEGIN
   END IF;
   PERFORM becomuna_auth.require_safeguarding_coverage(p_operation, v_actor, v_actor, p_about);
   -- First, so the report's own notice knows this is an alert.
+  SET CONSTRAINTS public.safety_alerts_report_id_fkey DEFERRED;
   INSERT INTO safety_alerts(id, report_id, about_id) VALUES (gen_random_uuid(), p_report, p_about);
   PERFORM becomuna_auth.submit_safeguarding_observation(p_session, p_digest, p_report, p_operation, v_actor,
     'self', NULL, NULL, now(), 'other', 'disclosed', p_body, 'Not asked in a safety alert.');
+  SET CONSTRAINTS public.safety_alerts_report_id_fkey IMMEDIATE;
   PERFORM becomuna_auth.notify_safety_alert_team(p_report);
   RETURN p_report;
 END $$;

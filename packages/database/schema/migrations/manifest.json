@@ -2135,7 +2135,7 @@
       "version": "0212-safety-alerts",
       "sql": "0212-safety-alerts.sql",
       "modelSha256": "bdfc0cfed0f2b9056da0a40e4a25174cea5d08d3e54fc398cf1d1273288467f4",
-      "schemaSha256": "63134102324fced5e21110559b30063d05acb29c5922d41584a93fc4abb70d69",
+      "schemaSha256": "54a1c18311382bd89f331f29a3dda73d3eb10211bf5fd2b428f8060844fb6d21",
       "artifact": "../forward/0212-safety-alerts.sql",
       "recordChecksums": true,
       "releaseFirst": true,
