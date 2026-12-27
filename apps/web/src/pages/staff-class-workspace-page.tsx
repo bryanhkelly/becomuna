@@ -7,6 +7,7 @@ import {
   Button,
   Notice,
   Panel,
+  Stack,
   StaffClassWorkspacePage as StaffClassWorkspaceView,
   StatusBadge,
 } from '@becomuna/brentwood';
@@ -24,6 +25,7 @@ import {
   SubmissionReviewItem,
 } from '../components/teacher-assignment-controls.js';
 import { ClassAnnouncementsPanel } from '../components/class-announcements-panel.js';
+import { ClassCompletionPanel } from '../components/class-completion-panel.js';
 import { ClassRosterPanel } from '../components/class-roster-panel.js';
 import { ClassAssessmentsTab } from '../components/class-assessments-tab.js';
 import { useDirectoryOrganization } from '../lib/directory-organization.js';
@@ -404,11 +406,20 @@ export function StaffClassWorkspacePage() {
           id: 'roster',
           label: 'Roster',
           content: (
-            <ClassRosterPanel
-              classId={classId}
-              roster={roster}
-              organizationId={directoryOrganization}
-            />
+            <Stack>
+              <ClassRosterPanel
+                classId={classId}
+                roster={roster}
+                organizationId={directoryOrganization}
+              />
+              {canTeach && selectedTab === 'roster' ? (
+                <ClassCompletionPanel
+                  key={`${scopeKey}:${classId}`}
+                  classId={classId}
+                  onChanged={roster.refetch}
+                />
+              ) : null}
+            </Stack>
           ),
         },
         {
