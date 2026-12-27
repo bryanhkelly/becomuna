@@ -4232,7 +4232,9 @@ void test(
           DATABASE,
           `INSERT INTO website_publications(id,website_id,website_revision_id,published_by,published_at)
              VALUES ('f5000000-0000-4000-8000-00000000030a','${websiteId}',
-               'f5000000-0000-4000-8000-000000000309','${IDS.owen}',now());`,
+               'f5000000-0000-4000-8000-000000000309','${IDS.owen}',now());
+           -- This site has no launch approval, so publishing closed its domain.
+           UPDATE website_domains SET state='active' WHERE website_id='${websiteId}';`,
         );
         const publishedForms = await forms();
         assert.equal(publishedForms.data?.items[0]?.formId, formId);

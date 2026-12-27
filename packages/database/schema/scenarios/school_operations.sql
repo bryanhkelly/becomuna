@@ -47,6 +47,8 @@ BEGIN
     IF NOT FOUND THEN RAISE EXCEPTION 'missing website design fixture'; END IF;
     INSERT INTO public.website_publications(id, website_id, website_revision_id, published_by, published_at)
       VALUES (gen_random_uuid(), site, rev, staff, now());
+    -- This site has no launch approval, so publishing closed its connected domain.
+    UPDATE public.website_domains SET state='active' WHERE website_id=site;
     IF (SELECT version_id FROM becomuna_auth.list_public_website_inquiry_forms(upper(host))) IS DISTINCT FROM ver THEN
       RAISE EXCEPTION 'published form is not the one listed';
     END IF;
