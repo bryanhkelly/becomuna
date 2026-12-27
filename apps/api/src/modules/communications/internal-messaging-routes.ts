@@ -33,7 +33,8 @@ const threadProjection = recordSchemaOf({
       'session_chat',
     ],
   },
-  classId: uuidSchema,
+  /** Null for a private conversation that belongs to the organization. */
+  classId: { ...uuidSchema, nullable: true },
   lessonId: { ...uuidSchema, nullable: true },
   studyGroupId: { ...uuidSchema, nullable: true },
   sessionRunId: { ...uuidSchema, nullable: true },

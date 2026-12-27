@@ -34,7 +34,6 @@ import {
   contactMatches,
   gatherOrganizationPeople,
   gatherPeople,
-  messageHref,
   organizationView,
   relationshipLabel,
   viewedOrganization,
@@ -46,6 +45,7 @@ import {
   type Person,
   type SharedContacts,
 } from '../lib/my-people-presentation.js';
+import { useMessageHref } from '../lib/private-messages.js';
 
 type SharingChoice = {
   classId: string;
@@ -104,7 +104,6 @@ function sharedContact(shared: SharedContacts) {
 function rowFor(person: Person): PeopleDirectoryRow {
   const shared = person.connections.find((item) => item.person.shared)?.person
     .shared;
-  const canMessage = messageHref(person) !== undefined;
   const roles = [
     ...new Set(
       person.connections.map((item) =>
@@ -121,11 +120,7 @@ function rowFor(person: Person): PeopleDirectoryRow {
     role: roles.join(', '),
     scope: scopes.join(', '),
     roles: connectionRoles(person),
-    contact: shared
-      ? sharedContact(shared)
-      : canMessage
-        ? { note: 'Message in Becomuna' }
-        : {},
+    contact: shared ? sharedContact(shared) : {},
   };
 }
 
@@ -261,10 +256,9 @@ export function MyPeoplePage({
   );
   const myContacts = (contacts.data?.items ?? []) as readonly Contact[];
   const sessionPeople = useSessionPeople();
-  const choosing = params.get('message') === 'new';
   const circles = useMemo(() => {
     const own = (people.data?.circles ?? []) as readonly Circle[];
-    const all = [
+    return [
       ...circlesBesideDirectories(own, destinations.data),
       ...sessionCircles(
         sessionPeople.data?.sessions ?? [],
@@ -273,28 +267,10 @@ export function MyPeoplePage({
         ),
       ),
     ];
-    if (!choosing) return all;
-    // Someone to write to: only people the reader may message.
-    return all
-      .map((circle) => ({
-        ...circle,
-        people: circle.people.filter((person) => person.messageClassId),
-      }))
-      .filter((circle) => circle.people.length);
-  }, [people.data, destinations.data, sessionPeople.data, choosing]);
+  }, [people.data, destinations.data, sessionPeople.data]);
   const choices = (sharing.data?.items ?? []) as readonly SharingChoice[];
 
-  const requestedView = params.get('view') ?? 'all';
-  const personalView =
-    requestedView === PLATFORM_VIEW ||
-    requestedView === CONTACTS_VIEW ||
-    requestedView.startsWith('organization:');
-  const view =
-    choosing &&
-    personalView &&
-    !circles.some((c) => circleView(c) === requestedView)
-      ? 'all'
-      : requestedView;
+  const view = params.get('view') ?? 'all';
   const openPersonId = params.get('person') ?? undefined;
   const currentCircle = circles.find((circle) => circleView(circle) === view);
   const currentOrganization = viewedOrganization(view, destinations.data);
@@ -307,11 +283,9 @@ export function MyPeoplePage({
   const everyoneView =
     !currentCircle && !currentOrganization && !platformView && !contactsView;
   const everyoneQuery = everyoneView ? settledQuery : '';
-  const workplaces = choosing
-    ? []
-    : (destinations.data?.organizations ?? []).filter(
-        (organization) => !organization.platform,
-      );
+  const workplaces = (destinations.data?.organizations ?? []).filter(
+    (organization) => !organization.platform,
+  );
   const colleagues = useSdkQuery(
     `${scopeKey}:me:people:everyone:${workplaces.map((item) => item.organizationId).join(',')}:${everyoneQuery}`,
     async (signal) => {
@@ -503,15 +477,11 @@ export function MyPeoplePage({
           label: 'Everyone',
           ...(everyoneCount === undefined ? {} : { count: everyoneCount }),
         },
-        ...(choosing
-          ? []
-          : [
-              {
-                id: CONTACTS_VIEW,
-                label: 'My contacts',
-                count: myContacts.length,
-              },
-            ]),
+        {
+          id: CONTACTS_VIEW,
+          label: 'My contacts',
+          count: myContacts.length,
+        },
       ],
     },
     ...groupOrder
@@ -527,8 +497,8 @@ export function MyPeoplePage({
           })),
       }))
       .filter((group) => group.items.length > 0),
-    ...(choosing ? [] : destinationGroups),
-    ...(!choosing && choices.length > 0
+    ...destinationGroups,
+    ...(choices.length > 0
       ? [
           {
             id: 'sharing',
@@ -552,7 +522,7 @@ export function MyPeoplePage({
       : []),
   ];
 
-  const openPersonMessage = openPerson && messageHref(openPerson);
+  const openPersonMessage = useMessageHref(openPerson?.personId);
   const personDrawer = (
     <Drawer
       title="Person summary"
@@ -844,18 +814,16 @@ export function MyPeoplePage({
           label: 'People',
           caption: currentCircle
             ? `People in ${currentCircle.label}.`
-            : choosing
-              ? 'People you can send a private message to.'
-              : `Everyone in your organizations, classes, study groups and family.${
-                  incomplete.length
-                    ? ` Some people in ${incomplete.join(', ')} are not shown here; search by name or choose it under Organizations.`
-                    : ''
-                }${
-                  sessionPeople.error != null ||
-                  sessionPeople.data?.complete === false
-                    ? ' Some people in your sessions may be missing.'
-                    : ''
-                }`,
+            : `Everyone in your organizations, classes, study groups and family.${
+                incomplete.length
+                  ? ` Some people in ${incomplete.join(', ')} are not shown here; search by name or choose it under Organizations.`
+                  : ''
+              }${
+                sessionPeople.error != null ||
+                sessionPeople.data?.complete === false
+                  ? ' Some people in your sessions may be missing.'
+                  : ''
+              }`,
           rows: everyoneView ? everyoneRows : rows,
           state:
             everyoneView && !everyoneRows.length && !people.error
@@ -881,13 +849,11 @@ export function MyPeoplePage({
             <EmptyState title="No one matches that name" kind="matches" />
           ) : (
             <EmptyState
-              title={choosing ? 'No one to message yet' : 'No people yet'}
+              title="No people yet"
               description={
-                choosing
-                  ? 'You can write to the teachers, learners and guardians in your classes once you share a class.'
-                  : organizations.length > 0
-                    ? 'People appear here when they join your organizations, or when you join a class, teach one, or care for a learner.'
-                    : 'People appear here when you join a class, teach one, care for a learner, or work with others in an organization.'
+                organizations.length > 0
+                  ? 'People appear here when they join your organizations, or when you join a class, teach one, or care for a learner.'
+                  : 'People appear here when you join a class, teach one, care for a learner, or work with others in an organization.'
               }
               kind="first-use"
             />
@@ -951,23 +917,8 @@ export function MyPeoplePage({
       frameId="main-content"
       width="wide"
       title="People"
-      subtitle={
-        choosing
-          ? 'Choose who to message.'
-          : 'Everyone you work with: your classes, study groups and family, and the organizations you belong to.'
-      }
-      actions={
-        choosing ? (
-          <Button
-            variant="secondary"
-            onClick={() => void navigate('/messages')}
-          >
-            Cancel
-          </Button>
-        ) : (
-          addButton
-        )
-      }
+      subtitle="Everyone you work with: your classes, study groups and family, and the organizations you belong to."
+      actions={addButton}
       query={query}
       onQueryChange={setQuery}
       searchLabel="Search"
@@ -986,12 +937,7 @@ export function MyPeoplePage({
       }
       navigationSummary={viewLabel}
       onOpenPerson={(row: PeopleDirectoryRow) => {
-        const chosen = choosing
-          ? everyone.find((person) => person.personId === row.id)
-          : undefined;
-        const chosenHref = chosen && messageHref(chosen);
-        if (chosenHref) void navigate(chosenHref);
-        else if (contactsView) setEditingContact(row.id);
+        if (contactsView) setEditingContact(row.id);
         // Someone known only through an organization has a record there.
         else if (everyoneView && !connected.has(row.id)) {
           if (row.profileHref) void navigate(row.profileHref);

@@ -1,5 +1,6 @@
 import { Panel, Stack } from '@becomuna/brentwood';
 import type { ComponentProps } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { canManageSupport } from '../lib/student-support.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { SafeguardingReceiptCheck } from './safeguarding-receipt-check.js';
@@ -7,6 +8,7 @@ import {
   PersonalSafeguardingReports,
   SafeguardingReportForm,
 } from './safeguarding-report-form.js';
+import { LearnerSafetyAlerts, useSafetyAlertPlaces } from './safety-alerts.js';
 import { SupportReferralForm } from './student-support/support-referral-form.js';
 
 type Target = ComponentProps<typeof SafeguardingReportForm>['target'];
@@ -44,6 +46,28 @@ export function StaffCareReporting({ target }: { target: Target }) {
 
 /** A learner's or guardian's own safety reporting, with the receipt check. */
 export function PersonalCareReporting({ family }: { family: boolean }) {
+  return family ? <PersonalReports family /> : <LearnerCareReporting />;
+}
+
+/** Safety alerts replace the report form where the organization has them on. */
+function LearnerCareReporting() {
+  const [params] = useSearchParams();
+  const places = useSafetyAlertPlaces();
+  const alert = params.get('alert') ?? undefined;
+  if (places.loading && !places.data) return null;
+  return (
+    <Stack>
+      <LearnerSafetyAlerts
+        key={alert ?? ''}
+        places={places.data ?? []}
+        {...(alert ? { initial: alert } : {})}
+      />
+      {places.data?.length ? null : <PersonalReports family={false} />}
+    </Stack>
+  );
+}
+
+function PersonalReports({ family }: { family: boolean }) {
   return (
     <Stack>
       <PersonalSafeguardingReports family={family} />

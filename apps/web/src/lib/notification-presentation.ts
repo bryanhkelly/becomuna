@@ -66,6 +66,14 @@ export function notificationDestination(
       });
       return `/messages?${query.toString()}`;
     }
+    case 'private_message':
+      return `/messages?${new URLSearchParams({ thread: subject.threadId }).toString()}`;
+    case 'message_reported':
+      return '/messages';
+    case 'safety_alert':
+      return `/student-services/safeguarding?${new URLSearchParams({ alert: subject.reportId }).toString()}`;
+    case 'safety_alert_reply':
+      return `/learning/support?${new URLSearchParams({ alert: subject.reportId }).toString()}`;
     case 'admission_submitted':
     case 'admission_offer_responded':
       return `/enrollments?application=${encodeURIComponent(subject.applicationId)}`;
@@ -277,7 +285,13 @@ function actionLabel(subject: NotificationSubject): string {
     case 'enrollment_changed':
       return subject.family ? 'Open family' : 'Open learning';
     case 'private_class_message':
+    case 'private_message':
+    case 'safety_alert_reply':
       return 'Open conversation';
+    case 'safety_alert':
+      return 'Open safety alert';
+    case 'message_reported':
+      return 'Review report';
     case 'admission_submitted':
     case 'admission_offer_responded':
       return 'Review application';

@@ -403,6 +403,10 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
       family: false,
     })),
     { type: 'private_class_message', classId: id, threadId: id, messageId: id },
+    { type: 'private_message', threadId: id, messageId: id },
+    { type: 'message_reported', organizationId: id, reportId: id },
+    { type: 'safety_alert', operationId: id, reportId: id },
+    { type: 'safety_alert_reply', reportId: id },
     {
       type: 'class_announcement',
       classId: id,
@@ -725,7 +729,11 @@ void test('preference rows cover every class and optional email has a purpose', 
     );
   }
   const alerts = groups.find((group) => group.id === 'action_required');
-  assert.deepEqual(alerts?.categories, ['Learning', 'Schedule']);
+  assert.deepEqual(alerts?.categories, [
+    'Learning',
+    'Communications',
+    'Schedule',
+  ]);
   const records = groups.find((group) => group.id === 'transactional');
   assert.deepEqual(records?.categories, ['Learning', 'Schedule', 'Commercial']);
 });

@@ -98,6 +98,10 @@ export type NotificationSubject =
       threadId: string;
       messageId: string;
     }
+  | { type: 'private_message'; threadId: string; messageId: string }
+  | { type: 'safety_alert'; operationId: string; reportId: string }
+  | { type: 'safety_alert_reply'; reportId: string }
+  | { type: 'message_reported'; organizationId: string; reportId: string }
   | {
       type: 'class_announcement';
       classId: string;
@@ -374,6 +378,30 @@ export const notificationTypes: Readonly<
     producerKey: { field: 'source', value: 'private_class_message' },
     category: 'Communications',
     messageClass: 'activity',
+  },
+  private_message: {
+    kind: 'message',
+    producerKey: { field: 'source', value: 'private_message' },
+    category: 'Communications',
+    messageClass: 'activity',
+  },
+  safety_alert: {
+    kind: 'safety',
+    producerKey: { field: 'source', value: 'safety_alert' },
+    category: 'Communications',
+    messageClass: 'emergency',
+  },
+  safety_alert_reply: {
+    kind: 'message',
+    producerKey: { field: 'source', value: 'safety_alert_reply' },
+    category: 'Communications',
+    messageClass: 'activity',
+  },
+  message_reported: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'message.reported' },
+    category: 'Communications',
+    messageClass: 'action_required',
   },
   class_announcement: {
     kind: 'announcement',
@@ -884,6 +912,31 @@ export function classifyNotification(notification: {
       ? { type: 'private_class_message', classId, threadId, messageId }
       : undefined;
   }
+  if (kind === 'message' && source === 'private_message') {
+    const threadId = text(payload['threadId']);
+    const messageId = text(payload['messageId']);
+    return threadId && messageId
+      ? { type: 'private_message', threadId, messageId }
+      : undefined;
+  }
+  if (kind === 'safety' && source === 'safety_alert') {
+    const operationId = text(payload['operationId']);
+    const reportId = text(payload['reportId']);
+    return operationId && reportId
+      ? { type: 'safety_alert', operationId, reportId }
+      : undefined;
+  }
+  if (kind === 'message' && source === 'safety_alert_reply') {
+    const reportId = text(payload['reportId']);
+    return reportId ? { type: 'safety_alert_reply', reportId } : undefined;
+  }
+  if (kind === 'workflow' && event === 'message.reported') {
+    const organizationId = text(payload['organizationId']);
+    const reportId = text(payload['reportId']);
+    return organizationId && reportId
+      ? { type: 'message_reported', organizationId, reportId }
+      : undefined;
+  }
   if (kind === 'announcement' && source === 'class_announcement') {
     const classId = text(payload['classId']);
     const announcementId = text(payload['announcementId']);
@@ -998,7 +1051,13 @@ export function notificationTitle(subject: NotificationSubject): string {
     case 'enrollment_changed':
       return enrollmentTitles[subject.state];
     case 'private_class_message':
+    case 'private_message':
+    case 'safety_alert_reply':
       return 'New message';
+    case 'safety_alert':
+      return 'Safety alert needs attention';
+    case 'message_reported':
+      return 'Message reported';
     case 'class_announcement':
       return 'New class announcement';
     case 'organization_alert':

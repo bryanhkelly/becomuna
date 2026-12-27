@@ -49,6 +49,7 @@ const relationshipLabels: Record<string, string> = {
   registrar: 'Registrar',
   organization_administrator: 'Organization administrator',
   site_leader: 'Site leader',
+  child: 'Your child',
 };
 
 export function relationshipLabel(code: string) {
@@ -93,15 +94,6 @@ export type PeopleDestinations = {
   }[];
   platformAccounts: boolean;
 };
-
-/** Opens Messages with this person chosen, when the reader may write to them. */
-export function messageHref(person: Pick<Person, 'personId' | 'connections'>) {
-  const classId = person.connections.find((item) => item.person.messageClassId)
-    ?.person.messageClassId;
-  return classId
-    ? `/messages?${new URLSearchParams({ classId, person: person.personId }).toString()}`
-    : undefined;
-}
 
 const ORGANIZATION_VIEW = 'organization:';
 

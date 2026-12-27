@@ -2068,6 +2068,28 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0205-marketplace-for-sites and recorded its artifact checksum",
       "skippedMessage": "skipped 0205-marketplace-for-sites; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0207-private-messages",
+      "sql": "0207-private-messages.sql",
+      "modelSha256": "6f4a375111bdf43c710ad3751228b642e9481526c35101f44950d7f622cfd5f1",
+      "schemaSha256": "c5395f17e9088df6571f9da928094d9b5da87188fe88d8593c36ad0936c539ed",
+      "artifact": "../forward/0207-private-messages.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0207-private-messages and recorded its artifact checksum",
+      "skippedMessage": "skipped 0207-private-messages; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0208-safety-alerts",
+      "sql": "0208-safety-alerts.sql",
+      "modelSha256": "6f4a375111bdf43c710ad3751228b642e9481526c35101f44950d7f622cfd5f1",
+      "schemaSha256": "830362455fca83372a5096f55d3e3d921d1114a966b835ec1bb79fc91f7826da",
+      "artifact": "../forward/0208-safety-alerts.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0208-safety-alerts and recorded its artifact checksum",
+      "skippedMessage": "skipped 0208-safety-alerts; recorded checksum matches the forward artifact"
     }
   ]
 }
