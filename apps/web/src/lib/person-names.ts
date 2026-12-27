@@ -22,26 +22,33 @@ export function usePersonNames(
     `${scopeKey}:person-names:${organizationId ?? ''}:${roleCode ?? ''}`,
     async (signal) => {
       if (!organizationId) return empty;
-      const directory = await iterateCollection(
-        async (cursor) =>
-          unwrap(
-            await client.GET('/api/v1/organizations/{organizationId}/people', {
-              headers: { 'x-becomuna-organization': organizationId },
-              signal,
-              params: {
-                path: { organizationId },
-                query: {
-                  limit: 99,
-                  ...(roleCode ? { roleCode } : {}),
-                  ...(cursor ? { cursor } : {}),
+      const read = (state?: 'former') =>
+        iterateCollection(
+          async (cursor) =>
+            unwrap(
+              await client.GET(
+                '/api/v1/organizations/{organizationId}/person-directory',
+                {
+                  headers: { 'x-becomuna-organization': organizationId },
+                  signal,
+                  params: {
+                    path: { organizationId },
+                    query: {
+                      limit: 99,
+                      ...(roleCode ? { roleCode } : {}),
+                      ...(state ? { state } : {}),
+                      ...(cursor ? { cursor } : {}),
+                    },
+                  },
                 },
-              },
-            }),
-          ),
-        { maxPages: 10, signal },
-      );
+              ),
+            ),
+          { maxPages: 10, signal },
+        );
+      // Attendance and records keep naming learners who have left.
+      const [current, former] = await Promise.all([read(), read('former')]);
       const map = new Map<string, string>();
-      for (const person of directory.items) {
+      for (const person of [...current.items, ...former.items]) {
         if (!map.has(person.personId))
           map.set(
             person.personId,
@@ -56,8 +63,8 @@ export function usePersonNames(
 
 /**
  * The organization to open someone's page in, or undefined when the viewer
- * has no page to open: a learner can be enrolled without a role in the
- * organization, and the person page opens only for people with one.
+ * has no page to open: it opens for people with a role in the organization and
+ * for learners it enrolled, when the viewer may see them.
  */
 export function usePersonPageOrganization(): (
   personId: string,

@@ -10,40 +10,40 @@ import { formatDate } from '../../lib/format.js';
 import {
   authorityAreas,
   guardianFeaturesApply,
-  personRecordHref,
   readableCode,
   stateTone,
   type PersonAuthority,
   type PersonDetails,
   type PersonRecord,
 } from '../../lib/person-record.js';
+import { usePersonHref } from '../../lib/person-names.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { GuardianAuthorityGrant } from '../guardian-authority-grant.js';
 import { OperationForm } from '../operation-form.js';
 
 function AuthorityRows({
-  organizationId,
   label,
   items,
   empty,
   refresh,
 }: {
-  organizationId: string;
   label: string;
   items: readonly PersonAuthority[];
   empty: string;
   refresh: () => Promise<void>;
 }) {
   const { client } = useScopedSdk();
+  const personHref = usePersonHref();
   return (
     <RecordList label={label} presentation="plain" empty={empty}>
       {items.map((item) => {
         const name = `${item.givenName} ${item.familyName}`;
+        const href = personHref(item.personId);
         return (
           <RecordRow
             key={item.authorityId}
             title={name}
-            href={personRecordHref(organizationId, item.personId)}
+            {...(href ? { href } : {})}
             context={`May decide ${authorityAreas(item.scope)}`}
             detail={
               item.revokedAt
@@ -110,7 +110,6 @@ export function PersonRelationshipsTab({
         description={`People with authority to act for ${name}, and the areas each may see or manage.`}
       >
         <AuthorityRows
-          organizationId={record.organizationId}
           label={`Guardians of ${name}`}
           items={record.guardians}
           empty={
@@ -126,7 +125,6 @@ export function PersonRelationshipsTab({
         description={`Learners ${name} has authority to act for.`}
       >
         <AuthorityRows
-          organizationId={record.organizationId}
           label={`Dependents of ${name}`}
           items={record.dependents}
           empty="Not a guardian of anyone you can see."

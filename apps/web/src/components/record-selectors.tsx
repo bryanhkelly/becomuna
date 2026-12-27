@@ -1,6 +1,7 @@
 import { Combobox, Input, type ComboboxOption } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { enrollmentRole } from '../lib/person-record.js';
 import { apiHeaders, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { formText, type OperationField } from '../lib/operation-draft.js';
@@ -76,43 +77,46 @@ export function PersonSelector({
     async (signal) =>
       organizationId
         ? unwrap(
-            await client.GET('/api/v1/organizations/{organizationId}/people', {
-              signal,
-              headers: {
-                ...apiHeaders(context),
-                'x-becomuna-organization': organizationId,
-              },
-              params: {
-                path: { organizationId },
-                query: {
-                  limit: 25,
-                  ...(name ? { name } : {}),
-                  ...(roleCode ? { roleCode } : {}),
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/person-directory',
+              {
+                signal,
+                headers: {
+                  ...apiHeaders(context),
+                  'x-becomuna-organization': organizationId,
+                },
+                params: {
+                  path: { organizationId },
+                  query: {
+                    limit: 25,
+                    // Active roles, and learners who are enrolled.
+                    state: 'active' as const,
+                    ...(name ? { name } : {}),
+                    ...(roleCode ? { roleCode } : {}),
+                  },
                 },
               },
-            }),
+            ),
           ).items
         : [],
   );
   const options = useMemo(() => {
-    const byPerson = new Map<string, ComboboxOption & { roles: string[] }>();
-    for (const row of people.data ?? []) {
-      const existing = byPerson.get(row.personId);
-      const role = readableCode(row.roleCode);
-      if (existing) {
-        if (!existing.roles.includes(role)) existing.roles.push(role);
-      } else
-        byPerson.set(row.personId, {
-          value: row.personId,
-          label: `${row.givenName} ${row.familyName}`,
-          roles: [role],
-        });
-    }
     return withSelected(
-      [...byPerson.values()].map(({ roles, ...option }) => ({
-        ...option,
-        description: roles.join(', '),
-      })),
+      (people.data ?? []).map((person) => {
+        const enrollment = enrollmentRole(person);
+        return {
+          value: person.personId,
+          label: `${person.givenName} ${person.familyName}`,
+          description: [
+            ...new Set([
+              ...(enrollment ? [enrollment.role] : []),
+              ...person.roles
+                .filter((role) => role.state === 'active')
+                .map((role) => readableCode(role.roleCode)),
+            ]),
+          ].join(', '),
+        };
+      }),
       selected,
     );
   }, [people.data, selected]);

@@ -21,7 +21,7 @@ Date: 2026-12-27. Product-owner directed ("Do the previous recommendations as we
 - Text inside pinned Brentwood pages still says Deployment and Intelligence in places. The renaming there is on an unmerged Brentwood branch.
 - The placements lists in Enrollment and Student records hold only the viewer's own and their children's placements, and still show references. Naming people there needs a server change.
 - Who may message whom is unchanged.
-- A person's record opens only for people who hold a role in the organization. A learner who was enrolled without one has no record page to open and is not in the organization's People list. Changing that is an access decision for the product owner.
+- Learners enrolled without a role had no record to open. The owner then decided that enrollment affiliates them; see [Enrollment affiliates learners](2026-12-27-enrollment-affiliates-learners.md).
 - The learner's safety form still needs review by a safeguarding expert, and still does not promise when a report will be read.
 
 ## Verification

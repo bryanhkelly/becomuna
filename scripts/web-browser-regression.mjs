@@ -4934,20 +4934,32 @@ try {
     });
     await progress.getByText('Work queue: 1 of 2').waitFor();
     await registrarPage.getByText('Browser past absence').waitFor();
-    // Mila holds no role in the organization and is not among the registrar's
-    // own people, so nothing would open: the name is text, not a dead link.
+    // Mila holds no role in the organization. Enrollment alone affiliates a
+    // learner, so the name opens Mila's record and People lists them.
     await registrarPage
       .getByRole('main')
-      .getByText(/Mila Harbor/)
+      .getByRole('link', { name: 'Mila Harbor', exact: true })
+      .click();
+    await registrarPage.waitForURL((url) =>
+      /^\/organizations\/[^/]+\/people\/[^/]+$/.test(appPath(url)),
+    );
+    await registrarPage
+      .getByRole('heading', { name: /Mila Harbor/ })
       .first()
       .waitFor();
-    assert.equal(
-      await registrarPage
-        .getByRole('main')
-        .getByRole('link', { name: 'Mila Harbor', exact: true })
-        .count(),
-      0,
-    );
+    await registrarPage
+      .getByText('Enrolled', { exact: true })
+      .first()
+      .waitFor();
+    for (const width of [390, 1440]) {
+      await inspect(registrarPage, 'registrar enrolled learner', width);
+      await registrarPage.screenshot({
+        path: evidence + `/enrolled-learner-record-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await registrarPage.goBack();
+    await registrarPage.getByText('Browser past absence').waitFor();
     assert.equal(
       await registrarPage.getByText('Browser later absence').count(),
       0,
@@ -5019,6 +5031,16 @@ try {
       .selectOption('excused');
     await correction.getByRole('button', { name: 'Save correction' }).click();
     await registrarPage.getByText('Correction saved.').waitFor();
+    await registrarPage.goto(webUrl + '/people');
+    await registrarPage
+      .getByRole('main')
+      .getByText('Mila Harbor')
+      .first()
+      .waitFor();
+    await registrarPage.screenshot({
+      path: evidence + '/people-enrolled-learners-1440.png',
+      fullPage: true,
+    });
     await visitSchoolPage(registrarPage, 'registrar', '/work', 'Work queue');
     await registrarPage.getByText(/Add Family robotics/).waitFor();
     await registrarPage.screenshot({

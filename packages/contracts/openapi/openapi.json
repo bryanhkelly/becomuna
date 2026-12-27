@@ -32995,7 +32995,8 @@
               "type": "string",
               "enum": [
                 "active",
-                "pending"
+                "pending",
+                "former"
               ]
             },
             "in": "query",
@@ -33067,7 +33068,8 @@
                           "givenName",
                           "familyName",
                           "preferredName",
-                          "roles"
+                          "roles",
+                          "enrollmentState"
                         ],
                         "properties": {
                           "personId": {
@@ -33123,6 +33125,17 @@
                                 }
                               }
                             }
+                          },
+                          "enrollmentState": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "enrolled",
+                              "former",
+                              null
+                            ]
                           }
                         }
                       }
@@ -33368,7 +33381,8 @@
               "type": "string",
               "enum": [
                 "active",
-                "pending"
+                "pending",
+                "former"
               ]
             },
             "in": "query",
@@ -33467,6 +33481,7 @@
                           "familyName",
                           "preferredName",
                           "roles",
+                          "enrollmentState",
                           "tags",
                           "favorite"
                         ],
@@ -33524,6 +33539,17 @@
                                 }
                               }
                             }
+                          },
+                          "enrollmentState": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "enrolled",
+                              "former",
+                              null
+                            ]
                           },
                           "tags": {
                             "type": "array",

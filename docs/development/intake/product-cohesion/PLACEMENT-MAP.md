@@ -100,6 +100,7 @@ Facilitators have the queue on Home rather than in the menu, because their work 
 | Everyone else    | People from their classes, study groups and family                   | Works                                                                      |
 
 - **People and Student records differ.** People finds anyone; Student records is for work such as transcripts and report cards. Both open the same person record.
+- **Enrollment affiliates a learner** (product owner, 2026-12-27). An enrolled learner is in People and has a record without holding a role. Applicants are not. A learner who has left is under Former learners, and their record still opens for registrars and site leaders. Built ([log](../../log/2026-12/2026-12-27-enrollment-affiliates-learners.md)).
 - **Facilitators' people come from their sessions.** The app already loads each session's participants, so this probably needs no database change. Confirm before building.
 - **Messages has one New message button.** It opens People; choosing someone returns to Messages with that person selected. Today People opens the class's messages and the person must be chosen again.
 - **Everyone can open People from Messages.** A People button sits beside New message, so a role without a People menu item still reaches it.

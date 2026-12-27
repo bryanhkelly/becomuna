@@ -2045,6 +2045,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0203-attendance-learner-names and recorded its artifact checksum",
       "skippedMessage": "skipped 0203-attendance-learner-names; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0204-enrolled-learner-affiliation",
+      "sql": "0204-enrolled-learner-affiliation.sql",
+      "modelSha256": "76a8b04f8a48b49cdff6824a7a6a4b8422f6ea9dfc189beb5f17b55d4a9ed234",
+      "schemaSha256": "2ba0902d809242d20f7c245f76ab98c96275af7ddaec37c856f3fea30bafba74",
+      "artifact": "../forward/0204-enrolled-learner-affiliation.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0204-enrolled-learner-affiliation and recorded its artifact checksum",
+      "skippedMessage": "skipped 0204-enrolled-learner-affiliation; recorded checksum matches the forward artifact"
     }
   ]
 }

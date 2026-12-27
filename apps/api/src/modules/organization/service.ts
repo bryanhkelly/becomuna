@@ -1446,7 +1446,7 @@ export function createOrganizationService(
         roleCode?: string;
         name?: string;
         siteId?: string;
-        state?: 'active' | 'pending';
+        state?: 'active' | 'pending' | 'former';
       },
     ) {
       assertOrganization(header, organizationId);
@@ -1476,6 +1476,7 @@ export function createOrganizationService(
               familyName: row.family_name,
               preferredName: row.preferred_name,
               roles: row.roles,
+              enrollmentState: row.enrollment_state,
             })),
             nextCursor: page.nextCursor,
           };
@@ -1493,7 +1494,7 @@ export function createOrganizationService(
         roleCode?: string;
         name?: string;
         siteId?: string;
-        state?: 'active' | 'pending';
+        state?: 'active' | 'pending' | 'former';
         tagId?: string;
         listId?: string;
         favorites?: boolean;
@@ -1529,6 +1530,7 @@ export function createOrganizationService(
               familyName: row.family_name,
               preferredName: row.preferred_name,
               roles: row.roles,
+              enrollmentState: row.enrollment_state,
               tags: row.tags,
               favorite: row.favorite,
             })),

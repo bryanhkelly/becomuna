@@ -645,6 +645,7 @@ export type PersonDirectoryRow = {
     scopeId: string;
     state: 'pending' | 'active' | 'scheduled';
   }[];
+  enrollment_state: 'enrolled' | 'former' | null;
 };
 
 export function personDirectory(
@@ -656,11 +657,11 @@ export function personDirectory(
     roleCode: string | null;
     name: string | null;
     siteId: string | null;
-    state: 'active' | 'pending' | null;
+    state: 'active' | 'pending' | 'former' | null;
   },
 ) {
   return sql.query<PersonDirectoryRow>(
-    `SELECT person_id, given_name, family_name, preferred_name, roles
+    `SELECT person_id, given_name, family_name, preferred_name, roles, enrollment_state
      FROM becomuna_auth.organization_person_directory($1, $2, $3, $4, $5, $6, $7)`,
     [
       organizationId,
@@ -2100,14 +2101,14 @@ export function peopleView(
     roleCode: string | null;
     name: string | null;
     siteId: string | null;
-    state: 'active' | 'pending' | null;
+    state: 'active' | 'pending' | 'former' | null;
     tagId: string | null;
     listId: string | null;
     favorites: boolean;
   },
 ) {
   return sql.query<PeopleViewRow>(
-    `SELECT person_id, given_name, family_name, preferred_name, roles, tags, favorite
+    `SELECT person_id, given_name, family_name, preferred_name, roles, tags, favorite, enrollment_state
      FROM becomuna_auth.organization_people_view($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
     [
       organizationId,

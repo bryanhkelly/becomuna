@@ -57,6 +57,7 @@ import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { institutionalScopeLink } from '../lib/person-record-links.js';
 import {
+  enrollmentRole,
   personName,
   personRecordHref,
   readableCode,
@@ -95,6 +96,7 @@ type DirectoryPerson = {
     scopeId: string;
     state: string;
   }[];
+  enrollmentState: 'enrolled' | 'former' | null;
   /** Present when the people view answered; absent from the plain directory. */
   tags?: readonly { id: string; label: string; audience: string }[];
   favorite?: boolean;
@@ -147,6 +149,7 @@ const stateViews = [
   { id: 'all', label: 'All people' },
   { id: 'active', label: 'Active' },
   { id: 'pending', label: 'Invited, not yet accepted' },
+  { id: 'former', label: 'Former learners' },
 ];
 
 const scopeKindLabel: Record<string, string> = {
@@ -173,8 +176,15 @@ function scopeRecord(
   return link ? { label, href: link.href } : { label };
 }
 
+function enrollmentRoles(item: DirectoryPerson, organizationName: string) {
+  const enrollment = enrollmentRole(item);
+  return enrollment ? [{ ...enrollment, scope: organizationName }] : [];
+}
+
 function directoryState(value: string | null) {
-  return value === 'active' || value === 'pending' ? value : undefined;
+  return value === 'active' || value === 'pending' || value === 'former'
+    ? value
+    : undefined;
 }
 
 /** A changed "Applies to" kind clears the chosen record, as the old form did. */
@@ -289,7 +299,7 @@ export function InstitutionalPeoplePage({
     name?: string;
     roleCode?: string;
     siteId?: string;
-    state?: 'active' | 'pending';
+    state?: 'active' | 'pending' | 'former';
   } = {
     ...(name ? { name } : {}),
     ...(roleCode ? { roleCode } : {}),
@@ -712,23 +722,26 @@ export function InstitutionalPeoplePage({
     ...(item.tags
       ? { tags: item.tags.map((tag) => ({ id: tag.id, label: tag.label })) }
       : {}),
-    roles: item.roles.map((role) => {
-      const scope = scopeRecord(organizationId, role, scopeNames);
-      return {
-        id: role.assignmentId,
-        role: readableCode(role.roleCode),
-        scope: scope.label,
-        ...(scope.href ? { scopeHref: scope.href } : {}),
-        ...(role.state === 'active'
-          ? {}
-          : {
-              state:
-                role.state === 'pending'
-                  ? 'invited'
-                  : readableCode(role.state).toLowerCase(),
-            }),
-      };
-    }),
+    roles: [
+      ...enrollmentRoles(item, organizationName),
+      ...item.roles.map((role) => {
+        const scope = scopeRecord(organizationId, role, scopeNames);
+        return {
+          id: role.assignmentId,
+          role: readableCode(role.roleCode),
+          scope: scope.label,
+          ...(scope.href ? { scopeHref: scope.href } : {}),
+          ...(role.state === 'active'
+            ? {}
+            : {
+                state:
+                  role.state === 'pending'
+                    ? 'invited'
+                    : readableCode(role.state).toLowerCase(),
+              }),
+        };
+      }),
+    ],
   }));
   const personById = new Map(
     directoryPeople.map((item) => [item.personId, item]),

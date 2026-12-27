@@ -117,15 +117,36 @@ export function personRecordTabs(
   return tabs;
 }
 
+/**
+ * Whether the person learns here. Enrollment affiliates a learner with the
+ * organization, whether or not they also hold a role.
+ */
+export function enrollmentState(
+  record: Pick<PersonRecord, 'programEnrollments'>,
+  now = Date.now(),
+): 'enrolled' | 'former' | null {
+  if (!record.programEnrollments.length) return null;
+  return record.programEnrollments.some(
+    (item) =>
+      (item.state === 'active' || item.state === 'pending') &&
+      (!item.endsAt || Date.parse(item.endsAt) > now),
+  )
+    ? 'enrolled'
+    : 'former';
+}
+
 /** One line describing the person's current roles, without repeating a role. */
 export function personRoleSummary(record: PersonRecord) {
+  const enrolled = enrollmentState(record);
   const names = [
-    ...new Set(
-      record.roles
+    ...new Set([
+      ...record.roles
         .filter(current)
         .map((role) => readableCode(role.roleCode).toLowerCase()),
-    ),
+      ...(enrolled === 'enrolled' ? ['learner'] : []),
+    ]),
   ];
+  if (!names.length && enrolled === 'former') return 'Former learner';
   if (!names.length) return 'No current role in this organization';
   const label = names.join(', ');
   return label.charAt(0).toUpperCase() + label.slice(1);
@@ -143,7 +164,29 @@ export function personStatus(record: PersonRecord): {
     return { label: 'Active', tone: 'success' };
   if (record.roles.some((role) => role.state === 'pending'))
     return { label: 'Invited', tone: 'attention' };
+  const enrolled = enrollmentState(record);
+  if (enrolled)
+    return enrolled === 'enrolled'
+      ? { label: 'Enrolled', tone: 'success' }
+      : { label: 'Former learner', tone: 'neutral' };
   return { label: 'No current role', tone: 'neutral' };
+}
+
+/**
+ * How a directory row shows that someone learns here. A learner role already
+ * says so, and a past enrollment matters only when nothing current remains.
+ */
+export function enrollmentRole(person: {
+  enrollmentState: 'enrolled' | 'former' | null;
+  roles: readonly { roleCode: string }[];
+}): { id: string; role: string; state?: string } | null {
+  if (person.enrollmentState === 'enrolled')
+    return person.roles.some((role) => role.roleCode === 'learner')
+      ? null
+      : { id: 'enrollment', role: 'Learner' };
+  return person.enrollmentState === 'former' && !person.roles.length
+    ? { id: 'enrollment', role: 'Learner', state: 'former' }
+    : null;
 }
 
 /** Classes the person currently teaches or learns in, newest schedule first. */

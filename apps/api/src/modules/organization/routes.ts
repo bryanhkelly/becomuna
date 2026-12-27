@@ -496,6 +496,11 @@ const personDirectoryEntry = recordSchemaOf({
       state: { type: 'string', enum: ['pending', 'active', 'scheduled'] },
     }),
   },
+  /** Enrollment affiliates a learner, with or without a role. */
+  enrollmentState: {
+    type: ['string', 'null'],
+    enum: ['enrolled', 'former', null],
+  },
 });
 const tagAudience = { type: 'string', enum: ['staff', 'admin'] } as const;
 const peopleViewEntry = recordSchemaOf({
@@ -1985,7 +1990,7 @@ export function registerOrganizationRoutes(
             roleCode: { type: 'string', maxLength: 80 },
             name: { type: 'string', maxLength: 80 },
             siteId: uuidSchema,
-            state: { type: 'string', enum: ['active', 'pending'] },
+            state: { type: 'string', enum: ['active', 'pending', 'former'] },
           },
         },
         response: {
@@ -2005,7 +2010,7 @@ export function registerOrganizationRoutes(
           roleCode?: string;
           name?: string;
           siteId?: string;
-          state?: 'active' | 'pending';
+          state?: 'active' | 'pending' | 'former';
         },
       ),
   );
@@ -2027,7 +2032,7 @@ export function registerOrganizationRoutes(
             roleCode: { type: 'string', maxLength: 80 },
             name: { type: 'string', maxLength: 80 },
             siteId: uuidSchema,
-            state: { type: 'string', enum: ['active', 'pending'] },
+            state: { type: 'string', enum: ['active', 'pending', 'former'] },
             tagId: uuidSchema,
             listId: uuidSchema,
             favorites: { type: 'boolean' },
@@ -2047,7 +2052,7 @@ export function registerOrganizationRoutes(
           roleCode?: string;
           name?: string;
           siteId?: string;
-          state?: 'active' | 'pending';
+          state?: 'active' | 'pending' | 'former';
           tagId?: string;
           listId?: string;
           favorites?: boolean;

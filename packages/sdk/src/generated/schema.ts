@@ -24298,7 +24298,7 @@ export interface operations {
                 roleCode?: string;
                 name?: string;
                 siteId?: string;
-                state?: "active" | "pending";
+                state?: "active" | "pending" | "former";
             };
             header?: {
                 "x-becomuna-organization"?: string;
@@ -24332,6 +24332,8 @@ export interface operations {
                                 /** @enum {string} */
                                 state: "pending" | "active" | "scheduled";
                             }[];
+                            /** @enum {string|null} */
+                            enrollmentState: "enrolled" | "former" | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -24419,7 +24421,7 @@ export interface operations {
                 roleCode?: string;
                 name?: string;
                 siteId?: string;
-                state?: "active" | "pending";
+                state?: "active" | "pending" | "former";
                 tagId?: string;
                 listId?: string;
                 favorites?: boolean;
@@ -24456,6 +24458,8 @@ export interface operations {
                                 /** @enum {string} */
                                 state: "pending" | "active" | "scheduled";
                             }[];
+                            /** @enum {string|null} */
+                            enrollmentState: "enrolled" | "former" | null;
                             tags: {
                                 id: string;
                                 label: string;
