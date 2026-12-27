@@ -26,6 +26,7 @@ import type {
   EmailMessage,
   EmailProvider,
 } from '../../src/modules/communications/email-provider.js';
+import { runDispatchPass } from '../../src/modules/communications/dispatch-pass.js';
 import { createGuestInvitationDispatchRepository } from '../../src/modules/communications/guest-invitation-dispatch.js';
 
 const DATABASE = 'becomuna_test_ws07_http';
@@ -2243,13 +2244,55 @@ void test(
         );
         assert.equal(removedGuest.response.status, 200);
         assert.deepEqual(removedGuest.data?.items, []);
-        await dispatchCampaignEmails(guestRepository, guestProvider);
+        // The API sends this one itself: its own login takes the sending role
+        // for the pass, while requests keep a role that cannot.
+        psql(
+          DATABASE,
+          `GRANT becomuna_api_email TO becomuna_api_runtime
+             WITH INHERIT FALSE, SET TRUE`,
+        );
+        const apiTarget = {
+          connectionString: runtimeUrl,
+          databaseName: DATABASE,
+          runtimeRole: 'becomuna_api_runtime',
+          poolMax: 1,
+        };
+        const requestDatabase = createDatabase({
+          ...apiTarget,
+          appRole: 'becomuna_app',
+        });
+        const sendingDatabase = createDatabase({
+          ...apiTarget,
+          appRole: 'becomuna_api_email',
+        });
+        const passOptions = {
+          provider: guestProvider,
+          origin: 'https://app.example.test',
+          notifications: {
+            sender: 'notify@example.test',
+            origin: 'https://app.example.test',
+          },
+          limit: 100,
+        };
+        try {
+          await assert.rejects(runDispatchPass(requestDatabase, passOptions));
+          const stopping = await runDispatchPass(sendingDatabase, {
+            ...passOptions,
+            stopping: () => true,
+          });
+          assert.equal(stopping.guestInvitations?.claimed, 0);
+          assert.equal(guestMail.length, 1);
+          const pass = await runDispatchPass(sendingDatabase, passOptions);
+          assert.equal(pass.guestInvitations?.accepted, 1);
+        } finally {
+          await Promise.all([requestDatabase.close(), sendingDatabase.close()]);
+        }
         assert.equal(
-          guestMail[1]?.subject,
+          guestMail.at(-1)?.subject,
           'Invitation withdrawn: Campus tour',
         );
         assert.match(
-          guestMail[1]?.attachments?.[0]?.content ?? '',
+          guestMail.at(-1)?.attachments?.[0]?.content ?? '',
           /STATUS:CANCELLED/,
         );
 

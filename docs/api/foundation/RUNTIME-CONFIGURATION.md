@@ -29,7 +29,38 @@ past due is skipped rather than sent late. The dispatch pass also issues
 reminders first, so an opted-in one-day reminder's email is queued promptly.
 Only the count is logged.
 
-## Email transport and bounded dispatch (not activated)
+## Queued email sent by the API
+
+The API process sends queued email itself: campaign, notification, summary and
+outside guest email, web push, and the calendar reminders that lead to them. A
+request that may have changed something starts a pass within seconds. With
+nothing happening it checks every 15 minutes, for reminders and retries, so
+the database can sleep between checks. It is on when the service is deployed
+(`NODE_ENV=production`, or on Render) and email is configured:
+
+| Setting    | Read from, in order                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------ |
+| Transport  | `RESEND_API_KEY`                                                                                 |
+| Sender     | `COMMUNICATIONS_NOTIFICATION_SENDER`, then `AUTH_EMAIL_FROM`                                     |
+| Web origin | `BECOMUNA_WEB_ORIGIN`, then `PUBLIC_APP_ORIGIN`, then the first `https` origin in `CORS_ORIGINS` |
+| API origin | `BECOMUNA_API_ORIGIN`, then Render's `RENDER_EXTERNAL_URL`; it adds one-click unsubscribe        |
+
+`BECOMUNA_EMAIL_DISPATCH=off` stops it. `on` also runs it outside a deployed
+service. The startup log says whether queued email is sent, with the web origin
+or the reason it is not.
+
+It connects with `DATABASE_URL` on one extra connection and takes the
+`becomuna_api_email` role, which holds only the functions a pass calls.
+Migration `0198-api-queued-email` grants it to `becomuna_api_runtime`; that
+login must never hold `becomuna_communications_worker`, which 0030 refuses. When that login is created after the
+migrations, grant the role along with `becomuna_app`:
+`GRANT becomuna_api_email TO becomuna_api_runtime WITH INHERIT FALSE, SET TRUE`.
+While the service sleeps or is down, email waits.
+
+## Standalone dispatch command (optional)
+
+The command below runs the same passes under a separate restricted login. It is
+not needed when the API sends queued email; leases make running both safe.
 
 The communications module provides the Resend transport and a durable dispatch
 pass. `EMAIL_PROVIDER=resend` and `RESEND_API_KEY` configure transport;
@@ -80,8 +111,7 @@ Migration `0106-notification-feed` must be applied to the target first.
 Email to outside calendar guests is the last email pass, with the notification
 sender and `BECOMUNA_WEB_ORIGIN`. Apply migration `0197-calendar-guests` to the
 target before running a build that includes it. With `BECOMUNA_API_ORIGIN` set,
-the message carries a one-click header that stops invitation email. Until the
-command is scheduled, guests are listed but receive no email.
+the message carries a one-click header that stops invitation email.
 
 Optional notification settings, read by the same pass:
 

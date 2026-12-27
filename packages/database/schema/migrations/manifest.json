@@ -1981,6 +1981,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0197-calendar-guests and recorded its artifact checksum",
       "skippedMessage": "skipped 0197-calendar-guests; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0198-api-queued-email",
+      "sql": "0198-api-queued-email.sql",
+      "modelSha256": "8dd11ba0f6bb859f6eb7f63066ab9aa9c6850738abee116e8ea3f4967de9d787",
+      "schemaSha256": "c96c95e21be0183e9c83c9dc501894646cc11fc059166fac9d9065f3f06ce0c4",
+      "artifact": "../forward/0198-api-queued-email.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0198-api-queued-email and recorded its artifact checksum",
+      "skippedMessage": "skipped 0198-api-queued-email; recorded checksum matches the forward artifact"
     }
   ]
 }
