@@ -76,6 +76,10 @@ import {
   type Configuration,
   type Settings,
 } from '../lib/program-configuration.js';
+import {
+  studioDraftKey,
+  useStudioAdvance,
+} from '../lib/program-studio-step.js';
 import { programPath } from '../lib/programs.js';
 import { useSdkQuery } from '../lib/query.js';
 import { applicationUrl } from '../lib/share.js';
@@ -345,12 +349,16 @@ function ProgramStudio({ programId }: { programId: string }) {
     programVersionId: data?.programVersionId ?? '',
   };
   const refresh = [configuration.refetch];
+  const advance = useStudioAdvance(requested, (step) =>
+    setSearch({ step }, { replace: true }),
+  );
 
+  const audienceDraft = settings
+    ? savedAudience(settings.audience)
+    : blueprintAudience(fields);
   const audience = useAdministrationForm<ProgramAudienceDraft, Settings>({
-    initial: settings
-      ? savedAudience(settings.audience)
-      : blueprintAudience(fields),
-    draftKey: `${data?.programVersionId ?? ''}:${settings?.revision ?? 0}`,
+    initial: audienceDraft,
+    draftKey: studioDraftKey(data?.programVersionId, audienceDraft),
     validate: audienceErrors,
     accepted: "Who it's for saved.",
     submit: async (draft, idempotencyKey) =>
@@ -368,14 +376,13 @@ function ProgramStudio({ programId }: { programId: string }) {
           },
         ),
       ),
-    onAccepted: () => setSearch({ step: 'outcomes' }, { replace: true }),
-    refresh,
+    onAccepted: advance('outcomes', refresh),
   });
 
   const outcomesDraft = savedOutcomes(settings, fields);
   const outcomes = useAdministrationForm<ProgramOutcomesDraft, Settings>({
     initial: outcomesDraft,
-    draftKey: `${data?.programVersionId ?? ''}:${settings?.revision ?? 0}`,
+    draftKey: studioDraftKey(data?.programVersionId, outcomesDraft),
     validate: (draft) => outcomesCheck(draft, options.data).errors,
     accepted: 'What learners earn saved.',
     submit: async (draft, idempotencyKey) =>
@@ -395,13 +402,13 @@ function ProgramStudio({ programId }: { programId: string }) {
           },
         ),
       ),
-    onAccepted: () => setSearch({ step: 'rules' }, { replace: true }),
-    refresh,
+    onAccepted: advance('rules', refresh),
   });
 
+  const rulesDraft = savedRules(settings, fields);
   const rules = useAdministrationForm<ProgramRulesDraft, Settings>({
-    initial: savedRules(settings, fields),
-    draftKey: `${data?.programVersionId ?? ''}:${settings?.revision ?? 0}`,
+    initial: rulesDraft,
+    draftKey: studioDraftKey(data?.programVersionId, rulesDraft),
     validate: (draft) => rulesCheck(draft).errors,
     accepted: 'Rules saved.',
     submit: async (draft, idempotencyKey) =>
@@ -419,13 +426,13 @@ function ProgramStudio({ programId }: { programId: string }) {
           },
         ),
       ),
-    onAccepted: () => setSearch({ step: 'calendar' }, { replace: true }),
-    refresh,
+    onAccepted: advance('calendar', refresh),
   });
 
+  const calendarDraft = savedCalendar(settings, fields, calendarChoices.data);
   const calendar = useAdministrationForm<ProgramCalendarDraft, Settings>({
-    initial: savedCalendar(settings, fields, calendarChoices.data),
-    draftKey: `${data?.programVersionId ?? ''}:${settings?.revision ?? 0}:${calendarChoices.data ? 'sites' : ''}`,
+    initial: calendarDraft,
+    draftKey: studioDraftKey(data?.programVersionId, calendarDraft),
     validate: (draft) => calendarCheck(draft).errors,
     accepted: 'Calendar saved.',
     submit: async (draft, idempotencyKey) =>
@@ -443,13 +450,13 @@ function ProgramStudio({ programId }: { programId: string }) {
           },
         ),
       ),
-    onAccepted: () => setSearch({ step: 'admission' }, { replace: true }),
-    refresh,
+    onAccepted: advance('admission', refresh),
   });
 
+  const admissionDraft = savedAdmission(settings, fields);
   const admission = useAdministrationForm<ProgramAdmissionDraft, Settings>({
-    initial: savedAdmission(settings, fields),
-    draftKey: `${data?.programVersionId ?? ''}:${settings?.revision ?? 0}`,
+    initial: admissionDraft,
+    draftKey: studioDraftKey(data?.programVersionId, admissionDraft),
     validate: (draft) => admissionCheck(draft).errors,
     accepted: 'Admission saved.',
     submit: async (draft, idempotencyKey) =>
@@ -467,13 +474,13 @@ function ProgramStudio({ programId }: { programId: string }) {
           },
         ),
       ),
-    onAccepted: () => setSearch({ step: 'pricing' }, { replace: true }),
-    refresh,
+    onAccepted: advance('pricing', refresh),
   });
 
+  const pricingDraft = savedPricing(settings, fields);
   const pricing = useAdministrationForm<ProgramPricingDraft, Settings>({
-    initial: savedPricing(settings, fields),
-    draftKey: `${data?.programVersionId ?? ''}:${settings?.revision ?? 0}`,
+    initial: pricingDraft,
+    draftKey: studioDraftKey(data?.programVersionId, pricingDraft),
     validate: pricingCheck,
     accepted: 'Pricing saved.',
     submit: async (draft, idempotencyKey) =>
@@ -491,8 +498,7 @@ function ProgramStudio({ programId }: { programId: string }) {
           },
         ),
       ),
-    onAccepted: () => setSearch({ step: 'website' }, { replace: true }),
-    refresh,
+    onAccepted: advance('website', refresh),
   });
 
   // What follows from the answers, read again whenever they change.
@@ -511,9 +517,10 @@ function ProgramStudio({ programId }: { programId: string }) {
   );
   const facts = programFacts(settings, options.data, calendarChoices.data);
 
+  const pageDraft = savedPage(settings, data);
   const page = useAdministrationForm<ProgramWebsiteDraft, Settings>({
-    initial: savedPage(settings, data),
-    draftKey: `${data?.programVersionId ?? ''}:${settings?.revision ?? 0}`,
+    initial: pageDraft,
+    draftKey: studioDraftKey(data?.programVersionId, pageDraft),
     validate: (draft) => pageCheck(draft).errors,
     accepted: 'Page saved.',
     submit: async (draft, idempotencyKey) =>
@@ -531,8 +538,7 @@ function ProgramStudio({ programId }: { programId: string }) {
           },
         ),
       ),
-    onAccepted: () => setSearch({ step: 'review' }, { replace: true }),
-    refresh,
+    onAccepted: advance('review', refresh),
   });
 
   const unfinished = stepTitles
@@ -543,6 +549,7 @@ function ProgramStudio({ programId }: { programId: string }) {
     .map(([, title]) => title);
   const confirmation = useAdministrationForm<ProgramReviewDraft, Settings>({
     initial: savedReview(settings),
+    // Confirming covers one exact revision, so any later change clears it.
     draftKey: `${data?.programVersionId ?? ''}:${settings?.revision ?? 0}`,
     validate: (draft) => reviewCheck(draft, unfinished),
     accepted: 'Review confirmed.',
@@ -558,8 +565,7 @@ function ProgramStudio({ programId }: { programId: string }) {
           },
         }),
       ),
-    onAccepted: () => setSearch({ step: 'publish' }, { replace: true }),
-    refresh: [configuration.refetch, review.refetch],
+    onAccepted: advance('publish', [configuration.refetch, review.refetch]),
   });
 
   // Publishing: three separate commands, each with its own lifecycle.
