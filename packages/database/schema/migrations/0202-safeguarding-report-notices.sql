@@ -7,11 +7,11 @@ DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.becomuna_migration_history
-    WHERE version='0200-staff-colleagues'
-      AND model_sha256='1cd0de78aa86ce34f4712182155c0bde3f0261922f5ad3ddba62feaea8d62ae3'
-      AND schema_sha256='ecbcb218b842191a2825faac7f3202fd6b57ba9e9d513a030c17b107cb789142'
+    WHERE version='0201-class-completion'
+      AND model_sha256='76a8b04f8a48b49cdff6824a7a6a4b8422f6ea9dfc189beb5f17b55d4a9ed234'
+      AND schema_sha256='7b51c1ff1674c77a9932cb59f0fb9301887be074149409b55740aaf7b9090c02'
   ) THEN
-    RAISE EXCEPTION '0202-safeguarding-report-notices requires the 0200-staff-colleagues ledger row';
+    RAISE EXCEPTION '0202-safeguarding-report-notices requires the 0201-class-completion ledger row';
   END IF;
   IF EXISTS (
     SELECT 1 FROM public.becomuna_migration_history WHERE version='0202-safeguarding-report-notices'

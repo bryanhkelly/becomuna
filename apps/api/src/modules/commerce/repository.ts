@@ -825,6 +825,105 @@ export function adoptClassCompletionPolicy(
   );
 }
 
+export interface CompletionPolicyRuleRow extends QueryResultRow {
+  policy_id: string;
+  code: string;
+  revision: number;
+  requires_course_completion: boolean;
+  minimum_verified_minutes: number | null;
+  requires_final_grade: boolean;
+}
+
+export interface ClassCompletionSettingsRow extends QueryResultRow {
+  authority: 'manage' | 'record';
+  policy_id: string | null;
+  code: string;
+  revision: number;
+  requires_course_completion: boolean;
+  minimum_verified_minutes: number | null;
+  requires_final_grade: boolean;
+  has_final_checkpoint: boolean;
+}
+
+export function classCompletionSettings(sql: Sql, classId: string) {
+  return sql.query<ClassCompletionSettingsRow>(
+    `SELECT authority, policy_id, code, revision, requires_course_completion,
+            minimum_verified_minutes, requires_final_grade, has_final_checkpoint
+     FROM becomuna_auth.class_completion_settings($1)`,
+    [classId],
+  );
+}
+
+export function classCompletionPolicyOptions(sql: Sql, classId: string) {
+  return sql.query<CompletionPolicyRuleRow>(
+    `SELECT policy_id, code, revision, requires_course_completion,
+            minimum_verified_minutes, requires_final_grade
+     FROM becomuna_auth.class_completion_policy_options($1)`,
+    [classId],
+  );
+}
+
+export interface ClassCompletionLearnerRow extends QueryResultRow {
+  class_enrollment_id: string;
+  person_id: string;
+  given_name: string;
+  family_name: string;
+  state: string;
+  activity_count: number | null;
+  completed_activity_count: number | null;
+  verified_minutes: string | null;
+  final_grade_recorded: boolean | null;
+  missing: string[] | null;
+  outcome_id: string | null;
+  completed_at: Date | null;
+  award_active: boolean;
+  reversed_at: Date | null;
+  reversal_reason: string | null;
+}
+
+export function classCompletionLearners(
+  sql: Sql,
+  classId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<ClassCompletionLearnerRow>(
+    `SELECT class_enrollment_id, person_id, given_name, family_name, state,
+            activity_count, completed_activity_count, verified_minutes::text,
+            final_grade_recorded, missing, outcome_id, completed_at,
+            award_active, reversed_at, reversal_reason
+     FROM becomuna_auth.class_completion_learners($1,$2,$3)`,
+    [classId, limit, after],
+  );
+}
+
+export function reverseClassCompletion(
+  sql: Sql,
+  input: Command & {
+    classEnrollmentId: string;
+    outcomeId: string;
+    reversalId: string;
+    reason: string;
+  },
+) {
+  return sql.query<{
+    reversal_id: string;
+    class_enrollment_id: string;
+    state: string;
+  }>(
+    `SELECT reversal_id, class_enrollment_id, state
+     FROM becomuna_auth.reverse_class_completion($1,$2,$3,$4,$5,$6)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.classEnrollmentId,
+      input.outcomeId,
+      input.reversalId,
+      input.reason,
+    ],
+  );
+}
+
 export function recordClassCompletion(
   sql: Sql,
   input: Command & {

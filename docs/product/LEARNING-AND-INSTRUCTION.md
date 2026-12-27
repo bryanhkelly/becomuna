@@ -18,6 +18,8 @@ Curriculum pinning, class staffing, live occurrences, private learner notes, sel
 
 Self-paced Classes do not create live session occurrences. Published content is pinned. Telemetry is not independently verified contact time; durable completion follows the canonical activity command.
 
+Class completion is recorded by a current teacher of the class, or by a registrar or administrator, against the class's completion policy. A policy that requires course completion needs every activity of the adopted course. Only a registrar or administrator chooses the policy or undoes a completion; undoing needs a reason, keeps the original record and waits until any certificate that relies on it is revoked.
+
 ## Lifecycle
 
 Assign staff, schedule/open and finish live instruction or start/record/end self-paced study; record durable completion against pinned activity.

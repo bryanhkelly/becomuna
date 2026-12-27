@@ -44,6 +44,88 @@ const entitlementSchema = {
   },
 } as const;
 
+const completionPolicySchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'policyId',
+    'code',
+    'revision',
+    'requiresCourseCompletion',
+    'minimumVerifiedMinutes',
+    'requiresFinalGrade',
+  ],
+  properties: {
+    policyId: uuidSchema,
+    code: { type: 'string' },
+    revision: { type: 'integer' },
+    requiresCourseCompletion: { type: 'boolean' },
+    minimumVerifiedMinutes: { type: 'integer', nullable: true },
+    requiresFinalGrade: { type: 'boolean' },
+  },
+} as const;
+
+const completionLearnerSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'classEnrollmentId',
+    'personId',
+    'givenName',
+    'familyName',
+    'state',
+    'evidence',
+    'completion',
+    'reversedAt',
+    'reversalReason',
+  ],
+  properties: {
+    classEnrollmentId: uuidSchema,
+    personId: uuidSchema,
+    givenName: { type: 'string' },
+    familyName: { type: 'string' },
+    state: { type: 'string' },
+    evidence: {
+      type: 'object',
+      nullable: true,
+      additionalProperties: false,
+      required: [
+        'activityCount',
+        'completedActivityCount',
+        'verifiedMinutes',
+        'finalGradeRecorded',
+        'missing',
+      ],
+      properties: {
+        activityCount: { type: 'integer' },
+        completedActivityCount: { type: 'integer' },
+        verifiedMinutes: decimalText,
+        finalGradeRecorded: { type: 'boolean' },
+        missing: {
+          type: 'array',
+          items: {
+            type: 'string',
+            enum: ['activities', 'verified_time', 'final_grade'],
+          },
+        },
+      },
+    },
+    completion: {
+      type: 'object',
+      nullable: true,
+      additionalProperties: false,
+      required: ['outcomeId', 'completedAt', 'awardActive'],
+      properties: {
+        outcomeId: uuidSchema,
+        completedAt: { type: 'string', format: 'date-time' },
+        awardActive: { type: 'boolean' },
+      },
+    },
+    reversedAt: nullableInstant,
+    reversalReason: { type: 'string', nullable: true },
+  },
+} as const;
+
 const invoiceSummarySchema = {
   type: 'object',
   additionalProperties: false,
@@ -2284,6 +2366,133 @@ export function registerCommerceRoutes(
           result?: Record<string, unknown>;
           idempotencyKey: string;
         },
+      );
+    },
+  );
+
+  const classParams = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['classId'],
+    properties: { classId: uuidSchema },
+  } as const;
+
+  app.get(
+    '/api/v1/classes/:classId/completion',
+    {
+      schema: {
+        operationId: 'getClassCompletion',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: classParams,
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: [
+              'canManage',
+              'hasFinalGradeCheckpoint',
+              'policy',
+              'policyOptions',
+            ],
+            properties: {
+              canManage: { type: 'boolean' },
+              hasFinalGradeCheckpoint: { type: 'boolean' },
+              policy: { ...completionPolicySchema, nullable: true },
+              policyOptions: { type: 'array', items: completionPolicySchema },
+            },
+          },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.classCompletion(
+        bearerCredential(request.headers.authorization),
+        (request.params as { classId: string }).classId,
+      ),
+  );
+
+  app.get(
+    '/api/v1/classes/:classId/completion-learners',
+    {
+      schema: {
+        operationId: 'listClassCompletionLearners',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: classParams,
+        querystring: pageQuerySchema,
+        response: {
+          200: collectionOf(completionLearnerSchema),
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.classCompletionLearners(
+        bearerCredential(request.headers.authorization),
+        (request.params as { classId: string }).classId,
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+
+  app.post(
+    '/api/v1/class-enrollments/:classEnrollmentId/completion-reversal',
+    {
+      schema: {
+        operationId: 'reverseClassCompletion',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classEnrollmentId'],
+          properties: { classEnrollmentId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['outcomeId', 'reason', 'idempotencyKey'],
+          properties: {
+            outcomeId: uuidSchema,
+            reason: { type: 'string', minLength: 1, maxLength: 1000 },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['reversalId', 'classEnrollmentId', 'state'],
+            properties: {
+              reversalId: uuidSchema,
+              classEnrollmentId: uuidSchema,
+              state: { type: 'string' },
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const body = request.body as {
+        outcomeId: string;
+        reason: string;
+        idempotencyKey: string;
+      };
+      assertIdempotencyKey(request, body.idempotencyKey);
+      return service.reverseClassCompletion(
+        bearerCredential(request.headers.authorization),
+        (request.params as { classEnrollmentId: string }).classEnrollmentId,
+        body,
       );
     },
   );

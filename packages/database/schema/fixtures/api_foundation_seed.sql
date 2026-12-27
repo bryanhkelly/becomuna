@@ -266,6 +266,15 @@ INSERT INTO role_permissions (id, role_id, permission_id) VALUES
   ('f1000000-0000-4000-8000-0000000000f8', 'f1000000-0000-4000-8000-0000000000f5', 'f1000000-0000-4000-8000-0000000000f4'),
   ('f1000000-0000-4000-8000-0000000000f9', 'f1000000-0000-4000-8000-0000000000f5', 'f1000000-0000-4000-8000-0000000000e5');
 
+-- What 0201 gives the roles that existed when it ran.
+INSERT INTO role_permissions(id,role_id,permission_id)
+SELECT md5('completion-seed-role-permission:' || role.code || ':' || permission.code)::uuid,
+  role.id,permission.id
+FROM roles role
+JOIN permissions permission ON (role.code,permission.code) IN
+  (('teacher','record_completion'),('organization_administrator','manage_completion'))
+ON CONFLICT DO NOTHING;
+
 INSERT INTO role_permissions(id,role_id,permission_id)
 SELECT md5('ws05-seed-role-permission:teacher:' || permission.code)::uuid,
   role.id,permission.id

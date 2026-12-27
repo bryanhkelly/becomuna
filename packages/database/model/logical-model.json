@@ -47982,6 +47982,80 @@
       "verbs": "Keep or take back an old address name",
       "history": "Old names; changes are audit events",
       "security": "No direct table access; written and read only through the friendly site identity functions, which authorize the actor"
+    },
+    "class_completion_reversals": {
+      "domain": "03 LMS and participation",
+      "meaning": "A recorded class completion that a registrar or administrator undid, and why",
+      "introduced_by_forward": "0201-class-completion.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "outcome_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_outcomes.id"
+        },
+        {
+          "name": "class_enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "reversed_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "outcome_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "class_completion_reversals_reason",
+          "kind": "check",
+          "expression": "reason = btrim(reason) AND char_length(reason) BETWEEN 1 AND 1000"
+        }
+      ],
+      "constraints": [
+        "One reversal per completion; the completion row stays and is no longer current"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "class_enrollment_id",
+            "reversed_at"
+          ]
+        }
+      ],
+      "verbs": "Written by reverse_class_completion",
+      "history": "Kept; a later completion follows the undone one",
+      "security": "No direct table access; registrars and administrators read the reason through class_completion_learners"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

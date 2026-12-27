@@ -30,6 +30,17 @@ function money(value: string): string {
   return numericText(value);
 }
 
+function completionPolicy(row: repository.CompletionPolicyRuleRow) {
+  return {
+    policyId: row.policy_id,
+    code: row.code,
+    revision: row.revision,
+    requiresCourseCompletion: row.requires_course_completion,
+    minimumVerifiedMinutes: row.minimum_verified_minutes,
+    requiresFinalGrade: row.requires_final_grade,
+  };
+}
+
 export function createCommerceService(
   database: Database,
   paymentProvider?: PaymentProvider,
@@ -1027,6 +1038,111 @@ export function createCommerceService(
             classId: row.class_id,
             policyId: row.policy_id,
             validFrom: instant(row.valid_from),
+          };
+        },
+      );
+    },
+    classCompletion(credential: string, classId: string) {
+      return withSessionSql(database, credential, true, async (sql) => {
+        const settings = requireVisibleResult(
+          (await repository.classCompletionSettings(sql, classId)).rows,
+        );
+        const manages = settings.authority === 'manage';
+        const options = manages
+          ? (await repository.classCompletionPolicyOptions(sql, classId)).rows
+          : [];
+        return {
+          canManage: manages,
+          hasFinalGradeCheckpoint: settings.has_final_checkpoint,
+          policy:
+            settings.policy_id === null
+              ? null
+              : completionPolicy({
+                  ...settings,
+                  policy_id: settings.policy_id,
+                }),
+          policyOptions: options.map(completionPolicy),
+        };
+      });
+    },
+    classCompletionLearners(
+      credential: string,
+      classId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withSessionSql(database, credential, true, async (sql) => {
+        requireVisibleResult(
+          (await repository.classCompletionSettings(sql, classId)).rows,
+        );
+        const rows = await repository.classCompletionLearners(
+          sql,
+          classId,
+          fetchLimit,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (row) => row.class_enrollment_id);
+        return {
+          items: page.items.map((row) => ({
+            classEnrollmentId: row.class_enrollment_id,
+            personId: row.person_id,
+            givenName: row.given_name,
+            familyName: row.family_name,
+            state: row.state,
+            // Null until the class has a completion policy to check against.
+            evidence:
+              row.missing === null
+                ? null
+                : {
+                    activityCount: row.activity_count ?? 0,
+                    completedActivityCount: row.completed_activity_count ?? 0,
+                    verifiedMinutes: numericText(row.verified_minutes ?? '0'),
+                    finalGradeRecorded: row.final_grade_recorded ?? false,
+                    missing: row.missing,
+                  },
+            completion:
+              row.outcome_id === null || row.completed_at === null
+                ? null
+                : {
+                    outcomeId: row.outcome_id,
+                    completedAt: instant(row.completed_at),
+                    awardActive: row.award_active,
+                  },
+            reversedAt:
+              row.reversed_at === null ? null : instant(row.reversed_at),
+            reversalReason: row.reversal_reason,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    reverseClassCompletion(
+      credential: string,
+      classEnrollmentId: string,
+      body: { outcomeId: string; reason: string; idempotencyKey: string },
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const result = await repository.reverseClassCompletion(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            classEnrollmentId,
+            outcomeId: body.outcomeId,
+            reversalId: deterministicId([
+              'class-completion-reversal',
+              principal.actorPersonId,
+              body.idempotencyKey,
+            ]),
+            reason: body.reason,
+          });
+          const row = requireMutationResult(result.rows);
+          return {
+            reversalId: row.reversal_id,
+            classEnrollmentId: row.class_enrollment_id,
+            state: row.state,
           };
         },
       );

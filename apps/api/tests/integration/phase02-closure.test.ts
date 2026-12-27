@@ -173,6 +173,7 @@ void test(
       ['identity-token-finance-a', 'finance-a'],
       ['identity-token-staff-a', 'staff-a'],
       ['identity-token-outsider', 'outsider'],
+      ['identity-token-teacher-a', 'teacher-a'],
     ]);
     const verifier: IdentityVerifier = {
       verify(token) {
@@ -570,6 +571,105 @@ void test(
         ).trim(),
         'completed|completion|true',
       );
+
+      // Undoing keeps the record and reopens the enrollment; the teacher of
+      // the class then sees who is ready and records it again.
+      const classPath = {
+        path: { classId: 'f1000000-0000-4000-8000-000000000030' },
+      };
+      const enrollmentPath = {
+        path: { classEnrollmentId: IDS.writingEnrollment },
+      };
+      const readCompletion = () =>
+        client.GET('/api/v1/classes/{classId}/completion', {
+          params: classPath,
+        });
+      const readLearners = () =>
+        client.GET('/api/v1/classes/{classId}/completion-learners', {
+          params: classPath,
+        });
+      const undo = (reason: string, key: string) =>
+        client.POST(
+          '/api/v1/class-enrollments/{classEnrollmentId}/completion-reversal',
+          {
+            params: enrollmentPath,
+            body: {
+              outcomeId: value(completion.data, 'outcomeId'),
+              reason,
+              idempotencyKey: key,
+            },
+          },
+        );
+      const record = (result: Record<string, unknown>, key: string) =>
+        client.POST(
+          '/api/v1/class-enrollments/{classEnrollmentId}/completion',
+          {
+            params: enrollmentPath,
+            body: { policyId, result, idempotencyKey: key },
+          },
+        );
+      const managed = await readCompletion();
+      assert.equal(managed.response.status, 200);
+      assert.equal(managed.data?.canManage, true);
+      assert.equal(managed.data?.policy?.policyId, policyId);
+      assert.ok(
+        managed.data?.policyOptions.some((item) => item.policyId === policyId),
+      );
+      const blank = await undo('   ', 'phase02-undo-blank');
+      assert.equal(blank.response.status, 422);
+      assert.equal(
+        becomunaError(blank.error)?.message,
+        'Enter why you are undoing this.',
+      );
+      const undone = await undo('Wrong learner', 'phase02-undo');
+      assert.equal(undone.response.status, 200);
+      assert.equal(undone.data?.state, 'active');
+      const replayed = await undo('Wrong learner', 'phase02-undo');
+      assert.equal(replayed.data?.reversalId, undone.data?.reversalId);
+      const stale = await undo('Again', 'phase02-undo-again');
+      assert.equal(stale.response.status, 409);
+
+      await signIn('identity-token-teacher-a');
+      const taught = await readCompletion();
+      assert.equal(taught.data?.canManage, false);
+      assert.equal(taught.data?.policy?.policyId, policyId);
+      assert.deepEqual(taught.data?.policyOptions, []);
+      const ready = await readLearners();
+      const learner = ready.data?.items.find(
+        (item) => item.classEnrollmentId === IDS.writingEnrollment,
+      );
+      assert.deepEqual(learner?.evidence?.missing, []);
+      assert.equal(learner?.completion, null);
+      assert.ok(learner?.reversedAt);
+      assert.equal(learner?.reversalReason, null);
+      const detailed = await record({ credit: true }, 'phase02-teacher-detail');
+      assert.equal(detailed.response.status, 404);
+      const taughtRecord = await record({}, 'phase02-teacher-record');
+      assert.equal(taughtRecord.response.status, 200);
+      const taughtUndo = await undo('Mine', 'phase02-teacher-undo');
+      assert.equal(taughtUndo.response.status, 404);
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT ce.state || '|' || count(o.*) || '|' || count(*) FILTER (WHERE o.is_current)
+           FROM class_enrollments ce
+           JOIN class_outcomes o ON o.class_enrollment_id=ce.id AND o.kind='completion'
+           WHERE ce.id='${IDS.writingEnrollment}' GROUP BY ce.state`,
+        ).trim(),
+        'completed|2|1',
+      );
+      for (const token of [
+        'identity-token-outsider',
+        'identity-token-learner-a',
+      ]) {
+        await signIn(token);
+        assert.equal((await readCompletion()).response.status, 404);
+        assert.equal((await readLearners()).response.status, 404);
+        assert.equal(
+          (await record({}, `phase02-${token}`)).response.status,
+          404,
+        );
+      }
 
       await signIn('identity-token-learner-a');
       const subscription = await client.POST('/api/v1/subscriptions', {

@@ -8,8 +8,8 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0202-safeguarding-report-notices'
-      AND model_sha256='1cd0de78aa86ce34f4712182155c0bde3f0261922f5ad3ddba62feaea8d62ae3'
-      AND schema_sha256='671decd38164b54d58c541f0e9496112ea9358c0860005b5e3fb7164adf2ea17'
+      AND model_sha256='76a8b04f8a48b49cdff6824a7a6a4b8422f6ea9dfc189beb5f17b55d4a9ed234'
+      AND schema_sha256='fd8c2c33857066570abd97b8972f28e152ad66a4c32571c20a67748ef6181c18'
   ) THEN
     RAISE EXCEPTION '0203-attendance-learner-names requires the 0202-safeguarding-report-notices ledger row';
   END IF;
