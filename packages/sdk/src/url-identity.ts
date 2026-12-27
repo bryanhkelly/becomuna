@@ -71,3 +71,45 @@ export function compactResourceId(value: string): string {
   }
   return encodeUuidForPath(uuid);
 }
+
+const longestSlug = 60;
+
+/** A readable, lower-case label for an address. Never an identifier. */
+export function addressSlug(name: string): string {
+  const slug = name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f'\u2019]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (slug.length <= longestSlug) return slug;
+  const cut = slug.slice(0, longestSlug + 1);
+  const word = cut.lastIndexOf('-');
+  return cut.slice(0, word > 0 ? word : longestSlug);
+}
+
+/**
+ * One record as an address segment: `algebra-1-<short id>`, or the short id
+ * alone without a name. Records can share a name and names can change, so only
+ * the id at the end identifies the record.
+ */
+export function namedResourceSegment(id: string, name = ''): string {
+  const compact = compactResourceId(id);
+  const slug = addressSlug(name);
+  return slug ? `${slug}-${compact}` : compact;
+}
+
+/** Reads a UUID, a short id, or a name followed by a short id. */
+export function parseResourceSegment(
+  segment: string,
+): { id: string; slug: string } | null {
+  const whole = decodeUuidPathParam(segment);
+  if (whole) return { id: whole, slug: '' };
+  // The short id alphabet includes "-", so its fixed length finds it.
+  const slug = segment.slice(0, -23);
+  if (segment.at(-23) !== '-' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    return null;
+  }
+  const id = decodeUuidPathParam(segment.slice(-22));
+  return id ? { id, slug } : null;
+}

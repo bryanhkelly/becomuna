@@ -1,3 +1,4 @@
+import { useAddressName } from '../lib/use-address-name.js';
 import { formatDateTime } from '../lib/format.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
@@ -262,6 +263,7 @@ function CampaignDetail({
     onAccepted: refresh,
   });
   const campaign = record.data;
+  useAddressName(campaignId, campaign?.title);
   const loaded = campaign && !record.error;
   const draft = loaded && campaign.state === 'draft';
   const scheduled = loaded && campaign.state === 'scheduled';

@@ -1,3 +1,4 @@
+import { useAddressName } from '../lib/use-address-name.js';
 import {
   EmptyState,
   Notice,
@@ -53,6 +54,7 @@ export function PublicProgramPage() {
     },
   );
   const program = query.data;
+  useAddressName(programId, program?.title);
   const settings = program?.settings;
   const calendar = settings?.calendar;
   const pricing = settings?.pricing;

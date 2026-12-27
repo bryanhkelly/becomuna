@@ -1,3 +1,4 @@
+import { useAddressName } from '../lib/use-address-name.js';
 import {
   Button,
   Grid,
@@ -113,6 +114,7 @@ export function ProgramRecordPage() {
     'overview',
   );
   const program = query.data;
+  useAddressName(programId, program?.title);
 
   const state: ProgramProfilePageProps['state'] = program
     ? {

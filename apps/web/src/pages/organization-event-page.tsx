@@ -1,3 +1,4 @@
+import { useAddressName } from '../lib/use-address-name.js';
 import {
   ActionDialog,
   Button,
@@ -193,6 +194,7 @@ export function OrganizationEventPage() {
     },
   );
   const event = query.data;
+  useAddressName(eventId, event?.title);
   useRecordRecentDestination(
     useRecentDestinationScope(),
     event && eventId

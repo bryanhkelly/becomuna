@@ -1,3 +1,4 @@
+import { useAddressName } from '../lib/use-address-name.js';
 import { Button, Notice, Panel } from '@becomuna/brentwood';
 import {
   CourseProfilePage,
@@ -26,6 +27,7 @@ export function MarketplaceListingPage() {
     (item) => item.listingId.toLowerCase() === listingId.toLowerCase(),
   );
   const organizationId = session?.workspace.organizationId ?? '';
+  useAddressName(listingId, listing?.title);
   const canPurchase =
     session?.workspace.capabilities.includes('write_finance') ?? false;
 

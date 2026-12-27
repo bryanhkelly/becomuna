@@ -66,6 +66,8 @@ import {
 } from './components/unsaved-changes-guard.js';
 import { confirmLeave } from './lib/unsaved-changes.js';
 import { useInAppLinks } from './lib/in-app-links.js';
+import { clearAddresses } from './lib/address.js';
+import { SiteAddressNames } from './components/site-address.js';
 
 function modifiedClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return (
@@ -515,6 +517,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
   const navigate = useGuardedNavigate();
   usePersonalActivityCollection();
   useInAppLinks();
+  useEffect(() => clearAddresses, []);
   const groups = useMemo(
     () => (session ? buildWorkspaceNavigation(session, location.pathname) : []),
     [session, location.pathname],
@@ -601,6 +604,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
       <AccountPreferencesProvider>{children}</AccountPreferencesProvider>
       <IdleSessionWarning key={scopeKey} />
       <UnsavedChangesGuard />
+      <SiteAddressNames />
     </ProductShell>
   );
 }

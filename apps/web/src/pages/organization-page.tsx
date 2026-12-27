@@ -1,3 +1,4 @@
+import { useAddressName } from '../lib/use-address-name.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { Button, Notice } from '@becomuna/brentwood';
 import {
@@ -114,6 +115,7 @@ export function OrganizationPage() {
     },
   );
 
+  useAddressName(organizationId, record.data?.name);
   useRecordRecentDestination(
     useRecentDestinationScope(),
     record.data

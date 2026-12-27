@@ -1,3 +1,4 @@
+import { useAddressName } from '../lib/use-address-name.js';
 import {
   Button,
   EmptyState,
@@ -46,6 +47,7 @@ export function PublicEventPage() {
     },
   );
   const event = query.data;
+  useAddressName(eventId, event?.title);
   return (
     <PageFrame id="main-content" width="reading" tabIndex={-1}>
       <QueryState
