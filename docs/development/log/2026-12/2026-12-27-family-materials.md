@@ -20,12 +20,10 @@ An organization sells a file. Its learners and families find it in Discover, pay
 
 ## Remaining work
 
-- Merge and primary application of 0218 and 0219, each with the product owner's go-ahead.
-- Until 0219 is applied, the new reads fail: Discover and My purchases show no materials, and Publisher hub says some records could not be loaded.
+- None for the merge: 0218 and 0219 were applied to primary on 2026-12-27 at 23:14 and 23:20 UTC, after the API release at f29f4db8. No production account has sold or bought a file yet.
 - Paid checkout was not run against the payment provider. No organization has a payout account yet; free files work without one.
 - The browser run does not upload or download a file, because it has no file storage. The integration test covers both against a stand-in.
 - Existing gap, not changed: a full refund of a class a guardian bought does not end the child's access. Materials are not affected.
-- Tutoring, in the [next step](2026-12-27-family-tutoring.md).
 
 ## References
 

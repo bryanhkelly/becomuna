@@ -23,8 +23,7 @@ An organization sells a set number of tutoring sessions. A family buys them in D
 
 ## Remaining work
 
-- Merge and primary application of 0218, 0219 and 0220, each with the product owner's go-ahead.
-- Until 0220 is applied, the new reads fail: staff see that some Work queue lists could not be checked, and Publisher hub says some records could not be loaded.
+- None for the merge: 0220 was applied to primary on 2026-12-27 at 23:34 UTC, after 0218 and 0219 and the API release at f29f4db8. No production account has sold or bought tutoring yet.
 - Paid checkout was not run against the payment provider. No organization has a payout account yet.
 - Whether a session the learner missed counts as held is not decided. Today a person decides: marking it as held uses it, cancelling it gives it back.
 
