@@ -1,6 +1,6 @@
 # Placement map
 
-Fifth draft for the product owner's review, 2026-12-27. It includes the owner's comments on the earlier drafts. Nothing here is built, and no screen has changed.
+Sixth draft for the product owner's review, 2026-12-27. It includes the owner's comments on the earlier drafts. Nothing here is built, and no screen has changed.
 
 It decides where every signed-in page belongs, so navigation can be fixed without moving the clutter from the menu into the pages. It was made by reading Becomuna at `5c720706`, the Brentwood reference application (the demo) at `08d334e` and the Hadalian publisher hub (`hadalian-test`) at `bd21767`. None of them was run.
 
@@ -53,7 +53,8 @@ The groups "Not yet placed", "Needs another role" and "Unassigned links" are rem
 - **People is in the menu for site leaders, registrars and room facilitators.** Messages links to it for everyone.
 - **Everyone can send private messages,** whatever their role.
 - **Learners under 18 cannot message each other privately.**
-- **Guardians can see private messages between staff and their child under 18.**
+- **Guardians can see private messages between staff and their child under 18,** except safety alerts.
+- **A separate safety alert** lets a child tell staff something without guardians seeing it.
 - **The site leader keeps all nine menu items for now.** Merging is reviewed after people have used it.
 
 ## Work queue
@@ -102,6 +103,28 @@ Guardians can read private messages between staff and their child under 18. Prop
 - Both the child and the staff member see a notice that guardians can read the conversation.
 - It applies to new conversations. Existing ones were started without that notice.
 
+### Safety alert
+
+A separate type of message, chosen from New message. It builds on the safety report already in the app (`/api/v1/safeguarding-reports`) instead of adding a second system. The name is "Safety alert" because the app already uses "alert" for organization announcements.
+
+| Part                                      | Today                                              | Needed                                                                                   |
+| ----------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| A learner tells staff something privately | Works, as a form on the support page               | Offer it in New message, in words a child would use                                      |
+| Only the safeguarding team can open it    | Works: report access is limited to them            | Also exclude a team member who is that child's guardian                                  |
+| The team is told at once                  | No notification found; the report waits in a queue | Notify the team, without details in the notification                                     |
+| Staff and child can reply                 | Not possible: the child gets only a receipt        | A private conversation on the report                                                     |
+| Guardians never see it                    | They have no access to the report                  | Also keep it out of notifications, email, activity and anything else a guardian can open |
+
+Proposed rules:
+
+- **Only the type decides.** Staff cannot hide an ordinary conversation from guardians. If a child shares something unsafe there, staff file their own report, which teachers and facilitators can already do.
+- **The child knows the difference before writing.** Ordinary messages say guardians can read them; a safety alert says who will read it, and that staff may need to act on it to keep someone safe.
+- **It is not an emergency service.** The page shows where to get immediate help.
+- **It is offered only where a safeguarding team is set up.** The existing report already refuses otherwise. Elsewhere the page shows the organization's own way to report.
+- **Shared devices.** It stays out of the ordinary conversation list, where someone at home could see it.
+
+Replies, team notifications and the guardian exclusion probably need database changes. Do not present this to children as an alert until the team is notified. Someone qualified should review the rules on mandatory reporting and guardians' rights to records first.
+
 ## Publisher hub
 
 Modeled on the Hadalian publisher hub, as the owner suggested. It is shown only to organizations that sell or are set up to sell; others see an invitation to start.
@@ -131,7 +154,7 @@ All of these belong in Discover as types of result, as the demo does for educato
 
 1. **What do roles the demo does not cover see?** Suggested: Home, Student services, Calendar and Messages for student services staff; Home, Finance, Calendar and Messages for finance staff. Finance opens that section of the organization record.
 2. **When do the "Needs another role" links go?** The owner asked for them so every screen could be found and placed. Suggested: once this map is approved.
-3. **Should any staff conversations with a child stay hidden from guardians?** For example, a student services conversation about safety at home. Suggested: yes, only for authorized student services staff.
+3. **Who receives a safety alert?** Suggested: the safeguarding team, not one chosen person, so an alert is never missed and never reaches only the person it is about.
 
 ## Page by page
 
@@ -424,7 +447,7 @@ Each needs its slots confirmed against the pinned version before work starts.
 7. **Marketplace and Publisher hub.**
 8. **Operations and the organization record.**
 
-The nine-item site leader menu is reviewed once people have used it. Selling tutoring and materials on their own is separate work, because it needs a database change. So is private messaging for every role; it should come before or with step 5.
+The nine-item site leader menu is reviewed once people have used it. Selling tutoring and materials on their own is separate work, because it needs a database change. So is private messaging for every role; it should come before or with step 5. Safety alerts ship with it, because guardians should not gain access to a child's messages before the child has a private way to reach staff.
 
 A page leaves the menu only after its new entry point works. Until then it stays where it is.
 
