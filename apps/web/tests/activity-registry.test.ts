@@ -7,6 +7,7 @@ import {
   isRegisteredPersonalAction,
   personalActivityActions,
   personalActivityPageLabels,
+  retiredActivityPages,
 } from '../src/lib/activity-registry.js';
 import { activityRoutePolicies } from '../src/lib/activity-route-policy.js';
 import { deviceMarker } from '../src/lib/device-marker.js';
@@ -68,7 +69,7 @@ void test('every personal and workspace route page is registered and labelled', 
       .map((route) => route.pageId),
   );
   assert.deepEqual(
-    [...personal].sort(),
+    [...personal, ...retiredActivityPages].sort(),
     Object.keys(personalActivityActions).sort(),
   );
   for (const page of personal) {

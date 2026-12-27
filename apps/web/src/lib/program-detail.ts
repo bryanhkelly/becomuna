@@ -157,3 +157,31 @@ export function programReadiness(program: ProgramDetail) {
     ],
   };
 }
+
+export interface OfferingVersionRow {
+  offeringId: string;
+  offeringVersionId: string;
+}
+
+export interface DeploymentRow {
+  id: string;
+  name: string;
+  offeringVersionId: string;
+}
+
+/** Deployments of each offering, whichever version of it they run. */
+export function deploymentsByOffering<T extends DeploymentRow>(
+  versions: readonly OfferingVersionRow[],
+  deployments: readonly T[],
+): ReadonlyMap<string, readonly T[]> {
+  const offeringOf = new Map(
+    versions.map((item) => [item.offeringVersionId, item.offeringId]),
+  );
+  const grouped = new Map<string, T[]>();
+  for (const deployment of deployments) {
+    const offeringId = offeringOf.get(deployment.offeringVersionId);
+    if (!offeringId) continue;
+    grouped.set(offeringId, [...(grouped.get(offeringId) ?? []), deployment]);
+  }
+  return grouped;
+}

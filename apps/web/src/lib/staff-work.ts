@@ -1,3 +1,4 @@
+import { enrollmentQueuePath } from './enrollment-queues.js';
 import type { paths } from '@becomuna/sdk';
 import type { RegistrarApplication } from './admission-queries.js';
 import { formatDateTime } from './format.js';
@@ -261,7 +262,7 @@ export function courseChangeTasks(items: readonly CourseChange[]): HomeTask[] {
         : {}),
       actionLabel: 'Decide',
       actionAllowed: true,
-      href: '/registrar/course-changes',
+      href: enrollmentQueuePath('course-changes'),
     }));
 }
 
@@ -278,7 +279,7 @@ export function transferTasks(items: readonly RecordsTransfer[]): HomeTask[] {
         : { status: 'Needs a transcript', tone: 'attention' as const }),
       actionLabel: 'Open request',
       actionAllowed: true,
-      href: '/registrar/records-transfer',
+      href: `/registrar?learnerId=${encodeURIComponent(item.learnerId)}`,
     }));
 }
 

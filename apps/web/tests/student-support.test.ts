@@ -109,7 +109,7 @@ void test('plan goals read as labelled facts', () => {
 void test('support records open in the learner support', () => {
   assert.equal(
     learnerSupportPath(person, plan),
-    `/student-services/support?person=${person}&plan=${plan}`,
+    `/student-services?section=support&person=${person}&plan=${plan}`,
   );
   assert.equal(
     careRecordHref({ recordType: 'support_plan', recordId: plan }, person, [

@@ -4,7 +4,6 @@ import { matchPath } from 'react-router-dom';
 import type { SessionData } from './lib/session.js';
 import { calendarSources } from './lib/calendar-sources.js';
 import { isPersonalContext } from './lib/personal-context.js';
-import { canReadSupport } from './lib/student-support.js';
 
 /**
  * The workspace navigation model as data, following Brentwood's navigation
@@ -73,8 +72,6 @@ const studentServices = (context: NavigationContext) =>
 
 const personal = (context: NavigationContext) => context.personal;
 const family = (context: NavigationContext) => context.experience('family');
-const support = (context: NavigationContext) =>
-  Boolean(context.operationId) && canReadSupport(context.capabilities);
 const safeguarding = (context: NavigationContext) =>
   context.personal &&
   Boolean(context.operationId) &&
@@ -323,47 +320,59 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       visible: (context) => context.experience('instructional'),
       owns: ['/sessions/*'],
     },
-    ...(
-      [
-        ['program-overview', 'Programs', 'program', '/programs'],
-        ['catalog', 'Catalog', 'program', '/catalog'],
-        ['curriculum', 'Curriculum', 'class', '/curriculum'],
-        ['deployments', 'Deployments', 'site', '/deployments'],
-        ['classes', 'Classes', 'class', '/classes'],
-        ['enrollments', 'Enrollment', 'people', '/enrollments'],
-        ['completion', 'Completion policy', 'assessment', '/completion'],
-      ] as const
-    ).map(([id, label, icon, href]): NavigationDestinationDefinition => ({
-      id,
-      label,
-      icon,
-      href: fixed(href),
+    {
+      id: 'program-overview',
+      label: 'Programs',
+      icon: 'program',
+      href: fixed('/programs'),
+      // Offerings, where they run and their prices open from their program.
+      owns: ['/catalog/*', '/deployments/*', '/completion'],
       visible: programs,
-    })),
+    },
+    {
+      id: 'curriculum',
+      label: 'Curriculum',
+      icon: 'class',
+      href: fixed('/curriculum'),
+      visible: programs,
+    },
+    {
+      id: 'classes',
+      label: 'Classes',
+      icon: 'class',
+      href: fixed('/classes'),
+      visible: programs,
+      // Reached from Programs.
+      elsewhere: true,
+    },
+    {
+      id: 'enrollments',
+      label: 'Enrollment',
+      icon: 'people',
+      href: fixed('/enrollments'),
+      visible: programs,
+      // In the registrar's menu; site leaders open it from Operations.
+      elsewhere: true,
+    },
     {
       id: 'registrar',
       label: 'Student records',
       icon: 'evidence',
       href: fixed('/registrar'),
-      owns: [
-        '/registrar/school-year',
-        '/registrar/course-changes',
-        '/registrar/records-transfer',
-        '/registrar/credential-delivery',
-        '/registrar/health-review',
-        '/registrar/diplomas',
-        '/registrar/inquiries',
-        '/field-trips',
-        '/site-day',
-      ],
+      owns: ['/registrar/school-year', '/field-trips'],
       visible: registrar,
+      // In the registrar's menu; site leaders open it from Operations.
+      elsewhere: true,
     },
     {
       id: 'attendance',
       label: 'Official attendance',
       icon: 'calendar',
       href: fixed('/attendance'),
+      owns: ['/site-day'],
       visible: registrar,
+      // Reached from Student records and the Work queue.
+      elsewhere: true,
     },
     {
       id: 'student-services',
@@ -371,6 +380,8 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       icon: 'people',
       href: fixed('/student-services'),
       visible: studentServices,
+      // In the student services menu; others open it from Operations.
+      elsewhere: true,
     },
     ...(
       [
@@ -561,13 +572,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       icon: 'help',
       href: fixed('/learning/support'),
       visible: learner,
-    },
-    {
-      id: 'support-caseload',
-      label: 'Support caseload',
-      icon: 'people',
-      href: fixed('/student-services/support'),
-      visible: support,
     },
     {
       id: 'safeguarding',

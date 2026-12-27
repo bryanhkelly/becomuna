@@ -116,7 +116,13 @@ export function CourseChangeReviewPanel({
   );
 }
 
-export function RecordsTransferPanel({ operationId }: { operationId: string }) {
+export function RecordsTransferPanel({
+  operationId,
+  learnerId,
+}: {
+  operationId: string;
+  learnerId: string;
+}) {
   const { client, headers, scopeKey } = useScopedSdk();
   const transfers = useSdkQuery(
     `${scopeKey}:records-transfers:${operationId}`,
@@ -132,7 +138,9 @@ export function RecordsTransferPanel({ operationId }: { operationId: string }) {
   return (
     <RecordList
       query={transfers}
-      items={transfers.data?.items}
+      items={transfers.data?.items.filter(
+        (item) => item.learnerId === learnerId,
+      )}
       empty="No records-transfer requests."
     >
       {(item) => (
@@ -199,8 +207,10 @@ export function RecordsTransferPanel({ operationId }: { operationId: string }) {
 
 export function CredentialReleasePanel({
   operationId,
+  learnerId,
 }: {
   operationId: string;
+  learnerId: string;
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
   const query = { headers, params: { query: { operationId } } };
@@ -218,10 +228,18 @@ export function CredentialReleasePanel({
         await client.GET('/api/v1/releasable-records', { ...query, signal }),
       ),
   );
-  const choices = (records.data?.items ?? []).flatMap((record) =>
+  // Each record names its learner among the people it can be released to.
+  const own = (records.data?.items ?? []).filter((record) =>
+    record.recipients.some(
+      (recipient) =>
+        recipient.purpose === 'learner' && recipient.personId === learnerId,
+    ),
+  );
+  const issuances = new Set(own.map((record) => record.issuanceId));
+  const choices = own.flatMap((record) =>
     record.recipients.map((recipient) => ({
       value: `${record.issuanceId}:${recipient.personId}:${recipient.purpose}`,
-      label: `${recordKindLabel(record.kind)} for ${record.learnerName}, ${formatDateTime(record.issuedAt)}, to ${recipient.name} (${recipient.purpose})`,
+      label: `${recordKindLabel(record.kind)}, ${formatDateTime(record.issuedAt)}, to ${recipient.name} (${recipient.purpose})`,
     })),
   );
   return (
@@ -277,7 +295,9 @@ export function CredentialReleasePanel({
       </RecordList>
       <RecordList
         query={releases}
-        items={releases.data?.items}
+        items={releases.data?.items.filter((item) =>
+          issuances.has(item.issuanceId),
+        )}
         empty="No records released."
       >
         {(item) => (
@@ -408,7 +428,13 @@ export function HealthReviewPanel({ operationId }: { operationId: string }) {
   );
 }
 
-export function DiplomaPanel({ operationId }: { operationId: string }) {
+export function DiplomaPanel({
+  operationId,
+  studentRecordIds,
+}: {
+  operationId: string;
+  studentRecordIds: readonly string[];
+}) {
   const { client, headers, scopeKey } = useScopedSdk();
   const query = { headers, params: { query: { operationId } } };
   const diplomas = useSdkQuery(
@@ -424,14 +450,15 @@ export function DiplomaPanel({ operationId }: { operationId: string }) {
       ),
   );
   const refresh = [diplomas.refetch, candidates.refetch];
+  const own = <T extends { studentRecordId: string }>(items?: readonly T[]) =>
+    items?.filter((item) => studentRecordIds.includes(item.studentRecordId));
+  const waiting = own(candidates.data?.items);
   return (
     <Stack>
       <RecordList
         query={candidates}
-        items={
-          candidates.data?.items.length ? [candidates.data.items] : undefined
-        }
-        empty="No approved graduate is waiting for a diploma."
+        items={waiting?.length ? [waiting] : undefined}
+        empty="No approved graduation decision is waiting for a diploma."
       >
         {(graduates) => (
           <OperationForm
@@ -472,7 +499,7 @@ export function DiplomaPanel({ operationId }: { operationId: string }) {
       </RecordList>
       <RecordList
         query={diplomas}
-        items={diplomas.data?.items}
+        items={own(diplomas.data?.items)}
         empty="No diplomas issued."
       >
         {(item) => (

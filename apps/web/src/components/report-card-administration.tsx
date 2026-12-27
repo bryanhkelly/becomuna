@@ -15,6 +15,7 @@ import { OperationForm, formText } from './operation-form.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
+import { schoolCalendarRange } from '../lib/school-calendar.js';
 import { useSession } from '../lib/session.js';
 import { formatDateTime } from '../lib/format.js';
 
@@ -575,6 +576,20 @@ export function ReportCardAdministration({
     !session?.workspace.siteScoped &&
     session?.workspace.capabilities.includes('issue_academic_record'),
   );
+  const schoolRange = schoolCalendarRange();
+  const terms = useSdkQuery(
+    `${scopeKey}:academic-terms:${allowed ? operationId : 'none'}:${schoolRange.from}`,
+    async (signal) =>
+      allowed && operationId
+        ? unwrap(
+            await client.GET('/api/v1/school-calendar', {
+              headers,
+              signal,
+              params: { query: { operationId, ...schoolRange } },
+            }),
+          ).items.filter((item) => item.kind === 'term')
+        : [],
+  );
   const periods = useSdkQuery(
     `${scopeKey}:grading-periods:${operationId}`,
     (signal) => {
@@ -633,7 +648,16 @@ export function ReportCardAdministration({
         />
         <OperationForm
           fields={[
-            { name: 'termId', label: 'Academic term ID', required: true },
+            {
+              name: 'termId',
+              label: 'Academic term',
+              required: true,
+              type: 'select',
+              options: (terms.data ?? []).map((term) => ({
+                value: term.id,
+                label: term.name,
+              })),
+            },
             { name: 'code', label: 'Period code', required: true },
             { name: 'title', label: 'Period title', required: true },
             {

@@ -354,6 +354,25 @@ void test(
         publishedOffering.data,
         'offeringVersionId',
       );
+      // Another offering joins the same program as its next revision.
+      const second = {
+        operationId: HARBOR,
+        programId: text(publishedOffering.data, 'programId'),
+        programTitle: 'AI digital skills',
+        offeringTitle: 'Evening workshop',
+        description: 'Noncredit community workshop, evenings.',
+        revision: 2,
+        creditEligible: false,
+      };
+      const added = await client.POST('/api/v1/offerings/publications', {
+        body: { ...second, idempotencyKey: 'ws02-workshop-second' },
+      });
+      assert.equal(added.response.status, 200);
+      assert.equal(text(added.data, 'programId'), second.programId);
+      assert.notEqual(
+        text(added.data, 'offeringVersionId'),
+        text(publishedOffering.data, 'offeringVersionId'),
+      );
       const replay = await client.POST('/api/v1/offerings/publications', {
         body: {
           operationId: HARBOR,
@@ -770,6 +789,15 @@ void test(
         },
       });
       const formalVersion = text(formal.data, 'offeringVersionId');
+      // Another organization's program cannot gain an offering.
+      const elsewhere = await client.POST('/api/v1/offerings/publications', {
+        body: {
+          ...second,
+          operationId: FIELDS,
+          idempotencyKey: 'ws02-workshop-foreign',
+        },
+      });
+      assert.equal(elsewhere.response.status, 409);
       const formalDeployment = await client.POST('/api/v1/deployments', {
         body: {
           operationId: FIELDS,
