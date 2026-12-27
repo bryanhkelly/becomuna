@@ -4,7 +4,7 @@
  * pack identity. Every arrangement keeps the same entry markup, order, links and offers.
  */
 export const HOME_COLLECTIONS = Object.freeze(['alternating','blocks','columns','contents','dense','kinds','media-list','mosaic','panel','panorama','register']);
-export const HOME_LINK_LAYOUTS = Object.freeze(['band','bar','columns','index','pills']);
+export const HOME_LINK_LAYOUTS = Object.freeze(['band','bar','columns','index','pillars','pills']);
 
 const KIND_HEADINGS = { class: 'Classes', article: 'Stories', person: 'People', resource: 'Resources', event: 'Events', program: 'Programs' };
 
@@ -143,6 +143,10 @@ export function homeLayoutCss() {
 .wt-links--band a{color:var(--wt-canvas);font-family:var(--wt-font-display);font-size:1.15rem}
 .wt-links--band a:focus-visible{outline-color:var(--wt-canvas)}
 .wt-links--band p{color:var(--wt-canvas)}
+.wt-links--pillars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:1.5rem;text-align:center}
+.wt-links--pillars>li{border-top:1px solid var(--wt-line);padding-top:.75rem}
+.wt-links--pillars a{justify-content:center;font-family:var(--wt-font-display);font-size:1.25rem;color:var(--wt-link);text-decoration:underline;text-underline-offset:.2em}
+.wt-shell .wt-main .wt-links--pillars p{margin-inline:auto}
 .wt-links--pills{display:flex;flex-wrap:wrap;gap:.75rem}
 .wt-links--pills a{border:2px solid var(--wt-ink);border-radius:999px;padding:.5rem 1.25rem}
 .wt-links--pills>li{max-width:100%}

@@ -161,6 +161,7 @@ EXPECTED_TRIGGERS = {
     ("study_group_attendance", "study_group_attendance_pin_group"),
     # Forward 0056 internal communications context and lifecycle triggers.
     ("communication_threads", "communication_thread_context_guard"),
+    ("communication_messages", "communication_message_block_guard"),
     ("communication_threads", "communication_session_context_guard"),
     ("session_delivery_runs", "communication_session_run_lifecycle"),
     ("study_groups", "study_group_communication_thread_create"),

@@ -1,7 +1,12 @@
-import { type ContentTab } from '@becomuna/brentwood';
+import { Button, type ContentTab } from '@becomuna/brentwood';
 import { PersonProfilePage } from '@becomuna/brentwood/pages';
 import { useCallback, useMemo } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 import { PersonAccessTab } from '../components/person-record/person-access-tab.js';
 import { PersonActivityTab } from '../components/person-record/person-activity-tab.js';
 import { PersonLearningTab } from '../components/person-record/person-learning-tab.js';
@@ -34,6 +39,7 @@ import { canReadSupport } from '../lib/student-support.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { recordPath } from '../lib/record-routes.js';
 import { organizationPeopleHref } from '../lib/my-people-presentation.js';
+import { useMessageHref } from '../lib/private-messages.js';
 
 const tabLabels: Record<PersonRecordTab, string> = {
   access: 'Roles and access',
@@ -60,6 +66,7 @@ function restricted(error: unknown) {
 export function PersonRecordPage() {
   const { organizationId = '', personId = '' } = useParams();
   const { client, scopeKey, session } = useScopedSdk();
+  const navigate = useNavigate();
   const [search, setSearch] = useSearchParams();
   // The people directory search this record was opened from, so the
   // breadcrumb leads back to the same filtered directory.
@@ -108,6 +115,7 @@ export function PersonRecordPage() {
     [scopeRecords.data],
   );
   const data = record.data;
+  const messageHref = useMessageHref(personId, organizationId);
   useRecordRecentDestination(
     useRecentDestinationScope(),
     data
@@ -335,6 +343,15 @@ export function PersonRecordPage() {
         setSearch(next, { replace: true });
       }}
       breadcrumbs={breadcrumbs}
+      {...(messageHref
+        ? {
+            actions: (
+              <Button onClick={() => void navigate(messageHref)}>
+                Message
+              </Button>
+            ),
+          }
+        : {})}
       onRetry={() => void record.refetch()}
     />
   );

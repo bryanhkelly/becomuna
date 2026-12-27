@@ -56,7 +56,7 @@ export function publicOfferingDestination(offering: {
 }
 
 /** Whether the server-rendered site document already presents live
- * offerings inside the site's own design (renderer 1.16.0 page binding, carried into 1.22.0). */
+ * offerings inside the site's own design (renderer 1.16.0 page binding, carried into 1.23.0). */
 export function renderedSiteEmbedsOfferings(
   content: Record<string, unknown>,
 ): boolean {

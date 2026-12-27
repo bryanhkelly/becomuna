@@ -12,7 +12,7 @@ export interface InboxThreadRow {
     | 'lesson_discussion'
     | 'study_group'
     | 'session_chat';
-  class_id: string;
+  class_id: string | null;
   lesson_id: string | null;
   study_group_id: string | null;
   session_run_id: string | null;

@@ -6,7 +6,8 @@ import {
 } from '@becomuna/brentwood/pages';
 import { decodeUuidPathParam, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { TeamSafetyAlerts } from '../components/safety-alerts.js';
 import {
   formErrors,
   requiredError,
@@ -270,10 +271,19 @@ function useCaseWorkspace(
 }
 
 function IntakeQueue({ operationId }: { operationId: string }) {
+  const [params] = useSearchParams();
+  const alert = params.get('alert') ?? undefined;
   return (
     <SafeguardingWorkspaceView
       frameId="main-content"
       access="authorized"
+      notice={
+        <TeamSafetyAlerts
+          key={alert ?? ''}
+          operationId={operationId}
+          {...(alert ? { initial: alert } : {})}
+        />
+      }
       {...links}
       intake={useIntakeQueue(operationId)}
     />

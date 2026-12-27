@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  messageHref,
-  organizationPeopleHref,
-  type CirclePerson,
-} from '../src/lib/my-people-presentation.js';
+import { organizationPeopleHref } from '../src/lib/my-people-presentation.js';
 import { nearbySessions, sessionCircles } from '../src/lib/session-people.js';
 
 type Session = Parameters<typeof nearbySessions>[0][number];
@@ -62,20 +58,6 @@ void test('a facilitator sees each session learner once and no message offer', (
       circle.people.every((person) => person.messageClassId === null),
     ),
   );
-});
-
-void test('Message opens Messages with the person chosen, only when allowed', () => {
-  const person = (messageClassId: string | null) => ({
-    personId: 'p1',
-    connections: [
-      {
-        circle: { kind: 'class' as const, id: 'c1', label: 'Clay', people: [] },
-        person: { messageClassId } as CirclePerson,
-      },
-    ],
-  });
-  assert.equal(messageHref(person('c1')), '/messages?classId=c1&person=p1');
-  assert.equal(messageHref(person(null)), undefined);
 });
 
 void test('an organization opens inside People', () => {

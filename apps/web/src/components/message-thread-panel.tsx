@@ -30,6 +30,7 @@ interface MessageThreadPanelProps {
     reason: string,
     idempotencyKey: string,
   ) => Promise<unknown>;
+  onReport?: (messageId: string, reason: string) => Promise<unknown>;
   onRefresh: () => void;
 }
 
@@ -44,10 +45,12 @@ export function MessageThreadPanel({
   allowReplies = false,
   onRead,
   onHide,
+  onReport,
   onRefresh,
 }: MessageThreadPanelProps) {
   const [composerRevision, setComposerRevision] = useState(0);
   const [replyToId, setReplyToId] = useState<string>();
+  const [reportingId, setReportingId] = useState<string>();
   const [pendingRead, setPendingRead] = useState<string>();
   const [readError, setReadError] = useState<string>();
   const ordered = [...messages].sort(
@@ -152,6 +155,7 @@ export function MessageThreadPanel({
             <StatusBadge>Unread</StatusBadge>
           ) : null}
           {(onRead && message.unread && !message.hidden) ||
+          (onReport && !message.isOwn && !message.hidden) ||
           (onPost && allowReplies && !message.hidden) ? (
             <div className="action-row">
               {onRead && message.unread && !message.hidden ? (
@@ -174,7 +178,39 @@ export function MessageThreadPanel({
                   Reply
                 </Button>
               ) : null}
+              {onReport && !message.isOwn && !message.hidden ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-expanded={reportingId === message.id}
+                  onClick={() =>
+                    setReportingId((current) =>
+                      current === message.id ? undefined : message.id,
+                    )
+                  }
+                >
+                  Report
+                </Button>
+              ) : null}
             </div>
+          ) : null}
+          {onReport && reportingId === message.id ? (
+            <OperationForm
+              compact
+              fields={[
+                {
+                  name: 'reason',
+                  label: 'What is wrong with this message?',
+                  type: 'textarea',
+                  required: true,
+                },
+              ]}
+              submitLabel="Send report"
+              successLabel="Reported. People who manage your organization will review it."
+              onSubmit={(values) =>
+                onReport(message.id, formText(values['reason']).trim())
+              }
+            />
           ) : null}
           {onHide && !message.hidden ? (
             <OperationForm

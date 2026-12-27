@@ -49,6 +49,7 @@ import { registerPushRoutes } from './modules/communications/push-routes.js';
 import { webPushSettings } from './modules/communications/web-push.js';
 import { registerClassMessagingRoutes } from './modules/communications/class-messaging-routes.js';
 import { registerInternalMessagingRoutes } from './modules/communications/internal-messaging-routes.js';
+import { registerPrivateMessagingRoutes } from './modules/communications/private-messaging-routes.js';
 import { registerCommunicationsRoutes } from './modules/communications/routes.js';
 import { registerConferenceRoutes } from './modules/conferences/routes.js';
 import { registerPeopleRoutes } from './modules/people/routes.js';
@@ -677,6 +678,7 @@ export async function createApp(
       : (webPushSettings(process.env)?.publicKey ?? null),
   );
   registerInternalMessagingRoutes(app, database);
+  registerPrivateMessagingRoutes(app, database);
   const receiptTarget =
     overrides.resendReceiptTarget ?? loadResendReceiptTarget(process.env);
   await registerResendReceiptRoute(app, receiptTarget);

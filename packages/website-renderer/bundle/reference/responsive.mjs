@@ -100,8 +100,6 @@ export function responsiveCss() {
 .wt-hero__topics a{display:inline-flex;align-items:center;min-height:44px;border:1px solid var(--wt-control-border);border-radius:999px;padding:.4rem .85rem;color:var(--wt-link);text-decoration:none}
 .wt-hero__topics a:hover{text-decoration:underline}
 .wt-hero__rail a{display:block;padding:.25rem 0}
-.wt-hero__pillars .wt-pillar{border-top:1px solid var(--wt-line);padding-top:1rem}
-.wt-hero__pillars p{margin-inline:auto}
 .wt-detail__grid:has(> :only-child),.wt-detail__product-grid:has(> :only-child){grid-template-columns:minmax(0,1fr)}
 .wt-facts dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 
