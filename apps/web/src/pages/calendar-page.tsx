@@ -391,6 +391,11 @@ export function CalendarPage() {
     Boolean(operationId) &&
     (capabilities.includes('manage_organization') ||
       capabilities.includes('write_event'));
+  // Conference times are offered, and booked ones answered, on their own page.
+  const canOfferConferences =
+    personal &&
+    Boolean(operationId) &&
+    capabilities.includes('write_conference');
   const canManageSchool =
     Boolean(operationId) && capabilities.includes('write_catalog');
 
@@ -1161,6 +1166,9 @@ export function CalendarPage() {
     ...(canManageEvents
       ? [{ id: 'organization-event', label: 'Organization event' }]
       : []),
+    ...(canOfferConferences
+      ? [{ id: 'conferences', label: 'Conference times' }]
+      : []),
     ...(canManageSchool
       ? [
           { id: 'closure', label: 'Days with no classes' },
@@ -1503,6 +1511,7 @@ export function CalendarPage() {
       createOptions={createOptions}
       onCreate={(id) => {
         if (id === 'appointment') openAppointment();
+        else if (id === 'conferences') navigate('/conferences');
         else if (
           id === 'organization-event' ||
           id === 'closure' ||

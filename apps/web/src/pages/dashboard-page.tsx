@@ -91,6 +91,7 @@ export function DashboardPage() {
           },
         ]
       : []),
+    { href: '/intelligence', label: 'View reporting' },
   ];
 
   return (

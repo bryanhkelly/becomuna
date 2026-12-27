@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { matchRoutes } from 'react-router-dom';
 import ts from 'typescript';
+import { childSections } from '../src/lib/family.js';
 import { recordPath, type RecordRef } from '../src/lib/record-routes.js';
 
 // Read the actual literal registry without evaluating its production API
@@ -84,6 +85,30 @@ void test('deep links and legacy redirects remain registered', () => {
   }
 });
 
+void test('every retired family address opens the part that now holds it', () => {
+  const target = (path: string) =>
+    new RegExp(
+      `path: '${path}',\\s*element: <Navigate to="([^"]+)" replace />`,
+    ).exec(source)?.[1];
+  for (const [retired, section] of [
+    ['/family/attendance', 'attendance'],
+    ['/guardian/attendance', 'attendance'],
+    ['/family/records', 'transcripts'],
+    ['/family/report-cards', 'report-cards'],
+    ['/family/credentials', 'credentials'],
+    ['/family/credential-delivery', 'released'],
+    ['/family/records-transfer', 'transfer'],
+    ['/family/course-changes', 'course-changes'],
+    ['/family/health', 'health'],
+    ['/family/field-trips', 'field-trips'],
+  ] as const) {
+    assert.ok(childSections.includes(section), section);
+    assert.equal(target(retired), `/family?section=${section}`, retired);
+  }
+  for (const retired of ['/enrichment', '/family/enrichment'])
+    assert.equal(target(retired), '/discover?show=seasonal', retired);
+});
+
 void test('every record address opens a registered page, not a redirect or the fallback', () => {
   const id = '11111111-1111-4111-8111-111111111111';
   const refs: RecordRef[] = [
@@ -95,6 +120,11 @@ void test('every record address opens a registered page, not a redirect or the f
     { kind: 'class', classId: id, view: { as: 'learner' } },
     { kind: 'class', classId: id, view: { as: 'teaching', tab: 'curriculum' } },
     { kind: 'class', classId: id, view: { as: 'family-grades' } },
+    {
+      kind: 'class',
+      classId: id,
+      view: { as: 'family-grades', learnerId: id },
+    },
     { kind: 'session', occurrenceId: id },
     { kind: 'deployment', deploymentId: id },
     { kind: 'offering', deploymentId: id },

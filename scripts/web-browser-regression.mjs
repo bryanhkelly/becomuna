@@ -1590,16 +1590,46 @@ try {
         }
       }
       if (persona.key === 'learner-harbor' || persona.key === 'guardian') {
-        // Program progress is a section of My Learning (a tab) and of the
-        // Family hub (an expandable section), kept in the address.
+        // Program progress is a section of My Learning (a tab) and of a
+        // child's page in My Family (an expandable section), kept in the
+        // address.
         const family = persona.key === 'guardian';
         const home = family ? '/family' : '/learning';
         await page.goto(new URL(home, webUrl).toString());
         await assertWorkspace(page);
+        if (family) {
+          // My Family lists the children; each opens their own page, and no
+          // child is named in the address.
+          await page
+            .getByRole('heading', { name: 'My Family', exact: true })
+            .waitFor();
+          await page.getByText('Theo Minor', { exact: true }).first().waitFor();
+          for (const width of [390, 1440]) {
+            await inspect(page, 'guardian my family', width);
+            await page.screenshot({
+              path: evidence + `/guardian-my-family-${width}.png`,
+              fullPage: true,
+            });
+          }
+          await page
+            .getByRole('main')
+            .getByRole('link', { name: /Mila Harbor/ })
+            .first()
+            .click();
+          await page
+            .getByRole('heading', { name: /Mila Harbor/ })
+            .first()
+            .waitFor();
+          assert.match(page.url(), /learnerId=/);
+          assert.doesNotMatch(page.url(), /mila|harbor/i);
+          await page
+            .getByText('Family clay studio', { exact: true })
+            .first()
+            .waitFor();
+        }
         await page
           .getByRole(family ? 'button' : 'tab', {
-            name: 'Program progress',
-            exact: true,
+            name: /^Program progress/,
           })
           .click();
         await page.waitForURL(
@@ -1608,13 +1638,10 @@ try {
             url.searchParams.get('section') === 'programs',
         );
         await page
-          .getByRole('heading', { name: 'Program progress', exact: true })
+          .getByRole('heading', { name: /^Program progress/ })
+          .first()
           .waitFor();
-        await (
-          family
-            ? page.locator('#program-progress')
-            : page.getByRole('tabpanel')
-        )
+        await (family ? page.locator('#programs') : page.getByRole('tabpanel'))
           .getByText(/^(No program enrollments|.+ requirements)$/)
           .first()
           .waitFor();
@@ -1622,6 +1649,54 @@ try {
         const destination = home + '?section=programs';
         coverage.push({ persona: persona.key, destination });
         visited.add(destination);
+        // Retired addresses open the page that now holds their content.
+        for (const [retired, pathname, section] of family
+          ? [
+              ['/start/family', '/family', null],
+              ['/family/attendance', '/family', 'attendance'],
+              ['/family/records', '/family', 'transcripts'],
+              ['/family/report-cards', '/family', 'report-cards'],
+              ['/family/credentials', '/family', 'credentials'],
+              ['/family/enrichment', '/discover', null],
+            ]
+          : [
+              ['/start/student', '/learning', null],
+              ['/learning/school', '/learning', 'records'],
+            ]) {
+          await page.goto(new URL(retired, webUrl).toString());
+          await assertWorkspace(page);
+          await page.waitForURL(
+            (url) =>
+              url.pathname === pathname &&
+              url.searchParams.get('section') === section,
+          );
+          coverage.push({ persona: persona.key, destination: retired });
+        }
+        if (!family) {
+          // Every record the learner holds opens from one section.
+          const records = page.getByRole('tabpanel');
+          await records
+            .getByRole('heading', { name: 'Records released to you' })
+            .waitFor();
+          for (const [name, href] of [
+            ['Released grades', '/learning/grades'],
+            ['Attendance', '/learning/attendance'],
+            ['Transcripts', '/learning/records'],
+            ['Report card grades', '/learning/report-cards'],
+            ['Certificates and badges', '/learning/credentials'],
+          ]) {
+            const link = records.getByRole('link', { name }).first();
+            await link.waitFor();
+            assert.equal(await link.getAttribute('href'), href);
+          }
+          for (const width of [390, 1440]) {
+            await inspect(page, 'learner records section', width);
+            await page.screenshot({
+              path: evidence + '/learner-records-' + width + '.png',
+              fullPage: true,
+            });
+          }
+        }
       }
       if (persona.key === 'teacher') {
         // Record, then correct, the learner's session attendance. The
@@ -4714,25 +4789,50 @@ try {
     const family = await openSchoolPage('guardian');
     const registrarPage = await openSchoolPage('registrar');
 
-    await visitSchoolPage(
-      family,
-      'guardian',
-      '/family/course-changes',
-      'Course changes',
-    );
-    await family
-      .getByRole('combobox', { name: /^Learner/ })
-      .selectOption({ label: 'Mila Harbor' });
-    await family
-      .getByRole('combobox', { name: /^Request/ })
-      .selectOption('add');
-    await family
+    // With two children, an address that names a part of the page but no
+    // child asks which child, and keeps the part.
+    const openChild = async (retired, section, name) => {
+      await family.goto(webUrl + retired);
+      await assertWorkspace(family);
+      await family.getByText(/^Choose a student to see their /).waitFor();
+      await family
+        .getByRole('main')
+        .getByRole('link', { name: new RegExp(name) })
+        .first()
+        .click();
+      await family.waitForURL(
+        (url) =>
+          url.pathname === '/family' &&
+          url.searchParams.get('section') === section &&
+          url.searchParams.has('learnerId'),
+      );
+      await family
+        .getByRole('heading', { name: new RegExp(name) })
+        .first()
+        .waitFor();
+      coverage.push({ persona: 'guardian', destination: retired });
+    };
+    await openChild('/family/course-changes', 'course-changes', 'Mila Harbor');
+    for (const width of [390, 1440]) {
+      await inspect(family, 'guardian child page', width);
+      await family.screenshot({
+        path: evidence + `/guardian-child-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await family.getByRole('button', { name: 'Add a class' }).click();
+    const changeDrawer = family.getByRole('dialog', { name: 'Add a class' });
+    await changeDrawer
       .getByRole('combobox', { name: /^Class/ })
       .selectOption({ label: 'Family robotics, Browser family program' });
-    await family
+    await inspect(family, 'guardian add a class', 1440);
+    await changeDrawer
       .getByRole('button', { name: 'Send course-change request' })
       .click();
     await family.getByText('Course-change request sent.').waitFor();
+    await family.keyboard.press('Escape');
+    await changeDrawer.waitFor({ state: 'hidden' });
+    await family.getByText(/^Add.*, Family robotics \(open\)/).waitFor();
     await visitSchoolPage(
       registrarPage,
       'registrar',
@@ -4751,19 +4851,22 @@ try {
       .click();
     await registrarPage.getByText(/Family robotics \(declined\)/).waitFor();
 
-    await visitSchoolPage(
-      family,
-      'guardian',
-      '/family/health',
-      'Health updates',
-    );
+    await openChild('/family/health', 'health', 'Mila Harbor');
     await family
-      .getByRole('combobox', { name: /^Learner/ })
-      .selectOption({ label: 'Mila Harbor' });
-    await family
+      .getByRole('button', { name: 'Update health information' })
+      .click();
+    const healthDrawer = family.getByRole('dialog', {
+      name: 'Update health information',
+    });
+    await healthDrawer
       .getByRole('textbox', { name: /^Health update/ })
       .fill('Browser peanut allergy');
-    await family.locator('main form button[type="submit"]').click();
+    await healthDrawer
+      .getByRole('button', { name: 'Send health update' })
+      .click();
+    await family.getByText('Health update sent for review.').waitFor();
+    await family.keyboard.press('Escape');
+    await healthDrawer.waitFor({ state: 'hidden' });
     await family.getByText(/Browser peanut allergy \(pending\)/).waitFor();
     await visitSchoolPage(
       registrarPage,
@@ -4797,12 +4900,308 @@ try {
       ['/field-trips', 'Field trips'],
     ])
       await visitSchoolPage(registrarPage, 'registrar', destination, heading);
-    for (const [destination, heading] of [
-      ['/family/records-transfer', 'Records transfer'],
-      ['/family/credential-delivery', 'Records released to you'],
-      ['/family/field-trips', 'Field trips'],
-    ])
-      await visitSchoolPage(family, 'guardian', destination, heading);
+    // A child's records are together, each read only while it is open.
+    await openChild('/family/records-transfer', 'transfer', 'Mila Harbor');
+    await family.getByRole('button', { name: 'Transfer records' }).click();
+    const transferDrawer = family.getByRole('dialog', {
+      name: 'Transfer records',
+    });
+    await transferDrawer
+      .getByRole('textbox', { name: /^Receiving school(?! email)/ })
+      .fill('Browser Lakeside School');
+    await transferDrawer
+      .getByRole('button', { name: 'Request records transfer' })
+      .click();
+    await family.getByText('Records transfer requested.').waitFor();
+    await family.keyboard.press('Escape');
+    await transferDrawer.waitFor({ state: 'hidden' });
+    await family.getByText(/^To Browser Lakeside School/).waitFor();
+    for (const [name, section] of [
+      ['Attendance', 'attendance'],
+      ['Report cards', 'report-cards'],
+      ['Transcripts', 'transcripts'],
+      ['Certificates and badges', 'credentials'],
+      ['Released to you', 'released'],
+    ]) {
+      await family
+        .getByRole('main')
+        .getByRole('button', { name: new RegExp('^' + name) })
+        .click();
+      await family.waitForURL(
+        (url) => url.searchParams.get('section') === section,
+      );
+      await inspect(family, `guardian child ${section}`, 390);
+      await family.setViewportSize({ width: 1440, height: 900 });
+      assert.equal(await family.getByText(/could not be loaded/).count(), 0);
+    }
+    await openChild('/family/field-trips', 'field-trips', 'Mila Harbor');
+    await family
+      .getByText('Nothing for Mila Harbor is waiting for your answer.')
+      .waitFor();
+    // The registrar authorizes a trip and invites Mila; her guardian answers
+    // on her page, and the request then leaves it.
+    const registrarOpened = await openSyntheticNativeSession({
+      personaKey: 'registrar',
+      organizationId: harborOrganization,
+      baseUrl: apiUrl,
+      accessCode,
+    });
+    const tripHeaders = {
+      'x-becomuna-organization': harborOrganization,
+      'x-becomuna-operation': '10000000-0000-4000-8000-000000003001',
+    };
+    const trip = await registrarOpened.client.POST('/api/v1/field-trips', {
+      headers: tripHeaders,
+      body: {
+        operationId: tripHeaders['x-becomuna-operation'],
+        title: 'Browser tide pools',
+        destination: 'Harbor shore',
+        startsAt: new Date(Date.now() + 6 * 86_400_000).toISOString(),
+        endsAt: new Date(Date.now() + 6 * 86_400_000 + 7_200_000).toISOString(),
+        permissionText: 'I allow my child to join the shore walk.',
+        permissionVersion: 'field-trip/v1',
+        idempotencyKey: randomUUID(),
+      },
+    });
+    assert.ok(trip.data, JSON.stringify(trip.error));
+    const tripPath = { path: { tripId: trip.data.tripId } };
+    const authorized = await registrarOpened.client.POST(
+      '/api/v1/field-trips/{tripId}/authorization',
+      { headers: tripHeaders, params: tripPath, body: {} },
+    );
+    assert.ok(authorized.data, JSON.stringify(authorized.error));
+    const candidates = await registrarOpened.client.GET(
+      '/api/v1/field-trips/{tripId}/candidates',
+      { headers: tripHeaders, params: tripPath },
+    );
+    const milaCandidate = candidates.data?.items.find(
+      (item) => item.givenName === 'Mila',
+    );
+    assert.ok(milaCandidate, 'Mila can be invited to the trip');
+    const invited = await registrarOpened.client.POST(
+      '/api/v1/field-trips/{tripId}/participants',
+      {
+        headers: tripHeaders,
+        params: tripPath,
+        body: {
+          enrollmentId: milaCandidate.enrollmentId,
+          idempotencyKey: randomUUID(),
+        },
+      },
+    );
+    assert.ok(invited.data, JSON.stringify(invited.error));
+    await family.reload();
+    await family
+      .getByText('I allow my child to join the shore walk.')
+      .waitFor();
+    await inspect(family, 'guardian field trip permission', 390);
+    await family.setViewportSize({ width: 1440, height: 900 });
+    await family
+      .getByRole('button', { name: 'Give permission for Mila Harbor' })
+      .click();
+    await family
+      .getByText('You gave permission for Browser tide pools.')
+      .waitFor();
+    await family.reload();
+    await family
+      .getByText('Nothing for Mila Harbor is waiting for your answer.')
+      .waitFor();
+    // Released results open from the child's class and lead back to the child.
+    await family
+      .getByRole('link', { name: 'Grades in Family clay studio' })
+      .click();
+    await family
+      .getByRole('heading', { name: 'Released results in Family clay studio' })
+      .waitFor();
+    await family.getByText('No released gradebook items').waitFor();
+    await inspect(family, 'guardian child class results', 390);
+    await family.setViewportSize({ width: 1440, height: 900 });
+    await family.getByRole('link', { name: 'Back to Mila Harbor' }).click();
+    await family.waitForURL((url) => url.searchParams.has('learnerId'));
+
+    // Conferences: a teacher offers times, a guardian books, moves and is
+    // seen, all by name.
+    const teacherPage = await openSchoolPage('teacher');
+    await teacherPage.goto(webUrl + '/calendar');
+    await assertWorkspace(teacherPage);
+    await teacherPage.goto(webUrl + '/conferences');
+    await assertWorkspace(teacherPage);
+    await teacherPage
+      .getByRole('heading', { name: 'Parent-teacher conferences' })
+      .waitFor();
+    await teacherPage
+      .getByRole('button', { name: 'Offer conferences', exact: true })
+      .first()
+      .click();
+    const offerDrawer = teacherPage.getByRole('dialog', {
+      name: 'Offer conferences',
+    });
+    await offerDrawer
+      .getByRole('textbox', { name: /^Name/ })
+      .fill('Browser winter conferences');
+    await offerDrawer
+      .getByRole('button', { name: 'Create conferences' })
+      .click();
+    await teacherPage.getByText(/^Created as a draft/).waitFor();
+    await teacherPage.keyboard.press('Escape');
+    await offerDrawer.waitFor({ state: 'hidden' });
+    await teacherPage
+      .getByRole('button', { name: 'Add times to Browser winter conferences' })
+      .click();
+    const timesDrawer = teacherPage.getByRole('dialog', {
+      name: 'Add times to Browser winter conferences',
+    });
+    const calendarChoice = timesDrawer.getByRole('combobox', {
+      name: /^Calendar/,
+    });
+    await calendarChoice.waitFor();
+    if (!(await calendarChoice.inputValue()))
+      await calendarChoice.selectOption({ index: 1 });
+    const firstDay = new Date(Date.now() + 5 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    await timesDrawer
+      .getByLabel(/^First appointment starts/)
+      .fill(firstDay + 'T09:00');
+    await inspect(teacherPage, 'teacher conference times', 1440);
+    await timesDrawer
+      .getByRole('button', { name: 'Add times', exact: true })
+      .click();
+    await teacherPage.getByText('Times added.').waitFor();
+    await teacherPage.keyboard.press('Escape');
+    await timesDrawer.waitFor({ state: 'hidden' });
+    await teacherPage.getByText('4 appointments').waitFor();
+    await teacherPage
+      .getByRole('button', {
+        name: 'Open Browser winter conferences to families',
+      })
+      .click();
+    await teacherPage
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Open to families' })
+      .click();
+    await teacherPage.getByText('Families can now book.').waitFor();
+
+    await family.getByRole('button', { name: 'Back to My Family' }).click();
+    await family
+      .getByRole('main')
+      .getByRole('link', { name: /Theo Minor/ })
+      .first()
+      .click();
+    await family
+      .getByRole('heading', { name: /Theo Minor/ })
+      .first()
+      .waitFor();
+    await family
+      .getByRole('link', { name: 'Book or change a conference' })
+      .click();
+    await family.waitForURL((url) => url.pathname === '/conferences');
+    const choices = family.getByRole('button', { name: /^Choose / });
+    await choices.first().waitFor();
+    assert.equal(await choices.count(), 4);
+    for (const width of [390, 1440]) {
+      await inspect(family, 'guardian conferences', width);
+      await family.screenshot({
+        path: evidence + `/guardian-conferences-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await choices.first().click();
+    const bookDrawer = family.getByRole('dialog', {
+      name: 'Book a conference',
+    });
+    await bookDrawer.getByText('Theo Minor').waitFor();
+    await bookDrawer.getByRole('button', { name: 'Confirm booking' }).click();
+    await bookDrawer.getByText('Conference booked.').waitFor();
+    await bookDrawer.getByRole('button', { name: 'Done' }).click();
+    await bookDrawer.waitFor({ state: 'hidden' });
+    await family.reload();
+    await choices.first().waitFor();
+    assert.equal(
+      await choices.count(),
+      3,
+      'a booked time is no longer offered',
+    );
+    const openConference = async (page) => {
+      await page
+        .getByRole('main')
+        .getByRole('button', { name: /Browser winter conferences/ })
+        .first()
+        .click();
+      const drawer = page.getByRole('dialog', {
+        name: 'Browser winter conferences',
+      });
+      await drawer.waitFor();
+      return drawer;
+    };
+    let conferenceDrawer = await openConference(family);
+    await conferenceDrawer
+      .getByRole('button', { name: 'Change the time' })
+      .click();
+    const newTime = conferenceDrawer.getByRole('combobox', {
+      name: /^New time/,
+    });
+    await newTime.selectOption({ index: 1 });
+    await conferenceDrawer
+      .getByRole('button', { name: 'Move conference' })
+      .click();
+    await conferenceDrawer.waitFor({ state: 'hidden' });
+
+    await teacherPage.reload();
+    const staffDrawer = await openConference(teacherPage);
+    await staffDrawer.getByText('Theo Minor').first().waitFor();
+    await inspect(teacherPage, 'teacher conference', 390);
+    await teacherPage.setViewportSize({ width: 1440, height: 900 });
+    await staffDrawer
+      .getByRole('textbox', { name: /^Preparation note/ })
+      .fill('Browser: bring the clay portfolio.');
+    await staffDrawer
+      .getByRole('combobox', { name: /^Who can read the preparation/ })
+      .selectOption('authorized_participants');
+    await staffDrawer.getByRole('button', { name: 'Save preparation' }).click();
+    await staffDrawer.getByText('Preparation saved.').waitFor();
+    await family.reload();
+    conferenceDrawer = await openConference(family);
+    await conferenceDrawer
+      .getByText('Browser: bring the clay portfolio.')
+      .waitFor();
+    assert.equal(
+      await conferenceDrawer
+        .getByRole('button', { name: 'Record outcome' })
+        .count(),
+      0,
+      'a guardian is not offered staff commands',
+    );
+    await conferenceDrawer
+      .getByRole('button', { name: 'Cancel conference' })
+      .click();
+    await family
+      .getByRole('dialog', { name: 'Cancel this conference?' })
+      .getByRole('button', { name: 'Cancel conference' })
+      .click();
+    await conferenceDrawer.getByText('Cancelled').first().waitFor();
+    // The guardian books again and the teacher records what happened.
+    await family.keyboard.press('Escape');
+    await conferenceDrawer.waitFor({ state: 'hidden' });
+    await choices.first().click();
+    await bookDrawer.getByRole('button', { name: 'Confirm booking' }).click();
+    await bookDrawer.getByText('Conference booked.').waitFor();
+    await teacherPage.reload();
+    const outcomeDrawer = await openConference(teacherPage);
+    await outcomeDrawer
+      .getByRole('combobox', { name: /^Outcome/ })
+      .selectOption('held');
+    await outcomeDrawer
+      .getByRole('textbox', { name: /^Outcome note/ })
+      .fill('Browser: agreed a reading plan.');
+    await outcomeDrawer.getByRole('button', { name: 'Record outcome' }).click();
+    await outcomeDrawer.getByText('Completed').first().waitFor();
+    await outcomeDrawer.getByText('Browser: agreed a reading plan.').waitFor();
+    coverage.push(
+      { persona: 'teacher', destination: '/conferences' },
+      { persona: 'guardian', destination: '/conferences' },
+    );
+    visited.add('/conferences');
     process.stdout.write('School operations browser journeys passed.\n');
   } finally {
     for (const context of schoolContexts) await context.close();

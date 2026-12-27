@@ -41,7 +41,7 @@ export type ClassView =
   | { as: 'record' }
   | { as: 'learner'; tab?: string }
   | { as: 'teaching'; tab?: string }
-  | { as: 'family-grades' };
+  | { as: 'family-grades'; learnerId?: string };
 
 /** Kinds the product names but has no record page for; they stay text. */
 export const unroutedRecordKinds = ['operation', 'network'] as const;
@@ -81,7 +81,7 @@ function classPath(classId: string, view: ClassView = { as: 'record' }) {
     case 'teaching':
       return withTab(`/teaching/classes/${id}`, view.tab);
     case 'family-grades':
-      return `/family/classes/${id}/grades`;
+      return `/family/classes/${id}/grades${view.learnerId ? `?learnerId=${segment(view.learnerId)}` : ''}`;
   }
 }
 

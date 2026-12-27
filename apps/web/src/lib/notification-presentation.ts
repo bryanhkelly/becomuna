@@ -8,6 +8,7 @@ import {
 } from '@becomuna/sdk';
 import type { NotificationItem } from '@becomuna/brentwood';
 import { learnerAssessmentPath, scoringPath } from './assessment-governance.js';
+import { familyPath } from './family.js';
 import { recordPath } from './record-routes.js';
 
 export type StoredNotification =
@@ -44,9 +45,11 @@ export function notificationDestination(
         : '/learning';
     case 'attendance_excuse_reviewed':
     case 'attendance_notice_acknowledged':
-      return audience.family ? '/family/attendance' : '/learning/attendance';
+      return audience.family
+        ? familyPath(undefined, 'attendance')
+        : '/learning/attendance';
     case 'attendance_absence_recorded':
-      return '/family/attendance';
+      return familyPath(undefined, 'attendance');
     case 'enrollment_changed':
       if (subject.family) return '/family';
       return subject.state === 'active' && subject.classId
@@ -74,7 +77,7 @@ export function notificationDestination(
         : '/learning?section=applications';
     case 'requirement_changed':
       return subject.family
-        ? '/family?section=programs'
+        ? familyPath(undefined, 'programs')
         : '/learning?section=programs';
     case 'assessment_scorer_appointed':
       return scoringPath(subject.scoringAssignmentId, subject.classId);
@@ -84,9 +87,13 @@ export function notificationDestination(
     case 'purchase_refunded':
       return '/me/settings/purchases';
     case 'report_card':
-      return subject.family ? '/family/report-cards' : '/learning/report-cards';
+      return subject.family
+        ? familyPath(undefined, 'report-cards')
+        : '/learning/report-cards';
     case 'learning_credential':
-      return subject.family ? '/family/credentials' : '/learning/credentials';
+      return subject.family
+        ? familyPath(undefined, 'credentials')
+        : '/learning/credentials';
     case 'grade':
       return subject.family
         ? `/family/classes/${encodeURIComponent(subject.classId)}/grades`

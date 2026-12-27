@@ -5,19 +5,19 @@ import {
 } from '@becomuna/brentwood';
 import type { SessionData } from './lib/session.js';
 import {
-  navigationContext,
   destinationDefinitions,
-  isSiteAdministrator,
-  navigationGroups,
-  otherRoleDestinations,
+  menuDestinations,
+  moreGroup,
+  navigationContext,
   ownsPath,
   prefixScore,
-  siteAdministrationDestinations,
-  unassignedGroup,
   type NavigationDestinationDefinition,
 } from './navigation-model.js';
 
-/** Presentation only: canonical API authorization remains unchanged. */
+/**
+ * The person's menu, then the pages that have no other entry yet, folded.
+ * Presentation only: canonical API authorization remains unchanged.
+ */
 export function buildWorkspaceNavigation(
   session: SessionData,
   pathname: string,
@@ -25,48 +25,24 @@ export function buildWorkspaceNavigation(
   const context = navigationContext(session);
   const item = (
     destination: NavigationDestinationDefinition,
-    label = destination.label,
-    icon = destination.icon,
   ): ProductNavigationItem => ({
     id: destination.id,
-    label,
-    icon: <ProductIcon name={icon} />,
+    label: destination.label,
+    icon: <ProductIcon name={destination.icon} />,
     href: destination.href(context),
     current: ownsPath(destination, pathname),
   });
-  const groups = navigationGroups
-    .map((group) => ({
-      id: group.id,
-      label: group.label,
-      items: (group.id === 'other-roles'
-        ? otherRoleDestinations(context)
-        : destinationDefinitions.filter(
-            (destination) =>
-              destination.group === group.id && destination.visible(context),
-          )
-      ).map((destination) => item(destination)),
-    }))
-    .filter((group) => group.items.length > 0);
-  if (!isSiteAdministrator(context))
-    return markCurrentDestination(groups, pathname);
-  const primary = siteAdministrationDestinations.flatMap(
-    ({ id, label, icon }) => {
-      const destination = destinationDefinitions.find(
-        (candidate) => candidate.id === id,
-      );
-      return destination ? [item(destination, label, icon)] : [];
-    },
+  const menu = menuDestinations(context);
+  const more = destinationDefinitions.filter(
+    (destination) =>
+      !destination.elsewhere &&
+      !menu.includes(destination) &&
+      destination.visible(context),
   );
-  const assigned = new Set(primary.map((entry) => entry.id));
   return markCurrentDestination(
     [
-      { id: 'site-administration', items: primary },
-      {
-        ...unassignedGroup,
-        items: groups
-          .flatMap((group) => group.items)
-          .filter((entry) => !assigned.has(entry.id)),
-      },
+      { id: 'menu', items: menu.map(item) },
+      ...(more.length ? [{ ...moreGroup, items: more.map(item) }] : []),
     ],
     pathname,
   );
@@ -98,16 +74,37 @@ export function markCurrentDestination(
   }));
 }
 
-/** Every destination the navigation shows, for navigation search. */
-export function navigationDestinations(
-  groups: readonly ProductNavigationGroup[],
-) {
-  return groups.flatMap((group) =>
-    group.items.map((item) => ({
-      id: item.id,
-      label: item.label,
-      href: item.href,
-      group: group.label ?? 'Workspace',
-    })),
+/**
+ * Every page the person can search for: the menu and More, then the pages
+ * opened from Home, from other pages or from the account menu.
+ */
+export function navigationDestinations(session: SessionData) {
+  const context = navigationContext(session);
+  const groups = buildWorkspaceNavigation(session, '');
+  const listed = new Set(
+    groups.flatMap((group) => group.items.map((item) => item.id)),
   );
+  return [
+    ...groups.flatMap((group) =>
+      group.items.map((item) => ({
+        id: item.id,
+        label: item.label,
+        href: item.href,
+        group: group.label ?? 'Menu',
+      })),
+    ),
+    ...destinationDefinitions
+      .filter(
+        (destination) =>
+          destination.elsewhere &&
+          !listed.has(destination.id) &&
+          destination.visible(context),
+      )
+      .map((destination) => ({
+        id: destination.id,
+        label: destination.label,
+        href: destination.href(context),
+        group: 'Other pages',
+      })),
+  ];
 }

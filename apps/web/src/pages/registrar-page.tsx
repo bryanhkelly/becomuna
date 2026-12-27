@@ -335,7 +335,7 @@ export function RegistrarPage() {
           })),
         onRetryStudents: () => void students.refetch(),
         fieldTripsHref: '/field-trips',
-        enrichmentHref: '/enrichment',
+        enrichmentHref: '/discover?show=seasonal',
         schoolYearHref: '/registrar/school-year',
         courseChangesHref: '/registrar/course-changes',
         recordsTransferHref: '/registrar/records-transfer',

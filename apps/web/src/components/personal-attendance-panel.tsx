@@ -1,20 +1,17 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
-  Button,
   EmptyState,
-  Field,
   QueryState,
-  Select,
   StatusBadge,
   Notice,
   Panel,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
-import { useState } from 'react';
 import { PersonalAdvanceAttendance } from './advance-attendance-panel.js';
 import { OperationForm, formText } from './operation-form.js';
 import { unwrap } from '../lib/api.js';
 import { currentAttendance } from '../lib/learner-records.js';
+import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -23,124 +20,26 @@ type Attendance =
 type Excuse =
   paths['/api/v1/me/attendance-excuses']['get']['responses'][200]['content']['application/json']['items'][number];
 
-export function PersonalAttendancePanel({ family }: { family: boolean }) {
-  const { session, contexts, selectContext, contextPending, scopeKey } =
-    useSession();
-  const actorId = session?.actor.personId;
-  const self =
-    session?.context.grantKind === 'self' &&
-    session.context.representedPersonId === actorId;
-  const selfGrant = contexts.find(
-    (entry) => entry.grantKind === 'self' && entry.personId === actorId,
-  );
-  if (!session || !actorId) {
+/** The signed-in learner's own attendance. */
+export function PersonalAttendancePanel() {
+  const { session, scopeKey } = useSession();
+  if (!session)
     return (
       <Notice tone="info">
         Sign in to retrieve authorized attendance records.
       </Notice>
     );
-  }
-  if (family && !self) {
-    return (
-      <div className="page-stack">
-        <Notice tone="info">
-          Review the represented learner's attendance. An excuse request must be
-          submitted in your own authenticated context.
-        </Notice>
-        <Button
-          type="button"
-          disabled={!selfGrant}
-          loading={contextPending}
-          onClick={() => {
-            if (selfGrant) void selectContext(selfGrant.grantId);
-          }}
-        >
-          Switch to my own context to submit requests
-        </Button>
-        <PersonalHistory
-          key={scopeKey}
-          learnerId={session.context.representedPersonId}
-          canSubmit={false}
-        />
-      </div>
-    );
-  }
-  return family ? (
-    <GuardianAttendance key={scopeKey} />
-  ) : (
-    <PersonalHistory
+  return (
+    <LearnerAttendance
       key={scopeKey}
       learnerId={session.context.representedPersonId}
-      canSubmit={Boolean(self)}
+      canSubmit={isPersonalContext(session)}
     />
   );
 }
 
-function GuardianAttendance() {
-  const { client, scopeKey, organizationHeaders } = useScopedSdk();
-  const [learnerId, setLearnerId] = useState('');
-  const authorities = useSdkQuery(
-    `${scopeKey}:attendance:guardian-authorities`,
-    (signal) =>
-      iterateCollection(
-        async (cursor) =>
-          unwrap(
-            await client.GET('/api/v1/guardian-authorities', {
-              headers: organizationHeaders,
-              signal,
-              params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
-            }),
-          ),
-        { maxPages: 10, signal },
-      ),
-  );
-  const eligible = (authorities.data?.items ?? []).filter(
-    (authority) =>
-      authority.scope['attendance'] === true &&
-      (!authority.validFrom || Date.parse(authority.validFrom) <= Date.now()) &&
-      (!authority.validTo || Date.parse(authority.validTo) > Date.now()),
-  );
-  const choices = [
-    ...new Map(eligible.map((item) => [item.personId, item])).values(),
-  ];
-  const selected = choices.some((item) => item.personId === learnerId);
-  return (
-    <div className="page-stack">
-      <QueryState
-        loading={
-          authorities.loading ? 'Loading authorized dependents.' : undefined
-        }
-        error={
-          authorities.error instanceof Error
-            ? authorities.error.message
-            : undefined
-        }
-        onRetry={() => void authorities.refetch()}
-        isEmpty={authorities.data?.complete === true && choices.length === 0}
-        empty={<EmptyState title="No attendance-authorized dependents" />}
-      >
-        <Field label="Learner">
-          <Select
-            value={selected ? learnerId : ''}
-            onChange={(event) => setLearnerId(event.target.value)}
-          >
-            <option value="">Select a learner</option>
-            {choices.map((item) => (
-              <option key={item.personId} value={item.personId}>
-                {item.givenName} {item.familyName}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </QueryState>
-      {selected && !authorities.error ? (
-        <PersonalHistory key={learnerId} learnerId={learnerId} canSubmit />
-      ) : null}
-    </div>
-  );
-}
-
-function PersonalHistory({
+/** One learner's attendance, absence notices and excuse requests. */
+export function LearnerAttendance({
   learnerId,
   canSubmit,
 }: {

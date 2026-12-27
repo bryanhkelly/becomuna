@@ -16,6 +16,7 @@ import {
   hasWorkspaceExperience,
   type WorkspaceExperience,
 } from '@becomuna/sdk';
+import { navigationContext, workspaceRoles } from './navigation-model.js';
 import { useSession } from './lib/session.js';
 import type { ActivityRoutePattern } from './lib/activity-route-policy.js';
 import { useScopedSdk } from './lib/use-scoped-sdk.js';
@@ -116,26 +117,20 @@ import {
   CurriculumCollectionPage,
   CurriculumRecordPage,
   FieldTripsPage,
-  FamilyFieldTripsPage,
-  EnrichmentPage,
   SchoolYearSetupPage,
-  FamilyCourseChangesPage,
-  FamilyRecordsTransferPage,
-  FamilyHealthPage,
-  FamilyCredentialDeliveryPage,
   RegistrarCourseChangesPage,
   RegistrarRecordsTransferPage,
   RegistrarCredentialDeliveryPage,
   RegistrarHealthReviewPage,
   RegistrarDiplomasPage,
+  FamilyHomePage,
+  LearnerHomePage,
   LearningCourseChangesPage,
-  LearningSchoolPage,
+  RegistrarHomePage,
+  SiteLeaderHomePage,
   LearnerFieldTripsPage,
   RegistrarInquiriesPage,
   SiteDayPage,
-  FamilyLaunchPage,
-  StudentLaunchPage,
-  StaffLaunchPage,
 } from './route-pages.js';
 import { recordPath } from './lib/record-routes.js';
 
@@ -294,13 +289,25 @@ export function RoleWorkspaceRoute({
   return allowed ? <>{children}</> : <UnavailableWorkspace />;
 }
 
+/** One Home at `/`; its content follows the role of the selected workspace. */
 function DashboardRoute() {
   const { session } = useSession();
-  const instructional = hasWorkspaceExperience(
-    session?.workspace,
-    'instructional',
-  );
-  return instructional ? <TeachingDashboardPage /> : <DashboardPage />;
+  const role = session && workspaceRoles(navigationContext(session))[0];
+  switch (role) {
+    case 'site-leader':
+      return <SiteLeaderHomePage />;
+    case 'registrar':
+      return <RegistrarHomePage />;
+    case 'teacher':
+    case 'facilitator':
+      return <TeachingDashboardPage />;
+    case 'family':
+      return <FamilyHomePage />;
+    case 'learner':
+      return <LearnerHomePage />;
+    default:
+      return <DashboardPage />;
+  }
 }
 
 /** Payout onboarding returns here from the payment provider with the
@@ -412,13 +419,11 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   {
     path: '/family/credentials',
-    element: <CredentialWalletPage family />,
-    experience: 'family',
+    element: <Navigate to="/family?section=credentials" replace />,
   },
   {
     path: '/family/report-cards',
-    element: <ReportCardsPage family />,
-    experience: 'family',
+    element: <Navigate to="/family?section=report-cards" replace />,
   },
   {
     path: '/learning/records',
@@ -427,17 +432,15 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   {
     path: '/family/attendance',
-    element: <LearnerRecordsPage family view="attendance" />,
-    experience: 'family',
+    element: <Navigate to="/family?section=attendance" replace />,
   },
   {
     path: '/family/records',
-    element: <LearnerRecordsPage family view="transcripts" />,
-    experience: 'family',
+    element: <Navigate to="/family?section=transcripts" replace />,
   },
   {
     path: '/guardian/attendance',
-    element: <Navigate to="/family/attendance" replace />,
+    element: <Navigate to="/family?section=attendance" replace />,
   },
   {
     path: '/learning/classes/:classId',
@@ -549,36 +552,33 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   { path: '/family', element: <FamilyPage />, experience: 'family' },
   {
     path: '/family/field-trips',
-    element: <FamilyFieldTripsPage />,
-    experience: 'family',
+    element: <Navigate to="/family?section=field-trips" replace />,
   },
   {
     path: '/family/enrichment',
-    element: <EnrichmentPage />,
-    experience: 'family',
+    element: <Navigate to="/discover?show=seasonal" replace />,
   },
   {
     path: '/family/course-changes',
-    element: <FamilyCourseChangesPage />,
-    experience: 'family',
+    element: <Navigate to="/family?section=course-changes" replace />,
   },
   {
     path: '/family/records-transfer',
-    element: <FamilyRecordsTransferPage />,
-    experience: 'family',
+    element: <Navigate to="/family?section=transfer" replace />,
   },
   {
     path: '/family/health',
-    element: <FamilyHealthPage />,
-    experience: 'family',
+    element: <Navigate to="/family?section=health" replace />,
   },
   {
     path: '/family/credential-delivery',
-    element: <FamilyCredentialDeliveryPage />,
-    experience: 'family',
+    element: <Navigate to="/family?section=released" replace />,
   },
   { path: '/field-trips', element: <FieldTripsPage /> },
-  { path: '/enrichment', element: <EnrichmentPage /> },
+  {
+    path: '/enrichment',
+    element: <Navigate to="/discover?show=seasonal" replace />,
+  },
   { path: '/registrar/school-year', element: <SchoolYearSetupPage /> },
   {
     path: '/registrar/course-changes',
@@ -596,15 +596,27 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   { path: '/registrar/diplomas', element: <RegistrarDiplomasPage /> },
   { path: '/registrar/inquiries', element: <RegistrarInquiriesPage /> },
   { path: '/learning/course-changes', element: <LearningCourseChangesPage /> },
-  { path: '/learning/school', element: <LearningSchoolPage /> },
+  {
+    path: '/learning/school',
+    element: <Navigate to="/learning?section=records" replace />,
+  },
   {
     path: '/learning/field-trips',
     element: <LearnerFieldTripsPage />,
   },
   { path: '/site-day', element: <SiteDayPage /> },
-  { path: '/start/family', element: <FamilyLaunchPage /> },
-  { path: '/start/student', element: <StudentLaunchPage /> },
-  { path: '/start/staff', element: <StaffLaunchPage /> },
+  {
+    path: '/start/family',
+    element: <Navigate to="/family" replace />,
+  },
+  {
+    path: '/start/student',
+    element: <Navigate to="/learning" replace />,
+  },
+  {
+    path: '/start/staff',
+    element: <Navigate to="/me/professional-profile" replace />,
+  },
   { path: '/people', element: <MyPeoplePage /> },
   { path: '/conferences', element: <ConferencesPage /> },
   {

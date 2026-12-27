@@ -5,14 +5,17 @@ import {
   Button,
   DirectoryTable,
   EmptyState,
+  Inline,
   OpportunityCard,
   ProgramCard,
+  SegmentedControl,
   StatusBadge,
 } from '@becomuna/brentwood';
 import {
   DiscoveryCollection,
   DiscoveryPage as BrentwoodDiscoveryPage,
 } from '@becomuna/brentwood/pages';
+import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { collectionView } from '../lib/collection-view.js';
 import { useCollectionViewMode } from '../lib/collection-view-mode.js';
@@ -20,6 +23,16 @@ import { unwrap } from '../lib/api.js';
 import { loadDeployments } from '../lib/learner-data.js';
 import { useSdkQuery } from '../lib/query.js';
 import { recordPath } from '../lib/record-routes.js';
+import { useUrlChoice } from '../lib/url-state.js';
+
+const seasonKinds: Record<string, string> = {
+  summer_camp: 'Summer camp',
+  after_school_enrichment: 'After-school enrichment',
+  youth_enrichment: 'Youth enrichment',
+  summer_academic_session: 'Summer academic session',
+};
+
+const shows = ['all', 'seasonal'] as const;
 
 /** A lifecycle state as a status badge label, for example "in_progress" as "In progress". */
 function stateLabel(state: string) {
@@ -27,7 +40,137 @@ function stateLabel(state: string) {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** Discover: every program and class, or only summer and after-school ones. */
 export function DiscoveryPage() {
+  const [show, setShow] = useUrlChoice('show', shows, 'all');
+  const filter = (
+    <SegmentedControl
+      label="Show"
+      hideLabel
+      options={[
+        { value: 'all', label: 'All' },
+        { value: 'seasonal', label: 'Summer and after-school' },
+      ]}
+      value={show}
+      onValueChange={(value) =>
+        setShow(value === 'seasonal' ? 'seasonal' : 'all')
+      }
+    />
+  );
+  return show === 'seasonal' ? (
+    <SeasonalOpportunities filter={filter} />
+  ) : (
+    <AllOpportunities filter={filter} />
+  );
+}
+
+function SeasonalOpportunities({ filter }: { filter: ReactNode }) {
+  const { client, headers, scopeKey, operationId } = useScopedSdk();
+  const seasons = useSdkQuery(
+    `${scopeKey}:enrichment:${operationId ?? 'all'}`,
+    async (signal) => {
+      const page = unwrap(
+        await client.GET('/api/v1/enrichment-seasons', {
+          headers,
+          signal,
+          params: { query: operationId ? { operationId } : {} },
+        }),
+      );
+      return { items: page.items, complete: !page.nextCursor };
+    },
+  );
+  const [view, setView] = useCollectionViewMode('discover');
+  const items = seasons.data?.items ?? [];
+  const kind = (code: string) => seasonKinds[code] ?? code;
+  return (
+    <BrentwoodDiscoveryPage
+      frameId="main-content"
+      title="Programs and Classes"
+      subtitle="Summer and after-school classes. A listing does not equal eligibility or enrollment."
+      actions={filter}
+      state={collectionView(
+        seasons,
+        items.length,
+        'Loading summer and after-school classes.',
+        'More summer and after-school classes may exist.',
+      )}
+      onRetry={() => void seasons.refetch().catch(() => undefined)}
+      empty={
+        <EmptyState
+          title="No summer or after-school classes"
+          description="They appear here once your school offers them."
+        />
+      }
+    >
+      <DiscoveryCollection
+        title="Summer and after-school"
+        view={{
+          value: view,
+          onValueChange: setView,
+          list: (
+            <DirectoryTable
+              label="Summer and after-school classes"
+              caption={
+                items.length === 1 ? '1 class' : `${items.length} classes`
+              }
+              rows={items}
+              rowKey={(row) => row.classId}
+              rowLabel={(row) => row.classTitle}
+              columns={[
+                {
+                  id: 'class',
+                  title: 'Class',
+                  render: (row) =>
+                    row.registrationOpen ? (
+                      <Link to={row.registrationHref}>{row.classTitle}</Link>
+                    ) : (
+                      row.classTitle
+                    ),
+                },
+                { id: 'program', title: 'Program', render: (row) => row.title },
+                {
+                  id: 'kind',
+                  title: 'Type',
+                  render: (row) => kind(row.blueprintCode),
+                },
+                {
+                  id: 'registration',
+                  title: 'Registration',
+                  render: (row) => (
+                    <StatusBadge
+                      tone={row.registrationOpen ? 'success' : 'neutral'}
+                    >
+                      {row.registrationOpen ? 'Open' : 'Closed'}
+                    </StatusBadge>
+                  ),
+                },
+              ]}
+            />
+          ),
+        }}
+      >
+        {items.map((item) => (
+          <OpportunityCard
+            key={item.classId}
+            title={item.classTitle}
+            description={`${kind(item.blueprintCode)}, ${item.title}, ${item.deploymentName}`}
+            status={{
+              label: item.registrationOpen
+                ? 'Registration open'
+                : 'Registration closed',
+              tone: item.registrationOpen ? 'success' : 'neutral',
+            }}
+            {...(item.registrationOpen
+              ? { href: item.registrationHref, actionLabel: 'Register' }
+              : {})}
+          />
+        ))}
+      </DiscoveryCollection>
+    </BrentwoodDiscoveryPage>
+  );
+}
+
+function AllOpportunities({ filter }: { filter: ReactNode }) {
   const { client, context, headers, scopeKey } = useScopedSdk();
   const discovery = useSdkQuery(
     `${scopeKey}:learner-discovery`,
@@ -73,13 +216,16 @@ export function DiscoveryPage() {
       title="Programs and Classes"
       subtitle="Authorized published programs and deployed Class opportunities. A listing does not equal eligibility or enrollment."
       actions={
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => void discovery.refetch()}
-        >
-          Refresh
-        </Button>
+        <Inline>
+          {filter}
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void discovery.refetch()}
+          >
+            Refresh
+          </Button>
+        </Inline>
       }
       state={collectionView(
         discovery,

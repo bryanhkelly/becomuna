@@ -16,6 +16,7 @@ import { Link, useParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { loadRegistration } from '../lib/learner-data.js';
 import { queryFailure } from '../lib/collection-view.js';
+import { familyPath } from '../lib/family.js';
 import { commandState, queryView } from '../lib/page-state.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -404,7 +405,11 @@ function RegistrationJourney({ classId }: { classId: string }) {
               </Notice>
               <div className="inline-actions">
                 <Button asChild variant="secondary">
-                  <Link to={selectedPerson ? '/family' : '/learning'}>
+                  <Link
+                    to={
+                      selectedPerson ? familyPath(selectedPerson) : '/learning'
+                    }
+                  >
                     {selectedPerson ? 'Return to family' : 'Go to My Learning'}
                   </Link>
                 </Button>

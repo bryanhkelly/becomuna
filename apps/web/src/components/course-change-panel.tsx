@@ -1,5 +1,6 @@
 import { Select, Stack } from '@becomuna/brentwood';
 import { unwrap } from '../lib/api.js';
+import { useMyCourseChanges } from '../lib/family-queries.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from './operation-form.js';
@@ -75,122 +76,134 @@ function ClassSelect({
   );
 }
 
-/** Request, approve and follow a learner's class changes. */
-export function CourseChangePanel({
-  learners,
+/** A request to add, drop or withdraw from a class, for one learner. */
+export function CourseChangeForm({
+  learnerId,
+  initial = {},
 }: {
-  learners: readonly { value: string; label: string }[];
+  learnerId: string;
+  initial?: { kind?: keyof typeof kinds; classId?: string };
 }) {
-  const { client, headers, scopeKey } = useScopedSdk();
-  const requests = useSdkQuery(
-    `${scopeKey}:my-course-changes`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/me/course-change-requests', {
-          headers,
-          signal,
-        }),
-      ),
+  const { client, headers } = useScopedSdk();
+  const requests = useMyCourseChanges();
+  return (
+    <OperationForm
+      compact
+      draftKey={`${learnerId}:${initial.kind ?? ''}:${initial.classId ?? ''}`}
+      fields={[
+        {
+          name: 'kind',
+          label: 'Request',
+          required: true,
+          type: 'select',
+          options: Object.entries(kinds).map(([value, label]) => ({
+            value,
+            label,
+          })),
+          ...(initial.kind ? { initialValue: initial.kind } : {}),
+        },
+        {
+          name: 'classId',
+          label: 'Class',
+          required: true,
+          resetOn: ['kind'],
+          ...(initial.classId ? { initialValue: initial.classId } : {}),
+          renderControl: ({ id, value, onChange, disabled, values }) => (
+            <ClassSelect
+              id={id}
+              learnerId={learnerId}
+              kind={formText(values['kind'])}
+              value={formText(value)}
+              disabled={disabled}
+              onChange={onChange}
+            />
+          ),
+        },
+      ]}
+      submitLabel="Send course-change request"
+      successLabel="Course-change request sent."
+      refresh={[requests.refetch]}
+      onSubmit={async (values) =>
+        unwrap(
+          await client.POST('/api/v1/course-change-requests', {
+            headers,
+            body: {
+              learnerId,
+              kind: formText(values['kind']) as keyof typeof kinds,
+              classId: formText(values['classId']),
+              idempotencyKey: String(values.idempotencyKey),
+            },
+          }),
+        )
+      }
+    />
   );
-  const only = learners.length === 1 ? learners[0]?.value : undefined;
+}
+
+/** One learner's class-change requests, with a guardian's pending approvals. */
+export function CourseChangeRequests({
+  learnerId,
+  waitingOnly = false,
+}: {
+  learnerId: string;
+  /** Only the requests this account can approve now. */
+  waitingOnly?: boolean;
+}) {
+  const { client, headers } = useScopedSdk();
+  const requests = useMyCourseChanges();
+  const items = requests.data?.items.filter(
+    (item) => item.learnerId === learnerId && (!waitingOnly || item.canApprove),
+  );
+  return (
+    <RecordList
+      query={requests}
+      items={items}
+      empty="No course-change requests."
+    >
+      {(item) => (
+        <Stack key={item.id}>
+          <p>
+            {kinds[item.kind as keyof typeof kinds] ?? item.kind},{' '}
+            {item.classTitle} ({item.state})
+            {item.state === 'open' && item.guardianState === 'pending'
+              ? '. Waiting for guardian approval.'
+              : ''}
+          </p>
+          {item.canApprove
+            ? (['approved', 'declined'] as const).map((decision) => (
+                <RecordAction
+                  key={decision}
+                  label={`${decision === 'approved' ? 'Approve' : 'Decline'} ${item.classTitle} for ${item.givenName}`}
+                  accepted={`Request ${decision}.`}
+                  secondary={decision === 'declined'}
+                  refresh={[requests.refetch]}
+                  run={async () =>
+                    unwrap(
+                      await client.POST(
+                        '/api/v1/course-change-requests/{requestId}/guardian-decision',
+                        {
+                          headers,
+                          params: { path: { requestId: item.id } },
+                          body: { decision },
+                        },
+                      ),
+                    )
+                  }
+                />
+              ))
+            : null}
+        </Stack>
+      )}
+    </RecordList>
+  );
+}
+
+/** Request and follow one learner's class changes. */
+export function CourseChangePanel({ learnerId }: { learnerId: string }) {
   return (
     <Stack>
-      <OperationForm
-        draftKey={learners.map((item) => item.value).join(',')}
-        fields={[
-          {
-            name: 'learnerId',
-            label: 'Learner',
-            required: true,
-            type: 'select',
-            options: learners,
-            ...(only ? { initialValue: only } : {}),
-          },
-          {
-            name: 'kind',
-            label: 'Request',
-            required: true,
-            type: 'select',
-            options: Object.entries(kinds).map(([value, label]) => ({
-              value,
-              label,
-            })),
-          },
-          {
-            name: 'classId',
-            label: 'Class',
-            required: true,
-            resetOn: ['learnerId', 'kind'],
-            renderControl: ({ id, value, onChange, disabled, values }) => (
-              <ClassSelect
-                id={id}
-                learnerId={formText(values['learnerId'])}
-                kind={formText(values['kind'])}
-                value={formText(value)}
-                disabled={disabled}
-                onChange={onChange}
-              />
-            ),
-          },
-        ]}
-        submitLabel="Send course-change request"
-        successLabel="Course-change request sent."
-        refresh={[requests.refetch]}
-        onSubmit={async (values) =>
-          unwrap(
-            await client.POST('/api/v1/course-change-requests', {
-              headers,
-              body: {
-                learnerId: formText(values['learnerId']),
-                kind: formText(values['kind']) as keyof typeof kinds,
-                classId: formText(values['classId']),
-                idempotencyKey: String(values.idempotencyKey),
-              },
-            }),
-          )
-        }
-      />
-      <RecordList
-        query={requests}
-        items={requests.data?.items}
-        empty="No course-change requests."
-      >
-        {(item) => (
-          <Stack key={item.id}>
-            <p>
-              {item.givenName} {item.familyName}:{' '}
-              {kinds[item.kind as keyof typeof kinds] ?? item.kind},{' '}
-              {item.classTitle} ({item.state})
-              {item.state === 'open' && item.guardianState === 'pending'
-                ? '. Waiting for guardian approval.'
-                : ''}
-            </p>
-            {item.canApprove
-              ? (['approved', 'declined'] as const).map((decision) => (
-                  <RecordAction
-                    key={decision}
-                    label={`${decision === 'approved' ? 'Approve' : 'Decline'} ${item.classTitle} for ${item.givenName}`}
-                    accepted={`Request ${decision}.`}
-                    secondary={decision === 'declined'}
-                    refresh={[requests.refetch]}
-                    run={async () =>
-                      unwrap(
-                        await client.POST(
-                          '/api/v1/course-change-requests/{requestId}/guardian-decision',
-                          {
-                            headers,
-                            params: { path: { requestId: item.id } },
-                            body: { decision },
-                          },
-                        ),
-                      )
-                    }
-                  />
-                ))
-              : null}
-          </Stack>
-        )}
-      </RecordList>
+      <CourseChangeForm learnerId={learnerId} />
+      <CourseChangeRequests learnerId={learnerId} />
     </Stack>
   );
 }

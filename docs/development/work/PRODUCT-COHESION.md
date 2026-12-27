@@ -26,6 +26,8 @@ Make the existing product discoverable and consistent, starting with settings. S
 - A curriculum listing opens the supplier organization and the distributor organization it already names. An acquired license opens the supplier organization.
 - A facilitated session opens the class it already names. When the session names a site, that site opens the site record for the current organization. An operation stays text.
 - A personal class placement opens the class it already names. The operation stays text.
+- Each role sees its approved menu from the [placement map](../intake/product-cohesion/PLACEMENT-MAP.md), `/` is Home for every role with content that fits it, and My Learning holds the learner's records as a section instead of a row of links. Pages without a settled place stay reachable in one folded "More" group. Implemented ([log](../log/2026-12/2026-12-27-role-menus-and-homes.md)).
+- My Family starts from a child: each child's page holds their classes, records, requests, health and conferences, and the ten family pages that needed a typed or repeated learner choice redirect to the part that replaced them. Conferences are offered, booked, moved, prepared and recorded by name. Summer and after-school classes are a filter on Discover. Implemented ([log](../log/2026-12/2026-12-27-my-family-and-conferences.md)).
 - Both canonical CI jobs pass on the proposed revision. Migration `0094-organization-settings` is the organization settings write. It is applied to primary, whose ledger runs through `0106` ([coordination reset](../log/2026-12/2026-12-17-coordination-reset.md)).
 
 ## Integration ledger

@@ -72,7 +72,7 @@
     },
     "conferences-page.tsx": {
       "status": "canonical",
-      "brentwood": "ConferencesPage"
+      "brentwood": "CollaborationDirectoryPage"
     },
     "curriculum-collection-page.tsx": {
       "status": "canonical",
@@ -124,19 +124,11 @@
     },
     "family-page.tsx": {
       "status": "canonical",
-      "brentwood": "FamilyPage"
-    },
-    "family-school-page.tsx": {
-      "status": "canonical",
-      "brentwood": "FamilyPage"
+      "brentwood": "GuardianDashboardPage"
     },
     "field-trips-page.tsx": {
       "status": "canonical",
       "brentwood": "FieldTripsPage"
-    },
-    "enrichment-page.tsx": {
-      "status": "canonical",
-      "brentwood": "EnrichmentProgramsPage"
     },
     "funding-workspace-page.tsx": {
       "status": "canonical",
@@ -189,10 +181,6 @@
     "launch-page.tsx": {
       "status": "canonical",
       "brentwood": "LaunchWorkspacePage"
-    },
-    "launch-paths-page.tsx": {
-      "status": "canonical",
-      "brentwood": ["FamilyPage", "MyLearningPage", "ProfessionalProfilePage"]
     },
     "launch-studio-page.tsx": {
       "status": "canonical",
@@ -397,6 +385,22 @@
     "website-templates-page.tsx": {
       "status": "canonical",
       "brentwood": "WebsiteTemplatesPage"
+    },
+    "learner-home-page.tsx": {
+      "status": "canonical",
+      "brentwood": "LearnerDashboardPage"
+    },
+    "family-home-page.tsx": {
+      "status": "canonical",
+      "brentwood": "GuardianDashboardPage"
+    },
+    "registrar-home-page.tsx": {
+      "status": "canonical",
+      "brentwood": "RegistrarDashboardPage"
+    },
+    "site-leader-home-page.tsx": {
+      "status": "canonical",
+      "brentwood": "SiteLeaderDashboardPage"
     }
   }
 }

@@ -2,15 +2,18 @@ import { Button } from '@becomuna/brentwood';
 import { StudyGroupGuardianPage as GuardianPermissionsPage } from '@becomuna/brentwood/pages';
 import { iterateCollection } from '@becomuna/sdk';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { apiHeaders, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
+import { familyChildren, familyPath } from '../lib/family.js';
+import { useDependents } from '../lib/family-queries.js';
 import { commandState, queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 
 export function StudyGroupGuardianPage() {
+  const frame = useFrame();
   const { classId = '' } = useParams();
   const { session, contexts, selectContext, contextPending, scopeKey } =
     useSession();
@@ -40,19 +43,28 @@ export function StudyGroupGuardianPage() {
   );
 }
 
-const frame = {
-  frameId: 'main-content',
-  subtitle:
-    'Review participation permission in your own authenticated guardian context.',
-  actions: (
-    <Button asChild variant="secondary">
-      <Link to="/family">Back to Family</Link>
-    </Button>
-  ),
-};
+/** Back to the child this page was opened for, or to the family. */
+function useFrame() {
+  const [params] = useSearchParams();
+  const learnerId = params.get('learnerId') ?? undefined;
+  return {
+    frameId: 'main-content',
+    subtitle: 'Whether your child may take part in a study group.',
+    actions: (
+      <Button asChild variant="secondary">
+        <Link to={familyPath(learnerId)}>Back to My Family</Link>
+      </Button>
+    ),
+  };
+}
 
 function GuardianQueue({ classId }: { classId: string }) {
-  const { scopeKey, contexts } = useSession();
+  const frame = useFrame();
+  const { scopeKey } = useSession();
+  const [params] = useSearchParams();
+  const learnerId = params.get('learnerId');
+  const dependents = useDependents();
+  const children = familyChildren(dependents.data?.items ?? []);
   const { context, client } = useApiContext();
   const headers = apiHeaders(context);
   const query = useSdkQuery(
@@ -78,7 +90,9 @@ function GuardianQueue({ classId }: { classId: string }) {
   );
   const mutation = useSdkMutation<unknown>();
   const [activeId, setActiveId] = useState<string>();
-  const items = query.data?.items ?? [];
+  const items = (query.data?.items ?? []).filter(
+    (item) => !learnerId || item.dependentId === learnerId,
+  );
 
   function decide(memberId: string, decision: 'granted' | 'revoked') {
     const item = items.find((entry) => entry.memberId === memberId);
@@ -119,15 +133,13 @@ function GuardianQueue({ classId }: { classId: string }) {
       permissions={{
         state: queryView(query, 'Loading authorized guardian permissions.'),
         items: items.map((item) => {
-          const dependent = contexts.find(
+          const child = children.find(
             (entry) => entry.personId === item.dependentId,
           );
           return {
             id: item.memberId,
             groupTitle: item.groupTitle,
-            learnerName: dependent
-              ? `${dependent.givenName} ${dependent.familyName}`
-              : 'Authorized dependent',
+            learnerName: child?.name ?? 'Your child',
             policyVersion: String(item.policyVersion),
             decision: item.decision || 'Not recorded',
             participationAllowed: item.participationAllowed,

@@ -5,7 +5,11 @@ import {
   buildWorkspaceNavigation,
   markCurrentDestination,
 } from '../src/workspace-navigation.js';
-import { destinationDefinitions } from '../src/navigation-model.js';
+import {
+  destinationDefinitions,
+  menuDestinations,
+  navigationContext,
+} from '../src/navigation-model.js';
 import { searchNavigation } from '../src/components/navigation-search.js';
 import { workspaceRecordAction } from '../src/lib/workspace-actions.js';
 import type { SessionData } from '../src/lib/session.js';
@@ -73,20 +77,20 @@ void test('detail pages highlight exactly one destination', () => {
           'Home',
           'People',
           'Programs',
+          'Curriculum',
+          'Marketplace',
           'Operations',
           'Calendar',
           'Messages',
-          'Curriculum',
-          'Marketplace',
         ],
       ],
-      ['Unassigned links', 'many'],
+      ['More', 'many'],
     ],
   );
   assert.deepEqual(current(buildWorkspaceNavigation(session, '/')), ['home']);
   assert.deepEqual(
     current(buildWorkspaceNavigation(session, '/me/settings/activity')),
-    ['settings-activity'],
+    [],
   );
   assert.deepEqual(
     current(buildWorkspaceNavigation(session, '/deployments/abc/credentials')),
@@ -121,51 +125,45 @@ void test('registered detail paths stay current when no destination prefix match
   );
 });
 
-void test('navigation search returns only registered destinations', () => {
-  const groups = buildWorkspaceNavigation(administrator(), '/');
-  const all = searchNavigation(groups, '').flatMap((group) => group.items);
-  const registered = groups.flatMap((group) => group.items);
-  assert.equal(all.length, registered.length);
-  const enrollment = searchNavigation(groups, 'admissions');
-  assert.deepEqual(
-    enrollment.flatMap((group) => group.items.map((item) => item.id)),
-    ['/enrollments'],
+void test('search finds every page the person can open, and no other', () => {
+  const session = administrator();
+  const found = searchNavigation(session, '').flatMap((group) =>
+    group.items.map((item) => item.label),
   );
+  const context = navigationContext(session);
+  const menu = menuDestinations(context);
   assert.deepEqual(
-    searchNavigation(groups, 'unassigned classes').flatMap((group) =>
-      group.items.map((item) => item.label),
-    ),
-    ['Classes', 'Teaching Classes'],
+    found.sort(),
+    destinationDefinitions
+      .filter((item) => menu.includes(item) || item.visible(context))
+      .map((item) => item.label)
+      .sort(),
   );
-  assert.deepEqual(
-    searchNavigation(groups, 'gradebook').map((group) => group.label),
-    ['Unassigned links'],
-  );
+  const labels = (query: string) =>
+    searchNavigation(session, query).map((group) => [
+      group.label,
+      ...group.items.map((item) => item.label),
+    ]);
+  assert.deepEqual(labels('enrollment'), [['More', 'Enrollment']]);
+  // Pages outside the menu stay findable; other roles' pages do not appear.
+  assert.deepEqual(labels('sign-in'), [['Other pages', 'Sign-in & security']]);
+  assert.deepEqual(labels('gradebook'), []);
 });
 
-void test('an organization administrator sees every screen, once', () => {
-  const ids = (session: SessionData) =>
-    buildWorkspaceNavigation(session, '/').flatMap((group) =>
-      group.items.map((item) => item.id),
+void test('More holds only pages the person can open and the menu lacks', () => {
+  const session = administrator();
+  const [menu, more] = buildWorkspaceNavigation(session, '/');
+  const context = navigationContext(session);
+  assert.equal(more?.label, 'More');
+  const menuIds = new Set(menu?.items.map((item) => item.id));
+  for (const item of more?.items ?? []) {
+    assert.equal(menuIds.has(item.id), false, item.id);
+    const definition = destinationDefinitions.find(
+      (candidate) => candidate.id === item.id,
     );
-  assert.deepEqual(
-    ids(administrator()).sort(),
-    destinationDefinitions.map((destination) => destination.id).sort(),
-  );
-  // Everyone else sees only what their own roles open.
-  const base = administrator();
-  const learnerIds = ids({
-    ...base,
-    workspace: {
-      ...base.workspace,
-      roles: ['learner'],
-      capabilities: ['read_learner'],
-    },
-  });
-  assert.ok(learnerIds.includes('learning-attendance'));
-  assert.ok(learnerIds.includes('settings-activity'));
-  for (const id of ['registrar', 'organization-settings', 'family-records'])
-    assert.equal(learnerIds.includes(id), false, id);
+    assert.ok(definition?.visible(context), item.id);
+    assert.equal(definition?.elsewhere, undefined, item.id);
+  }
 });
 
 void test('every Home record kind has a direct action', () => {

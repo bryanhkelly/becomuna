@@ -1,46 +1,25 @@
 import { useAddressNames } from '../lib/use-address-name.js';
-import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { Button, Inline, Link, PageSection } from '@becomuna/brentwood';
 import { MyLearningPage as BrentwoodMyLearningPage } from '@becomuna/brentwood/pages';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { LearnerDailyAgenda } from '../components/learner-daily-agenda.js';
 import { ProgramProgress } from '../components/program-requirements/program-progress.js';
-import {
-  collectLearningClasses,
-  collectPersonalClassPlacements,
-} from '../lib/learner-data.js';
-import { projectMyLearning } from '../lib/my-learning-presentation.js';
+import { LearnerRecordsSection } from '../components/learner-records-section.js';
+import { useMyLearningClasses } from '../lib/my-learning-queries.js';
 import { queryFailure } from '../lib/collection-view.js';
-import { isPersonalContext } from '../lib/personal-context.js';
-import { useSdkQuery } from '../lib/query.js';
 import { useUrlChoice } from '../lib/url-state.js';
 import { MyApplications } from '../components/my-applications.js';
 
-const sections = ['overview', 'classes', 'programs', 'applications'] as const;
+const sections = [
+  'overview',
+  'classes',
+  'programs',
+  'applications',
+  'records',
+] as const;
 
 export function MyLearningPage() {
-  const { client, context, scopeKey, session } = useScopedSdk();
-  const personal = isPersonalContext(session);
-  const learning = useSdkQuery(`${scopeKey}:my-learning`, async (signal) => {
-    const read = { api: context, client };
-    const [classes, placements] = await Promise.all([
-      collectLearningClasses(read, signal),
-      personal
-        ? collectPersonalClassPlacements(read, signal).catch(
-            (cause: unknown) => {
-              if (signal.aborted) throw cause;
-              // Class states are unknown without placements; the page says
-              // the list is partial instead of showing no state.
-              return { items: [], complete: false };
-            },
-          )
-        : Promise.resolve(undefined),
-    ]);
-    const projected = projectMyLearning(classes, placements);
-    return placements && !placements.complete
-      ? { ...projected, complete: false }
-      : projected;
-  });
+  const learning = useMyLearningClasses();
 
   const [section, setSection] = useUrlChoice('section', sections, 'overview');
   const failure = queryFailure(learning);
@@ -63,27 +42,6 @@ export function MyLearningPage() {
         >
           Refresh
         </Button>
-      }
-      relatedNavigation={
-        <Inline>
-          {[
-            { href: '/learning/support', label: 'Support and wellbeing' },
-            { href: '/learning/attendance', label: 'Attendance' },
-            { href: '/learning/classroom-connect', label: 'Classroom Connect' },
-            { href: '/learning/assignments', label: 'Assignments' },
-            { href: '/learning/grades', label: 'Released grades' },
-            { href: '/learning/records', label: 'Issued academic records' },
-            { href: '/learning/report-cards', label: 'Report cards' },
-            { href: '/learning/credentials', label: 'Certificates and badges' },
-            { href: '/learning/course-changes', label: 'Course changes' },
-            { href: '/learning/school', label: 'My school' },
-            { href: '/enrichment', label: 'Summer and after-school' },
-          ].map((item) => (
-            <Link asChild key={item.href}>
-              <RouterLink to={item.href}>{item.label}</RouterLink>
-            </Link>
-          ))}
-        </Inline>
       }
       overview={<LearnerDailyAgenda />}
       sections={[
@@ -117,6 +75,12 @@ export function MyLearningPage() {
               </PageSection>
             ) : null,
         },
+        {
+          id: 'records',
+          label: 'Records',
+          // Records read only while their section is open.
+          content: section === 'records' ? <LearnerRecordsSection /> : null,
+        },
       ]}
       section={section}
       onSectionChange={(id) =>
@@ -148,6 +112,13 @@ export function MyLearningPage() {
                 </RouterLink>
               </Link>
             ))}
+            {item.status.category === 'active' ? (
+              <Link asChild>
+                <RouterLink to="/learning/course-changes">
+                  Request a class change
+                </RouterLink>
+              </Link>
+            ) : null}
           </Inline>
         ),
       }))}

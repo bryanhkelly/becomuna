@@ -21,7 +21,7 @@ import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 
 type StaffTrip =
   paths['/api/v1/field-trips']['get']['responses'][200]['content']['application/json']['items'][number];
-type FamilyTrip =
+type LearnerTrip =
   paths['/api/v1/me/field-trips']['get']['responses'][200]['content']['application/json']['items'][number];
 
 function windowLabel(startsAt: string | null, endsAt: string | null) {
@@ -29,14 +29,14 @@ function windowLabel(startsAt: string | null, endsAt: string | null) {
   return `${formatDateTime(startsAt)} to ${formatDateTime(endsAt)}`;
 }
 
-export function FieldTripsPage({ family = false }: { family?: boolean }) {
+export function FieldTripsPage({ learner = false }: { learner?: boolean }) {
   const { client, headers, scopeKey, operationId } = useScopedSdk();
   const [selectedId, setSelectedId] = useState<string>();
   const command = useSdkMutation<unknown>();
   const staffTrips = useSdkQuery(
     `${scopeKey}:field-trips:${operationId ?? 'none'}`,
     async (signal) => {
-      if (family) return { items: [], nextCursor: null };
+      if (learner) return { items: [], nextCursor: null };
       if (!operationId) throw new Error('Select an operation workspace first.');
       return unwrap(
         await client.GET('/api/v1/field-trips', {
@@ -47,10 +47,10 @@ export function FieldTripsPage({ family = false }: { family?: boolean }) {
       );
     },
   );
-  const familyTrips = useSdkQuery(
+  const learnerTrips = useSdkQuery(
     `${scopeKey}:my-field-trips`,
     async (signal) => {
-      if (!family) return { items: [], nextCursor: null };
+      if (!learner) return { items: [], nextCursor: null };
       return unwrap(
         await client.GET('/api/v1/me/field-trips', { headers, signal }),
       );
@@ -58,8 +58,8 @@ export function FieldTripsPage({ family = false }: { family?: boolean }) {
   );
   const selectedTripId =
     selectedId ??
-    (family
-      ? familyTrips.data?.items[0]?.tripId
+    (learner
+      ? learnerTrips.data?.items[0]?.tripId
       : staffTrips.data?.items[0]?.id);
   const detail = useSdkQuery(
     `${scopeKey}:field-trip:${selectedTripId ?? 'none'}`,
@@ -75,7 +75,7 @@ export function FieldTripsPage({ family = false }: { family?: boolean }) {
     },
   );
 
-  const invitable = !family && detail.data?.state === 'authorized';
+  const invitable = !learner && detail.data?.state === 'authorized';
   const candidates = useSdkQuery(
     `${scopeKey}:field-trip-candidates:${invitable ? selectedTripId : 'none'}`,
     async (signal) => {
@@ -92,7 +92,7 @@ export function FieldTripsPage({ family = false }: { family?: boolean }) {
 
   const refresh = [
     candidates.refetch,
-    family ? familyTrips.refetch : staffTrips.refetch,
+    learner ? learnerTrips.refetch : staffTrips.refetch,
     detail.refetch,
   ];
 
@@ -161,30 +161,30 @@ export function FieldTripsPage({ family = false }: { family?: boolean }) {
     await command.execute(action, { refresh });
   }
 
-  const familyItems = familyTrips.data?.items ?? [];
-  const familyTripRows = [
-    ...new Map(familyItems.map((item) => [item.tripId, item])).values(),
+  const learnerItems = learnerTrips.data?.items ?? [];
+  const learnerTripRows = [
+    ...new Map(learnerItems.map((item) => [item.tripId, item])).values(),
   ];
   const staffItems = staffTrips.data?.items ?? [];
-  const listQuery = family ? familyTrips : staffTrips;
+  const listQuery = learner ? learnerTrips : staffTrips;
   return (
     <FieldTripsView
       frameId="main-content"
       workspace={{
         trips: queryView(listQuery, 'Loading field trips.'),
-        items: family
-          ? familyTripRows.map((trip: FamilyTrip) => ({
+        items: learner
+          ? learnerTripRows.map((trip: LearnerTrip) => ({
               id: trip.tripId,
               title: trip.title,
               destination: trip.destination,
               state: trip.tripState,
               window: windowLabel(trip.startsAt, trip.endsAt),
               invited: String(
-                familyItems.filter((item) => item.tripId === trip.tripId)
+                learnerItems.filter((item) => item.tripId === trip.tripId)
                   .length,
               ),
               confirmed: String(
-                familyItems.filter(
+                learnerItems.filter(
                   (item) =>
                     item.tripId === trip.tripId &&
                     item.participantState === 'confirmed',
@@ -213,8 +213,8 @@ export function FieldTripsPage({ family = false }: { family?: boolean }) {
                 window: windowLabel(detail.data.startsAt, detail.data.endsAt),
                 permissionText:
                   detail.data.permissionText ?? 'No permission statement.',
-                participants: family
-                  ? familyItems
+                participants: learner
+                  ? learnerItems
                       .filter((item) => item.tripId === detail.data?.id)
                       .map((item) => ({
                         id: item.participantId,
@@ -232,8 +232,8 @@ export function FieldTripsPage({ family = false }: { family?: boolean }) {
                           participant.state,
                         ),
                     })),
-                canAuthorize: !family && detail.data.state === 'planned',
-                canComplete: !family && detail.data.state === 'authorized',
+                canAuthorize: !learner && detail.data.state === 'planned',
+                canComplete: !learner && detail.data.state === 'authorized',
               },
             }
           : {}),
@@ -242,7 +242,7 @@ export function FieldTripsPage({ family = false }: { family?: boolean }) {
           : { kind: 'ready', isEmpty: true },
         onRetrySelected: () => void detail.refetch(),
         command: commandState(command, 'Field trip updated.'),
-        ...(!family
+        ...(!learner
           ? {
               proposeForm,
               inviteForm,
@@ -252,7 +252,7 @@ export function FieldTripsPage({ family = false }: { family?: boolean }) {
               })),
             }
           : {}),
-        ...(!family
+        ...(!learner
           ? {
               onAuthorize: (id: string) =>
                 void run(async () =>
@@ -333,10 +333,7 @@ export function FieldTripsPage({ family = false }: { family?: boolean }) {
   );
 }
 
-export function FamilyFieldTripsPage() {
-  return <FieldTripsPage family />;
-}
-
+/** A learner's own invitations. A guardian answers from My Family. */
 export function LearnerFieldTripsPage() {
-  return <FieldTripsPage family />;
+  return <FieldTripsPage learner />;
 }

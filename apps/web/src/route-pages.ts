@@ -511,39 +511,9 @@ export const FieldTripsPage = lazy(() =>
     default: module.FieldTripsPage,
   })),
 );
-export const FamilyFieldTripsPage = lazy(() =>
-  import('./pages/field-trips-page.js').then((module) => ({
-    default: module.FamilyFieldTripsPage,
-  })),
-);
-export const EnrichmentPage = lazy(() =>
-  import('./pages/enrichment-page.js').then((module) => ({
-    default: module.EnrichmentPage,
-  })),
-);
 export const SchoolYearSetupPage = lazy(() =>
   import('./pages/school-year-setup-page.js').then((module) => ({
     default: module.SchoolYearSetupPage,
-  })),
-);
-export const FamilyCourseChangesPage = lazy(() =>
-  import('./pages/family-school-page.js').then((module) => ({
-    default: module.FamilyCourseChangesPage,
-  })),
-);
-export const FamilyRecordsTransferPage = lazy(() =>
-  import('./pages/family-school-page.js').then((module) => ({
-    default: module.FamilyRecordsTransferPage,
-  })),
-);
-export const FamilyHealthPage = lazy(() =>
-  import('./pages/family-school-page.js').then((module) => ({
-    default: module.FamilyHealthPage,
-  })),
-);
-export const FamilyCredentialDeliveryPage = lazy(() =>
-  import('./pages/family-school-page.js').then((module) => ({
-    default: module.FamilyCredentialDeliveryPage,
   })),
 );
 export const RegistrarCourseChangesPage = lazy(() =>
@@ -576,11 +546,6 @@ export const LearningCourseChangesPage = lazy(() =>
     default: module.LearningCourseChangesPage,
   })),
 );
-export const LearningSchoolPage = lazy(() =>
-  import('./pages/learning-school-page.js').then((module) => ({
-    default: module.LearningSchoolPage,
-  })),
-);
 export const LearnerFieldTripsPage = lazy(() =>
   import('./pages/field-trips-page.js').then((module) => ({
     default: module.LearnerFieldTripsPage,
@@ -596,18 +561,23 @@ export const SiteDayPage = lazy(() =>
     default: module.SiteDayPage,
   })),
 );
-export const FamilyLaunchPage = lazy(() =>
-  import('./pages/launch-paths-page.js').then((module) => ({
-    default: module.FamilyLaunchPage,
+export const LearnerHomePage = lazy(() =>
+  import('./pages/learner-home-page.js').then((module) => ({
+    default: module.LearnerHomePage,
   })),
 );
-export const StudentLaunchPage = lazy(() =>
-  import('./pages/launch-paths-page.js').then((module) => ({
-    default: module.StudentLaunchPage,
+export const FamilyHomePage = lazy(() =>
+  import('./pages/family-home-page.js').then((module) => ({
+    default: module.FamilyHomePage,
   })),
 );
-export const StaffLaunchPage = lazy(() =>
-  import('./pages/launch-paths-page.js').then((module) => ({
-    default: module.StaffLaunchPage,
+export const RegistrarHomePage = lazy(() =>
+  import('./pages/registrar-home-page.js').then((module) => ({
+    default: module.RegistrarHomePage,
+  })),
+);
+export const SiteLeaderHomePage = lazy(() =>
+  import('./pages/site-leader-home-page.js').then((module) => ({
+    default: module.SiteLeaderHomePage,
   })),
 );
