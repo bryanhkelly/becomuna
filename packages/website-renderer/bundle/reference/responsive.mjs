@@ -10,10 +10,22 @@ export function responsiveCss() {
 .wt-nav a,.wt-subnav a{display:inline-flex;align-items:center;min-height:44px;max-width:100%;overflow-wrap:anywhere}
 .wt-nav li{min-width:0;max-width:100%}
 .wt-subnav a{font-size:.85rem;font-weight:500}
-.wt-nav-toggle{justify-self:end;align-self:center;white-space:nowrap}
+/* Sub-pages open on request at desktop widths; the script hides the list only when its toggle is available. */
+.wt-subnav-toggle{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin-inline-start:-.35rem;padding:0;border:0;border-radius:var(--wt-radius);background:none;color:var(--wt-ink);cursor:pointer;vertical-align:middle}
+.wt-subnav-toggle::after{content:"";width:.5rem;height:.5rem;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-25%) rotate(45deg)}
+.wt-subnav-toggle[aria-expanded=true]::after{transform:translateY(25%) rotate(225deg)}
+.wt-nav>.is-current-section>a{text-decoration:underline;text-decoration-color:var(--wt-accent)}
 @media(min-width:800px){
-.wt-masthead--compact .wt-masthead__inner,.wt-masthead--minimal .wt-masthead__inner,.wt-masthead--action .wt-masthead__inner,.wt-masthead--search .wt-masthead__inner{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:start;gap:1.5rem}
+.wt-nav>li:has(>.wt-subnav-toggle:not([hidden])){position:relative;display:flex;align-items:center}
+.wt-subnav-toggle:not([hidden])+.wt-subnav{position:absolute;top:100%;inset-inline-start:-.75rem;z-index:5;width:max-content;max-width:min(20rem,80vw);padding:.35rem .75rem;background:var(--wt-canvas);border:1px solid var(--wt-line);border-radius:var(--wt-radius);box-shadow:0 8px 24px color-mix(in srgb,var(--wt-ink) 16%,transparent);text-align:start}
+.wt-subnav-toggle:not([hidden])+.wt-subnav[data-align=end]{inset-inline:auto 0}
+}
+.wt-nav-toggle{justify-self:end;align-self:center;white-space:nowrap}
+@media(min-width:1080px){
+.wt-masthead--compact .wt-masthead__inner,.wt-masthead--minimal .wt-masthead__inner,.wt-masthead--action .wt-masthead__inner,.wt-masthead--search .wt-masthead__inner{display:grid;grid-template-columns:minmax(10rem,1fr) fit-content(calc(100% - 11.5rem));align-items:center;gap:1.5rem}
 .wt-masthead--compact .wt-nav,.wt-masthead--minimal .wt-nav,.wt-masthead--action .wt-nav,.wt-masthead--search .wt-nav{margin:0;justify-content:flex-end;gap:.2rem 1rem}
+}
+@media(min-width:800px){
 .wt-masthead--classic .wt-brand,.wt-masthead--journal .wt-brand{text-align:center}
 .wt-masthead--classic .wt-nav,.wt-masthead--journal .wt-nav,.wt-masthead--community .wt-nav{justify-content:center}
 .wt-masthead--journal .wt-nav{border-top:1px solid var(--wt-line);padding-top:.5rem}

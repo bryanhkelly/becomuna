@@ -163,6 +163,31 @@
       "implemented": true
     },
     {
+      "component": "home-support",
+      "variant": "band",
+      "implemented": true
+    },
+    {
+      "component": "home-support",
+      "variant": "bar",
+      "implemented": true
+    },
+    {
+      "component": "home-support",
+      "variant": "columns",
+      "implemented": true
+    },
+    {
+      "component": "home-support",
+      "variant": "index",
+      "implemented": true
+    },
+    {
+      "component": "home-support",
+      "variant": "pills",
+      "implemented": true
+    },
+    {
       "component": "page-intro",
       "variant": "default",
       "implemented": true
@@ -270,6 +295,61 @@
     {
       "component": "item-collection",
       "variant": "destinations",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "alternating",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "blocks",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "columns",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "contents",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "dense",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "kinds",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "media-list",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "mosaic",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "panel",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "panorama",
+      "implemented": true
+    },
+    {
+      "component": "item-collection",
+      "variant": "register",
       "implemented": true
     },
     {

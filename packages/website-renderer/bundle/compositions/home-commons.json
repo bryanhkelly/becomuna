@@ -25,23 +25,23 @@
       ]
     },
     {
+      "id": "featured",
+      "components": [
+        {
+          "component": "item-collection",
+          "variant": "kinds",
+          "bind": {
+            "scope": "page"
+          }
+        }
+      ]
+    },
+    {
       "id": "support",
       "components": [
         {
           "component": "home-support",
           "variant": "auto"
-        }
-      ]
-    },
-    {
-      "id": "featured",
-      "components": [
-        {
-          "component": "item-collection",
-          "variant": "featured",
-          "bind": {
-            "scope": "page"
-          }
         }
       ]
     },

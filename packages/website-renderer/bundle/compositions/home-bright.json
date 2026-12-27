@@ -29,7 +29,7 @@
       "components": [
         {
           "component": "home-support",
-          "variant": "auto"
+          "variant": "pills"
         }
       ]
     },
@@ -38,7 +38,7 @@
       "components": [
         {
           "component": "item-collection",
-          "variant": "featured",
+          "variant": "blocks",
           "bind": {
             "scope": "page"
           }

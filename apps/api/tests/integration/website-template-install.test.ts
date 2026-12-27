@@ -153,7 +153,7 @@ void test(
       await signIn('staff-a');
       const body = siteReleaseInstallPayload();
       assert.equal(body.packs.length, 11);
-      // 0193 seeds the catalog: every design is offered before any install.
+      // 0196 seeds the catalog: every design is offered before any install.
       const shipped = await client.GET('/api/v1/website-templates', {
         headers,
       });
@@ -213,7 +213,7 @@ void test(
         body.packs.map((pack) => pack.code),
       );
       // Installing the release that shipped changes nothing.
-      assert.ok(rows.every((row) => row.replayed && row.revision === 4));
+      assert.ok(rows.every((row) => row.replayed && row.revision === 5));
       assert.deepEqual(
         rows.map((row) => row.versionId),
         shippedVersions,
@@ -255,7 +255,7 @@ void test(
           `SELECT count(*) FROM website_template_versions
            WHERE contract->>'kind' = 'becomuna-website-pack/v2'`,
         ),
-        '44',
+        '55',
       );
       // The migration is the record of the shipped designs; a replay writes
       // no audit event.
@@ -332,7 +332,7 @@ void test(
       for (const row of upgraded.data?.installed ?? []) {
         if (row.code === 'classic') {
           assert.equal(row.replayed, false);
-          assert.equal(row.revision, 5);
+          assert.equal(row.revision, 6);
           assert.notEqual(row.versionId, stale);
         } else {
           assert.equal(row.replayed, true, row.code);

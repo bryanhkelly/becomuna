@@ -14,6 +14,8 @@ export function renderRegions(regions, ctx, budget, registry = null) {
     seen.add(region.id);
     enterNode(budget);
     const inner = renderNodes(region.components ?? [], ctx, budget, registry);
+    // A region whose components had nothing to show leaves no empty labelled section behind.
+    if (!inner.trim() && region.id !== 'masthead' && region.id !== 'footer') { leaveNode(budget); continue; }
     const tag = region.id === 'masthead' ? 'header' : region.id === 'footer' ? 'footer' : 'section';
     const labelled =
       region.id === 'masthead'
