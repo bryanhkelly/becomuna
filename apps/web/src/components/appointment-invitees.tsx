@@ -1,3 +1,5 @@
+import { guestStatus } from '../lib/event-guest-text.js';
+import { useEventGuests } from '../lib/event-guests.js';
 import { unwrap } from '../lib/api.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
@@ -21,13 +23,22 @@ export function AppointmentInvitees({
   const { client } = useScopedSdk();
   const invite = useSdkMutation<unknown>();
   const remove = useSdkMutation<unknown>();
-  const pending = disabled || invite.pending || remove.pending;
+  const guests = useEventGuests(eventId, refresh);
+  const pending =
+    disabled || invite.pending || remove.pending || guests.pending;
 
   return (
     <div className="page-stack">
       <InviteePicker
         value={invitees}
-        disabled={pending || invitees.length >= 25}
+        disabled={pending}
+        guests={guests.guests.map((guest) => ({
+          key: guest.id,
+          email: guest.email,
+          status: guestStatus(guest),
+        }))}
+        onInviteEmail={guests.invite}
+        onRemoveGuest={guests.remove}
         onChange={(next) => {
           const added = next.find(
             (person) =>
@@ -71,6 +82,7 @@ export function AppointmentInvitees({
       />
       {invite.error instanceof Error ? <p>{invite.error.message}</p> : null}
       {remove.error instanceof Error ? <p>{remove.error.message}</p> : null}
+      {guests.error instanceof Error ? <p>{guests.error.message}</p> : null}
     </div>
   );
 }

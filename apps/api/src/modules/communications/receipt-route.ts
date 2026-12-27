@@ -6,6 +6,7 @@ import {
   type CampaignReceiptRepository,
 } from './dispatch-receipts.js';
 import { createCampaignDispatchRepository } from './dispatch-repository.js';
+import { createGuestInvitationDispatchRepository } from './guest-invitation-dispatch.js';
 import {
   combinedReceiptRepository,
   createNotificationDigestRepository,
@@ -52,6 +53,7 @@ export function loadResendReceiptTarget(
           campaigns,
           createNotificationDispatchRepository(database, notifications),
           createNotificationDigestRepository(database, notifications),
+          createGuestInvitationDispatchRepository(database, notifications),
         )
       : campaigns,
     close: () => database.close(),

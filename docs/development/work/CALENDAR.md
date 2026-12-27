@@ -72,6 +72,7 @@ Event registration, waitlists and attendance are out of scope. Class registratio
   - A personal appointment belongs to the person who makes it and needs no organization or operation. It can be related to an organization, program or class the person takes part in (`listMyCalendarRelations`). The relation is a label for its participants and gives nobody else access.
   - Invitees are people the person shares an active operation with, organization-level staff of an organization they are also staff in, and people whose directory they read. Sharing an organization as a learner or guardian is not enough.
   - Appointments made in an operation before this keep it. The commands still accept `operationId` for clients loaded before the release; it is deprecated.
+- Migration `0197-calendar-guests` (product-owner directed December 27; not applied to primary): people without an account are invited to any event or appointment by email address, answer from the emailed link and appear in the invitee list as External. See [outside guests](../../product/SCHEDULING-AND-CALENDAR.md#outside-guests).
 
 Not in scope: event registration, waitlist and attendance, two-way external calendar sync, tickets and payments, drag-and-drop.
 

@@ -1,5 +1,5 @@
 import type { CalendarCreateForm } from '@becomuna/brentwood/pages';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { viewerTimeZone } from '../lib/format.js';
 import type { OperationField } from '../lib/operation-draft.js';
@@ -114,10 +114,15 @@ export function useAppointmentCreate({
   const draftKey = open ? `open:${slot?.start ?? ''}` : 'closed';
   const form = usePageForm(prefilled, add, draftKey);
   const [invitees, setInvitees] = useState<Invitee[]>([]);
+  const [guestEmails, setGuestEmails] = useState<string[]>([]);
+  // Set once the appointment is saved, so a retry only invites who is left.
+  const saved = useRef<{ id: string; body: string } | null>(null);
   const [related, setRelated] = useState<AppointmentRelation | null>(null);
   const [acknowledgedBusy, setAcknowledgedBusy] = useState('');
   useEffect(() => {
     setInvitees([]);
+    setGuestEmails([]);
+    saved.current = null;
     setRelated(null);
     setAcknowledgedBusy('');
     add.reset();
@@ -143,7 +148,18 @@ export function useAppointmentCreate({
             ? { relatedTo: { kind: related.kind, id: related.id } }
             : {}),
         };
-        if (invitees.length) {
+        const repeats =
+          repeat === 'daily' || repeat === 'weekly' || repeat === 'monthly';
+        if (repeats && guestEmails.length)
+          throw new Error(
+            'People outside Becomuna cannot be invited to a repeating appointment yet. Remove their email addresses, then invite them from each appointment.',
+          );
+        const payload = JSON.stringify(body);
+        if (saved.current && saved.current.body !== payload)
+          throw new Error(
+            'This appointment is already saved. Close this form and open the appointment to change it.',
+          );
+        if (invitees.length && !saved.current) {
           const busyKey = [
             body.startsAt,
             body.endsAt,
@@ -170,13 +186,32 @@ export function useAppointmentCreate({
             );
           }
         }
-        if (repeat !== 'daily' && repeat !== 'weekly' && repeat !== 'monthly') {
-          return unwrap(
-            await client.PUT('/api/v1/me/calendar/events/{eventId}', {
-              params: { path: { eventId: key } },
-              body,
-            }),
-          );
+        if (!repeats) {
+          if (!saved.current) {
+            const created = unwrap(
+              await client.PUT('/api/v1/me/calendar/events/{eventId}', {
+                params: { path: { eventId: key } },
+                body,
+              }),
+            );
+            saved.current = { id: created.id, body: payload };
+          }
+          const { id } = saved.current;
+          for (const email of guestEmails) {
+            try {
+              unwrap(
+                await client.POST('/api/v1/calendar-events/{eventId}/guests', {
+                  params: { path: { eventId: id } },
+                  body: { email },
+                }),
+              );
+            } catch (error) {
+              throw new Error(
+                `The appointment was added, but ${email} was not invited. ${error instanceof Error ? error.message : 'Try again.'}`,
+              );
+            }
+          }
+          return { id };
         }
         const series = unwrap(
           await client.PUT('/api/v1/me/calendar/series/{seriesId}', {
@@ -207,6 +242,17 @@ export function useAppointmentCreate({
           setInvitees(next);
           add.reset();
         }}
+        guests={guestEmails.map((email) => ({ key: email, email }))}
+        onInviteEmail={(email) => {
+          setGuestEmails((current) =>
+            current.includes(email) ? current : [...current, email],
+          );
+          add.reset();
+        }}
+        onRemoveGuest={(email) => {
+          setGuestEmails((current) => current.filter((item) => item !== email));
+          add.reset();
+        }}
         disabled={add.pending}
       />
     ),
@@ -234,7 +280,11 @@ export function useAppointmentCreate({
       },
       onDraftChange: (next) => form.update(next),
       errors: form.errors,
-      dirty: form.dirty || invitees.length > 0 || related !== null,
+      dirty:
+        form.dirty ||
+        invitees.length > 0 ||
+        guestEmails.length > 0 ||
+        related !== null,
       command: commandState(add, 'Appointment added.'),
       onSubmit: submit,
     },

@@ -302,6 +302,10 @@
       "status": "canonical",
       "brentwood": "DocumentPage"
     },
+    "event-invitation-page.tsx": {
+      "status": "exempt",
+      "reason": "Anonymous invitation reply for people without an account."
+    },
     "public-event-page.tsx": {
       "status": "exempt",
       "reason": "Public partner-branded website surface."

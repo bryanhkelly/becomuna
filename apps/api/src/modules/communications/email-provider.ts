@@ -10,8 +10,16 @@ export interface EmailMessage {
   html?: string;
   /** Extra provider headers, such as List-Unsubscribe; never content. */
   headers?: Readonly<Record<string, string>>;
+  /** Small text files, such as a calendar file. */
+  attachments?: readonly EmailAttachment[];
   deliveryId: string;
   idempotencyKey: string;
+}
+
+export interface EmailAttachment {
+  filename: string;
+  contentType: string;
+  content: string;
 }
 
 export type EmailSubmission =
