@@ -10,12 +10,12 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
-import type { FileStorage } from '../files/storage.js';
 import {
   createMaterialService,
   type Page,
   type PublishMaterial,
   type PurchaseMaterial,
+  type MaterialStorage,
 } from './material-service.js';
 
 export const text = { type: 'string' } as const;
@@ -48,7 +48,7 @@ type MaterialPath = { materialId: string };
 export function registerMaterialRoutes(
   app: FastifyInstance,
   database: Database,
-  storage: FileStorage | undefined,
+  storage: MaterialStorage | undefined,
 ) {
   const service = createMaterialService(database, storage);
   const organization = '/api/v1/organizations/:organizationId';

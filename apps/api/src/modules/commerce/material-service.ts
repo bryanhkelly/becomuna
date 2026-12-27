@@ -10,7 +10,6 @@ import {
 } from '../../foundation/errors.js';
 import { instant, pageInput, pageOf } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
-import type { FileStorage } from '../files/storage.js';
 import * as repository from './material-repository.js';
 
 export type Page = { limit?: number; cursor?: string };
@@ -35,11 +34,25 @@ const scoped = (principal: Principal, id: string) =>
 const session = (principal: Principal) =>
   [principal.sessionId, principal.digest] as const;
 
+/** What selling files needs of private storage: a link to one file. */
+export interface MaterialStorage {
+  createDownload(
+    object: {
+      organizationId: string;
+      assetId: string;
+      contentType: string;
+      size: number;
+      sha256: string;
+    },
+    expiresInSeconds?: number,
+  ): string;
+}
+
 /** Downloadable files an organization sells. Paying for one, its receipt and
  * its refund use the shared purchase commands. */
 export function createMaterialService(
   database: Database,
-  storage: FileStorage | undefined,
+  storage: MaterialStorage | undefined,
 ) {
   return {
     publish(credential: string, organizationId: string, body: PublishMaterial) {
