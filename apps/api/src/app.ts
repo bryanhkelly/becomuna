@@ -695,9 +695,9 @@ export async function createApp(
 }
 
 /** Path segments that are themselves a secret: whoever has the link may
- * read a calendar feed or unsubscribe someone. */
+ * read a calendar feed, answer an invitation or unsubscribe someone. */
 const secretPath =
-  /^(\/api\/v1\/public\/(?:calendar-feeds|campaign-unsubscribes|notification-unsubscribes)\/)[^/?#]+/;
+  /^(\/api\/v1\/public\/(?:calendar-feeds|campaign-unsubscribes|notification-unsubscribes|event-invitations|event-invitation-email-stops)\/)[^/?#]+/;
 const secretQuery = /^(?:token|code|state|key|signature|secret)$/i;
 
 /** A request address as the log keeps it: secret link segments and the

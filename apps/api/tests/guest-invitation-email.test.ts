@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { calendarFileDocument } from '../src/foundation/calendar-file.js';
+import { urlForLog } from '../src/app.js';
+import {
+  guestEmail,
+  type GuestEmailContent,
+} from '../src/modules/communications/guest-invitation-dispatch.js';
+
+const content: GuestEmailContent = {
+  eventId: 'F9700000-0000-4000-8000-000000000001',
+  title: 'Open house',
+  preparedAt: '2026-12-27T10:00:00Z',
+  startsAt: '2027-01-15T23:00:00Z',
+  endsAt: '2027-01-16T00:30:00Z',
+  timezone: 'America/New_York',
+  organizationName: 'Harbor School',
+  organizerName: 'Sam Lee',
+};
+const token = '10000000-0000-4000-8000-000000000001';
+const origin = 'https://app.example.test';
+
+void test('an invitation names the organizer and gives the event time zone', () => {
+  const email = guestEmail('invitation', content, 0, token, origin);
+  assert.equal(email.subject, 'Invitation: Open house');
+  assert.match(
+    email.text,
+    /^Sam Lee \(Harbor School\) invited you to Open house\./,
+  );
+  assert.match(email.text, /Friday, January 15, 2027 at 6:00\sPM/);
+  assert.ok(email.text.includes(`${origin}/event-invitations/${token}`));
+  assert.ok(email.text.includes(`${origin}/unsubscribe/invitations/${token}`));
+});
+
+void test('a title cannot add header or body lines', () => {
+  const email = guestEmail(
+    'update',
+    { ...content, title: 'Tour\r\nBcc: x@example.test\u2028Next' },
+    1,
+    token,
+    origin,
+  );
+  assert.equal(
+    email.subject,
+    'Updated invitation: Tour Bcc: x@example.test Next',
+  );
+  assert.ok(!email.text.includes('\nBcc:'));
+  assert.ok(!email.attachments[0]?.content.includes('\r\nBcc:'));
+});
+
+void test('the calendar file keeps one identity and rises in sequence', () => {
+  const file = (kind: 'invitation' | 'cancellation' | 'removal', n: number) =>
+    guestEmail(kind, content, n, token, origin).attachments[0]?.content ?? '';
+  const first = file('invitation', 0);
+  const last = file('cancellation', 2);
+  const uid = /UID:(.*)\r\n/;
+  assert.equal(uid.exec(first)?.[1], uid.exec(last)?.[1]);
+  assert.match(first, /SEQUENCE:0\r\n/);
+  assert.match(last, /SEQUENCE:2\r\n/);
+  assert.match(first, /STATUS:CONFIRMED/);
+  assert.match(last, /STATUS:CANCELLED/);
+  assert.match(file('removal', 1), /STATUS:CANCELLED/);
+  assert.ok(!last.includes('event-invitations'));
+  assert.equal(first, file('invitation', 0));
+});
+
+void test('calendar lines stay within 75 octets', () => {
+  const file = calendarFileDocument({
+    id: content.eventId,
+    title: 'é'.repeat(120),
+    startsAt: new Date(content.startsAt),
+    endsAt: new Date(content.endsAt),
+    preparedAt: new Date(content.preparedAt),
+    sequence: 0,
+    cancelled: false,
+  });
+  for (const line of file.split('\r\n'))
+    assert.ok(Buffer.byteLength(line) <= 75, line);
+});
+
+void test('the log never keeps an invitation token', () => {
+  for (const path of ['event-invitations', 'event-invitation-email-stops'])
+    assert.ok(!urlForLog(`/api/v1/public/${path}/${token}`).includes(token));
+  assert.equal(
+    urlForLog(`/api/v1/public/event-invitations/${token}/response`),
+    '/api/v1/public/event-invitations/[redacted]/response',
+  );
+});

@@ -27,6 +27,39 @@ void describe('Email provider transport', () => {
     assert.equal(loadEmailProvider({ RESEND_API_KEY: 'test' })?.name, 'resend');
   });
 
+  void it('sends small files as base64 and refuses unsafe file names', async () => {
+    let body = '';
+    let calls = 0;
+    const provider = createResendProvider('test', (_input, init) => {
+      calls += 1;
+      body = typeof init?.body === 'string' ? init.body : '';
+      return Promise.resolve(Response.json({ id: 'provider-124' }));
+    });
+    const file = {
+      filename: 'invitation.ics',
+      contentType: 'text/calendar; charset=utf-8',
+      content: 'BEGIN:VCALENDAR é',
+    };
+    await provider.send({ ...message, attachments: [file] });
+    assert.deepEqual(
+      (JSON.parse(body) as { attachments: unknown }).attachments,
+      [
+        {
+          filename: 'invitation.ics',
+          content_type: 'text/calendar; charset=utf-8',
+          content: Buffer.from(file.content).toString('base64'),
+        },
+      ],
+    );
+    await assert.rejects(
+      provider.send({
+        ...message,
+        attachments: [{ ...file, filename: '../a\r\nb.ics' }],
+      }),
+    );
+    assert.equal(calls, 1);
+  });
+
   void it('submits a stable message and returns acceptance, not delivery', async () => {
     const calls: RequestInit[] = [];
     const request: typeof fetch = (input, init) => {

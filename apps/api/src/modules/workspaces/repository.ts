@@ -300,6 +300,93 @@ export function changePersonalCalendarEvent(
   );
 }
 
+export interface CalendarGuestRow extends QueryResultRow {
+  guest_id: string;
+  email: string;
+  response_state: 'invited' | 'accepted' | 'declined' | 'tentative';
+  responded_at: Date | null;
+  email_state: 'waiting' | 'queued' | 'sent' | 'not_delivered';
+}
+
+/** Whether the actor organizes the event; guests are listed only then. */
+export function calendarGuestEvent(sql: Sql, eventId: string) {
+  return sql.query<{ event_id: string | null }>(
+    `SELECT becomuna_auth.calendar_guest_event($1) AS event_id`,
+    [eventId],
+  );
+}
+
+export function calendarEventGuests(sql: Sql, eventId: string) {
+  return sql.query<CalendarGuestRow>(
+    `SELECT guest_id, email, response_state, responded_at, email_state
+     FROM becomuna_auth.calendar_event_guests($1)`,
+    [eventId],
+  );
+}
+
+export function inviteCalendarGuest(
+  sql: Sql,
+  input: { sessionId: string; digest: string; eventId: string; email: string },
+) {
+  return sql.query<{ invited_person_id: string | null }>(
+    `SELECT invited_person_id
+     FROM becomuna_auth.invite_calendar_guest($1, $2, $3, $4)`,
+    [input.sessionId, input.digest, input.eventId, input.email],
+  );
+}
+
+export function removeCalendarGuest(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    eventId: string;
+    guestId: string;
+  },
+) {
+  return sql.query(
+    `SELECT becomuna_auth.remove_calendar_guest($1, $2, $3, $4)`,
+    [input.sessionId, input.digest, input.eventId, input.guestId],
+  );
+}
+
+export interface GuestInvitationRow extends QueryResultRow {
+  event_id: string;
+  title: string;
+  description: string | null;
+  event_state: 'scheduled' | 'cancelled' | 'completed';
+  starts_at: Date;
+  ends_at: Date;
+  timezone: string;
+  organizer_name: string | null;
+  organization_name: string | null;
+  location_name: string | null;
+  meeting_url: string | null;
+  response_state: 'invited' | 'accepted' | 'declined' | 'tentative';
+  can_respond: boolean;
+}
+
+export function guestInvitation(sql: Sql, token: string) {
+  return sql.query<GuestInvitationRow>(
+    `SELECT event_id, title, description, event_state, starts_at, ends_at,
+            timezone, organizer_name, organization_name, location_name,
+            meeting_url, response_state, can_respond
+     FROM becomuna_auth.calendar_guest_invitation($1)`,
+    [token],
+  );
+}
+
+export function answerGuestInvitation(
+  sql: Sql,
+  token: string,
+  response: 'accepted' | 'declined' | 'tentative',
+) {
+  return sql.query(
+    `SELECT becomuna_auth.answer_calendar_guest_invitation($1, $2)`,
+    [token, response],
+  );
+}
+
 export function invitePersonalCalendarEventPerson(
   sql: Sql,
   input: {

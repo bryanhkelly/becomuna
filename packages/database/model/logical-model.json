@@ -47627,6 +47627,234 @@
       "verbs": "Grant or revoke contact sharing",
       "history": "A new decision revokes the earlier share and keeps its row; no audit event",
       "security": "No direct table access; read and written only through the 0194 functions, which authorize the actor"
+    },
+    "calendar_guests": {
+      "domain": "04 SIS and operations",
+      "meaning": "A person outside Becomuna invited by email address to one appointment or organization event",
+      "introduced_by_forward": "0197-calendar-guests.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendar_events.id"
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "access_token",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "invited_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "invited_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "response_state",
+          "type": "text",
+          "nullable": false,
+          "default": "'invited'"
+        },
+        {
+          "name": "responded_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "removed_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "access_token"
+        ],
+        [
+          "event_id",
+          "email"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "calendar_guests_email_check",
+          "kind": "check",
+          "expression": "email = lower(btrim(email)) AND length(email) BETWEEN 3 AND 254"
+        },
+        {
+          "name": "calendar_guests_response_allowed",
+          "kind": "check",
+          "expression": "response_state IN ('invited', 'accepted', 'declined', 'tentative')"
+        },
+        {
+          "name": "calendar_guests_response_timestamp",
+          "kind": "check",
+          "expression": "(response_state = 'invited') = (responded_at IS NULL)"
+        }
+      ],
+      "constraints": [
+        "A guest is not a person or a prospect; one row per event and address"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "invited_by",
+            "invited_at"
+          ]
+        }
+      ],
+      "verbs": "Invited and removed by the event's organizers; answered with the emailed link",
+      "history": "Removal is kept; inviting again issues a new link; audit events record each change",
+      "security": "Organizers read guests without the token; the token shows and answers that event only"
+    },
+    "calendar_guest_deliveries": {
+      "domain": "04 SIS and operations",
+      "meaning": "One email to a calendar guest: an invitation, update, cancellation or removal",
+      "introduced_by_forward": "0197-calendar-guests.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "guest_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendar_guests.id"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "sequence",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "content",
+          "type": "jsonb",
+          "nullable": true
+        },
+        {
+          "name": "provider_ref",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "attempted_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "guest_id",
+          "sequence"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "calendar_guest_deliveries_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('invitation', 'update', 'cancellation', 'removal')"
+        },
+        {
+          "name": "calendar_guest_deliveries_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('queued', 'unconfirmed', 'accepted', 'sent', 'delivered', 'failed', 'suppressed', 'bounced', 'complained')"
+        }
+      ],
+      "constraints": [
+        "The first attempt fixes the content; same lease, attempt, outcome and receipt contract as notification email"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Queued by event changes; claimed, attempted and receipted by the communications worker only",
+      "history": "Delivery evidence is kept in domain_events under the calendar_guest_delivery aggregate",
+      "security": "Communications worker functions only; no application or direct table access"
+    },
+    "calendar_guest_email_blocks": {
+      "domain": "04 SIS and operations",
+      "meaning": "An address that asked for no more calendar invitation email",
+      "introduced_by_forward": "0197-calendar-guests.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "email"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "calendar_guest_email_blocks_email_check",
+          "kind": "check",
+          "expression": "email = lower(btrim(email)) AND length(email) BETWEEN 3 AND 254"
+        }
+      ],
+      "constraints": [
+        "Applies to every organizer"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Added with the emailed link",
+      "history": "Kept",
+      "security": "Written with the emailed link; read by the sending decision only"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
