@@ -791,6 +791,52 @@ export function createProgramsService(database: Database) {
         },
       );
     },
+    staffClassEnrollments(
+      credential: string,
+      organizationId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withAttributedPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const { workspace } = principal;
+          if (workspace.organizationId !== organizationId) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          const rows = await repository.staffClassEnrollments(
+            sql,
+            organizationId,
+            workspace.operationId,
+            workspace.siteScoped ? workspace.siteId : null,
+            fetchLimit,
+            after,
+          );
+          const page = pageOf(
+            rows.rows,
+            limit,
+            (item) => item.class_enrollment_id,
+          );
+          return {
+            items: page.items.map((item) => ({
+              classEnrollmentId: item.class_enrollment_id,
+              enrollmentId: item.enrollment_id,
+              personId: item.person_id,
+              learnerName: item.learner_name,
+              classId: item.class_id,
+              classTitle: item.class_title,
+              deploymentId: item.deployment_id,
+              deploymentName: item.deployment_name,
+              state: item.state,
+              creditMode: item.credit_mode,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
     registrarAdmissionQueue(
       credential: string,
       operationId: string,

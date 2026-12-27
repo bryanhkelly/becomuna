@@ -1,4 +1,8 @@
 import { codeLabel } from './format.js';
+import {
+  isPersonalContext,
+  type PersonalIdentity,
+} from './personal-context.js';
 
 /** What people call each credit type. */
 export const creditModeLabels: Readonly<Record<string, string>> = {
@@ -16,6 +20,31 @@ export interface NamedEnrollment {
   programName: string;
   state: string;
   mode: string;
+}
+
+/** Class enrollments of the site's learners, which the API already names. */
+export function siteEnrollments(
+  items: readonly {
+    classEnrollmentId: string;
+    learnerName: string;
+    classId: string;
+    classTitle: string;
+    deploymentId: string;
+    deploymentName: string;
+    state: string;
+    creditMode: string;
+  }[],
+): NamedEnrollment[] {
+  return items.map((item) => ({
+    id: item.classEnrollmentId,
+    learner: item.learnerName,
+    classId: item.classId,
+    className: item.classTitle,
+    deploymentId: item.deploymentId,
+    programName: item.deploymentName,
+    state: codeLabel(item.state),
+    mode: creditModeLabels[item.creditMode] ?? codeLabel(item.creditMode),
+  }));
 }
 
 /**
@@ -63,4 +92,27 @@ export function namedEnrollments(
       mode: creditModeLabels[item.creditMode] ?? codeLabel(item.creditMode),
     };
   });
+}
+
+/**
+ * Whether the page lists the workspace's enrollments: for staff who manage it
+ * or write its enrollment, as themselves. The API decides each read.
+ */
+export function readsSiteEnrollments(
+  session:
+    | (PersonalIdentity & {
+        workspace: {
+          organizationId: string | null;
+          capabilities: readonly string[];
+        };
+      })
+    | undefined,
+): boolean {
+  return (
+    Boolean(session?.workspace.organizationId) &&
+    isPersonalContext(session) &&
+    ['write_enrollment', 'manage_organization'].some((capability) =>
+      session?.workspace.capabilities.includes(capability),
+    )
+  );
 }

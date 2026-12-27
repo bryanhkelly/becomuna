@@ -2163,6 +2163,16 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0214-website-design-catalog-1-23 and recorded its artifact checksum",
       "skippedMessage": "skipped 0214-website-design-catalog-1-23; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0215-site-class-enrollments",
+      "sql": "0215-site-class-enrollments.sql",
+      "modelSha256": "bdfc0cfed0f2b9056da0a40e4a25174cea5d08d3e54fc398cf1d1273288467f4",
+      "schemaSha256": "77a15778d51e40af168d047550ce3519c6b0fd52f2f964def568b8fdbe4bf946",
+      "artifact": "../forward/0215-site-class-enrollments.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0215-site-class-enrollments and recorded its artifact checksum",
+      "skippedMessage": "skipped 0215-site-class-enrollments; recorded checksum matches the forward artifact"
     }
   ]
 }

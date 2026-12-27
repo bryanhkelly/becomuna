@@ -3,7 +3,6 @@ import {
   EnrollmentOperationsPage as EnrollmentOperationsView,
   type EnrollmentCommandDrafts,
 } from '@becomuna/brentwood/pages';
-import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { deploymentRecordLink } from '../lib/person-record-links.js';
 import {
@@ -16,11 +15,7 @@ import { EnrollmentQueues } from '../components/enrollment-queues.js';
 import { useAdministrationForm } from '../lib/administration-form.js';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
-import { useMyProgramEnrollments } from '../lib/enrollment-queries.js';
-import { namedEnrollments } from '../lib/enrollment-rows.js';
-import { useFamilyClasses } from '../lib/family-queries.js';
-import { queryView } from '../lib/page-state.js';
-import { useSdkQuery } from '../lib/query';
+import { useEnrollmentList } from '../lib/use-enrollment-list.js';
 import { useSession } from '../lib/session';
 import { recordPath } from '../lib/record-routes.js';
 
@@ -44,10 +39,10 @@ function offerReferences(draft: {
 
 export function EnrollmentsPage() {
   const { scopeKey } = useSession();
-  return <EnrollmentWorkspace key={scopeKey} scopeKey={scopeKey} />;
+  return <EnrollmentWorkspace key={scopeKey} />;
 }
 
-function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
+function EnrollmentWorkspace() {
   const { context, configured, client: api } = useApiContext();
   const organizationId = context.organizationId ?? '';
   // Arriving from a class, person or offering keeps that record selected.
@@ -55,29 +50,9 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
   const selectedClassId = search.get('classId') ?? '';
   const selectedPersonId = search.get('personId') ?? '';
   const selectedDeploymentId = search.get('deploymentId') ?? '';
-  const [cursorHistory, setCursorHistory] = useState<string[]>([]);
-  const cursor = cursorHistory.at(-1);
-  const query = useSdkQuery(
-    `${scopeKey}:enrollments:${cursor ?? 'first'}`,
-    async (signal) =>
-      unwrap(
-        await api.GET('/api/v1/enrollments', {
-          params: { query: { limit: 99, ...(cursor ? { cursor } : {}) } },
-          headers: apiHeaders(context),
-          signal,
-        }),
-      ),
-  );
-  // The list carries ids; these two reads name the same people's records.
-  const programs = useMyProgramEnrollments();
-  const classes = useFamilyClasses();
-  const naming = [programs, classes].some((read) => !read.data && read.loading);
-  const refresh = () => {
-    for (const read of [query, programs, classes])
-      void read.refetch().catch(() => undefined);
-  };
+  const list = useEnrollmentList();
   const headers = apiHeaders(context);
-  const refreshAfter = [query.refetch];
+  const refreshAfter = [list.refetch];
 
   const participation = {
     personId: selectedPersonId,
@@ -262,29 +237,23 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
   });
 
   const required = { required: true };
-  const nextCursor = query.data?.nextCursor;
   return (
     <EnrollmentOperationsView
       frameId="main-content"
       title="Admissions and capacity"
       context="Applications, held seats, waitlists and enrollments for your classes."
       actions={
-        <Button type="button" variant="secondary" onClick={refresh}>
+        <Button type="button" variant="secondary" onClick={list.refresh}>
           Refresh
         </Button>
       }
       connected={configured}
       placements={{
-        description:
-          'Classes you and the learners you support are enrolled in.',
-        state: naming
-          ? { kind: 'loading', message: 'Loading class enrollments...' }
-          : queryView(query, 'Loading class enrollments...'),
-        items: namedEnrollments(
-          query.data?.items ?? [],
-          programs.data?.items ?? [],
-          classes.data?.items ?? [],
-        ).map((row) => ({
+        description: list.staff
+          ? 'Everyone enrolled in your classes, current enrollments first.'
+          : 'Classes you and the learners you support are enrolled in.',
+        state: list.state,
+        items: list.items.map((row) => ({
           id: row.id,
           learner: row.learner,
           classPlacement: {
@@ -298,20 +267,8 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
             href: deploymentRecordLink(row.deploymentId).href,
           },
         })),
-        onRetry: refresh,
-        page: cursorHistory.length + 1,
-        ...(!query.loading && cursorHistory.length
-          ? {
-              onPreviousPage: () =>
-                setCursorHistory((history) => history.slice(0, -1)),
-            }
-          : {}),
-        ...(!query.loading && nextCursor
-          ? {
-              onNextPage: () =>
-                setCursorHistory((history) => [...history, nextCursor]),
-            }
-          : {}),
+        onRetry: list.refresh,
+        ...list.paging,
       }}
       admissions={<EnrollmentQueues />}
       forms={{

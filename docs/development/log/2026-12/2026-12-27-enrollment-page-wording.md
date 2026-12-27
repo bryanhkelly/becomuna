@@ -18,7 +18,7 @@ Date: 2026-12-27 UTC. Product owner directed.
 
 ## Remaining work
 
-- `GET /api/v1/enrollments` returns the enrollments of the signed-in person and the learners they support, so staff do not see their site's enrollments in this table.
+- None for this page. Staff see their site's enrollments through [the staff list](2026-12-27-site-class-enrollments.md).
 
 ## References
 

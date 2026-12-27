@@ -1235,6 +1235,33 @@ try {
         });
       }
       await sent(/\/seat-reservations\/[^/]+\/claim$/, heldForm, 'Enroll');
+      // Staff see everyone enrolled at their site, by name.
+      for (const [reader, evidenceKey] of [
+        [requester, 'registrar'],
+        [decider, 'site-leader'],
+      ]) {
+        await reader.goto(new URL('/enrollments', webUrl).toString());
+        await assertWorkspace(reader);
+        const jordanRow = reader
+          .getByRole('table', { name: 'Class enrollments' })
+          .getByRole('row')
+          .filter({ hasText: 'Jordan Rivers' })
+          .filter({ hasText: 'Young makers lab' });
+        await jordanRow.waitFor();
+        assert.match(await jordanRow.innerText(), /Active/);
+        for (const width of [390, 1440]) {
+          await inspect(reader, 'Site enrollments', width);
+          await reader.screenshot({
+            path:
+              evidence +
+              '/site-enrollments-' +
+              evidenceKey +
+              '-' +
+              width +
+              '.png',
+          });
+        }
+      }
       coverage.push({
         persona: 'registrar and site-leader',
         destination: '/enrollments',

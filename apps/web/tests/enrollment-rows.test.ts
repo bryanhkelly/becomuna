@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { namedEnrollments } from '../src/lib/enrollment-rows.js';
+import {
+  namedEnrollments,
+  readsSiteEnrollments,
+} from '../src/lib/enrollment-rows.js';
 
 const placement = {
   enrollmentId: 'enrollment-id',
@@ -48,4 +51,31 @@ void test('an id is never shown in place of a missing name', () => {
   const [row] = namedEnrollments([placement], [], []);
   for (const text of [row?.learner, row?.className, row?.programName])
     assert.doesNotMatch(text ?? '', /-id$/);
+});
+
+void test('staff list the workspace, and everyone else their own', () => {
+  const session = (
+    capabilities: string[],
+    represented = 'me',
+    organizationId: string | null = 'school',
+  ) => ({
+    actor: { personId: 'me' },
+    context: {
+      grantKind: represented === 'me' ? 'self' : 'guardian',
+      representedPersonId: represented,
+    },
+    workspace: { capabilities, organizationId },
+  });
+  const enrolls = session(['write_enrollment']);
+  const manages = session(['manage_organization']);
+  const reads = session(['read_directory']);
+  const represents = session(['write_enrollment'], 'child');
+  assert.equal(readsSiteEnrollments(enrolls), true);
+  assert.equal(readsSiteEnrollments(manages), true);
+  assert.equal(
+    readsSiteEnrollments(session(['write_enrollment'], 'me', null)),
+    false,
+  );
+  assert.equal(readsSiteEnrollments(reads), false);
+  assert.equal(readsSiteEnrollments(represents), false);
 });
