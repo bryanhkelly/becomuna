@@ -91761,4 +91761,1338 @@ BEGIN
   RETURN QUERY SELECT existing.id,existing.state,p_review_id;
 END $function$;
 
+-- forward/0204-record-choices.sql
+-- 0204: records offered by name instead of typed references.
+--
+-- Commands existed without a read of the records they name, so forms asked for
+-- a UUID. This migration only adds reads. list_record_choices returns one kind
+-- of record for one organization, in pages. Each kind keeps the permission of
+-- the command that uses it, and nothing outside the selected workspace is
+-- returned. my_open_assessments lists what a learner may start in a class.
+--
+-- Not listed, by the owner's decision or because a rule stands in the way:
+-- another organization's records (partners, a sponsor's open opportunities, a
+-- publisher's curriculum) and survey answers.
+
+-- The rule require_operation_actor applies, as a test rather than an exception.
+CREATE FUNCTION becomuna_auth.actor_works_in_operation(
+  p_operation uuid, p_deployment uuid, p_class uuid, p_permission text
+) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM operations operation
+    WHERE operation.id = p_operation AND operation.status = 'active'
+      AND (
+        nullif(current_setting('becomuna.workspace_organization_id', true), '') IS NULL
+        OR (
+          operation.operator_id::text = current_setting('becomuna.workspace_organization_id', true)
+          AND (
+            current_setting('becomuna.workspace_organization_wide', true) = 'true'
+            OR operation.id::text = ANY (string_to_array(
+              coalesce(current_setting('becomuna.workspace_operation_ids', true), ''), ','))
+          )
+        )
+      )
+      AND (
+        becomuna_auth.has_role_permission(p_operation, p_deployment, p_class, p_permission)
+        OR becomuna_auth.actor_has_organization_permission(operation.operator_id, p_permission)
+        OR EXISTS (
+          SELECT 1 FROM entity_refs ref
+          WHERE ref.kind = 'operation' AND ref.operation_id = operation.id
+            AND becomuna_auth.actor_covers(ref.id, p_permission)
+        )
+      )
+  )
+$$;
+
+-- The rule require_finance_actor applies to an issuer or sponsor.
+CREATE FUNCTION becomuna_auth.actor_handles_finance(p_organization uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT becomuna_auth.actor_has_organization_permission(p_organization, 'write_finance')
+    OR EXISTS (
+      SELECT 1 FROM operations operation
+      WHERE operation.operator_id = p_organization
+        AND becomuna_auth.has_role_permission(operation.id, NULL, NULL, 'write_finance')
+    )
+$$;
+
+-- The rule require_learning_staff applies to a class.
+CREATE FUNCTION becomuna_auth.actor_teaches_class(p_class uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM classes c
+    JOIN deployments d ON d.id = c.deployment_id
+    JOIN class_staff_assignments staff ON staff.class_id = c.id
+    WHERE c.id = p_class
+      AND staff.person_id = becomuna_auth.actor()
+      AND staff.role IN ('teacher', 'instructor', 'grader')
+      AND staff.valid_from <= now() AND (staff.valid_to IS NULL OR staff.valid_to > now())
+      AND becomuna_auth.has_role_permission(d.operation_id, d.id, c.id, 'write_gradebook')
+  )
+$$;
+
+-- Who runs the organization's side of selling curriculum.
+CREATE FUNCTION becomuna_auth.actor_sells_curriculum(p_organization uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT becomuna_auth.actor_has_organization_permission(p_organization, 'manage_organization')
+$$;
+
+CREATE FUNCTION becomuna_auth.record_choice_person(p_person uuid)
+RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT coalesce(p.preferred_name, p.given_name) || ' ' || p.family_name
+  FROM persons p WHERE p.id = p_person
+$$;
+
+-- related_id is the record a choice belongs to, such as the class of an
+-- assessment or the person of a held seat. p_related keeps only its choices.
+-- reference carries a second value a command needs, such as a document digest.
+CREATE FUNCTION becomuna_auth.list_record_choices(
+  p_organization uuid,
+  p_kind text,
+  p_related uuid DEFAULT NULL,
+  p_search text DEFAULT NULL,
+  p_limit integer DEFAULT 50,
+  p_after uuid DEFAULT NULL
+) RETURNS TABLE (
+  id uuid,
+  label text,
+  detail text,
+  state text,
+  related_id uuid,
+  reference text,
+  occurs_at timestamptz
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  selected text := nullif(current_setting('becomuna.workspace_organization_id', true), '');
+  allowed boolean;
+  manages boolean := becomuna_auth.actor_has_organization_permission(p_organization, 'manage_organization');
+  authors boolean := becomuna_auth.actor_has_organization_permission(p_organization, 'write_catalog');
+BEGIN
+  IF becomuna_auth.actor() IS NULL
+    OR (selected IS NOT NULL AND selected IS DISTINCT FROM p_organization::text)
+    OR NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = p_organization) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
+  -- Kinds a whole-organization role uses are refused; the others return only
+  -- the rows of operations and classes where the actor works.
+  allowed := CASE
+    WHEN p_kind = 'network' THEN becomuna_auth.actor_has_any_directory(p_organization)
+    WHEN p_kind IN ('tag_assignment', 'survey_version', 'survey_question', 'survey_campaign',
+      'sender', 'recruitment_list', 'participation_policy') THEN manages
+    WHEN p_kind IN ('curriculum_file', 'distribution_grant') THEN
+      becomuna_auth.actor_sells_curriculum(p_organization)
+    WHEN p_kind IN ('funding_opportunity', 'funding_application', 'funding_allocation',
+      'funding_claim', 'direct_license') THEN becomuna_auth.actor_handles_finance(p_organization)
+    WHEN p_kind IN ('item_bank', 'item_version') THEN authors
+    WHEN p_kind = 'coverage_proposal' THEN
+      becomuna_auth.actor_has_organization_permission(p_organization, 'reporting_coverage_review')
+    WHEN p_kind = 'coverage_attestation' THEN
+      becomuna_auth.actor_has_organization_permission(p_organization, 'reporting_coverage_prepare')
+    WHEN p_kind = 'metric_observation' THEN
+      becomuna_auth.actor_has_organization_permission(p_organization, 'reporting_capture')
+      OR becomuna_auth.actor_has_organization_permission(p_organization, 'reporting_prepare')
+      OR becomuna_auth.actor_has_organization_permission(p_organization, 'reporting_review')
+    WHEN p_kind IN ('admission_offer', 'class_calendar', 'class_placement', 'class_room', 'class_session',
+      'registered_file') THEN true
+    WHEN p_kind IN ('cohort', 'seat_hold', 'repeat_authorization', 'prior_class_enrollment',
+      'program_enrollment', 'class_grade', 'official_grade', 'graduation_requirement',
+      'graduation_decision', 'assessment_version', 'assessment_administration',
+      'assessment_result', 'document_version', 'brand_version', 'course_version',
+      'competency_version') THEN true
+  END;
+  IF allowed IS NULL THEN
+    RAISE EXCEPTION 'record kind is not listed' USING ERRCODE = 'check_violation';
+  ELSIF NOT allowed THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
+  RETURN QUERY
+  WITH choice(id, label, detail, state, related_id, reference, occurs_at) AS (
+    SELECT network.id, network.name, NULL::text, network.status, NULL::uuid, NULL::text, network.created_at
+    FROM networks network
+    JOIN entity_refs ref ON ref.network_id = network.id AND ref.kind = 'network'
+    WHERE p_kind = 'network' AND network.owner_id = p_organization
+      AND becomuna_auth.actor_reads_scope(ref.id)
+
+    UNION ALL
+    SELECT assigned.id, tag.label,
+      coalesce(org.name, site.name, operation.name, network.name, program.title,
+        offering.title, deployment.name, class.title, initiative.title),
+      NULL, tag.id, ref.kind, assigned.created_at
+    FROM entity_tags assigned
+    JOIN tags tag ON tag.id = assigned.tag_id
+    JOIN entity_refs ref ON ref.id = assigned.entity_id
+    LEFT JOIN organizations org ON ref.kind = 'organization' AND org.id = ref.organization_id
+    LEFT JOIN sites site ON ref.kind = 'site' AND site.id = ref.site_id
+    LEFT JOIN operations operation ON ref.kind = 'operation' AND operation.id = ref.operation_id
+    LEFT JOIN networks network ON ref.kind = 'network' AND network.id = ref.network_id
+    LEFT JOIN programs program ON ref.kind = 'program' AND program.id = ref.program_id
+    LEFT JOIN offerings offering ON ref.kind = 'offering' AND offering.id = ref.offering_id
+    LEFT JOIN deployments deployment ON ref.kind = 'deployment' AND deployment.id = ref.deployment_id
+    LEFT JOIN classes class ON ref.kind = 'class' AND class.id = ref.class_id
+    LEFT JOIN initiatives initiative ON ref.kind = 'initiative' AND initiative.id = ref.initiative_id
+    WHERE p_kind = 'tag_assignment' AND tag.owner_id = p_organization
+      AND becomuna_auth.organization_of_ref(ref.id) = p_organization
+
+    UNION ALL
+    SELECT version.id, survey.title, 'Version ' || version.revision, version.state,
+      survey.id, version.locale, version.created_at
+    FROM survey_versions version JOIN survey_definitions survey ON survey.id = version.survey_id
+    WHERE p_kind = 'survey_version' AND survey.owner_id = p_organization
+
+    UNION ALL
+    SELECT question.id, question.prompt, question.kind, NULL, version.id,
+      question.position::text, question.created_at
+    FROM survey_questions question
+    JOIN survey_versions version ON version.id = question.version_id
+    JOIN survey_definitions survey ON survey.id = version.survey_id
+    WHERE p_kind = 'survey_question' AND survey.owner_id = p_organization
+
+    UNION ALL
+    SELECT campaign.id, survey.title, campaign.mode, campaign.state, version.id, NULL, campaign.starts_at
+    FROM survey_campaigns campaign
+    JOIN survey_versions version ON version.id = campaign.version_id
+    JOIN survey_definitions survey ON survey.id = version.survey_id
+    WHERE p_kind = 'survey_campaign' AND campaign.owner_id = p_organization
+
+    UNION ALL
+    SELECT sender.id, sender.address, sender.channel, NULL, NULL, NULL, sender.verified_at
+    FROM sender_identities sender
+    WHERE p_kind = 'sender' AND sender.organization_id = p_organization
+      AND sender.verified_at IS NOT NULL
+
+    UNION ALL
+    SELECT list.id, list.name, NULL, NULL, NULL, NULL, list.created_at
+    FROM campaign_lists list
+    WHERE p_kind = 'recruitment_list' AND list.owner_id = p_organization
+
+    UNION ALL
+    SELECT opportunity.id, opportunity.title, opportunity.reference, opportunity.state,
+      opportunity.program_id, NULL, opportunity.created_at
+    FROM funding_opportunities opportunity
+    JOIN funding_programs program ON program.id = opportunity.program_id
+    WHERE p_kind = 'funding_opportunity' AND program.sponsor_id = p_organization
+
+    UNION ALL
+    SELECT application.id, applicant.name,
+      opportunity.title || ' · ' || application.amount || ' ' || application.currency,
+      application.state, opportunity.id, NULL, application.submitted_at
+    FROM funding_applications application
+    JOIN funding_opportunities opportunity ON opportunity.id = application.opportunity_id
+    JOIN funding_programs program ON program.id = opportunity.program_id
+    JOIN organizations applicant ON applicant.id = application.applicant_id
+    WHERE p_kind = 'funding_application' AND program.sponsor_id = p_organization
+
+    UNION ALL
+    SELECT allocation.id, recipient.name,
+      deployment.name || ' · ' || allocation.amount || ' ' || award.currency,
+      award.state, award.id, NULL, allocation.created_at
+    FROM funding_allocations allocation
+    JOIN funding_awards award ON award.id = allocation.award_id
+    JOIN funding_programs program ON program.id = award.program_id
+    JOIN organizations recipient ON recipient.id = award.recipient_id
+    JOIN deployments deployment ON deployment.id = allocation.deployment_id
+    WHERE p_kind = 'funding_allocation' AND program.sponsor_id = p_organization
+
+    UNION ALL
+    SELECT claim.id, recipient.name,
+      deployment.name || ' · ' || claim.amount || ' ' || award.currency,
+      claim.state, claim.allocation_id, NULL, claim.submitted_at
+    FROM funding_claims claim
+    JOIN funding_awards award ON award.id = claim.award_id
+    JOIN funding_programs program ON program.id = award.program_id
+    JOIN organizations recipient ON recipient.id = award.recipient_id
+    JOIN deployments deployment ON deployment.id = claim.deployment_id
+    WHERE p_kind = 'funding_claim' AND program.sponsor_id = p_organization
+
+    UNION ALL
+    SELECT license.id, course.title, 'Version ' || version.revision, license.status,
+      version.id, NULL, license.valid_to
+    FROM content_licenses license
+    JOIN course_versions version ON version.id = license.course_version_id
+    JOIN courses course ON course.id = version.course_id
+    WHERE p_kind = 'direct_license' AND license.licensee_id = p_organization
+      AND NOT license.terms ? 'orderLineId'
+
+    UNION ALL
+    SELECT cohort.id, cohort.title, cohort.code || ' · ' || deployment.name, cohort.state,
+      deployment.id, NULL, cohort.starts_on::timestamptz
+    FROM cohorts cohort
+    JOIN deployments deployment ON deployment.id = cohort.deployment_id
+    JOIN operations operation ON operation.id = deployment.operation_id
+    WHERE p_kind = 'cohort' AND operation.operator_id = p_organization
+      AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, NULL, 'write_enrollment')
+
+    UNION ALL
+    SELECT hold.id, becomuna_auth.record_choice_person(entry.person_id), class.title,
+      CASE WHEN hold.expires_at <= now() THEN 'expired' ELSE hold.state END,
+      entry.person_id, NULL, hold.expires_at
+    FROM seat_reservations hold
+    JOIN waitlist_entries entry ON entry.id = hold.waitlist_id
+    JOIN registration_windows registration ON registration.id = entry.window_id
+    JOIN classes class ON class.id = registration.class_id
+    JOIN deployments deployment ON deployment.id = registration.deployment_id
+    JOIN operations operation ON operation.id = deployment.operation_id
+    WHERE p_kind = 'seat_hold' AND hold.state = 'held' AND operation.operator_id = p_organization
+      AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, class.id, 'write_enrollment')
+
+    UNION ALL
+    SELECT repeat.id, becomuna_auth.record_choice_person(repeat.person_id), class.title, NULL,
+      repeat.person_id, NULL, repeat.expires_at
+    FROM class_repeat_authorizations repeat
+    JOIN class_enrollments prior ON prior.id = repeat.prior_enrollment_id
+    JOIN classes class ON class.id = prior.class_id
+    JOIN operations operation ON operation.id = prior.operation_id
+    WHERE p_kind = 'repeat_authorization' AND operation.operator_id = p_organization
+      AND repeat.consumed_by_enrollment_id IS NULL AND repeat.revoked_at IS NULL
+      AND (repeat.expires_at IS NULL OR repeat.expires_at > now())
+      AND becomuna_auth.actor_works_in_operation(
+        prior.operation_id, prior.deployment_id, prior.class_id, 'write_enrollment')
+
+    UNION ALL
+    SELECT prior.id, becomuna_auth.record_choice_person(prior.person_id), class.title, prior.state,
+      prior.person_id, NULL, prior.ends_at
+    FROM class_enrollments prior
+    JOIN classes class ON class.id = prior.class_id
+    JOIN operations operation ON operation.id = prior.operation_id
+    WHERE p_kind = 'prior_class_enrollment' AND operation.operator_id = p_organization
+      AND prior.state NOT IN ('pending', 'active')
+      AND becomuna_auth.actor_works_in_operation(
+        prior.operation_id, prior.deployment_id, prior.class_id, 'write_enrollment')
+
+    UNION ALL
+    SELECT enrollment.id, becomuna_auth.record_choice_person(enrollment.person_id), deployment.name,
+      enrollment.state, enrollment.person_id, deployment.id::text, enrollment.starts_at
+    FROM enrollments enrollment
+    JOIN deployments deployment ON deployment.id = enrollment.deployment_id
+    JOIN operations operation ON operation.id = deployment.operation_id
+    WHERE p_kind = 'program_enrollment' AND operation.operator_id = p_organization
+      AND enrollment.state = 'active'
+      AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, NULL, 'write_enrollment')
+
+    UNION ALL
+    -- Placements whose credentials or gradebook a manager may share with staff.
+    SELECT placement.id, becomuna_auth.record_choice_person(placement.person_id), class.title,
+      placement.state, operation.id, class.id::text, placement.starts_at
+    FROM class_enrollments placement
+    JOIN classes class ON class.id = placement.class_id
+    JOIN operations operation ON operation.id = placement.operation_id
+    WHERE p_kind = 'class_placement' AND operation.operator_id = p_organization
+      AND placement.state IN ('active', 'completed')
+      AND becomuna_auth.actor_works_in_operation(operation.id, NULL, NULL, 'manage_organization')
+
+    UNION ALL
+    SELECT calendar.id, calendar.name, calendar.timezone, NULL, class.id, NULL, NULL
+    FROM calendars calendar
+    JOIN operations operation ON operation.id = calendar.operation_id
+    JOIN deployments deployment ON deployment.operation_id = operation.id
+    JOIN classes class ON class.deployment_id = deployment.id
+    WHERE p_kind = 'class_calendar' AND operation.operator_id = p_organization
+      AND class.id = p_related
+      AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, class.id, 'write_catalog')
+
+    UNION ALL
+    -- Sessions that may still be moved, cancelled or given a room. The
+    -- reference is the end, so a command can name the times it was shown.
+    SELECT session.id, event.title, NULL, NULL, class.id,
+      to_char(event.ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), event.starts_at
+    FROM class_sessions session
+    JOIN calendar_events event ON event.id = session.event_id
+    JOIN classes class ON class.id = session.class_id
+    JOIN deployments deployment ON deployment.id = class.deployment_id
+    JOIN operations operation ON operation.id = deployment.operation_id
+    WHERE p_kind = 'class_session' AND operation.operator_id = p_organization
+      AND session.state = 'scheduled' AND event.state = 'scheduled' AND event.ends_at > now()
+      AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, class.id, 'write_catalog')
+
+    UNION ALL
+    -- Rooms a session of the class may be held in.
+    SELECT space.id, space.name, site.name || coalesce(' · ' || space.capacity || ' places', ''),
+      NULL, class.id, NULL, NULL
+    FROM spaces space
+    JOIN sites site ON site.id = space.site_id
+    JOIN operation_sites placed ON placed.site_id = site.id AND placed.valid_from <= now()
+      AND (placed.valid_to IS NULL OR placed.valid_to > now())
+    JOIN operations operation ON operation.id = placed.operation_id
+    JOIN deployments deployment ON deployment.operation_id = operation.id
+    JOIN classes class ON class.deployment_id = deployment.id
+    WHERE p_kind = 'class_room' AND operation.operator_id = p_organization
+      AND class.id = p_related AND space.status = 'active'
+      AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, class.id, 'write_catalog')
+
+    UNION ALL
+    SELECT offer.id, becomuna_auth.record_choice_person(application.person_id), deployment.name,
+      offer.state, application.person_id, NULL, offer.expires_at
+    FROM admission_offers offer
+    JOIN admission_decisions decision ON decision.id = offer.decision_id
+    JOIN applications application ON application.id = decision.application_id
+    JOIN deployments deployment ON deployment.id = application.deployment_id
+    JOIN operations operation ON operation.id = deployment.operation_id
+    WHERE p_kind = 'admission_offer' AND operation.operator_id = p_organization
+      AND offer.state IN ('pending', 'accepted') AND (offer.expires_at IS NULL OR offer.expires_at > now())
+      AND becomuna_auth.actor_works_in_operation(operation.id, deployment.id, NULL, 'write_enrollment')
+
+    UNION ALL
+    SELECT policy.id, policy.policy_version, class.title, NULL, class.id, NULL, policy.created_at
+    FROM consent_scopes policy
+    JOIN entity_refs ref ON ref.id = policy.scope_id AND ref.kind = 'class'
+    JOIN classes class ON class.id = ref.class_id
+    WHERE p_kind = 'participation_policy' AND policy.controller_id = p_organization
+      AND policy.purpose = 'study_group_participation'
+      AND (policy.recipient_id IS NULL OR policy.recipient_id = p_organization)
+
+    UNION ALL
+    -- Released grades a registrar has not made official yet.
+    SELECT outcome.id, becomuna_auth.record_choice_person(enrollment.person_id), class.title, NULL,
+      student.id, NULL, outcome.decided_at
+    FROM class_outcomes outcome
+    JOIN class_enrollments enrollment ON enrollment.id = outcome.class_enrollment_id
+    JOIN classes class ON class.id = enrollment.class_id
+    JOIN operations operation ON operation.id = enrollment.operation_id
+    JOIN academic_student_records student ON student.person_id = enrollment.person_id
+      AND student.institution_id = operation.operator_id
+    WHERE p_kind = 'class_grade' AND operation.operator_id = p_organization
+      AND outcome.kind = 'grade' AND outcome.is_current AND enrollment.credit_mode = 'credit'
+      AND EXISTS (SELECT 1 FROM operation_capabilities capability
+        WHERE capability.operation_id = operation.id AND capability.enabled
+          AND capability.capability_code = 'institutional_academic_record')
+      AND NOT EXISTS (SELECT 1 FROM official_academic_grades grade WHERE grade.outcome_id = outcome.id)
+      AND becomuna_auth.actor_works_in_operation(
+        enrollment.operation_id, enrollment.deployment_id, enrollment.class_id, 'issue_academic_record')
+
+    UNION ALL
+    SELECT grade.id, becomuna_auth.record_choice_person(student.person_id), class.title, NULL,
+      student.id, NULL, grade.finalized_at
+    FROM official_academic_grades grade
+    JOIN academic_student_records student ON student.id = grade.student_record_id
+    JOIN class_enrollments enrollment ON enrollment.id = grade.class_enrollment_id
+    JOIN classes class ON class.id = enrollment.class_id
+    JOIN operations operation ON operation.id = grade.operation_id
+    WHERE p_kind = 'official_grade' AND operation.operator_id = p_organization AND grade.is_current
+      AND becomuna_auth.actor_works_in_operation(grade.operation_id, NULL, NULL, 'issue_academic_record')
+
+    UNION ALL
+    SELECT requirement.id, operation.name, 'Version ' || requirement.revision, requirement.state,
+      operation.id, NULL, requirement.created_at
+    FROM graduation_requirements requirement
+    JOIN operations operation ON operation.id = requirement.operation_id
+    WHERE p_kind = 'graduation_requirement' AND operation.operator_id = p_organization
+      AND requirement.state = 'published'
+      AND (becomuna_auth.actor_works_in_operation(operation.id, NULL, NULL, 'read_academic_record')
+        OR becomuna_auth.actor_works_in_operation(operation.id, NULL, NULL, 'issue_academic_record'))
+
+    UNION ALL
+    SELECT decision.id, becomuna_auth.record_choice_person(student.person_id), operation.name,
+      decision.decision, student.id, NULL, decision.decided_at
+    FROM graduation_decisions decision
+    JOIN academic_student_records student ON student.id = decision.student_record_id
+    JOIN graduation_requirements requirement ON requirement.id = decision.requirement_id
+    JOIN operations operation ON operation.id = requirement.operation_id
+    WHERE p_kind = 'graduation_decision' AND operation.operator_id = p_organization
+      AND decision.is_current
+      AND becomuna_auth.actor_works_in_operation(operation.id, NULL, NULL, 'issue_academic_record')
+
+    UNION ALL
+    -- Files registered in Create curriculum that have no rights yet.
+    SELECT asset.id, 'File registered', asset.mime_type, NULL, NULL, NULL, asset.created_at
+    FROM assets asset
+    WHERE p_kind = 'registered_file' AND asset.owner_id = p_organization
+      AND asset.rights_state = 'restricted'
+      AND NOT EXISTS (SELECT 1 FROM asset_rights_grants own WHERE own.asset_id = asset.id)
+      AND NOT EXISTS (SELECT 1 FROM credential_artifact_uploads x WHERE x.upload_id = asset.id)
+      AND NOT EXISTS (SELECT 1 FROM file_upload_intents upload WHERE upload.activated_asset_id = asset.id
+        AND (upload.recipient_id IS NOT NULL OR upload.assignment_revision_id IS NOT NULL))
+      AND (authors OR EXISTS (SELECT 1 FROM operations operation
+        WHERE operation.operator_id = p_organization
+          AND becomuna_auth.actor_works_in_operation(operation.id, NULL, NULL, 'write_catalog')))
+
+    UNION ALL
+    -- Files from Create curriculum that the organization may let others use.
+    SELECT asset.id, coalesce(
+        (SELECT document.title FROM document_versions version
+          JOIN documents document ON document.id = version.document_id
+          WHERE version.asset_id = asset.id ORDER BY version.created_at LIMIT 1),
+        (SELECT activity.title FROM activity_assets used
+          JOIN activities activity ON activity.id = used.activity_id
+          WHERE used.asset_id = asset.id ORDER BY used.created_at LIMIT 1),
+        'Untitled file'),
+      asset.mime_type, NULL, NULL, NULL, asset.created_at
+    FROM assets asset
+    WHERE p_kind = 'curriculum_file' AND asset.owner_id = p_organization
+      AND EXISTS (SELECT 1 FROM asset_rights_grants own
+        WHERE own.asset_id = asset.id AND own.grantee_id = p_organization
+          AND own.purpose = 'instruction' AND own.revoked_at IS NULL AND own.valid_from <= now()
+          AND (own.valid_to IS NULL OR own.valid_to > now()))
+      AND NOT EXISTS (SELECT 1 FROM credential_artifact_uploads x WHERE x.upload_id = asset.id)
+      AND NOT EXISTS (SELECT 1 FROM file_upload_intents upload WHERE upload.activated_asset_id = asset.id
+        AND (upload.recipient_id IS NOT NULL OR upload.assignment_revision_id IS NOT NULL))
+
+    UNION ALL
+    SELECT granted.id, coalesce(
+        (SELECT document.title FROM document_versions version
+          JOIN documents document ON document.id = version.document_id
+          WHERE version.asset_id = asset.id ORDER BY version.created_at LIMIT 1),
+        (SELECT activity.title FROM activity_assets used
+          JOIN activities activity ON activity.id = used.activity_id
+          WHERE used.asset_id = asset.id ORDER BY used.created_at LIMIT 1),
+        'Untitled file'),
+      distributor.name, NULL, distributor.id, NULL, granted.valid_to
+    FROM asset_rights_grants granted
+    JOIN assets asset ON asset.id = granted.asset_id
+    JOIN organizations distributor ON distributor.id = granted.grantee_id
+    WHERE p_kind = 'distribution_grant' AND asset.owner_id = p_organization
+      AND granted.purpose = 'distribution' AND granted.revoked_at IS NULL
+      AND (granted.valid_to IS NULL OR granted.valid_to > now())
+
+    UNION ALL
+    SELECT version.id, assessment.title, 'Version ' || version.revision, version.state,
+      assessment.id, NULL, version.published_at
+    FROM assessment_versions version JOIN assessments assessment ON assessment.id = version.assessment_id
+    WHERE p_kind = 'assessment_version' AND assessment.owner_id = p_organization
+      AND version.state = 'published' AND (authors OR EXISTS (
+        SELECT 1 FROM class_staff_assignments staff
+        JOIN classes class ON class.id = staff.class_id
+        JOIN deployments deployment ON deployment.id = class.deployment_id
+        JOIN operations operation ON operation.id = deployment.operation_id
+        WHERE staff.person_id = becomuna_auth.actor() AND operation.operator_id = p_organization
+          AND becomuna_auth.actor_teaches_class(class.id)))
+
+    UNION ALL
+    SELECT bank.id, bank.name, NULL, NULL, NULL, NULL, bank.created_at
+    FROM item_banks bank WHERE p_kind = 'item_bank' AND bank.owner_id = p_organization
+
+    UNION ALL
+    SELECT version.id,
+      coalesce(version.prompt->>'text', version.prompt->>'prompt', version.prompt->>'stem', bank.name),
+      bank.name || ' · version ' || version.revision, version.state, bank.id, NULL, version.created_at
+    FROM item_versions version
+    JOIN assessment_items item ON item.id = version.item_id
+    JOIN item_banks bank ON bank.id = item.bank_id
+    WHERE p_kind = 'item_version' AND bank.owner_id = p_organization AND version.state = 'published'
+
+    UNION ALL
+    -- The reference carries the settings later steps follow: purpose, then the
+    -- rules that apply.
+    SELECT administration.id, assessment.title, class.title, administration.state, class.id,
+      concat_ws(' ', administration.purpose,
+        CASE WHEN administration.requires_access_grant THEN 'access_grant' END,
+        CASE WHEN administration.requires_result_review THEN 'result_review' END),
+      administration.opens_at
+    FROM assessment_administrations administration
+    JOIN assessment_versions version ON version.id = administration.assessment_version_id
+    JOIN assessments assessment ON assessment.id = version.assessment_id
+    JOIN classes class ON class.id = administration.class_id
+    JOIN deployments deployment ON deployment.id = class.deployment_id
+    JOIN operations operation ON operation.id = deployment.operation_id
+    WHERE p_kind = 'assessment_administration' AND operation.operator_id = p_organization
+      AND administration.state IN ('draft', 'open')
+      AND becomuna_auth.actor_teaches_class(class.id)
+
+    UNION ALL
+    -- Finalized results with no accepted or rejected review.
+    SELECT result.id, becomuna_auth.record_choice_person(enrollment.person_id),
+      assessment.title || ' · attempt ' || attempt.attempt_no, NULL, class.id, NULL, result.finalized_at
+    FROM assessment_results result
+    JOIN assessment_attempts attempt ON attempt.id = result.attempt_id
+    JOIN assessment_administrations administration ON administration.id = attempt.administration_id
+    JOIN assessment_versions version ON version.id = administration.assessment_version_id
+    JOIN assessments assessment ON assessment.id = version.assessment_id
+    JOIN class_enrollments enrollment ON enrollment.id = attempt.class_enrollment_id
+    JOIN classes class ON class.id = attempt.class_id
+    JOIN deployments deployment ON deployment.id = class.deployment_id
+    JOIN operations operation ON operation.id = deployment.operation_id
+    WHERE p_kind = 'assessment_result' AND operation.operator_id = p_organization
+      AND becomuna_auth.actor_teaches_class(class.id)
+      AND NOT EXISTS (SELECT 1 FROM assessment_result_reviews review
+        WHERE review.result_id = result.id AND review.decision IN ('accepted', 'rejected'))
+
+    UNION ALL
+    -- Captured values nothing has replaced yet. The value itself is not here.
+    SELECT observation.id, metric.name,
+      observation.period_start || ' to ' || observation.period_end, NULL, version.id, NULL,
+      observation.computed_at
+    FROM metric_observations observation
+    JOIN metric_versions version ON version.id = observation.metric_version_id
+    JOIN metric_definitions metric ON metric.id = version.metric_id
+    WHERE p_kind = 'metric_observation' AND observation.capture_owner_id = p_organization
+      AND NOT EXISTS (SELECT 1 FROM metric_observations later WHERE later.supersedes_id = observation.id)
+
+    UNION ALL
+    -- Proposals someone else prepared and nobody has decided.
+    SELECT proposal.id, metric.name,
+      observation.period_start || ' to ' || observation.period_end, proposal.state,
+      observation.id, NULL, proposal.covered_through
+    FROM becomuna_reporting.coverage_proposals proposal
+    JOIN metric_observations observation ON observation.id = proposal.observation_id
+    JOIN metric_versions version ON version.id = observation.metric_version_id
+    JOIN metric_definitions metric ON metric.id = version.metric_id
+    WHERE p_kind = 'coverage_proposal' AND proposal.owner_id = p_organization
+      AND proposal.preparer_id IS DISTINCT FROM becomuna_auth.actor()
+      AND NOT EXISTS (SELECT 1 FROM becomuna_reporting.coverage_proposal_decisions decided
+        WHERE decided.proposal_id = proposal.id)
+
+    UNION ALL
+    SELECT attestation.id, metric.name,
+      observation.period_start || ' to ' || observation.period_end, attestation.state,
+      observation.id, NULL, attestation.covered_through
+    FROM becomuna_reporting.coverage_attestations attestation
+    JOIN metric_observations observation ON observation.id = attestation.observation_id
+    JOIN metric_versions version ON version.id = observation.metric_version_id
+    JOIN metric_definitions metric ON metric.id = version.metric_id
+    WHERE p_kind = 'coverage_attestation' AND attestation.owner_id = p_organization
+      AND NOT EXISTS (SELECT 1 FROM becomuna_reporting.coverage_attestations later
+        WHERE later.supersedes_id = attestation.id)
+
+    UNION ALL
+    -- Only documents staff uploaded to an operation the actor works in. Files
+    -- sent to a person, handed in for a class or issued as a credential are not here.
+    SELECT version.id, document.title, 'Version ' || version.revision, NULL,
+      upload.operation_id, version.digest, version.created_at
+    FROM document_versions version
+    JOIN documents document ON document.id = version.document_id
+    JOIN file_upload_intents upload ON upload.activated_asset_id = version.asset_id
+    WHERE p_kind = 'document_version' AND document.owner_id = p_organization
+      AND upload.organization_id = p_organization AND upload.state = 'verified'
+      AND upload.recipient_id IS NULL AND upload.assignment_revision_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM credential_artifact_uploads x WHERE x.upload_id = upload.id)
+      AND (becomuna_auth.actor_works_in_operation(upload.operation_id, NULL, NULL, 'write_catalog')
+        OR becomuna_auth.actor_leads_operation_site(upload.operation_id)
+        OR becomuna_auth.actor_has_organization_permission(p_organization, 'reporting_coverage_prepare'))
+
+    UNION ALL
+    SELECT version.id, brand.name, 'Version ' || version.revision, version.state, brand.id, NULL,
+      version.created_at
+    FROM brand_versions version JOIN brands brand ON brand.id = version.brand_id
+    WHERE p_kind = 'brand_version' AND brand.owner_id = p_organization AND version.state = 'published'
+      AND (manages OR EXISTS (SELECT 1 FROM operations operation
+        WHERE operation.operator_id = p_organization
+          AND becomuna_auth.actor_leads_operation_site(operation.id)))
+
+    UNION ALL
+    SELECT version.id, course.title, 'Version ' || version.revision, version.state, course.id, NULL,
+      version.published_at
+    FROM course_versions version JOIN courses course ON course.id = version.course_id
+    WHERE p_kind = 'course_version' AND version.state = 'published'
+      AND (course.publisher_id = p_organization OR EXISTS (SELECT 1 FROM content_licenses license
+        WHERE license.course_version_id = version.id AND license.licensee_id = p_organization
+          AND license.status = 'active' AND license.valid_from <= now()
+          AND (license.valid_to IS NULL OR license.valid_to > now())))
+      AND (manages OR authors OR EXISTS (SELECT 1 FROM operations operation
+        WHERE operation.operator_id = p_organization
+          AND becomuna_auth.actor_works_in_operation(operation.id, NULL, NULL, 'write_catalog')))
+
+    UNION ALL
+    SELECT version.id, competency.title, competency.code || ' · version ' || version.revision,
+      version.state, competency.id, NULL, version.created_at
+    FROM competency_versions version JOIN competencies competency ON competency.id = version.competency_id
+    WHERE p_kind = 'competency_version' AND version.state = 'published'
+      AND competency.owner_id = p_organization
+      AND (authors OR EXISTS (SELECT 1 FROM operations operation
+        WHERE operation.operator_id = p_organization
+          AND becomuna_auth.actor_works_in_operation(operation.id, NULL, NULL, 'write_catalog')))
+  )
+  SELECT choice.id, choice.label, choice.detail, choice.state, choice.related_id,
+    choice.reference, choice.occurs_at
+  FROM choice
+  WHERE (p_related IS NULL OR choice.related_id = p_related)
+    AND (p_after IS NULL OR choice.id > p_after)
+    AND (nullif(btrim(p_search), '') IS NULL
+      OR strpos(lower(concat_ws(' ', choice.label, choice.detail)), lower(btrim(p_search))) > 0)
+  ORDER BY choice.id
+  LIMIT greatest(1, least(coalesce(p_limit, 50), 100));
+END $$;
+
+-- What the signed-in learner may start, or go on with, in a class. The start
+-- command still checks every rule.
+CREATE FUNCTION becomuna_auth.my_open_assessments(p_class uuid)
+RETURNS TABLE (
+  administration_id uuid,
+  title text,
+  purpose text,
+  opens_at timestamptz,
+  closes_at timestamptz,
+  access_grant_id uuid,
+  class_enrollment_id uuid
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT administration.id, assessment.title, administration.purpose, administration.opens_at,
+    administration.closes_at, access.id, enrollment.id
+  FROM class_enrollments enrollment
+  JOIN assessment_administrations administration ON administration.class_id = enrollment.class_id
+  JOIN assessment_versions version ON version.id = administration.assessment_version_id
+  JOIN assessments assessment ON assessment.id = version.assessment_id
+  LEFT JOIN LATERAL (
+    SELECT granted.id FROM assessment_access_grants granted
+    WHERE granted.administration_id = administration.id
+      AND granted.class_enrollment_id = enrollment.id AND granted.revoked_at IS NULL
+      AND granted.valid_from <= now() AND granted.valid_to > now()
+    ORDER BY granted.valid_to DESC LIMIT 1
+  ) access ON administration.requires_access_grant
+  WHERE enrollment.class_id = p_class AND enrollment.person_id = becomuna_auth.actor()
+    AND enrollment.state = 'active' AND administration.state = 'open'
+    AND administration.opens_at <= now()
+    AND (administration.closes_at IS NULL OR administration.closes_at > now())
+    AND version.state = 'published' AND administration.track_policy_id IS NULL
+    AND administration.course_unit_id IS NULL
+    AND (NOT administration.requires_access_grant OR access.id IS NOT NULL)
+  ORDER BY administration.closes_at NULLS LAST, administration.id
+  LIMIT 100
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.actor_works_in_operation(uuid, uuid, uuid, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.actor_handles_finance(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.actor_teaches_class(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.actor_sells_curriculum(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.record_choice_person(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.list_record_choices(uuid, text, uuid, text, integer, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.my_open_assessments(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_record_choices(uuid, text, uuid, text, integer, uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_open_assessments(uuid) TO becomuna_app;
+
+-- forward/0205-marketplace-for-sites.sql
+-- 0205: the Marketplace for site leaders.
+--
+-- The Marketplace answered only to roles over the whole organization, so the
+-- leader of a school with one site could not use it. A site leader may now
+-- browse, see what the organization holds and order for it. Licenses still
+-- belong to the organization. The leader of an organization's only active site
+-- may also sell; when a second site opens, selling returns to roles over the
+-- whole organization. Invoicing, paying and fulfilling an order still need
+-- finance permission. The curriculum library and program authoring keep their
+-- own rule, require_curriculum_record_workspace, unchanged.
+
+-- The actor manages an active site of this organization.
+CREATE FUNCTION becomuna_auth.actor_leads_site_of(p_organization uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM role_assignments ra
+    JOIN role_permissions rp ON rp.role_id = ra.role_id
+    JOIN permissions permission ON permission.id = rp.permission_id
+    JOIN entity_refs scope ON scope.id = ra.scope_id AND scope.kind = 'site'
+    JOIN sites site ON site.id = scope.site_id
+    WHERE ra.person_id = becomuna_auth.actor() AND permission.code = 'manage_organization'
+      AND ra.revoked_at IS NULL AND ra.valid_from <= now()
+      AND (ra.valid_to IS NULL OR ra.valid_to > now())
+      AND site.owner_id = p_organization AND site.status = 'active'
+  )
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.actor_sells_curriculum(p_organization uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT becomuna_auth.actor_has_organization_permission(p_organization, 'manage_organization')
+    OR (becomuna_auth.actor_leads_site_of(p_organization)
+      AND (SELECT count(*) FROM sites WHERE owner_id = p_organization AND status = 'active') = 1)
+$$;
+
+-- A role over the organization still needs its organization-wide workspace; a
+-- site leader works from the site.
+CREATE FUNCTION becomuna_auth.require_marketplace_workspace(p_organization uuid)
+RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE selected text := nullif(current_setting('becomuna.workspace_organization_id', true), '');
+BEGIN
+  IF selected IS NOT NULL AND (selected IS DISTINCT FROM p_organization::text
+    OR (current_setting('becomuna.workspace_organization_wide', true) IS DISTINCT FROM 'true'
+      AND NOT becomuna_auth.actor_leads_site_of(p_organization))) THEN
+    RAISE EXCEPTION 'record outside organization workspace' USING ERRCODE='insufficient_privilege';
+  END IF;
+END $$;
+
+CREATE FUNCTION becomuna_auth.require_curriculum_seller(p_organization uuid)
+RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  IF NOT becomuna_auth.actor_sells_curriculum(p_organization) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+END $$;
+
+CREATE FUNCTION becomuna_auth.require_marketplace_actor(p_session uuid, p_digest text, p_organization uuid)
+RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  IF becomuna_auth.actor_leads_site_of(p_organization) THEN
+    PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+    PERFORM becomuna_auth.require_marketplace_workspace(p_organization);
+    IF NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = p_organization AND o.status = 'active') THEN
+      RAISE EXCEPTION 'curriculum organization not authorized' USING ERRCODE='insufficient_privilege';
+    END IF;
+  ELSE
+    PERFORM becomuna_auth.require_curriculum_library_actor(p_session, p_digest, p_organization);
+  END IF;
+END $$;
+
+-- What the Marketplace offers the signed-in person, so a page never guesses.
+CREATE FUNCTION becomuna_auth.my_marketplace_access(p_organization uuid)
+RETURNS TABLE (can_browse boolean, can_order boolean, can_sell boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  WITH facts AS (
+    SELECT becomuna_auth.actor_leads_site_of(p_organization) AS leads,
+      becomuna_auth.actor_sells_curriculum(p_organization) AS sells,
+      becomuna_auth.actor_has_organization_permission(p_organization, 'write_finance') AS pays,
+      becomuna_auth.actor_has_organization_permission(p_organization, 'read_finance') AS reads,
+      becomuna_auth.actor_has_organization_permission(p_organization, 'write_catalog') AS authors,
+      nullif(current_setting('becomuna.workspace_organization_id', true), '') AS selected,
+      coalesce(current_setting('becomuna.workspace_organization_wide', true), '') = 'true' AS wide
+  ), usable AS (
+    SELECT facts.*, (selected IS NULL OR (selected = p_organization::text AND (wide OR leads)))
+      AND EXISTS (SELECT 1 FROM organizations o WHERE o.id = p_organization AND o.status = 'active') AS works_here
+    FROM facts
+  )
+  SELECT works_here AND (leads OR sells OR pays OR reads OR authors),
+    works_here AND (leads OR pays),
+    works_here AND (sells OR authors OR pays OR reads)
+  FROM usable
+$$;
+
+-- The functions below keep their signatures and bodies; only the check of who
+-- may call them changes.
+
+CREATE OR REPLACE FUNCTION becomuna_auth.list_curriculum_marketplace(p_session uuid, p_digest text, p_buyer uuid, p_search text, p_limit integer, p_after uuid)
+ RETURNS TABLE(listing_id uuid, course_id uuid, course_version_id uuid, title text, revision integer, supplier_id uuid, supplier_name text, distributor_id uuid, distributor_name text, price_id uuid, currency text, unit_amount numeric, license_valid_to timestamp with time zone)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+BEGIN
+ PERFORM becomuna_auth.require_marketplace_actor(p_session,p_digest,p_buyer);
+ IF length(COALESCE(p_search,''))>200 THEN RAISE EXCEPTION 'search exceeds limit' USING ERRCODE='check_violation'; END IF;
+ RETURN QUERY SELECT da.id,c.id,cv.id,cv.title,cv.revision,s.id,s.name,d.id,d.name,pr.id,pr.currency,pr.amount,
+ (da.terms->>'licenseValidTo')::timestamptz
+ FROM distribution_agreements da
+ JOIN course_versions cv ON cv.id::text=da.terms->>'courseVersionId' AND da.terms->>'kind'='curriculum_distribution_v1'
+ JOIN courses c ON c.id=cv.course_id JOIN organizations s ON s.id=c.publisher_id
+ JOIN organizations d ON d.id=da.distributor_id
+ JOIN prices pr ON pr.id::text=da.terms->>'priceId'
+ WHERE da.curriculum_accepted_at IS NOT NULL AND da.curriculum_listing_withdrawn_at IS NULL
+ AND (p_after IS NULL OR da.id>p_after)
+ AND (COALESCE(btrim(p_search),'')='' OR strpos(lower(cv.title),lower(btrim(p_search)))>0
+ OR strpos(lower(s.name),lower(btrim(p_search)))>0)
+ AND becomuna_auth.curriculum_offer_eligible(p_buyer,da.id,pr.id)
+ ORDER BY da.id LIMIT LEAST(GREATEST(COALESCE(p_limit,50),1),101);
+END $function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.list_acquired_curriculum(p_session uuid, p_digest text, p_organization uuid, p_limit integer, p_after uuid)
+ RETURNS TABLE(license_id uuid, course_id uuid, course_version_id uuid, title text, revision integer, supplier_id uuid, supplier_name text, order_id uuid, listing_id uuid, license_status text, fulfillment_state text, valid_from timestamp with time zone, valid_to timestamp with time zone, license_effective boolean)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+BEGIN
+ PERFORM becomuna_auth.require_marketplace_actor(p_session,p_digest,p_organization);
+ RETURN QUERY SELECT cl.id,c.id,cv.id,cv.title,cv.revision,s.id,s.name,po.id,pl.curriculum_distribution_agreement_id,
+ cl.status,pf.state,cl.valid_from,cl.valid_to,becomuna_auth.curriculum_marketplace_license_valid(cl.id,cv.id,p_organization)
+ FROM content_licenses cl JOIN course_versions cv ON cv.id=cl.course_version_id
+ JOIN courses c ON c.id=cv.course_id JOIN organizations s ON s.id=c.publisher_id
+ JOIN purchase_fulfillments pf ON pf.content_license_id=cl.id
+ JOIN purchase_order_lines pl ON pl.id=pf.line_id
+ JOIN purchase_orders po ON po.id=pl.order_id
+ WHERE cl.licensee_id=p_organization AND po.buyer_organization_id=p_organization
+ AND pl.beneficiary_organization_id=p_organization AND pl.curriculum_course_version_id=cv.id
+ AND cl.terms @> jsonb_build_object('kind','curriculum_distribution_v1','orderLineId',pl.id,'distributionAgreementId',pl.curriculum_distribution_agreement_id)
+ AND (p_after IS NULL OR cl.id>p_after)
+ ORDER BY cl.id LIMIT LEAST(GREATEST(COALESCE(p_limit,50),1),101);
+END $function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.list_managed_curriculum_listings(p_session uuid, p_digest text, p_organization uuid, p_limit integer, p_after uuid)
+ RETURNS TABLE(listing_id uuid, course_version_id uuid, title text, revision integer, supplier_id uuid, distributor_id uuid, price_id uuid, currency text, unit_amount numeric, agreement_state text, listing_state text, withdrawn_at timestamp with time zone)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+BEGIN
+ PERFORM becomuna_auth.require_marketplace_actor(p_session,p_digest,p_organization);
+ IF NOT (becomuna_auth.actor_sells_curriculum(p_organization)
+ OR becomuna_auth.actor_has_organization_permission(p_organization,'write_catalog')) THEN
+  RAISE EXCEPTION 'listing administration not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ RETURN QUERY SELECT da.id,cv.id,cv.title,cv.revision,c.publisher_id,da.distributor_id,pr.id,
+ da.terms->>'currency',(da.terms->>'unitAmount')::numeric,da.state,
+ CASE WHEN da.curriculum_listing_withdrawn_at IS NOT NULL THEN 'withdrawn'
+ WHEN da.state='active' AND da.valid_from<=now() AND (da.valid_to IS NULL OR da.valid_to>now())
+ AND ((da.terms->>'licenseValidTo')::timestamptz IS NULL OR (da.terms->>'licenseValidTo')::timestamptz>now())
+ THEN 'listed' WHEN da.state='draft' THEN 'draft' ELSE 'unavailable' END,
+ da.curriculum_listing_withdrawn_at
+ FROM distribution_agreements da
+ JOIN course_versions cv ON cv.id::text=da.terms->>'courseVersionId' AND da.terms->>'kind'='curriculum_distribution_v1'
+ JOIN courses c ON c.id=cv.course_id JOIN prices pr ON pr.id::text=da.terms->>'priceId'
+ WHERE da.curriculum_proposed_by IS NOT NULL AND (c.publisher_id=p_organization OR da.distributor_id=p_organization)
+ AND (p_after IS NULL OR da.id>p_after)
+ ORDER BY da.id LIMIT LEAST(GREATEST(COALESCE(p_limit,50),1),101);
+END $function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.list_curriculum_revenue_shares(p_session uuid, p_digest text, p_organization uuid, p_limit integer, p_after uuid)
+ RETURNS TABLE(agreement_id uuid, relationship_id uuid, revision integer, supplier_id uuid, distributor_id uuid, supplier_share_bps integer, decision text, valid_from timestamp with time zone, valid_to timestamp with time zone, decided_at timestamp with time zone, effective boolean)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+BEGIN
+ PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_marketplace_workspace(p_organization);
+ IF NOT (becomuna_auth.actor_has_organization_permission(p_organization,'write_finance')
+   OR becomuna_auth.actor_has_organization_permission(p_organization,'read_finance')
+   OR becomuna_auth.actor_sells_curriculum(p_organization)) THEN
+  RAISE EXCEPTION 'commercial agreements not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 101 THEN RAISE EXCEPTION 'invalid page size' USING ERRCODE='check_violation'; END IF;
+ RETURN QUERY SELECT a.id,a.relationship_id,a.revision,src.organization_id,dst.organization_id,
+  (a.terms->>'supplierShareBps')::integer,coalesce(a.curriculum_decision,'proposed'),a.valid_from,a.valid_to,a.curriculum_decided_at,
+  becomuna_auth.curriculum_revenue_share_rate(a.id,src.organization_id,dst.organization_id) IS NOT NULL
+ FROM revenue_share_agreements a JOIN relationships r ON r.id=a.relationship_id
+ JOIN entity_refs src ON src.id=r.source_id AND src.kind='organization'
+ JOIN entity_refs dst ON dst.id=r.target_id AND dst.kind='organization'
+ WHERE a.curriculum_proposed_by IS NOT NULL AND p_organization IN(src.organization_id,dst.organization_id)
+  AND (p_after IS NULL OR a.id>p_after) ORDER BY a.id LIMIT p_limit;
+END $function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.propose_curriculum_distribution(p_session uuid, p_digest text, p_supplier uuid, p_distributor uuid, p_course_version uuid, p_offering_version uuid, p_price uuid, p_agreement uuid, p_mandate_end timestamp with time zone, p_license_end timestamp with time zone, p_revenue_agreement uuid)
+ RETURNS TABLE(agreement_id uuid, state text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  da distribution_agreements%ROWTYPE;
+  pr prices%ROWTYPE; terms_new jsonb; share_bps integer;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM becomuna_auth.require_marketplace_workspace(p_supplier);
+  PERFORM becomuna_auth.require_curriculum_seller(p_supplier);
+  IF p_supplier IS NULL OR p_distributor IS NULL OR p_supplier=p_distributor
+    OR p_agreement IS NULL THEN
+    RAISE EXCEPTION 'invalid supplier or distributor' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('curriculum-mandate/'||p_agreement::text,0));
+  SELECT * INTO da FROM distribution_agreements WHERE id=p_agreement FOR UPDATE;
+  IF FOUND THEN
+    IF da.offering_version_id IS DISTINCT FROM p_offering_version
+      OR da.distributor_id IS DISTINCT FROM p_distributor OR da.valid_to IS DISTINCT FROM p_mandate_end
+      OR da.curriculum_proposed_by IS DISTINCT FROM actor_id OR NOT da.terms @> jsonb_build_object(
+        'supplierId',p_supplier,'courseVersionId',p_course_version,'priceId',p_price,
+        'licenseValidTo',p_license_end,'revenueShareAgreementId',p_revenue_agreement) THEN
+      RAISE EXCEPTION 'mandate payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT da.id,da.state;
+    RETURN;
+  END IF;
+  IF (p_mandate_end IS NOT NULL AND p_mandate_end<=now())
+    OR (p_license_end IS NOT NULL AND p_license_end<=now())
+    OR (p_mandate_end IS NOT NULL AND (p_license_end IS NULL OR p_license_end>p_mandate_end))
+    OR NOT EXISTS (SELECT 1 FROM organizations WHERE id=p_distributor AND status='active') THEN
+    RAISE EXCEPTION 'invalid mandate validity' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM cv.id FROM course_versions cv WHERE cv.id=p_course_version FOR SHARE;
+  PERFORM ov.id FROM offering_versions ov WHERE ov.id=p_offering_version FOR SHARE;
+  SELECT * INTO pr FROM prices WHERE id=p_price FOR SHARE;
+  IF NOT becomuna_auth.curriculum_wholesale_product(p_course_version,p_offering_version,p_price,p_supplier) THEN
+    RAISE EXCEPTION 'supplier product unavailable' USING ERRCODE='check_violation';
+  END IF;
+  IF p_revenue_agreement IS NOT NULL THEN
+    PERFORM r.id FROM revenue_share_agreements r JOIN relationships rel ON rel.id=r.relationship_id WHERE r.id=p_revenue_agreement FOR SHARE OF r,rel;
+    share_bps:=becomuna_auth.curriculum_revenue_share_rate(p_revenue_agreement,p_supplier,p_distributor);
+  END IF;
+  IF (pr.amount>0 AND share_bps IS NULL) OR (p_revenue_agreement IS NOT NULL AND share_bps IS NULL) THEN
+    RAISE EXCEPTION 'explicit supplier revenue-share terms required' USING ERRCODE='check_violation';
+  END IF;
+  terms_new:=jsonb_build_object('kind','curriculum_distribution_v1',
+    'offeringVersionId',p_offering_version,'courseVersionId',p_course_version,
+    'supplierId',p_supplier,'distributorId',p_distributor,'usage','organization_instruction',
+    'audience','all_active_organizations','licenseValidTo',p_license_end,
+    'priceId',pr.id,'unitAmount',pr.amount,'currency',pr.currency,
+    'revenueShareAgreementId',p_revenue_agreement,'supplierShareBps',share_bps);
+  INSERT INTO distribution_agreements(id,offering_version_id,distributor_id,valid_from,valid_to,terms,state,curriculum_proposed_by)
+    VALUES(p_agreement,p_offering_version,p_distributor,now(),p_mandate_end,terms_new,'draft',actor_id);
+  RETURN QUERY SELECT p_agreement,'draft'::text;
+END $function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.accept_curriculum_distribution(p_session uuid, p_digest text, p_agreement uuid)
+ RETURNS TABLE(agreement_id uuid, state text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid; da distribution_agreements%ROWTYPE; supplier uuid; pr prices%ROWTYPE; share_agreement uuid; share_bps integer;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  SELECT * INTO da FROM distribution_agreements WHERE id=p_agreement;
+  IF NOT FOUND OR da.curriculum_proposed_by IS NULL THEN
+    RAISE EXCEPTION 'mandate not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.require_marketplace_workspace(da.distributor_id);
+  PERFORM becomuna_auth.require_curriculum_seller(da.distributor_id);
+  PERFORM cv.id FROM course_versions cv WHERE cv.id=(da.terms->>'courseVersionId')::uuid FOR SHARE;
+  PERFORM ov.id FROM offering_versions ov WHERE ov.id=da.offering_version_id FOR SHARE;
+  SELECT * INTO da FROM distribution_agreements WHERE id=p_agreement FOR UPDATE;
+  IF da.curriculum_accepted_by IS NOT NULL THEN
+    IF da.curriculum_accepted_by IS DISTINCT FROM actor_id THEN
+      RAISE EXCEPTION 'acceptance payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT da.id,da.state;
+    RETURN;
+  END IF;
+  supplier:=(da.terms->>'supplierId')::uuid;
+  SELECT * INTO pr FROM prices WHERE id=(da.terms->>'priceId')::uuid FOR SHARE;
+  share_agreement:=(da.terms->>'revenueShareAgreementId')::uuid;
+  IF share_agreement IS NOT NULL THEN
+    PERFORM r.id FROM revenue_share_agreements r JOIN relationships rel ON rel.id=r.relationship_id WHERE r.id=share_agreement FOR SHARE OF r,rel;
+    share_bps:=becomuna_auth.curriculum_revenue_share_rate(share_agreement,supplier,da.distributor_id);
+  END IF;
+  IF (pr.amount>0 AND share_bps IS NULL) OR (share_agreement IS NOT NULL AND (share_bps IS NULL OR share_bps IS DISTINCT FROM (da.terms->>'supplierShareBps')::integer)) THEN
+    RAISE EXCEPTION 'supplier revenue-share terms changed or missing' USING ERRCODE='check_violation';
+  END IF;
+  IF da.state<>'draft' OR da.valid_from>now() OR (da.valid_to IS NOT NULL AND da.valid_to<=now())
+    OR NOT EXISTS (SELECT 1 FROM organizations WHERE id=da.distributor_id AND status='active')
+    OR NOT da.terms @> jsonb_build_object('supplierId',supplier,'distributorId',da.distributor_id,
+      'unitAmount',pr.amount,'currency',pr.currency,'audience','all_active_organizations')
+    OR ((da.terms->>'licenseValidTo')::timestamptz<=now()) IS TRUE
+    OR NOT becomuna_auth.curriculum_wholesale_product((da.terms->>'courseVersionId')::uuid,
+      da.offering_version_id,pr.id,supplier) THEN
+    RAISE EXCEPTION 'mandate not acceptable' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE distribution_agreements SET state='active',curriculum_accepted_by=actor_id,
+    curriculum_accepted_at=now() WHERE id=da.id;
+  RETURN QUERY SELECT da.id,'active'::text;
+END $function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.withdraw_curriculum_listing(p_session uuid, p_digest text, p_organization uuid, p_agreement uuid)
+ RETURNS TABLE(agreement_id uuid, listing_state text, withdrawn_at timestamp with time zone)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+DECLARE actor_id uuid; da distribution_agreements%ROWTYPE;
+BEGIN
+ actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_marketplace_workspace(p_organization);
+ PERFORM becomuna_auth.require_curriculum_seller(p_organization);
+ SELECT * INTO da FROM distribution_agreements WHERE id=p_agreement FOR UPDATE;
+ IF NOT FOUND OR da.curriculum_proposed_by IS NULL OR p_organization IS NULL
+   OR NOT (da.distributor_id=p_organization OR (da.terms->>'supplierId')::uuid=p_organization) THEN
+   RAISE EXCEPTION 'listing not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ IF da.curriculum_listing_withdrawn_at IS NOT NULL THEN
+   RETURN QUERY SELECT da.id,'withdrawn'::text,da.curriculum_listing_withdrawn_at; RETURN; END IF;
+ IF da.state<>'active' OR da.curriculum_accepted_at IS NULL THEN
+   RAISE EXCEPTION 'listing not withdrawable' USING ERRCODE='check_violation'; END IF;
+ UPDATE distribution_agreements SET curriculum_listing_withdrawn_at=clock_timestamp(),
+   curriculum_listing_withdrawn_by=actor_id WHERE id=da.id RETURNING * INTO da;
+ RETURN QUERY SELECT da.id,'withdrawn'::text,da.curriculum_listing_withdrawn_at;
+END $function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.grant_curriculum_distribution_right(p_session uuid, p_digest text, p_supplier uuid, p_distributor uuid, p_asset uuid, p_grant uuid, p_valid_to timestamp with time zone)
+ RETURNS TABLE(grant_id uuid, asset_id uuid, grantee_id uuid, valid_to timestamp with time zone, revoked_at timestamp with time zone)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+DECLARE a assets%ROWTYPE; g asset_rights_grants%ROWTYPE;
+BEGIN
+ PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_marketplace_workspace(p_supplier);
+ PERFORM becomuna_auth.require_curriculum_seller(p_supplier);
+ IF p_supplier IS NULL OR p_distributor IS NULL OR p_supplier=p_distributor OR p_grant IS NULL
+    OR NOT EXISTS(SELECT 1 FROM organizations o WHERE o.id=p_supplier AND o.status='active') THEN
+  RAISE EXCEPTION 'distribution grant not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ SELECT * INTO a FROM assets WHERE id=p_asset AND owner_id=p_supplier FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'distribution grant not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('curriculum-distribution-grant/'||p_grant::text,0));
+ SELECT * INTO g FROM asset_rights_grants WHERE id=p_grant FOR UPDATE;
+ IF FOUND THEN
+  IF g.asset_id IS DISTINCT FROM p_asset OR g.grantee_id IS DISTINCT FROM p_distributor
+    OR g.purpose IS DISTINCT FROM 'distribution' OR g.valid_to IS DISTINCT FROM p_valid_to THEN
+   RAISE EXCEPTION 'distribution grant payload conflict' USING ERRCODE='unique_violation'; END IF;
+  RETURN QUERY SELECT g.id,g.asset_id,g.grantee_id,g.valid_to,g.revoked_at; RETURN;
+ END IF;
+ IF (p_valid_to IS NOT NULL AND p_valid_to<=now())
+  OR NOT EXISTS(SELECT 1 FROM organizations o WHERE o.id=p_distributor AND o.status='active')
+  OR NOT EXISTS(SELECT 1 FROM asset_rights_grants r WHERE r.asset_id=a.id AND r.grantee_id=p_supplier
+    AND r.purpose='instruction' AND r.revoked_at IS NULL AND r.valid_from<=now()
+    AND (r.valid_to IS NULL OR r.valid_to>now()))
+  OR EXISTS(SELECT 1 FROM credential_artifact_uploads x WHERE x.upload_id=a.id)
+  OR EXISTS(SELECT 1 FROM file_upload_intents f WHERE f.activated_asset_id=a.id
+    AND (f.recipient_id IS NOT NULL OR f.assignment_revision_id IS NOT NULL)) THEN
+   RAISE EXCEPTION 'asset distribution rights unavailable' USING ERRCODE='check_violation'; END IF;
+ -- Do not create overlapping live distribution grants; a revoked or expired
+ -- grant remains historical and a replacement requires an explicit new identity.
+ IF EXISTS(SELECT 1 FROM asset_rights_grants r WHERE r.asset_id=a.id AND r.grantee_id=p_distributor
+    AND r.purpose='distribution' AND r.revoked_at IS NULL AND (r.valid_to IS NULL OR r.valid_to>now())) THEN
+  RAISE EXCEPTION 'active distribution grant already exists' USING ERRCODE='unique_violation'; END IF;
+ INSERT INTO asset_rights_grants(id,asset_id,grantee_id,purpose,valid_from,valid_to)
+ VALUES(p_grant,a.id,p_distributor,'distribution',now(),p_valid_to) RETURNING * INTO g;
+ RETURN QUERY SELECT g.id,g.asset_id,g.grantee_id,g.valid_to,g.revoked_at;
+END $function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.revoke_curriculum_distribution_right(p_session uuid, p_digest text, p_supplier uuid, p_grant uuid)
+ RETURNS TABLE(grant_id uuid, asset_id uuid, grantee_id uuid, valid_to timestamp with time zone, revoked_at timestamp with time zone)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+DECLARE actor_id uuid; g asset_rights_grants%ROWTYPE;
+BEGIN
+ actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_marketplace_workspace(p_supplier);
+ PERFORM becomuna_auth.require_curriculum_seller(p_supplier);
+ -- Match the asset owner, not the grantee or any purchasing institution.
+ PERFORM a.id FROM assets a JOIN asset_rights_grants r ON r.asset_id=a.id
+ WHERE r.id=p_grant AND a.owner_id=p_supplier AND r.purpose='distribution' FOR UPDATE OF a;
+ IF NOT FOUND THEN RAISE EXCEPTION 'distribution grant not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ SELECT * INTO STRICT g FROM asset_rights_grants WHERE id=p_grant FOR UPDATE;
+ IF g.revoked_at IS NULL THEN
+  UPDATE asset_rights_grants SET revoked_at=now(),revoked_by=actor_id WHERE id=g.id RETURNING * INTO g;
+ END IF;
+ RETURN QUERY SELECT g.id,g.asset_id,g.grantee_id,g.valid_to,g.revoked_at;
+END $function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.submit_curriculum_purchase(p_session uuid, p_digest text, p_buyer uuid, p_agreement uuid, p_price uuid, p_order uuid, p_line uuid, p_request uuid)
+ RETURNS TABLE(order_id uuid, line_id uuid, course_version_id uuid, price_id uuid, currency text, unit_amount numeric, state text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid; po purchase_orders%ROWTYPE; pl purchase_order_lines%ROWTYPE;
+  da distribution_agreements%ROWTYPE; pr prices%ROWTYPE; cv uuid;
+BEGIN
+  PERFORM becomuna_auth.require_marketplace_workspace(p_buyer);
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  -- The license is the organization's. Its finance role or a site leader orders.
+  IF NOT (becomuna_auth.actor_has_organization_permission(p_buyer,'write_finance')
+    OR becomuna_auth.actor_leads_site_of(p_buyer)) THEN
+    RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF p_request IS NULL OR p_order IS NULL OR p_line IS NULL THEN
+    RAISE EXCEPTION 'purchase identity required' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('ws08-curriculum-purchase/'||p_request::text,0));
+  SELECT * INTO po FROM purchase_orders WHERE request_key=p_request;
+  IF FOUND THEN
+    IF po.buyer_organization_id IS DISTINCT FROM p_buyer THEN
+      RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+    END IF;
+    SELECT * INTO pl FROM purchase_order_lines WHERE id=p_line AND order_id=po.id;
+    IF po.id IS DISTINCT FROM p_order OR pl.id IS NULL
+      OR pl.curriculum_course_version_id IS NULL
+      OR pl.curriculum_distribution_agreement_id IS DISTINCT FROM p_agreement
+      OR pl.price_id IS DISTINCT FROM p_price THEN
+      RAISE EXCEPTION 'purchase payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT po.id,pl.id,pl.curriculum_course_version_id,pl.price_id,pl.currency,pl.unit_amount,po.state;
+    RETURN;
+  END IF;
+  SELECT * INTO da FROM distribution_agreements WHERE id=p_agreement;
+  IF NOT FOUND OR da.curriculum_proposed_by IS NULL THEN
+    RAISE EXCEPTION 'offer unavailable' USING ERRCODE='check_violation';
+  END IF;
+  cv:=(da.terms->>'courseVersionId')::uuid;
+  PERFORM v.id FROM course_versions v WHERE v.id=cv FOR SHARE;
+  PERFORM ov.id FROM offering_versions ov WHERE ov.id=da.offering_version_id FOR SHARE;
+  SELECT * INTO da FROM distribution_agreements WHERE id=p_agreement FOR SHARE;
+  SELECT * INTO pr FROM prices WHERE id=p_price FOR SHARE;
+  IF NOT becomuna_auth.curriculum_offer_eligible(p_buyer,da.id,pr.id) THEN
+    RAISE EXCEPTION 'offer unavailable' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO purchase_orders(id,buyer_organization_id,seller_organization_id,currency,request_key,state)
+    VALUES(p_order,p_buyer,da.distributor_id,pr.currency,p_request,'submitted');
+  INSERT INTO purchase_order_lines(id,order_id,offering_version_id,price_id,quantity,unit_amount,currency,
+    beneficiary_organization_id,state,curriculum_course_version_id,curriculum_distribution_agreement_id)
+    VALUES(p_line,p_order,da.offering_version_id,pr.id,1,pr.amount,pr.currency,p_buyer,'open',cv,da.id);
+  RETURN QUERY SELECT p_order,p_line,cv,pr.id,pr.currency,pr.amount,'submitted'::text;
+END $function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.read_curriculum_purchases(p_session uuid, p_digest text, p_organization uuid, p_order uuid, p_limit integer, p_after uuid)
+ RETURNS TABLE(order_id uuid, created_at timestamp with time zone, buyer_organization_id uuid, seller_organization_id uuid, order_state text, line_id uuid, line_state text, course_version_id uuid, listing_id uuid, title text, supplier_id uuid, offering_version_id uuid, price_id uuid, currency text, unit_amount numeric, listing_withdrawn_at timestamp with time zone, obligation_id uuid, obligation_state text, invoice_id uuid, invoice_line_id uuid, invoice_state text, invoice_line_state text, gross_allocated numeric, refunded numeric, net_allocated numeric, invoice_outstanding numeric, fulfillment_id uuid, fulfillment_state text, license_id uuid, license_status text, valid_from timestamp with time zone, valid_to timestamp with time zone, license_effective boolean, payment_ready boolean)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+DECLARE item record;
+BEGIN
+ PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_marketplace_workspace(p_organization);
+ IF NOT EXISTS(SELECT 1 FROM public.organizations o WHERE o.id=p_organization AND o.status='active')
+   OR NOT (becomuna_auth.actor_has_organization_permission(p_organization,'read_finance')
+     OR becomuna_auth.actor_has_organization_permission(p_organization,'write_finance')
+     OR becomuna_auth.actor_leads_site_of(p_organization)) THEN
+  RAISE EXCEPTION 'curriculum purchases not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 101
+   OR (p_order IS NOT NULL AND (p_after IS NOT NULL OR p_limit<>1)) THEN
+  RAISE EXCEPTION 'invalid curriculum purchase page' USING ERRCODE='check_violation';
+ END IF;
+ FOR item IN
+  WITH page AS MATERIALIZED (
+   SELECT po.*
+   FROM public.purchase_orders po
+   WHERE (po.buyer_organization_id=p_organization::uuid
+     -- What the organization sold is for finance and those who sell.
+     OR (po.seller_organization_id=p_organization::uuid AND (becomuna_auth.actor_has_organization_permission(p_organization,'read_finance')
+       OR becomuna_auth.actor_has_organization_permission(p_organization,'write_finance')
+       OR becomuna_auth.actor_sells_curriculum(p_organization))))
+     AND (p_order::uuid IS NULL OR po.id=p_order::uuid)
+     AND (p_after::uuid IS NULL OR po.id>p_after::uuid)
+     AND EXISTS (SELECT 1 FROM public.purchase_order_lines x
+       WHERE x.order_id=po.id AND (x.curriculum_course_version_id IS NOT NULL
+         OR x.curriculum_distribution_agreement_id IS NOT NULL))
+   ORDER BY po.id LIMIT p_limit::integer
+  ), facts AS (
+   SELECT po.id AS order_id,po.created_at,po.buyer_organization_id,
+    po.seller_organization_id,po.state AS order_state,pl.id AS line_id,
+    pl.state AS line_state,pl.curriculum_course_version_id AS course_version_id,
+    pl.curriculum_distribution_agreement_id AS listing_id,cv.title,
+    c.publisher_id AS supplier_id,pl.offering_version_id,pl.price_id,
+    pl.currency,pl.unit_amount,da.curriculum_listing_withdrawn_at AS listing_withdrawn_at,
+    fo.id AS obligation_id,fo.state AS obligation_state,
+    inv.id AS invoice_id,il.id AS invoice_line_id,inv.state AS invoice_state,
+    il.invoice_state AS invoice_line_state,
+    CASE WHEN il.id IS NOT NULL THEN a.gross END AS gross_allocated,
+    CASE WHEN il.id IS NOT NULL THEN a.refunded END AS refunded,
+    b.allocated AS net_allocated,b.outstanding AS invoice_outstanding,
+    pf.id AS fulfillment_id,pf.state AS fulfillment_state,
+    cl.id AS license_id,cl.status AS license_status,cl.valid_from,cl.valid_to,
+    COALESCE(becomuna_auth.curriculum_marketplace_license_valid(
+      cl.id,pl.curriculum_course_version_id,po.buyer_organization_id),false) AS license_effective,
+    becomuna_auth.curriculum_purchase_payment_ready(po.id,pl.id) AS payment_ready,
+    (po.buyer_person_id IS NULL AND po.buyer_organization_id IS NOT NULL
+     AND lc.n=1 AND pl.id IS NOT NULL AND pl.quantity=1
+     AND pl.beneficiary_person_id IS NULL AND pl.requested_deployment_id IS NULL
+     AND pl.beneficiary_organization_id=po.buyer_organization_id
+     AND pl.currency=po.currency AND pl.unit_amount>=0
+     AND cv.id IS NOT NULL AND c.id IS NOT NULL AND da.id IS NOT NULL
+     AND da.distributor_id=po.seller_organization_id
+     AND da.offering_version_id=pl.offering_version_id
+     AND da.curriculum_accepted_at<=po.created_at AND da.curriculum_accepted_by IS NOT NULL
+     AND da.terms @> jsonb_build_object('kind','curriculum_distribution_v1',
+       'supplierId',c.publisher_id,'courseVersionId',cv.id,
+       'offeringVersionId',pl.offering_version_id,'distributorId',po.seller_organization_id,
+       'priceId',pl.price_id,'unitAmount',pl.unit_amount,'currency',po.currency)
+     AND (oc.n=0 OR (oc.n=1 AND fo.issuer_id=po.seller_organization_id
+        AND fo.payer_organization_id=po.buyer_organization_id AND fo.payer_person_id IS NULL
+        AND fo.amount=pl.unit_amount AND fo.currency=po.currency
+        AND ilc.n=1 AND inv.id IS NOT NULL AND il.price_id=pl.price_id
+        AND il.amount=pl.unit_amount AND il.currency=po.currency
+        AND il.issuer_id=po.seller_organization_id AND inv.issuer_id=po.seller_organization_id
+        AND inv.payer_id=po.buyer_organization_id AND inv.payer_person_id IS NULL
+        AND inv.currency=po.currency AND il.payer_key=fo.payer_key AND inv.payer_key=fo.payer_key
+        AND (SELECT count(*) FROM public.invoice_lines x WHERE x.invoice_id=inv.id)=1
+        AND a.valid AND a.gross>=a.refunded AND b.allocated=a.gross-a.refunded
+        AND b.allocated BETWEEN 0 AND pl.unit_amount))
+     AND (fc.n=0 OR (fc.n=1 AND cl.id IS NOT NULL AND pf.quantity=1
+        AND pf.entitlement_id IS NULL AND pf.subscription_id IS NULL
+        AND cl.course_version_id=cv.id AND cl.licensee_id=po.buyer_organization_id
+        AND cl.terms @> jsonb_build_object('kind','curriculum_distribution_v1',
+          'usage','organization_instruction','orderLineId',pl.id,
+          'distributionAgreementId',da.id,'acceptedTerms',da.terms)))
+     AND ((pl.state='fulfilled' AND po.state='completed' AND fc.n=1 AND pf.state='active')
+        OR (pl.state='refunded' AND po.state='completed' AND fc.n=1 AND pf.state='refunded' AND cl.status='revoked')
+        OR (pl.state IN ('open','cancelled') AND fc.n=0 AND po.state<>'completed'))
+     AND (po.state<>'accepted' OR pl.unit_amount=0 OR oc.n=1)
+     AND (pl.unit_amount=0 OR fc.n=0 OR oc.n=1)) IS TRUE AS integrity_ok
+   FROM page po
+   CROSS JOIN LATERAL (SELECT count(*) AS n FROM public.purchase_order_lines x WHERE x.order_id=po.id) lc
+   LEFT JOIN public.purchase_order_lines pl ON pl.order_id=po.id AND lc.n=1
+   LEFT JOIN public.course_versions cv ON cv.id=pl.curriculum_course_version_id
+   LEFT JOIN public.courses c ON c.id=cv.course_id
+   LEFT JOIN public.distribution_agreements da ON da.id=pl.curriculum_distribution_agreement_id
+   CROSS JOIN LATERAL (SELECT count(*) AS n FROM public.financial_obligations x
+     WHERE x.issuer_id=po.seller_organization_id AND x.reference='purchase-line:'||pl.id::text) oc
+   LEFT JOIN public.financial_obligations fo ON fo.issuer_id=po.seller_organization_id
+    AND fo.reference='purchase-line:'||pl.id::text AND oc.n=1
+   CROSS JOIN LATERAL (SELECT count(*) AS n FROM public.invoice_lines x WHERE x.obligation_id=fo.id) ilc
+   LEFT JOIN public.invoice_lines il ON il.obligation_id=fo.id AND ilc.n=1
+   LEFT JOIN public.invoices inv ON inv.id=il.invoice_id
+   LEFT JOIN LATERAL public.invoice_line_balance(il.id) b ON il.id IS NOT NULL
+   CROSS JOIN LATERAL (
+    SELECT coalesce(sum(x.amount) FILTER (WHERE x.refund_id IS NULL),0) AS gross,
+     coalesce(sum(x.amount) FILTER (WHERE x.refund_id IS NOT NULL),0) AS refunded,
+     coalesce(bool_and((x.invoice_id=inv.id AND x.currency=po.currency
+        AND x.amount>0 AND pay.invoice_id=inv.id AND pay.currency=po.currency
+        AND pay.state='settled' AND pay.settled_at IS NOT NULL
+        AND EXISTS(SELECT 1 FROM public.payment_provider_events e
+          WHERE e.payment_id=pay.id AND e.provider=pay.provider
+            AND e.provider_account=pay.provider_account AND e.state='applied'
+            AND e.verified_at IS NOT NULL AND e.event_kind='payment.settled')
+        AND (x.refund_id IS NULL OR (rf.payment_id=pay.id AND rf.state='settled'
+          AND EXISTS(SELECT 1 FROM public.payment_provider_events e
+            WHERE e.refund_id=rf.id AND e.provider=pay.provider
+              AND e.provider_account=pay.provider_account AND e.state='applied'
+              AND e.verified_at IS NOT NULL AND e.event_kind='refund.settled')))) IS TRUE),true) AS valid
+    FROM public.payment_line_allocations x
+    LEFT JOIN public.payments pay ON pay.id=x.payment_id
+    LEFT JOIN public.refunds rf ON rf.id=x.refund_id
+    WHERE x.invoice_line_id=il.id
+   ) a
+   CROSS JOIN LATERAL (SELECT count(*) AS n FROM public.purchase_fulfillments x WHERE x.line_id=pl.id) fc
+   LEFT JOIN public.purchase_fulfillments pf ON pf.line_id=pl.id AND fc.n=1
+   LEFT JOIN public.content_licenses cl ON cl.id=pf.content_license_id
+  )
+  SELECT * FROM facts ORDER BY order_id
+ LOOP
+  IF item.integrity_ok IS DISTINCT FROM true THEN
+   RAISE EXCEPTION 'curriculum purchase requires reconciliation' USING ERRCODE='check_violation';
+  END IF;
+  order_id:=item.order_id;
+  created_at:=item.created_at;
+  buyer_organization_id:=item.buyer_organization_id;
+  seller_organization_id:=item.seller_organization_id;
+  order_state:=item.order_state;
+  line_id:=item.line_id;
+  line_state:=item.line_state;
+  course_version_id:=item.course_version_id;
+  listing_id:=item.listing_id;
+  title:=item.title;
+  supplier_id:=item.supplier_id;
+  offering_version_id:=item.offering_version_id;
+  price_id:=item.price_id;
+  currency:=item.currency;
+  unit_amount:=item.unit_amount;
+  listing_withdrawn_at:=item.listing_withdrawn_at;
+  obligation_id:=item.obligation_id;
+  obligation_state:=item.obligation_state;
+  invoice_id:=item.invoice_id;
+  invoice_line_id:=item.invoice_line_id;
+  invoice_state:=item.invoice_state;
+  invoice_line_state:=item.invoice_line_state;
+  gross_allocated:=item.gross_allocated;
+  refunded:=item.refunded;
+  net_allocated:=item.net_allocated;
+  invoice_outstanding:=item.invoice_outstanding;
+  fulfillment_id:=item.fulfillment_id;
+  fulfillment_state:=item.fulfillment_state;
+  license_id:=item.license_id;
+  license_status:=item.license_status;
+  valid_from:=item.valid_from;
+  valid_to:=item.valid_to;
+  license_effective:=item.license_effective;
+  payment_ready:=item.payment_ready;
+  RETURN NEXT;
+ END LOOP;
+END $function$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.actor_leads_site_of(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.require_marketplace_workspace(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.require_curriculum_seller(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.require_marketplace_actor(uuid, text, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.my_marketplace_access(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_marketplace_access(uuid) TO becomuna_app;
+
 COMMIT;

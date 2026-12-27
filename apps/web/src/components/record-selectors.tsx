@@ -1,11 +1,13 @@
-import { Combobox, Input, type ComboboxOption } from '@becomuna/brentwood';
+import { Combobox, type ComboboxOption } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { apiHeaders, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { formText, type OperationField } from '../lib/operation-draft.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { useDebounced } from '../lib/use-debounced.js';
+import { RecordChoiceSelector } from './record-choice.js';
 
 /**
  * Record selectors: people and places are chosen by name. The canonical APIs
@@ -31,15 +33,6 @@ function withSelected(
   if (!selected || options.some((option) => option.value === selected.value))
     return options;
   return [selected, ...options];
-}
-
-export function useDebounced(value: string, delay = 250) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return debounced;
 }
 
 function readableCode(value: string) {
@@ -406,15 +399,11 @@ export function ScopeSelector({
     recordKind ? [recordKind] : [],
   );
   if (scopeKind === 'network')
-    // No network directory is published yet; networks are entered by id.
     return (
-      <Input
-        id={props.id}
-        value={props.value}
-        disabled={props.disabled}
-        required={props.required}
-        placeholder="Network identifier"
-        onChange={(event) => props.onChange(event.target.value)}
+      <RecordChoiceSelector
+        {...props}
+        organizationId={organizationId}
+        kind="network"
       />
     );
   const options = recordKind ? (records.data?.[recordKind] ?? []) : [];

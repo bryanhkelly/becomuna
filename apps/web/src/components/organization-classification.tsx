@@ -9,7 +9,6 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { codeLabel } from '../lib/format.js';
-import { referenceError } from '../lib/organization-sections.js';
 import { queryView } from '../lib/page-state.js';
 import { institutionalScopeLink } from '../lib/person-record-links.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -17,11 +16,10 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { DrawerAction } from './drawer-action.js';
 import { formText, OperationForm } from './operation-form.js';
 import { Pages } from './organization-campaigns.js';
+import { choiceField } from './record-choice.js';
 import { loadedRecordField } from './record-selectors.js';
 
 const kinds = ['organization', 'operation', 'site', 'network'] as const;
-type Tag = { id: string; label: string };
-type Assignment = { id: string; label: string };
 
 /** Tags that group the organization's own records. Tags give no access. */
 export function OrganizationClassification({
@@ -36,9 +34,18 @@ export function OrganizationClassification({
   const [params, setParams] = useSearchParams();
   const tagId = params.get('tagId') ?? '';
   const [cursor, setCursor] = useState<string>();
-  // No read lists tags or assignments, so only those made here are offered.
-  const [tags, setTags] = useState<Tag[]>([]);
-  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const catalog = useSdkQuery(
+    `${scopeKey}:organization:${organizationId}:tag-catalog`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/organizations/{organizationId}/tag-catalog', {
+          headers,
+          signal,
+          params: { path: { organizationId } },
+        }),
+      ),
+  );
+  const tags = catalog.data?.items ?? [];
   const records = useSdkQuery(
     `${scopeKey}:organization:${organizationId}:records:${tagId}:${cursor || 'first'}`,
     async (signal) =>
@@ -70,28 +77,15 @@ export function OrganizationClassification({
       { replace: true },
     );
   };
-  const tagFields = [
-    ...(tags.length
-      ? [
-          {
-            name: 'tag',
-            label: 'Tag',
-            type: 'select' as const,
-            options: tags.map((tag) => ({ value: tag.id, label: tag.label })),
-          },
-        ]
-      : []),
-    {
-      name: 'tagReference',
-      label: tags.length ? 'Another tag’s reference' : 'Tag reference',
-      description: 'Shown when the tag was created.',
-      required: tags.length === 0,
-      validate: referenceError,
-    },
-  ];
+  const tagField = {
+    name: 'tag',
+    label: 'Tag',
+    type: 'select' as const,
+    required: true,
+    options: tags.map((tag) => ({ value: tag.id, label: tag.label })),
+  };
   const chosenTag = (values: Record<string, unknown>) => {
-    const id =
-      formText(values['tagReference']).trim() || formText(values['tag']);
+    const id = formText(values['tag']);
     if (!id) throw new Error('Choose a tag.');
     return id;
   };
@@ -99,7 +93,7 @@ export function OrganizationClassification({
   return (
     <Panel
       title="Classification"
-      description="Tags group this organization’s sites, operations and networks. A tag gives nobody access. Tags are not listed yet, so keep a new tag’s reference."
+      description="Tags group this organization’s sites, operations and networks. A tag gives nobody access."
       actions={
         <>
           {canManage ? (
@@ -113,11 +107,8 @@ export function OrganizationClassification({
                   compact
                   submitLabel="Create tag"
                   successLabel="Tag created."
-                  renderResult={(tag: Tag) => (
-                    <p>
-                      Tag reference: <code>{tag.id}</code>
-                    </p>
-                  )}
+                  renderResult={() => null}
+                  refresh={[catalog.refetch]}
                   fields={[{ name: 'label', label: 'Name', required: true }]}
                   onSubmit={async (values) =>
                     unwrap(
@@ -133,12 +124,6 @@ export function OrganizationClassification({
                         },
                       ),
                     )
-                  }
-                  onSuccess={(tag) =>
-                    setTags((current) => [
-                      ...current,
-                      { id: tag.id, label: tag.label },
-                    ])
                   }
                 />
               </DrawerAction>
@@ -163,7 +148,7 @@ export function OrganizationClassification({
                       })),
                       'No matching record on this page.',
                     ),
-                    ...tagFields,
+                    tagField,
                   ]}
                   onSubmit={async (values) => {
                     const record = items.find(
@@ -187,61 +172,48 @@ export function OrganizationClassification({
                         },
                       ),
                     );
-                    const label =
-                      tags.find((tag) => tag.id === id)?.label ?? 'Tag';
-                    return { id: result.id, label: `${label}: ${record.name}` };
+                    return result;
                   }}
-                  onSuccess={(assignment) =>
-                    setAssignments((current) => [...current, assignment])
-                  }
                 />
               </DrawerAction>
-              {assignments.length ? (
-                <DrawerAction
-                  label="Remove a tag"
-                  title="Remove a tag"
-                  description="Tags added since you opened this page."
-                >
-                  <OperationForm
-                    compact
-                    submitLabel="Remove tag"
-                    submitTone="danger"
-                    successLabel="Tag removed."
-                    renderResult={() => null}
-                    refresh={[records.refetch]}
-                    fields={[
+              <DrawerAction
+                label="Remove a tag"
+                title="Remove a tag"
+                description="Choose the tag and the record it is on."
+              >
+                <OperationForm
+                  compact
+                  submitLabel="Remove tag"
+                  submitTone="danger"
+                  successLabel="Tag removed."
+                  renderResult={() => null}
+                  refresh={[records.refetch]}
+                  fields={[
+                    choiceField(
                       {
                         name: 'entityTagId',
-                        label: 'Tag',
-                        type: 'select',
+                        label: 'Tag and record',
                         required: true,
-                        options: assignments.map((item) => ({
-                          value: item.id,
-                          label: item.label,
-                        })),
                       },
-                    ]}
-                    onSubmit={async (values) => {
-                      const entityTagId = formText(values['entityTagId']);
-                      unwrap(
-                        await client.DELETE(
-                          '/api/v1/organizations/{organizationId}/tag-assignments/{entityTagId}',
-                          {
-                            headers,
-                            params: { path: { organizationId, entityTagId } },
-                          },
-                        ),
-                      );
-                      return entityTagId;
-                    }}
-                    onSuccess={(removed) =>
-                      setAssignments((current) =>
-                        current.filter((item) => item.id !== removed),
-                      )
-                    }
-                  />
-                </DrawerAction>
-              ) : null}
+                      organizationId,
+                      'tag_assignment',
+                    ),
+                  ]}
+                  onSubmit={async (values) => {
+                    const entityTagId = formText(values['entityTagId']);
+                    unwrap(
+                      await client.DELETE(
+                        '/api/v1/organizations/{organizationId}/tag-assignments/{entityTagId}',
+                        {
+                          headers,
+                          params: { path: { organizationId, entityTagId } },
+                        },
+                      ),
+                    );
+                    return entityTagId;
+                  }}
+                />
+              </DrawerAction>
             </>
           ) : null}
           <DrawerAction
@@ -254,7 +226,7 @@ export function OrganizationClassification({
               submitLabel="Show records"
               successLabel="Showing its records."
               renderResult={() => null}
-              fields={tagFields}
+              fields={[tagField]}
               onSubmit={(values) =>
                 new Promise<string>((resolve) => resolve(chosenTag(values)))
               }

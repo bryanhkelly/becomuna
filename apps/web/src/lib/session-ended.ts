@@ -44,6 +44,21 @@ export function sessionEndReason(response: Response): SessionEndReason {
     : 'ended';
 }
 
+/**
+ * Whether the server refused a saved session, given the status of the read
+ * that restores it. No answer, a server error or a rate limit says nothing
+ * about the session, so the saved sign-in stays and the person can retry.
+ */
+export function sessionRefused(status: number | undefined): boolean {
+  return (
+    status !== undefined &&
+    status >= 400 &&
+    status < 500 &&
+    status !== 408 &&
+    status !== 429
+  );
+}
+
 export interface SessionConfirmation {
   status: number;
   reason?: SessionEndReason;

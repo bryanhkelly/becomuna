@@ -1,5 +1,6 @@
 import { Notice, Panel } from '@becomuna/brentwood';
 import { OperationForm, formText } from './operation-form.js';
+import { choiceField } from './record-choice.js';
 import { unwrap } from '../lib/api.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { buildVersionedBrand } from '../lib/versioned-website-draft.js';
@@ -54,10 +55,11 @@ export function VersionedBrandForm({
               { value: 'sans', label: 'Sans serif' },
             ],
           },
-          {
-            name: 'parent',
-            label: 'Parent brand version reference (optional)',
-          },
+          choiceField(
+            { name: 'parent', label: 'Based on (optional)' },
+            scope.organizationId,
+            'brand_version',
+          ),
         ]}
         submitLabel="Publish versioned brand"
         onSubmit={async (values) => {
@@ -130,12 +132,16 @@ export function VersionedWebsiteDraftForm({
             options: templates.map(({ value, label }) => ({ value, label })),
             required: true,
           },
-          {
-            name: 'brandVersionId',
-            label: 'Versioned brand reference',
-            initialValue: brandVersionId,
-            required: true,
-          },
+          choiceField(
+            {
+              name: 'brandVersionId',
+              label: 'Brand',
+              initialValue: brandVersionId,
+              required: true,
+            },
+            scope.organizationId,
+            'brand_version',
+          ),
         ]}
         submitLabel="Compile draft from brief"
         onSubmit={async (values) => {

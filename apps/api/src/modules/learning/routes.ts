@@ -2732,6 +2732,71 @@ export function registerLearningRoutes(
   );
 
   app.get(
+    '/api/v1/classes/:classId/my-assessments',
+    {
+      schema: {
+        operationId: 'listMyOpenAssessments',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId'],
+          properties: { classId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items', 'nextCursor'],
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: [
+                    'administrationId',
+                    'title',
+                    'purpose',
+                    'opensAt',
+                    'closesAt',
+                    'accessGrantId',
+                    'classEnrollmentId',
+                  ],
+                  properties: {
+                    administrationId: uuidSchema,
+                    title: { type: 'string' },
+                    purpose: {
+                      type: 'string',
+                      enum: ['formative', 'assessed'],
+                    },
+                    opensAt: { type: 'string', format: 'date-time' },
+                    closesAt: { type: ['string', 'null'], format: 'date-time' },
+                    accessGrantId: { ...uuidSchema, type: ['string', 'null'] },
+                    classEnrollmentId: uuidSchema,
+                  },
+                },
+              },
+              nextCursor: { type: ['string', 'null'] },
+            },
+          },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { classId } = request.params as { classId: string };
+      return service.myOpenAssessments(
+        bearerCredential(request.headers.authorization),
+        classId,
+      );
+    },
+  );
+
+  app.get(
     '/api/v1/assessment-attempts/:attemptId/items',
     {
       schema: {

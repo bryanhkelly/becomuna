@@ -17,6 +17,8 @@ import {
   questionPoints,
   type ReadinessIssue,
 } from '../lib/assessment-authoring.js';
+import { useSession } from '../lib/session.js';
+import { RecordChoiceSelector } from './record-choice.js';
 import { responseKindLabels } from '../lib/assessment-labels.js';
 
 export const newItem: QuestionDefinition = {
@@ -46,6 +48,7 @@ export function AssessmentItemEditor({
   /** Readiness issues to show once the author has tried to save. */
   issues: readonly ReadinessIssue[];
 }) {
+  const { session } = useSession();
   const [sections, setSections] = useState<readonly QuestionnaireSection[]>([
     { id: 'items', title: 'Items', questionIds: questions.map((q) => q.id) },
   ]);
@@ -109,12 +112,16 @@ export function AssessmentItemEditor({
       responseKindLabels={responseKindLabels}
       identityAndInstructions={
         <Field
-          label="Item bank reference"
-          description="Item banks have no published directory. Use the reference your catalog administrator supplied; the bank's organization owns every item."
+          label="Item bank"
+          description="The bank's organization owns every item."
         >
-          <Input
+          <RecordChoiceSelector
+            id=""
             value={bankId}
-            onChange={(event) => onBankIdChange(event.target.value)}
+            onChange={onBankIdChange}
+            disabled={false}
+            organizationId={session?.workspace.organizationId ?? ''}
+            kind="item_bank"
           />
         </Field>
       }

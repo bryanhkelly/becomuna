@@ -9,6 +9,7 @@ import {
   formText,
   type OperationField,
 } from './operation-form.js';
+import { choiceField } from './record-choice.js';
 
 const launch =
   '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}' as const;
@@ -37,7 +38,7 @@ const rights: OperationField = {
   ],
   initialValue: 'unknown',
 };
-function sourceField(kind: Kind): OperationField {
+function sourceField(kind: Kind, target: Target): OperationField {
   if (kind === 'text') {
     return {
       name: 'content',
@@ -69,19 +70,18 @@ function sourceField(kind: Kind): OperationField {
       },
     };
   }
-  return {
-    name: 'documentVersionId',
-    label: 'Existing document version ID',
-    description:
-      'Reference an existing organization-owned Files document version. This does not upload a file or extract its text.',
-    required: true,
-    validate: (value) =>
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-        formText(value),
-      )
-        ? undefined
-        : 'Enter a valid document version ID.',
-  };
+  return choiceField(
+    {
+      name: 'documentVersionId',
+      label: 'Document',
+      description:
+        'A document already uploaded to this organization. This does not extract its text.',
+      required: true,
+    },
+    target.organizationId,
+    'document_version',
+    { relatedId: target.operationId },
+  );
 }
 export function LaunchInputs({
   target,
@@ -135,7 +135,7 @@ export function LaunchInputs({
           draftKey={`${selected}:${kind}`}
           fields={[
             { name: 'label', label: 'Source title', required: true },
-            sourceField(kind),
+            sourceField(kind, target),
             rights,
           ]}
           submitLabel="Save source to selected workstream"

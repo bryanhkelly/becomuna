@@ -7,6 +7,7 @@ import { referenceError } from '../lib/organization-sections.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { DrawerAction } from './drawer-action.js';
 import { formText, OperationForm } from './operation-form.js';
+import { choiceField } from './record-choice.js';
 import { personField, recordField } from './record-selectors.js';
 
 const amount: OperationField = {
@@ -45,8 +46,9 @@ function confirmed(values: Record<string, unknown>) {
     throw new Error('Confirm that you may agree to this.');
 }
 
-/** Funding between a sponsor and the organizations it funds. The two sides
- * pass references to each other because no read lists these records. */
+/** Funding between a sponsor and the organizations it funds. The sponsor picks
+ * its own records; an applicant types the opportunity's reference, because
+ * organizations do not browse each other's records. */
 export function OrganizationFunding({
   organizationId,
   decides,
@@ -69,7 +71,7 @@ export function OrganizationFunding({
   return (
     <Panel
       title="Funding"
-      description="Money a sponsor gives for learners. Funding records are not listed yet, so keep the reference each step shows and give it to the other organization."
+      description="Money a sponsor gives for learners. A sponsor gives the opportunity reference to the organizations that may apply."
     >
       <RecordList label="Funding">
         {row(
@@ -83,7 +85,7 @@ export function OrganizationFunding({
             <OperationForm
               compact
               submitLabel="Send application"
-              successLabel="Application sent. Give the sponsor its reference."
+              successLabel="Application sent. The sponsor sees it."
               fields={[
                 reference(
                   'opportunityId',
@@ -177,13 +179,17 @@ export function OrganizationFunding({
                   <OperationForm
                     compact
                     submitLabel="Award funding"
-                    successLabel="Funding awarded. Give the organization its allocation reference."
+                    successLabel="Funding awarded."
                     fields={[
-                      reference(
-                        'applicationId',
-                        'Application reference',
-                        'The organization that applied gives you this.',
-                        made.applicationId,
+                      choiceField(
+                        {
+                          name: 'applicationId',
+                          label: 'Application',
+                          required: true,
+                          initialValue: made.applicationId,
+                        },
+                        organizationId,
+                        'funding_application',
                       ),
                       recordField(
                         {
@@ -265,11 +271,15 @@ export function OrganizationFunding({
                     submitLabel="Send claim"
                     successLabel="Claim sent."
                     fields={[
-                      reference(
-                        'allocationId',
-                        'Allocation reference',
-                        'It is shown when the funding is awarded.',
-                        made.allocationId,
+                      choiceField(
+                        {
+                          name: 'allocationId',
+                          label: 'Awarded funding',
+                          required: true,
+                          initialValue: made.allocationId,
+                        },
+                        organizationId,
+                        'funding_allocation',
                       ),
                       amount,
                       confirmation,
@@ -308,11 +318,15 @@ export function OrganizationFunding({
                     submitLabel="Record payment"
                     successLabel="Payment recorded."
                     fields={[
-                      reference(
-                        'claimId',
-                        'Claim reference',
-                        'It is shown when the claim is sent.',
-                        made.claimId,
+                      choiceField(
+                        {
+                          name: 'claimId',
+                          label: 'Claim',
+                          required: true,
+                          initialValue: made.claimId,
+                        },
+                        organizationId,
+                        'funding_claim',
                       ),
                       amount,
                       {

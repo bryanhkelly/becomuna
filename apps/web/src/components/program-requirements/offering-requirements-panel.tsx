@@ -21,6 +21,7 @@ import type { OperationField } from '../../lib/operation-draft.js';
 import { queryView } from '../../lib/page-state.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from '../operation-form.js';
+import { RecordChoiceSelector } from '../record-choice.js';
 
 type Name = keyof RequirementDraft;
 
@@ -38,7 +39,7 @@ const check =
   (name: Name) => (_: unknown, values: Readonly<Record<string, unknown>>) =>
     requirementDraftErrors(draftOf(values))[name];
 
-const fields: readonly OperationField<Name>[] = [
+const fieldsFor = (organizationId: string): readonly OperationField<Name>[] => [
   {
     name: 'title',
     label: 'Requirement name',
@@ -58,11 +59,30 @@ const fields: readonly OperationField<Name>[] = [
   },
   {
     name: 'versionId',
-    label: 'Course or competency version reference',
+    label: 'Course or competency',
     description:
       'The published version a class outcome must record for this requirement to be met.',
     required: true,
+    resetOn: ['evidence'],
     validate: check('versionId'),
+    renderControl: ({ id, value, onChange, disabled, values }) => {
+      const kind =
+        formText(values['evidence']) === 'competency'
+          ? 'competency_version'
+          : 'course_version';
+      return (
+        <RecordChoiceSelector
+          key={kind}
+          id={id}
+          value={formText(value)}
+          onChange={onChange}
+          disabled={disabled}
+          required
+          organizationId={organizationId}
+          kind={kind}
+        />
+      );
+    },
   },
   {
     name: 'refreshAfterDays',
@@ -131,7 +151,7 @@ export function OfferingRequirementsPanel({
           description="Requirements cannot be edited after they are added. Publish a new offering version to change them."
         >
           <OperationForm
-            fields={fields}
+            fields={fieldsFor(session?.workspace.organizationId ?? '')}
             draftKey={`learning-requirement:${offeringVersionId}`}
             submitLabel="Add requirement"
             successLabel="Requirement added."

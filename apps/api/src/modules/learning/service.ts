@@ -1996,6 +1996,28 @@ export function createLearningService(database: Database) {
       );
     },
 
+    myOpenAssessments(credential: string, classId: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => ({
+          items: (await repository.myOpenAssessments(sql, classId)).rows.map(
+            (row) => ({
+              administrationId: row.administration_id,
+              title: row.title,
+              purpose: row.purpose,
+              opensAt: row.opens_at.toISOString(),
+              closesAt: row.closes_at?.toISOString() ?? null,
+              accessGrantId: row.access_grant_id,
+              classEnrollmentId: row.class_enrollment_id,
+            }),
+          ),
+          nextCursor: null,
+        }),
+      );
+    },
+
     assessmentItems(
       credential: string,
       attemptId: string,

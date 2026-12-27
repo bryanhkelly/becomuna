@@ -13,22 +13,15 @@ import { recordField } from './record-selectors.js';
 import { unwrap } from '../lib/api.js';
 import {
   publishedItemVersions,
-  referenceError,
   type AssessmentLifecycle,
 } from '../lib/assessment-authoring.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { useRecordChoices } from '../lib/record-choice-queries.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
 type Update = (
   next: (current: AssessmentLifecycle) => AssessmentLifecycle,
 ) => void;
-
-function references(value: unknown): string[] {
-  return formText(value)
-    .split(/\s+/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
 
 /** Compose published item versions into an assessment and publish it. */
 export function AssessmentFormAuthoring({
@@ -44,10 +37,22 @@ export function AssessmentFormAuthoring({
   const publishing = useSdkMutation<{ versionId: string }>();
   const published = publishedItemVersions(lifecycle.items);
   const form = lifecycle.form;
-  const options = published.map((item, index) => ({
+  const authored = published.map((item, index) => ({
     value: item.versionId,
     label: `Item ${index + 1}: ${item.title} (${item.maxPoints} points)`,
   }));
+  // Items published on an earlier visit, or by someone else in the organization.
+  const earlier = useRecordChoices(organizationId, 'item_version', !form);
+  const options = [
+    ...authored,
+    ...(earlier.data?.items ?? [])
+      .filter((item) => !authored.some(({ value }) => value === item.id))
+      .map((item) => ({
+        value: item.id,
+        label: item.label,
+        description: item.detail ?? '',
+      })),
+  ];
 
   async function publish() {
     if (!form) return;
@@ -91,11 +96,6 @@ export function AssessmentFormAuthoring({
                     {form.state === 'published' ? 'Published' : 'Draft'}
                   </StatusBadge>
                 ),
-              },
-              {
-                id: 'version',
-                label: 'Assessment version reference',
-                value: form.versionId,
               },
             ]}
           />
@@ -149,28 +149,21 @@ export function AssessmentFormAuthoring({
                   options={options}
                   value={Array.isArray(value) ? (value as string[]) : []}
                   onValueChange={onChange}
-                  emptyMessage="Publish an item version first."
+                  emptyMessage={
+                    earlier.error
+                      ? 'Earlier items could not be loaded.'
+                      : 'Publish an item version first.'
+                  }
                   disabled={disabled}
                 />
               ),
-            },
-            {
-              name: 'otherVersions',
-              label: 'Other published item version references (optional)',
-              type: 'textarea',
-              description:
-                'Item versions published earlier have no directory. Paste their references from the publication receipt, one per line.',
-              validate: (value) =>
-                references(value).map(referenceError).find(Boolean),
             },
           ]}
           onSubmit={async (values) => {
             const selected = Array.isArray(values['itemVersionIds'])
               ? (values['itemVersionIds'] as string[])
               : [];
-            const itemVersionIds = [
-              ...new Set([...selected, ...references(values['otherVersions'])]),
-            ];
+            const itemVersionIds = [...new Set(selected)];
             if (!itemVersionIds.length)
               throw new Error('Choose at least one published item.');
             const title = formText(values['title']).trim();

@@ -2205,8 +2205,17 @@ try {
             destination: classDestination,
             check: 'class-age-designation',
           });
-          // The registrar changes the schedule but only Class staff and learners
-          // can read it, so the teacher supplies the expected times.
+          // The registrar chooses from the sessions that may still change; the
+          // whole schedule stays with Class staff and learners.
+          const chooseSession = async (form, title) => {
+            const field = form.getByRole('combobox', { name: /^Session/ });
+            await field.click();
+            await field.fill(title);
+            await managerPage
+              .getByRole('option', { name: new RegExp(title) })
+              .first()
+              .click();
+          };
           const scheduleRead = await opened.client.GET(
             '/api/v1/classes/{classId}/schedule',
             {
@@ -2235,16 +2244,8 @@ try {
               }),
             });
           const rescheduleForm = commandForm('Reschedule');
-          const cancelForm = commandForm('Cancel occurrence');
-          await rescheduleForm
-            .getByLabel('Occurrence ID (required)', { exact: true })
-            .fill(classroomPlanOccurrenceId);
-          await rescheduleForm
-            .getByLabel('Expected start (required)', { exact: true })
-            .fill(toDatetimeLocal(planRow.startsAt));
-          await rescheduleForm
-            .getByLabel('Expected end (required)', { exact: true })
-            .fill(toDatetimeLocal(planRow.endsAt));
+          const cancelForm = commandForm('Cancel session');
+          await chooseSession(rescheduleForm, planRow.title);
           await rescheduleForm
             .getByLabel('New start (required)', { exact: true })
             .fill(toDatetimeLocal(movedStart));
@@ -2265,22 +2266,14 @@ try {
             200,
             await rescheduledResponse.text(),
           );
-          await cancelForm
-            .getByLabel('Occurrence ID (required)', { exact: true })
-            .fill(classroomCancelOccurrenceId);
-          await cancelForm
-            .getByLabel('Expected start (required)', { exact: true })
-            .fill(toDatetimeLocal(cancelRow.startsAt));
-          await cancelForm
-            .getByLabel('Expected end (required)', { exact: true })
-            .fill(toDatetimeLocal(cancelRow.endsAt));
+          await chooseSession(cancelForm, cancelRow.title);
           const cancelled = managerPage.waitForResponse(
             (response) =>
               response.request().method() === 'POST' &&
               new URL(response.url()).pathname.endsWith('/cancel'),
           );
           await cancelForm
-            .getByRole('button', { name: 'Cancel occurrence', exact: true })
+            .getByRole('button', { name: 'Cancel session', exact: true })
             .click();
           const cancelledResponse = await cancelled;
           assert.equal(
@@ -5695,13 +5688,26 @@ try {
       ],
       { stdio: 'inherit' },
     );
-    // A leader of one site is told the Marketplace is the organization's.
+    // The leader of the organization's only site browses, orders and sells.
     const siteLeaderPage = await openSchoolPage('site-leader');
     await siteLeaderPage.goto(webUrl + '/marketplace');
     await siteLeaderPage
-      .getByText(/^The Marketplace covers your whole organization/)
+      .getByRole('tab', { name: 'Publisher hub', exact: true })
       .waitFor();
     await inspect(siteLeaderPage, 'marketplace for one site', 390);
+    await siteLeaderPage
+      .locator('#main-content')
+      .getByRole('link', { name: /Northstar geometry/ })
+      .first()
+      .click();
+    await siteLeaderPage
+      .getByRole('heading', { name: 'Buy this curriculum' })
+      .waitFor();
+    assert.equal(
+      await siteLeaderPage.getByText(/needs finance permission/).count(),
+      0,
+      'a site leader may order',
+    );
     const grantOrganizationRole = (code, permissions) =>
       execFileSync('psql', [
         '-d',
@@ -6049,6 +6055,40 @@ try {
     await market
       .getByRole('button', { name: 'Set up collecting', exact: true })
       .waitFor();
+    // A new tag is offered from the organization's catalog after a reload.
+    await leaderPage.goto(`${organizationUrl}/classification`);
+    await market.getByRole('button', { name: 'New tag', exact: true }).click();
+    const tagForm = leaderPage.getByRole('dialog', { name: 'New tag' });
+    await tagForm.getByRole('textbox', { name: /^Name/ }).fill('Pilot sites');
+    await tagForm
+      .getByRole('button', { name: 'Create tag', exact: true })
+      .click();
+    await tagForm.getByText('Tag created.').waitFor();
+    await leaderPage.reload();
+    await market
+      .getByRole('button', { name: 'Show one tag', exact: true })
+      .click();
+    const tagFilter = leaderPage.getByRole('dialog', { name: 'Show one tag' });
+    await tagFilter
+      .getByRole('combobox', { name: /^Tag/ })
+      .selectOption({ label: 'Pilot sites' });
+    await tagFilter
+      .getByRole('button', { name: 'Show records', exact: true })
+      .click();
+    await leaderPage.keyboard.press('Escape');
+    await market.getByText('No records found').waitFor();
+    // A dropped connection while a page opens keeps the saved sign-in.
+    const sessionRead = '**/api/v1/auth/sessions/current';
+    await leaderPage.route(sessionRead, (route) => route.abort());
+    await leaderPage.reload();
+    await leaderPage
+      .getByRole('heading', { name: 'We could not open your workspace' })
+      .waitFor();
+    await leaderPage.unroute(sessionRead);
+    await leaderPage
+      .getByRole('button', { name: 'Try again', exact: true })
+      .click();
+    await assertWorkspace(leaderPage);
     // A teacher has no authority over the organization, so an old address
     // opens none of its sections.
     const teacherRecord = await openSchoolPage('teacher');

@@ -1002,6 +1002,41 @@ export function listNetworks(
   );
 }
 
+export interface RecordChoiceRow extends QueryResultRow {
+  id: string;
+  label: string;
+  detail: string | null;
+  state: string | null;
+  related_id: string | null;
+  reference: string | null;
+  occurs_at: Date | null;
+}
+
+export function listRecordChoices(
+  sql: Sql,
+  input: {
+    organizationId: string;
+    kind: string;
+    relatedId: string | null;
+    search: string | null;
+    limit: number;
+    after: string | null;
+  },
+) {
+  return sql.query<RecordChoiceRow>(
+    `SELECT id, label, detail, state, related_id, reference, occurs_at
+     FROM becomuna_auth.list_record_choices($1, $2, $3, $4, $5, $6)`,
+    [
+      input.organizationId,
+      input.kind,
+      input.relatedId,
+      input.search,
+      input.limit,
+      input.after,
+    ],
+  );
+}
+
 export function proposeAffiliation(
   sql: Sql,
   input: {

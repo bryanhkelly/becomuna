@@ -16,6 +16,8 @@ import {
 } from '../lib/reporting-governance.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formText, OperationForm } from './operation-form.js';
+import { choiceField } from './record-choice.js';
+import { loadedRecordField } from './record-selectors.js';
 
 function errorOf(value: unknown) {
   return value instanceof Error ? value.message : undefined;
@@ -72,6 +74,22 @@ export function ReportingCaptureForm({
           )
         : Promise.resolve({ items: [], complete: true, nextCursor: null }),
   );
+  const records = useSdkQuery(
+    `${scopeKey}:reporting-scopes:${organizationId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/organizations/{organizationId}/records', {
+          headers: { 'x-becomuna-organization': organizationId },
+          signal,
+          params: { path, query: { limit: 99 } },
+        }),
+      ),
+  );
+  const scopes = (records.data?.items ?? []).map((item) => ({
+    value: item.entityRefId,
+    label: item.name,
+    description: item.kind,
+  }));
   const metric = metrics.data?.items.find(
     (item) => item.metricVersionId === metricId,
   );
@@ -160,19 +178,27 @@ export function ReportingCaptureForm({
                 { value: 'direct', label: 'One scope this organization owns' },
               ],
             },
-            {
-              name: 'scopeId',
-              label: 'Owned scope identifier',
-              description: 'Required only for a direct capture.',
-            },
+            loadedRecordField(
+              {
+                name: 'scopeId',
+                label: 'Scope',
+                description: 'Only for one scope this organization owns.',
+              },
+              scopes,
+              records.loading
+                ? 'Loading your organization’s records.'
+                : 'No matching record.',
+            ),
             {
               name: 'currency',
               label: 'Currency (ISO code, money metrics only)',
             },
-            {
-              name: 'predecessorId',
-              label: 'Corrects observation (identifier)',
-            },
+            choiceField(
+              { name: 'predecessorId', label: 'Corrects (optional)' },
+              organizationId,
+              'metric_observation',
+              { relatedField: 'metricVersionId', waitsFor: 'the metric' },
+            ),
           ]}
           submitLabel="Capture observation"
           successLabel="Observation captured. Prepare a review before internal use."

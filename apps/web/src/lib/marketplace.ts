@@ -69,15 +69,15 @@ export function listingSuppliers(listings: readonly MarketplaceListing[]) {
 
 /**
  * The curriculum listings the selected organization may acquire. The server
- * decides eligibility and requires organization-wide curriculum authority.
+ * decides eligibility and who may read them.
  */
-export function useMarketplaceListings() {
+export function useMarketplaceListings(enabled = true) {
   const { client, organizationHeaders, scopeKey, session } = useScopedSdk();
   const organizationId = session?.workspace.organizationId ?? '';
   return useSdkQuery(
-    `${scopeKey}:marketplace-listings:${organizationId}`,
+    `${scopeKey}:marketplace-listings:${organizationId}:${enabled}`,
     async (signal) => {
-      if (!organizationId) return { items: [], complete: true };
+      if (!organizationId || !enabled) return { items: [], complete: true };
       return iterateCollection(
         async (cursor) =>
           unwrap(

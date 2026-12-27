@@ -1,9 +1,10 @@
-import { Panel, RecordFacts } from '@becomuna/brentwood';
+import { Panel } from '@becomuna/brentwood';
+import { useRef } from 'react';
 import { unwrap } from '../lib/api.js';
 import { localDateTimeInstant } from '../lib/personal-calendar.js';
-import { identifierError } from '../lib/reporting-governance.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formText, OperationForm } from './operation-form.js';
+import { choiceField, type RecordChoice } from './record-choice.js';
 
 /**
  * A contributing organization's preparer attests how completely its source
@@ -22,6 +23,8 @@ export function ReportingCoverageProposal({
   onProposed: () => void;
 }) {
   const { client, headers } = useScopedSdk();
+  // The proposal names the exact file: its version and its digest together.
+  const evidence = useRef<RecordChoice>(undefined);
   return (
     <Panel
       title="Propose source coverage"
@@ -46,32 +49,35 @@ export function ReportingCoverageProposal({
             type: 'datetime-local',
             required: true,
           },
-          {
-            name: 'evidenceVersionId',
-            label: 'Evidence document version identifier',
-            required: true,
-            validate: (value) => identifierError(value),
-          },
-          {
-            name: 'evidenceDigest',
-            label: 'Evidence document digest',
-            required: true,
-          },
-          {
-            name: 'predecessorId',
-            label: 'Replaces proposal (identifier)',
-            description: 'Only when correcting an earlier attestation.',
-            validate: (value) => identifierError(value, false),
-          },
+          choiceField(
+            {
+              name: 'evidenceVersionId',
+              label: 'Evidence document',
+              required: true,
+            },
+            organizationId,
+            'document_version',
+            { onRecord: (record) => (evidence.current = record) },
+          ),
+          choiceField(
+            {
+              name: 'predecessorId',
+              label: 'Replaces (optional)',
+              description: 'Only when correcting an earlier attestation.',
+            },
+            organizationId,
+            'coverage_attestation',
+            { relatedId: observationId },
+          ),
         ]}
         submitLabel="Submit coverage proposal"
-        renderResult={(result: { proposalId: string }) => (
-          <RecordFacts
-            items={[{ label: 'Proposal reference', value: result.proposalId }]}
-          />
-        )}
-        onSubmit={async (values) =>
-          unwrap(
+        successLabel="Proposal sent. Another authorized person decides it."
+        renderResult={() => null}
+        onSubmit={async (values) => {
+          const document = evidence.current;
+          if (!document?.reference)
+            throw new Error('Choose the evidence document again.');
+          return unwrap(
             await client.POST(
               '/api/v1/organizations/{organizationId}/reporting/coverage-proposals',
               {
@@ -84,17 +90,15 @@ export function ReportingCoverageProposal({
                   coveredThrough: localDateTimeInstant(
                     values['coveredThrough'],
                   ),
-                  evidenceVersionId: formText(
-                    values['evidenceVersionId'],
-                  ).trim(),
-                  evidenceDigest: formText(values['evidenceDigest']).trim(),
+                  evidenceVersionId: document.id,
+                  evidenceDigest: document.reference,
                   predecessorId:
                     formText(values['predecessorId']).trim() || null,
                 },
               },
             ),
-          )
-        }
+          );
+        }}
         onSuccess={onProposed}
       />
     </Panel>
@@ -113,17 +117,16 @@ export function ReportingCoverageDecision({
   return (
     <Panel
       title="Decide a coverage proposal"
-      description="Enter the proposal reference the preparer shared with you. You cannot decide a proposal you submitted; only approval records coverage."
+      description="Choose a proposal someone else prepared. Only approval records coverage."
     >
       <OperationForm
         compact
         fields={[
-          {
-            name: 'proposalId',
-            label: 'Proposal reference',
-            required: true,
-            validate: (value) => identifierError(value),
-          },
+          choiceField(
+            { name: 'proposalId', label: 'Proposal', required: true },
+            organizationId,
+            'coverage_proposal',
+          ),
           {
             name: 'decision',
             label: 'Decision',

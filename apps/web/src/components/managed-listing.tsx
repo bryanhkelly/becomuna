@@ -26,7 +26,7 @@ import { curriculumPurchaseStage } from '../lib/curriculum-purchases.js';
 import { formatDateTime } from '../lib/format.js';
 import { formatPrice } from '../lib/learner-purchase.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
-import type { marketplaceAccess } from '../lib/publisher-hub.js';
+import type { MarketplaceAccess } from '../lib/publisher-hub.js';
 import { CollectionState } from './collection-state.js';
 import { CurriculumDistributionRightsPanel } from './curriculum-distribution-rights-panel.js';
 import { useListingDecision } from './listing-decision.js';
@@ -39,7 +39,7 @@ export function ManagedListingRecord({
 }: {
   organizationId: string;
   listing: ManagedListing;
-  access: ReturnType<typeof marketplaceAccess>;
+  access: MarketplaceAccess;
 }) {
   const names = useOrganizationNames(organizationId);
   const shares = useRevenueShares(

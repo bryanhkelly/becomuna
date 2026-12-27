@@ -466,7 +466,7 @@ Each needs its slots confirmed against the pinned version before work starts.
 
 8. **Operations and the organization record.**
 
-   Built ([log](../../log/2026-12/2026-12-27-organization-record-sections.md)). An organization administrator's "More" now holds only Discover. Website templates left the menu but keeps its own page, because Brentwood's Website and Launch pages always link to it. Surveys, funding, tags, networks and senders are not listed by any read, so returning to one still needs its reference; listing them needs a database change. Not built: site qualification, subscriptions and benefit balances (each waits for the owner's answer) and service matching (its database function must be fixed first).
+   Built ([log](../../log/2026-12/2026-12-27-organization-record-sections.md)). An organization administrator's "More" now holds only Discover. Website templates left the menu but keeps its own page, because Brentwood's Website and Launch pages always link to it. Surveys, funding, networks and senders are not listed by any read, so returning to one still needs its reference; listing them needs a database change. Not built: site qualification, subscriptions and benefit balances (each waits for the owner's answer) and service matching (its database function must be fixed first).
 
 The nine-item site leader menu is reviewed once people have used it. Selling tutoring and materials on their own is separate work, because it needs a database change. So is private messaging for every role; it should come before or with step 5. Safety alerts ship with it, because guardians should not gain access to a child's messages before the child has a private way to reach staff.
 

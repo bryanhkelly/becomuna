@@ -2,6 +2,7 @@ import type { Database, Sql } from '../../foundation/database.js';
 import {
   type Principal,
   withOrganizationLevelPrincipal,
+  withOrganizationOrSitePrincipal,
 } from '../../foundation/context.js';
 import {
   requireMutationResult,
@@ -321,8 +322,35 @@ export function createCurriculumCommerceService(
       readOnly,
       work,
     );
+  /** The Marketplace is also open to the leader of one of the sites. */
+  const inMarketplace = <T>(
+    credential: string,
+    organizationId: string,
+    readOnly: boolean,
+    work: (sql: Sql, principal: Principal) => Promise<T>,
+  ) =>
+    withOrganizationOrSitePrincipal(
+      database,
+      credential,
+      organizationId,
+      readOnly,
+      work,
+    );
 
   return {
+    /** What the person may do in this organization's Marketplace. */
+    getMarketplaceAccess(credential: string, organizationId: string) {
+      return inMarketplace(credential, organizationId, true, async (sql) => {
+        const row = requireVisibleResult(
+          (await repository.myMarketplaceAccess(sql, organizationId)).rows,
+        );
+        return {
+          canBrowse: row.can_browse,
+          canOrder: row.can_order,
+          canSell: row.can_sell,
+        };
+      });
+    },
     /** Buyer finance opens hosted checkout for the seller's issued invoice.
      * Payment is recorded only from a verified provider event; the seller
      * still fulfills. This response is not payment or license success. */
@@ -392,7 +420,7 @@ export function createCurriculumCommerceService(
       organizationId: string,
       query: PageQuery,
     ) {
-      return inOrganization(
+      return inMarketplace(
         credential,
         organizationId,
         true,
@@ -419,7 +447,7 @@ export function createCurriculumCommerceService(
       organizationId: string,
       orderId: string,
     ) {
-      return inOrganization(
+      return inMarketplace(
         credential,
         organizationId,
         true,
@@ -441,7 +469,7 @@ export function createCurriculumCommerceService(
       organizationId: string,
       query: MarketplaceQuery,
     ) {
-      return inOrganization(
+      return inMarketplace(
         credential,
         organizationId,
         true,
@@ -468,7 +496,7 @@ export function createCurriculumCommerceService(
       organizationId: string,
       query: PageQuery,
     ) {
-      return inOrganization(
+      return inMarketplace(
         credential,
         organizationId,
         true,
@@ -494,7 +522,7 @@ export function createCurriculumCommerceService(
       organizationId: string,
       query: PageQuery,
     ) {
-      return inOrganization(
+      return inMarketplace(
         credential,
         organizationId,
         true,
@@ -520,7 +548,7 @@ export function createCurriculumCommerceService(
       organizationId: string,
       body: GrantCurriculumDistributionRightBody,
     ) {
-      return inOrganization(
+      return inMarketplace(
         credential,
         organizationId,
         false,
@@ -553,7 +581,7 @@ export function createCurriculumCommerceService(
       organizationId: string,
       grantId: string,
     ) {
-      return inOrganization(
+      return inMarketplace(
         credential,
         organizationId,
         false,
@@ -571,7 +599,7 @@ export function createCurriculumCommerceService(
       organizationId: string,
       body: ProposeCurriculumDistributionBody,
     ) {
-      return inOrganization(
+      return inMarketplace(
         credential,
         organizationId,
         false,
@@ -605,7 +633,7 @@ export function createCurriculumCommerceService(
       organizationId: string,
       agreementId: string,
     ) {
-      return inOrganization(
+      return inMarketplace(
         credential,
         organizationId,
         false,
@@ -624,7 +652,7 @@ export function createCurriculumCommerceService(
       organizationId: string,
       agreementId: string,
     ) {
-      return inOrganization(
+      return inMarketplace(
         credential,
         organizationId,
         false,
@@ -644,7 +672,7 @@ export function createCurriculumCommerceService(
       organizationId: string,
       body: SubmitCurriculumPurchaseBody,
     ) {
-      return inOrganization(
+      return inMarketplace(
         credential,
         organizationId,
         false,
@@ -838,7 +866,7 @@ export function createCurriculumCommerceService(
       organizationId: string,
       query: PageQuery,
     ) {
-      return inOrganization(
+      return inMarketplace(
         credential,
         organizationId,
         true,

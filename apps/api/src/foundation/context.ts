@@ -677,6 +677,36 @@ export function withOrganizationLevelPrincipal<T>(
   );
 }
 
+/** Work on the organization's records that a site leader may also do from the
+ * site. A role over the organization keeps the organization-wide requirement;
+ * for a site workspace the called function decides what the leader may do. */
+export function withOrganizationOrSitePrincipal<T>(
+  database: Database,
+  credential: string,
+  organizationId: string,
+  readOnly: boolean,
+  work: (sql: Sql, principal: Principal) => Promise<T>,
+): Promise<T> {
+  return withPrincipal(
+    database,
+    credential,
+    readOnly,
+    async (sql, principal) => {
+      if (!principal.workspace.siteScoped) {
+        requireOrganizationCommand(principal, organizationId);
+        return work(sql, principal);
+      }
+      requireCommandAttribution(principal);
+      requireWorkspaceSelection(principal);
+      if (principal.workspace.organizationId !== organizationId) {
+        throw new ApiError(404, 'not_found', 'The resource was not found.');
+      }
+      return work(sql, principal);
+    },
+    organizationId,
+  );
+}
+
 /** Organization-wide work that also requires manage_organization capability. */
 export function requireManageOrganizationCommand(
   principal: Principal,

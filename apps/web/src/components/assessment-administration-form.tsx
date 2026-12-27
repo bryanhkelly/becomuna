@@ -1,8 +1,9 @@
 import { RecordFacts } from '@becomuna/brentwood';
+import { useState } from 'react';
 import { OperationForm, formText } from './operation-form.js';
+import { choiceField } from './record-choice.js';
 import { unwrap } from '../lib/api.js';
 import {
-  referenceError,
   type AssessmentLifecycle,
   type FormReceipt,
 } from '../lib/assessment-authoring.js';
@@ -25,7 +26,9 @@ export function AssessmentAdministrationForm({
   form: FormReceipt | undefined;
   update: (next: (current: AssessmentLifecycle) => AssessmentLifecycle) => void;
 }) {
-  const { client, headers } = useScopedSdk();
+  const { client, headers, session } = useScopedSdk();
+  const organizationId = session?.workspace.organizationId ?? '';
+  const [title, setTitle] = useState<string>();
   return (
     <OperationForm
       draftKey={`assessment-administration:${classId}:${form?.versionId ?? ''}`}
@@ -35,14 +38,16 @@ export function AssessmentAdministrationForm({
         ...(form
           ? []
           : [
-              {
-                name: 'assessmentVersionId',
-                label: 'Published assessment version reference',
-                required: true,
-                description:
-                  'Assessment versions have no directory yet. Use the reference from the publication receipt.',
-                validate: referenceError,
-              },
+              choiceField(
+                {
+                  name: 'assessmentVersionId',
+                  label: 'Published assessment',
+                  required: true,
+                },
+                organizationId,
+                'assessment_version',
+                { onRecord: (record) => setTitle(record?.label) },
+              ),
             ]),
         {
           name: 'purpose',
@@ -122,8 +127,7 @@ export function AssessmentAdministrationForm({
           ...state,
           administration: {
             administrationId: receipt.administrationId,
-            assessmentVersionId: receipt.assessmentVersionId,
-            title: state.form?.title ?? 'Assessment administration',
+            title: state.form?.title ?? title ?? 'Assessment',
             purpose: receipt.body.purpose,
             requiresAccessGrant: receipt.body.requiresAccessGrant,
             requiresResultReview: receipt.body.requiresResultReview,
