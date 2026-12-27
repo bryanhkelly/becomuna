@@ -33,7 +33,7 @@ const clone = (value) => globalThis.structuredClone(value);
 const evidence = JSON.parse(
   readFileSync(
     new URL(
-      './evidence/reference-1.21.0-consumer-evidence.json',
+      './evidence/reference-1.22.0-consumer-evidence.json',
       import.meta.url,
     ),
     'utf8',
@@ -188,7 +188,7 @@ test('vendored bundle is byte-identical to the pinned release manifest', () => {
     bundleManifestPath,
     bundleManifestSha256,
   );
-  assert.equal(result.manifest.version, 'reference-1.21.0');
+  assert.equal(result.manifest.version, 'reference-1.22.0');
   assert.equal(result.manifest.inventoryDigest, evidence.inventoryDigest);
   assert.equal(result.manifest.rendererDigest, evidence.rendererDigest);
 });
@@ -311,6 +311,40 @@ test('delivered document is script-free, offline and internally consistent', () 
     assert.equal(new Set(ids).size, ids.length);
     assert.equal(html.match(/<main /g).length, harbor.pages.length);
     assert.equal(html.match(/ data-home /g).length, 1);
+  }
+});
+
+test('delivery carries the pinned home arrangements and opens menus without scripts', () => {
+  for (const id of listReleasePacks()) {
+    const { html } = renderSiteSnapshot(snapshot(id));
+    const style = html.slice(0, html.indexOf('</style>'));
+    const variant = pageHtml(html, 'home').match(
+      /class="wt-collection wt-collection--home wt-collection--([a-z-]+)/,
+    )?.[1];
+    assert.ok(variant, id);
+    assert.ok(style.includes('.wt-collection--' + variant), id);
+    assert.match(
+      style,
+      /\(hover:hover\)\{.*:is\(:hover,:focus-within\)>\.wt-subnav\{display:block\}/s,
+    );
+    // The scripted control stays hidden: nothing here could operate it.
+    for (const [button] of html.matchAll(/<button class="wt-subnav[^>]*>/g))
+      assert.match(button, / hidden>$/);
+  }
+});
+
+test('a detail page presents its person once', () => {
+  for (const id of listReleasePacks()) {
+    const site = clone(harbor);
+    site.pages
+      .find((page) => page.id === 'boat-repair')
+      .items.push('kai', 'story');
+    const { html } = renderSiteSnapshot(snapshot(id, site));
+    const main = pageHtml(html, 'boat-repair').match(
+      /<main [\s\S]*?<\/main>/,
+    )[0];
+    assert.equal(main.split('Workshop lead.').length - 1, 1, id);
+    assert.ok(main.includes('A season on the docks'), id);
   }
 });
 

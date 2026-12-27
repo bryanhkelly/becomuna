@@ -5,7 +5,7 @@ import { URL } from 'node:url';
 import { siteReleaseInstallPayload } from '../packages/website-renderer/site-release.mjs';
 import { designCatalogSql } from './website-design-catalog.mjs';
 
-const version = '0193-website-design-catalog-class-pages';
+const version = '0196-website-design-catalog-1-22';
 const artifact = new URL(
   `../packages/database/schema/forward/${version}.sql`,
   import.meta.url,

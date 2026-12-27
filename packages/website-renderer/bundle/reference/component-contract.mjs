@@ -41,7 +41,12 @@ const definitions = {
   "home-support": [
     "auto",
     "hub",
-    "workspace"
+    "workspace",
+    "band",
+    "bar",
+    "columns",
+    "index",
+    "pills"
   ],
   "page-intro": [
     "default",
@@ -67,7 +72,18 @@ const definitions = {
     "rows",
     "search-results",
     "tiles",
-    "destinations"
+    "destinations",
+    "alternating",
+    "blocks",
+    "columns",
+    "contents",
+    "dense",
+    "kinds",
+    "media-list",
+    "mosaic",
+    "panel",
+    "panorama",
+    "register"
   ],
   "detail-hero": [
     "editorial",
