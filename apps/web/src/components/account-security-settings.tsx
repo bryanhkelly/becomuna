@@ -11,12 +11,14 @@ import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDateTime } from '../lib/format.js';
+import {
+  newPasswordErrors,
+  passwordRequirement,
+  type NewPasswordErrors,
+} from '../lib/new-password.js';
 import { invalidateSdkQuery, useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useIdentityConfirmation } from './identity-confirmation.js';
-
-const passwordRequirement =
-  'Use 12–256 characters without leading or trailing spaces.';
 
 type Feedback = { tone: 'success' | 'danger'; text: string } | undefined;
 
@@ -46,17 +48,17 @@ export function PasswordPanel() {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [repeat, setRepeat] = useState('');
+  const [errors, setErrors] = useState<NewPasswordErrors>({});
   const [signOutOthers, setSignOutOthers] = useState(true);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>();
 
   async function save() {
-    if (next !== repeat) {
-      setFeedback({ tone: 'danger', text: 'The new passwords do not match.' });
-      return;
-    }
-    setPending(true);
     setFeedback(undefined);
+    const invalid = newPasswordErrors(next, repeat);
+    setErrors(invalid);
+    if (invalid.error || invalid.confirmationError) return;
+    setPending(true);
     const command = async () => {
       const result = unwrap(
         await client.POST('/api/v1/me/password', {
@@ -121,21 +123,36 @@ export function PasswordPanel() {
               />
             </Field>
           ) : null}
-          <Field label="New password" description={passwordRequirement}>
+          <Field
+            label="New password"
+            description={passwordRequirement}
+            {...(errors.error ? { error: errors.error } : {})}
+          >
             <Input
               type="password"
               autoComplete="new-password"
               value={next}
-              onChange={(event) => setNext(event.target.value)}
+              onChange={(event) => {
+                setNext(event.target.value);
+                setErrors({});
+              }}
               required
             />
           </Field>
-          <Field label="Repeat new password">
+          <Field
+            label="Repeat new password"
+            {...(errors.confirmationError
+              ? { error: errors.confirmationError }
+              : {})}
+          >
             <Input
               type="password"
               autoComplete="new-password"
               value={repeat}
-              onChange={(event) => setRepeat(event.target.value)}
+              onChange={(event) => {
+                setRepeat(event.target.value);
+                setErrors({});
+              }}
               required
             />
           </Field>

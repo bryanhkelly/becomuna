@@ -349,7 +349,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       try {
         const response = await client.POST('/api/v1/auth/registrations', {
           headers: signInHeaders(),
-          body: { email, invitationCode, accessCode },
+          // Both are usually pasted, often with a stray space or line break.
+          body: {
+            email: email.trim(),
+            invitationCode: invitationCode.trim(),
+            accessCode,
+          },
         });
         return await acceptSession(unwrap(response));
       } catch (cause) {

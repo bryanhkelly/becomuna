@@ -21,6 +21,11 @@ import {
   useOpenSite,
 } from '../lib/my-sites.js';
 import { ApiRequestError, unwrap } from '../lib/api.js';
+import {
+  newPasswordErrors,
+  passwordRequirement,
+  type NewPasswordErrors,
+} from '../lib/new-password.js';
 import { useAuthentication, useSession } from '../lib/session.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
@@ -51,9 +56,6 @@ function problemText(cause: unknown, fallback: string): string {
 
 const subtitle =
   'Start with the basics. Launch Studio guides you through the rest. Creating a site does not publish a website or open enrollment.';
-
-const passwordRequirement =
-  'Use 12–256 characters without leading or trailing spaces.';
 
 function emptyDraft(): SiteFoundingDraft {
   return {
@@ -172,7 +174,7 @@ function SiteSignupForm() {
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState('');
   const [nameError, setNameError] = useState<string>();
-  const [confirmationError, setConfirmationError] = useState<string>();
+  const [passwordErrors, setPasswordErrors] = useState<NewPasswordErrors>({});
 
   async function sendCode() {
     setProblem('');
@@ -199,11 +201,9 @@ function SiteSignupForm() {
   async function submit() {
     if (pending) return;
     if (!challengeId) return sendCode();
-    setConfirmationError(undefined);
-    if (accessCode !== confirmation) {
-      setConfirmationError('The passwords do not match.');
-      return;
-    }
+    const invalid = newPasswordErrors(accessCode, confirmation);
+    setPasswordErrors(invalid);
+    if (invalid.error || invalid.confirmationError) return;
     setProblem('');
     setPending(true);
     try {
@@ -249,10 +249,16 @@ function SiteSignupForm() {
             newPassword: {
               value: accessCode,
               confirmation,
-              onChange: setAccessCode,
-              onConfirmationChange: setConfirmation,
+              onChange: (value) => {
+                setAccessCode(value);
+                setPasswordErrors({});
+              },
+              onConfirmationChange: (value) => {
+                setConfirmation(value);
+                setPasswordErrors({});
+              },
               requirement: passwordRequirement,
-              ...(confirmationError ? { confirmationError } : {}),
+              ...passwordErrors,
             },
           }
         : {})}
