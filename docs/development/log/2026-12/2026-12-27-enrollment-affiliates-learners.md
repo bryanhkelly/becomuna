@@ -28,7 +28,7 @@ On Node 22 and PostgreSQL 16. The project pins Node 24 and CI uses PostgreSQL 18
 
 ## Remaining work
 
-- Owner authorization to apply 0206 to 0209 to primary, before the API that reads their new columns.
+- 0206 to 0209 are applied to primary ([log](2026-12-27-primary-0206-0209.md)). Confirm the API release that reads their columns.
 - Guardians for these learners were allowed next; see [Guardians for enrolled learners](2026-12-27-guardians-for-enrolled-learners.md).
 
 ## References
