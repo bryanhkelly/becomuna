@@ -1,6 +1,6 @@
 # Placement map
 
-Fourth draft for the product owner's review, 2026-12-27. It includes the owner's comments on the earlier drafts. Nothing here is built, and no screen has changed.
+Fifth draft for the product owner's review, 2026-12-27. It includes the owner's comments on the earlier drafts. Nothing here is built, and no screen has changed.
 
 It decides where every signed-in page belongs, so navigation can be fixed without moving the clutter from the menu into the pages. It was made by reading Becomuna at `5c720706`, the Brentwood reference application (the demo) at `08d334e` and the Hadalian publisher hub (`hadalian-test`) at `bd21767`. None of them was run.
 
@@ -52,6 +52,8 @@ The groups "Not yet placed", "Needs another role" and "Unassigned links" are rem
 - **Learners will buy more than classes and programs,** such as tutoring and materials.
 - **People is in the menu for site leaders, registrars and room facilitators.** Messages links to it for everyone.
 - **Everyone can send private messages,** whatever their role.
+- **Learners under 18 cannot message each other privately.**
+- **Guardians can see private messages between staff and their child under 18.**
 - **The site leader keeps all nine menu items for now.** Merging is reviewed after people have used it.
 
 ## Work queue
@@ -85,14 +87,20 @@ Facilitators have the queue on Home rather than in the menu, because their work 
 
 Everyone can send private messages. Today the rules allow only conversations tied to a class, between its teachers, its registrar, its learners and their guardians. Site leaders, room facilitators and other staff cannot start one in those roles, and neither can two teachers or two learners. Changing this needs a database change, so it is separate work.
 
-Proposed limits, for the owner to confirm:
+Proposed limits. The rules for learners under 18 are decided; the rest are for the owner to confirm:
 
-| Person             | Can message                                                                      |
-| ------------------ | -------------------------------------------------------------------------------- |
-| Staff, in any role | Other staff in their organization, and the learners and guardians they work with |
-| Guardian           | Their child, and staff who work with their child                                 |
-| Adult learner      | Their staff, classmates, study group members and any guardian                    |
-| Learner under 18   | Their staff and guardians. Classmates only if the owner decides so               |
+| Person             | Can message                                                                                           |
+| ------------------ | ----------------------------------------------------------------------------------------------------- |
+| Staff, in any role | Other staff in their organization, and the learners and guardians they work with                      |
+| Guardian           | Their child, and staff who work with their child                                                      |
+| Adult learner      | Their staff, classmates, study group members and any guardian                                         |
+| Learner under 18   | Their staff and guardians, but not other learners. They still have class discussions and study groups |
+
+Guardians can read private messages between staff and their child under 18. Proposed details:
+
+- Only guardians with current authority over the child's learning can read them, and access ends at 18.
+- Both the child and the staff member see a notice that guardians can read the conversation.
+- It applies to new conversations. Existing ones were started without that notice.
 
 ## Publisher hub
 
@@ -123,8 +131,7 @@ All of these belong in Discover as types of result, as the demo does for educato
 
 1. **What do roles the demo does not cover see?** Suggested: Home, Student services, Calendar and Messages for student services staff; Home, Finance, Calendar and Messages for finance staff. Finance opens that section of the organization record.
 2. **When do the "Needs another role" links go?** The owner asked for them so every screen could be found and placed. Suggested: once this map is approved.
-3. **Can learners under 18 message each other privately?** Suggested: no; they use class discussions and study groups instead.
-4. **Can guardians see private messages between staff and their child under 18?** Suggested: yes. Today a guardian's conversation is separate from the learner's.
+3. **Should any staff conversations with a child stay hidden from guardians?** For example, a student services conversation about safety at home. Suggested: yes, only for authorized student services staff.
 
 ## Page by page
 
