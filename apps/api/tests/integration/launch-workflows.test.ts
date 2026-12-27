@@ -1023,7 +1023,6 @@ void test(
         body: {
           operationId: IDS.operation,
           offeringVersionId: localOfferingVersionId,
-          authorizationId: localAuthorizationId,
           name: 'Community practice delivery',
           startsAt: new Date(Date.now() - 60_000).toISOString(),
           endsAt: new Date(Date.now() + 86_400_000).toISOString(),
@@ -1034,6 +1033,11 @@ void test(
         localDeployment.response.status,
         200,
         JSON.stringify(localDeployment.error),
+      );
+      // Nobody names the approval; the site's own is found and not used up.
+      assert.equal(
+        text(localDeployment.data, 'authorizationId'),
+        localAuthorizationId,
       );
       const localDeploymentId = text(localDeployment.data, 'deploymentId');
       const localClass = await client.POST('/api/v1/classes', {
@@ -1189,7 +1193,7 @@ void test(
       assert.equal(
         scalar(
           `SELECT
-             (SELECT count(*) FROM operating_authorizations WHERE id='${localAuthorizationId}' AND deployment_id='${localDeploymentId}' AND qualification_decision_id='${approvedDecisionId}' AND state='approved') || '|' ||
+             (SELECT count(*) FROM operating_authorizations WHERE id='${localAuthorizationId}' AND deployment_id IS NULL AND qualification_decision_id='${approvedDecisionId}' AND state='approved') || '|' ||
              (SELECT count(*) FROM deployments WHERE id='${localDeploymentId}' AND offering_version_id='${localOfferingVersionId}') || '|' ||
              (SELECT count(*) FROM class_curriculum_adoptions cca JOIN course_adoptions ca ON ca.id=cca.adoption_id WHERE cca.class_id='${localClassId}' AND ca.course_version_id='${localCourseVersionId}') || '|' ||
              (SELECT count(*) FROM class_enrollments WHERE id='${localEnrollmentId}' AND class_id='${localClassId}' AND state='active' AND credit_mode='noncredit')`,
@@ -1585,7 +1589,8 @@ void test(
       );
       assert.equal(draftHidden.response.status, 404);
 
-      const selfReview = await client.POST(
+      // A site leader approves the revision they made; no second person.
+      const review = await client.POST(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/approval',
         {
           params: { path: { ...path, websiteId, revisionId } },
@@ -1596,32 +1601,8 @@ void test(
           },
         },
       );
-      assert.equal(selfReview.response.status, 404);
-      psql(
-        DATABASE,
-        `INSERT INTO role_assignments(
-           id,person_id,role_id,scope_id,valid_from
-         ) VALUES(
-           'f5000000-0000-4000-8000-000000000099','${IDS.teacher}',
-           'f1000000-0000-4000-8000-0000000000e6',
-           'f1000000-0000-4000-8000-0000000000e1',now()
-         ) ON CONFLICT DO NOTHING`,
-      );
-      await signIn('teacher-a');
-      const review = await client.POST(
-        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/approval',
-        {
-          params: { path: { ...path, websiteId, revisionId } },
-          headers: harborHeaders,
-          body: {
-            evidenceId: IDS.documentVersion,
-            idempotencyKey: 'ws06-website-review-independent',
-          },
-        },
-      );
       assert.equal(review.response.status, 200);
       assert.equal(text(review.data, 'state'), 'approved');
-      await signIn('staff-a');
       const launchPackage = await client.POST(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launch-packages',
         {

@@ -725,6 +725,7 @@ const personDetails = recordSchemaOf({
   ),
   canOffboard: { type: 'boolean' },
   canRecordQualifications: { type: 'boolean' },
+  canAddGuardian: { type: 'boolean' },
 });
 const roleEnd = recordSchemaOf({
   assignmentId: uuidSchema,
@@ -2012,6 +2013,43 @@ export function registerOrganizationRoutes(
           siteId?: string;
           state?: 'active' | 'pending' | 'former';
         },
+      ),
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/guardian-choices',
+    {
+      schema: {
+        operationId: 'listGuardianChoices',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            limit: { type: 'integer', minimum: 1, maximum: 99 },
+            cursor: { type: 'string', minLength: 1, maxLength: 200 },
+          },
+        },
+        response: {
+          200: collectionSchemaOf(
+            recordSchemaOf({
+              personId: uuidSchema,
+              givenName: text,
+              familyName: text,
+            }),
+          ),
+          ...readErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.guardianChoices(
+        credential(request),
+        organizationId(request),
+        selectedOrganization(request),
+        request.query as { limit?: number; cursor?: string },
       ),
   );
 

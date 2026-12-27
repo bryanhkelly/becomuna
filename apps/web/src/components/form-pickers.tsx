@@ -1,4 +1,5 @@
 import type { AdministrationFormState } from '@becomuna/brentwood/pages';
+import { Select } from '@becomuna/brentwood';
 import { PersonSelector, ScopeSelector } from './record-selectors.js';
 
 /**
@@ -50,6 +51,31 @@ export function recordPicker<D>(
       scopeKind={scopeKind}
       {...(options.required ? { required: true } : {})}
     />
+  );
+}
+
+/** A choice among records the page has already loaded. */
+export function listPicker<D>(
+  form: AdministrationFormState<D>,
+  key: StringKeys<D>,
+  options: readonly { value: string; label: string }[],
+  empty: string,
+) {
+  const { value, onChange, disabled } = bind(form, key);
+  return (
+    <Select
+      required
+      value={value}
+      disabled={disabled}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      <option value="">{options.length ? 'Select an option' : empty}</option>
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </Select>
   );
 }
 

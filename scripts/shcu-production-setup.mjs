@@ -11,8 +11,8 @@
 //   # brand, website and draft revision; publishes once approved.
 //   BECOMUNA_API_BASE_URL=... BECOMUNA_SESSION_TOKEN=<owner> \
 //     SHCU_ORGANIZATION_EMAIL=... node scripts/shcu-production-setup.mjs --apply
-//   # Independent SHCU reviewer (not the revision author):
-//   BECOMUNA_API_BASE_URL=... BECOMUNA_SESSION_TOKEN=<reviewer> \
+//   # An SHCU administrator, who may be the owner:
+//   BECOMUNA_API_BASE_URL=... BECOMUNA_SESSION_TOKEN=<administrator> \
 //     SHCU_WEBSITE_ID=... SHCU_REVISION_ID=... \
 //     SHCU_REVIEW_EVIDENCE_VERSION_ID=... \
 //     node scripts/shcu-production-setup.mjs --approve
@@ -309,7 +309,7 @@ export async function runShcuSetup({
     );
     step(
       `POST ${launchPath}/websites/{websiteId}/revisions/{revisionId}/approval`,
-      'separate --approve run by an independent SHCU reviewer with an evidence document version',
+      'separate --approve run by an SHCU administrator with an evidence document version',
     );
     step(
       `POST ${launchPath}/websites/{websiteId}/revisions/{revisionId}/publication`,
@@ -570,15 +570,15 @@ export async function runShcuSetup({
       '/public/websites/{hostname} (requires an active website domain)',
   };
 
-  // 11. Publication. Approval is a separate independent reviewer decision
-  // (see approveShcuRevision); the owner who created the revision cannot
-  // approve it, and approval cites an organization-owned evidence document.
+  // 11. Publication. Approval is a separate decision (see
+  // approveShcuRevision) that any SHCU administrator may make, the owner
+  // included; it cites an organization-owned evidence document.
   if (revision.state === 'draft') {
     step(
       'approveWebsiteRevision',
-      'awaiting independent reviewer (run --approve with the reviewer session)',
+      'awaiting approval (run --approve as an SHCU administrator)',
     );
-    return { ...result, status: 'awaiting_independent_review' };
+    return { ...result, status: 'awaiting_approval' };
   }
   const history = expectOk(
     'listWebsitePublicationHistory',

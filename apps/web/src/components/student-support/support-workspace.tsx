@@ -2,25 +2,29 @@ import { DirectoryPage, Field, Notice, Select } from '@becomuna/brentwood';
 import { decodeUuidPathParam } from '@becomuna/sdk';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { LearnerSupport } from '../components/student-support/learner-support.js';
+import { LearnerSupport } from './learner-support.js';
 import {
   SupportCaseload,
   caseloadViewLabels,
   caseloadViews,
-} from '../components/student-support/support-caseload.js';
-import { useDirectoryOrganization } from '../lib/directory-organization.js';
-import { usePersonNames } from '../lib/person-names.js';
-import { recordPath } from '../lib/record-routes.js';
-import { canManageSupport, canReadSupport } from '../lib/student-support.js';
-import { useUrlChoice } from '../lib/url-state.js';
-import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+} from './support-caseload.js';
+import { useDirectoryOrganization } from '../../lib/directory-organization.js';
+import { usePersonNames } from '../../lib/person-names.js';
+import { recordPath } from '../../lib/record-routes.js';
+import {
+  canManageSupport,
+  canReadSupport,
+  supportCaseloadPath,
+} from '../../lib/student-support.js';
+import { useUrlChoice } from '../../lib/url-state.js';
+import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 
 /**
- * Student support in Restricted services: the coordinator's referral
+ * Student support, a view of Student services: the coordinator's referral
  * caseload, and one learner's referrals, support plans and actions
  * (`?person=`, optionally opened at `&plan=`).
  */
-export function StudentSupportPage() {
+export function SupportWorkspace() {
   const { session } = useScopedSdk();
   const [params] = useSearchParams();
   const [query, setQuery] = useState('');
@@ -35,11 +39,11 @@ export function StudentSupportPage() {
   const learnerName = personId ? (names.get(personId) ?? 'Learner') : '';
   const breadcrumbs = (
     <nav aria-label="Breadcrumb">
-      <Link to="/student-services">Restricted services</Link>
+      <Link to="/student-services">Student services</Link>
       {personId ? (
         <>
           <span aria-hidden="true"> / </span>
-          <Link to="/student-services/support">Student support</Link>
+          <Link to={supportCaseloadPath}>Student support</Link>
         </>
       ) : null}
     </nav>
@@ -49,7 +53,7 @@ export function StudentSupportPage() {
     <DirectoryPage
       frameId="main-content"
       title={personId ? `Support for ${learnerName}` : 'Student support'}
-      subtitle="Restricted services"
+      subtitle="Student services"
       breadcrumbs={breadcrumbs}
       query={query}
       onQueryChange={setQuery}

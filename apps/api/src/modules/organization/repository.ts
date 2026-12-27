@@ -675,6 +675,24 @@ export function personDirectory(
   );
 }
 
+/** The people the reader may name as a learner's guardian. */
+export function guardianChoices(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<{
+    person_id: string;
+    given_name: string;
+    family_name: string;
+  }>(
+    `SELECT person_id, given_name, family_name
+     FROM becomuna_auth.list_guardian_choices($1, $2, $3)`,
+    [organizationId, limit, after],
+  );
+}
+
 export type PersonScheduleRow = {
   event_id: string;
   source_kind: 'teaching' | 'learning' | 'supervision' | 'conference';
@@ -724,6 +742,7 @@ export type PersonDetailsRow = {
   qualifications: JsonRecords | null;
   can_offboard: boolean;
   can_record_qualifications: boolean;
+  can_add_guardian: boolean;
 };
 
 /** Workload, safety, communication, audit, finance and professional records. */
@@ -735,7 +754,8 @@ export function organizationPersonDetails(
   return sql.query<PersonDetailsRow>(
     `SELECT adult, teaching_load, class_age, collectors, custody_hold,
             communication, audit, admissions, purchases, invoices, credentials,
-            qualifications, can_offboard, can_record_qualifications
+            qualifications, can_offboard, can_record_qualifications,
+            can_add_guardian
      FROM becomuna_auth.organization_person_details($1, $2)`,
     [organizationId, personId],
   );

@@ -49,6 +49,10 @@ export function StaffClassWorkspacePage() {
   const view = searchParams.get('view') || 'overview';
   const requestedSubmission = searchParams.get('submission');
   const [gradeSearch, setGradeSearch] = useState('');
+  const [gradeNotice, setGradeNotice] = useState<{
+    submissionId: string;
+    text: string;
+  }>();
   const [gradeRelease, setGradeRelease] = useState('all');
   const [draftSelection, setDraftSelection] = useState<string | null>(null);
   function setTab(view: string) {
@@ -593,6 +597,14 @@ export function StaffClassWorkspacePage() {
                           expectedHead={item.expectedHead}
                           revision={item.revision}
                           reload={() => submissions.refetch()}
+                          notice={
+                            gradeNotice?.submissionId === item.id
+                              ? gradeNotice.text
+                              : undefined
+                          }
+                          onNotice={(text) =>
+                            setGradeNotice({ submissionId: item.id, text })
+                          }
                         />
                       ))}
                     </ul>

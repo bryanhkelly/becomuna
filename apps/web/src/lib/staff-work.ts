@@ -1,3 +1,4 @@
+import { enrollmentQueuePath } from './enrollment-queues.js';
 import type { paths } from '@becomuna/sdk';
 import type { RegistrarApplication } from './admission-queries.js';
 import { formatDate, formatDateTime } from './format.js';
@@ -346,7 +347,7 @@ export function courseChangeTasks(items: readonly CourseChange[]): WorkTask[] {
       urgency: 'waiting' as const,
       actionLabel: 'Decide',
       actionAllowed: true,
-      href: `/registrar/course-changes?request=${encodeURIComponent(item.id)}`,
+      href: `${enrollmentQueuePath('course-changes')}&request=${encodeURIComponent(item.id)}`,
     }));
 }
 
@@ -373,7 +374,7 @@ export function transferTasks(
         : { status: 'Needs a transcript', tone: 'attention' as const }),
       actionLabel: 'Open request',
       actionAllowed: true,
-      href: `/registrar/records-transfer?request=${encodeURIComponent(item.id)}`,
+      href: `/registrar?learnerId=${encodeURIComponent(item.learnerId)}&request=${encodeURIComponent(item.id)}`,
     }));
 }
 

@@ -4,7 +4,7 @@ Date: 2026-12-27. Product-owner directed ("Yes, build it with enrollment making 
 
 ## Meaningful changes
 
-- Enrollment itself is the affiliation. No role is granted and nothing is copied, so learners who are already enrolled are covered and nothing can fall out of step. (`0204-enrolled-learner-affiliation`)
+- Enrollment itself is the affiliation. No role is granted and nothing is copied, so learners who are already enrolled are covered and nothing can fall out of step. (`0206-enrolled-learner-affiliation`)
 - Registrars, organization administrators and the leaders of a site that runs the learner's program find enrolled learners in People, its counts and search, and open their records. Partner administrators, teachers, leaders of other sites and other organizations gain nothing.
 - A learner whose enrollments have all ended is former: left out of the usual list and search, listed under Former learners, and their record still opens. Applicants are not affiliated.
 - Each organization sees only its own enrollments for a learner who belongs to several.
@@ -24,16 +24,16 @@ On Node 22 and PostgreSQL 16. The project pins Node 24 and CI uses PostgreSQL 18
 - `scenarios/enrolled_learner_affiliation.sql` proves who finds and opens a learner (registrar, administrator, leader of the site) and who does not (leader of another site, partner, teacher, another organization), that applicants stay out, that former learners are listed only when asked for, that counts match the lists, and that enrollment never opens the account or contact details. All database scenarios and the reporting scenarios pass.
 - Web 481, API 406 and SDK 75 tests pass, with typecheck, lint, formatting, contracts, SDK, architecture, Brentwood, migration and documentation checks.
 - API integration: `organization-journeys` (16), `reference-workflows` (25), `programs-enrollment`, `communications-journeys` and `phase02-closure` pass. The other integration files were not run.
-- The full browser regression passes: 10 personas, 74 destinations, 230 checks. A registrar now opens the record of a learner who holds no role from an absence notice and finds them in People. The Former learners view is covered by the scenario and unit tests, not in the browser. One run before it stopped waiting for the message after a teacher released a grade; the grade had been released, and the step passed on the next run.
+- The full browser regression passes: 10 personas, 74 destinations, 230 checks. A registrar now opens the record of a learner who holds no role from an absence notice and finds them in People. The Former learners view is covered by the scenario and unit tests, not in the browser. One run before it missed the message after a teacher released a grade. That was a defect in the page, fixed the same day.
 
 ## Remaining work
 
-- Owner authorization to apply 0204 to primary, after 0201 to 0203 and before the API that reads its new column.
-- Whether an administrator may grant a guardian for a learner who is enrolled without a role.
+- Owner authorization to apply 0204 to 0207 to primary, after 0202 and 0203 and before the API that reads their new columns.
+- Guardians for these learners were allowed next; see [Guardians for enrolled learners](2026-12-27-guardians-for-enrolled-learners.md).
 
 ## References
 
-- [Enrolled learner affiliation](../../../../packages/database/schema/forward/0204-enrolled-learner-affiliation.sql)
+- [Enrolled learner affiliation](../../../../packages/database/schema/forward/0206-enrolled-learner-affiliation.sql)
 - [Who may see a learner](../../../../packages/database/schema/scenarios/enrolled_learner_affiliation.sql)
 - [Migration register](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
 - [Placement map](../../intake/product-cohesion/PLACEMENT-MAP.md)

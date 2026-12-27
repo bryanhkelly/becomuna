@@ -224,7 +224,6 @@ export function OrganizationPage() {
       title: 'Finance',
       links: [
         ...link('Billing', '/billing', financeReader),
-        ...link('Purchasing and licensing', '/purchasing', financeWriter),
         ...link('Funding', '/funding', canManage || financeWriter),
       ],
     },

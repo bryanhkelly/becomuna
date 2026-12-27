@@ -1,12 +1,12 @@
 import {
   Button,
-  EmptyState,
   Notice,
   Panel,
-  QueryState,
+  RecordList,
+  RecordRow,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import {
@@ -18,20 +18,21 @@ import {
   supplierPayableAnchor,
 } from '../lib/curriculum-distribution-input.js';
 import {
+  useCurriculumPurchases,
   useOrganizationNames,
   useSupplierPayables,
 } from '../lib/curriculum-distribution-queries.js';
 import { formatDateTime } from '../lib/format.js';
 import { checkoutDestination, formatPrice } from '../lib/learner-purchase.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
-import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { CollectionState } from './collection-state.js';
 
 const actionLabels = {
   invoice: ['Issue invoice', 'Issuing invoice…'],
   pay: ['Pay invoice', 'Opening payment…'],
-  fulfill: ['Fulfill license', 'Fulfilling…'],
+  fulfill: ['Issue license', 'Issuing license…'],
 } as const;
 
 function PurchaseAction({
@@ -123,104 +124,104 @@ function PurchaseAction({
   );
 }
 
-/** Curriculum orders the organization bought or sold, newest first, with the
- * one next step each side takes: the seller invoices and fulfills, the
- * buyer pays through hosted checkout. Finance authority only. */
+const sides = {
+  buyer: {
+    title: 'Curriculum purchases',
+    description:
+      'Curriculum your organization asked to buy. The seller invoices it, you pay online, and the seller then issues the license.',
+    empty: 'No curriculum purchases',
+    emptyDescription: 'Request one from an offer above.',
+    partner: 'Bought from ',
+  },
+  seller: {
+    title: 'Curriculum orders',
+    description:
+      'Orders for curriculum your organization offers. Issue the invoice, then issue the license once it is paid. Becomuna pays you and the supplier after the payout hold.',
+    empty: 'No curriculum orders',
+    emptyDescription: 'Orders from other organizations appear here.',
+    partner: 'Sold to ',
+  },
+} as const;
+
+/** One side of the organization's curriculum orders, newest first, with the
+ * one next step that side takes: the seller invoices and fulfills, the buyer
+ * pays through hosted checkout. Finance reads it; finance authority acts. */
 export function CurriculumPurchasesPanel({
   organizationId,
+  side,
+  canAct,
+  actions,
 }: {
   organizationId: string;
+  side: 'buyer' | 'seller';
+  canAct: boolean;
+  actions?: ReactNode;
 }) {
-  const { client, scopeKey } = useScopedSdk();
-  const [cursor, setCursor] = useState<string>();
+  const purchases = useCurriculumPurchases(organizationId);
   const payables = useSupplierPayables(organizationId);
   const names = useOrganizationNames(organizationId);
   const payableOrders = new Set(
     (payables.data?.items ?? []).map((payable) => payable.orderId),
   );
-  const purchases = useSdkQuery(
-    `${scopeKey}:curriculum-purchases:${organizationId}:${cursor || 'first'}`,
-    async (signal) =>
-      unwrap(
-        await client.GET(
-          '/api/v1/organizations/{organizationId}/curriculum-purchases',
-          {
-            headers: { 'x-becomuna-organization': organizationId },
-            signal,
-            params: {
-              path: { organizationId },
-              query: { limit: 50, ...(cursor ? { cursor } : {}) },
-            },
-          },
-        ),
-      ),
-  );
+  const copy = sides[side];
+  const orders = (purchases.data?.items ?? [])
+    .map((purchase) => ({
+      purchase,
+      stage: curriculumPurchaseStage(purchase, organizationId),
+    }))
+    .filter(({ stage }) => stage.role === side);
   return (
-    <Panel
-      title="Curriculum purchases"
-      description="Orders your organization bought or sold. The seller issues the invoice, the buyer pays it online, and the seller then fulfills the license. Becomuna pays the seller and the curriculum supplier their shares after the payout hold."
-    >
-      <QueryState
-        loading={
-          purchases.loading ? 'Loading curriculum purchases.' : undefined
-        }
-        error={
-          purchases.error instanceof Error ? purchases.error.message : undefined
-        }
-        onRetry={() => void purchases.refetch()}
-        isEmpty={!purchases.loading && purchases.data?.items.length === 0}
-        empty={
-          <EmptyState
-            title="No curriculum purchases"
-            description="Requests from the curriculum marketplace appear here."
-            kind="records"
-          />
-        }
+    <Panel title={copy.title} description={copy.description} actions={actions}>
+      <CollectionState
+        query={purchases}
+        itemCount={orders.length}
+        loadingLabel="Loading curriculum orders."
+        emptyLabel={copy.empty}
+        emptyDescription={copy.emptyDescription}
+        incompleteLabel="More orders exist than are shown."
       >
-        <ul className="workspace-list">
-          {purchases.data?.items.map((purchase) => {
-            const stage = curriculumPurchaseStage(purchase, organizationId);
-            const other =
-              stage.role === 'buyer'
+        <RecordList label={copy.title} presentation="plain">
+          {orders.map(({ purchase, stage }) => {
+            const partner =
+              side === 'buyer'
                 ? purchase.sellerOrganizationId
                 : purchase.buyerOrganizationId;
             return (
-              <li
+              <RecordRow
                 key={purchase.orderId}
                 id={curriculumOrderAnchor(purchase.orderId)}
+                title={purchase.title}
+                status={
+                  <StatusBadge tone={stage.tone}>{stage.label}</StatusBadge>
+                }
+                detail={
+                  <>
+                    {formatPrice(purchase.unitAmount, purchase.currency)} ·{' '}
+                    {copy.partner}
+                    <Link to={organizationRecordLink(partner).href}>
+                      {names.get(partner) ??
+                        (side === 'buyer' ? 'the seller' : 'the buyer')}
+                    </Link>{' '}
+                    · {formatDateTime(purchase.createdAt)}
+                    {purchase.refunded && Number(purchase.refunded) > 0
+                      ? ` · Refunded ${formatPrice(purchase.refunded, purchase.currency)}`
+                      : null}
+                    {purchase.licenseId
+                      ? ` · License valid to ${formatDateTime(purchase.validTo, { empty: 'no fixed end' })}`
+                      : null}
+                    {side === 'seller' &&
+                    payableOrders.has(purchase.orderId) ? (
+                      <>
+                        {' · '}
+                        <a href={`#${supplierPayableAnchor(purchase.orderId)}`}>
+                          Supplier payable
+                        </a>
+                      </>
+                    ) : null}
+                  </>
+                }
               >
-                <strong>{purchase.title}</strong>{' '}
-                <StatusBadge tone={stage.tone}>{stage.label}</StatusBadge>
-                <p>
-                  {formatPrice(purchase.unitAmount, purchase.currency)} ·{' '}
-                  {stage.role === 'buyer' ? 'Bought from ' : 'Sold to '}
-                  <Link to={organizationRecordLink(other).href}>
-                    {names.get(other) ?? 'this organization'}
-                  </Link>{' '}
-                  · {formatDateTime(purchase.createdAt)}
-                </p>
-                {purchase.refunded && Number(purchase.refunded) > 0 ? (
-                  <p>
-                    Refunded {formatPrice(purchase.refunded, purchase.currency)}
-                  </p>
-                ) : null}
-                {stage.role === 'seller' &&
-                payableOrders.has(purchase.orderId) ? (
-                  <p>
-                    <a href={`#${supplierPayableAnchor(purchase.orderId)}`}>
-                      Supplier payable
-                    </a>
-                  </p>
-                ) : null}
-                {purchase.licenseId ? (
-                  <p>
-                    License valid to{' '}
-                    {formatDateTime(purchase.validTo, {
-                      empty: 'no fixed end',
-                    })}
-                  </p>
-                ) : null}
-                {stage.action ? (
+                {canAct && stage.action ? (
                   <PurchaseAction
                     organizationId={organizationId}
                     purchase={purchase}
@@ -228,29 +229,11 @@ export function CurriculumPurchasesPanel({
                     onDone={() => purchases.refetch()}
                   />
                 ) : null}
-              </li>
+              </RecordRow>
             );
           })}
-        </ul>
-        <div className="action-row">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!cursor || purchases.loading}
-            onClick={() => setCursor(undefined)}
-          >
-            First page
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!purchases.data?.nextCursor || purchases.loading}
-            onClick={() => setCursor(purchases.data?.nextCursor || undefined)}
-          >
-            Next page
-          </Button>
-        </div>
-      </QueryState>
+        </RecordList>
+      </CollectionState>
     </Panel>
   );
 }

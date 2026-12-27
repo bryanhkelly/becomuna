@@ -122,7 +122,9 @@ export function ClassCompletionPanel({
           {canManage && options.length === 0 ? (
             <Notice tone="info">
               No completion policy has been published for this organization.{' '}
-              <Link to="/completion">Publish a completion policy</Link>
+              <Link to="/programs">
+                Publish one on a program’s Completion tab
+              </Link>
             </Notice>
           ) : null}
           {canManage && options.length > 0 ? (

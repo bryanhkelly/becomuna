@@ -100,7 +100,7 @@ Facilitators have the queue on Home rather than in the menu, because their work 
 | Everyone else    | People from their classes, study groups and family                   | Works                                                                      |
 
 - **People and Student records differ.** People finds anyone; Student records is for work such as transcripts and report cards. Both open the same person record.
-- **Enrollment affiliates a learner** (product owner, 2026-12-27). An enrolled learner is in People and has a record without holding a role. Applicants are not. A learner who has left is under Former learners, and their record still opens for registrars and site leaders. Built ([log](../../log/2026-12/2026-12-27-enrollment-affiliates-learners.md)).
+- **Enrollment affiliates a learner** (product owner, 2026-12-27). An enrolled learner is in People and has a record without holding a role. Applicants are not. A learner who has left is under Former learners, and their record still opens for registrars and site leaders. Built ([log](../../log/2026-12/2026-12-27-enrollment-affiliates-learners.md)). An administrator, or the leader of a site that runs the learner's program, may add their guardian ([log](../../log/2026-12/2026-12-27-guardians-for-enrolled-learners.md)).
 - **Facilitators' people come from their sessions.** The app already loads each session's participants, so this probably needs no database change. Confirm before building.
 - **Messages has one New message button.** It opens People; choosing someone returns to Messages with that person selected. Today People opens the class's messages and the person must be chosen again.
 - **Everyone can open People from Messages.** A People button sits beside New message, so a role without a People menu item still reaches it.
@@ -472,14 +472,20 @@ Each needs its slots confirmed against the pinned version before work starts.
 
    Built ([work queue log](../../log/2026-12/2026-12-27-work-queue.md), [completion log](../../log/2026-12/2026-12-27-class-completion.md)). The queue is at `/work`. Announcements are a tab in the class; their own address stays for guardians and notifications.
 
-   The owner decided that both record completion: teachers for the classes they teach, registrars and administrators for any class they manage. Only registrars and administrators choose the policy and undo, with a reason. This needs migration 0201 and its API release. Publishing a policy stays at `/completion` until the program record takes it over.
+   The owner decided that both record completion: teachers for the classes they teach, registrars and administrators for any class they manage. Only registrars and administrators choose the policy and undo, with a reason. This needs migration 0201 and its API release. A policy is published on the program record.
 
 5. **People and Messages.** The facilitator's People menu item appears once their session people do.
 
    Built ([log](../../log/2026-12/2026-12-27-people-and-messages.md)) with today's rules for who may message whom. Private messaging for every role, guardian access and Safety alerts still need their own plan and a database change.
 
 6. **Programs, Enrollment and Student records.**
+
+   Built ([log](../../log/2026-12/2026-12-27-programs-enrollment-records.md)). Offering a program still needs an approval reference typed in, and ten Enrollment and Student records forms still need one, because no read lists those records. Removing them needs a database change.
+
 7. **Marketplace and Publisher hub.**
+
+   Built ([log](../../log/2026-12/2026-12-27-marketplace-publisher-hub.md)). Distribution rights and Record a license still need a reference typed in, because no read lists those records. A site leader whose role covers one site cannot use the Marketplace, which the database opens only to organization-wide roles. Both need a database change.
+
 8. **Operations and the organization record.**
 
 The nine-item site leader menu is reviewed once people have used it. Selling tutoring and materials on their own is separate work, because it needs a database change. So is private messaging for every role; it should come before or with step 5. Safety alerts ship with it, because guardians should not gain access to a child's messages before the child has a private way to reach staff.

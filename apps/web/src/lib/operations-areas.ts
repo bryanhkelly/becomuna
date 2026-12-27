@@ -22,21 +22,36 @@ const areas: readonly {
   links: readonly [
     id: string,
     detail: string,
-    page?: { id: string; title: string; href: string },
+    /** `or` names another destination whose readers may open the page too. */
+    page?: { id: string; title: string; href: string; or?: string },
   ][];
 }[] = [
   {
     id: 'students',
     title: 'Students',
     links: [
-      ['enrollments', 'Applications, places and waitlists.'],
-      ['registrar', 'Academic records, transcripts and the school year.'],
+      ['enrollments', 'Inquiries, applications, waitlists and class changes.'],
+      ['registrar', 'Report cards, transcripts, credits and graduation.'],
+      [
+        'registrar',
+        'Terms, grading periods and the days school is open.',
+        {
+          id: 'school-year',
+          title: 'School year',
+          href: '/registrar/school-year',
+        },
+      ],
       ['attendance', 'Mark each day and answer absence requests.'],
       ['student-services', 'Support plans, care and safeguarding.'],
       [
         'registrar',
         'Trips, permission forms and who is going.',
-        { id: 'field-trips', title: 'Field trips', href: '/field-trips' },
+        {
+          id: 'field-trips',
+          title: 'Field trips',
+          href: '/field-trips',
+          or: 'enrollments',
+        },
       ],
     ],
   },
@@ -55,7 +70,7 @@ const areas: readonly {
     links: [
       ['billing', 'Invoices and payments.'],
       ['funding', 'Grants and sponsors.'],
-      ['purchasing', 'What you buy and license.'],
+      ['marketplace', 'Curriculum you buy, and what you sell.'],
     ],
   },
   {
@@ -84,7 +99,14 @@ export function operationsAreas(
         const destination = destinationDefinitions.find(
           (item) => item.id === id,
         );
-        if (!destination?.visible(context)) return [];
+        const other = destinationDefinitions.find(
+          (item) => item.id === page?.or,
+        );
+        if (
+          !destination ||
+          !(destination.visible(context) || other?.visible(context))
+        )
+          return [];
         const title = page?.title ?? destination.label;
         return `${area.title} ${title} ${detail}`.toLowerCase().includes(needle)
           ? [

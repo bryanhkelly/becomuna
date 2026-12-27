@@ -28,7 +28,7 @@ const titles = (capabilities: string[], needle?: string) =>
 void test('Operations groups the jobs a site leader may open', () => {
   assert.deepEqual(titles(['manage_organization', 'read_finance']), [
     ['Communications', ['Urgent alerts', 'Campaigns', 'Surveys']],
-    ['Money', ['Finance', 'Funding']],
+    ['Money', ['Finance', 'Funding', 'Marketplace']],
     [
       'Organization',
       [
@@ -38,11 +38,14 @@ void test('Operations groups the jobs a site leader may open', () => {
       ],
     ],
   ]);
-  assert.ok(
-    titles(['manage_organization', 'write_enrollment']).some(
-      ([title]) => title === 'Students',
-    ),
-  );
+  assert.deepEqual(titles(['write_enrollment'])[0], [
+    'Students',
+    ['Enrollment', 'Field trips'],
+  ]);
+  assert.deepEqual(titles(['read_academic_record'])[0], [
+    'Students',
+    ['Student records', 'School year', 'Official attendance', 'Field trips'],
+  ]);
 });
 
 void test('finding a task keeps only the jobs that match', () => {

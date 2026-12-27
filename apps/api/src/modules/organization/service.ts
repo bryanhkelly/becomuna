@@ -1484,6 +1484,38 @@ export function createOrganizationService(
       );
     },
 
+    guardianChoices(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+      query: { limit?: number; cursor?: string },
+    ) {
+      assertOrganization(header, organizationId);
+      const paging = pageInput(query);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const rows = await repository.guardianChoices(
+            sql,
+            organizationId,
+            paging.fetchLimit,
+            paging.after,
+          );
+          const page = pageOf(rows.rows, paging.limit, (row) => row.person_id);
+          return {
+            items: page.items.map((row) => ({
+              personId: row.person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
     peopleView(
       credential: string,
       organizationId: string,
@@ -2335,6 +2367,7 @@ export function createOrganizationService(
             qualifications: section(row.qualifications),
             canOffboard: row.can_offboard,
             canRecordQualifications: row.can_record_qualifications,
+            canAddGuardian: row.can_add_guardian,
           };
         },
       );

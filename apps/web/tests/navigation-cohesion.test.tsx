@@ -44,9 +44,11 @@ function current(groups: readonly ProductNavigationGroup[]) {
 
 void test('detail pages highlight exactly one destination', () => {
   const session = administrator();
-  assert.deepEqual(current(buildWorkspaceNavigation(session, '/classes/abc')), [
-    'classes',
-  ]);
+  // Classes are reached from Programs, so no menu item is theirs.
+  assert.deepEqual(
+    current(buildWorkspaceNavigation(session, '/classes/abc')),
+    [],
+  );
   assert.deepEqual(
     current(
       buildWorkspaceNavigation(
@@ -95,7 +97,7 @@ void test('detail pages highlight exactly one destination', () => {
   );
   assert.deepEqual(
     current(buildWorkspaceNavigation(session, '/deployments/abc/credentials')),
-    ['deployments'],
+    ['program-overview'],
   );
 });
 
@@ -145,7 +147,7 @@ void test('search finds every page the person can open, and no other', () => {
       group.label,
       ...group.items.map((item) => item.label),
     ]);
-  assert.deepEqual(labels('enrollment'), [['More', 'Enrollment']]);
+  assert.deepEqual(labels('enrollment'), [['Other pages', 'Enrollment']]);
   // Pages outside the menu stay findable; other roles' pages do not appear.
   assert.deepEqual(labels('sign-in'), [['Other pages', 'Sign-in & security']]);
   assert.deepEqual(labels('gradebook'), []);

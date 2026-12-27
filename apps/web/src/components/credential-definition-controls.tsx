@@ -93,7 +93,7 @@ export function ClassCredentialDraft({
       onSubmit={(values) => commands.createDraft(draftValues(values))}
       refresh={[refresh]}
       renderResult={() => (
-        <p>Draft created. An independent approver must publish it.</p>
+        <p>Draft created. It must be approved before it can be issued.</p>
       )}
     />
   );
@@ -223,7 +223,9 @@ export function DeploymentCredentialDraft({
           });
         }}
         refresh={[refresh]}
-        renderResult={() => <p>Draft created for independent approval.</p>}
+        renderResult={() => (
+          <p>Draft created. It must be approved before it can be issued.</p>
+        )}
       />
     </QueryState>
   );
@@ -258,6 +260,11 @@ export function CredentialTransitionForms({
                 versions,
                 session?.actor.personId,
                 state,
+                Boolean(
+                  session?.workspace.capabilities.includes(
+                    'manage_organization',
+                  ),
+                ),
               ).map((version) => ({
                 value: version.id,
                 label: `${version.title} · revision ${version.revision}`,

@@ -831,6 +831,7 @@ export function createProgramsService(database: Database) {
       credential: string,
       body: {
         operationId: string;
+        programId?: string;
         programTitle: string;
         offeringTitle: string;
         description: string;
@@ -851,7 +852,8 @@ export function createProgramsService(database: Database) {
               sessionId: principal.sessionId,
               digest: principal.digest,
               operationId: body.operationId,
-              programId: idFor('program', key, body.operationId),
+              programId:
+                body.programId ?? idFor('program', key, body.operationId),
               programVersionId: idFor('program-version', key, body.operationId),
               offeringId: idFor('offering', key, body.operationId),
               offeringVersionId: idFor(
@@ -887,7 +889,7 @@ export function createProgramsService(database: Database) {
       body: {
         operationId: string;
         offeringVersionId: string;
-        authorizationId: string;
+        authorizationId?: string;
         name: string;
         startsAt: string;
         endsAt: string;
@@ -912,7 +914,7 @@ export function createProgramsService(database: Database) {
                 body.operationId,
                 body.offeringVersionId,
               ),
-              authorizationId: body.authorizationId,
+              authorizationId: body.authorizationId ?? null,
               name: body.name,
               startsAt: parseInstant(body.startsAt, 'startsAt'),
               endsAt: parseInstant(body.endsAt, 'endsAt'),

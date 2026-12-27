@@ -135,6 +135,20 @@ export function enrollmentState(
     : 'former';
 }
 
+/** Enrolled now, or holding a current or invited learner role. */
+export function learnsHere(
+  record: Pick<PersonRecord, 'programEnrollments' | 'roles'>,
+) {
+  return (
+    enrollmentState(record) === 'enrolled' ||
+    record.roles.some(
+      (role) =>
+        role.roleCode === 'learner' &&
+        (role.state === 'active' || role.state === 'pending'),
+    )
+  );
+}
+
 /** One line describing the person's current roles, without repeating a role. */
 export function personRoleSummary(record: PersonRecord) {
   const enrolled = enrollmentState(record);

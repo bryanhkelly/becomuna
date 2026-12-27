@@ -3,14 +3,14 @@ import { useEnrollmentPlacements } from '../lib/enrollment-queries.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
 import {
+  type AdministrationFormState,
   RegistrarDashboardPage as RegistrarDashboardView,
   type RegistrarCommandDrafts,
   type RegistrarIssuanceAvailability,
 } from '@becomuna/brentwood/pages';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
-import { Inline, Link } from '@becomuna/brentwood';
-import { Link as RouterLink, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { PersonRecordLinks } from '../components/person-record-links.js';
 import { useDirectoryOrganization } from '../lib/directory-organization.js';
 import {
@@ -22,8 +22,15 @@ import {
   type AcademicTranscript,
 } from '../components/academic-transcript-record.js';
 import { ReportCardAdministration } from '../components/report-card-administration.js';
-import { RegistrarAdmissionQueue } from '../components/registrar-admission-queue.js';
-import { personPicker, requiredErrors } from '../components/form-pickers.js';
+import {
+  GraduatesAwaitingDiploma,
+  StudentRecordRequests,
+} from '../components/student-record-requests.js';
+import {
+  listPicker,
+  personPicker,
+  requiredErrors,
+} from '../components/form-pickers.js';
 import { TranscriptIssuanceForm } from '../components/transcript-issuance-form.js';
 import { useAdministrationForm } from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
@@ -87,41 +94,19 @@ export function RegistrarPage() {
     [transcripts.data],
   );
 
-  const createYear = useAdministrationForm<Drafts['createYear']>({
-    initial: { name: '', startsOn: '', endsOn: '' },
-    validate: (draft) => requiredErrors(draft, ['name', 'startsOn', 'endsOn']),
-    submit: async (draft, idempotencyKey) =>
-      unwrap(
-        await client.POST('/api/v1/academic-years', {
-          headers,
-          body: {
-            operationId,
-            name: draft.name.trim(),
-            startsOn: draft.startsOn.trim(),
-            endsOn: draft.endsOn.trim(),
-            idempotencyKey,
-          },
-        }),
-      ),
-  });
-  const createTerm = useAdministrationForm<Drafts['createTerm']>({
-    initial: { academicYearId: '', name: '', startsOn: '', endsOn: '' },
-    validate: (draft) =>
-      requiredErrors(draft, ['academicYearId', 'name', 'startsOn', 'endsOn']),
-    submit: async (draft, idempotencyKey) =>
-      unwrap(
-        await client.POST('/api/v1/academic-terms', {
-          headers,
-          body: {
-            academicYearId: draft.academicYearId.trim(),
-            name: draft.name.trim(),
-            startsOn: draft.startsOn.trim(),
-            endsOn: draft.endsOn.trim(),
-            idempotencyKey,
-          },
-        }),
-      ),
-  });
+  const years = useSdkQuery(
+    `${scopeKey}:academic-year-studio:${operationId || 'none'}`,
+    async (signal) =>
+      operationId
+        ? unwrap(
+            await client.GET('/api/v1/academic-year-studio', {
+              headers,
+              signal,
+              params: { query: { operationId } },
+            }),
+          ).items
+        : [],
+  );
   const createStudent = useAdministrationForm<Drafts['createStudent']>({
     initial: { personId: '', studentNumber: '' },
     validate: (draft) => requiredErrors(draft, ['personId', 'studentNumber']),
@@ -292,6 +277,23 @@ export function RegistrarPage() {
             ? 'ready'
             : 'unavailable';
 
+  /** Students by name and number, or the one the page is filtered to. */
+  const studentOptions = (students.data?.items ?? [])
+    .filter((item) => !learnerId || item.personId === learnerId)
+    .map((item) => ({
+      value: item.id,
+      label: `${personLabel(personNames, item.personId)}, ${item.studentNumber}`,
+    }));
+  const studentPicker = <D extends { studentRecordId: string }>(
+    form: AdministrationFormState<D>,
+  ) =>
+    listPicker<{ studentRecordId: string }>(
+      form as unknown as AdministrationFormState<{ studentRecordId: string }>,
+      'studentRecordId',
+      studentOptions,
+      'Create the academic student first',
+    );
+
   return (
     <RegistrarDashboardView
       frameId="main-content"
@@ -341,24 +343,16 @@ export function RegistrarPage() {
         fieldTripsHref: '/field-trips',
         enrichmentHref: '/discover?show=seasonal',
         schoolYearHref: '/registrar/school-year',
-        courseChangesHref: '/registrar/course-changes',
-        recordsTransferHref: '/registrar/records-transfer',
-        credentialDeliveryHref: '/registrar/credential-delivery',
-        healthReviewHref: '/registrar/health-review',
-        diplomaHref: '/registrar/diplomas',
-        schoolOperations: (
-          <Inline>
-            <Link asChild>
-              <RouterLink to="/registrar/inquiries">
-                Public website inquiries
-              </RouterLink>
-            </Link>
-            <Link asChild>
-              <RouterLink to="/notifications">Family alerts</RouterLink>
-            </Link>
-          </Inline>
+        schoolOperations: learnerId ? (
+          <StudentRecordRequests
+            learnerId={learnerId}
+            studentRecordIds={(students.data?.items ?? [])
+              .filter((item) => item.personId === learnerId)
+              .map((item) => item.id)}
+          />
+        ) : (
+          <GraduatesAwaitingDiploma students={students.data?.items ?? []} />
         ),
-        admissions: <RegistrarAdmissionQueue />,
         reportCards: (
           <ReportCardAdministration
             key={scopeKey}
@@ -412,8 +406,6 @@ export function RegistrarPage() {
             : {}),
         },
         forms: {
-          createYear,
-          createTerm,
           createStudent: {
             ...createStudent,
             controls: {
@@ -427,14 +419,35 @@ export function RegistrarPage() {
               ),
             },
           },
-          placeStudent,
-          adoptGrade,
+          placeStudent: {
+            ...placeStudent,
+            controls: {
+              studentRecordId: studentPicker(placeStudent),
+              academicYearId: listPicker(
+                placeStudent,
+                'academicYearId',
+                (years.data ?? []).map((year) => ({
+                  value: year.id,
+                  label: year.name,
+                })),
+                'Set up a school year first',
+              ),
+            },
+          },
+          adoptGrade: {
+            ...adoptGrade,
+            controls: { studentRecordId: studentPicker(adoptGrade) },
+          },
           awardCredit,
           checkEligibility: {
             ...checkEligibility,
+            controls: { studentRecordId: studentPicker(checkEligibility) },
             ...(decision ? { decision } : {}),
           },
-          recordGraduation,
+          recordGraduation: {
+            ...recordGraduation,
+            controls: { studentRecordId: studentPicker(recordGraduation) },
+          },
         },
       }}
     />

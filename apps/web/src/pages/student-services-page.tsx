@@ -2,7 +2,9 @@ import {
   StudentServicesPage as StudentServicesView,
   type RestrictedRecordLookup,
 } from '@becomuna/brentwood/pages';
+import { Inline, Link } from '@becomuna/brentwood';
 import { useState, type ReactNode } from 'react';
+import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { OperationReceipt } from '../components/operation-receipt.js';
 import { PersonSelector } from '../components/record-selectors.js';
 import {
@@ -11,7 +13,17 @@ import {
   useAdministrationForm,
 } from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
-import { canReadSupport, learnerSupportPath } from '../lib/student-support.js';
+import { SupportWorkspace } from '../components/student-support/support-workspace.js';
+import {
+  enrollmentQueuePath,
+  reviewsHealth,
+} from '../lib/enrollment-queues.js';
+import {
+  canManageSupport,
+  canReadSupport,
+  learnerSupportPath,
+  supportCaseloadPath,
+} from '../lib/student-support.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
 function objectValue(value: string, label: string): Record<string, unknown> {
@@ -89,6 +101,7 @@ function useReceipt() {
 
 export function StudentServicesPage() {
   const { session } = useScopedSdk();
+  const [params] = useSearchParams();
   const operationId = session?.workspace.operationId || '';
   const capabilities = session?.workspace.capabilities ?? [];
   const canPickup = capabilities.includes('write_presence');
@@ -97,6 +110,8 @@ export function StudentServicesPage() {
       capability,
     ),
   );
+  // The support caseload, or one learner's support, in place of the commands.
+  if (params.get('section') === 'support') return <SupportWorkspace />;
   if (!operationId || (!canRead && !canPickup)) {
     return <StudentServicesView frameId="main-content" access="unavailable" />;
   }
@@ -231,6 +246,28 @@ function StudentServices({
     <StudentServicesView
       frameId="main-content"
       access="operational"
+      {...(canManageSupport(capabilities) || reviewsHealth(capabilities)
+        ? {
+            notice: (
+              <Inline>
+                {canManageSupport(capabilities) ? (
+                  <Link asChild>
+                    <RouterLink to={supportCaseloadPath}>
+                      Support caseload
+                    </RouterLink>
+                  </Link>
+                ) : null}
+                {reviewsHealth(capabilities) ? (
+                  <Link asChild>
+                    <RouterLink to={enrollmentQueuePath('health')}>
+                      Health updates to review
+                    </RouterLink>
+                  </Link>
+                ) : null}
+              </Inline>
+            ),
+          }
+        : {})}
       {...(canSafeguard
         ? { safeguardingHref: '/student-services/safeguarding' }
         : {})}

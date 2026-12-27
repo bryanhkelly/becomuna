@@ -131,19 +131,9 @@ export const FundingWorkspacePage = lazy(() =>
     default: module.FundingWorkspacePage,
   })),
 );
-export const InstitutionalPurchasingPage = lazy(() =>
-  import('./pages/institutional-purchasing-page.js').then((module) => ({
-    default: module.InstitutionalPurchasingPage,
-  })),
-);
 export const OrganizationBillingPage = lazy(() =>
   import('./pages/organization-billing-page.js').then((module) => ({
     default: module.OrganizationBillingPage,
-  })),
-);
-export const OrganizationOnlineSalesPage = lazy(() =>
-  import('./pages/organization-online-sales-page.js').then((module) => ({
-    default: module.OrganizationOnlineSalesPage,
   })),
 );
 export const OrganizationInvoicePage = lazy(() =>
@@ -160,11 +150,6 @@ export const AttendancePage = lazy(() =>
 export const AssessmentScoringPage = lazy(() =>
   import('./pages/assessment-scoring-page.js').then((module) => ({
     default: module.AssessmentScoringPage,
-  })),
-);
-export const CatalogPage = lazy(() =>
-  import('./pages/catalog.js').then((module) => ({
-    default: module.CatalogPage,
   })),
 );
 export const ClassDetailPage = lazy(() =>
@@ -187,11 +172,6 @@ export const ClassesPage = lazy(() =>
     default: module.ClassesPage,
   })),
 );
-export const CompletionPage = lazy(() =>
-  import('./pages/completion.js').then((module) => ({
-    default: module.CompletionPage,
-  })),
-);
 export const ConferencesPage = lazy(() =>
   import('./pages/conferences-page.js').then((module) => ({
     default: module.ConferencesPage,
@@ -205,11 +185,6 @@ export const CurriculumPage = lazy(() =>
 export const DeploymentDetailPage = lazy(() =>
   import('./pages/deployment-detail.js').then((module) => ({
     default: module.DeploymentDetailPage,
-  })),
-);
-export const DeploymentsPage = lazy(() =>
-  import('./pages/deployments.js').then((module) => ({
-    default: module.DeploymentsPage,
   })),
 );
 export const DiscoveryPage = lazy(() =>
@@ -404,11 +379,6 @@ export const StudentServicesPage = lazy(() =>
     default: module.StudentServicesPage,
   })),
 );
-export const StudentSupportPage = lazy(() =>
-  import('./pages/student-support-page.js').then((module) => ({
-    default: module.StudentSupportPage,
-  })),
-);
 export const SafeguardingWorkspacePage = lazy(() =>
   import('./pages/safeguarding-workspace-page.js').then((module) => ({
     default: module.SafeguardingWorkspacePage,
@@ -521,31 +491,6 @@ export const SchoolYearSetupPage = lazy(() =>
     default: module.SchoolYearSetupPage,
   })),
 );
-export const RegistrarCourseChangesPage = lazy(() =>
-  import('./pages/registrar-school-page.js').then((module) => ({
-    default: module.RegistrarCourseChangesPage,
-  })),
-);
-export const RegistrarRecordsTransferPage = lazy(() =>
-  import('./pages/registrar-school-page.js').then((module) => ({
-    default: module.RegistrarRecordsTransferPage,
-  })),
-);
-export const RegistrarCredentialDeliveryPage = lazy(() =>
-  import('./pages/registrar-school-page.js').then((module) => ({
-    default: module.RegistrarCredentialDeliveryPage,
-  })),
-);
-export const RegistrarHealthReviewPage = lazy(() =>
-  import('./pages/registrar-school-page.js').then((module) => ({
-    default: module.RegistrarHealthReviewPage,
-  })),
-);
-export const RegistrarDiplomasPage = lazy(() =>
-  import('./pages/registrar-school-page.js').then((module) => ({
-    default: module.RegistrarDiplomasPage,
-  })),
-);
 export const LearningCourseChangesPage = lazy(() =>
   import('./pages/learning-school-page.js').then((module) => ({
     default: module.LearningCourseChangesPage,
@@ -554,16 +499,6 @@ export const LearningCourseChangesPage = lazy(() =>
 export const LearnerFieldTripsPage = lazy(() =>
   import('./pages/field-trips-page.js').then((module) => ({
     default: module.LearnerFieldTripsPage,
-  })),
-);
-export const RegistrarInquiriesPage = lazy(() =>
-  import('./pages/registrar-school-page.js').then((module) => ({
-    default: module.RegistrarInquiriesPage,
-  })),
-);
-export const SiteDayPage = lazy(() =>
-  import('./pages/site-day-page.js').then((module) => ({
-    default: module.SiteDayPage,
   })),
 );
 export const LearnerHomePage = lazy(() =>

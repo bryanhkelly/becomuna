@@ -309,10 +309,14 @@ export function useCredentialAdministrationProps({
     refresh: [definitions.refetch],
   });
 
+  const leadsSite = Boolean(
+    session?.workspace.capabilities.includes('manage_organization'),
+  );
   const publishOptions = credentialTransitionCandidates(
     versions,
     session?.actor.personId,
     'published',
+    leadsSite,
   ).map((version) => ({
     value: version.id,
     label: `${version.title} · revision ${version.revision}`,
@@ -321,6 +325,7 @@ export function useCredentialAdministrationProps({
     versions,
     session?.actor.personId,
     'retired',
+    leadsSite,
   ).map((version) => ({
     value: version.id,
     label: `${version.title} · revision ${version.revision}`,

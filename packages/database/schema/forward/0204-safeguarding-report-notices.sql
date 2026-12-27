@@ -1,4 +1,4 @@
--- 0202: a safety report tells the people who must review it.
+-- 0204: a safety report tells the people who must review it.
 --
 -- Until now a report waited in the safeguarding list until someone opened it.
 -- Each person who may review reports for the operation now gets a notification

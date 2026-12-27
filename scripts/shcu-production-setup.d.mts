@@ -54,7 +54,7 @@ export interface ShcuSetupResult {
   revisionId?: string;
   revision?: number;
   publicationId?: string;
-  status?: 'awaiting_independent_review' | 'published';
+  status?: 'awaiting_approval' | 'published';
   siteRoutePath?: string;
   websiteWorkspacePath?: string;
   publicWebsitePath?: string;
@@ -79,7 +79,7 @@ export function runShcuSetup(options: {
   document?: ShcuSetupDocument;
 }): Promise<ShcuSetupResult>;
 export function approveShcuRevision(options: {
-  /** A generated SDK client bound to an independent reviewer's session. */
+  /** A generated SDK client bound to an SHCU administrator's session. */
   client: unknown;
   websiteId: string | undefined;
   revisionId: string | undefined;

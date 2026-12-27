@@ -44,12 +44,10 @@ const runtimeUrl = (() => {
 const OUTSIDER = 'f1000000-0000-4000-8000-000000000027';
 const PLATFORM_SCOPE_REF = 'f1000000-0000-4000-8000-0000000000e1';
 const PENDING_ASSIGNMENT = 'f6c00000-0000-4000-8000-000000000001';
-const REVIEWER = 'f1000000-0000-4000-8000-000000000021';
 const EVIDENCE = {
   asset: 'f6c00000-0000-4000-8000-000000000002',
   document: 'f6c00000-0000-4000-8000-000000000003',
   version: 'f6c00000-0000-4000-8000-000000000004',
-  reviewerAssignment: 'f6c00000-0000-4000-8000-000000000005',
 } as const;
 
 function assertDisposable(name: string): void {
@@ -287,7 +285,7 @@ void test(
         document,
         log,
       });
-      assert.equal(drafted.status, 'awaiting_independent_review');
+      assert.equal(drafted.status, 'awaiting_approval');
       assert.equal(counts(), '1,1,1,1,1,1,0');
       assert.equal(
         scalar(
@@ -306,10 +304,8 @@ void test(
         'South Hayward Community University|active|America/Los_Angeles|physical|community_learning',
       );
 
-      // Review prerequisites the script does not fabricate: an evidence
-      // document owned by SHCU and a second SHCU administrator. Seeded here
-      // as in launch-workflows; production uses Files upload and staff
-      // invitation through the product.
+      // The evidence document the script does not fabricate. Seeded here as in
+      // launch-workflows; production uses Files upload.
       psql(
         DATABASE,
         `INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
@@ -320,13 +316,7 @@ void test(
              'Rehearsal website review','internal');
          INSERT INTO document_versions(id,document_id,revision,asset_id,digest)
            VALUES('${EVIDENCE.version}','${EVIDENCE.document}',1,
-             '${EVIDENCE.asset}','${'0'.repeat(64)}');
-         INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-           VALUES('${EVIDENCE.reviewerAssignment}','${REVIEWER}',
-             (SELECT id FROM roles WHERE code='organization_administrator'),
-             (SELECT id FROM entity_refs
-               WHERE organization_id='${SHCU.organization.id}' AND kind='organization'),
-             now());`,
+             '${EVIDENCE.asset}','${'0'.repeat(64)}');`,
       );
       const review = {
         client,
@@ -337,17 +327,18 @@ void test(
         document,
         log,
       };
-      // The revision author cannot approve their own revision.
+      // Someone who does not lead SHCU cannot approve its website.
+      await signIn('teacher-a');
       await assert.rejects(
         approveShcuRevision(review),
         /approveWebsiteRevision failed with HTTP 404/,
       );
-      await signIn('teacher-a');
+      // The administrator who made the revision approves it; no second person.
+      await signIn('outsider');
       const approved = await approveShcuRevision(review);
       assert.equal(approved.state, 'approved');
       assert.deepEqual(await approveShcuRevision(review), approved);
 
-      await signIn('outsider');
       const first = await runShcuSetup({
         client,
         dryRun: false,

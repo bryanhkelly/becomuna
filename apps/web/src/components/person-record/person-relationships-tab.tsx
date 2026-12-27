@@ -10,6 +10,7 @@ import { formatDate } from '../../lib/format.js';
 import {
   authorityAreas,
   guardianFeaturesApply,
+  learnsHere,
   readableCode,
   stateTone,
   type PersonAuthority,
@@ -98,11 +99,11 @@ export function PersonRelationshipsTab({
 }) {
   const minorRules = guardianFeaturesApply(details);
   const name = `${record.givenName} ${record.familyName}`;
-  const isLearner = record.roles.some(
-    (role) =>
-      role.roleCode === 'learner' &&
-      (role.state === 'active' || role.state === 'pending'),
-  );
+  const isLearner = learnsHere(record);
+  // A learner's guardian may be added by whoever leads where they learn;
+  // choosing a learner for this person needs a role the reader manages.
+  const addsGuardian = isLearner && minorRules;
+  const mayGrant = addsGuardian ? details?.canAddGuardian : record.canManage;
   return (
     <>
       <Panel
@@ -137,19 +138,19 @@ export function PersonRelationshipsTab({
           authority is granted over them here. They manage their own records.
         </Notice>
       ) : null}
-      {record.canManage ? (
+      {mayGrant ? (
         <GuardianAuthorityGrant
           organizationId={record.organizationId}
-          {...(isLearner && minorRules
+          {...(addsGuardian
             ? { dependentId: record.personId }
             : { guardianId: record.personId })}
           onGranted={refresh}
         />
-      ) : (
+      ) : mayGrant === false ? (
         <Notice tone="info">
-          Guardian authority is granted by an organization manager.
+          An administrator or the site leader can add a guardian.
         </Notice>
-      )}
+      ) : null}
     </>
   );
 }

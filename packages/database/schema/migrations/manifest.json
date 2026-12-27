@@ -2027,34 +2027,66 @@
       "skippedMessage": "skipped 0201-class-completion; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0202-safeguarding-report-notices",
-      "sql": "0202-safeguarding-report-notices.sql",
-      "modelSha256": "76a8b04f8a48b49cdff6824a7a6a4b8422f6ea9dfc189beb5f17b55d4a9ed234",
-      "schemaSha256": "fd8c2c33857066570abd97b8972f28e152ad66a4c32571c20a67748ef6181c18",
-      "artifact": "../forward/0202-safeguarding-report-notices.sql",
+      "version": "0202-site-leader-self-approval",
+      "sql": "0202-site-leader-self-approval.sql",
+      "modelSha256": "88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81",
+      "schemaSha256": "bf13710eab417344e1f868f5d86a295f3cc9b955ba1ad65f6584eb4a18236844",
+      "artifact": "../forward/0202-site-leader-self-approval.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0202-safeguarding-report-notices and recorded its artifact checksum",
-      "skippedMessage": "skipped 0202-safeguarding-report-notices; recorded checksum matches the forward artifact"
+      "releaseFirst": true,
+      "appliedMessage": "applied 0202-site-leader-self-approval and recorded its artifact checksum",
+      "skippedMessage": "skipped 0202-site-leader-self-approval; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0203-attendance-learner-names",
-      "sql": "0203-attendance-learner-names.sql",
-      "modelSha256": "76a8b04f8a48b49cdff6824a7a6a4b8422f6ea9dfc189beb5f17b55d4a9ed234",
-      "schemaSha256": "ee54f5cd270de9244c383fc21391975a7823686efdd14a50a0355a2c41f8343d",
-      "artifact": "../forward/0203-attendance-learner-names.sql",
+      "version": "0203-site-approval-covers-programs",
+      "sql": "0203-site-approval-covers-programs.sql",
+      "modelSha256": "88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81",
+      "schemaSha256": "eead5f37e4ace17edfeca761bff04fb558f04f1cb2a0c7f1b56ac54338446add",
+      "artifact": "../forward/0203-site-approval-covers-programs.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0203-attendance-learner-names and recorded its artifact checksum",
-      "skippedMessage": "skipped 0203-attendance-learner-names; recorded checksum matches the forward artifact"
+      "releaseFirst": true,
+      "appliedMessage": "applied 0203-site-approval-covers-programs and recorded its artifact checksum",
+      "skippedMessage": "skipped 0203-site-approval-covers-programs; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0204-enrolled-learner-affiliation",
-      "sql": "0204-enrolled-learner-affiliation.sql",
-      "modelSha256": "76a8b04f8a48b49cdff6824a7a6a4b8422f6ea9dfc189beb5f17b55d4a9ed234",
-      "schemaSha256": "2ba0902d809242d20f7c245f76ab98c96275af7ddaec37c856f3fea30bafba74",
-      "artifact": "../forward/0204-enrolled-learner-affiliation.sql",
+      "version": "0204-safeguarding-report-notices",
+      "sql": "0204-safeguarding-report-notices.sql",
+      "modelSha256": "88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81",
+      "schemaSha256": "20b2a9601405b3b29308d464d0f2d86fe663a1465fbe7909a3dbe9a549c04b81",
+      "artifact": "../forward/0204-safeguarding-report-notices.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0204-enrolled-learner-affiliation and recorded its artifact checksum",
-      "skippedMessage": "skipped 0204-enrolled-learner-affiliation; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0204-safeguarding-report-notices and recorded its artifact checksum",
+      "skippedMessage": "skipped 0204-safeguarding-report-notices; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0205-attendance-learner-names",
+      "sql": "0205-attendance-learner-names.sql",
+      "modelSha256": "88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81",
+      "schemaSha256": "947de74bb6cec87f81211f4d141eae44a5ed6cd786db6c5a7c9c93c9f8018543",
+      "artifact": "../forward/0205-attendance-learner-names.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0205-attendance-learner-names and recorded its artifact checksum",
+      "skippedMessage": "skipped 0205-attendance-learner-names; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0206-enrolled-learner-affiliation",
+      "sql": "0206-enrolled-learner-affiliation.sql",
+      "modelSha256": "88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81",
+      "schemaSha256": "89e47582fa216a3db408ac4cce88b8ae61c447d410a257cfc79f84ce6ad56f37",
+      "artifact": "../forward/0206-enrolled-learner-affiliation.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0206-enrolled-learner-affiliation and recorded its artifact checksum",
+      "skippedMessage": "skipped 0206-enrolled-learner-affiliation; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0207-enrolled-learner-guardians",
+      "sql": "0207-enrolled-learner-guardians.sql",
+      "modelSha256": "88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81",
+      "schemaSha256": "9b368cd385c4befb049bec2f3c81a2b2519a2e038e54036e4df83e694c7e2782",
+      "artifact": "../forward/0207-enrolled-learner-guardians.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0207-enrolled-learner-guardians and recorded its artifact checksum",
+      "skippedMessage": "skipped 0207-enrolled-learner-guardians; recorded checksum matches the forward artifact"
     }
   ]
 }

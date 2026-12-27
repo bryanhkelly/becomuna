@@ -1,4 +1,4 @@
-import { Link, Notice } from '@becomuna/brentwood';
+import { Link, Notice, Stack } from '@becomuna/brentwood';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 
@@ -36,22 +36,18 @@ export function RequestScope({
     </Link>
   );
   return (
-    <div
-      ref={target}
-      tabIndex={-1}
-      role="group"
-      aria-label="Selected request"
-      className="page-stack"
-    >
-      {ready && !found ? (
-        <Notice tone="attention">
-          This request is not in the list any more. Someone may have already
-          dealt with it. {all}
-        </Notice>
-      ) : (
-        <p>{all}</p>
-      )}
-      {children}
+    <div ref={target} tabIndex={-1} role="group" aria-label="Selected request">
+      <Stack>
+        {ready && !found ? (
+          <Notice tone="attention">
+            This request is not in the list any more. Someone may have already
+            dealt with it. {all}
+          </Notice>
+        ) : (
+          <p>{all}</p>
+        )}
+        {children}
+      </Stack>
     </div>
   );
 }

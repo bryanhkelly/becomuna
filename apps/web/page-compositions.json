@@ -34,10 +34,6 @@
       "status": "canonical",
       "brentwood": ["CampaignsPage", "CampaignDetailPage"]
     },
-    "catalog.tsx": {
-      "status": "canonical",
-      "brentwood": "OfferingCatalogPage"
-    },
     "class-announcements-page.tsx": {
       "status": "canonical",
       "brentwood": "ClassAnnouncementsPage"
@@ -66,10 +62,6 @@
       "status": "canonical",
       "brentwood": "ClassroomDisplayPage"
     },
-    "completion.tsx": {
-      "status": "canonical",
-      "brentwood": "CompletionPolicyPage"
-    },
     "conferences-page.tsx": {
       "status": "canonical",
       "brentwood": "CollaborationDirectoryPage"
@@ -97,10 +89,6 @@
     "deployment-detail.tsx": {
       "status": "canonical",
       "brentwood": "DeploymentRecordPage"
-    },
-    "deployments.tsx": {
-      "status": "canonical",
-      "brentwood": "DeploymentDirectoryPage"
     },
     "discovery-detail-page.tsx": {
       "status": "canonical",
@@ -145,10 +133,6 @@
     "institutional-people-page.tsx": {
       "status": "canonical",
       "brentwood": "PeopleDirectoryPage"
-    },
-    "institutional-purchasing-page.tsx": {
-      "status": "canonical",
-      "brentwood": "InstitutionalPurchasingPage"
     },
     "institutional-relationships-page.tsx": {
       "status": "canonical",
@@ -242,10 +226,6 @@
       "status": "canonical",
       "brentwood": "EventProfilePage"
     },
-    "organization-online-sales-page.tsx": {
-      "status": "canonical",
-      "brentwood": "OrganizationOnlineSalesPage"
-    },
     "organization-page.tsx": {
       "status": "canonical",
       "brentwood": "OrganizationRecordPage"
@@ -318,10 +298,6 @@
       "status": "canonical",
       "brentwood": "RegistrarDashboardPage"
     },
-    "registrar-school-page.tsx": {
-      "status": "canonical",
-      "brentwood": "RegistrarDashboardPage"
-    },
     "school-year-setup-page.tsx": {
       "status": "canonical",
       "brentwood": "SchoolYearSetupPage"
@@ -337,10 +313,6 @@
     "safeguarding-workspace-page.tsx": {
       "status": "canonical",
       "brentwood": "SafeguardingWorkspacePage"
-    },
-    "site-day-page.tsx": {
-      "status": "canonical",
-      "brentwood": "AttendancePage"
     },
     "site-new-page.tsx": {
       "status": "canonical",
@@ -361,10 +333,6 @@
     "student-services-page.tsx": {
       "status": "canonical",
       "brentwood": "StudentServicesPage"
-    },
-    "student-support-page.tsx": {
-      "status": "canonical",
-      "brentwood": "DirectoryPage"
     },
     "study-group-guardian-page.tsx": {
       "status": "canonical",

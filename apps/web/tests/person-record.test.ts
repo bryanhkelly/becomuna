@@ -192,6 +192,7 @@ function details(overrides: Partial<PersonDetails> = {}): PersonDetails {
     qualifications: null,
     canOffboard: false,
     canRecordQualifications: false,
+    canAddGuardian: false,
     ...overrides,
   };
 }

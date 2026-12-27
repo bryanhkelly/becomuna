@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 76a8b04f8a48b49cdff6824a7a6a4b8422f6ea9dfc189beb5f17b55d4a9ed234
+-- SHA256: 88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -2647,7 +2647,7 @@ CREATE TABLE "credential_versions" (
   CONSTRAINT "credential_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
   CONSTRAINT "credential_versions_minutes_nonnegative" CHECK (minimum_verified_minutes IS NULL OR minimum_verified_minutes >= 0),
   CONSTRAINT "credential_versions_positive_revision" CHECK (revision >= 1),
-  CONSTRAINT "credential_versions_class_award_shape" CHECK ((award_kind IS NULL AND award_class_id IS NULL AND award_deployment_id IS NULL AND award_author_id IS NULL AND award_approver_id IS NULL) OR (award_kind IS NOT NULL AND award_kind IN ('completion_certificate','digital_badge') AND num_nonnulls(award_class_id,award_deployment_id)=1 AND award_author_id IS NOT NULL AND ((award_class_id IS NOT NULL AND requires_completion AND minimum_verified_minutes IS NULL) OR (award_deployment_id IS NOT NULL AND ((requires_completion AND minimum_verified_minutes IS NULL) OR (NOT requires_completion AND minimum_verified_minutes IS NOT NULL AND minimum_verified_minutes>0)))) AND ((state='draft' AND award_approver_id IS NULL) OR (state IN ('published','retired') AND award_approver_id IS NOT NULL AND award_approver_id<>award_author_id)))),
+  CONSTRAINT "credential_versions_class_award_shape" CHECK ((award_kind IS NULL AND award_class_id IS NULL AND award_deployment_id IS NULL AND award_author_id IS NULL AND award_approver_id IS NULL) OR (award_kind IS NOT NULL AND award_kind IN ('completion_certificate','digital_badge') AND num_nonnulls(award_class_id,award_deployment_id)=1 AND award_author_id IS NOT NULL AND ((award_class_id IS NOT NULL AND requires_completion AND minimum_verified_minutes IS NULL) OR (award_deployment_id IS NOT NULL AND ((requires_completion AND minimum_verified_minutes IS NULL) OR (NOT requires_completion AND minimum_verified_minutes IS NOT NULL AND minimum_verified_minutes>0)))) AND ((state='draft' AND award_approver_id IS NULL) OR (state IN ('published','retired') AND award_approver_id IS NOT NULL)))),
   CONSTRAINT "credential_versions_definition_id_fkey" FOREIGN KEY ("definition_id") REFERENCES "credential_definitions" ("id"),
   CONSTRAINT "credential_versions_award_class_id_fkey" FOREIGN KEY ("award_class_id") REFERENCES "classes" ("id"),
   CONSTRAINT "credential_versions_award_deployment_id_fkey" FOREIGN KEY ("award_deployment_id") REFERENCES "deployments" ("id"),
@@ -91043,8 +91043,726 @@ BEGIN
   RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
 END $function$;
 
--- forward/0202-safeguarding-report-notices.sql
--- 0202: a safety report tells the people who must review it.
+-- forward/0202-site-leader-self-approval.sql
+-- Site leaders approve their own work.
+--
+-- A site leader or organization administrator (manage_organization) can approve
+-- their own work; no second person is needed. Before this, website approval,
+-- class and program award approval, and taking a credential role each needed
+-- somebody else.
+--
+-- Unchanged: platform launch approval (approve_site_launch), every tenant and
+-- scope check, the permission each command needs, and the audit record of who
+-- approved. An award author who does not lead the site still cannot approve
+-- their own award.
+--
+-- It changes how existing commands behave, so it is release-first.
+
+ALTER TABLE public.credential_versions
+  DROP CONSTRAINT credential_versions_class_award_shape;
+ALTER TABLE public.credential_versions
+  ADD CONSTRAINT credential_versions_class_award_shape CHECK ((award_kind IS NULL AND award_class_id IS NULL AND award_deployment_id IS NULL AND award_author_id IS NULL AND award_approver_id IS NULL) OR (award_kind IS NOT NULL AND award_kind IN ('completion_certificate','digital_badge') AND num_nonnulls(award_class_id,award_deployment_id)=1 AND award_author_id IS NOT NULL AND ((award_class_id IS NOT NULL AND requires_completion AND minimum_verified_minutes IS NULL) OR (award_deployment_id IS NOT NULL AND ((requires_completion AND minimum_verified_minutes IS NULL) OR (NOT requires_completion AND minimum_verified_minutes IS NOT NULL AND minimum_verified_minutes>0)))) AND ((state='draft' AND award_approver_id IS NULL) OR (state IN ('published','retired') AND award_approver_id IS NOT NULL))));
+
+-- Whether the actor leads this operation: manage_organization over the operation
+-- (organization administrator) or over one of its current sites (site leader).
+-- It grants nothing; callers check their own permission first.
+CREATE FUNCTION becomuna_auth.actor_leads_operation_site(p_operation uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM entity_refs r
+    WHERE r.kind='operation' AND r.operation_id=p_operation
+      AND becomuna_auth.actor_covers(r.id,'manage_organization')
+  ) OR EXISTS (
+    SELECT 1 FROM operation_sites l
+    JOIN entity_refs r ON r.kind='site' AND r.site_id=l.site_id
+    WHERE l.operation_id=p_operation AND l.valid_from<=now()
+      AND (l.valid_to IS NULL OR l.valid_to>now())
+      AND becomuna_auth.actor_covers(r.id,'manage_organization')
+  )
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.actor_leads_operation_site(uuid) FROM PUBLIC;
+
+-- ws06_launch_scope already requires manage_organization over the site.
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_approve_website_revision(p_session uuid, p_digest text, p_organization uuid, p_operation uuid, p_site uuid, p_website uuid, p_revision_id uuid, p_review_id uuid, p_evidence uuid)
+ RETURNS TABLE(id uuid, state text, review_id uuid)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE actor uuid; target uuid; existing website_revisions%ROWTYPE;
+        prior_review publication_review_decisions%ROWTYPE;
+BEGIN
+  actor := becomuna_auth.require_command_actor(p_session,p_digest);
+  target := becomuna_auth.ws06_launch_scope(p_organization,p_operation,p_site);
+  SELECT r.* INTO existing
+  FROM website_revisions r JOIN website_bindings b ON b.website_id=r.website_id
+  JOIN websites w ON w.id=r.website_id
+  WHERE r.id=p_revision_id AND r.website_id=p_website
+    AND w.owner_id=p_organization AND b.entity_id=target
+  FOR UPDATE;
+  IF NOT FOUND OR existing.state NOT IN ('draft','approved') THEN
+    RAISE EXCEPTION 'website revision cannot be approved' USING ERRCODE='23514';
+  END IF;
+  IF NOT becomuna_auth.ws06_site_story_consent_current(p_website,existing.content) THEN
+    RAISE EXCEPTION 'site story requires current publication consent' USING ERRCODE='23514';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM document_versions version
+    JOIN documents document ON document.id=version.document_id
+    WHERE version.id=p_evidence AND document.owner_id=p_organization
+  ) THEN
+    RAISE EXCEPTION 'publication evidence is outside the organization'
+      USING ERRCODE='23514';
+  END IF;
+  SELECT * INTO prior_review
+  FROM publication_review_decisions decision
+  WHERE decision.id=p_review_id;
+  IF FOUND THEN
+    IF prior_review.website_revision_id IS DISTINCT FROM existing.id
+      OR prior_review.reviewer_id IS DISTINCT FROM actor
+      OR prior_review.decision IS DISTINCT FROM 'approved'
+      OR prior_review.claim_key IS DISTINCT FROM 'site_publication'
+      OR prior_review.evidence_id IS DISTINCT FROM p_evidence
+    THEN
+      RAISE EXCEPTION 'publication review payload conflict'
+        USING ERRCODE='23505';
+    END IF;
+  ELSE
+    INSERT INTO publication_review_decisions(
+    id,website_revision_id,reviewer_id,decision,claim_key,evidence_id,decided_at
+    ) VALUES(
+      p_review_id,existing.id,actor,'approved','site_publication',p_evidence,clock_timestamp()
+    );
+  END IF;
+  UPDATE website_revisions r SET state='approved'
+  WHERE r.id=existing.id RETURNING * INTO existing;
+  RETURN QUERY SELECT existing.id,existing.state,p_review_id;
+END $function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.transition_class_award_version(
+  p_session uuid,p_digest text,p_version uuid,p_next text,p_expected_class uuid DEFAULT NULL
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE actor_id uuid; ver public.credential_versions%ROWTYPE; def public.credential_definitions%ROWTYPE;
+  cls public.classes%ROWTYPE; dep public.deployments%ROWTYPE;
+BEGIN
+  SELECT * INTO ver FROM public.credential_versions WHERE id=p_version;
+  SELECT * INTO cls FROM public.classes WHERE id=ver.award_class_id;
+  SELECT * INTO dep FROM public.deployments WHERE id=cls.deployment_id;
+  IF ver.award_kind IS NULL OR dep.id IS NULL OR (p_expected_class IS NOT NULL AND ver.award_class_id IS DISTINCT FROM p_expected_class) THEN
+    RAISE EXCEPTION 'award not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  actor_id:=becomuna_auth.require_operation_actor(p_session,p_digest,dep.operation_id,dep.id,cls.id,'approve_learning_credential');
+  SELECT * INTO def FROM public.credential_definitions WHERE id=ver.definition_id FOR UPDATE;
+  SELECT * INTO ver FROM public.credential_versions WHERE id=p_version FOR UPDATE;
+  IF def.issuer_id IS DISTINCT FROM (SELECT operator_id FROM public.operations WHERE id=dep.operation_id)
+     OR (actor_id=ver.award_author_id
+       AND NOT becomuna_auth.actor_leads_operation_site(dep.operation_id)) THEN
+    RAISE EXCEPTION 'independent award approval required' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF p_next IS NULL OR p_next NOT IN ('published','retired') THEN RAISE EXCEPTION 'invalid award transition' USING ERRCODE='check_violation'; END IF;
+  IF ver.state=p_next THEN RETURN p_version; END IF;
+  IF p_next='published' AND ver.state='draft' THEN
+    -- At most one published version of a Class award at any time.
+    IF EXISTS(SELECT 1 FROM public.credential_versions v WHERE v.definition_id=def.id AND v.state='published') THEN
+      RAISE EXCEPTION 'retire previous award version before publication' USING ERRCODE='check_violation';
+    END IF;
+    UPDATE public.credential_versions SET state='published',award_approver_id=actor_id WHERE id=p_version;
+  ELSIF p_next='retired' AND ver.state='published' THEN
+    UPDATE public.credential_versions SET state='retired' WHERE id=p_version;
+  ELSE
+    RAISE EXCEPTION 'invalid award transition' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO public.audit_events(id,actor_id,action,object_type,object_id,occurred_at,details,auth_session_id)
+  VALUES(gen_random_uuid(),actor_id,'credential.'||p_next,'credential_version',p_version,now(),'{}',p_session);
+  RETURN p_version;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.transition_deployment_award_version(
+ p_session uuid,p_digest text,p_deployment uuid,p_version uuid,p_next text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE actor_id uuid; ver public.credential_versions%ROWTYPE; def public.credential_definitions%ROWTYPE; issuer uuid; v_operation uuid;
+BEGIN
+ PERFORM becomuna_auth.deployment_award_command_scope(p_session,p_digest,p_deployment,'approve_learning_credential');
+ actor_id:=becomuna_auth.actor();
+ SELECT o.operator_id,o.id INTO STRICT issuer,v_operation FROM public.deployments d JOIN public.operations o ON o.id=d.operation_id WHERE d.id=p_deployment;
+ SELECT * INTO ver FROM public.credential_versions WHERE id=p_version AND award_deployment_id=p_deployment;
+ IF ver.id IS NULL THEN RAISE EXCEPTION 'award unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+ SELECT * INTO def FROM public.credential_definitions WHERE id=ver.definition_id FOR UPDATE;
+ SELECT * INTO ver FROM public.credential_versions WHERE id=p_version FOR UPDATE;
+ IF def.issuer_id<>issuer OR (actor_id=ver.award_author_id
+   AND NOT becomuna_auth.actor_leads_operation_site(v_operation)) THEN
+  RAISE EXCEPTION 'independent award approval required' USING ERRCODE='insufficient_privilege';
+ END IF;
+ IF p_next IS NULL OR p_next NOT IN ('published','retired') THEN RAISE EXCEPTION 'invalid award transition' USING ERRCODE='check_violation'; END IF;
+ IF ver.state=p_next THEN RETURN p_version; END IF;
+ IF p_next='published' AND ver.state='draft' THEN
+  IF NOT EXISTS(SELECT 1 FROM public.credential_version_class_requirements WHERE credential_version_id=p_version)
+  OR EXISTS(SELECT 1 FROM public.credential_version_class_requirements r JOIN public.classes c ON c.id=r.class_id
+    WHERE r.credential_version_id=p_version AND (c.deployment_id<>p_deployment OR c.state='cancelled'))
+  OR EXISTS(SELECT 1 FROM public.credential_versions v WHERE v.definition_id=def.id AND v.state='published') THEN
+   RAISE EXCEPTION 'award requirements or prior publication unavailable' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE public.credential_versions SET state='published',award_approver_id=actor_id WHERE id=p_version;
+ ELSIF p_next='retired' AND ver.state='published' THEN
+  UPDATE public.credential_versions SET state='retired' WHERE id=p_version;
+ ELSE RAISE EXCEPTION 'invalid award transition' USING ERRCODE='check_violation'; END IF;
+ INSERT INTO public.audit_events(id,actor_id,action,object_type,object_id,occurred_at,details,auth_session_id)
+ VALUES(gen_random_uuid(),actor_id,'credential.'||p_next,'credential_version',p_version,now(),'{}',p_session);
+ RETURN p_version;
+END $$;
+
+-- actor_covers already requires manage_organization over the assigned scope.
+CREATE OR REPLACE FUNCTION becomuna_auth.assign_role(
+  p_session uuid,
+  p_digest text,
+  p_assignment uuid,
+  p_organization uuid,
+  p_person uuid,
+  p_role_code text,
+  p_scope_kind text,
+  p_scope_id uuid
+) RETURNS TABLE (
+  assignment_id uuid,
+  person_id uuid,
+  role_code text,
+  scope_kind text,
+  scope_id uuid,
+  state text,
+  valid_from timestamptz
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  existing role_assignments%ROWTYPE;
+  role_id uuid;
+  scope_ref uuid;
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+  IF p_assignment IS NULL OR p_role_code NOT IN (
+    'teacher', 'registrar', 'organization_administrator', 'partner_administrator',
+    'room_facilitator', 'site_leader', 'learner', 'guardian',
+    'credential_author','credential_approver','credential_issuer','credential_revoker'
+  ) THEN
+    RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM persons WHERE id = p_person AND status = 'active') THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  scope_ref := becomuna_auth.resolve_scope_ref(p_organization, p_scope_kind, p_scope_id);
+  IF NOT becomuna_auth.actor_covers(scope_ref, 'manage_organization') THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  role_id := becomuna_auth.staff_role(p_role_code, p_scope_kind);
+  SELECT * INTO existing FROM role_assignments WHERE role_assignments.id = p_assignment;
+  IF FOUND THEN
+    IF existing.person_id IS DISTINCT FROM p_person OR existing.role_id IS DISTINCT FROM role_id
+       OR existing.scope_id IS DISTINCT FROM scope_ref THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+  ELSE
+    INSERT INTO role_assignments (id, person_id, role_id, scope_id, valid_from)
+    VALUES (p_assignment, p_person, role_id, scope_ref, clock_timestamp());
+    existing.valid_from := clock_timestamp();
+    existing.revoked_at := NULL;
+  END IF;
+  assignment_id := p_assignment;
+  person_id := p_person;
+  role_code := p_role_code;
+  scope_kind := p_scope_kind;
+  scope_id := p_scope_id;
+  state := CASE WHEN existing.revoked_at IS NOT NULL THEN 'revoked' ELSE 'active' END;
+  valid_from := COALESCE(existing.valid_from, clock_timestamp());
+  RETURN NEXT;
+END $$;
+
+-- forward/0203-site-approval-covers-programs.sql
+-- A site's launch approval covers every program its operation runs, and website
+-- approval no longer needs an evidence document.
+--
+-- An institutional authorization, which launch approval grants, is for the whole
+-- operation. Before this it was used up by the first deployment. A 'program'
+-- authorization still covers one deployment. Every function keeps its signature,
+-- so its grants stand.
+
+-- The authorization that lets an operation run a deployment now: one bound to
+-- that deployment, else a current institutional one whose launch approval still
+-- stands. Null when there is none. It grants nothing.
+CREATE FUNCTION becomuna_auth.operating_authorization_for(p_operation uuid, p_deployment uuid)
+RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT a.id FROM operating_authorizations a
+  WHERE a.operation_id=p_operation AND a.state='approved'
+    AND a.valid_from<=now() AND (a.valid_to IS NULL OR a.valid_to>now())
+    AND (a.deployment_id=p_deployment OR (
+      a.kind='institutional' AND (a.qualification_decision_id IS NULL OR EXISTS (
+        SELECT 1 FROM qualification_decisions d
+        WHERE d.id=a.qualification_decision_id AND d.is_current AND d.decision='approved'
+          AND (d.valid_to IS NULL OR d.valid_to>now())
+      ))
+    ))
+  ORDER BY (a.deployment_id=p_deployment) DESC NULLS LAST, a.valid_from DESC, a.id
+  LIMIT 1
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.operating_authorization_for(uuid,uuid) FROM PUBLIC;
+
+-- No named authorization means the operation's own: its launch approval, else one
+-- unused program authorization. Only a program authorization is used up.
+CREATE OR REPLACE FUNCTION becomuna_auth.deploy_offering(p_session uuid, p_digest text, p_operation uuid, p_offering_version uuid, p_deployment uuid, p_authorization uuid, p_name text, p_starts timestamp with time zone, p_ends timestamp with time zone)
+ RETURNS TABLE(deployment_id uuid, deployment_state text, offering_version_id uuid, authorization_id uuid, authorization_state text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+
+DECLARE
+  actor_id uuid;
+  version_row offering_versions%ROWTYPE;
+  offering_row offerings%ROWTYPE;
+  existing deployments%ROWTYPE;
+  auth_row operating_authorizations%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
+  IF btrim(p_name) = '' OR p_ends <= p_starts THEN
+    RAISE EXCEPTION 'deployment payload is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  -- Serialize against the existing commercial proposal's offering-version lock.
+  SELECT * INTO version_row FROM offering_versions WHERE id = p_offering_version FOR UPDATE;
+  SELECT * INTO offering_row FROM offerings WHERE id = version_row.offering_id;
+  IF version_row.state <> 'published' OR offering_row.status <> 'available' THEN
+    RAISE EXCEPTION 'offering is not published' USING ERRCODE = 'check_violation';
+  END IF;
+  IF EXISTS (SELECT 1 FROM distribution_agreements da
+      WHERE da.offering_version_id=p_offering_version AND da.curriculum_proposed_by IS NOT NULL
+        AND da.terms @> '{"kind":"curriculum_distribution_v1"}') THEN
+    RAISE EXCEPTION 'curriculum license offering cannot be deployed as a delivery offering'
+      USING ERRCODE='check_violation';
+  END IF;
+  IF p_authorization IS NULL THEN
+    p_authorization := becomuna_auth.operating_authorization_for(p_operation, p_deployment);
+    IF p_authorization IS NULL THEN
+      SELECT a.id INTO p_authorization FROM operating_authorizations a
+      WHERE a.operation_id = p_operation AND a.kind = 'program' AND a.deployment_id IS NULL
+        AND a.state = 'approved' AND a.valid_from <= now()
+        AND (a.valid_to IS NULL OR a.valid_to > now())
+      ORDER BY a.valid_from, a.id LIMIT 1 FOR UPDATE SKIP LOCKED;
+    END IF;
+  END IF;
+  SELECT * INTO auth_row FROM operating_authorizations WHERE id = p_authorization FOR UPDATE;
+  IF auth_row.id IS NULL OR auth_row.operation_id <> p_operation
+     OR auth_row.state <> 'approved' OR auth_row.kind NOT IN ('program', 'institutional')
+     OR auth_row.valid_from > now()
+     OR (auth_row.valid_to IS NOT NULL AND auth_row.valid_to <= now()) THEN
+    RAISE EXCEPTION 'operating authorization is required' USING ERRCODE = 'check_violation';
+  END IF;
+  IF auth_row.qualification_decision_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM qualification_decisions decision
+    WHERE decision.id = auth_row.qualification_decision_id
+      AND decision.is_current AND decision.decision = 'approved'
+      AND (decision.valid_to IS NULL OR decision.valid_to > now())
+  ) THEN
+    RAISE EXCEPTION 'operating authorization is required' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM deployments WHERE id = p_deployment;
+  IF NOT FOUND THEN
+    IF auth_row.kind = 'program' AND auth_row.deployment_id IS NOT NULL THEN
+      RAISE EXCEPTION 'operating authorization is required' USING ERRCODE = 'check_violation';
+    END IF;
+    INSERT INTO deployments (id, operation_id, offering_version_id, name, state, starts_at, ends_at)
+    VALUES (p_deployment, p_operation, p_offering_version, p_name, 'active', p_starts, p_ends);
+    UPDATE operating_authorizations SET deployment_id = p_deployment
+    WHERE id = auth_row.id AND kind = 'program';
+  ELSIF existing.operation_id <> p_operation OR existing.offering_version_id <> p_offering_version
+     OR existing.name <> p_name OR existing.state <> 'active'
+     OR existing.starts_at IS DISTINCT FROM p_starts OR existing.ends_at IS DISTINCT FROM p_ends
+     OR (auth_row.kind = 'program' AND auth_row.deployment_id IS DISTINCT FROM p_deployment) THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  END IF;
+  RETURN QUERY
+  SELECT p_deployment, 'active'::text, p_offering_version, p_authorization, 'approved'::text;
+END $function$;
+
+-- Classes run under the same authorization as their deployment.
+CREATE OR REPLACE FUNCTION becomuna_auth.place_class(p_session uuid, p_digest text, p_deployment uuid, p_class uuid, p_title text, p_delivery_mode text, p_capacity integer, p_starts timestamp with time zone, p_ends timestamp with time zone, p_session_count integer, p_session_ids uuid[], p_event_ids uuid[])
+ RETURNS TABLE(class_id uuid, deployment_id uuid, delivery_mode text, session_count integer, state text, capacity integer)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+
+DECLARE
+  actor_id uuid;
+  dep deployments%ROWTYPE;
+  calendar_id uuid;
+  existing classes%ROWTYPE;
+  placed integer;
+  i integer;
+BEGIN
+  SELECT * INTO dep FROM deployments WHERE id = p_deployment;
+  IF dep.id IS NULL THEN
+    RAISE EXCEPTION 'catalog action not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_catalog');
+  IF dep.state <> 'active' OR btrim(p_title) = '' OR p_capacity IS NOT NULL AND p_capacity < 1 THEN
+    RAISE EXCEPTION 'class placement is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  IF becomuna_auth.operating_authorization_for(dep.operation_id, dep.id) IS NULL THEN
+    RAISE EXCEPTION 'operating authorization is required' USING ERRCODE = 'check_violation';
+  END IF;
+  IF p_delivery_mode = 'self_paced' THEN
+    IF p_session_count <> 0 OR cardinality(p_session_ids) <> 0 OR cardinality(p_event_ids) <> 0 THEN
+      RAISE EXCEPTION 'self-paced class has no sessions' USING ERRCODE = 'check_violation';
+    END IF;
+  ELSIF p_delivery_mode NOT IN ('onsite', 'online_live', 'blended', 'facilitated')
+     OR p_session_count < 1
+     OR cardinality(p_session_ids) <> p_session_count
+     OR cardinality(p_event_ids) <> p_session_count
+     OR p_starts IS NULL OR p_ends IS NULL OR p_ends <= p_starts
+     OR p_starts + ((p_session_count - 1) * interval '1 day') + interval '1 hour' > p_ends THEN
+    RAISE EXCEPTION 'session placement does not match the class' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM classes WHERE id = p_class;
+  IF NOT FOUND THEN
+    INSERT INTO classes (id, deployment_id, title, state, delivery_mode, capacity, starts_at, ends_at)
+    VALUES (p_class, dep.id, p_title, 'active', p_delivery_mode, p_capacity, p_starts, p_ends);
+  ELSIF existing.deployment_id <> dep.id OR existing.title <> p_title OR existing.delivery_mode <> p_delivery_mode
+     OR existing.capacity IS DISTINCT FROM p_capacity OR existing.state <> 'active'
+     OR existing.starts_at IS DISTINCT FROM p_starts OR existing.ends_at IS DISTINCT FROM p_ends THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  END IF;
+  -- Class scope identity is not an access grant; create it atomically with placement.
+  INSERT INTO entity_refs(id,kind,class_id)
+  VALUES(gen_random_uuid(),'class',p_class)
+  ON CONFLICT (class_id) WHERE class_id IS NOT NULL DO NOTHING;
+  SELECT count(*) INTO placed FROM class_sessions WHERE class_id = p_class;
+  IF placed <> 0 AND placed <> p_session_count THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  END IF;
+  IF p_session_count > 0 AND placed = 0 THEN
+    SELECT c.id INTO calendar_id FROM calendars c WHERE c.operation_id = dep.operation_id ORDER BY c.id LIMIT 1;
+    IF calendar_id IS NULL THEN
+      RAISE EXCEPTION 'operation calendar is required' USING ERRCODE = 'check_violation';
+    END IF;
+    FOR i IN 1..p_session_count LOOP
+      INSERT INTO calendar_events (id, calendar_id, title, kind, starts_at, ends_at, state)
+      VALUES (
+        p_event_ids[i], calendar_id, p_title || ' session ' || i, 'instruction',
+        p_starts + ((i - 1) * interval '1 day'),
+        p_starts + ((i - 1) * interval '1 day') + interval '1 hour',
+        'scheduled'
+      );
+      INSERT INTO class_sessions (id, class_id, delivery_mode, event_id, state)
+      VALUES (p_session_ids[i], p_class, p_delivery_mode, p_event_ids[i], 'scheduled');
+    END LOOP;
+  END IF;
+  RETURN QUERY
+  SELECT p_class, dep.id, p_delivery_mode, p_session_count, 'active'::text, p_capacity;
+END $function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.deployment_detail(p_deployment uuid)
+ RETURNS TABLE(id uuid, name text, state text, operation_id uuid, offering_version_id uuid, offering_id uuid, program_id uuid, credit_eligible boolean, authorization_state text, starts_at timestamp with time zone, ends_at timestamp with time zone, timezone text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT d.id, d.name, d.state, d.operation_id, d.offering_version_id, off.id, off.program_id,
+         COALESCE((ov.configuration->>'creditEligible')::boolean, false),
+         oa.state, d.starts_at, d.ends_at, c.timezone
+  FROM deployments d
+  JOIN offering_versions ov ON ov.id = d.offering_version_id
+  JOIN offerings off ON off.id = ov.offering_id
+  LEFT JOIN LATERAL (
+    SELECT state FROM operating_authorizations
+    WHERE state = 'approved' AND (deployment_id = d.id
+      OR id = becomuna_auth.operating_authorization_for(d.operation_id, d.id))
+    ORDER BY valid_from DESC LIMIT 1
+  ) oa ON true
+  LEFT JOIN LATERAL (
+    SELECT timezone FROM calendars WHERE operation_id = d.operation_id ORDER BY id LIMIT 1
+  ) c ON true
+  WHERE d.id = p_deployment AND becomuna_auth.can_see_deployment(d.id);
+$function$;
+
+CREATE OR REPLACE FUNCTION public.participation_decision(p_person uuid, p_class uuid, p_at timestamp with time zone)
+ RETURNS TABLE(allowed boolean, code text, detail text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_class classes%ROWTYPE;
+  v_deployment deployments%ROWTYPE;
+  v_operation operations%ROWTYPE;
+  v_enrolled boolean;
+  v_class_enrolled boolean;
+  v_window boolean;
+  v_count integer;
+  v_denied boolean := false;
+BEGIN
+  IF p_at IS NULL THEN
+    p_at := now();
+  END IF;
+
+  SELECT * INTO v_class FROM classes WHERE id = p_class;
+  IF NOT FOUND THEN
+    allowed := false;
+    code := 'class_missing';
+    detail := 'No class matches the requested id.';
+    RETURN NEXT;
+    RETURN;
+  END IF;
+
+  SELECT * INTO v_deployment FROM deployments WHERE id = v_class.deployment_id;
+  SELECT * INTO v_operation FROM operations WHERE id = v_deployment.operation_id;
+
+  IF v_class.state NOT IN ('planned', 'active') THEN
+    allowed := false; code := 'class_inactive';
+    detail := 'The class is not planned or active.';
+    RETURN NEXT; v_denied := true;
+  END IF;
+  IF v_deployment.state <> 'active' THEN
+    allowed := false; code := 'deployment_inactive';
+    detail := 'The deployment is not active.';
+    RETURN NEXT; v_denied := true;
+  END IF;
+  IF v_operation.status <> 'active' THEN
+    allowed := false; code := 'operation_inactive';
+    detail := 'The operation is not active.';
+    RETURN NEXT; v_denied := true;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM operating_authorizations a
+    WHERE a.operation_id = v_operation.id
+      AND (a.deployment_id = v_deployment.id OR a.deployment_id IS NULL OR a.kind = 'institutional')
+      AND a.state = 'approved'
+      AND a.valid_from <= p_at
+      AND (a.valid_to IS NULL OR a.valid_to > p_at)
+  ) THEN
+    allowed := false; code := 'authorization_missing';
+    detail := 'No approved, unexpired operating authorization covers this operation and deployment.';
+    RETURN NEXT; v_denied := true;
+  END IF;
+
+  v_enrolled := EXISTS (
+    SELECT 1
+    FROM enrollments e
+    WHERE e.person_id = p_person
+      AND e.deployment_id = v_deployment.id
+      AND e.state IN ('pending', 'active')
+      AND e.starts_at <= p_at
+      AND (e.ends_at IS NULL OR e.ends_at > p_at)
+  );
+  v_class_enrolled := EXISTS (
+    SELECT 1
+    FROM class_enrollments ce
+    WHERE ce.person_id = p_person
+      AND ce.class_id = p_class
+      AND ce.state IN ('pending', 'active')
+      AND ce.starts_at <= p_at
+      AND (ce.ends_at IS NULL OR ce.ends_at > p_at)
+  );
+  v_window := EXISTS (
+    SELECT 1
+    FROM registration_windows w
+    WHERE w.deployment_id = v_deployment.id
+      AND w.state = 'open'
+      AND w.opens_at <= p_at
+      AND (w.closes_at IS NULL OR w.closes_at > p_at)
+      AND (w.class_id IS NULL OR w.class_id = p_class)
+      AND (
+        w.audience = 'open'
+        OR (w.audience = 'enrolled' AND v_enrolled)
+      )
+  );
+
+  IF EXISTS (
+    SELECT 1
+    FROM registration_windows w
+    WHERE w.deployment_id = v_deployment.id
+      AND w.state = 'open'
+      AND w.opens_at <= p_at
+      AND (w.closes_at IS NULL OR w.closes_at > p_at)
+      AND (w.class_id IS NULL OR w.class_id = p_class)
+      AND w.audience = 'invited'
+      AND NOT v_class_enrolled
+      AND NOT v_window
+  ) THEN
+    allowed := false; code := 'invitation_required';
+    detail := 'The open window is invitation-only, and no invitation fact is recorded.';
+    RETURN NEXT; v_denied := true;
+  END IF;
+
+  IF v_class.delivery_mode = 'self_paced' THEN
+    IF NOT v_class_enrolled THEN
+      allowed := false; code := 'enrollment_required';
+      detail := 'Self-paced participation requires a live class enrollment.';
+      RETURN NEXT; v_denied := true;
+    ELSIF NOT EXISTS (
+      SELECT 1
+      FROM course_attempts a
+      JOIN class_enrollments ce ON ce.id = a.class_enrollment_id
+      WHERE ce.class_id = p_class
+        AND ce.person_id = p_person
+        AND ce.state IN ('pending', 'active')
+        AND a.state = 'started'
+    ) THEN
+      allowed := false; code := 'course_attempt_required';
+      detail := 'Self-paced participation requires a started course attempt under the class enrollment.';
+      RETURN NEXT; v_denied := true;
+    END IF;
+  ELSE
+    IF NOT v_class_enrolled AND NOT v_window THEN
+      allowed := false; code := 'not_enrolled_or_registration_closed';
+      detail := 'The person has no live class enrollment and no open registration window permits them.';
+      RETURN NEXT; v_denied := true;
+    ELSIF NOT v_class_enrolled AND EXISTS (
+      SELECT 1 FROM class_sessions s
+      WHERE s.class_id = p_class AND s.state IN ('scheduled', 'in_progress')
+    ) THEN
+      allowed := false; code := 'session_requires_enrollment';
+      detail := 'A session is open, and attendance requires a class enrollment.';
+      RETURN NEXT; v_denied := true;
+    ELSIF v_class_enrolled AND EXISTS (
+      SELECT 1 FROM class_sessions s
+      WHERE s.class_id = p_class AND s.state IN ('scheduled', 'in_progress')
+    ) AND NOT EXISTS (
+      SELECT 1
+      FROM session_participants sp
+      JOIN class_sessions s ON s.id = sp.session_id
+      JOIN class_enrollments ce ON ce.id = sp.class_enrollment_id
+      WHERE s.class_id = p_class
+        AND ce.person_id = p_person
+        AND ce.state IN ('pending', 'active')
+        AND s.state IN ('scheduled', 'in_progress')
+    ) THEN
+      allowed := false; code := 'session_required';
+      detail := 'The class has an open session, and this enrollment is not a participant in it.';
+      RETURN NEXT; v_denied := true;
+    END IF;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM entitlements e
+    WHERE e.offering_version_id = v_deployment.offering_version_id
+      AND (e.person_id = p_person OR e.organization_id = v_operation.operator_id)
+  ) AND NOT EXISTS (
+    SELECT 1
+    FROM entitlements e
+    WHERE e.offering_version_id = v_deployment.offering_version_id
+      AND e.state = 'active'
+      AND e.valid_from <= p_at
+      AND (e.valid_to IS NULL OR e.valid_to > p_at)
+      AND (e.person_id = p_person OR e.organization_id = v_operation.operator_id)
+  ) THEN
+    allowed := false; code := 'entitlement_required';
+    detail := 'This offering has entitlements, and none is active for the person or the operating organization.';
+    RETURN NEXT; v_denied := true;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM learner_benefits b
+    JOIN entitlements e ON e.id = b.entitlement_id
+    WHERE e.offering_version_id = v_deployment.offering_version_id
+  ) AND NOT EXISTS (
+    SELECT 1
+    FROM learner_benefits b
+    JOIN entitlements e ON e.id = b.entitlement_id
+    WHERE e.offering_version_id = v_deployment.offering_version_id
+      AND b.person_id = p_person
+      AND b.valid_from <= p_at
+      AND (b.valid_to IS NULL OR b.valid_to > p_at)
+      AND learner_benefit_remaining(b.id,p_at) > 0
+  ) THEN
+    allowed := false; code := 'benefit_exhausted';
+    detail := 'This offering consumes a learner benefit, and the person has no remaining balance.';
+    RETURN NEXT; v_denied := true;
+  END IF;
+
+  IF v_class.capacity IS NOT NULL AND NOT v_class_enrolled THEN
+    SELECT count(*) INTO v_count
+    FROM class_enrollments ce
+    WHERE ce.class_id = p_class AND ce.state IN ('pending', 'active');
+    IF v_count + held_seats(p_class, p_at) >= v_class.capacity THEN
+      allowed := false; code := 'capacity_full';
+      detail := 'Live enrollments and unexpired seat reservations fill the class.';
+      RETURN NEXT; v_denied := true;
+    END IF;
+  END IF;
+
+  IF NOT v_denied THEN
+    allowed := true; code := 'allowed';
+    detail := 'Participation is permitted by the current facts.';
+    RETURN NEXT;
+  END IF;
+END;
+$function$;
+
+-- The leader's approval stands on its own. Evidence that is named must still
+-- belong to the organization.
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_approve_website_revision(p_session uuid, p_digest text, p_organization uuid, p_operation uuid, p_site uuid, p_website uuid, p_revision_id uuid, p_review_id uuid, p_evidence uuid)
+ RETURNS TABLE(id uuid, state text, review_id uuid)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE actor uuid; target uuid; existing website_revisions%ROWTYPE;
+        prior_review publication_review_decisions%ROWTYPE;
+BEGIN
+  actor := becomuna_auth.require_command_actor(p_session,p_digest);
+  target := becomuna_auth.ws06_launch_scope(p_organization,p_operation,p_site);
+  SELECT r.* INTO existing
+  FROM website_revisions r JOIN website_bindings b ON b.website_id=r.website_id
+  JOIN websites w ON w.id=r.website_id
+  WHERE r.id=p_revision_id AND r.website_id=p_website
+    AND w.owner_id=p_organization AND b.entity_id=target
+  FOR UPDATE;
+  IF NOT FOUND OR existing.state NOT IN ('draft','approved') THEN
+    RAISE EXCEPTION 'website revision cannot be approved' USING ERRCODE='23514';
+  END IF;
+  IF NOT becomuna_auth.ws06_site_story_consent_current(p_website,existing.content) THEN
+    RAISE EXCEPTION 'site story requires current publication consent' USING ERRCODE='23514';
+  END IF;
+  IF p_evidence IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM document_versions version
+    JOIN documents document ON document.id=version.document_id
+    WHERE version.id=p_evidence AND document.owner_id=p_organization
+  ) THEN
+    RAISE EXCEPTION 'publication evidence is outside the organization'
+      USING ERRCODE='23514';
+  END IF;
+  SELECT * INTO prior_review
+  FROM publication_review_decisions decision
+  WHERE decision.id=p_review_id;
+  IF FOUND THEN
+    IF prior_review.website_revision_id IS DISTINCT FROM existing.id
+      OR prior_review.reviewer_id IS DISTINCT FROM actor
+      OR prior_review.decision IS DISTINCT FROM 'approved'
+      OR prior_review.claim_key IS DISTINCT FROM 'site_publication'
+      OR prior_review.evidence_id IS DISTINCT FROM p_evidence
+    THEN
+      RAISE EXCEPTION 'publication review payload conflict'
+        USING ERRCODE='23505';
+    END IF;
+  ELSE
+    INSERT INTO publication_review_decisions(
+    id,website_revision_id,reviewer_id,decision,claim_key,evidence_id,decided_at
+    ) VALUES(
+      p_review_id,existing.id,actor,'approved','site_publication',p_evidence,clock_timestamp()
+    );
+  END IF;
+  UPDATE website_revisions r SET state='approved'
+  WHERE r.id=existing.id RETURNING * INTO existing;
+  RETURN QUERY SELECT existing.id,existing.state,p_review_id;
+END $function$;
+
+-- forward/0204-safeguarding-report-notices.sql
+-- 0204: a safety report tells the people who must review it.
 --
 -- Until now a report waited in the safeguarding list until someone opened it.
 -- Each person who may review reports for the operation now gets a notification
@@ -91232,8 +91950,8 @@ RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
   END
 $$;
 
--- forward/0203-attendance-learner-names.sql
--- 0203: attendance records, absence notices and excuse requests carry the
+-- forward/0205-attendance-learner-names.sql
+-- 0205: attendance records, absence notices and excuse requests carry the
 -- learner's name.
 --
 -- Attendance staff saw a name only when the learner was in their organization
@@ -91362,8 +92080,8 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.my_daily_attendance(uuid,integer,uuid),
  becomuna_auth.list_attendance_excuse_requests(uuid,uuid,integer,uuid),
  becomuna_auth.list_attendance_absence_notices(uuid,uuid,integer,uuid) TO becomuna_app;
 
--- forward/0204-enrolled-learner-affiliation.sql
--- 0204: enrollment affiliates a learner with the organization that enrolled them.
+-- forward/0206-enrolled-learner-affiliation.sql
+-- 0206: enrollment affiliates a learner with the organization that enrolled them.
 --
 -- Product owner, December 27: enrollment makes a learner affiliated. Until now
 -- only a role did, and enrolling never gives one, so a learner could be on a
@@ -92418,5 +93136,453 @@ BEGIN
   WHERE f.organization_id = p_organization AND f.owner_person_id = reader
     AND EXISTS (SELECT 1 FROM affiliated v WHERE v.person_id = f.person_id AND v.state <> 'former');
 END $$;
+
+-- forward/0207-enrolled-learner-guardians.sql
+-- 0207: a guardian can be added for a learner who is enrolled without a role.
+--
+-- Product owner, December 27: administrators, and the leaders of a site that
+-- runs the learner's program, may add the guardian. Until now the learner had
+-- to hold a role the actor manages, and most enrolled children hold none.
+--
+-- Only a current enrollment counts. Registrars, who write enrollment without
+-- managing the organization, still cannot. The learner's record says whether
+-- the reader may, by the same check the command makes.
+
+-- The rule the command has had: a current or invited role the actor manages.
+CREATE FUNCTION becomuna_auth.actor_manages_role_of(p_organization uuid, p_person uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM role_assignments ra
+    WHERE ra.person_id = p_person
+      AND ra.revoked_at IS NULL
+      AND (ra.valid_to IS NULL OR ra.valid_to > now())
+      AND (ra.valid_from <= now() OR ra.valid_from = 'infinity'::timestamptz)
+      AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+      AND becomuna_auth.actor_covers(ra.scope_id, 'manage_organization')
+  )
+$$;
+
+CREATE FUNCTION becomuna_auth.actor_adds_guardian(p_organization uuid, p_learner uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT becomuna_auth.actor_manages_role_of(p_organization, p_learner) OR EXISTS (
+    SELECT 1
+    FROM enrollments enrollment
+    JOIN deployments deployment ON deployment.id = enrollment.deployment_id
+    JOIN operations operation ON operation.id = deployment.operation_id
+    WHERE enrollment.person_id = p_learner
+      AND operation.operator_id = p_organization
+      AND enrollment.state IN ('pending', 'active')
+      AND (enrollment.ends_at IS NULL OR enrollment.ends_at > now())
+      AND becomuna_auth.actor_leads_operation_site(operation.id)
+  )
+$$;
+
+-- Who the actor may name as a guardian: the people they already see here, and,
+-- for the operations they lead, the guardians of the operation and of its
+-- current learners. A guardian's role is never held at a site, so without this
+-- a site leader could name nobody. It is not a search of other people.
+CREATE FUNCTION becomuna_auth.guardian_choices(p_organization uuid)
+RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  WITH led AS MATERIALIZED (
+    SELECT operation.id FROM operations operation
+    WHERE operation.operator_id = p_organization
+      AND becomuna_auth.actor_leads_operation_site(operation.id)
+  )
+  SELECT ra.person_id
+  FROM role_assignments ra
+  JOIN roles role_row ON role_row.id = ra.role_id
+  JOIN entity_refs scope ON scope.id = ra.scope_id
+  WHERE ra.revoked_at IS NULL
+    AND (ra.valid_to IS NULL OR ra.valid_to > now())
+    AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+    AND ((role_row.code = 'guardian' AND scope.operation_id IN (SELECT led.id FROM led))
+      OR becomuna_auth.actor_reads_scope(ra.scope_id))
+  UNION
+  SELECT learner.person_id FROM becomuna_auth.enrolled_learners(p_organization) learner
+  UNION
+  SELECT authority.guardian_id
+  FROM led
+  JOIN deployments deployment ON deployment.operation_id = led.id
+  JOIN enrollments enrollment ON enrollment.deployment_id = deployment.id
+    AND enrollment.state IN ('pending', 'active')
+    AND (enrollment.ends_at IS NULL OR enrollment.ends_at > now())
+  JOIN guardian_authorities authority ON authority.dependent_id = enrollment.person_id
+    AND authority.revoked_at IS NULL
+    AND authority.valid_from <= now()
+    AND (authority.valid_to IS NULL OR authority.valid_to > now())
+$$;
+
+-- The same people by name, for choosing one.
+CREATE FUNCTION becomuna_auth.list_guardian_choices(p_organization uuid, p_limit integer, p_after uuid)
+RETURNS TABLE (person_id uuid, given_name text, family_name text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_directory(p_organization);
+  RETURN QUERY
+  SELECT person.id, person.given_name, person.family_name
+  FROM persons person
+  WHERE person.status = 'active'
+    AND person.id IN (SELECT becomuna_auth.guardian_choices(p_organization))
+    AND (p_after IS NULL OR person.id > p_after)
+  ORDER BY person.id
+  LIMIT greatest(1, least(coalesce(p_limit, 50), 100));
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.actor_manages_role_of(uuid,uuid),
+  becomuna_auth.actor_adds_guardian(uuid,uuid),
+  becomuna_auth.guardian_choices(uuid),
+  becomuna_auth.list_guardian_choices(uuid,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_guardian_choices(uuid,integer,uuid) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.establish_guardian_authority(p_session uuid, p_digest text, p_authority uuid, p_organization uuid, p_guardian uuid, p_dependent uuid, p_scope jsonb)
+ RETURNS TABLE(authority_id uuid, guardian_id uuid, dependent_id uuid, scope jsonb)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  actor_id uuid;
+  existing guardian_authorities%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  IF p_authority IS NULL OR p_scope IS NULL OR p_guardian IS NULL OR p_dependent IS NULL
+     OR p_guardian = p_dependent THEN
+    RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+  IF jsonb_typeof(p_scope) IS DISTINCT FROM 'object' THEN
+    RAISE EXCEPTION 'invalid guardian permission scope' USING ERRCODE = 'check_violation';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM jsonb_each(p_scope) AS permission(key, value)
+    WHERE permission.key NOT IN (
+      'attendance', 'conference', 'custody', 'enrollment', 'gradebook',
+      'health', 'instruction', 'learning', 'purchase', 'support', 'academic_records', 'credentials'
+    ) OR jsonb_typeof(permission.value) IS DISTINCT FROM 'boolean'
+  ) THEN
+    RAISE EXCEPTION 'invalid guardian permission scope' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM persons WHERE id = p_guardian AND status = 'active')
+     OR NOT EXISTS (SELECT 1 FROM persons WHERE id = p_dependent AND status = 'active') THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT becomuna_auth.actor_adds_guardian(p_organization, p_dependent) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  -- Leading where the learner is enrolled reaches no one outside the
+  -- organization: the guardian must be one of the people offered.
+  IF NOT becomuna_auth.actor_manages_role_of(p_organization, p_dependent)
+     AND p_guardian NOT IN (SELECT becomuna_auth.guardian_choices(p_organization)) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  -- Serialize identical authority IDs before checking the replay payload.
+  PERFORM pg_advisory_xact_lock(hashtextextended('guardian-authority:' || p_authority::text, 0));
+  SELECT * INTO existing FROM guardian_authorities WHERE id = p_authority;
+  IF FOUND THEN
+    IF existing.guardian_id IS DISTINCT FROM p_guardian
+       OR existing.dependent_id IS DISTINCT FROM p_dependent
+       OR existing.scope IS DISTINCT FROM p_scope THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+  ELSE
+    INSERT INTO guardian_authorities (
+      id, guardian_id, dependent_id, scope, verified_by, valid_from
+    ) VALUES (
+      p_authority, p_guardian, p_dependent, p_scope, actor_id, clock_timestamp()
+    );
+  END IF;
+  authority_id := p_authority;
+  guardian_id := p_guardian;
+  dependent_id := p_dependent;
+  scope := p_scope;
+  RETURN NEXT;
+END $function$;
+
+DROP FUNCTION becomuna_auth.organization_person_details(uuid,uuid);
+CREATE FUNCTION becomuna_auth.organization_person_details(p_organization uuid, p_person uuid)
+ RETURNS TABLE(adult boolean, teaching_load jsonb, class_age jsonb, collectors jsonb, custody_hold boolean, communication jsonb, audit jsonb, admissions jsonb, purchases jsonb, invoices jsonb, credentials jsonb, qualifications jsonb, can_offboard boolean, can_record_qualifications boolean, can_add_guardian boolean)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $$
+DECLARE
+  manages boolean;
+  org_ref uuid;
+  org_manager boolean;
+  custody_reader boolean;
+  enrollment_reader boolean;
+  record_reader boolean;
+  qualification_reader boolean;
+BEGIN
+  manages := becomuna_auth.person_record_access(p_organization, p_person);
+  org_ref := becomuna_auth.organization_scope_ref(p_organization);
+  org_manager := becomuna_auth.actor_covers(org_ref, 'manage_organization');
+  custody_reader := manages OR becomuna_auth.actor_covers(org_ref, 'read_custody_status');
+  enrollment_reader := org_manager OR becomuna_auth.actor_covers(org_ref, 'write_enrollment');
+  record_reader := org_manager OR becomuna_auth.actor_covers(org_ref, 'read_academic_record');
+  qualification_reader := manages OR becomuna_auth.actor_covers(org_ref, 'read_safeguarding');
+
+  SELECT CASE
+           WHEN bool_or(profile.birth_date <= current_date - interval '18 years') THEN true
+           WHEN count(profile.birth_date) > 0 THEN false
+         END
+    INTO adult
+  FROM person_operation_profiles profile
+  JOIN operations op ON op.id = profile.operation_id
+  WHERE profile.person_id = p_person AND op.operator_id = p_organization;
+
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+           'classId', cls.id,
+           'title', cls.title,
+           'role', load.role,
+           'activeLearners', (
+             SELECT count(*) FROM class_enrollments ce
+             WHERE ce.class_id = cls.id AND ce.state = 'active'
+               AND ce.starts_at <= now() AND (ce.ends_at IS NULL OR ce.ends_at > now())
+           ),
+           'sessionsNextWeek', (
+             SELECT count(*) FROM class_sessions s
+             JOIN calendar_events e ON e.id = s.event_id
+             WHERE s.class_id = cls.id AND s.state <> 'cancelled'
+               AND e.starts_at >= now() AND e.starts_at < now() + interval '7 days'
+           )
+         ) ORDER BY cls.title, cls.id), '[]'::jsonb)
+    INTO teaching_load
+  FROM (
+    SELECT DISTINCT ON (a.class_id) a.class_id, a.role
+    FROM class_staff_assignments a
+    WHERE a.person_id = p_person
+      AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+    ORDER BY a.class_id, a.valid_from DESC
+  ) load
+  JOIN classes cls ON cls.id = load.class_id
+  JOIN deployments d ON d.id = cls.deployment_id
+  JOIN operations op ON op.id = d.operation_id
+  WHERE op.operator_id = p_organization
+    AND cls.state IN ('planned', 'active')
+    AND becomuna_auth.person_record_reads(d.operation_id, cls.id);
+
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+           'classId', cls.id,
+           'title', cls.title,
+           'ageClassification', cls.age_classification,
+           'authorizedPickupRequired', cls.authorized_pickup_required
+         ) ORDER BY cls.title, cls.id), '[]'::jsonb)
+    INTO class_age
+  FROM classes cls
+  JOIN deployments d ON d.id = cls.deployment_id
+  JOIN operations op ON op.id = d.operation_id
+  WHERE op.operator_id = p_organization
+    AND EXISTS (
+      SELECT 1 FROM class_enrollments ce
+      WHERE ce.class_id = cls.id AND ce.person_id = p_person
+        AND ce.state IN ('active', 'pending')
+        AND (ce.ends_at IS NULL OR ce.ends_at > now())
+    )
+    AND becomuna_auth.person_record_reads(d.operation_id, cls.id);
+
+  IF custody_reader THEN
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+             'authorizationId', pa.id,
+             'personId', collector.id,
+             'givenName', collector.given_name,
+             'familyName', collector.family_name,
+             'validFrom', pa.valid_from,
+             'validTo', pa.valid_to
+           ) ORDER BY collector.family_name, collector.given_name, pa.id), '[]'::jsonb)
+      INTO collectors
+    FROM pickup_authorizations pa
+    JOIN guardian_authorities ga ON ga.id = pa.guardian_authority_id
+    JOIN persons collector ON collector.id = pa.collector_id
+    WHERE pa.dependent_id = p_person
+      AND pa.revoked_at IS NULL
+      AND (pa.valid_to IS NULL OR pa.valid_to > now())
+      AND ga.dependent_id = p_person
+      AND ga.revoked_at IS NULL
+      AND (ga.valid_to IS NULL OR ga.valid_to > now());
+    custody_hold := EXISTS (
+      SELECT 1 FROM custody_holds ch
+      WHERE ch.dependent_id = p_person
+        AND ch.valid_from <= now() AND (ch.valid_to IS NULL OR ch.valid_to > now())
+    );
+  END IF;
+
+  IF manages THEN
+    SELECT jsonb_build_object(
+             'quietHours', (
+               SELECT jsonb_build_object(
+                        'startsAt', to_char(q.starts_at, 'HH24:MI'),
+                        'endsAt', to_char(q.ends_at, 'HH24:MI'),
+                        'timeZone', q.time_zone)
+               FROM notification_quiet_hours q WHERE q.person_id = p_person
+             ),
+             'preferences', COALESCE((
+               SELECT jsonb_agg(jsonb_build_object(
+                        'channel', cp.channel, 'purpose', cp.purpose, 'state', cp.state)
+                      ORDER BY cp.channel, cp.purpose)
+               FROM communication_preferences cp WHERE cp.person_id = p_person
+             ), '[]'::jsonb)
+           )
+      INTO communication;
+
+    WITH related AS (
+      SELECT p_person AS id
+      UNION SELECT ra.id FROM role_assignments ra WHERE ra.person_id = p_person
+      UNION SELECT ga.id FROM guardian_authorities ga
+        WHERE ga.guardian_id = p_person OR ga.dependent_id = p_person
+      UNION SELECT pop.id FROM person_operation_profiles pop WHERE pop.person_id = p_person
+      UNION SELECT sa.id FROM staff_assignments sa WHERE sa.person_id = p_person
+      UNION SELECT ca.id FROM class_staff_assignments ca WHERE ca.person_id = p_person
+      UNION SELECT pq.id FROM professional_qualifications pq WHERE pq.person_id = p_person
+      UNION SELECT pa.id FROM pickup_authorizations pa
+        WHERE pa.dependent_id = p_person OR pa.collector_id = p_person
+    ), events AS (
+      SELECT ae.id, ae.occurred_at, ae.action, ae.object_type, ae.object_id, ae.actor_id
+      FROM audit_events ae
+      JOIN related ON related.id = ae.object_id
+      WHERE ae.scope_id IS NOT NULL
+        AND becomuna_auth.organization_of_ref(ae.scope_id) = p_organization
+      ORDER BY ae.occurred_at DESC, ae.id DESC
+      LIMIT 50
+    )
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+             'auditId', events.id,
+             'occurredAt', events.occurred_at,
+             'action', events.action,
+             'objectType', events.object_type,
+             'objectId', events.object_id,
+             'actorId', events.actor_id,
+             'actorName', CASE WHEN actor.id IS NULL THEN NULL
+               ELSE actor.given_name || ' ' || actor.family_name END
+           ) ORDER BY events.occurred_at DESC, events.id DESC), '[]'::jsonb)
+      INTO audit
+    FROM events
+    LEFT JOIN persons actor ON actor.id = events.actor_id;
+  END IF;
+
+  IF enrollment_reader THEN
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+             'applicationId', app.id,
+             'deploymentId', d.id,
+             'deploymentName', d.name,
+             'state', app.state,
+             'submittedAt', app.submitted_at,
+             'decision', (
+               SELECT ad.decision FROM admission_decisions ad
+               WHERE ad.application_id = app.id
+               ORDER BY ad.decided_at DESC NULLS LAST, ad.created_at DESC LIMIT 1
+             ),
+             'offerState', (
+               SELECT ao.state FROM admission_offers ao
+               JOIN admission_decisions ad ON ad.id = ao.decision_id
+               WHERE ad.application_id = app.id
+               ORDER BY ao.created_at DESC LIMIT 1
+             )
+           ) ORDER BY app.created_at DESC, app.id), '[]'::jsonb)
+      INTO admissions
+    FROM applications app
+    JOIN deployments d ON d.id = app.deployment_id
+    JOIN operations op ON op.id = d.operation_id
+    WHERE app.person_id = p_person AND op.operator_id = p_organization;
+  END IF;
+
+  IF org_manager THEN
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+             'purchaseOrderId', po.id,
+             'state', po.state,
+             'currency', po.currency,
+             'total', (
+               SELECT COALESCE(sum(line.quantity * line.unit_amount), 0)
+               FROM purchase_order_lines line WHERE line.order_id = po.id
+             )::text,
+             'buyer', po.buyer_person_id = p_person,
+             'createdAt', po.created_at
+           ) ORDER BY po.created_at DESC, po.id), '[]'::jsonb)
+      INTO purchases
+    FROM purchase_orders po
+    WHERE po.seller_organization_id = p_organization
+      AND (
+        po.buyer_person_id = p_person
+        OR EXISTS (
+          SELECT 1 FROM purchase_order_lines line
+          WHERE line.order_id = po.id AND line.beneficiary_person_id = p_person
+        )
+      );
+
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+             'invoiceId', inv.id,
+             'state', inv.state,
+             'currency', inv.currency,
+             'total', (
+               SELECT COALESCE(sum(line.amount), 0)
+               FROM invoice_lines line WHERE line.invoice_id = inv.id
+             )::text,
+             'paid', (
+               SELECT COALESCE(sum(pay.amount), 0)
+               FROM payments pay
+               WHERE pay.invoice_id = inv.id AND pay.state = 'settled'
+             )::text,
+             'issuedAt', inv.issued_at
+           ) ORDER BY inv.created_at DESC, inv.id), '[]'::jsonb)
+      INTO invoices
+    FROM invoices inv
+    WHERE inv.issuer_id = p_organization AND inv.payer_person_id = p_person;
+  END IF;
+
+  IF record_reader THEN
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+             'issuanceId', ci.id,
+             'title', def.title,
+             'issuedAt', ci.issued_at,
+             'expiresAt', ci.expires_at,
+             'revokedAt', ci.revoked_at,
+             'verificationCode', ci.verification_code
+           ) ORDER BY ci.issued_at DESC, ci.id), '[]'::jsonb)
+      INTO credentials
+    FROM credential_issuances ci
+    JOIN credential_versions ver ON ver.id = ci.credential_version_id
+    JOIN credential_definitions def ON def.id = ver.definition_id
+    WHERE ci.person_id = p_person AND ci.issuer_id = p_organization;
+  END IF;
+
+  IF qualification_reader THEN
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+             'qualificationId', pq.id,
+             'kind', pq.kind,
+             'title', pq.title,
+             'issuer', pq.issuer,
+             'identifier', pq.identifier,
+             'validFrom', pq.valid_from,
+             'validTo', pq.valid_to,
+             'state', CASE
+               WHEN pq.state = 'verified' AND pq.valid_to IS NOT NULL AND pq.valid_to <= now()
+                 THEN 'expired'
+               ELSE pq.state END,
+             'expiringSoon', pq.state = 'verified' AND pq.valid_to IS NOT NULL
+               AND pq.valid_to > now() AND pq.valid_to <= now() + interval '30 days',
+             'verifiedAt', pq.verified_at,
+             'verifiedByName', CASE WHEN verifier.id IS NULL THEN NULL
+               ELSE verifier.given_name || ' ' || verifier.family_name END,
+             'revokedAt', pq.revoked_at,
+             'revocationReason', pq.revocation_reason
+           ) ORDER BY pq.valid_to NULLS LAST, pq.created_at, pq.id), '[]'::jsonb)
+      INTO qualifications
+    FROM professional_qualifications pq
+    LEFT JOIN persons verifier ON verifier.id = pq.verified_by
+    WHERE pq.person_id = p_person AND pq.organization_id = p_organization;
+  END IF;
+
+  can_offboard := org_manager AND EXISTS (
+    SELECT 1 FROM role_assignments ra
+    WHERE ra.person_id = p_person
+      AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+  );
+  can_record_qualifications := manages;
+  can_add_guardian := becomuna_auth.actor_adds_guardian(p_organization, p_person);
+  RETURN NEXT;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.organization_person_details(uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.organization_person_details(uuid,uuid) TO becomuna_app;
 
 COMMIT;

@@ -377,6 +377,7 @@ void test('only work with a real date is overdue, and each item opens itself', (
   const transfer = (lastDay: string | null) =>
     as<Arg<typeof transferTasks>>({
       id: 't1',
+      learnerId: 'p1',
       state: 'open',
       transcripts: [],
       lastDay,
@@ -386,8 +387,8 @@ void test('only work with a real date is overdue, and each item opens itself', (
       row(transferTasks([item], today)[0]),
     ),
     [
-      ['overdue', '/registrar/records-transfer?request=t1'],
-      ['waiting', '/registrar/records-transfer?request=t1'],
+      ['overdue', '/registrar?learnerId=p1&request=t1'],
+      ['waiting', '/registrar?learnerId=p1&request=t1'],
     ],
   );
   assert.equal(
@@ -398,6 +399,6 @@ void test('only work with a real date is overdue, and each item opens itself', (
         guardianState: 'approved',
       }),
     ])[0]?.href,
-    '/registrar/course-changes?request=c1',
+    '/enrollments?queue=course-changes&request=c1',
   );
 });

@@ -9316,7 +9316,7 @@
         {
           "name": "credential_versions_class_award_shape",
           "kind": "check",
-          "expression": "(award_kind IS NULL AND award_class_id IS NULL AND award_deployment_id IS NULL AND award_author_id IS NULL AND award_approver_id IS NULL) OR (award_kind IS NOT NULL AND award_kind IN ('completion_certificate','digital_badge') AND num_nonnulls(award_class_id,award_deployment_id)=1 AND award_author_id IS NOT NULL AND ((award_class_id IS NOT NULL AND requires_completion AND minimum_verified_minutes IS NULL) OR (award_deployment_id IS NOT NULL AND ((requires_completion AND minimum_verified_minutes IS NULL) OR (NOT requires_completion AND minimum_verified_minutes IS NOT NULL AND minimum_verified_minutes>0)))) AND ((state='draft' AND award_approver_id IS NULL) OR (state IN ('published','retired') AND award_approver_id IS NOT NULL AND award_approver_id<>award_author_id)))"
+          "expression": "(award_kind IS NULL AND award_class_id IS NULL AND award_deployment_id IS NULL AND award_author_id IS NULL AND award_approver_id IS NULL) OR (award_kind IS NOT NULL AND award_kind IN ('completion_certificate','digital_badge') AND num_nonnulls(award_class_id,award_deployment_id)=1 AND award_author_id IS NOT NULL AND ((award_class_id IS NOT NULL AND requires_completion AND minimum_verified_minutes IS NULL) OR (award_deployment_id IS NOT NULL AND ((requires_completion AND minimum_verified_minutes IS NULL) OR (NOT requires_completion AND minimum_verified_minutes IS NOT NULL AND minimum_verified_minutes>0)))) AND ((state='draft' AND award_approver_id IS NULL) OR (state IN ('published','retired') AND award_approver_id IS NOT NULL)))"
         }
       ]
     },

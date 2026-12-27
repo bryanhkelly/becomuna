@@ -10,7 +10,13 @@ import {
   ProgramProfilePage,
   type ProgramProfilePageProps,
 } from '@becomuna/brentwood/pages';
-import { Link, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { CompletionPolicyPublisher } from '../components/completion-policy-publisher.js';
+import {
+  AddOfferingDrawer,
+  OfferProgramDrawer,
+} from '../components/program-offerings.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDate } from '../lib/format.js';
 import {
@@ -24,9 +30,11 @@ import {
   programRecordStatus,
   type ProgramDetail,
 } from '../lib/program-detail.js';
+import { useProgramDeployments } from '../lib/program-offerings.js';
 import { useOrganizationProgram } from '../lib/programs.js';
 import { recordPath } from '../lib/record-routes.js';
 import { useUrlChoice } from '../lib/url-state.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
 /** Measures with a basis; a measure without one is shown as unavailable, not zero. */
 function ProgramIntelligence({ measures }: Pick<ProgramDetail, 'measures'>) {
@@ -107,14 +115,44 @@ function readinessOf(program: ProgramDetail) {
 /** One of the organization's programs: offerings, Classes, learners and measures. */
 export function ProgramRecordPage() {
   const { programId = '' } = useParams();
+  const navigate = useNavigate();
+  const { session, operationId } = useScopedSdk();
   const query = useOrganizationProgram(programId);
+  const deployments = useProgramDeployments(programId);
+  const [adding, setAdding] = useState(false);
+  const [offered, setOffered] = useState<{
+    versionId: string;
+    title: string;
+  } | null>(null);
+  const organizationId = session?.workspace.organizationId ?? '';
+  const can = (capability: string) =>
+    session?.workspace.capabilities.includes(capability) === true;
+  const managesOfferings = can('write_catalog') && Boolean(operationId);
+  const publishesPolicies = can('write_catalog') || can('manage_organization');
+  const refresh = [query.refetch, deployments.refetch];
   const [tab, setTab] = useUrlChoice<string>(
     'tab',
-    ['overview', 'offerings', 'classes', 'learners', 'intelligence'],
+    [
+      'overview',
+      'offerings',
+      'classes',
+      'learners',
+      'intelligence',
+      'completion',
+    ],
     'overview',
   );
   const program = query.data;
   useAddressName(programId, program?.title);
+  /** The published version of an offering, which can be offered and priced. */
+  const versionOf = (offeringId: string) => {
+    const offering = program?.offerings.find(
+      (item) => item.offeringId === offeringId,
+    );
+    return offering?.versionState === 'published'
+      ? offering.offeringVersionId
+      : null;
+  };
 
   const state: ProgramProfilePageProps['state'] = program
     ? {
@@ -154,6 +192,17 @@ export function ProgramRecordPage() {
             rows: program.offerings.map((offering) => ({
               id: offering.offeringId,
               name: offering.title,
+              ...(deployments.data &&
+              !deployments.data.byOffering.has(offering.offeringId) &&
+              deployments.data.complete
+                ? { detail: 'Not offered yet' }
+                : {}),
+              recordLinks: (
+                deployments.data?.byOffering.get(offering.offeringId) ?? []
+              ).map((item) => ({
+                label: `Runs as ${item.name}`,
+                href: recordPath({ kind: 'deployment', deploymentId: item.id }),
+              })),
               ...(offering.versionState
                 ? {
                     status: {
@@ -171,7 +220,50 @@ export function ProgramRecordPage() {
                   : 'Version ' + String(offering.revision),
               participation: offering.status,
             })),
-            description: "The program's offerings and their latest versions.",
+            description:
+              "The program's offerings, and where each one runs. Open one to create its classes.",
+            ...(deployments.error != null
+              ? { partial: 'Where these offerings run could not be loaded.' }
+              : deployments.data?.complete === false
+                ? { partial: 'More places may run these offerings.' }
+                : {}),
+            ...(managesOfferings && program.status === 'active'
+              ? {
+                  actions: (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setAdding(true)}
+                    >
+                      Add an offering
+                    </Button>
+                  ),
+                }
+              : {}),
+            rowActions: [
+              {
+                id: 'offer',
+                label: 'Offer this program',
+                allowed: (row) =>
+                  managesOfferings && versionOf(row.id) !== null,
+                onClick: (row) => {
+                  const versionId = versionOf(row.id);
+                  if (versionId) setOffered({ versionId, title: row.name });
+                },
+              },
+              {
+                id: 'prices',
+                label: 'Prices',
+                allowed: (row) => versionOf(row.id) !== null,
+                onClick: (row) => {
+                  const versionId = versionOf(row.id);
+                  if (versionId)
+                    void navigate(
+                      `/catalog/organizations/${encodeURIComponent(organizationId)}/offering-versions/${encodeURIComponent(versionId)}/prices`,
+                    );
+                },
+              },
+            ],
           },
           classes: {
             rows: program.classes.map((item) => ({
@@ -226,24 +318,60 @@ export function ProgramRecordPage() {
       : { kind: 'loading', message: 'Loading the program.' };
 
   return (
-    <ProgramProfilePage
-      frameId="main-content"
-      state={state}
-      selectedTab={tab === 'learners' && !program?.learners ? 'overview' : tab}
-      onTabChange={setTab}
-      onRetry={() => void query.refetch()}
-      breadcrumbs={
-        <>
-          <Link to="/programs">Programs</Link>
-          <span aria-hidden="true"> / </span>
-          <span aria-current="page">{program?.title ?? 'Program'}</span>
-        </>
-      }
-      actions={
-        <Button asChild variant="outline">
-          <Link to="/deployments">Run at a site</Link>
-        </Button>
-      }
-    />
+    <>
+      <ProgramProfilePage
+        frameId="main-content"
+        state={state}
+        selectedTab={
+          (tab === 'learners' && !program?.learners) ||
+          (tab === 'completion' && !publishesPolicies)
+            ? 'overview'
+            : tab
+        }
+        onTabChange={setTab}
+        onRetry={() => void query.refetch()}
+        breadcrumbs={
+          <>
+            <Link to="/programs">Programs</Link>
+            <span aria-hidden="true"> / </span>
+            <span aria-current="page">{program?.title ?? 'Program'}</span>
+          </>
+        }
+        additionalTabs={
+          program && publishesPolicies
+            ? [
+                {
+                  id: 'completion',
+                  label: 'Completion',
+                  content: (
+                    <CompletionPolicyPublisher
+                      {...(program.classes[0]
+                        ? { classId: program.classes[0].classId }
+                        : {})}
+                    />
+                  ),
+                },
+              ]
+            : []
+        }
+      />
+      {program ? (
+        <AddOfferingDrawer
+          program={{
+            id: programId,
+            title: program.title,
+            nextRevision: (program.latestVersion?.revision ?? 0) + 1,
+          }}
+          open={adding}
+          onClose={() => setAdding(false)}
+          refresh={refresh}
+        />
+      ) : null}
+      <OfferProgramDrawer
+        offering={offered}
+        onClose={() => setOffered(null)}
+        refresh={refresh}
+      />
+    </>
   );
 }

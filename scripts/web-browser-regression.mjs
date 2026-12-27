@@ -5050,24 +5050,32 @@ try {
     await registrarPage.getByRole('button', { name: /^Decide/ }).click();
     await registrarPage.waitForURL(
       (url) =>
-        url.pathname === '/registrar/course-changes' &&
+        url.pathname === '/enrollments' &&
+        url.searchParams.get('queue') === 'course-changes' &&
         url.searchParams.has('request'),
     );
     await registrarPage
-      .getByRole('link', { name: 'Show all course changes' })
+      .getByRole('link', { name: 'Show all class changes' })
       .waitFor();
     await registrarPage.screenshot({
       path: evidence + '/work-item-class-change-1440.png',
       fullPage: true,
     });
+    // The queue's old address opens the same place in Enrollment.
     await visitSchoolPage(
       registrarPage,
       'registrar',
       '/registrar/course-changes',
-      'Course changes',
+      'Class changes',
     );
+    assert.equal(new URL(registrarPage.url()).pathname, '/enrollments');
+    await registrarPage.screenshot({
+      path: evidence + '/enrollment-class-changes-1440.png',
+      fullPage: true,
+    });
     await registrarPage.getByText(/Mila Harbor: Add Family robotics/).waitFor();
     await registrarPage
+      .getByRole('tabpanel')
       .getByRole('combobox', { name: /^Decision/ })
       .selectOption('declined');
     await registrarPage
@@ -5099,12 +5107,13 @@ try {
       registrarPage,
       'registrar',
       '/registrar/health-review',
-      'Health review',
+      'Health updates',
     );
     await registrarPage
       .getByText(/Mila Harbor: Browser peanut allergy/)
       .waitFor();
     await registrarPage
+      .getByRole('tabpanel')
       .getByRole('combobox', { name: /^Decision/ })
       .selectOption('returned');
     await registrarPage
@@ -5120,10 +5129,11 @@ try {
     await family.getByText(/School note: Please add the care plan\./).waitFor();
 
     for (const [destination, heading] of [
-      ['/registrar/records-transfer', 'Records transfer'],
-      ['/registrar/credential-delivery', 'Credential delivery'],
-      ['/registrar/diplomas', 'Diplomas'],
+      ['/registrar/records-transfer', 'Work queue'],
+      ['/registrar/credential-delivery', 'Graduates awaiting a diploma'],
+      ['/registrar/diplomas', 'Graduates awaiting a diploma'],
       ['/registrar/inquiries', 'Website inquiries'],
+      ['/site-day', 'Official daily attendance'],
       ['/field-trips', 'Field trips'],
     ])
       await visitSchoolPage(registrarPage, 'registrar', destination, heading);
@@ -5143,6 +5153,29 @@ try {
     await family.keyboard.press('Escape');
     await transferDrawer.waitFor({ state: 'hidden' });
     await family.getByText(/^To Browser Lakeside School/).waitFor();
+    // The transfer reaches the Work queue and is handed off on the student.
+    await registrarPage.goto(webUrl + '/work');
+    await registrarPage
+      .getByRole('button', { name: /^Open request/ })
+      .first()
+      .click();
+    await registrarPage.waitForURL(
+      (url) =>
+        url.pathname === '/registrar' && url.searchParams.has('learnerId'),
+    );
+    await registrarPage
+      .getByText(/Mila Harbor to Browser Lakeside School/)
+      .waitFor();
+    for (const heading of ['Diploma', 'Release a record', 'Records transfer'])
+      await registrarPage
+        .getByRole('heading', { name: heading, exact: true })
+        .waitFor();
+    await inspect(registrarPage, 'registrar student record requests', 390);
+    await registrarPage.setViewportSize({ width: 1440, height: 900 });
+    await registrarPage.screenshot({
+      path: evidence + '/student-record-requests-1440.png',
+      fullPage: true,
+    });
     for (const [name, section] of [
       ['Attendance', 'attendance'],
       ['Report cards', 'report-cards'],
@@ -5423,7 +5456,10 @@ try {
       .fill('Browser: agreed a reading plan.');
     await outcomeDrawer.getByRole('button', { name: 'Record outcome' }).click();
     await outcomeDrawer.getByText('Completed').first().waitFor();
-    await outcomeDrawer.getByText('Browser: agreed a reading plan.').waitFor();
+    await outcomeDrawer
+      .getByRole('region', { name: 'Notes' })
+      .getByText('Browser: agreed a reading plan.')
+      .waitFor();
     coverage.push(
       { persona: 'teacher', destination: '/conferences' },
       { persona: 'guardian', destination: '/conferences' },
@@ -5544,6 +5580,7 @@ try {
     await staffMain.getByLabel('Points', { exact: true }).fill('9');
     await staffMain.getByRole('button', { name: 'Save grade draft' }).click();
     await staffMain.getByText('Current points 9').waitFor();
+    await staffMain.getByText('Grade saved, ready for release.').waitFor();
     // The retired gradebook address opens the queue, now holding the release.
     await teacherPage.goto(webUrl + '/teaching/gradebook');
     await teacherPage.waitForURL((url) => url.pathname === '/work');
@@ -5554,7 +5591,7 @@ try {
       .getByRole('dialog')
       .getByRole('button', { name: /^(Confirm|Continue|Release)/ })
       .click();
-    await staffMain.getByText(/ is released\.$/).waitFor();
+    await staffMain.getByText(/^The grade for .+ is released\.$/).waitFor();
     await teacherPage.goto(webUrl + '/work');
     await staffMain.getByText('Browser unrecorded session').waitFor();
     assert.equal(
@@ -5788,19 +5825,63 @@ try {
       .waitFor();
     await openCompletion();
     await registrarMain
-      .getByRole('link', { name: 'Publish a completion policy' })
+      .getByRole('link', {
+        name: 'Publish one on a program’s Completion tab',
+      })
       .click();
-    await registrarPage.waitForURL((url) => url.pathname === '/completion');
+    await registrarPage.waitForURL((url) => url.pathname === '/programs');
+    await registrarMain
+      .getByRole('link', { name: 'Browser group practice' })
+      .first()
+      .click();
+    await registrarPage.waitForURL((url) =>
+      /^\/programs\/[^/]+$/.test(url.pathname),
+    );
+    // Another offering is added to the program from its Offerings tab.
+    await registrarPage
+      .getByRole('tab', { name: 'Offerings', exact: true })
+      .click();
+    await registrarMain
+      .getByRole('button', { name: 'Add an offering' })
+      .click();
+    const offeringDrawer = registrarPage.getByRole('dialog', {
+      name: 'Add an offering',
+    });
+    await offeringDrawer.getByLabel(/^Offering name/).fill('Browser evenings');
+    await offeringDrawer
+      .getByLabel(/^Description/)
+      .fill('The same program in the evening.');
+    await offeringDrawer
+      .getByRole('button', { name: 'Publish offering' })
+      .click();
+    await offeringDrawer.getByText('Offering published.').waitFor();
+    await registrarPage.keyboard.press('Escape');
+    await offeringDrawer.waitFor({ state: 'hidden' });
+    await registrarMain
+      .getByText('Browser evenings')
+      .filter({ visible: true })
+      .first()
+      .waitFor();
+    for (const width of [390, 1440]) {
+      await inspect(registrarPage, 'registrar program offerings', width);
+      await registrarPage.screenshot({
+        path: evidence + `/program-offerings-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await registrarPage
+      .getByRole('tab', { name: 'Completion', exact: true })
+      .click();
     for (const [code, minutes] of [
       ['browser-hours', '60'],
       ['browser-taught', ''],
     ]) {
       await registrarMain
-        .getByRole('textbox', { name: /^(Policy )?code/i })
+        .getByRole('textbox', { name: /^Policy name/ })
         .fill(code);
-      const timed = registrarMain.getByLabel('Requires verified time');
-      if ((await timed.isChecked()) !== Boolean(minutes)) await timed.click();
-      await registrarMain.getByLabel('Minimum verified minutes').fill(minutes);
+      await registrarMain
+        .getByLabel(/^Verified learning minutes/)
+        .fill(minutes);
       await registrarMain
         .getByRole('button', { name: 'Publish policy' })
         .click();
@@ -5886,6 +5967,266 @@ try {
     );
     visited.add('/work');
     process.stdout.write('School operations browser journeys passed.\n');
+
+    // Marketplace: buying and selling are two sections of one menu item, and
+    // the old purchasing and sales addresses open the section that has them.
+    execFileSync(
+      'psql',
+      [
+        '-d',
+        owner.toString(),
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-X',
+        '-q',
+        '-f',
+        fileURLToPath(
+          new URL('./marketplace-browser-seed.sql', import.meta.url),
+        ),
+      ],
+      { stdio: 'inherit' },
+    );
+    // A leader of one site is told the Marketplace is the organization's.
+    const siteLeaderPage = await openSchoolPage('site-leader');
+    // Noor is enrolled without a role, and Ruth's guardian role is not at the
+    // site. The site's leader can still add Ruth as a guardian, and undo it.
+    const leaderMain = siteLeaderPage.getByRole('main');
+    await siteLeaderPage.goto(
+      webUrl +
+        `/organizations/${harborOrganization}/people/10000011-0000-4000-8000-000000000030?section=relationships`,
+    );
+    await leaderMain
+      .getByRole('heading', { name: 'Add a guardian', exact: true })
+      .waitFor();
+    await leaderMain
+      .getByRole('combobox', { name: /^Guardian/ })
+      .selectOption({ label: 'Ruth Guardian' });
+    await leaderMain.getByRole('checkbox', { name: 'Attendance' }).check();
+    for (const width of [390, 1440]) {
+      await inspect(siteLeaderPage, 'site leader adds a guardian', width);
+      await siteLeaderPage.screenshot({
+        path: evidence + `/add-guardian-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await leaderMain.getByRole('button', { name: 'Add guardian' }).click();
+    await leaderMain.getByText('Guardian added.').waitFor();
+    await leaderMain
+      .getByRole('button', { name: 'Revoke authority for Ruth Guardian' })
+      .click();
+    await leaderMain.getByText(/^Revoked /).waitFor();
+    // A registrar reads the record but is not offered this.
+    await registrarPage.goto(siteLeaderPage.url());
+    await registrarPage
+      .getByText('An administrator or the site leader can add a guardian.')
+      .waitFor();
+    await siteLeaderPage.goto(webUrl + '/marketplace');
+    await siteLeaderPage
+      .getByText(/^The Marketplace covers your whole organization/)
+      .waitFor();
+    await inspect(siteLeaderPage, 'marketplace for one site', 390);
+    const grantOrganizationRole = (code, permissions) =>
+      execFileSync('psql', [
+        '-d',
+        owner.toString(),
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-X',
+        '-q',
+        '-c',
+        `WITH granted_role AS (
+           INSERT INTO roles(id, code, name)
+           VALUES (gen_random_uuid(), '${code}', '${code}')
+           RETURNING id
+         ), wanted AS (
+           INSERT INTO permissions(id, code)
+           SELECT gen_random_uuid(), unnest(ARRAY['${permissions.join("','")}'])
+           ON CONFLICT (code) DO UPDATE SET code = excluded.code
+           RETURNING id
+         ), granted AS (
+           INSERT INTO role_permissions(id, role_id, permission_id)
+           SELECT gen_random_uuid(), granted_role.id, wanted.id
+           FROM granted_role, wanted
+         )
+         INSERT INTO role_assignments(id, person_id, role_id, scope_id, valid_from)
+         SELECT gen_random_uuid(), '10000000-0000-4000-8000-000000001007',
+           granted_role.id, scope.id, now() - interval '1 hour'
+         FROM granted_role, entity_refs scope
+         WHERE scope.kind = 'organization'
+           AND scope.organization_id = '${harborOrganization}'`,
+      ]);
+    grantOrganizationRole('browser_organization_leader', [
+      'manage_organization',
+      'write_catalog',
+    ]);
+    const leaderSession = await openSyntheticNativeSession({
+      personaKey: 'site-leader',
+      organizationId: harborOrganization,
+      baseUrl: apiUrl,
+      accessCode,
+    });
+    const leaderContext = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+    });
+    schoolContexts.push(leaderContext);
+    const leaderPage = await signedInPage(
+      leaderContext,
+      {
+        credentials: leaderSession.credentials,
+        session: { workspace: { organizationId: harborOrganization } },
+      },
+      harborOrganization,
+    );
+    const market = leaderPage.getByRole('main');
+    const snapshot = async (name) => {
+      for (const width of [390, 1440]) {
+        await inspect(leaderPage, name, width);
+        await leaderPage.screenshot({
+          path: `${evidence}/${name}-${width}.png`,
+          fullPage: true,
+        });
+      }
+    };
+    await leaderPage.goto(webUrl + '/');
+    await assertWorkspace(leaderPage);
+    await leaderPage
+      .getByRole('link', { name: 'Marketplace', exact: true })
+      .first()
+      .click();
+    await market.getByText('Northstar geometry').first().waitFor();
+    await market.getByText('No licensed curriculum').waitFor();
+    await snapshot('marketplace-browse');
+    await market.getByRole('tab', { name: 'Publisher hub' }).click();
+    await market.getByText('1 proposed listing to accept').waitFor();
+    assert.equal(
+      await market.getByRole('tab', { name: 'Sales and payouts' }).count(),
+      0,
+      'sales need finance authority',
+    );
+    await snapshot('publisher-overview');
+    await market
+      .getByRole('link', { name: '1 proposed listing to accept' })
+      .click();
+    await market
+      .getByRole('link', { name: /^Northstar algebra/ })
+      .filter({ visible: true })
+      .first()
+      .click();
+    await market
+      .getByRole('button', { name: 'Accept listing', exact: true })
+      .click();
+    await leaderPage
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Accept listing', exact: true })
+      .click();
+    await market.getByText(/^Listing accepted\./).waitFor();
+    await snapshot('publisher-listing');
+    await market.getByRole('link', { name: 'Back to your listings' }).click();
+    await market.getByText(/^Proposing a listing sets its price/).waitFor();
+
+    // Finance staff buy, and see sales and payouts, at the same address.
+    grantOrganizationRole('browser_finance', ['read_finance', 'write_finance']);
+    await leaderPage.goto(
+      webUrl + '/marketplace?section=publisher&view=listings',
+    );
+    // The proposal names its curriculum, offering, price and distributor.
+    await market.getByRole('button', { name: 'Propose a listing' }).click();
+    const proposal = leaderPage.getByRole('dialog', {
+      name: 'Propose a listing',
+    });
+    await proposal
+      .getByRole('combobox', { name: /^Distributor/ })
+      .selectOption({ index: 1 });
+    await proposal
+      .getByRole('combobox', { name: /^Wholesale offering/ })
+      .selectOption({ label: 'Harbor marine science license · revision 1' });
+    await proposal
+      .getByRole('combobox', { name: /^Curriculum/ })
+      .selectOption({ label: 'Harbor marine science · version 1' });
+    await proposal.getByRole('combobox', { name: /^Wholesale price/ }).click();
+    await leaderPage.getByRole('option', { name: 'Free' }).click();
+    await leaderPage.screenshot({
+      path: `${evidence}/publisher-propose-1440.png`,
+    });
+    await proposal
+      .getByRole('button', { name: 'Propose listing', exact: true })
+      .click();
+    await proposal.getByText(/^Listing proposed\./).waitFor();
+    await leaderPage.keyboard.press('Escape');
+    await proposal.waitFor({ state: 'hidden' });
+    await market
+      .getByRole('link', { name: /^Harbor marine science/ })
+      .filter({ visible: true })
+      .first()
+      .waitFor();
+    await snapshot('publisher-listings');
+    await leaderPage.goto(
+      `${webUrl}/organizations/${harborOrganization}/online-sales`,
+    );
+    await leaderPage.waitForURL(
+      (url) =>
+        url.pathname === '/marketplace' &&
+        url.searchParams.get('section') === 'publisher' &&
+        url.searchParams.get('view') === 'sales',
+    );
+    for (const name of [
+      'Program sales',
+      'Curriculum orders',
+      'Supplier payables',
+      'Disputes',
+      'Payouts',
+    ])
+      await market.getByRole('heading', { name, exact: true }).waitFor();
+    await market.getByText('No curriculum orders').waitFor();
+    await snapshot('publisher-sales');
+    await leaderPage.goto(
+      `${webUrl}/organizations/${harborOrganization}/purchasing`,
+    );
+    await leaderPage.waitForURL(
+      (url) => url.pathname === '/marketplace' && !url.search,
+    );
+    await market
+      .getByRole('link', { name: /Northstar geometry/ })
+      .first()
+      .click();
+    await market.getByRole('button', { name: 'Request purchase' }).click();
+    await market
+      .getByRole('button', { name: 'Confirm purchase request' })
+      .click();
+    await market.getByText('Purchase request recorded.').waitFor();
+    await leaderPage.goto(webUrl + '/marketplace');
+    await market
+      .getByRole('list', { name: 'Curriculum purchases' })
+      .getByText('Northstar geometry')
+      .waitFor();
+    await market.getByRole('button', { name: 'Buy program places' }).click();
+    await leaderPage
+      .getByRole('dialog', { name: 'Buy program places' })
+      .getByRole('combobox', { name: /^Program/ })
+      .waitFor();
+    await leaderPage.keyboard.press('Escape');
+    await snapshot('marketplace-purchases');
+    // Another organization's old address and a role without the authority
+    // open nothing.
+    const refusedPages = [
+      [
+        leaderPage,
+        '/organizations/10000000-0000-4000-8000-000000000016/purchasing',
+      ],
+      [await openSchoolPage('teacher'), '/marketplace?section=publisher'],
+    ];
+    for (const [page, destination] of refusedPages) {
+      await page.goto(webUrl + destination);
+      await page
+        .getByRole('heading', { name: 'Workspace unavailable', exact: true })
+        .waitFor();
+    }
+    coverage.push(
+      { persona: 'site-leader', destination: '/marketplace' },
+      { persona: 'teacher', destination: '/marketplace', check: 'refused' },
+    );
+    visited.add('/marketplace');
+    process.stdout.write('Marketplace browser journeys passed.\n');
   } finally {
     for (const context of schoolContexts) await context.close();
   }

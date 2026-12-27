@@ -22,6 +22,7 @@ import {
   navigationContext,
   workspaceRoles,
 } from './navigation-model.js';
+import { marketplaceAccess, publisherHubPath } from './lib/publisher-hub.js';
 import { useSession } from './lib/session.js';
 import type { ActivityRoutePattern } from './lib/activity-route-policy.js';
 import { organizationView } from './lib/my-people-presentation.js';
@@ -46,22 +47,17 @@ import {
   WebsiteTemplatesPage,
   ProfessionalServicesPage,
   FundingWorkspacePage,
-  InstitutionalPurchasingPage,
   OrganizationBillingPage,
-  OrganizationOnlineSalesPage,
   OrganizationInvoicePage,
   AttendancePage,
   AssessmentScoringPage,
-  CatalogPage,
   ClassDetailPage,
   StudyGroupGuardianPage,
   ClassWorkspacePage,
   ClassesPage,
-  CompletionPage,
   ConferencesPage,
   CurriculumPage,
   DeploymentDetailPage,
-  DeploymentsPage,
   DiscoveryPage,
   DiscoveryDetailPage,
   OfferingPricesPage,
@@ -106,7 +102,6 @@ import {
   RegistrarPage,
   StaffClassWorkspacePage,
   StudentServicesPage,
-  StudentSupportPage,
   SafeguardingWorkspacePage,
   PersonalStudentCarePage,
   StaffStudentCarePage,
@@ -125,19 +120,12 @@ import {
   CurriculumRecordPage,
   FieldTripsPage,
   SchoolYearSetupPage,
-  RegistrarCourseChangesPage,
-  RegistrarRecordsTransferPage,
-  RegistrarCredentialDeliveryPage,
-  RegistrarHealthReviewPage,
-  RegistrarDiplomasPage,
   FamilyHomePage,
   LearnerHomePage,
   LearningCourseChangesPage,
   RegistrarHomePage,
   SiteLeaderHomePage,
   LearnerFieldTripsPage,
-  RegistrarInquiriesPage,
-  SiteDayPage,
 } from './route-pages.js';
 import { recordPath } from './lib/record-routes.js';
 
@@ -342,8 +330,52 @@ function OrganizationPeopleRedirect() {
   );
 }
 
+/** The support caseload is a view of Student services; the learner and plan a
+ * link names are kept. */
+function SupportCaseloadRedirect() {
+  const { search, hash } = useLocation();
+  const next = new URLSearchParams(search);
+  next.set('section', 'support');
+  return (
+    <Navigate
+      to={{
+        pathname: '/student-services',
+        search: `?${next.toString()}`,
+        hash,
+      }}
+      replace
+    />
+  );
+}
+
+/** The Marketplace is for those who may read the organization's curriculum
+ * or finances. */
+function MarketplaceRoute({ children }: { children: ReactNode }) {
+  const { session } = useSession();
+  return session?.workspace.organizationId &&
+    marketplaceAccess(session.workspace.capabilities).open ? (
+    <>{children}</>
+  ) : (
+    <UnavailableWorkspace />
+  );
+}
+
+/** Buying and selling are sections of the Marketplace, which shows the
+ * selected organization; another organization's address must not open it. */
+function MarketplaceRedirect({ to }: { to: string }) {
+  const { organizationId = '' } = useParams();
+  const { hash } = useLocation();
+  const { session } = useSession();
+  const { pathname, search } = new URL(to, window.location.origin);
+  return session?.workspace.organizationId === organizationId ? (
+    <Navigate to={{ pathname, search, hash }} replace />
+  ) : (
+    <UnavailableWorkspace />
+  );
+}
+
 /** Payout onboarding returns here from the payment provider with the
- * organization in the query; continue on that organization's Online sales. */
+ * organization in the query; continue on that organization's sales. */
 function PayoutReturn() {
   const [params] = useSearchParams();
   const id = decodeUuidPathParam(params.get('organization') ?? '');
@@ -611,19 +643,28 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   { path: '/registrar/school-year', element: <SchoolYearSetupPage /> },
   {
     path: '/registrar/course-changes',
-    element: <RegistrarCourseChangesPage />,
+    element: <Navigate to="/enrollments?queue=course-changes" replace />,
   },
   {
     path: '/registrar/records-transfer',
-    element: <RegistrarRecordsTransferPage />,
+    element: <Navigate to="/work" replace />,
   },
   {
     path: '/registrar/credential-delivery',
-    element: <RegistrarCredentialDeliveryPage />,
+    element: <Navigate to="/registrar" replace />,
   },
-  { path: '/registrar/health-review', element: <RegistrarHealthReviewPage /> },
-  { path: '/registrar/diplomas', element: <RegistrarDiplomasPage /> },
-  { path: '/registrar/inquiries', element: <RegistrarInquiriesPage /> },
+  {
+    path: '/registrar/health-review',
+    element: <Navigate to="/enrollments?queue=health" replace />,
+  },
+  {
+    path: '/registrar/diplomas',
+    element: <Navigate to="/registrar" replace />,
+  },
+  {
+    path: '/registrar/inquiries',
+    element: <Navigate to="/enrollments?queue=inquiries" replace />,
+  },
   { path: '/learning/course-changes', element: <LearningCourseChangesPage /> },
   {
     path: '/learning/school',
@@ -633,7 +674,10 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     path: '/learning/field-trips',
     element: <LearnerFieldTripsPage />,
   },
-  { path: '/site-day', element: <SiteDayPage /> },
+  {
+    path: '/site-day',
+    element: <Navigate to="/attendance?day=today" replace />,
+  },
   {
     path: '/start/family',
     element: <Navigate to="/family" replace />,
@@ -687,13 +731,32 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   { path: '/programs', element: <OverviewPage /> },
   { path: '/programs/new', element: <NewProgramStudioPage /> },
-  // The Programs overview at the design reference's address as well.
-  { path: '/programs/overview', element: <OverviewPage /> },
+  {
+    path: '/programs/overview',
+    element: <Navigate to="/programs" replace />,
+  },
   { path: '/programs/:programId', element: <ProgramRecordPage /> },
   { path: '/programs/:programId/studio', element: <ProgramStudioPage /> },
-  { path: '/marketplace', element: <MarketplacePage /> },
-  { path: '/marketplace/:listingId', element: <MarketplaceListingPage /> },
-  { path: '/catalog', element: <CatalogPage /> },
+  {
+    path: '/marketplace',
+    element: (
+      <MarketplaceRoute>
+        <MarketplacePage />
+      </MarketplaceRoute>
+    ),
+  },
+  {
+    path: '/marketplace/:listingId',
+    element: (
+      <MarketplaceRoute>
+        <MarketplaceListingPage />
+      </MarketplaceRoute>
+    ),
+  },
+  {
+    path: '/catalog',
+    element: <Navigate to="/programs" replace />,
+  },
   {
     path: '/catalog/organizations/:organizationId/offering-versions/:offeringVersionId/prices',
     element: <OfferingPricesPage />,
@@ -701,7 +764,10 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   { path: '/curriculum', element: <CurriculumCollectionPage /> },
   { path: '/curriculum/new', element: <CurriculumPage /> },
   { path: '/curriculum/:courseId', element: <CurriculumRecordPage /> },
-  { path: '/deployments', element: <DeploymentsPage /> },
+  {
+    path: '/deployments',
+    element: <Navigate to="/programs" replace />,
+  },
   { path: '/deployments/:deploymentId', element: <DeploymentDetailPage /> },
   {
     path: '/deployments/:deploymentId/credentials',
@@ -738,7 +804,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     element: <Navigate to="/family/support" replace />,
   },
   { path: '/student-services', element: <StudentServicesPage /> },
-  { path: '/student-services/support', element: <StudentSupportPage /> },
+  { path: '/student-services/support', element: <SupportCaseloadRedirect /> },
   {
     path: '/student-services/safeguarding',
     element: <SafeguardingWorkspacePage />,
@@ -747,7 +813,10 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     path: '/student-services/safeguarding/:caseId/:personId',
     element: <SafeguardingWorkspacePage />,
   },
-  { path: '/completion', element: <CompletionPage /> },
+  {
+    path: '/completion',
+    element: <Navigate to="/programs" replace />,
+  },
   { path: '/organizations', element: <OrganizationsPage /> },
   { path: '/site/new', element: <SiteNewPage /> },
   { path: '/site/settings', element: <OperationsPage /> },
@@ -789,7 +858,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     path: '/organizations/:organizationId/purchasing',
     element: (
       <PermittedRoute capability="write_finance">
-        <InstitutionalPurchasingPage />
+        <MarketplaceRedirect to="/marketplace" />
       </PermittedRoute>
     ),
   },
@@ -805,7 +874,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     path: '/organizations/:organizationId/online-sales',
     element: (
       <PermittedRoute capability="read_finance">
-        <OrganizationOnlineSalesPage />
+        <MarketplaceRedirect to={publisherHubPath('sales')} />
       </PermittedRoute>
     ),
   },
