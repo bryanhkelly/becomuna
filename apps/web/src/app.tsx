@@ -38,6 +38,7 @@ import {
   classroomFragmentAfterSignIn,
 } from './lib/classroom-code.js';
 
+import { RoleAcceptanceGate } from './components/role-acceptance-gate.js';
 import { IdleSessionWarning } from './components/idle-session-warning.js';
 import { usePersonalActivityCollection } from './lib/personal-activity-collection.js';
 import { NotificationLink } from './components/notification-link.js';
@@ -68,6 +69,13 @@ import {
 } from './components/unsaved-changes-guard.js';
 import { confirmLeave } from './lib/unsaved-changes.js';
 import { useInAppLinks } from './lib/in-app-links.js';
+import {
+  accessFieldErrors,
+  confirmationChecklist,
+  newPasswordErrors,
+  passwordChecklist,
+  type AccessField,
+} from './lib/new-password.js';
 
 function modifiedClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return (
@@ -94,9 +102,6 @@ const accessTitles: Record<AccessView, string> = {
   'password-reset': 'Reset your password',
   invitation: 'Accept an invitation',
 };
-
-const passwordRequirement =
-  'Use 12–256 characters without leading or trailing spaces.';
 
 /**
  * Account entry for people who are not signed in. The address they opened
@@ -134,12 +139,34 @@ function SignInPage() {
     text: string;
   }>();
   const [problem, setProblem] = useState('');
-  const [confirmationError, setConfirmationError] = useState<string>();
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<AccessField | 'confirmation', string>>
+  >({});
   // Set when a correct password needs the code emailed for two-step verification.
   const [twoStep, setTwoStep] = useState<{
     challengeId: string;
     destination: string;
   }>();
+
+  /** Show a refusal beside the fields it names, or in the notice when it names none. */
+  function refuse(cause: unknown, fallback: string) {
+    const fields = accessFieldErrors(cause);
+    // Signing in checks an existing password, so its length is not the advice.
+    if (view === 'password' && fields.accessCode) {
+      setProblem('The email or password is incorrect.');
+      return;
+    }
+    setFieldErrors(fields);
+    if (!Object.keys(fields).length)
+      setProblem(accountAccessError(cause, fallback));
+  }
+
+  function edit(field: keyof typeof fieldErrors, set: (value: string) => void) {
+    return (value: string) => {
+      set(value);
+      setFieldErrors((current) => ({ ...current, [field]: undefined }));
+    };
+  }
 
   function choose(next: AccessView) {
     setChosen(next);
@@ -151,7 +178,7 @@ function SignInPage() {
     setInvitationCode('');
     setFeedback(undefined);
     setProblem('');
-    setConfirmationError(undefined);
+    setFieldErrors({});
     if (invitationRequested) {
       void navigate(returnPath + location.hash, { replace: true });
     }
@@ -160,6 +187,7 @@ function SignInPage() {
   async function sendCode() {
     if (view !== 'email-code' && view !== 'password-reset') return;
     setProblem('');
+    setFieldErrors({});
     setPending(true);
     try {
       const id = await requestCode(
@@ -173,9 +201,7 @@ function SignInPage() {
         text: 'If this email is linked to an eligible account, check your inbox for an 8-digit code. Use the newest code within 10 minutes.',
       });
     } catch (cause) {
-      setProblem(
-        accountAccessError(cause, 'Could not request a code. Try again.'),
-      );
+      refuse(cause, 'Could not request a code. Try again.');
     } finally {
       setPending(false);
     }
@@ -215,10 +241,18 @@ function SignInPage() {
     const coded = view === 'email-code' || view === 'password-reset';
     if (coded && !challengeId) return sendCode();
     setProblem('');
-    setConfirmationError(undefined);
-    if (view === 'password-reset' && accessCode !== confirmation) {
-      setConfirmationError('The passwords do not match.');
-      return;
+    setFieldErrors({});
+    if (view === 'password-reset' || view === 'invitation') {
+      const invalid = newPasswordErrors(accessCode, confirmation);
+      if (invalid.error || invalid.confirmationError) {
+        setFieldErrors({
+          ...(invalid.error ? { accessCode: invalid.error } : {}),
+          ...(invalid.confirmationError
+            ? { confirmation: invalid.confirmationError }
+            : {}),
+        });
+        return;
+      }
     }
     setPending(true);
     try {
@@ -257,15 +291,14 @@ function SignInPage() {
       );
       await navigate(returnPath + fragment, { replace: true });
     } catch (cause) {
-      setProblem(
-        accountAccessError(cause, 'Could not complete sign-in. Try again.'),
-      );
+      refuse(cause, 'Could not complete sign-in. Try again.');
     } finally {
       setPending(false);
     }
   }
 
-  const message = problem || (!feedback && error?.message);
+  const refusedFields = Object.values(fieldErrors).some(Boolean);
+  const message = problem || (!feedback && !refusedFields && error?.message);
   const back = { label: 'Back to sign in', onSelect: () => choose('password') };
   return (
     <AccountAccessPage
@@ -276,30 +309,48 @@ function SignInPage() {
         view === 'invitation' ? 'invitation' : twoStep ? 'email-code' : view
       }
       email={email}
-      onEmailChange={setEmail}
+      onEmailChange={edit('email', setEmail)}
+      {...(fieldErrors.email ? { emailError: fieldErrors.email } : {})}
       credential={accessCode}
       onCredentialChange={setAccessCode}
       {...(view === 'invitation'
         ? {
-            credentialLabel: 'Choose a password',
             invitation: {
               code: invitationCode,
-              onCodeChange: setInvitationCode,
+              onCodeChange: edit('invitationCode', setInvitationCode),
+              ...(fieldErrors.invitationCode
+                ? { error: fieldErrors.invitationCode }
+                : {}),
             },
           }
         : {})}
       {...(challengeId || twoStep
-        ? { oneTimeCode: { value: code, onChange: setCode } }
+        ? {
+            oneTimeCode: {
+              value: code,
+              onChange: edit('code', setCode),
+              ...(fieldErrors.code ? { error: fieldErrors.code } : {}),
+            },
+          }
         : {})}
-      {...(challengeId && view === 'password-reset'
+      {...(view === 'invitation' || (challengeId && view === 'password-reset')
         ? {
             newPassword: {
               value: accessCode,
               confirmation,
-              onChange: setAccessCode,
-              onConfirmationChange: setConfirmation,
-              requirement: passwordRequirement,
-              ...(confirmationError ? { confirmationError } : {}),
+              onChange: edit('accessCode', setAccessCode),
+              onConfirmationChange: edit('confirmation', setConfirmation),
+              requirements: passwordChecklist(accessCode),
+              confirmationRequirements: confirmationChecklist(
+                accessCode,
+                confirmation,
+              ),
+              ...(fieldErrors.accessCode
+                ? { error: fieldErrors.accessCode }
+                : {}),
+              ...(fieldErrors.confirmation
+                ? { confirmationError: fieldErrors.confirmation }
+                : {}),
             },
           }
         : {})}
@@ -786,12 +837,20 @@ export function App() {
     );
   }
 
-  return (
+  const workspace = (
     <AuthenticatedShell key={scopeKey}>
       <Suspense fallback={<Spinner label="Loading workspace…" />}>
         <RouteFocus />
         <WorkspaceRoutes />
       </Suspense>
     </AuthenticatedShell>
+  );
+  // This page already lists the same offers inside the workspace.
+  return matchPath('/me/role-invitation', location.pathname) ? (
+    workspace
+  ) : (
+    <RoleAcceptanceGate key={`entry:${scopeKey}`}>
+      {workspace}
+    </RoleAcceptanceGate>
   );
 }

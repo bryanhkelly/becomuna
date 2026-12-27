@@ -105,6 +105,33 @@ export function viewedOrganization(
   );
 }
 
+/** One organization's visible people, as the first page of its people view. */
+export type OrganizationPeople<Item extends { personId: string }> = {
+  organizationId: string;
+  name: string;
+  people: readonly Item[];
+};
+
+/** A person's places in the reader's organizations, gathered by person. */
+export function gatherOrganizationPeople<Item extends { personId: string }>(
+  organizations: readonly OrganizationPeople<Item>[],
+  readerId: string | undefined,
+) {
+  const people = new Map<
+    string,
+    { organization: OrganizationPeople<Item>; person: Item }[]
+  >();
+  for (const organization of organizations) {
+    for (const person of organization.people) {
+      if (person.personId === readerId) continue;
+      const places = people.get(person.personId) ?? [];
+      places.push({ organization, person });
+      people.set(person.personId, places);
+    }
+  }
+  return people;
+}
+
 const accountStatusLabels: Record<string, string> = {
   active: 'Active',
   pending: 'Invited',
