@@ -9,6 +9,7 @@ import {
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { PersonalAdvanceAttendance } from './advance-attendance-panel.js';
 import { OperationForm, formText } from './operation-form.js';
+import { formatDate } from '../lib/format.js';
 import { unwrap } from '../lib/api.js';
 import { currentAttendance } from '../lib/learner-records.js';
 import { isPersonalContext } from '../lib/personal-context.js';
@@ -24,11 +25,7 @@ type Excuse =
 export function PersonalAttendancePanel() {
   const { session, scopeKey } = useSession();
   if (!session)
-    return (
-      <Notice tone="info">
-        Sign in to retrieve authorized attendance records.
-      </Notice>
-    );
+    return <Notice tone="info">Sign in to see attendance records.</Notice>;
   return (
     <LearnerAttendance
       key={scopeKey}
@@ -117,7 +114,7 @@ export function LearnerAttendance({
             {items.map((item) => (
               <Panel
                 key={item.id}
-                title={item.attendanceDate}
+                title={formatDate(item.attendanceDate)}
                 description={item.operationName}
               >
                 <StatusBadge>{item.state}</StatusBadge>
@@ -170,7 +167,7 @@ export function LearnerAttendance({
       </Panel>
       <Panel
         title="Absence excuse requests"
-        description="An excuse request does not change official attendance until an authorized review approves it."
+        description="An absence stays on the record until staff approve the excuse."
       >
         <QueryState
           loading={excuses.loading ? 'Loading requests.' : undefined}
@@ -189,12 +186,12 @@ export function LearnerAttendance({
           <ul className="workspace-list">
             {requests.map((item) => (
               <li key={item.requestId}>
-                <strong>{item.attendanceDate}</strong>
+                <strong>{formatDate(item.attendanceDate)}</strong>
                 <StatusBadge>{item.decision}</StatusBadge>
                 <p>{item.requestReason}</p>
                 {item.reviewReason ? <p>Review: {item.reviewReason}</p> : null}
                 {!item.reviewable && item.decision === 'pending' ? (
-                  <small>The original attendance revision changed.</small>
+                  <small>The attendance record has changed since.</small>
                 ) : null}
               </li>
             ))}

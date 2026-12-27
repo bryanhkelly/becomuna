@@ -146,7 +146,7 @@ export function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
   return (
     <Panel
       title="Assessment"
-      description="Open an exact authorized administration. Learner discovery of administrations is not exposed by the accepted contract."
+      description="Open an assessment with the reference you were given."
     >
       <Notice tone="attention">
         No assessment administration list or result projection is available to
@@ -156,7 +156,7 @@ export function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
       </Notice>
       {!attemptId ? (
         <div className="form-stack">
-          <Field label="Authorized administration ID">
+          <Field label="Assessment reference">
             <Input
               value={administrationId}
               onChange={(event) => setAdministrationId(event.target.value)}
@@ -220,7 +220,7 @@ export function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
       <ActionDialog
         open={submitOpen}
         title="Submit assessment?"
-        description="Submission is final only as defined by the server's current administration policy. A receipt does not imply a score or release."
+        description="A receipt means we have your work. It does not mean it has been scored."
         confirmLabel="Submit assessment"
         pending={pending === 'submit'}
         pendingLabel="Submitting"

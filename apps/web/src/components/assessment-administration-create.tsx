@@ -66,7 +66,7 @@ export function AssessmentAdministrationCreate({
   return (
     <Panel
       title="Class administration"
-      description="Administer a published assessment to this Class. Opening it lets authorized learners start; scoring, review and gradebook adoption follow as separate steps."
+      description="Give a published assessment to this class. Opening it lets the learners you chose start; scoring, review and gradebook adoption follow as separate steps."
     >
       {administration ? (
         <Stack>

@@ -16,20 +16,21 @@ import {
   type RegistrarApplication,
 } from '../lib/admission-queries.js';
 import { formatDateTime } from '../lib/format.js';
+import { LearnerName } from './learner-name.js';
 import { AdmissionReviewDrawer } from './admission-review-drawer.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
 const columns: DirectoryColumn<RegistrarApplication>[] = [
   {
-    id: 'reference',
-    title: 'Application reference',
-    render: (item) => item.applicationId,
-  },
-  {
     id: 'applicant',
     title: 'Applicant',
-    render: (item) => `${item.givenName} ${item.familyName}`,
+    render: (item) => (
+      <LearnerName
+        id={item.personId}
+        name={`${item.givenName} ${item.familyName}`}
+      />
+    ),
   },
   {
     id: 'opportunity',
@@ -88,8 +89,7 @@ export function RegistrarAdmissionQueue({
     return review ? (
       <Panel title="Admission decisions">
         <Notice tone="info">
-          Select an authorized operation workspace in your own context to review
-          admission applications.
+          Choose a program workspace, as yourself, to review applications.
         </Notice>
       </Panel>
     ) : null;
@@ -106,7 +106,6 @@ function AdmissionQueue({
   operationId: string;
   review: boolean;
 }) {
-  const { context } = useScopedSdk();
   const navigate = useNavigate();
   const [search, setSearch] = useSearchParams();
   const [cursors, setCursors] = useState<string[]>([]);
@@ -167,12 +166,12 @@ function AdmissionQueue({
   return (
     <Panel
       title="Admissions"
-      description="Applications and current decisions for the selected operation. An offer does not establish Class placement."
+      description="Applications and decisions for your programs. An offer is not a place in a class yet."
     >
       <Stack>
         <DirectoryTable
           label="Admission applications"
-          caption="Authorized registrar readback. Internal reasons are not applicant-visible."
+          caption="Applications for your programs. Applicants do not see internal reasons."
           rows={rows}
           columns={columns}
           rowKey={(item) => item.applicationId}
@@ -229,7 +228,6 @@ function AdmissionQueue({
           <AdmissionReviewDrawer
             key={selected.applicationId}
             application={selected}
-            organizationId={context.organizationId ?? ''}
             onClose={() => select(null)}
             refresh={query.refetch}
           />

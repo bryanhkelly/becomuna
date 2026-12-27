@@ -117,16 +117,14 @@ export function OrganizationsPage() {
   return (
     <OrganizationDirectoryView
       frameId="main-content"
-      {...(authorized
-        ? { subtitle: 'Authorized organizations for the current workspace.' }
-        : {})}
+      {...(authorized ? { subtitle: 'Organizations you can open.' } : {})}
       detailColumns={['reference']}
       recordHref={(id) =>
         recordPath({ kind: 'organization', organizationId: id })
       }
       table={{
         label: 'Organizations',
-        caption: 'Authorized organization records in deterministic order.',
+        caption: 'Your organizations.',
         rows,
         state: authorized
           ? queryView(page, 'Loading organizations.')

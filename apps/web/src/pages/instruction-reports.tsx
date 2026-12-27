@@ -259,7 +259,7 @@ function useClassroomEvidence(
   const data = settled(query);
   const runs: QueryViewState = query.error
     ? { kind: 'error', message: 'Classroom evidence unavailable.' }
-    : queryView({ ...query, data }, 'Loading authorized run evidence.');
+    : queryView({ ...query, data }, 'Loading run evidence.');
   const outcome: ClassroomEvidenceOutcome | undefined = !complete
     ? { kind: 'incomplete' }
     : selection && !selected

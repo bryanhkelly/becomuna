@@ -7,6 +7,7 @@ import {
   destinationDefinitions,
   hasStaffWork,
   menuDestinations,
+  menuGroups,
   phoneDestinations,
   phoneMenus,
   roleMenus,
@@ -176,7 +177,7 @@ void test('each role sees its approved menu, in the approved order', () => {
       'executive',
       ['executive'],
       [],
-      ['Home', 'Intelligence', 'Calendar', 'Messages'],
+      ['Home', 'Reports', 'Calendar', 'Messages'],
     ],
     [
       'platform',
@@ -186,7 +187,7 @@ void test('each role sees its approved menu, in the approved order', () => {
         'Home',
         'Accounts',
         'Launch approvals',
-        'Intelligence',
+        'Reports',
         'Calendar',
         'Messages',
       ],
@@ -235,6 +236,48 @@ void test('several roles share one menu without repeats', () => {
       'Discover',
     ],
   );
+});
+
+void test('someone with work and family of their own sees them apart, each item once', () => {
+  const groups = (roles: string[], capabilities: string[]) =>
+    menuGroups(member(roles, capabilities)).map((group) => [
+      group.label,
+      group.items.map((item) => item.label),
+    ]);
+  assert.deepEqual(
+    groups(
+      ['teacher', 'guardian'],
+      ['read_learner', 'write_gradebook', 'guardian_relationship'],
+    ),
+    [
+      [undefined, ['Home']],
+      ['Work', ['Work queue', 'My Teaching']],
+      ['Family', ['My Family', 'Discover']],
+      [undefined, ['Calendar', 'Messages']],
+    ],
+  );
+  const labels = (roles: string[], capabilities: string[]) =>
+    groups(roles, capabilities).map(([label]) => label);
+  assert.deepEqual(
+    labels(
+      ['registrar', 'learner', 'guardian'],
+      ['write_enrollment', 'read_learner', 'guardian_relationship'],
+    ),
+    [undefined, 'Work', 'Family and learning', undefined],
+  );
+  // One kind of role keeps one plain list, however many roles there are.
+  for (const [roles, capabilities] of [
+    [['guardian'], ['guardian_relationship']],
+    [
+      ['guardian', 'learner'],
+      ['guardian_relationship', 'read_learner'],
+    ],
+    [
+      ['site_leader', 'registrar'],
+      ['manage_organization', 'write_enrollment'],
+    ],
+  ] as const)
+    assert.deepEqual(labels([...roles], [...capabilities]), [undefined]);
 });
 
 void test('the Work queue is only for roles that act on others’ work', () => {

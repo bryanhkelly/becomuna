@@ -230,6 +230,10 @@
       "status": "canonical",
       "brentwood": ["OrganizationAlertsPage", "OrganizationAlertPage"]
     },
+    "operations-page.tsx": {
+      "status": "canonical",
+      "brentwood": "DirectoryPage"
+    },
     "organization-billing-page.tsx": {
       "status": "canonical",
       "brentwood": ["OrganizationBillingPage", "OrganizationInvoicePage"]

@@ -241,7 +241,7 @@ export function ProgramRecordPage() {
       }
       actions={
         <Button asChild variant="outline">
-          <Link to="/deployments">Deploy</Link>
+          <Link to="/deployments">Run at a site</Link>
         </Button>
       }
     />

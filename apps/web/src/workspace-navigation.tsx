@@ -6,7 +6,7 @@ import {
 import type { SessionData } from './lib/session.js';
 import {
   destinationDefinitions,
-  menuDestinations,
+  menuGroups,
   moreGroup,
   navigationContext,
   ownsPath,
@@ -33,16 +33,17 @@ export function buildWorkspaceNavigation(
     href: destination.href(context),
     current: ownsPath(destination, pathname),
   });
-  const menu = menuDestinations(context);
+  const menu = menuGroups(context);
+  const listed = new Set(menu.flatMap((group) => group.items));
   const more = destinationDefinitions.filter(
     (destination) =>
       !destination.elsewhere &&
-      !menu.includes(destination) &&
+      !listed.has(destination) &&
       destination.visible(context),
   );
   return markCurrentDestination(
     [
-      { id: 'menu', items: menu.map(item) },
+      ...menu.map((group) => ({ ...group, items: group.items.map(item) })),
       ...(more.length ? [{ ...moreGroup, items: more.map(item) }] : []),
     ],
     pathname,

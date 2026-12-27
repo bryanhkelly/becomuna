@@ -118,7 +118,7 @@ export function ClassroomVideo({
     source.error || mediaError
       ? {
           kind: 'error',
-          message: 'Video unavailable. Request a fresh authorized video link.',
+          message: 'Video unavailable. Ask for a new video link.',
         }
       : source.data && !source.loading
         ? { kind: 'ready', src: source.data }

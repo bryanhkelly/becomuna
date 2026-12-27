@@ -25,8 +25,8 @@ function CurriculumWorkspace() {
       <CurriculumLibraryView
         frameId="main-content"
         title="Curriculum Studio"
-        subtitle="Governed asset rights, independent review, immutable versions, and explicit Class adoption."
-        unavailable="Connect an authorized session. Authoring, review, publication, and adoption are protected operations."
+        subtitle="Write, review and publish curriculum, then choose it for a class."
+        unavailable="Sign in to work on curriculum."
       />
     );
 
@@ -34,7 +34,7 @@ function CurriculumWorkspace() {
     <CurriculumLibraryView
       frameId="main-content"
       title="Curriculum Studio"
-      subtitle="Governed asset rights, independent review, immutable versions, and explicit Class adoption."
+      subtitle="Write, review and publish curriculum, then choose it for a class."
       workflow={{
         importPlan: {
           form: <CurriculumPlanImport />,
@@ -164,7 +164,7 @@ function CurriculumWorkspace() {
                     2,
                   ),
                   description:
-                    'Build units, lessons and activities. Optional asset references must have authorized content rights.',
+                    'Build units, lessons and activities. Only add files you have the right to use.',
                 },
               ]}
               submitLabel="Create draft"

@@ -15,7 +15,10 @@ import { useDirectoryOrganization } from '../lib/directory-organization.js';
 import { useEnrollmentPlacements } from '../lib/enrollment-queries.js';
 import { queryView } from '../lib/page-state.js';
 import { deploymentRecordLink } from '../lib/person-record-links.js';
-import { usePersonNames } from '../lib/person-names.js';
+import {
+  usePersonNames,
+  usePersonPageOrganization,
+} from '../lib/person-names.js';
 import { personLabel } from '../lib/person-record.js';
 import { useSdkQuery } from '../lib/query.js';
 import { recordPath } from '../lib/record-routes.js';
@@ -57,6 +60,7 @@ const schoolLinks = {
 export function RegistrarSchoolPage({ kind }: { kind: Kind }) {
   const { client, headers, scopeKey, operationId } = useScopedSdk();
   const directoryOrganization = useDirectoryOrganization();
+  const personPageOrganization = usePersonPageOrganization();
   const personNames = usePersonNames(directoryOrganization);
   const placements = useEnrollmentPlacements();
   const students = useSdkQuery(
@@ -118,7 +122,7 @@ export function RegistrarSchoolPage({ kind }: { kind: Kind }) {
           records: (
             <PersonRecordLinks
               personId={item.personId}
-              organizationId={directoryOrganization}
+              organizationId={personPageOrganization(item.personId)}
               label={`Records for student ${item.studentNumber}`}
             />
           ),

@@ -48,7 +48,7 @@ export function PersonRecordLinks({
 }: {
   personId: string;
   classId?: string;
-  /** From `useDirectoryOrganization`; adds the person record when present. */
+  /** From `usePersonPageOrganization`; opens the person's page when present. */
   organizationId?: string | undefined;
   label: string;
 }) {

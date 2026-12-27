@@ -36,10 +36,10 @@ The only new address is the shared Work queue, which replaces `/teaching/gradebo
 | Facilitator | Home, My Sessions, People, Calendar, Messages                                               | Adds People                                                                   |
 | Registrar   | Home, Work queue, Enrollment, Student records, People, Calendar, Messages                   | Adds Work queue, Student records, People and Messages                         |
 | Site leader | Home, Work queue, People, Programs, Curriculum, Marketplace, Operations, Calendar, Messages | Adds Work queue, Curriculum and Marketplace; Messages replaces Communications |
-| Executive   | Home, Intelligence, Calendar, Messages                                                      | Adds Messages                                                                 |
-| Platform    | Home, Accounts, Launch approvals, Intelligence, Calendar, Messages                          | Adds Accounts and Messages                                                    |
+| Executive   | Home, Reports, Calendar, Messages                                                           | Adds Messages                                                                 |
+| Platform    | Home, Accounts, Launch approvals, Reports, Calendar, Messages                               | Adds Accounts and Messages                                                    |
 
-Someone with several roles sees one combined menu without repeats. Home follows the role of the selected workspace. Every item that can appear in a menu has its own icon, and a test fails if two share one.
+Someone with several roles sees one combined menu without repeats. When some of those roles are work and others are their own, the menu is grouped: Home, then Work, then Family (or Learning), then what both share. Home follows the role of the selected workspace. Every item that can appear in a menu has its own icon, and a test fails if two share one.
 
 ### On a phone
 
@@ -53,7 +53,7 @@ A bar at the bottom holds four items and More, which opens the full menu. Someon
 | Facilitator      | Home, My Sessions, Calendar, Messages         |
 | Registrar        | Home, Work queue, Enrollment, Student records |
 | Site leader      | Home, Work queue, People, Messages            |
-| Executive        | Home, Intelligence, Calendar, Messages        |
+| Executive        | Home, Reports, Calendar, Messages             |
 | Platform         | Home, Accounts, Launch approvals, Messages    |
 | Student services | Home, Student services, Calendar, Messages    |
 | Finance          | Home, Finance, Calendar, Messages             |
@@ -282,11 +282,11 @@ For everyone with a workspace.
 
 One page for everyone, with contents that depend on role. Two exist today: a personal one and the organization's. See "People and Messages" above.
 
-| Address                                           | Decision         | What happens                                                                                                               | Basis    |
-| ------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------- | -------- |
-| `/people`                                         | Menu             | In the menu for site leaders, registrars and room facilitators. Everyone else opens it from the People button in Messages. | Proposed |
-| `/organizations/:organizationId/people`           | Merge            | Into People, as its invite and access management. One People destination, not two.                                         | Proposed |
-| `/organizations/:organizationId/people/:personId` | Open from record | Opened from any person's name. Records, attendance and support for that person start here.                                 | Demo     |
+| Address                                           | Decision         | What happens                                                                                                                     | Basis    |
+| ------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `/people`                                         | Menu             | In the menu for site leaders, registrars and room facilitators. Everyone else opens it from the People button in Messages.       | Proposed |
+| `/organizations/:organizationId/people`           | Merge            | Into People, as its invite and access management. One People destination, not two.                                               | Proposed |
+| `/organizations/:organizationId/people/:personId` | Open from record | Opened from any person's name. Records, attendance and support for that person start here. Built for lists that name the person. | Demo     |
 
 ### Programs and Curriculum (site leader)
 
@@ -349,21 +349,21 @@ For registrars. A site leader reaches Enrollment through Operations.
 
 Update the existing site settings page, which already has sections for profile, rooms, documents, approval and website.
 
-| Address                                                                                          | Decision         | What happens                                                                                             | Basis    |
-| ------------------------------------------------------------------------------------------------ | ---------------- | -------------------------------------------------------------------------------------------------------- | -------- |
-| `/site/settings`                                                                                 | Menu             | "Operations". Opens the current site.                                                                    | Demo     |
-| `/organizations/:organizationId/sites/:siteId/settings`                                          | Open from record | The page Operations opens. **Site qualification and operating authorization join its Approval section.** | Demo     |
-| `/organizations/:organizationId/sites/:siteId/settings/:section`                                 | Open from record | Its sections.                                                                                            | Existing |
-| `/organizations/:organizationId/operations/:operationId/sites/:siteId/website`                   | Open from record | Opened from the Website section.                                                                         | Demo     |
-| `/website-templates`                                                                             | Merge            | Into Website, as "Choose a design". It is already linked there.                                          | Proposed |
-| `/organizations/:organizationId/sites/:siteId/launch`                                            | Open from record | Opened from site setup until the site is live.                                                           | Demo     |
-| `/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId`        | Open from record | Opened from site setup.                                                                                  | Existing |
-| `/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId/studio` | Open from record | Opened from site setup.                                                                                  | Existing |
-| `/site/new`                                                                                      | Open from record | A Create site action on the organization, and the sign-in page.                                          | Demo     |
+| Address                                                                                          | Decision         | What happens                                                                                                             | Basis    |
+| ------------------------------------------------------------------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------ | -------- |
+| `/site/settings`                                                                                 | Menu             | "Operations". What needs attention, the person's sites, then students, communications, money and organization. Built.    | Demo     |
+| `/organizations/:organizationId/sites/:siteId/settings`                                          | Open from record | A site's settings, opened from Operations. **Site qualification and operating authorization join its Approval section.** | Demo     |
+| `/organizations/:organizationId/sites/:siteId/settings/:section`                                 | Open from record | Its sections.                                                                                                            | Existing |
+| `/organizations/:organizationId/operations/:operationId/sites/:siteId/website`                   | Open from record | Opened from the Website section.                                                                                         | Demo     |
+| `/website-templates`                                                                             | Merge            | Into Website, as "Choose a design". It is already linked there.                                                          | Proposed |
+| `/organizations/:organizationId/sites/:siteId/launch`                                            | Open from record | Opened from site setup until the site is live.                                                                           | Demo     |
+| `/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId`        | Open from record | Opened from site setup.                                                                                                  | Existing |
+| `/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId/studio` | Open from record | Opened from site setup.                                                                                                  | Existing |
+| `/site/new`                                                                                      | Open from record | A Create site action on the organization, and the sign-in page.                                                          | Demo     |
 
 ### Operations: organization (site leader)
 
-Update the existing organization record. It already has section navigation, but with up to 12 entries in one flat list. Group them as People and partners, Communications, Finance, and Settings.
+Update the existing organization record. It already has section navigation, but with up to 12 entries in one flat list. Group them as People and partners, Communications, Finance, and Settings. Built.
 
 | Address                                                | Decision         | What happens                                                                                | Basis    |
 | ------------------------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------- | -------- |

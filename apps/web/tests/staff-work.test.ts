@@ -174,32 +174,28 @@ void test('duties leave the list when released or over', () => {
 });
 
 void test('registrar requests show names, never ids, and only what can be decided', () => {
-  const names = new Map([['p1', 'Mila Harbor']]);
   const notice = (learnerId: string, state = 'submitted') =>
     as<Arg<typeof absenceNoticeTasks>>({
       noticeId: learnerId,
       learnerId,
+      learnerName: learnerId === 'p1' ? 'Mila Harbor' : 'Ana Reyes',
       state,
     });
   assert.deepEqual(
     absenceNoticeTasks(
       [notice('p1'), notice('p2'), notice('p1', 'acknowledged')],
-      names,
       today,
     ).map((item) => item.title),
-    ['Mila Harbor', 'A learner outside your directory'],
+    ['Mila Harbor', 'Ana Reyes'],
   );
   const excuse = (decision: string, reviewable: boolean) =>
     as<Arg<typeof excuseTasks>>({ learnerId: 'p1', decision, reviewable });
   assert.equal(
-    excuseTasks(
-      [
-        excuse('pending', true),
-        excuse('pending', false),
-        excuse('approved', true),
-      ],
-      names,
-    ).length,
+    excuseTasks([
+      excuse('pending', true),
+      excuse('pending', false),
+      excuse('approved', true),
+    ]).length,
     1,
   );
   const change = (state: string, guardianState: string) =>
@@ -347,7 +343,6 @@ void test('Home lists the most urgent kind first and says what is overdue', () =
 });
 
 void test('only work with a real date is overdue, and each item opens itself', () => {
-  const names = new Map<string, string>();
   const notice = (attendanceDate: string) =>
     as<Arg<typeof absenceNoticeTasks>>({
       noticeId: 'n1',
@@ -358,7 +353,7 @@ void test('only work with a real date is overdue, and each item opens itself', (
   const row = (item: WorkTask | undefined) => [item?.urgency, item?.href];
   assert.deepEqual(
     ['2026-12-26', today, '2026-12-28'].map((date) =>
-      row(absenceNoticeTasks([notice(date)], names, today)[0]),
+      row(absenceNoticeTasks([notice(date)], today)[0]),
     ),
     ['overdue', 'today', 'waiting'].map((urgency) => [
       urgency,
@@ -367,18 +362,15 @@ void test('only work with a real date is overdue, and each item opens itself', (
   );
   assert.deepEqual(
     row(
-      excuseTasks(
-        [
-          as<Arg<typeof excuseTasks>>({
-            requestId: 'e1',
-            learnerId: 'p',
-            decision: 'pending',
-            reviewable: true,
-            attendanceDate: '2026-12-01',
-          }),
-        ],
-        names,
-      )[0],
+      excuseTasks([
+        as<Arg<typeof excuseTasks>>({
+          requestId: 'e1',
+          learnerId: 'p',
+          decision: 'pending',
+          reviewable: true,
+          attendanceDate: '2026-12-01',
+        }),
+      ])[0],
     ),
     ['waiting', '/attendance?excuse=e1'],
   );

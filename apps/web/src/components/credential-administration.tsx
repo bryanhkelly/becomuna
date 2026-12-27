@@ -398,10 +398,7 @@ export function useCredentialAdministrationProps({
     responsibilities,
     responsibility: modes[permission],
     onResponsibilityChange,
-    definitions: queryView(
-      definitions,
-      'Loading authorized credential definitions.',
-    ),
+    definitions: queryView(definitions, 'Loading credential definitions.'),
     definitionItems: versions.map(definitionRow),
     definitionsIncomplete: definitions.data?.complete === false,
     onRetryDefinitions: () => void definitions.refetch(),
@@ -432,7 +429,7 @@ export function useCredentialAdministrationProps({
     ...(issuing
       ? {
           issuances: {
-            state: queryView(records, 'Loading authorized issuance history.'),
+            state: queryView(records, 'Loading issuance history.'),
             items: issuances.map(issuanceRow),
             incomplete: records.data?.complete === false,
             onRetry: () => void records.refetch(),
@@ -456,10 +453,7 @@ export function useCredentialAdministrationProps({
           issueForm: {
             ...issueForm,
             ...(isClass ? { versionOptions } : {}),
-            eligibility: queryView(
-              eligible,
-              'Checking authorized completion evidence.',
-            ),
+            eligibility: queryView(eligible, 'Checking completed work.'),
             eligibleOptions,
             eligibilityIncomplete: eligible.data?.complete === false,
             onRetryEligibility: () => void eligible.refetch(),

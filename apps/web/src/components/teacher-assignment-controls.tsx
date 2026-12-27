@@ -138,9 +138,7 @@ export function AssignmentAuthoringPanel({
           },
         }),
       );
-      setNotice(
-        `Assignment published for ${result.recipientCount} authorized recipients.`,
-      );
+      setNotice(`Assignment published for ${result.recipientCount} learners.`);
       setDraft(undefined);
       setTitle('');
       setInstructions('');
@@ -303,7 +301,7 @@ export function SubmissionReviewItem({
     if (!revisionId || dirty) return;
     if (
       !(await confirmation.ask(
-        'Release this exact grade revision to authorized readers?',
+        'Release this grade to the learner and their guardians?',
       ))
     ) {
       return;

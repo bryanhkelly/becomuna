@@ -131,13 +131,13 @@ export function InstitutionalSettingsPage() {
     <Panel title="Sites" description="Select a site to manage its settings.">
       {sites.data?.complete === false ? (
         <Notice tone="attention">
-          Additional sites may exist. This directory displays only the bounded
-          portion returned so far.
+          More sites may exist. This list shows only the portion returned so
+          far.
         </Notice>
       ) : null}
       <DirectoryTable
         label="Site settings"
-        caption="Authorized sites for the current organization."
+        caption="Sites in this organization."
         rows={sites.data?.items ?? []}
         columns={columns}
         rowKey={(site) => site.id}

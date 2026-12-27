@@ -44,7 +44,7 @@ function AuthorityRows({
             key={item.authorityId}
             title={name}
             href={personRecordHref(organizationId, item.personId)}
-            context={`Authorized for ${authorityAreas(item.scope)}`}
+            context={`May decide ${authorityAreas(item.scope)}`}
             detail={
               item.revokedAt
                 ? `Revoked ${formatDate(item.revokedAt)}`

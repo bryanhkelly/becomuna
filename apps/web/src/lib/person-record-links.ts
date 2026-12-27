@@ -9,9 +9,13 @@ export type PersonRecordLink = RecordLink;
 export function personRecordLinks(input: {
   personId: string;
   classId?: string;
-  /** Present when the viewer reads this organization's people directory. */
-  organizationId?: string;
+  /** Present when the viewer can open this person's page there. */
+  organizationId?: string | undefined;
 }): PersonRecordLink[] {
+  // Their page holds attendance, issued records and support, so it is the one
+  // place to go for anyone who may open it.
+  if (input.organizationId)
+    return [personPageLink(input.organizationId, input.personId)];
   const personId = encodeURIComponent(input.personId);
   const links: PersonRecordLink[] = [
     {
@@ -19,14 +23,6 @@ export function personRecordLinks(input: {
       label: 'Attendance',
     },
   ];
-  if (input.organizationId)
-    links.unshift(
-      recordLink({
-        kind: 'person',
-        organizationId: input.organizationId,
-        personId: input.personId,
-      }),
-    );
   if (input.classId) {
     const classId = encodeURIComponent(input.classId);
     links.unshift(classCurriculumLink(input.classId));
@@ -42,6 +38,14 @@ export function personRecordLinks(input: {
   return links;
 }
 
+/** The one page about a person, whichever list named them. */
+function personPageLink(
+  organizationId: string,
+  personId: string,
+): PersonRecordLink {
+  return recordLink({ kind: 'person', organizationId, personId });
+}
+
 /** Links already present on a site session attendance row. */
 export function siteSessionRecordLinks(input: {
   learnerId: string;
@@ -49,7 +53,13 @@ export function siteSessionRecordLinks(input: {
   occurrenceId: string;
   teacher: boolean;
   instructional: boolean;
+  organizationId?: string | undefined;
 }): PersonRecordLink[] {
+  if (input.organizationId)
+    return [
+      classRecordLink(input.classId),
+      personPageLink(input.organizationId, input.learnerId),
+    ];
   const personId = encodeURIComponent(input.learnerId);
   const occurrenceId = encodeURIComponent(input.occurrenceId);
   const links: PersonRecordLink[] = [classRecordLink(input.classId)];
@@ -87,7 +97,10 @@ export function classRosterRecordLinks(input: {
   classId: string;
   teacher: boolean;
   instructional: boolean;
+  organizationId?: string | undefined;
 }): PersonRecordLink[] {
+  if (input.organizationId)
+    return [personPageLink(input.organizationId, input.personId)];
   const personId = encodeURIComponent(input.personId);
   const classId = encodeURIComponent(input.classId);
   const links: PersonRecordLink[] = [];

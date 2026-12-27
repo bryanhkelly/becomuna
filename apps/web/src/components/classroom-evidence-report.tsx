@@ -64,7 +64,7 @@ export function ClassroomEvidenceReport({
   return (
     <Panel
       title="Four-week Classroom Connect evidence"
-      description="Assigned sessions, released activities and recorded participant responses in an authorized workspace."
+      description="Sessions, released activities and what participants answered."
     >
       <p>
         Choose a local start date. The period covers 28 calendar days, using
@@ -268,7 +268,7 @@ function ClassroomEvidenceRows({
             render: (row) => row.status,
           },
         ]}
-        loading={query.loading ? 'Loading authorized run evidence.' : false}
+        loading={query.loading ? 'Loading run evidence.' : false}
         {...(query.error ? { error: 'Classroom evidence unavailable.' } : {})}
         empty={<EmptyState title="No matching assigned sessions" />}
         onRetry={() => void query.refetch()}

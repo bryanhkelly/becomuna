@@ -91,7 +91,7 @@ function PurchasingWorkspace({ organizationId }: { organizationId: string }) {
         throw new Error('Confirm purchase terms first.');
       }
       if (!options.some((item) => item.value === draft.deploymentId)) {
-        throw new Error('Select an authorized deployment.');
+        throw new Error('Choose a site program.');
       }
       const quantity = Number(draft.quantity);
       if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10000) {
@@ -190,7 +190,7 @@ function PurchasingWorkspace({ organizationId }: { organizationId: string }) {
           <CurriculumPayablesSection organizationId={organizationId} />
         </>
       }
-      deployments={queryView(deployments, 'Loading deployments.')}
+      deployments={queryView(deployments, 'Loading site programs.')}
       onRetryDeployments={() => void deployments.refetch()}
       canGoToFirstPage={Boolean(cursor) && !deployments.loading}
       canGoToNextPage={

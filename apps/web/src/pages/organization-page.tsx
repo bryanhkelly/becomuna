@@ -1,6 +1,6 @@
 import { useAddressName } from '../lib/use-address-name.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { Button, Notice } from '@becomuna/brentwood';
+import { Button, Panel, Stack } from '@becomuna/brentwood';
 import {
   OrganizationRecordPage as OrganizationRecordView,
   type OrganizationRecordPageProps,
@@ -13,6 +13,7 @@ import {
   requiredError,
   useAdministrationForm,
 } from '../lib/administration-form.js';
+import { RecordLinks } from '../components/person-record-links.js';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
@@ -194,37 +195,47 @@ export function OrganizationPage() {
     kind: 'organization',
     organizationId: organizationId,
   });
-  const administrationLinks = [
-    { label: 'Overview', href: base },
-    { label: 'People and access', href: `${base}/people` },
-    { label: 'Networks and affiliations', href: `${base}/relationships` },
-    { label: 'Classification', href: `${base}/classification` },
-    ...(canManage
-      ? [
-          { label: 'Surveys', href: `${base}/surveys` },
-          { label: 'Campaigns', href: `${base}/campaigns` },
-          { label: 'Urgent alerts', href: `${base}/alerts` },
-        ]
-      : []),
-    ...(capabilities.includes('read_finance')
-      ? [{ label: 'Billing', href: `${base}/billing` }]
-      : []),
-    ...(capabilities.includes('write_finance')
-      ? [{ label: 'Purchasing and licensing', href: `${base}/purchasing` }]
-      : []),
-    ...(canManage || capabilities.includes('write_finance')
-      ? [{ label: 'Funding', href: `${base}/funding` }]
-      : []),
-    ...(capabilities.includes('write_enrollment')
-      ? [
-          {
-            label: 'Professional services',
-            href: `${base}/professional-services`,
-          },
-        ]
-      : []),
-    { label: 'Settings', href: `${base}/settings` },
-  ];
+  const financeReader = capabilities.includes('read_finance');
+  const financeWriter = capabilities.includes('write_finance');
+  const link = (label: string, path: string, shown = true) =>
+    shown ? [{ label, href: `${base}${path}` }] : [];
+  const sections = [
+    {
+      title: 'People and partners',
+      links: [
+        ...link('People and access', '/people'),
+        ...link('Networks and affiliations', '/relationships'),
+        ...link(
+          'Professional services',
+          '/professional-services',
+          capabilities.includes('write_enrollment'),
+        ),
+      ],
+    },
+    {
+      title: 'Communications',
+      links: [
+        ...link('Urgent alerts', '/alerts', canManage),
+        ...link('Campaigns', '/campaigns', canManage),
+        ...link('Surveys', '/surveys', canManage),
+      ],
+    },
+    {
+      title: 'Finance',
+      links: [
+        ...link('Billing', '/billing', financeReader),
+        ...link('Purchasing and licensing', '/purchasing', financeWriter),
+        ...link('Funding', '/funding', canManage || financeWriter),
+      ],
+    },
+    {
+      title: 'Settings',
+      links: [
+        ...link('Organization settings', '/settings'),
+        ...link('Classification', '/classification'),
+      ],
+    },
+  ].filter((section) => section.links.length);
 
   const data = record.data;
   const state: OrganizationRecordPageProps['state'] = data
@@ -232,7 +243,7 @@ export function OrganizationPage() {
         kind: 'ready',
         record: {
           name: data.name,
-          subtitle: data.legalName || 'Authorized organization record',
+          subtitle: data.legalName || 'Organization',
           status: { label: data.status, tone: 'neutral' },
           facts: [
             { label: 'Organization ID', value: <code>{data.id}</code> },
@@ -258,7 +269,7 @@ export function OrganizationPage() {
             onRetry: () => void operations.refetch(),
             description:
               'Institutional, school, community, and partner activity under this organization.',
-            caption: 'Authorized operations in deterministic order.',
+            caption: 'Operations in this organization.',
             empty: { title: 'No operations found' },
           },
           sites: {
@@ -276,9 +287,8 @@ export function OrganizationPage() {
             loading: sites.loading ? 'Loading sites.' : false,
             ...errorProp(sites.error),
             onRetry: () => void sites.refetch(),
-            description:
-              'Authorized learning and service locations for the organization.',
-            caption: 'Actual location, timezone, kind, and persisted status.',
+            description: 'The places this organization teaches.',
+            caption: 'Each site, where it is and its status.',
             empty: { title: 'No sites found' },
           },
         },
@@ -290,7 +300,7 @@ export function OrganizationPage() {
         }
       : {
           kind: 'loading',
-          message: 'Reading the persisted organization record.',
+          message: 'Loading organization.',
         };
 
   return (
@@ -327,12 +337,14 @@ export function OrganizationPage() {
           </Button>
         </>
       }
-      administrationLinks={administrationLinks}
       rail={
-        <Notice tone="success">
-          These views are independent API readbacks. Creation does not imply
-          accreditation, operating approval, ownership, or public publication.
-        </Notice>
+        <Stack>
+          {sections.map((section) => (
+            <Panel key={section.title} title={section.title}>
+              <RecordLinks label={section.title} links={section.links} />
+            </Panel>
+          ))}
+        </Stack>
       }
       {...(canEstablish
         ? {

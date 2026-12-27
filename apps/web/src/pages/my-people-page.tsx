@@ -18,6 +18,7 @@ import { AddPersonDrawer } from '../components/add-person-drawer.js';
 import { unwrap } from '../lib/api.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDateTime } from '../lib/format.js';
+import { useMyPeople } from '../lib/person-names.js';
 import { queryView } from '../lib/page-state.js';
 import { personRecordHref, readableCode } from '../lib/person-record.js';
 import { sessionCircles } from '../lib/session-people.js';
@@ -243,9 +244,7 @@ export function MyPeoplePage({
   const [editingContact, setEditingContact] = useState<
     string | null | undefined
   >(undefined);
-  const people = useSdkQuery(`${scopeKey}:me:people`, async (signal) =>
-    unwrap(await client.GET('/api/v1/me/people', { signal })),
-  );
+  const people = useMyPeople();
   const sharing = useSdkQuery(
     `${scopeKey}:me:contact-sharing`,
     async (signal) =>
@@ -884,7 +883,7 @@ export function MyPeoplePage({
               title={choosing ? 'No one to message yet' : 'No people yet'}
               description={
                 choosing
-                  ? 'You can write to the teachers, learners and guardians in your classes once you share a class.'
+                  ? 'You can write to people once they share a class with you, or with a child in your care.'
                   : organizations.length > 0
                     ? 'People appear here when they join your organizations, or when you join a class, teach one, or care for a learner.'
                     : 'People appear here when you join a class, teach one, care for a learner, or work with others in an organization.'

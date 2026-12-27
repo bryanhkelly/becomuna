@@ -21,7 +21,7 @@ function jsonOf(value: unknown): string {
   try {
     return JSON.stringify(value, null, 2);
   } catch {
-    return 'This authorized scoring value could not be displayed.';
+    return 'This score could not be shown.';
   }
 }
 
@@ -140,7 +140,7 @@ export function AssessmentScoringPage() {
   return (
     <AssessmentScoringView
       frameId="main-content"
-      title="Authorized scoring assignment"
+      title="Scoring assignment"
       context="Score exact response revisions, preserve answer-key secrecy, and finalize only complete accepted attempts."
       actions={
         <Button asChild variant="secondary">
@@ -214,7 +214,7 @@ export function AssessmentScoringPage() {
               ...(draft?.error ? { error: draft.error } : {}),
             };
           }),
-        'Authorized responses could not be loaded.',
+        'The responses could not be loaded.',
       )}
       onRetry={() => void responses.refetch()}
       selected={selected || items[0]?.responseId || ''}

@@ -12,6 +12,7 @@ import {
   requiredError,
   useAdministrationForm,
 } from '../lib/administration-form.js';
+import { formatDate } from '../lib/format.js';
 import { unwrap } from '../lib/api.js';
 import { institutionalScopeLink } from '../lib/person-record-links.js';
 import { queryView } from '../lib/page-state.js';
@@ -83,7 +84,7 @@ export function InstitutionalRelationshipsPage() {
     state: item.state,
     source: scopeReference(organizationId, item.sourceKind, item.sourceId),
     target: scopeReference(organizationId, item.targetKind, item.targetId),
-    effectivePeriod: `${item.validFrom || 'not accepted'} - ${item.validTo || 'open'}`,
+    effectivePeriod: `${formatDate(item.validFrom, { empty: 'Not accepted' })} to ${formatDate(item.validTo, { empty: 'no end date' })}`,
     acceptedBy: item.acceptedBy || 'Not accepted',
   }));
 
@@ -175,7 +176,7 @@ export function InstitutionalRelationshipsPage() {
     <InstitutionalRelationshipsView
       frameId="main-content"
       title="Networks and affiliations"
-      description="Formal relationship proposals, target-actor acceptance, and bounded revocation."
+      description="Propose, accept and end relationships with other organizations."
       breadcrumbs={
         <>
           <Link to="/organizations">Organizations</Link>

@@ -50,7 +50,7 @@ import {
   useAdministrationForm,
 } from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
-import { formatDateTime } from '../lib/format.js';
+import { formatDate, formatDateTime } from '../lib/format.js';
 import { queryView } from '../lib/page-state.js';
 import { applicationUrl, staffInvitationMessage } from '../lib/share.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
@@ -744,7 +744,7 @@ export function InstitutionalPeoplePage({
     role: readableCode(item.roleCode),
     status: readableCode(item.state),
     scope: scopeRecord(organizationId, item, scopeNames),
-    effectivePeriod: `${item.validFrom || 'pending'} - ${item.validTo || 'open'}`,
+    effectivePeriod: `${formatDate(item.validFrom, { empty: 'Not started' })} to ${formatDate(item.validTo, { empty: 'no end date' })}`,
   }));
   const invitationRows: PeopleStaffInvitationRow[] = (
     invitations.data?.items ?? []

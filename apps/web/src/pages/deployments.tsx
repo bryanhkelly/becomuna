@@ -150,7 +150,7 @@ function DeploymentWorkspace() {
   return (
     <DeploymentDirectoryView
       frameId="main-content"
-      title="Institutional deployments"
+      title="Site programs"
       subtitle="Local operating authority is a separate fact from publication, qualification, entitlement, or site discovery."
       actions={
         <Button type="button" variant="secondary" onClick={refresh}>
@@ -159,21 +159,20 @@ function DeploymentWorkspace() {
       }
       recordHref={(id) => recordPath({ kind: 'deployment', deploymentId: id })}
       table={{
-        label: 'Deployment directory',
+        label: 'Site programs',
         caption: 'Offerings deployed for the current institutional operation.',
         rows,
         state: configured
-          ? queryView(query, 'Loading deployments...')
+          ? queryView(query, 'Loading site programs.')
           : {
               kind: 'restricted',
-              message:
-                'Connect an authorized session. Deployment records are scoped to the verified actor and institutional context.',
+              message: 'Sign in to see your site programs.',
             },
         onRetry: refresh,
         empty: (
           <EmptyState
-            title="No deployments in scope"
-            description="Deploy an approved offering for an authorized operation and site context."
+            title="No site programs yet"
+            description="Run an approved program at one of your sites."
           />
         ),
       }}

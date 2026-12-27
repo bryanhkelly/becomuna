@@ -188,7 +188,7 @@ export function EnrollmentAccessPanel({
   return (
     <Panel
       title="Enrollment access"
-      description="Withdrawal is persisted by the enrollment command. Authorized historical records remain separate."
+      description="Leave this class. Your past records are kept."
     >
       <Button type="button" variant="destructive" onClick={() => setOpen(true)}>
         Withdraw from Class
@@ -197,7 +197,7 @@ export function EnrollmentAccessPanel({
       <ActionDialog
         open={open}
         title="Withdraw from this Class?"
-        description="Current restricted access will be rechecked by the API. Authorized historical records are not deleted."
+        description="Your access is checked again. Past records are not deleted."
         confirmLabel="Withdraw"
         destructive
         pending={pending}

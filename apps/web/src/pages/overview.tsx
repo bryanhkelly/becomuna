@@ -26,7 +26,7 @@ const destinations = [
       'Author, review and publish curriculum, local supplements and class tracks.',
   },
   {
-    title: 'Deployments',
+    title: 'Site programs',
     href: '/deployments',
     description: 'Offer a program at your organization and create its classes.',
   },

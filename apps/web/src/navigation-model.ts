@@ -102,7 +102,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'intelligence',
-      label: 'Intelligence',
+      label: 'Reports',
       icon: 'reporting',
       href: fixed('/intelligence'),
       visible: always,
@@ -330,7 +330,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
         ['program-overview', 'Programs', 'program', '/programs'],
         ['catalog', 'Catalog', 'program', '/catalog'],
         ['curriculum', 'Curriculum', 'document', '/curriculum'],
-        ['deployments', 'Deployments', 'site', '/deployments'],
+        ['deployments', 'Site programs', 'site', '/deployments'],
         ['classes', 'Classes', 'class', '/classes'],
         ['enrollments', 'Enrollment', 'studyGroup', '/enrollments'],
         ['completion', 'Completion policy', 'assessment', '/completion'],
@@ -826,6 +826,52 @@ export function menuDestinations(
       ? [destination]
       : [];
   });
+}
+
+export type MenuGroup = {
+  id: string;
+  label?: string;
+  items: readonly NavigationDestinationDefinition[];
+};
+
+const ownLifeRoles: readonly WorkspaceRole[] = ['family', 'learner'];
+
+/**
+ * The menu in groups. Someone who works here and also has children or classes
+ * of their own sees "Work" and "Family" (or "Learning") apart, with what both
+ * share listed once around them. Everyone else has one plain list.
+ */
+export function menuGroups(context: NavigationContext): readonly MenuGroup[] {
+  const menu = menuDestinations(context);
+  const roles = workspaceRoles(context);
+  const own = roles.filter((role) => ownLifeRoles.includes(role));
+  const work = roles.filter((role) => !ownLifeRoles.includes(role));
+  if (!own.length || !work.length) return [{ id: 'menu', items: menu }];
+  const inMenus = (named: readonly WorkspaceRole[], id: string) =>
+    named.some((role) => roleMenus[role].includes(id));
+  const home = menu.filter((item) => item.id === 'home');
+  const workOnly = menu.filter((item) => !inMenus(own, item.id));
+  const ownOnly = menu.filter((item) => !inMenus(work, item.id));
+  const shared = menu.filter(
+    (item) =>
+      !home.includes(item) &&
+      !workOnly.includes(item) &&
+      !ownOnly.includes(item),
+  );
+  return [
+    { id: 'menu', items: home },
+    { id: 'menu-work', label: 'Work', items: workOnly },
+    {
+      id: 'menu-own',
+      label: own.includes('family')
+        ? own.includes('learner')
+          ? 'Family and learning'
+          : 'Family'
+        : 'Learning',
+      items: ownOnly,
+    },
+    { id: 'menu-shared', items: shared },
+  ].filter((group) => group.items.length);
 }
 
 /**

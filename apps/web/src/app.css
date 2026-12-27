@@ -168,3 +168,8 @@
   max-width: 390px;
   margin-inline: auto;
 }
+
+/* Panels under a directory's search box. */
+.directory-sections {
+  margin-top: var(--space-standard);
+}

@@ -1,0 +1,117 @@
+import { Notice, QueryState } from '@becomuna/brentwood';
+import { iterateCollection, type paths } from '@becomuna/sdk';
+import { useEffect, useRef } from 'react';
+import { unwrap } from '../lib/api.js';
+import {
+  attendanceStates,
+  requiresEvidence,
+  type AttendanceState,
+} from '../lib/attendance-states.js';
+import { useSdkQuery } from '../lib/query.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { formText, OperationForm } from './operation-form.js';
+
+type DailyAttendance =
+  paths['/api/v1/daily-attendance']['get']['responses'][200]['content']['application/json']['items'][number];
+type RosterRow =
+  paths['/api/v1/daily-attendance/recording-roster']['get']['responses'][200]['content']['application/json']['items'][number];
+
+/**
+ * Corrects one official record. The day's room arrivals for the learner are
+ * read and attached, so nobody types a reference.
+ */
+export function AttendanceCorrectionForm({
+  operationId,
+  record,
+  onSaved,
+}: {
+  operationId: string;
+  record: DailyAttendance;
+  onSaved: () => Promise<void> | void;
+}) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  const container = useRef<HTMLDivElement>(null);
+  // The form opens below the records, so bring the person to it.
+  useEffect(() => container.current?.focus(), []);
+  const roster = useSdkQuery(
+    `${scopeKey}:attendance-roster:${operationId}:${record.attendanceDate}`,
+    (signal) =>
+      iterateCollection<RosterRow>(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/daily-attendance/recording-roster', {
+              headers,
+              signal,
+              params: {
+                query: {
+                  operationId,
+                  date: record.attendanceDate,
+                  limit: 50,
+                  ...(cursor ? { cursor } : {}),
+                },
+              },
+            }),
+          ),
+        { maxPages: 10, signal },
+      ),
+  );
+  const arrivals =
+    roster.data?.items.find((row) => row.enrollmentId === record.enrollmentId)
+      ?.presenceIds ?? [];
+  const options = attendanceStates.filter(
+    (state) => arrivals.length > 0 || !requiresEvidence(state.value),
+  );
+  return (
+    <div
+      ref={container}
+      tabIndex={-1}
+      role="group"
+      aria-label="Attendance correction"
+      className="page-stack"
+    >
+      <QueryState
+        loading={roster.loading ? 'Checking room arrivals.' : undefined}
+        error={roster.error instanceof Error ? roster.error.message : undefined}
+        onRetry={() => void roster.refetch()}
+      >
+        <Notice tone="info">
+          {arrivals.length
+            ? `Room arrivals recorded that day: ${arrivals.length}. They are attached when you choose present, late or partial.`
+            : 'No room arrival is recorded for that day, so only absent or excused can be chosen.'}
+        </Notice>
+        <OperationForm
+          fields={[
+            {
+              name: 'state',
+              label: 'Correct attendance to',
+              required: true,
+              type: 'select',
+              options,
+              ...(options.some((option) => option.value === record.state)
+                ? { initialValue: record.state }
+                : {}),
+            },
+          ]}
+          submitLabel="Save correction"
+          onSubmit={async (values) => {
+            const state = formText(values['state']) as AttendanceState;
+            return unwrap(
+              await client.POST('/api/v1/daily-attendance', {
+                headers,
+                body: {
+                  enrollmentId: record.enrollmentId,
+                  attendanceDate: record.attendanceDate,
+                  state,
+                  priorAttendanceId: record.id,
+                  presenceIds: requiresEvidence(state) ? arrivals : [],
+                  idempotencyKey: formText(values['idempotencyKey']),
+                },
+              }),
+            );
+          }}
+          onSuccess={() => void onSaved()}
+        />
+      </QueryState>
+    </div>
+  );
+}

@@ -1,5 +1,7 @@
 import { iterateCollection } from '@becomuna/sdk';
 import { unwrap } from './api.js';
+import { useDirectoryOrganization } from './directory-organization.js';
+import { personHref } from './person-record.js';
 import { useSdkQuery } from './query.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
 
@@ -50,4 +52,40 @@ export function usePersonNames(
     },
   );
   return names.data ?? empty;
+}
+
+/**
+ * The organization to open someone's page in, or undefined when the viewer
+ * has no page to open: a learner can be enrolled without a role in the
+ * organization, and the person page opens only for people with one.
+ */
+export function usePersonPageOrganization(): (
+  personId: string,
+) => string | undefined {
+  const organizationId = useDirectoryOrganization();
+  const names = usePersonNames(organizationId);
+  return (personId) => (names.has(personId) ? organizationId : undefined);
+}
+
+/** The people the viewer's classes, sessions, family and work connect them to. */
+export function useMyPeople() {
+  const { client, scopeKey } = useScopedSdk();
+  return useSdkQuery(`${scopeKey}:me:people`, async (signal) =>
+    unwrap(await client.GET('/api/v1/me/people', { signal })),
+  );
+}
+
+export function usePersonHref(): (personId: string) => string | undefined {
+  const recordOrganization = usePersonPageOrganization();
+  const people = useMyPeople();
+  return (personId) =>
+    personHref({
+      personId,
+      recordOrganizationId: recordOrganization(personId),
+      inMyPeople: Boolean(
+        people.data?.circles.some((circle) =>
+          circle.people.some((person) => person.personId === personId),
+        ),
+      ),
+    });
 }

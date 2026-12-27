@@ -1,3 +1,4 @@
+import { usePersonPageOrganization } from '../lib/person-names.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
@@ -84,7 +85,7 @@ export function SiteSessionAttendancePage({
             learnerId={learnerId}
           />
         ) : (
-          <Notice tone="info">Select an authorized operation and date.</Notice>
+          <Notice tone="info">Choose a workspace and a date.</Notice>
         )}
       </Panel>
     </PageFrame>
@@ -104,6 +105,7 @@ function SiteRoster({
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
   const { session } = useSession();
+  const personPageOrganization = usePersonPageOrganization();
   const teacher = hasWorkspaceExperience(session?.workspace, 'teacher');
   const instructional = hasWorkspaceExperience(
     session?.workspace,
@@ -142,6 +144,7 @@ function SiteRoster({
       occurrenceId: row.occurrenceId,
       teacher,
       instructional,
+      organizationId: personPageOrganization(row.learnerId),
     });
   const columns: DirectoryColumn<RosterRow>[] = [
     {
@@ -217,15 +220,13 @@ function SiteRoster({
         onRetry={() => void roster.refetch()}
         empty={
           <EmptyState
-            title="No authorized site session participants"
+            title="No one is expected at this session"
             description="Only exact-site, eligible participants are shown."
           />
         }
       />
       {roster.data && !roster.data.complete ? (
-        <Notice tone="attention">
-          Additional authorized participants may exist.
-        </Notice>
+        <Notice tone="attention">More participants may exist.</Notice>
       ) : null}
       {confirmation ? <Notice tone="success">{confirmation}</Notice> : null}
       {selected && selected.canRecord && !roster.loading && !roster.error ? (
@@ -248,7 +249,7 @@ function SiteRoster({
             fields={[
               {
                 name: 'state',
-                label: 'Explicit attendance decision',
+                label: 'Attendance',
                 type: 'select',
                 required: true,
                 options: [
@@ -306,9 +307,7 @@ function SiteRoster({
             }}
             onSuccess={() => {
               setSelection(undefined);
-              setConfirmation(
-                'Server accepted the session attendance decision.',
-              );
+              setConfirmation('Attendance saved.');
               void roster.refetch();
             }}
           />

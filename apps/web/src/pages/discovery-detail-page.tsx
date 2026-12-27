@@ -70,7 +70,7 @@ export function DiscoveryDetailPage() {
             {(admission) => (
               <DiscoveryDetailView
                 {...view}
-                title={data.name || 'Deployment'}
+                title={data.name || 'Site program'}
                 opportunity={opportunity}
                 purchase={purchase}
                 admission={admission}
@@ -80,7 +80,7 @@ export function DiscoveryDetailPage() {
         ) : (
           <DiscoveryDetailView
             {...view}
-            title={data.name || 'Deployment'}
+            title={data.name || 'Site program'}
             opportunity={opportunity}
             purchase={purchase}
           />

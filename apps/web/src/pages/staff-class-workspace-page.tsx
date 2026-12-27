@@ -27,6 +27,7 @@ import { ClassAnnouncementsPanel } from '../components/class-announcements-panel
 import { ClassRosterPanel } from '../components/class-roster-panel.js';
 import { ClassAssessmentsTab } from '../components/class-assessments-tab.js';
 import { useDirectoryOrganization } from '../lib/directory-organization.js';
+import { usePersonPageOrganization } from '../lib/person-names.js';
 import { useOptionalSdkQuery, useSdkQuery } from '../lib/query.js';
 import { matchesGradebookFilter } from '../lib/work-queues.js';
 import { useState } from 'react';
@@ -39,6 +40,7 @@ import { recordPath } from '../lib/record-routes.js';
 
 export function StaffClassWorkspacePage() {
   const directoryOrganization = useDirectoryOrganization();
+  const personPageOrganization = usePersonPageOrganization();
   const { classId = '' } = useParams();
   const { client, session, headers, scopeKey } = useScopedSdk();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -311,10 +313,10 @@ export function StaffClassWorkspacePage() {
           name:
             registration.data?.title || 'Teaching and facilitation workspace',
           subtitle:
-            'Authorized curriculum, schedule, roster, assignment review, and scoring views for this Class.',
+            'Curriculum, schedule, roster, assignments and scoring for this class.',
           facts: [
             {
-              label: 'Authorized view',
+              label: 'View',
               value: roles.join(', ') || 'No staff role',
             },
           ],
@@ -354,8 +356,7 @@ export function StaffClassWorkspacePage() {
             onRetry: () => void schedule.refetch(),
             ...(schedule.data && !schedule.data.complete
               ? {
-                  partial:
-                    'More sessions may exist beyond this bounded schedule.',
+                  partial: 'More sessions may exist than are shown here.',
                 }
               : {}),
             empty: { title: 'No scheduled occurrences' },
@@ -395,7 +396,7 @@ export function StaffClassWorkspacePage() {
           (data) =>
             bounded(
               data,
-              'More curriculum activities may exist beyond this bounded read.',
+              'More curriculum activities may exist than are shown here.',
             ),
         ),
       }}
@@ -407,7 +408,7 @@ export function StaffClassWorkspacePage() {
             <ClassRosterPanel
               classId={classId}
               roster={roster}
-              organizationId={directoryOrganization}
+              personPageOrganization={personPageOrganization}
             />
           ),
         },
@@ -486,7 +487,7 @@ export function StaffClassWorkspacePage() {
                     itemCount={assignments.data?.items.length ?? 0}
                     loadingLabel="Loading assignments."
                     emptyLabel="No assignments"
-                    incompleteLabel="More assignments may exist beyond this bounded read."
+                    incompleteLabel="More assignments may exist than are shown here."
                   >
                     <ul className="workspace-list">
                       {assignments.data?.items.map((item) => (
@@ -552,13 +553,13 @@ export function StaffClassWorkspacePage() {
                       loading: submissions.loading && !submissions.data,
                     }}
                     itemCount={visibleSubmissions.length}
-                    loadingLabel="Loading authorized submissions."
+                    loadingLabel="Loading submissions."
                     emptyLabel={
                       requestedSubmission
-                        ? 'Requested submission not found in authorized results'
+                        ? 'That submission was not found'
                         : 'No submissions'
                     }
-                    incompleteLabel="More submissions may exist beyond this bounded read."
+                    incompleteLabel="More submissions may exist than are shown here."
                   >
                     <ul className="workspace-list">
                       {visibleSubmissions.map((item) => (
@@ -616,7 +617,7 @@ export function StaffClassWorkspacePage() {
                 (data) =>
                   bounded(
                     data,
-                    'More gradebook revisions may exist beyond this bounded read.',
+                    'More gradebook revisions may exist than are shown here.',
                   ),
               ),
             },

@@ -25,6 +25,23 @@ export function personName(person: {
   return `${given} ${person.familyName}`.trim();
 }
 
+/**
+ * Where a person's name leads: their record when the viewer can open it,
+ * otherwise People, which everyone has, opened at that person. Undefined when
+ * neither would show them, so the name stays text.
+ */
+export function personHref(input: {
+  personId: string;
+  recordOrganizationId: string | undefined;
+  inMyPeople: boolean;
+}): string | undefined {
+  if (input.recordOrganizationId)
+    return personRecordHref(input.recordOrganizationId, input.personId);
+  return input.inMyPeople
+    ? `/people?person=${encodeURIComponent(input.personId)}`
+    : undefined;
+}
+
 /** The person's directory name when known, otherwise their identifier. */
 export function personLabel(
   names: ReadonlyMap<string, string>,

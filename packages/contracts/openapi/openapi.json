@@ -130368,6 +130368,7 @@
                           "attendanceId",
                           "enrollmentId",
                           "learnerId",
+                          "learnerName",
                           "operationId",
                           "attendanceDate",
                           "requestActorId",
@@ -130396,6 +130397,9 @@
                           "learnerId": {
                             "type": "string",
                             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "learnerName": {
+                            "type": "string"
                           },
                           "operationId": {
                             "type": "string",
@@ -130815,6 +130819,7 @@
                           "attendanceId",
                           "enrollmentId",
                           "learnerId",
+                          "learnerName",
                           "operationId",
                           "attendanceDate",
                           "requestActorId",
@@ -130843,6 +130848,9 @@
                           "learnerId": {
                             "type": "string",
                             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "learnerName": {
+                            "type": "string"
                           },
                           "operationId": {
                             "type": "string",
@@ -132552,6 +132560,7 @@
                           "noticeId",
                           "enrollmentId",
                           "learnerId",
+                          "learnerName",
                           "operationId",
                           "programName",
                           "attendanceDate",
@@ -132574,6 +132583,9 @@
                           "learnerId": {
                             "type": "string",
                             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "learnerName": {
+                            "type": "string"
                           },
                           "operationId": {
                             "type": "string",
@@ -132979,6 +132991,7 @@
                           "noticeId",
                           "enrollmentId",
                           "learnerId",
+                          "learnerName",
                           "operationId",
                           "programName",
                           "attendanceDate",
@@ -133001,6 +133014,9 @@
                           "learnerId": {
                             "type": "string",
                             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "learnerName": {
+                            "type": "string"
                           },
                           "operationId": {
                             "type": "string",
@@ -157790,6 +157806,7 @@
                           "id",
                           "enrollmentId",
                           "learnerId",
+                          "learnerName",
                           "attendanceDate",
                           "state",
                           "recordedBy",
@@ -157808,6 +157825,9 @@
                           "learnerId": {
                             "type": "string",
                             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "learnerName": {
+                            "type": "string"
                           },
                           "attendanceDate": {
                             "type": "string",

@@ -29,7 +29,7 @@ void test('authorized empty roster is distinct from a denied or failed roster', 
       }}
     />,
   );
-  assert.ok(view.getByText('No authorized roster records'));
+  assert.ok(view.getByText('No one is on this roster yet'));
   view.rerender(
     <ClassRosterPanel
       classId="class-one"
@@ -40,8 +40,8 @@ void test('authorized empty roster is distinct from a denied or failed roster', 
       }}
     />,
   );
-  assert.equal(view.queryByText('No authorized roster records'), null);
-  assert.ok(view.getByText(/Additional authorized roster records/));
+  assert.equal(view.queryByText('No one is on this roster yet'), null);
+  assert.ok(view.getByText(/More roster records/));
   view.rerender(
     <ClassRosterPanel
       classId="class-one"
@@ -53,7 +53,7 @@ void test('authorized empty roster is distinct from a denied or failed roster', 
     />,
   );
   assert.ok(view.getByText('Roster access denied', { exact: false }));
-  assert.equal(view.queryByText('No authorized roster records'), null);
+  assert.equal(view.queryByText('No one is on this roster yet'), null);
   fireEvent.click(view.getByRole('button', { name: /retry/i }));
   assert.equal(retries, 1);
 });
@@ -145,7 +145,7 @@ void test('roster filters do not hide the bounded-read warning or claim there ar
     target: { value: 'active' },
   });
   assert.ok(view.getByText('No matching learners in the loaded roster'));
-  assert.ok(view.getByText(/Additional authorized roster records/));
+  assert.ok(view.getByText(/More roster records/));
   fireEvent.click(view.getByRole('button', { name: 'Clear filters' }));
   assert.ok(view.getByText('Ada Lovelace'));
   assert.ok(view.getByText('Grace Hopper'));

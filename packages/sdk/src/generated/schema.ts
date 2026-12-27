@@ -61587,6 +61587,7 @@ export interface operations {
                             attendanceId: string;
                             enrollmentId: string;
                             learnerId: string;
+                            learnerName: string;
                             operationId: string;
                             /** Format: date */
                             attendanceDate: string;
@@ -61746,6 +61747,7 @@ export interface operations {
                             attendanceId: string;
                             enrollmentId: string;
                             learnerId: string;
+                            learnerName: string;
                             operationId: string;
                             /** Format: date */
                             attendanceDate: string;
@@ -62377,6 +62379,7 @@ export interface operations {
                             noticeId: string;
                             enrollmentId: string;
                             learnerId: string;
+                            learnerName: string;
                             operationId: string;
                             programName: string;
                             /** Format: date */
@@ -62533,6 +62536,7 @@ export interface operations {
                             noticeId: string;
                             enrollmentId: string;
                             learnerId: string;
+                            learnerName: string;
                             operationId: string;
                             programName: string;
                             /** Format: date */
@@ -72194,6 +72198,7 @@ export interface operations {
                             id: string;
                             enrollmentId: string;
                             learnerId: string;
+                            learnerName: string;
                             /** Format: date */
                             attendanceDate: string;
                             state: string;

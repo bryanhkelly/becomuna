@@ -61,7 +61,7 @@ export function AuthCallbackPage() {
           </Button>
         </>
       ) : (
-        <Spinner label="Your identity and authorized workspace are being confirmed." />
+        <Spinner label="Signing you in." />
       )}
     </PageFrame>
   );

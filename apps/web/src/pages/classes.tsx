@@ -247,7 +247,7 @@ export function ClassesPage() {
       ? [
           {
             id: 'deployments',
-            title: 'Program offerings',
+            title: 'Site programs',
             items: deployments.map((deployment) => ({
               id: `deployment:${deployment.id}`,
               label: deployment.name,
@@ -303,7 +303,7 @@ export function ClassesPage() {
       query={text}
       onQueryChange={setText}
       searchLabel="Search classes"
-      searchPlaceholder="Search classes or program offerings"
+      searchPlaceholder="Search classes or site programs"
       {...(configured && classes.length
         ? {
             navigation: (
@@ -321,8 +321,8 @@ export function ClassesPage() {
         ? {
             summary:
               query.data?.complete === false
-                ? `${classes.length} authorized Classes from the first 1,000 program offerings; filter by program offering to see the rest`
-                : `${classes.length} authorized Classes`,
+                ? `${classes.length} classes from the first 1,000 site programs; filter by site program to see the rest`
+                : `${classes.length} classes`,
           }
         : {})}
       detailColumns={[
@@ -372,13 +372,13 @@ export function ClassesPage() {
             description={
               classes.length
                 ? 'Choose another view or clear the search.'
-                : 'Create a class on a deployment, or switch to another workspace.'
+                : 'Create a class in a site program, or switch to another workspace.'
             }
           />
         ) : (
           <EmptyState
-            title="Connect an authorized session"
-            description="Class projections are loaded from authorized deployment records."
+            title="Sign in to continue"
+            description="Your classes appear here once you sign in."
           />
         ),
       }}

@@ -787,7 +787,7 @@ export function App() {
     return (
       <PageFrame id="main-content" tabIndex={-1}>
         <h1 tabIndex={-1}>Restoring your session</h1>
-        <Spinner label="Checking your authorized workspace." />
+        <Spinner label="Opening your workspace." />
       </PageFrame>
     );
   }

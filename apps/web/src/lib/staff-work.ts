@@ -288,24 +288,15 @@ export function applicationReviewTasks(
   }));
 }
 
-/** A learner's name, or plain words when the directory does not hold it. */
-export function learnerName(
-  names: ReadonlyMap<string, string>,
-  learnerId: string,
-) {
-  return names.get(learnerId) ?? 'A learner outside your directory';
-}
-
 export function absenceNoticeTasks(
   items: readonly AbsenceNotice[],
-  names: ReadonlyMap<string, string>,
   today: string,
 ): WorkTask[] {
   return items
     .filter((item) => item.state === 'submitted')
     .map((item) => ({
       id: `absence-notice:${item.noticeId}`,
-      title: learnerName(names, item.learnerId),
+      title: item.learnerName,
       description: item.programName,
       dueLabel: `Absent ${formatDate(item.attendanceDate)}`,
       urgency: dayUrgency(item.attendanceDate, today),
@@ -316,15 +307,12 @@ export function absenceNoticeTasks(
     }));
 }
 
-export function excuseTasks(
-  items: readonly Excuse[],
-  names: ReadonlyMap<string, string>,
-): WorkTask[] {
+export function excuseTasks(items: readonly Excuse[]): WorkTask[] {
   return items
     .filter((item) => item.decision === 'pending' && item.reviewable)
     .map((item) => ({
       id: `excuse:${item.requestId}`,
-      title: learnerName(names, item.learnerId),
+      title: item.learnerName,
       description: item.requestReason,
       dueLabel: `Absent ${formatDate(item.attendanceDate)}`,
       urgency: 'waiting' as const,

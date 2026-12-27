@@ -126,9 +126,7 @@ export function DeploymentCredentialDraft({
         estimated study time or attendance alone.
       </Notice>
       {classes.data && !classes.data.complete ? (
-        <Notice tone="attention">
-          Additional authorized Classes may exist.
-        </Notice>
+        <Notice tone="attention">More Classes may exist.</Notice>
       ) : null}
       <OperationForm
         fields={[

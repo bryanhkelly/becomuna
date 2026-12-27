@@ -214,7 +214,7 @@ function AllOpportunities({ filter }: { filter: ReactNode }) {
     <BrentwoodDiscoveryPage
       frameId="main-content"
       title="Programs and Classes"
-      subtitle="Authorized published programs and deployed Class opportunities. A listing does not equal eligibility or enrollment."
+      subtitle="Programs and classes you can explore. Some have requirements to join."
       actions={
         <Inline>
           {filter}
@@ -230,8 +230,8 @@ function AllOpportunities({ filter }: { filter: ReactNode }) {
       state={collectionView(
         discovery,
         itemCount,
-        'Loading authorized learning opportunities.',
-        'More programs or deployments may exist beyond this bounded discovery read.',
+        'Loading learning opportunities.',
+        'More programs may exist than are shown here.',
       )}
       onRetry={() => void discovery.refetch().catch(() => undefined)}
       empty={
@@ -251,8 +251,8 @@ function AllOpportunities({ filter }: { filter: ReactNode }) {
               label="Deployed Classes"
               caption={
                 deployments.length === 1
-                  ? '1 deployment'
-                  : `${deployments.length} deployments`
+                  ? '1 site program'
+                  : `${deployments.length} site programs`
               }
               rows={deployments}
               rowKey={(row) => row.id}

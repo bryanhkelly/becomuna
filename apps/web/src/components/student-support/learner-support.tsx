@@ -67,7 +67,7 @@ export function LearnerSupport({
       ) : null}
       <Panel
         title="Support plans"
-        description="Goals, strategies and the actions that carry them out. Learners and authorized guardians see each plan's status in Student care."
+        description="Goals, strategies and the actions that carry them out. Learners and their guardians see each plan's status in Student care."
       >
         <QueryState
           state={queryView(plans, 'Loading support plans.')}

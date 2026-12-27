@@ -148,7 +148,7 @@ export function AssessmentAdministrationAccess({
       {administration.requiresAccessGrant ? (
         <Panel
           title="Learner access"
-          description="Grant an active learner in this Class a time-bounded window to start the assessment."
+          description="Choose a learner and when they may start the assessment."
         >
           <Stack>
             {lifecycle.grants.length ? (

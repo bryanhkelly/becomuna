@@ -15,7 +15,7 @@ Date: 2026-12-27. Product-owner directed, after a review of the [placement map](
 ## Limitations
 
 - The learner's form needs review by a safeguarding expert before learners use it. The support page around it still has Brentwood's wording for adults.
-- Nobody is notified when a report arrives; the safeguarding team sees it when they open their list. An organization without safeguarding intake switched on, or with fewer than two people able to handle reports, refuses reports. The learner is told to speak to an adult they trust, but only after writing the report, because no read says so beforehand.
+- Nobody is notified when a report arrives; the safeguarding team sees it when they open their list. ([Changed the same day](2026-12-27-safety-notices-operations-and-attendance.md), once its migration is applied.) An organization without safeguarding intake switched on, or with fewer than two people able to handle reports, refuses reports. The learner is told to speak to an adult they trust, but only after writing the report, because no read says so beforehand.
 - Who may message whom is unchanged. Conversations belong to a class, so registrars, executives and platform staff often have no one to choose.
 - Only work with a real date can be overdue. Excuses, submissions, applications and class changes have no deadline, so they are Waiting.
 - The next item is offered only for work opened from the queue, and is forgotten when the page is reloaded.

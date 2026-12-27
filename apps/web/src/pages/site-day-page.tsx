@@ -5,10 +5,9 @@ import {
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { Link as RouterLink } from 'react-router-dom';
+import { attendanceStateLabel } from '../lib/attendance-states.js';
+import { formatDate } from '../lib/format.js';
 import { unwrap } from '../lib/api.js';
-import { useDirectoryOrganization } from '../lib/directory-organization.js';
-import { usePersonNames } from '../lib/person-names.js';
-import { personLabel } from '../lib/person-record.js';
 import { useSdkQuery } from '../lib/query.js';
 import { localDateKey } from '../lib/school-operations.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -19,7 +18,6 @@ type DailyAttendance =
 
 export function SiteDayPage() {
   const { client, headers, scopeKey, operationId } = useScopedSdk();
-  const personNames = usePersonNames(useDirectoryOrganization());
   const today = localDateKey(new Date());
   const attendance = useSdkQuery(
     `${scopeKey}:site-day:${operationId ?? 'none'}`,
@@ -77,16 +75,13 @@ export function SiteDayPage() {
       state={recordWindow(attendance, () =>
         rows.map((item) => ({
           id: item.id,
-          learner: personLabel(personNames, item.learnerId),
-          date: item.attendanceDate,
-          enrollment: item.enrollmentId,
+          learner: item.learnerName,
+          date: formatDate(item.attendanceDate),
           status: {
-            label: item.state,
+            label: attendanceStateLabel(item.state),
             tone: 'info' as const,
           },
-          revision: item.supersedesId
-            ? `Supersedes ${item.supersedesId}`
-            : 'Initial record',
+          revision: item.supersedesId ? 'Correction' : 'First record',
           currency: 'Current',
         })),
       )}

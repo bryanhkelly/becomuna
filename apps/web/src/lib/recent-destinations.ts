@@ -44,7 +44,7 @@ export const recentDestinationKindLabels: Record<
   event: 'Event',
   organization: 'Organization',
   administration: 'Administration',
-  deployment: 'Deployment',
+  deployment: 'Site program',
 };
 
 /** Only same-application absolute paths without query strings or fragments. */

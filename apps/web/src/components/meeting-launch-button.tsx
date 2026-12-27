@@ -25,7 +25,7 @@ export function useMeetingLaunch() {
     if (active.current && !active.current.signal.aborted) return;
     const tab = window.open('about:blank', '_blank');
     if (!tab) {
-      setError('Allow pop-ups to open the authorized meeting in a new tab.');
+      setError('Allow pop-ups to open the meeting in a new tab.');
       return;
     }
     tab.opener = null;
@@ -56,7 +56,7 @@ export function useMeetingLaunch() {
       tab.close();
       if (!controller.signal.aborted) {
         setError(
-          'No authorized online meeting could be opened for this session. Verify the schedule or try again.',
+          'The online meeting could not be opened. Check the schedule or try again.',
         );
       }
     } finally {

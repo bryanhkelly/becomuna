@@ -79,7 +79,7 @@ export function ClassroomRehearsalPanel({
   return (
     <Panel
       title="Session rehearsal"
-      description="Preview authorized instructional video before opening the live classroom run."
+      description="Preview the video before you open the classroom."
     >
       {!enabled ? (
         <Notice tone="info">
@@ -99,7 +99,7 @@ export function ClassroomRehearsalPanel({
           empty={
             <EmptyState
               title="No rehearsal media"
-              description="This session has no authorized instructional video to preview yet."
+              description="This session has no video to preview yet."
             />
           }
         >
