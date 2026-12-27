@@ -2,6 +2,7 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   EmptyState,
+  Inline,
   QueryState,
   StatusBadge,
   Notice,
@@ -695,15 +696,19 @@ function AuthorizedMessages({
       <Panel
         title="Conversations"
         description="Internal messages and discussions only; external outreach campaigns are separate."
-        {...(classId
-          ? {}
-          : {
-              actions: (
-                <Button onClick={() => void navigate('/people?message=new')}>
-                  New message
-                </Button>
-              ),
-            })}
+        actions={
+          <Inline wrap>
+            {/* People is open to everyone, in their menu or not. */}
+            <Button variant="outline" onClick={() => navigate('/people')}>
+              People
+            </Button>
+            {classId ? null : (
+              <Button onClick={() => navigate('/people?message=new')}>
+                New message
+              </Button>
+            )}
+          </Inline>
+        }
       >
         <QueryState
           loading={inbox.loading ? 'Loading conversations.' : undefined}

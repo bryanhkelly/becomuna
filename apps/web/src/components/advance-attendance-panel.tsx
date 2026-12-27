@@ -16,7 +16,11 @@ import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { OperationForm, formText } from './operation-form.js';
-import { formatDateTime } from '../lib/format.js';
+import { RequestScope } from './request-scope.js';
+import { useDirectoryOrganization } from '../lib/directory-organization.js';
+import { formatDate, formatDateTime } from '../lib/format.js';
+import { usePersonNames } from '../lib/person-names.js';
+import { learnerName } from '../lib/staff-work.js';
 
 type Notice =
   paths['/api/v1/me/attendance-absence-notices']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -266,8 +270,11 @@ export function PersonalAdvanceAttendance({
 
 export function StaffAdvanceAttendance({
   operationId,
+  requested = null,
 }: {
   operationId: string;
+  /** Shows only this notice. */
+  requested?: string | null;
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
   const query = useSdkQuery(
@@ -291,6 +298,10 @@ export function StaffAdvanceAttendance({
         { signal, maxPages: 10 },
       ),
   );
+  const names = usePersonNames(useDirectoryOrganization());
+  const items = (query.data?.items ?? []).filter(
+    (notice) => !requested || notice.noticeId === requested,
+  );
   return (
     <Panel
       title="Advance absence notices"
@@ -306,41 +317,49 @@ export function StaffAdvanceAttendance({
         {query.data && !query.data.complete ? (
           <Notice tone="attention">Additional notice history may exist.</Notice>
         ) : null}
-        {query.data?.items.map((notice) => (
-          <Panel
-            key={notice.noticeId}
-            title={notice.attendanceDate}
-            description={notice.programName}
-          >
-            <p>Learner reference: {notice.learnerId}</p>
-            <StatusBadge>{notice.state}</StatusBadge>
-            <p>{notice.reason}</p>
-            {notice.state === 'submitted' ? (
-              <OperationForm
-                compact
-                fields={[]}
-                submitLabel="Acknowledge notice"
-                onSubmit={async (values) =>
-                  unwrap(
-                    await client.POST(
-                      '/api/v1/attendance-absence-notices/{noticeId}/resolve',
-                      {
-                        headers,
-                        params: { path: { noticeId: notice.noticeId } },
-                        body: {
-                          state: 'acknowledged',
-                          operationId,
-                          idempotencyKey: formText(values['idempotencyKey']),
+        <RequestScope
+          requested={requested}
+          ready={Boolean(query.data)}
+          found={items.length > 0}
+          allHref="/attendance"
+          allLabel="Show all attendance"
+        >
+          {items.map((notice) => (
+            <Panel
+              key={notice.noticeId}
+              title={formatDate(notice.attendanceDate)}
+              description={notice.programName}
+            >
+              <p>Learner: {learnerName(names, notice.learnerId)}</p>
+              <StatusBadge>{notice.state}</StatusBadge>
+              <p>{notice.reason}</p>
+              {notice.state === 'submitted' ? (
+                <OperationForm
+                  compact
+                  fields={[]}
+                  submitLabel="Acknowledge notice"
+                  onSubmit={async (values) =>
+                    unwrap(
+                      await client.POST(
+                        '/api/v1/attendance-absence-notices/{noticeId}/resolve',
+                        {
+                          headers,
+                          params: { path: { noticeId: notice.noticeId } },
+                          body: {
+                            state: 'acknowledged',
+                            operationId,
+                            idempotencyKey: formText(values['idempotencyKey']),
+                          },
                         },
-                      },
-                    ),
-                  )
-                }
-                onSuccess={() => query.refetch()}
-              />
-            ) : null}
-          </Panel>
-        ))}
+                      ),
+                    )
+                  }
+                  onSuccess={() => query.refetch()}
+                />
+              ) : null}
+            </Panel>
+          ))}
+        </RequestScope>
       </QueryState>
     </Panel>
   );

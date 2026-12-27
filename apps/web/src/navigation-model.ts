@@ -31,6 +31,7 @@ export interface NavigationContext {
 export interface NavigationDestinationDefinition {
   readonly id: string;
   readonly label: string;
+  /** No two destinations that can share a menu have the same icon. */
   readonly icon: ProductIconName;
   /** The destination's own address; its subpaths are owned by prefix. */
   readonly href: (context: NavigationContext) => string;
@@ -94,14 +95,15 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     {
       id: 'messages',
       label: 'Messages',
-      icon: 'overview',
+      icon: 'communication',
       href: fixed('/messages'),
-      visible: inOrganization((context) => context.personal),
+      // Conversations belong to the person, with or without an organization.
+      visible: personal,
     },
     {
       id: 'intelligence',
       label: 'Intelligence',
-      icon: 'evidence',
+      icon: 'reporting',
       href: fixed('/intelligence'),
       visible: always,
       elsewhere: true,
@@ -159,7 +161,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     {
       id: 'learning-assignments',
       label: 'Assignments',
-      icon: 'assessment',
+      icon: 'assignment',
       href: fixed('/learning/assignments'),
       visible: learner,
     },
@@ -174,7 +176,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     {
       id: 'family',
       label: 'My Family',
-      icon: 'people',
+      icon: 'conference',
       href: fixed('/family'),
       visible: (context) => context.experience('family'),
     },
@@ -237,7 +239,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     {
       id: 'billing',
       label: 'Finance',
-      icon: 'overview',
+      icon: 'billing',
       href: organizationPath('/billing'),
       owns: ['/organizations/:organizationId/billing/*'],
       visible: inOrganization((context) => context.can('read_finance')),
@@ -245,14 +247,14 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     {
       id: 'platform-accounts',
       label: 'Accounts',
-      icon: 'organization',
+      icon: 'user',
       href: fixed('/platform/accounts'),
       visible: (context) => context.can('administer_accounts'),
     },
     {
       id: 'platform-launch-approvals',
       label: 'Launch approvals',
-      icon: 'organization',
+      icon: 'milestone',
       href: fixed('/platform/launch-approvals'),
       visible: (context) => context.can('approve_site_launch'),
     },
@@ -302,7 +304,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     {
       id: 'teaching',
       label: 'My Teaching',
-      icon: 'class',
+      icon: 'workshop',
       href: fixed('/teaching'),
       visible: (context) =>
         context.experience('instructional') && context.experience('teacher'),
@@ -318,7 +320,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     {
       id: 'facilitation',
       label: 'My Sessions',
-      icon: 'calendar',
+      icon: 'session',
       href: fixed('/facilitation'),
       visible: (context) => context.experience('instructional'),
       owns: ['/sessions/*'],
@@ -327,10 +329,10 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       [
         ['program-overview', 'Programs', 'program', '/programs'],
         ['catalog', 'Catalog', 'program', '/catalog'],
-        ['curriculum', 'Curriculum', 'class', '/curriculum'],
+        ['curriculum', 'Curriculum', 'document', '/curriculum'],
         ['deployments', 'Deployments', 'site', '/deployments'],
         ['classes', 'Classes', 'class', '/classes'],
-        ['enrollments', 'Enrollment', 'people', '/enrollments'],
+        ['enrollments', 'Enrollment', 'studyGroup', '/enrollments'],
         ['completion', 'Completion policy', 'assessment', '/completion'],
       ] as const
     ).map(([id, label, icon, href]): NavigationDestinationDefinition => ({
@@ -368,7 +370,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     {
       id: 'student-services',
       label: 'Student services',
-      icon: 'people',
+      icon: 'help',
       href: fixed('/student-services'),
       visible: studentServices,
     },
@@ -659,7 +661,15 @@ export const roleMenus: Readonly<Record<WorkspaceRole, readonly string[]>> = {
     'calendar',
     'messages',
   ],
-  registrar: ['home', 'work', 'enrollments', 'registrar', 'people', 'calendar'],
+  registrar: [
+    'home',
+    'work',
+    'enrollments',
+    'registrar',
+    'people',
+    'calendar',
+    'messages',
+  ],
   teacher: ['home', 'work', 'teaching', 'calendar', 'messages'],
   facilitator: ['home', 'facilitation', 'people', 'calendar', 'messages'],
   family: ['home', 'family', 'calendar', 'messages', 'discover'],
@@ -673,13 +683,40 @@ export const roleMenus: Readonly<Record<WorkspaceRole, readonly string[]>> = {
   ],
   'student-services': ['home', 'student-services', 'calendar', 'messages'],
   finance: ['home', 'billing', 'calendar', 'messages'],
-  executive: ['home', 'intelligence', 'calendar'],
+  executive: ['home', 'intelligence', 'calendar', 'messages'],
   platform: [
     'home',
     'platform-accounts',
     'platform-launch-approvals',
     'intelligence',
     'calendar',
+    'messages',
+  ],
+  member: ['home', 'calendar', 'messages', 'discover'],
+};
+
+/** How many destinations the phone bar holds beside More. */
+export const phoneMenuSize = 4;
+
+/**
+ * The bar at the bottom of a phone, for each role: the places used most often.
+ * The rest of the role's menu stays under More.
+ */
+export const phoneMenus: Readonly<Record<WorkspaceRole, readonly string[]>> = {
+  'site-leader': ['home', 'work', 'people', 'messages'],
+  registrar: ['home', 'work', 'enrollments', 'registrar'],
+  teacher: ['home', 'work', 'teaching', 'messages'],
+  facilitator: ['home', 'facilitation', 'calendar', 'messages'],
+  family: ['home', 'family', 'calendar', 'messages'],
+  learner: ['home', 'learning', 'learning-assignments', 'messages'],
+  'student-services': ['home', 'student-services', 'calendar', 'messages'],
+  finance: ['home', 'billing', 'calendar', 'messages'],
+  executive: ['home', 'intelligence', 'calendar', 'messages'],
+  platform: [
+    'home',
+    'platform-accounts',
+    'platform-launch-approvals',
+    'messages',
   ],
   member: ['home', 'calendar', 'messages', 'discover'],
 };
@@ -789,6 +826,25 @@ export function menuDestinations(
       ? [destination]
       : [];
   });
+}
+
+/**
+ * The phone bar for the person's first role, which also decides their Home.
+ * A place the workspace does not offer gives its position to the next menu
+ * item.
+ */
+export function phoneDestinations(
+  context: NavigationContext,
+): readonly NavigationDestinationDefinition[] {
+  const menu = menuDestinations(context);
+  const [role = 'member'] = workspaceRoles(context);
+  const chosen = phoneMenus[role].flatMap((id) =>
+    menu.filter((item) => item.id === id),
+  );
+  return [...chosen, ...menu.filter((item) => !chosen.includes(item))].slice(
+    0,
+    phoneMenuSize,
+  );
 }
 
 /**

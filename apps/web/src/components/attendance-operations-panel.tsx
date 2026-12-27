@@ -14,12 +14,18 @@ import {
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   AttendancePeriodSummary,
   StaffAdvanceAttendance,
 } from './advance-attendance-panel.js';
 import { OperationForm, formText } from './operation-form.js';
+import { RequestScope } from './request-scope.js';
 import { unwrap } from '../lib/api.js';
+import { useDirectoryOrganization } from '../lib/directory-organization.js';
+import { formatDate } from '../lib/format.js';
+import { usePersonNames } from '../lib/person-names.js';
+import { learnerName } from '../lib/staff-work.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -62,7 +68,16 @@ export function AttendanceOperationsPanel({
   onChange: () => void;
 }) {
   const { session, scopeKey } = useSession();
-  const [date, setDate] = useState(localDate);
+  const [params] = useSearchParams();
+  // A Work queue item names the day, notice or excuse request it is about.
+  const linkedDate = params.get('date') ?? '';
+  const [date, setDate] = useState(() =>
+    /^\d{4}-\d{2}-\d{2}$/.test(linkedDate) && linkedDate <= localDate()
+      ? linkedDate
+      : localDate(),
+  );
+  const noticeId = params.get('notice');
+  const excuseId = params.get('excuse');
   const canWrite =
     session?.context.grantKind === 'self' &&
     session.context.representedPersonId === session.actor.personId &&
@@ -75,6 +90,19 @@ export function AttendanceOperationsPanel({
       </Notice>
     );
   }
+  if (canWrite && excuseId)
+    return (
+      <ExcuseQueue
+        key={`${scopeKey}:${operationId}:excuses`}
+        operationId={operationId}
+        requested={excuseId}
+        onChange={onChange}
+      />
+    );
+  if (canWrite && noticeId)
+    return (
+      <StaffAdvanceAttendance operationId={operationId} requested={noticeId} />
+    );
   return (
     <div className="page-stack">
       <Panel
@@ -438,9 +466,12 @@ function RecordingRoster({
 
 function ExcuseQueue({
   operationId,
+  requested = null,
   onChange,
 }: {
   operationId: string;
+  /** Shows only this request. */
+  requested?: string | null;
   onChange: () => void;
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
@@ -465,6 +496,10 @@ function ExcuseQueue({
         { maxPages: 10, signal },
       ),
   );
+  const names = usePersonNames(useDirectoryOrganization());
+  const items = (queue.data?.items ?? []).filter(
+    (item) => !requested || item.requestId === requested,
+  );
   return (
     <Panel
       title="Absence excuse requests"
@@ -482,78 +517,89 @@ function ExcuseQueue({
             Additional requests may exist beyond the loaded history.
           </Notice>
         ) : null}
-        <div className="page-stack">
-          {queue.data?.items.map((item) => (
-            <Panel
-              key={item.requestId}
-              title={`Absence on ${item.attendanceDate}`}
-            >
-              <p>Learner: {item.learnerId}</p>
-              <p>Request: {item.requestReason}</p>
-              <StatusBadge>{item.decision}</StatusBadge>
-              {item.reviewReason ? <p>Review: {item.reviewReason}</p> : null}
-              {item.reviewable ? (
-                <OperationForm
-                  compact
-                  fields={[
-                    {
-                      name: 'decision',
-                      label: 'Review decision',
-                      type: 'select',
-                      required: true,
-                      options: [
-                        { value: 'approved', label: 'Approve and excuse' },
-                        { value: 'denied', label: 'Deny' },
-                      ],
-                    },
-                    {
-                      name: 'reason',
-                      label: 'Review reason',
-                      type: 'textarea',
-                      required: true,
-                    },
-                  ]}
-                  submitLabel="Submit review"
-                  onSubmit={async (values) => {
-                    const decision = formText(values['decision']);
-                    const reason = formText(values['reason']).trim();
-                    if (
-                      (decision !== 'approved' && decision !== 'denied') ||
-                      !reason ||
-                      reason.length > 2000
-                    )
-                      throw new Error(
-                        'Select a decision and provide a reason of 1–2,000 characters.',
-                      );
-                    return unwrap(
-                      await client.POST(
-                        '/api/v1/attendance-excuses/{requestId}/review',
-                        {
-                          headers,
-                          params: { path: { requestId: item.requestId } },
-                          body: {
-                            operationId,
-                            decision,
-                            reason,
-                            idempotencyKey: formText(values['idempotencyKey']),
+        <RequestScope
+          requested={requested}
+          ready={Boolean(queue.data)}
+          found={items.length > 0}
+          allHref="/attendance"
+          allLabel="Show all attendance"
+        >
+          <div className="page-stack">
+            {items.map((item) => (
+              <Panel
+                key={item.requestId}
+                title={`Absence on ${formatDate(item.attendanceDate)}`}
+              >
+                <p>Learner: {learnerName(names, item.learnerId)}</p>
+                <p>Request: {item.requestReason}</p>
+                <StatusBadge>{item.decision}</StatusBadge>
+                {item.reviewReason ? <p>Review: {item.reviewReason}</p> : null}
+                {item.reviewable ? (
+                  <OperationForm
+                    compact
+                    fields={[
+                      {
+                        name: 'decision',
+                        label: 'Review decision',
+                        type: 'select',
+                        required: true,
+                        options: [
+                          { value: 'approved', label: 'Approve and excuse' },
+                          { value: 'denied', label: 'Deny' },
+                        ],
+                      },
+                      {
+                        name: 'reason',
+                        label: 'Review reason',
+                        type: 'textarea',
+                        required: true,
+                      },
+                    ]}
+                    submitLabel="Submit review"
+                    onSubmit={async (values) => {
+                      const decision = formText(values['decision']);
+                      const reason = formText(values['reason']).trim();
+                      if (
+                        (decision !== 'approved' && decision !== 'denied') ||
+                        !reason ||
+                        reason.length > 2000
+                      )
+                        throw new Error(
+                          'Select a decision and provide a reason of 1–2,000 characters.',
+                        );
+                      return unwrap(
+                        await client.POST(
+                          '/api/v1/attendance-excuses/{requestId}/review',
+                          {
+                            headers,
+                            params: { path: { requestId: item.requestId } },
+                            body: {
+                              operationId,
+                              decision,
+                              reason,
+                              idempotencyKey: formText(
+                                values['idempotencyKey'],
+                              ),
+                            },
                           },
-                        },
-                      ),
-                    );
-                  }}
-                  onSuccess={() => {
-                    void queue.refetch();
-                    onChange();
-                  }}
-                />
-              ) : item.decision === 'pending' ? (
-                <Notice tone="info">
-                  The original absence has changed and is no longer reviewable.
-                </Notice>
-              ) : null}
-            </Panel>
-          ))}
-        </div>
+                        ),
+                      );
+                    }}
+                    onSuccess={() => {
+                      void queue.refetch();
+                      onChange();
+                    }}
+                  />
+                ) : item.decision === 'pending' ? (
+                  <Notice tone="info">
+                    The original absence has changed and is no longer
+                    reviewable.
+                  </Notice>
+                ) : null}
+              </Panel>
+            ))}
+          </div>
+        </RequestScope>
       </QueryState>
     </Panel>
   );

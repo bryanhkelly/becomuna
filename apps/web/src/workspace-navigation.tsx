@@ -10,6 +10,7 @@ import {
   moreGroup,
   navigationContext,
   ownsPath,
+  phoneDestinations,
   prefixScore,
   type NavigationDestinationDefinition,
 } from './navigation-model.js';
@@ -45,6 +46,17 @@ export function buildWorkspaceNavigation(
       ...(more.length ? [{ ...moreGroup, items: more.map(item) }] : []),
     ],
     pathname,
+  );
+}
+
+/** The phone bar: a few of the same menu items, with the same current one. */
+export function buildPhoneNavigation(
+  session: SessionData,
+  groups: readonly ProductNavigationGroup[],
+): ProductNavigationItem[] {
+  const items = groups.flatMap((group) => group.items);
+  return phoneDestinations(navigationContext(session)).flatMap(({ id }) =>
+    items.filter((item) => item.id === id),
   );
 }
 

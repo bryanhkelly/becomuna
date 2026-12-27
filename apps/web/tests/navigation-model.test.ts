@@ -7,6 +7,8 @@ import {
   destinationDefinitions,
   hasStaffWork,
   menuDestinations,
+  phoneDestinations,
+  phoneMenus,
   roleMenus,
   ownsPath,
   prefixScore,
@@ -88,7 +90,7 @@ function member(roles: string[], capabilities: string[]): NavigationContext {
   };
 }
 
-// The menus the product owner approved on 2026-12-27.
+// The menus the product owner approved on 2026-12-27, with Messages for all.
 void test('each role sees its approved menu, in the approved order', () => {
   const menus: [string, string[], string[], string[]][] = [
     [
@@ -139,6 +141,7 @@ void test('each role sees its approved menu, in the approved order', () => {
         'Student records',
         'People',
         'Calendar',
+        'Messages',
       ],
     ],
     [
@@ -169,12 +172,24 @@ void test('each role sees its approved menu, in the approved order', () => {
       ['read_finance'],
       ['Home', 'Finance', 'Calendar', 'Messages'],
     ],
-    ['executive', ['executive'], [], ['Home', 'Intelligence', 'Calendar']],
+    [
+      'executive',
+      ['executive'],
+      [],
+      ['Home', 'Intelligence', 'Calendar', 'Messages'],
+    ],
     [
       'platform',
       ['platform_operator'],
       ['administer_accounts', 'approve_site_launch'],
-      ['Home', 'Accounts', 'Launch approvals', 'Intelligence', 'Calendar'],
+      [
+        'Home',
+        'Accounts',
+        'Launch approvals',
+        'Intelligence',
+        'Calendar',
+        'Messages',
+      ],
     ],
     [
       'member',
@@ -242,4 +257,61 @@ void test('the Work queue is only for roles that act on others’ work', () => {
     }),
     false,
   );
+});
+
+void test('every role can open Messages and People, with or without an organization', () => {
+  for (const [role, menu] of Object.entries(roleMenus))
+    assert.ok(menu.includes('messages'), role);
+  const alone = { ...member([], []), organizationId: null, operationId: null };
+  assert.ok(menuDestinations(alone).some((item) => item.id === 'messages'));
+  assert.ok(
+    destinationDefinitions.find((item) => item.id === 'people')?.visible(alone),
+  );
+});
+
+void test('no two items that can share a menu have the same icon', () => {
+  const ids = new Set(Object.values(roleMenus).flat());
+  const icons = destinationDefinitions
+    .filter((item) => ids.has(item.id))
+    .map((item) => item.icon);
+  assert.equal(icons.length, ids.size);
+  assert.deepEqual(
+    icons.filter((icon, index) => icons.indexOf(icon) !== index),
+    [],
+  );
+});
+
+void test('the phone bar holds four items from the role’s own menu', () => {
+  for (const [role, items] of Object.entries(phoneMenus)) {
+    assert.equal(new Set(items).size, 4, role);
+    assert.equal(items[0], 'home', role);
+    const menu = roleMenus[role as keyof typeof roleMenus];
+    for (const id of items) assert.ok(menu.includes(id), `${role}: ${id}`);
+  }
+  const labels = (context: NavigationContext) =>
+    phoneDestinations(context).map((item) => item.label);
+  const guardian = member(['guardian'], ['guardian_relationship']);
+  assert.deepEqual(labels(guardian), [
+    'Home',
+    'My Family',
+    'Calendar',
+    'Messages',
+  ]);
+  // With several roles, the first one decides, as it does for Home.
+  assert.deepEqual(
+    labels(
+      member(
+        ['teacher', 'guardian'],
+        ['read_learner', 'write_gradebook', 'guardian_relationship'],
+      ),
+    ),
+    ['Home', 'Work queue', 'My Teaching', 'Messages'],
+  );
+  // An item the workspace does not offer gives way to the next in the menu.
+  assert.deepEqual(labels({ ...guardian, personal: false, calendar: false }), [
+    'Home',
+    'My Family',
+    'Calendar',
+    'Discover',
+  ]);
 });

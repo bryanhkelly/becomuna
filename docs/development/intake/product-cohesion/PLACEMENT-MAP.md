@@ -1,6 +1,6 @@
 # Placement map
 
-Approved by the product owner on 2026-12-27, including the suggested answers to the open questions. Steps 1 to 5 of the [order of work](#order-of-work) are built, except recording class completion; nothing else here is.
+Approved by the product owner on 2026-12-27, including the suggested answers to the open questions. Steps 1 to 5 of the [order of work](#order-of-work) are built, except recording class completion; nothing else here is. The same day the owner asked for six usability changes to them, recorded where they apply below and in their [log](../../log/2026-12/2026-12-27-menus-queue-and-safety-report.md): Messages in every menu, a bar on phones, one icon for each item, a Work queue ordered by urgency, items that open the exact request, and a safety report written for learners.
 
 It decides where every signed-in page belongs, so navigation can be fixed without moving the clutter from the menu into the pages. It was made by reading Becomuna at `5c720706`, the Brentwood reference application (the demo) at `08d334e` and the Hadalian publisher hub (`hadalian-test`) at `bd21767`. None of them was run.
 
@@ -34,12 +34,30 @@ The only new address is the shared Work queue, which replaces `/teaching/gradebo
 | Family      | Home, My Family, Calendar, Messages, Discover                                               | Same                                                                          |
 | Teacher     | Home, Work queue, My Teaching, Calendar, Messages                                           | Same items                                                                    |
 | Facilitator | Home, My Sessions, People, Calendar, Messages                                               | Adds People                                                                   |
-| Registrar   | Home, Work queue, Enrollment, Student records, People, Calendar                             | Adds Work queue, Student records and People                                   |
+| Registrar   | Home, Work queue, Enrollment, Student records, People, Calendar, Messages                   | Adds Work queue, Student records, People and Messages                         |
 | Site leader | Home, Work queue, People, Programs, Curriculum, Marketplace, Operations, Calendar, Messages | Adds Work queue, Curriculum and Marketplace; Messages replaces Communications |
-| Executive   | Home, Intelligence, Calendar                                                                | Same as the demo's intelligence role                                          |
-| Platform    | Home, Accounts, Launch approvals, Intelligence, Calendar                                    | Adds Accounts                                                                 |
+| Executive   | Home, Intelligence, Calendar, Messages                                                      | Adds Messages                                                                 |
+| Platform    | Home, Accounts, Launch approvals, Intelligence, Calendar, Messages                          | Adds Accounts and Messages                                                    |
 
-Someone with several roles sees one combined menu without repeats. Home follows the role of the selected workspace.
+Someone with several roles sees one combined menu without repeats. Home follows the role of the selected workspace. Every item that can appear in a menu has its own icon, and a test fails if two share one.
+
+### On a phone
+
+A bar at the bottom holds four items and More, which opens the full menu. Someone with several roles gets the bar of the role their Home follows.
+
+| Role             | Phone bar                                     |
+| ---------------- | --------------------------------------------- |
+| Learner          | Home, My Learning, Assignments, Messages      |
+| Family           | Home, My Family, Calendar, Messages           |
+| Teacher          | Home, Work queue, My Teaching, Messages       |
+| Facilitator      | Home, My Sessions, Calendar, Messages         |
+| Registrar        | Home, Work queue, Enrollment, Student records |
+| Site leader      | Home, Work queue, People, Messages            |
+| Executive        | Home, Intelligence, Calendar, Messages        |
+| Platform         | Home, Accounts, Launch approvals, Messages    |
+| Student services | Home, Student services, Calendar, Messages    |
+| Finance          | Home, Finance, Calendar, Messages             |
+| No other role    | Home, Calendar, Messages, Discover            |
 
 The groups "Not yet placed", "Needs another role" and "Unassigned links" are removed.
 
@@ -68,6 +86,8 @@ One page, with the same name and layout for all four roles, showing only what th
 | Registrar   | Applications, absence excuses and notices, course changes, transfer requests |
 | Site leader | Approvals, unfinished setup, attendance gaps                                 |
 
+The list is ordered by urgency: Overdue, Today, then Waiting, oldest first, and can be narrowed to one type. Only work with a real date can be overdue: attendance for a past day, an absence notice for a past day, or records not sent by a learner's last day. Everything else is Waiting, because it has no deadline to miss. Each item opens the exact request, day or duty, and a line above the page offers the next item.
+
 Facilitators have the queue on Home rather than in the menu, because their work belongs to today's sessions. There is no single API for this list, so it is assembled from existing ones. Where one of those loads only part of the data, the count says "at least".
 
 ## People and Messages
@@ -82,6 +102,7 @@ Facilitators have the queue on Home rather than in the menu, because their work 
 - **People and Student records differ.** People finds anyone; Student records is for work such as transcripts and report cards. Both open the same person record.
 - **Facilitators' people come from their sessions.** The app already loads each session's participants, so this probably needs no database change. Confirm before building.
 - **Messages has one New message button.** It opens People; choosing someone returns to Messages with that person selected. Today People opens the class's messages and the person must be chosen again.
+- **Everyone can open People from Messages.** A People button sits beside New message, so a role without a People menu item still reaches it.
 - **No dead ends.** Message appears only for people the viewer may message.
 
 ### Who can message whom
@@ -107,13 +128,13 @@ Guardians can read private messages between staff and their child under 18. Prop
 
 A separate type of message, chosen from New message. It builds on the safety report already in the app (`/api/v1/safeguarding-reports`) instead of adding a second system. The name is "Safety alert" because the app already uses "alert" for organization announcements.
 
-| Part                                      | Today                                              | Needed                                                                                   |
-| ----------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| A learner tells staff something privately | Works, as a form on the support page               | Offer it in New message, in words a child would use                                      |
-| Only the safeguarding team can open it    | Works: report access is limited to them            | Also exclude a team member who is that child's guardian, or whom the alert is about      |
-| The team is told at once                  | No notification found; the report waits in a queue | Notify the team, without details in the notification                                     |
-| Staff and child can reply                 | Not possible: the child gets only a receipt        | A private conversation on the report                                                     |
-| Guardians never see it                    | They have no access to the report                  | Also keep it out of notifications, email, activity and anything else a guardian can open |
+| Part                                      | Today                                                            | Needed                                                                                   |
+| ----------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| A learner tells staff something privately | Works, as a form on the support page, in words a child would use | Offer it in New message; have a safeguarding expert review the wording                   |
+| Only the safeguarding team can open it    | Works: report access is limited to them                          | Also exclude a team member who is that child's guardian, or whom the alert is about      |
+| The team is told at once                  | No notification found; the report waits in a queue               | Notify the team, without details in the notification                                     |
+| Staff and child can reply                 | Not possible: the child gets only a receipt                      | A private conversation on the report                                                     |
+| Guardians never see it                    | They have no access to the report                                | Also keep it out of notifications, email, activity and anything else a guardian can open |
 
 Proposed rules:
 
@@ -261,11 +282,11 @@ For everyone with a workspace.
 
 One page for everyone, with contents that depend on role. Two exist today: a personal one and the organization's. See "People and Messages" above.
 
-| Address                                           | Decision         | What happens                                                                                                         | Basis    |
-| ------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------- | -------- |
-| `/people`                                         | Menu             | In the menu for site leaders, registrars and room facilitators. Everyone else opens it from New message in Messages. | Proposed |
-| `/organizations/:organizationId/people`           | Merge            | Into People, as its invite and access management. One People destination, not two.                                   | Proposed |
-| `/organizations/:organizationId/people/:personId` | Open from record | Opened from any person's name. Records, attendance and support for that person start here.                           | Demo     |
+| Address                                           | Decision         | What happens                                                                                                               | Basis    |
+| ------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `/people`                                         | Menu             | In the menu for site leaders, registrars and room facilitators. Everyone else opens it from the People button in Messages. | Proposed |
+| `/organizations/:organizationId/people`           | Merge            | Into People, as its invite and access management. One People destination, not two.                                         | Proposed |
+| `/organizations/:organizationId/people/:personId` | Open from record | Opened from any person's name. Records, attendance and support for that person start here.                                 | Demo     |
 
 ### Programs and Curriculum (site leader)
 

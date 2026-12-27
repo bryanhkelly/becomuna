@@ -160,6 +160,8 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
       }
       operations={
         <AttendanceOperationsPanel
+          // Another day from the Work queue starts its own roster.
+          key={searchParams.get('date') ?? ''}
           operationId={operationId}
           onChange={() => void attendance.refetch()}
         />

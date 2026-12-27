@@ -1,4 +1,5 @@
 import { Stack } from '@becomuna/brentwood';
+import { useSearchParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -6,6 +7,7 @@ import { healthSummary } from '../lib/school-operations.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { recordKindLabel } from './credential-release-list.js';
 import { OperationForm, formText } from './operation-form.js';
+import { RequestScope } from './request-scope.js';
 import { RecordAction, RecordList } from './school-operations.js';
 
 const changeKinds: Record<string, string> = {
@@ -18,6 +20,18 @@ const creditModes = [
   { value: 'noncredit', label: 'Not for credit' },
   { value: 'audit', label: 'Audit' },
 ];
+
+/** The request a Work queue item names, and the list narrowed to it. */
+function useRequested<T extends { id: string }>(
+  items: readonly T[] | undefined,
+) {
+  const [params] = useSearchParams();
+  const requested = params.get('request');
+  return {
+    requested,
+    shown: requested ? items?.filter((item) => item.id === requested) : items,
+  };
+}
 
 export function CourseChangeReviewPanel({
   operationId,
@@ -36,83 +50,92 @@ export function CourseChangeReviewPanel({
         }),
       ),
   );
+  const { requested, shown } = useRequested(requests.data?.items);
   return (
-    <RecordList
-      query={requests}
-      items={requests.data?.items}
-      empty="No course-change requests."
+    <RequestScope
+      requested={requested}
+      ready={Boolean(requests.data)}
+      found={Boolean(shown?.length)}
+      allHref="/registrar/course-changes"
+      allLabel="Show all course changes"
     >
-      {(item) => (
-        <Stack key={item.id}>
-          <p>
-            {item.givenName} {item.familyName}:{' '}
-            {changeKinds[item.kind] ?? item.kind} {item.classTitle} (
-            {item.state})
-            {item.state === 'open' && item.guardianState === 'pending'
-              ? '. Waiting for guardian approval.'
-              : ''}
-          </p>
-          {item.state === 'open' &&
-          ['approved', 'not_required'].includes(item.guardianState) ? (
-            <OperationForm
-              compact
-              fields={[
-                {
-                  name: 'decision',
-                  label: 'Decision',
-                  required: true,
-                  type: 'select' as const,
-                  options: [
-                    { value: 'approved', label: 'Approve' },
-                    { value: 'declined', label: 'Decline' },
-                  ],
-                },
-                ...(item.kind === 'add'
-                  ? [
+      <RecordList
+        query={requests}
+        items={shown}
+        empty={requested ? '' : 'No course-change requests.'}
+      >
+        {(item) => (
+          <Stack key={item.id}>
+            <p>
+              {item.givenName} {item.familyName}:{' '}
+              {changeKinds[item.kind] ?? item.kind} {item.classTitle} (
+              {item.state})
+              {item.state === 'open' && item.guardianState === 'pending'
+                ? '. Waiting for guardian approval.'
+                : ''}
+            </p>
+            {item.state === 'open' &&
+            ['approved', 'not_required'].includes(item.guardianState) ? (
+              <OperationForm
+                compact
+                fields={[
+                  {
+                    name: 'decision',
+                    label: 'Decision',
+                    required: true,
+                    type: 'select' as const,
+                    options: [
+                      { value: 'approved', label: 'Approve' },
+                      { value: 'declined', label: 'Decline' },
+                    ],
+                  },
+                  ...(item.kind === 'add'
+                    ? [
+                        {
+                          name: 'creditMode' as const,
+                          label: 'Credit',
+                          description:
+                            'For credit needs an accepted admission offer.',
+                          required: true,
+                          type: 'select' as const,
+                          options: creditModes,
+                        },
+                      ]
+                    : []),
+                  { name: 'reason', label: 'Reason' },
+                ]}
+                submitLabel="Record decision"
+                successLabel="Decision recorded."
+                refresh={[requests.refetch]}
+                onSubmit={async (values) =>
+                  unwrap(
+                    await client.POST(
+                      '/api/v1/course-change-requests/{requestId}/decision',
                       {
-                        name: 'creditMode' as const,
-                        label: 'Credit',
-                        description:
-                          'For credit needs an accepted admission offer.',
-                        required: true,
-                        type: 'select' as const,
-                        options: creditModes,
+                        headers,
+                        params: { path: { requestId: item.id } },
+                        body: {
+                          decision: formText(values['decision']) as
+                            'approved' | 'declined',
+                          reason: formText(values['reason']).trim() || null,
+                          ...(item.kind === 'add'
+                            ? {
+                                creditMode: formText(values['creditMode']) as
+                                  'credit' | 'noncredit' | 'audit',
+                              }
+                            : {}),
+                          idempotencyKey: String(values.idempotencyKey),
+                        },
                       },
-                    ]
-                  : []),
-                { name: 'reason', label: 'Reason' },
-              ]}
-              submitLabel="Record decision"
-              successLabel="Decision recorded."
-              refresh={[requests.refetch]}
-              onSubmit={async (values) =>
-                unwrap(
-                  await client.POST(
-                    '/api/v1/course-change-requests/{requestId}/decision',
-                    {
-                      headers,
-                      params: { path: { requestId: item.id } },
-                      body: {
-                        decision: formText(values['decision']) as
-                          'approved' | 'declined',
-                        reason: formText(values['reason']).trim() || null,
-                        ...(item.kind === 'add'
-                          ? {
-                              creditMode: formText(values['creditMode']) as
-                                'credit' | 'noncredit' | 'audit',
-                            }
-                          : {}),
-                        idempotencyKey: String(values.idempotencyKey),
-                      },
-                    },
-                  ),
-                )
-              }
-            />
-          ) : null}
-        </Stack>
-      )}
-    </RecordList>
+                    ),
+                  )
+                }
+              />
+            ) : null}
+          </Stack>
+        )}
+      </RecordList>
+    </RequestScope>
   );
 }
 
@@ -129,71 +152,85 @@ export function RecordsTransferPanel({ operationId }: { operationId: string }) {
         }),
       ),
   );
+  const { requested, shown } = useRequested(transfers.data?.items);
   return (
-    <RecordList
-      query={transfers}
-      items={transfers.data?.items}
-      empty="No records-transfer requests."
+    <RequestScope
+      requested={requested}
+      ready={Boolean(transfers.data)}
+      found={Boolean(shown?.length)}
+      allHref="/registrar/records-transfer"
+      allLabel="Show all records transfers"
     >
-      {(item) => (
-        <Stack key={item.id}>
-          <p>
-            {item.givenName} {item.familyName} to {item.destinationName}
-            {item.destinationEmail ? `, ${item.destinationEmail}` : ''} (
-            {item.state})
-          </p>
-          {!['open', 'handoff'].includes(item.state) ? null : item.transcripts
-              .length ? (
-            <OperationForm
-              compact
-              fields={[
-                {
-                  name: 'transcriptId',
-                  label: 'Issued transcript',
-                  required: true,
-                  type: 'select',
-                  options: item.transcripts.map((transcript) => ({
-                    value: transcript.id,
-                    label: `Issued ${formatDateTime(transcript.issuedAt)}`,
-                  })),
-                },
-                {
-                  name: 'deliveryMethod',
-                  label: 'Delivery method',
-                  required: true,
-                },
-                { name: 'receipt', label: 'Receipt reference', required: true },
-              ]}
-              submitLabel="Record handoff"
-              successLabel="Records handoff recorded."
-              refresh={[transfers.refetch]}
-              onSubmit={async (values) =>
-                unwrap(
-                  await client.POST(
-                    '/api/v1/records-transfer-requests/{requestId}/handoff',
-                    {
-                      headers,
-                      params: { path: { requestId: item.id } },
-                      body: {
-                        transcriptId: formText(values['transcriptId']),
-                        deliveryMethod: formText(
-                          values['deliveryMethod'],
-                        ).trim(),
-                        receipt: formText(values['receipt']).trim(),
-                      },
-                    },
-                  ),
-                )
-              }
-            />
-          ) : (
+      <RecordList
+        query={transfers}
+        items={shown}
+        empty={requested ? '' : 'No records-transfer requests.'}
+      >
+        {(item) => (
+          <Stack key={item.id}>
             <p>
-              Issue a transcript for this learner before recording the handoff.
+              {item.givenName} {item.familyName} to {item.destinationName}
+              {item.destinationEmail ? `, ${item.destinationEmail}` : ''} (
+              {item.state})
             </p>
-          )}
-        </Stack>
-      )}
-    </RecordList>
+            {!['open', 'handoff'].includes(item.state) ? null : item.transcripts
+                .length ? (
+              <OperationForm
+                compact
+                fields={[
+                  {
+                    name: 'transcriptId',
+                    label: 'Issued transcript',
+                    required: true,
+                    type: 'select',
+                    options: item.transcripts.map((transcript) => ({
+                      value: transcript.id,
+                      label: `Issued ${formatDateTime(transcript.issuedAt)}`,
+                    })),
+                  },
+                  {
+                    name: 'deliveryMethod',
+                    label: 'Delivery method',
+                    required: true,
+                  },
+                  {
+                    name: 'receipt',
+                    label: 'Receipt reference',
+                    required: true,
+                  },
+                ]}
+                submitLabel="Record handoff"
+                successLabel="Records handoff recorded."
+                refresh={[transfers.refetch]}
+                onSubmit={async (values) =>
+                  unwrap(
+                    await client.POST(
+                      '/api/v1/records-transfer-requests/{requestId}/handoff',
+                      {
+                        headers,
+                        params: { path: { requestId: item.id } },
+                        body: {
+                          transcriptId: formText(values['transcriptId']),
+                          deliveryMethod: formText(
+                            values['deliveryMethod'],
+                          ).trim(),
+                          receipt: formText(values['receipt']).trim(),
+                        },
+                      },
+                    ),
+                  )
+                }
+              />
+            ) : (
+              <p>
+                Issue a transcript for this learner before recording the
+                handoff.
+              </p>
+            )}
+          </Stack>
+        )}
+      </RecordList>
+    </RequestScope>
   );
 }
 

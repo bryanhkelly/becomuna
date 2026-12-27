@@ -47,7 +47,7 @@ export function PersonalCareReporting({ family }: { family: boolean }) {
   return (
     <Stack>
       <PersonalSafeguardingReports family={family} />
-      <SafeguardingReceiptCheck />
+      <SafeguardingReceiptCheck plain={!family} />
     </Stack>
   );
 }
