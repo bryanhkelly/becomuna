@@ -122,6 +122,10 @@ const completionRefusals: readonly (readonly [string, string])[] = [
   ['completion reversal reason required', 'Enter why you are undoing this.'],
 ];
 
+/** Why a program could not be offered or a class placed. */
+const operatingAuthorizationRefusal =
+  'This site needs a current launch approval first. Ask for it under Launch approval in the site settings.';
+
 function translateKnownDatabaseError(error: unknown): ApiError {
   const pgError = pgLike(error);
   const code = pgError?.code ?? '';
@@ -221,6 +225,13 @@ function translateKnownDatabaseError(error: unknown): ApiError {
         'invalid_request',
         'Choose a start that is still ahead.',
         { fields: { start: ['Choose a start that is still ahead.'] } },
+      );
+    }
+    if (message.includes('operating authorization is required')) {
+      return new ApiError(
+        422,
+        'invalid_precondition',
+        operatingAuthorizationRefusal,
       );
     }
     const guestRefusal = guestRefusals.find(([text]) => message.includes(text));

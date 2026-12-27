@@ -4499,7 +4499,7 @@ void test(
         );
         assert.equal(
           read(`SELECT count(*) FROM operating_authorizations
-            WHERE id='${authorizationId}' AND deployment_id='${deploymentId}'`),
+            WHERE id='${authorizationId}' AND deployment_id IS NULL`),
           '1',
         );
 

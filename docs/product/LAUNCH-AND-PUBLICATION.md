@@ -32,6 +32,10 @@ Scoped site administration; anonymous public resolution only via canonical appro
 
 **Launch approval (0183, reads corrected in 0184).** A site's own organization cannot approve itself. A manager of the site's organization asks for launch approval from Launch Studio's Approval section or site settings' Launch approval section. A manager of that site may read the approval. A platform administrator (the `approve_site_launch` permission of `platform_operator`) approves or declines it under Launch approvals (`/platform/launch-approvals`); a decline carries a note the site's leaders see, and they may ask again. The pending queue is oldest first. Approval records the qualification decision and grants the site's operation an institutional operating authorization issued by the administrator's platform organization, which placing Classes requires. The older `ws06_decide_qualification` and `ws06_grant_operating_authorization` commands also require `approve_site_launch`. Withdrawing an approval is not yet offered.
 
+**Site leaders approve their own work (owner decision, December 27, 2026).** An action a site leader or organization administrator may take needs no second person, including approving a website revision they made. Two exceptions: platform approval, such as launch approval above, and approval that belongs to a higher level of the organization's hierarchy. The database still refuses a reviewer who made the website revision until migration `0202-site-leader-self-approval` is applied to it.
+
+**One launch approval covers every program (0203, owner directed December 27, 2026).** Offering a program asks for no approval reference: the site's current launch approval is found and covers everything its operation runs. If that approval no longer stands, no further program or class starts. An authorization granted for a single program still covers one. Website approval needs no evidence document; evidence that is named must belong to the organization.
+
 ## Dependencies
 
 Identity, programs, resources, professional profiles and communications.

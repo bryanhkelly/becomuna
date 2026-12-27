@@ -681,7 +681,7 @@ export function registerProgramsRoutes(
         request.body as {
           operationId: string;
           offeringVersionId: string;
-          authorizationId: string;
+          authorizationId?: string;
           name: string;
           startsAt: string;
           endsAt: string;

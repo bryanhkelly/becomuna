@@ -889,7 +889,7 @@ export function createProgramsService(database: Database) {
       body: {
         operationId: string;
         offeringVersionId: string;
-        authorizationId: string;
+        authorizationId?: string;
         name: string;
         startsAt: string;
         endsAt: string;
@@ -914,7 +914,7 @@ export function createProgramsService(database: Database) {
                 body.operationId,
                 body.offeringVersionId,
               ),
-              authorizationId: body.authorizationId,
+              authorizationId: body.authorizationId ?? null,
               name: body.name,
               startsAt: parseInstant(body.startsAt, 'startsAt'),
               endsAt: parseInstant(body.endsAt, 'endsAt'),
