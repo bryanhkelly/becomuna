@@ -1,4 +1,4 @@
--- Candidate, not registered: it needs an allocated migration id first.
+-- Site leaders approve their own work.
 --
 -- A site leader or organization administrator (manage_organization) can approve
 -- their own work; no second person is needed. Before this, website approval,

@@ -2025,6 +2025,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0201-class-completion and recorded its artifact checksum",
       "skippedMessage": "skipped 0201-class-completion; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0202-site-leader-self-approval",
+      "sql": "0202-site-leader-self-approval.sql",
+      "modelSha256": "88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81",
+      "schemaSha256": "bf13710eab417344e1f868f5d86a295f3cc9b955ba1ad65f6584eb4a18236844",
+      "artifact": "../forward/0202-site-leader-self-approval.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0202-site-leader-self-approval and recorded its artifact checksum",
+      "skippedMessage": "skipped 0202-site-leader-self-approval; recorded checksum matches the forward artifact"
     }
   ]
 }

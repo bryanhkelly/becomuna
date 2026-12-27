@@ -1,7 +1,7 @@
--- Candidate scenario: a site leader or organization administrator approves their
+-- 0202 A site leader or organization administrator approves their
 -- own work without a second person. Someone who does not lead the site still
 -- needs another person for their own award, and another tenant gets nothing.
--- Runs with site-leader-self-approval.sql applied. Rolled back.
+-- Rolled back.
 \set ON_ERROR_STOP on
 BEGIN;
 -- Organizations: 01 owner, 02 other tenant. Site 03, operation 04.

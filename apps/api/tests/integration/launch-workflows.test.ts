@@ -1585,7 +1585,8 @@ void test(
       );
       assert.equal(draftHidden.response.status, 404);
 
-      const selfReview = await client.POST(
+      // A site leader approves the revision they made; no second person.
+      const review = await client.POST(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/approval',
         {
           params: { path: { ...path, websiteId, revisionId } },
@@ -1596,32 +1597,8 @@ void test(
           },
         },
       );
-      assert.equal(selfReview.response.status, 404);
-      psql(
-        DATABASE,
-        `INSERT INTO role_assignments(
-           id,person_id,role_id,scope_id,valid_from
-         ) VALUES(
-           'f5000000-0000-4000-8000-000000000099','${IDS.teacher}',
-           'f1000000-0000-4000-8000-0000000000e6',
-           'f1000000-0000-4000-8000-0000000000e1',now()
-         ) ON CONFLICT DO NOTHING`,
-      );
-      await signIn('teacher-a');
-      const review = await client.POST(
-        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/approval',
-        {
-          params: { path: { ...path, websiteId, revisionId } },
-          headers: harborHeaders,
-          body: {
-            evidenceId: IDS.documentVersion,
-            idempotencyKey: 'ws06-website-review-independent',
-          },
-        },
-      );
       assert.equal(review.response.status, 200);
       assert.equal(text(review.data, 'state'), 'approved');
-      await signIn('staff-a');
       const launchPackage = await client.POST(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launch-packages',
         {
