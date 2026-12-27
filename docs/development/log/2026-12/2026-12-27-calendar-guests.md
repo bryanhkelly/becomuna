@@ -24,7 +24,7 @@ Date: 2026-12-27 UTC. Product owner directed: "Build simpler version".
 ## Remaining work
 
 - `0197` was [applied to primary](2026-12-27-primary-0195-0197.md) later that day, ahead of the API and web release.
-- Schedule the communications worker with an email provider and a notification sender. Until then guests are listed but receive no email.
+- Guest email goes out once the API [sends queued email itself](2026-12-27-api-queued-email.md).
 - Becomuna-hosted video for guests, and inviting a guest to a whole series.
 
 ## References
