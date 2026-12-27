@@ -16,6 +16,7 @@ Date: 2026-12-27 UTC. Product owner directed, December 27: "Send from the API", 
 - Database: all scenarios pass, and fresh, upgraded and compiled schemas match.
 - The built server ran against a database upgraded from 0197. It started sending, stayed ready and stopped cleanly. With the role withheld it stayed ready and logged one warning.
 - An earlier draft granted the communications worker role itself. The migration check refused it, because 0030 forbids that, so the migration uses its own role.
+- The first merged version of `0199` failed on a server without the API login, which stopped `browser-regression` on main `e9415aec`. It had been applied to no lasting database, so the artifact was corrected. The corrected chain, seed, compiled schema, scenarios and communications journey pass on a new PostgreSQL cluster.
 - Not done: the full integration suite, `browser-regression`, and a real email through Resend.
 
 ## Remaining work
