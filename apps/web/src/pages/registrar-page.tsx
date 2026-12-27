@@ -294,7 +294,7 @@ export function RegistrarPage() {
             ...(draft as D),
             ...Object.fromEntries(dependents.map((key) => [key, ''])),
           }),
-      } as unknown as AdministrationFormState<{ studentRecordId: string }>,
+      },
       'studentRecordId',
       studentOptions,
       'Create the academic student first',

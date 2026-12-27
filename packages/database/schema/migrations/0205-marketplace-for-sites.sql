@@ -7,11 +7,11 @@ DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.becomuna_migration_history
-    WHERE version='0205-marketplace-for-sites'
+    WHERE version='0204-record-choices'
       AND model_sha256='88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81'
-      AND schema_sha256='a895fa6e2101014dd16f3f292461e0e4dbe1b3d5f12d2b99d0a09c2482c8d576'
+      AND schema_sha256='37f5ac72f26c4c11f17566daefc25b3cc794df584d00f0d515178696397ae08c'
   ) THEN
-    RAISE EXCEPTION '0205-marketplace-for-sites requires the 0205-marketplace-for-sites ledger row';
+    RAISE EXCEPTION '0205-marketplace-for-sites requires the 0204-record-choices ledger row';
   END IF;
   IF EXISTS (
     SELECT 1 FROM public.becomuna_migration_history WHERE version='0205-marketplace-for-sites'

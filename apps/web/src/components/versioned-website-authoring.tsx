@@ -55,10 +55,11 @@ export function VersionedBrandForm({
               { value: 'sans', label: 'Sans serif' },
             ],
           },
-          {
-            name: 'parent',
-            label: 'Parent brand version reference (optional)',
-          },
+          choiceField(
+            { name: 'parent', label: 'Based on (optional)' },
+            scope.organizationId,
+            'brand_version',
+          ),
         ]}
         submitLabel="Publish versioned brand"
         onSubmit={async (values) => {
