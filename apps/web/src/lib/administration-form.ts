@@ -55,7 +55,9 @@ export function useAdministrationForm<D, R = unknown>({
   submit,
   onAccepted,
   refresh,
-}: AdministrationFormOptions<D, R>): AdministrationFormState<D> {
+}: AdministrationFormOptions<D, R>): AdministrationFormState<D> & {
+  acceptedResult: R | undefined;
+} {
   const epoch = useQueryEpoch();
   const identity = `${epoch}:${draftKey}`;
   const base = JSON.stringify(initial);
@@ -73,7 +75,7 @@ export function useAdministrationForm<D, R = unknown>({
       JSON.stringify(draftState.draft) === draftState.base);
   const draft = restart ? initial : draftState.draft;
   if (restart) setDraftState({ identity, base, draft });
-  const mutation = useSdkMutation<R>();
+  const mutation = useSdkMutation<R>(draftKey);
   const [owner] = useState(() => Symbol('administration-form'));
   const dirty = !mutation.accepted && changed(initial, draft);
   useUnsavedChangesRegistration(owner, dirty);
@@ -92,6 +94,7 @@ export function useAdministrationForm<D, R = unknown>({
   const fieldMessages = unplaced.join(' ');
   return {
     draft,
+    acceptedResult: mutation.result,
     onDraftChange: (next) => {
       if (mutation.pending) return;
       setDraftState({ identity, base, draft: next });
@@ -107,6 +110,7 @@ export function useAdministrationForm<D, R = unknown>({
     onSubmit: () =>
       void mutation.execute((idempotencyKey) => submit(draft, idempotencyKey), {
         onAccepted,
+        intent: JSON.stringify(draft),
         ...(refresh ? { refresh } : {}),
       }),
   };

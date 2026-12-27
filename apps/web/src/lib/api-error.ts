@@ -15,6 +15,7 @@ const accessGuidance: Partial<Record<BecomunaErrorBody['code'], string>> = {
   forbidden:
     'You do not have permission for this in the current workspace. Ask an organization administrator for access, or switch to a workspace where you hold this role.',
   unauthenticated: 'Your session has ended. Sign in again to continue.',
+  confirmation_required: 'Confirm it is you to continue.',
   context_required:
     'Choose the organization or operation this applies to, then try again.',
 };
@@ -69,8 +70,18 @@ export function unwrap<T>(result: { data?: T; error?: unknown }) {
   if (result.error) {
     throw new ApiRequestError(result.error);
   }
-  if (!result.data) {
+  if (result.data === undefined) {
     throw new ApiRequestError(undefined);
   }
   return result.data;
+}
+
+/** Only recognized temporary server responses can retain a prior read. Unknown
+ * errors (including malformed authorization responses) fail closed. */
+export function isTransientReadFailure(error: unknown): boolean {
+  return (
+    error instanceof ApiRequestError &&
+    error.body !== undefined &&
+    ['unavailable', 'internal_error', 'rate_limited'].includes(error.body.code)
+  );
 }

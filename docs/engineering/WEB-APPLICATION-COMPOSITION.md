@@ -43,7 +43,7 @@ The consolidation refactor prioritizes learner Class, staff Class and facilitato
 
 Use `useScopedSdk` for authenticated feature access. The API context provider owns one SDK client per context; the session supplies the effective scope and headers. Do not construct another client in ordinary feature code. Authentication and public routes may still use unscoped access explicitly.
 
-Queries with the same complete scope/resource/filter key share one active resource and one initial request. Refreshing or invalidating that exact key updates mounted consumers. A failed explicit refresh rejects its completion promise, while the query also exposes its error; fire-and-forget retry buttons may ignore it. Mutation readback callbacks must return the refresh promise, not discard it with `void`. Cache epoch changes abort reads and suppress stale publication.
+Queries with the same complete scope/resource/filter key share one active resource and one initial request. Refreshing or invalidating that exact key updates mounted consumers. A failed explicit refresh rejects its completion promise, while the query also exposes its error; fire-and-forget retry buttons may ignore it. Mutation readback callbacks must return the refresh promise, not discard it with `void`. Cache epoch changes abort reads and suppress stale publication. A typed resource exposes its own scoped `invalidate(scope, args)` method. Read-only consumers with explicit retained-state presentation may opt into `retainOnTransientError`: only a successful read in the same resource/epoch can survive a recognized temporary server response. Unknown, authorization and not-found errors discard data; optimistic `setData` is not a confirmed read. `queryView` supplies refreshing/stale feedback and the last successful update.
 
 Operation forms infer field names and accepted result types. Use `draftKey` for an external command identity change, and `renderResult` for domain-specific receipts (including codes or links that the operator must retain). Do not dump arbitrary response JSON into the UI.
 
@@ -139,3 +139,7 @@ The address bar shows readable addresses while routes, links and API calls use c
 - Write links with UUIDs (`recordPath`). A route parameter that holds a record id ends in `Id`; other parameters, tokens and codes are never rewritten.
 - A page that loads a nameable record calls `useAddressName(id, name)`. Never name a person, a personal appointment or a support or safeguarding record: addresses stay in browser history and are shared.
 - An address is never authority. The API checks every read.
+
+### Administration draft identity
+
+The draft key scopes the mutation activation as well as the form fields. Switching targets removes the previous feedback immediately, suppresses detached callbacks, and retains the original same-payload retry key for an unresolved command while the form and authenticated epoch live. An explicit edit starts a new logical command. Accepted receipts come from that same mutation instead of a second independent receipt state. A detached outcome is reconciled with the original key, never automatically resubmitted.

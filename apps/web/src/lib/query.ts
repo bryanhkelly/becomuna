@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { learnAddressNames } from './address.js';
+import { isTransientReadFailure } from './api-error.js';
 import {
   createQueryRefreshQueue,
   queryStateForKey,
@@ -12,6 +13,7 @@ export interface QueryResult<T> {
   data: T | undefined;
   error: unknown;
   loading: boolean;
+  lastUpdatedAt?: string;
   refetch: () => Promise<void>;
   setData: (next: T | undefined) => void;
 }
@@ -50,12 +52,22 @@ export function queryKey(scope: string, resource: string, detail = ''): string {
   return `${scope}:${resource}:${detail}`;
 }
 
+interface QueryOptions {
+  /** Read-only views with explicit stale-content presentation may opt in. */
+  retainOnTransientError?: boolean;
+}
+
+type QuerySnapshot<T> = QueryState<T> & { lastUpdatedAt?: string };
+
 type Loader<T> = (signal: AbortSignal) => Promise<T>;
 
 /** Shared only for the exact authenticated resource key and query epoch. */
 class QueryResource<T> {
-  private state: QueryState<T>;
-  private listeners = new Map<() => void, Loader<T>>();
+  private state: QuerySnapshot<T>;
+  private listeners = new Map<
+    () => void,
+    { load: Loader<T>; retain: boolean }
+  >();
   private controller: AbortController | undefined;
   private queue = createQueryRefreshQueue();
   private disposed = false;
@@ -69,15 +81,15 @@ class QueryResource<T> {
 
   snapshot = () => this.state;
 
-  private publish(state: QueryState<T>) {
+  private publish(state: QuerySnapshot<T>) {
     if (this.disposed || !isQueryEpochCurrent(this.epoch)) return;
     this.state = state;
     for (const listener of this.listeners.keys()) listener();
   }
 
-  subscribe(listener: () => void, load: Loader<T>) {
+  subscribe(listener: () => void, load: Loader<T>, retain: boolean) {
     if (this.disposed) return () => undefined;
-    this.listeners.set(listener, load);
+    this.listeners.set(listener, { load, retain });
     if (this.listeners.size === 1 && this.state.loading && !this.controller)
       this.start(load, 0);
     return () => {
@@ -101,7 +113,7 @@ class QueryResource<T> {
       this.controller === controller &&
       !controller.signal.aborted &&
       isQueryEpochCurrent(this.epoch);
-    this.publish({ ...this.state, error: undefined, loading: true });
+    this.publish({ ...this.state, loading: true });
     void Promise.resolve()
       .then(() => load(controller.signal))
       .then(
@@ -112,6 +124,7 @@ class QueryResource<T> {
           this.publish({
             key: this.key,
             data,
+            lastUpdatedAt: new Date().toISOString(),
             error: undefined,
             loading: false,
           });
@@ -121,9 +134,18 @@ class QueryResource<T> {
           if (!current()) return;
           this.controller = undefined;
           const error = cause ?? new Error('The resource could not be loaded.');
+          const retained =
+            this.state.lastUpdatedAt &&
+            isTransientReadFailure(error) &&
+            [...this.listeners.values()].some((entry) => entry.retain)
+              ? this.state
+              : undefined;
           this.publish({
             key: this.key,
-            data: undefined,
+            data: retained?.data,
+            ...(retained?.lastUpdatedAt
+              ? { lastUpdatedAt: retained.lastUpdatedAt }
+              : {}),
             error,
             loading: false,
           });
@@ -133,7 +155,7 @@ class QueryResource<T> {
   }
 
   refetch = (): Promise<void> => {
-    const load = this.listeners.values().next().value;
+    const load = this.listeners.values().next().value?.load;
     if (!load || this.disposed || !isQueryEpochCurrent(this.epoch))
       return Promise.resolve();
     const { id, done } = this.queue.request();
@@ -142,7 +164,12 @@ class QueryResource<T> {
   };
 
   setData = (data: T | undefined) => {
-    this.publish({ key: this.key, data, error: undefined, loading: false });
+    this.publish({
+      key: this.key,
+      data,
+      error: undefined,
+      loading: false,
+    });
   };
 
   dispose() {
@@ -179,23 +206,36 @@ export function defineSdkResource<
     JSON.stringify(['sdk-resource', scope, name, ...args]);
   return {
     key,
-    use: (scope: string, args: TArgs, load: Loader<TResult>) =>
-      useSdkQuery<TResult>(key(scope, args), load),
+    invalidate: (scope: string, args: TArgs) =>
+      invalidateSdkQuery(key(scope, args)),
+    use: (
+      scope: string,
+      args: TArgs,
+      load: Loader<TResult>,
+      options?: QueryOptions,
+    ) => useSdkQuery<TResult>(key(scope, args), load, options),
   };
 }
 
-export function useSdkQuery<T>(key: string, load: Loader<T>): QueryResult<T> {
+export function useSdkQuery<T>(
+  key: string,
+  load: Loader<T>,
+  options: QueryOptions = {},
+): QueryResult<T> {
   const epoch = useQueryEpoch();
   const fullKey = `${epoch}:${key}`;
+  const retain = options.retainOnTransientError === true;
   const binding = useMemo(() => {
-    const initial = queryStateForKey<T>(fullKey);
+    const initial: QuerySnapshot<T> = queryStateForKey<T>(fullKey);
     const entry = {
       load,
       snapshot: () => existingResource<T>(fullKey)?.snapshot() ?? initial,
       subscribe: (listener: () => void) =>
         isQueryEpochCurrent(epoch)
-          ? resourceFor<T>(fullKey, epoch).subscribe(listener, (signal) =>
-              entry.load(signal),
+          ? resourceFor<T>(fullKey, epoch).subscribe(
+              listener,
+              (signal) => entry.load(signal),
+              retain,
             )
           : () => undefined,
       refetch: () => resources.get(fullKey)?.refetch() ?? Promise.resolve(),
@@ -204,15 +244,21 @@ export function useSdkQuery<T>(key: string, load: Loader<T>): QueryResult<T> {
     };
     // Loader updates are committed below without changing resource identity.
     return entry;
-  }, [fullKey, epoch]);
+  }, [fullKey, epoch, retain]);
   useLayoutEffect(() => {
     binding.load = load;
   }, [binding, load]);
   const state = useSyncExternalStore(binding.subscribe, binding.snapshot);
+  // Consumers that have not adopted retained-state presentation continue
+  // to fail without data. There is no stale retention on permission denial.
+  const hideRetained = state.error !== undefined && !retain;
   return {
-    data: state.data,
+    data: hideRetained ? undefined : state.data,
     error: state.error,
     loading: state.loading,
+    ...(!hideRetained && state.lastUpdatedAt
+      ? { lastUpdatedAt: state.lastUpdatedAt }
+      : {}),
     refetch: binding.refetch,
     setData: binding.setData,
   };

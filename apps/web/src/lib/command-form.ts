@@ -1,6 +1,5 @@
 import type { RecordFact } from '@becomuna/brentwood';
 import type { CommandFormState } from '@becomuna/brentwood/pages';
-import { useState } from 'react';
 import { receiptFacts } from '../components/operation-receipt.js';
 import { useAdministrationForm } from './administration-form.js';
 
@@ -14,19 +13,12 @@ export function useCommandForm<D, R = unknown>(
     receipt?: (result: R) => RecordFact[];
   },
 ): CommandFormState<D> {
-  const [result, setResult] = useState<{ value: R }>();
-  const { onAccepted, receipt = receiptFacts } = options;
-  const form = useAdministrationForm<D, R>({
-    ...options,
-    onAccepted: async (value) => {
-      setResult({ value });
-      await onAccepted?.(value);
-    },
-  });
+  const { receipt = receiptFacts, ...formOptions } = options;
+  const { acceptedResult, ...form } = useAdministrationForm<D, R>(formOptions);
   return {
     ...form,
-    ...(form.command.kind === 'accepted' && result
-      ? { receipt: receipt(result.value) }
+    ...(form.command.kind === 'accepted' && acceptedResult !== undefined
+      ? { receipt: receipt(acceptedResult) }
       : {}),
   };
 }

@@ -17,12 +17,14 @@ export interface MutationOptions<TResult> {
 
 interface Attempt extends CommandAttempt {
   epoch: number;
+  scope: string;
+  activation: symbol;
   active: boolean;
   busy: boolean;
 }
 
 interface MutationState<TResult> {
-  epoch: number;
+  activation: symbol;
   pending: boolean;
   accepted: boolean;
   error: unknown;
@@ -30,9 +32,9 @@ interface MutationState<TResult> {
   result: TResult | undefined;
 }
 
-function emptyState<TResult>(epoch: number): MutationState<TResult> {
+function emptyState<TResult>(activation: symbol): MutationState<TResult> {
   return {
-    epoch,
+    activation,
     pending: false,
     accepted: false,
     error: undefined,
@@ -43,21 +45,41 @@ function emptyState<TResult>(epoch: number): MutationState<TResult> {
 
 const newKey = () => crypto.randomUUID();
 
-function createAttempt(epoch: number): Attempt {
-  return { epoch, active: true, busy: false, ...createCommandAttempt(newKey) };
+function createAttempt(epoch: number, scope: string): Attempt {
+  return {
+    epoch,
+    scope,
+    activation: Symbol('command-activation'),
+    active: true,
+    busy: false,
+    ...createCommandAttempt(newKey),
+  };
 }
 
 /** One logical draft retains its key until acceptance or explicit edit.
  * A failed readback must never turn an accepted write into a failed command.
  * Abort scope publication, not server writes, whose outcome may be ambiguous.
  */
-export function useSdkMutation<TResult>() {
+export function useSdkMutation<TResult>(scope = '') {
   const epoch = useQueryEpoch();
-  const [state, setState] = useState<MutationState<TResult>>(() =>
-    emptyState(epoch),
-  );
   const current = useRef<Attempt | null>(null);
-  if (current.current?.epoch !== epoch) current.current = createAttempt(epoch);
+  // Retry identities remain device-local for the lifetime of this form and
+  // never cross an authenticated query epoch. Revisiting an unresolved draft
+  // can replay its exact command instead of silently generating a new key.
+  const attempts = useRef({ epoch, byScope: new Map<string, Attempt>() });
+  if (attempts.current.epoch !== epoch)
+    attempts.current = { epoch, byScope: new Map() };
+  if (current.current?.epoch !== epoch || current.current.scope !== scope) {
+    const attempt =
+      attempts.current.byScope.get(scope) ?? createAttempt(epoch, scope);
+    attempt.activation = Symbol('command-activation');
+    attempts.current.byScope.set(scope, attempt);
+    current.current = attempt;
+  }
+  const activation = current.current.activation;
+  const [state, setState] = useState<MutationState<TResult>>(() =>
+    emptyState(activation),
+  );
 
   useEffect(() => {
     const attempt = current.current;
@@ -66,12 +88,13 @@ export function useSdkMutation<TResult>() {
     return () => {
       attempt.active = false;
     };
-  }, [epoch]);
+  }, [activation]);
 
   function isCurrent(attempt: Attempt) {
     return (
       attempt.active &&
       current.current === attempt &&
+      attempt.activation === activation &&
       isQueryEpochCurrent(attempt.epoch)
     );
   }
@@ -86,7 +109,8 @@ export function useSdkMutation<TResult>() {
     )
       return;
     resetCommandAttempt(attempt, newKey);
-    setState(emptyState(epoch));
+    attempts.current.byScope.delete(scope);
+    setState(emptyState(activation));
   }
 
   async function execute(
@@ -101,22 +125,25 @@ export function useSdkMutation<TResult>() {
       !isCurrent(attempt)
     )
       return undefined;
+    attempts.current.byScope.set(scope, attempt);
     setCommandIntent(attempt, options.intent, newKey);
     attempt.busy = true;
-    setState({ ...emptyState<TResult>(epoch), pending: true });
+    setState({ ...emptyState<TResult>(activation), pending: true });
     try {
       let accepted: TResult;
       try {
         accepted = await command(attempt.key);
       } catch (cause) {
         if (isCurrent(attempt))
-          setState({ ...emptyState<TResult>(epoch), error: cause });
+          setState({ ...emptyState<TResult>(activation), error: cause });
         return undefined;
       }
       if (!isCurrent(attempt)) return undefined;
       acceptCommandAttempt(attempt, newKey);
+      attempt.intent = undefined;
+      attempts.current.byScope.delete(scope);
       setState({
-        ...emptyState<TResult>(epoch),
+        ...emptyState<TResult>(activation),
         pending: true,
         accepted: true,
         result: accepted,
@@ -149,12 +176,21 @@ export function useSdkMutation<TResult>() {
       attempt.busy = false;
       if (isCurrent(attempt))
         setState((previous) => ({ ...previous, pending: false }));
+      else if (
+        current.current === attempt &&
+        attempt.active &&
+        isQueryEpochCurrent(attempt.epoch)
+      )
+        // The user returned to the same target while its earlier attempt was
+        // settling. Allow a same-key retry, never its detached callback.
+        setState(emptyState(attempt.activation));
     }
   }
 
-  const visible = state.epoch === epoch ? state : emptyState<TResult>(epoch);
+  const visible =
+    state.activation === activation ? state : emptyState<TResult>(activation);
   return {
-    pending: visible.pending,
+    pending: visible.pending || current.current.busy,
     accepted: visible.accepted,
     error: visible.error,
     refreshError: visible.refreshError,

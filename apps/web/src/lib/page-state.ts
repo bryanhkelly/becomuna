@@ -1,12 +1,23 @@
 import type { PageCommandState, QueryViewState } from '@becomuna/brentwood';
-import { requestErrorMessage } from './api-error.js';
+import { isAccessRefusal, requestErrorMessage } from './api-error.js';
+import { formatDateTime } from './format.js';
 
 /** A query's lifecycle as a Brentwood page state. A failed read is never empty. */
 export function queryView(
-  query: { loading: boolean; error: unknown; data: unknown },
+  query: {
+    loading: boolean;
+    error: unknown;
+    data: unknown;
+    lastUpdatedAt?: string;
+  },
   loading: string,
   failure = 'This information could not be loaded.',
 ): QueryViewState {
+  if (isAccessRefusal(query.error))
+    return {
+      kind: 'restricted',
+      message: requestErrorMessage(query.error, failure),
+    };
   if (query.error != null && query.data === undefined)
     return {
       kind: 'error',
@@ -14,6 +25,29 @@ export function queryView(
     };
   if (query.loading && query.data === undefined)
     return { kind: 'loading', message: loading };
+  const lastUpdatedLabel = query.lastUpdatedAt
+    ? formatDateTime(query.lastUpdatedAt)
+    : undefined;
+  if (query.loading && query.data !== undefined)
+    return {
+      kind: 'ready',
+      retained: {
+        kind: 'refreshing',
+        detail: loading,
+        ...(lastUpdatedLabel ? { lastUpdatedLabel } : {}),
+      },
+    };
+  if (query.error != null && query.data !== undefined)
+    return {
+      kind: 'ready',
+      retained: {
+        kind: 'stale',
+        detail:
+          'Showing the last successful read. ' +
+          requestErrorMessage(query.error, failure),
+        ...(lastUpdatedLabel ? { lastUpdatedLabel } : {}),
+      },
+    };
   return { kind: 'ready' };
 }
 

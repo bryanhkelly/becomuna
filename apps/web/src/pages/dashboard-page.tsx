@@ -21,16 +21,22 @@ import { organizationPeopleHref } from '../lib/my-people-presentation.js';
 
 export function DashboardPage() {
   const { client, session, headers, scopeKey } = useScopedSdk();
-  const workspace = useSdkQuery(`${scopeKey}:workspace`, async (signal) => {
-    const response = await client.GET('/api/v1/workspaces/me', {
-      headers,
-      signal,
-      ...(session?.workspace.operationId
-        ? { params: { query: { operationId: session.workspace.operationId } } }
-        : {}),
-    });
-    return unwrap(response);
-  });
+  const workspace = useSdkQuery(
+    `${scopeKey}:workspace`,
+    async (signal) => {
+      const response = await client.GET('/api/v1/workspaces/me', {
+        headers,
+        signal,
+        ...(session?.workspace.operationId
+          ? {
+              params: { query: { operationId: session.workspace.operationId } },
+            }
+          : {}),
+      });
+      return unwrap(response);
+    },
+    { retainOnTransientError: true },
+  );
   const highlights = useSdkQuery(
     `${scopeKey}:dashboard-highlights`,
     async (signal) => {
@@ -40,6 +46,7 @@ export function DashboardPage() {
       });
       return unwrap(response);
     },
+    { retainOnTransientError: true },
   );
 
   const sections = workspace.data
