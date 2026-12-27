@@ -2820,6 +2820,9 @@ try {
             new URL(goLinksDestination, webUrl).toString(),
           );
           await assertWorkspace(managerPage);
+          await managerPage
+            .getByRole('button', { name: 'New Go Link', exact: true })
+            .click();
           const goLinkForm = managerPage.locator('form').filter({
             has: managerPage.getByRole('button', {
               name: 'Create Go Link',
@@ -2846,6 +2849,8 @@ try {
             .getByRole('button', { name: 'Create Go Link', exact: true })
             .click();
           assert.equal((await goLinkCreated).status(), 200);
+          await managerPage.getByText('Go Link created.').waitFor();
+          await managerPage.keyboard.press('Escape');
           const goLinkRow = managerPage
             .getByRole('row')
             .filter({ hasText: goLinkTitle });
@@ -3268,8 +3273,14 @@ try {
           await managerContext.close();
           await manager.logout();
         }
+        // Organization settings is a section of the organization; its sites
+        // open from the same record.
         await page.goto(new URL(settingsDestination, webUrl).toString());
         await assertWorkspace(page);
+        await page.waitForURL(
+          (url) => url.searchParams.get('section') === 'settings',
+        );
+        await page.getByRole('tab', { name: 'Sites', exact: true }).click();
         await page
           .getByRole('link', { name: 'Harbor Hall', exact: true })
           .click();
@@ -5893,6 +5904,178 @@ try {
     );
     visited.add('/marketplace');
     process.stdout.write('Marketplace browser journeys passed.\n');
+
+    // The organization record holds its partners, communications, finance and
+    // settings; the old pages open the section that has them.
+    execFileSync('psql', [
+      '-d',
+      owner.toString(),
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-X',
+      '-q',
+      '-c',
+      `WITH kind AS (
+         INSERT INTO relationship_types(id, code, source_kind, target_kind)
+         VALUES (gen_random_uuid(), 'affiliated_with', 'organization', 'organization')
+         ON CONFLICT (code, source_kind, target_kind)
+           DO UPDATE SET code = excluded.code
+         RETURNING id
+       )
+       INSERT INTO relationships(id, source_id, target_id, type_id, state, proposed_by, valid_from)
+       SELECT gen_random_uuid(), source.id, target.id, kind.id, 'proposed',
+         '10000000-0000-4000-8000-000000001007', now()
+       FROM kind, entity_refs source, entity_refs target
+       WHERE source.kind = 'organization'
+         AND source.organization_id = '10000000-0000-4000-8000-000000000018'
+         AND target.kind = 'organization'
+         AND target.organization_id = '${harborOrganization}'`,
+    ]);
+    const organizationUrl = `${webUrl}/organizations/${harborOrganization}`;
+    await leaderPage.goto(organizationUrl);
+    await market.getByText('Needs attention:').waitFor();
+    assert.equal(
+      await leaderPage
+        .getByRole('link', { name: 'Operations', exact: true })
+        .first()
+        .getAttribute('aria-current'),
+      'page',
+      'the organization record belongs to Operations',
+    );
+    await snapshot('organization-overview');
+    await market
+      .getByRole('link', { name: '1 relationship to accept' })
+      .click();
+    await market
+      .getByRole('heading', { name: 'Partners and networks', exact: true })
+      .waitFor();
+    await snapshot('organization-partners');
+    await market
+      .getByRole('button', { name: /^Accept/ })
+      .filter({ visible: true })
+      .first()
+      .click();
+    await leaderPage
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Accept relationship', exact: true })
+      .click();
+    await market.getByText('Relationship accepted.').waitFor();
+    for (const [old, section, view, heading] of [
+      ['relationships', 'partners', null, 'Partners and networks'],
+      ['campaigns', 'communications', 'campaigns', 'Campaigns'],
+      ['surveys', 'communications', 'surveys', 'Responses'],
+      ['alerts', 'communications', 'alerts', 'Urgent alerts'],
+      ['billing', 'finance', null, 'Invoices'],
+      ['funding', 'finance', 'funding', 'Funding'],
+      ['settings', 'settings', null, 'Contact and time zone'],
+      ['classification', 'settings', 'classification', 'Classification'],
+      ['go-links', 'settings', 'go-links', 'Go Links'],
+    ]) {
+      await leaderPage.goto(`${organizationUrl}/${old}`);
+      await leaderPage.waitForURL(
+        (url) =>
+          /^\/organizations\/[^/]+$/.test(url.pathname) &&
+          url.searchParams.get('section') === section &&
+          url.searchParams.get('view') === view,
+      );
+      await market
+        .getByRole('heading', { name: heading, exact: true })
+        .first()
+        .waitFor();
+      await snapshot(`organization-${old}`);
+    }
+    // An alert reaches a site without a typed ID.
+    await leaderPage.goto(`${organizationUrl}/alerts`);
+    await market
+      .getByRole('button', { name: 'New urgent alert', exact: true })
+      .click();
+    const alertForm = leaderPage.getByRole('dialog', {
+      name: 'New urgent alert',
+    });
+    await alertForm
+      .getByRole('combobox', { name: /^Who receives it/ })
+      .selectOption({ label: 'Whole organization' });
+    await alertForm
+      .getByRole('textbox', { name: /^Title/ })
+      .fill('Harbor Hall closes at noon');
+    await alertForm
+      .getByRole('textbox', { name: /^Message/ })
+      .fill('Please collect learners by noon.');
+    await alertForm
+      .getByRole('button', { name: 'Send alert', exact: true })
+      .click();
+    await alertForm.getByText('Alert sent.').waitFor();
+    await leaderPage.keyboard.press('Escape');
+    await market
+      .getByRole('link', { name: 'Harbor Hall closes at noon' })
+      .filter({ visible: true })
+      .first()
+      .waitFor();
+    // A survey goes from its first question to collecting answers, each step
+    // carrying the record the last one made.
+    await market.getByRole('tab', { name: 'Surveys', exact: true }).click();
+    await market
+      .getByRole('button', { name: 'New survey', exact: true })
+      .click();
+    const surveyForm = leaderPage.getByRole('dialog', { name: 'New survey' });
+    await surveyForm
+      .getByRole('textbox', { name: /^Title/ })
+      .fill('Family feedback');
+    await surveyForm
+      .getByRole('button', { name: 'Create survey', exact: true })
+      .click();
+    await surveyForm.getByText(/^Survey created\./).waitFor();
+    await leaderPage.keyboard.press('Escape');
+    for (const question of ['What went well?', 'What should change?']) {
+      await market
+        .getByRole('textbox', { name: /^Question/ })
+        .first()
+        .fill(question);
+      await market
+        .getByRole('button', { name: 'Add question', exact: true })
+        .click();
+      await market
+        .getByRole('list', { name: 'Questions' })
+        .getByText(question)
+        .waitFor();
+    }
+    await snapshot('organization-survey-draft');
+    await market
+      .getByRole('checkbox', { name: /^The questions are final/ })
+      .check();
+    await market
+      .getByRole('button', { name: 'Publish survey', exact: true })
+      .click();
+    await market
+      .getByRole('button', { name: 'Set up collecting', exact: true })
+      .waitFor();
+    // A teacher has no authority over the organization, so an old address
+    // opens none of its sections.
+    const teacherRecord = await openSchoolPage('teacher');
+    await teacherRecord.goto(`${organizationUrl}/billing`);
+    await teacherRecord.waitForURL(
+      (url) => url.searchParams.get('section') === 'finance',
+    );
+    await teacherRecord
+      .getByText(/The resource was not found/)
+      .first()
+      .waitFor();
+    for (const name of ['Communications', 'Finance'])
+      assert.equal(
+        await teacherRecord.getByRole('tab', { name, exact: true }).count(),
+        0,
+        `${name} is closed to a teacher`,
+      );
+    coverage.push(
+      { persona: 'site-leader', destination: '/organizations/:organizationId' },
+      {
+        persona: 'teacher',
+        destination: '/organizations/:organizationId',
+        check: 'refused',
+      },
+    );
+    visited.add('/organizations/:organizationId');
+    process.stdout.write('Organization record browser journeys passed.\n');
   } finally {
     for (const context of schoolContexts) await context.close();
   }

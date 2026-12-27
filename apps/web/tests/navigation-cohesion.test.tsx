@@ -53,10 +53,10 @@ void test('detail pages highlight exactly one destination', () => {
     current(
       buildWorkspaceNavigation(
         session,
-        `/organizations/${organizationId}/funding`,
+        `/organizations/${organizationId}/billing/abc`,
       ),
     ),
-    ['funding'],
+    ['site-settings'],
   );
   assert.deepEqual(
     current(
@@ -70,7 +70,7 @@ void test('detail pages highlight exactly one destination', () => {
   assert.deepEqual(
     buildWorkspaceNavigation(session, '/').map((group) => [
       group.label ?? '',
-      group.items.length > 9 ? 'many' : group.items.map((item) => item.label),
+      group.items.map((item) => item.label),
     ]),
     [
       [
@@ -87,7 +87,7 @@ void test('detail pages highlight exactly one destination', () => {
           'Messages',
         ],
       ],
-      ['More', 'many'],
+      ['More', ['Discover']],
     ],
   );
   assert.deepEqual(current(buildWorkspaceNavigation(session, '/')), ['home']);

@@ -1,106 +1,15 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { formatDate } from '../lib/format.js';
-import {
-  OrganizationBillingPage as BrentwoodOrganizationBillingPage,
-  OrganizationInvoicePage as BrentwoodOrganizationInvoicePage,
-} from '@becomuna/brentwood/pages';
-import { useState } from 'react';
+import { OrganizationInvoicePage as BrentwoodOrganizationInvoicePage } from '@becomuna/brentwood/pages';
 import { useParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
+import { organizationSectionPath } from '../lib/organization-sections.js';
 import { queryView } from '../lib/page-state.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
-import { publisherHubPath } from '../lib/publisher-hub.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
-import { recordPath } from '../lib/record-routes.js';
 
 function money(currency: string, amount: string | null) {
   return amount === null ? 'Unavailable' : currency + ' ' + amount;
-}
-
-export function OrganizationBillingPage() {
-  const { organizationId = '' } = useParams();
-  const { session, scopeKey } = useSession();
-  if (
-    !session?.workspace.capabilities.includes('read_finance') ||
-    session.workspace.organizationId !== organizationId
-  ) {
-    return (
-      <BrentwoodOrganizationBillingPage frameId="main-content" unavailable />
-    );
-  }
-  return (
-    <BillingDirectory
-      key={`${scopeKey}:${organizationId}`}
-      organizationId={organizationId}
-    />
-  );
-}
-
-function BillingDirectory({ organizationId }: { organizationId: string }) {
-  const { client, scopeKey } = useScopedSdk();
-  const [cursor, setCursor] = useState<string>();
-  const invoices = useSdkQuery(
-    `${scopeKey}:billing:${organizationId}:${cursor || 'first'}`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/organizations/{organizationId}/invoices', {
-          headers: { 'x-becomuna-organization': organizationId },
-          signal,
-          params: {
-            path: { organizationId },
-            query: { limit: 50, ...(cursor ? { cursor } : {}) },
-          },
-        }),
-      ),
-  );
-  return (
-    <BrentwoodOrganizationBillingPage
-      frameId="main-content"
-      navigation={[
-        {
-          href: recordPath({
-            kind: 'organization',
-            organizationId: organizationId,
-          }),
-          label: 'Organization overview',
-        },
-        {
-          href: publisherHubPath('sales'),
-          label: 'Sales and payouts',
-        },
-        { href: '/marketplace', label: 'Purchases and licenses' },
-      ]}
-      invoices={queryView(invoices, 'Loading invoices.')}
-      items={(invoices.data?.items ?? []).map((invoice) => ({
-        id: invoice.id,
-        href: recordPath({
-          kind: 'invoice',
-          organizationId: organizationId,
-          invoiceId: invoice.id,
-        }),
-        state: invoice.state,
-        issuer: {
-          label: invoice.issuerName,
-          href: organizationRecordLink(invoice.issuerId).href,
-        },
-        payer: invoice.payerOrganizationId
-          ? {
-              label: invoice.payerName || 'Organization',
-              href: organizationRecordLink(invoice.payerOrganizationId).href,
-            }
-          : { label: invoice.payerName ?? 'Not disclosed' },
-        total: invoice.currency + ' ' + invoice.total,
-        outstanding: invoice.currency + ' ' + invoice.outstanding,
-        issued: invoice.issuedAt ? formatDate(invoice.issuedAt) : 'Not issued',
-      }))}
-      onRetry={() => void invoices.refetch()}
-      canGoToFirstPage={Boolean(cursor) && !invoices.loading}
-      canGoToNextPage={Boolean(invoices.data?.nextCursor) && !invoices.loading}
-      onFirstPage={() => setCursor(undefined)}
-      onNextPage={() => setCursor(invoices.data?.nextCursor || undefined)}
-    />
-  );
 }
 
 export function OrganizationInvoicePage() {
@@ -159,7 +68,7 @@ function InvoiceDetail({
     <BrentwoodOrganizationInvoicePage
       presentation="record"
       frameId="main-content"
-      invoicesHref={`/organizations/${organizationId}/billing`}
+      invoicesHref={organizationSectionPath(organizationId, 'finance')}
       invoice={queryView(invoice, 'Loading invoice.')}
       onRetry={() => void invoice.refetch()}
       {...(record

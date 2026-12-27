@@ -1,3 +1,4 @@
+import { organizationSectionPath } from '../lib/organization-sections.js';
 import {
   Button,
   ContentTabs,
@@ -39,7 +40,6 @@ import {
   type marketplaceAccess,
   type PublisherRecords,
 } from '../lib/publisher-hub.js';
-import { recordPath } from '../lib/record-routes.js';
 import { useUrlChoice } from '../lib/url-state.js';
 import { CurriculumListingProposal } from './curriculum-listing-proposal.js';
 import { CurriculumListingsPanel } from './curriculum-listings-panel.js';
@@ -360,9 +360,7 @@ function Listings({ organizationId, access }: HubProps) {
             description="A listing needs a distributor your organization has an accepted relationship with."
             actions={
               <Button asChild variant="secondary">
-                <Link
-                  to={`${recordPath({ kind: 'organization', organizationId })}/relationships`}
-                >
+                <Link to={organizationSectionPath(organizationId, 'partners')}>
                   Add a partner
                 </Link>
               </Button>

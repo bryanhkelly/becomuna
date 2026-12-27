@@ -163,3 +163,8 @@ export function formatPrompt(value: unknown): string {
     return 'This prompt could not be displayed.';
   }
 }
+
+/** A stored code such as `community_learning` in reading form. */
+export function codeLabel(code: string): string {
+  return code.charAt(0).toUpperCase() + code.slice(1).replaceAll('_', ' ');
+}

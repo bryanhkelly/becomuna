@@ -77,6 +77,12 @@ export const retiredActivityPages = [
   'completion',
   'deployments',
   'organizations.by-organization-id.purchasing',
+  'organizations.by-organization-id.campaigns',
+  'organizations.by-organization-id.funding',
+  'organizations.by-organization-id.relationships',
+  'organizations.by-organization-id.classification',
+  'organizations.by-organization-id.settings',
+  'organizations.by-organization-id.go-links',
 ] as const satisfies readonly (keyof typeof personalActivityActions)[];
 
 export type PersonalActivityPage = keyof typeof personalActivityActions;
