@@ -1,12 +1,22 @@
 import assert from 'node:assert/strict';
 import { after, afterEach, test } from 'node:test';
 import { installTestDom } from './dom.js';
-import { urlChoice, useUrlChoice, withUrlValue } from '../src/lib/url-state.js';
+import {
+  urlChoice,
+  useUrlChoice,
+  useUrlText,
+  withUrlValue,
+} from '../src/lib/url-state.js';
 
 const dom = installTestDom();
-const { cleanup, fireEvent, render } = await import('@testing-library/react');
+const { act, cleanup, fireEvent, render } =
+  await import('@testing-library/react');
 const { MemoryRouter, useLocation } = await import('react-router-dom');
-afterEach(cleanup);
+const { AddressRouter } = await import('../src/components/address-router.js');
+afterEach(() => {
+  cleanup();
+  dom.window.history.replaceState(null, '', '/');
+});
 after(() => dom.window.close());
 
 void test('unknown or missing values fall back to the default', () => {
@@ -64,4 +74,60 @@ void test('a selection is restored from the address and written back to it', () 
   fireEvent.click(view.getByRole('button', { name: 'Show all' }));
   assert.ok(view.getByText('Range: all'));
   assert.ok(view.getByText('Address: /calendar?range=all'));
+});
+
+function Filters() {
+  const [state, setState] = useUrlChoice('state', ['any', 'late'], 'any');
+  const [history, setHistory] = useUrlChoice(
+    'history',
+    ['current', 'all'],
+    'current',
+  );
+  const [search, setSearch] = useUrlText('q');
+  return (
+    <>
+      <p>{`Filters: ${state} ${history} ${search}`}</p>
+      <button type="button" onClick={() => setState('late')}>
+        Late
+      </button>
+      <button type="button" onClick={() => setState('any')}>
+        Any
+      </button>
+      <button type="button" onClick={() => setHistory('all')}>
+        All
+      </button>
+      <button type="button" onClick={() => setSearch('ada')}>
+        Search
+      </button>
+    </>
+  );
+}
+
+// The router draws a new address after it has changed. Clicks inside one `act`
+// all land before that drawing, as quick filter changes do on a slow page.
+void test('filters changed before the page redraws are all kept', () => {
+  dom.window.history.replaceState(null, '', '/attendance?cursor=abc');
+  const view = render(
+    <AddressRouter>
+      <Filters />
+    </AddressRouter>,
+  );
+  const press = (name: string) => view.getByRole('button', { name }).click();
+  act(() => {
+    press('Late');
+    press('All');
+    press('Search');
+  });
+  assert.equal(
+    dom.window.location.search,
+    '?cursor=abc&state=late&history=all&q=ada',
+  );
+  assert.ok(view.getByText('Filters: late all ada'));
+  act(() => {
+    press('Any');
+    press('Late');
+    press('Any');
+  });
+  assert.equal(dom.window.location.search, '?cursor=abc&history=all&q=ada');
+  assert.ok(view.getByText('Filters: any all ada'));
 });
