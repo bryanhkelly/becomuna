@@ -17,9 +17,9 @@ void test('record selection restarts both the draft and its accepted receipt', a
         initial: { value: record },
         draftKey: record,
         validate: () => ({}),
-        submit: async (draft) => {
+        submit: (draft) => {
           submitted.push({ record, value: draft.value });
-          return { id: record };
+          return Promise.resolve({ id: record });
         },
       }),
     { initialProps: { record: 'a' } },

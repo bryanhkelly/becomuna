@@ -83,7 +83,7 @@ void test('typed resource keys preserve argument boundaries and reuse matching r
 });
 
 void test('opted-in read-only view retains a successful read on known transient failure only', async () => {
-  let error: unknown;
+  let error: Error | undefined;
   const read = () =>
     error ? Promise.reject(error) : Promise.resolve('authorized');
   const retained = renderHook(() =>
@@ -125,8 +125,11 @@ void test('opted-in read-only view retains a successful read on known transient 
 void test('unknown failures drop data and typed resource invalidation stays scoped', async () => {
   const resource = defineSdkResource<[string], number>('typed');
   let value = 1;
-  let error: unknown;
-  const read = () => (error ? Promise.reject(error) : Promise.resolve(value));
+  let fail = false;
+  const read = () =>
+    fail
+      ? Promise.reject(new Error('Unknown failure'))
+      : Promise.resolve(value);
   const first = renderHook(() =>
     resource.use('scope-a', ['one'], read, { retainOnTransientError: true }),
   );
@@ -141,7 +144,7 @@ void test('unknown failures drop data and typed resource invalidation stays scop
   });
   assert.equal(first.result.current.data, 2);
   assert.equal(second.result.current.data, 1);
-  error = new Error('Unknown failure');
+  fail = true;
   await act(async () => {
     await assert.rejects(resource.invalidate('scope-a', ['one']));
   });

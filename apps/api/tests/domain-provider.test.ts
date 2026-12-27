@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCloudflareDomainProvider } from '../src/modules/launch/cloudflare-domains.js';
 import {
+  DomainProviderError,
   domainReady,
   isPlatformHostname,
 } from '../src/modules/launch/domain-provider.js';
@@ -143,4 +144,59 @@ void test('no site can connect a name of the platform', () => {
   assert.throws(() =>
     createCloudflareDomainProvider({ ...config, target: 'platform.test' }),
   );
+});
+
+void test('provider errors expose safe failure classifications without claiming a write was refused', async () => {
+  const rejected = createCloudflareDomainProvider(config, () =>
+    Promise.resolve(new Response('sensitive provider body', { status: 403 })),
+  );
+  await assert.rejects(rejected.provision(hostname), (error: unknown) => {
+    assert.ok(error instanceof DomainProviderError);
+    assert.equal(error.kind, 'http');
+    assert.equal(error.operation, 'provision');
+    assert.equal(error.httpStatus, 403);
+    assert.equal(error.mayHaveApplied, true);
+    assert.doesNotMatch(error.message, /sensitive|synthetic-token/);
+    return true;
+  });
+  const transport = createCloudflareDomainProvider(config, () =>
+    Promise.reject(new Error('raw provider exception')),
+  );
+  await assert.rejects(transport.ensure(hostname), (error: unknown) => {
+    assert.ok(error instanceof DomainProviderError);
+    assert.equal(error.kind, 'transport');
+    assert.equal(error.operation, 'search');
+    assert.equal(error.mayHaveApplied, false);
+    assert.doesNotMatch(error.message, /raw provider exception/);
+    return true;
+  });
+});
+
+void test('malformed or ambiguous provider readback fails closed without registering another hostname', async () => {
+  const methods: unknown[] = [];
+  const ambiguous = createCloudflareDomainProvider(config, (_url, init) => {
+    methods.push(init?.method);
+    return Promise.resolve(
+      Response.json({
+        success: true,
+        result: [receipt.result, { ...receipt.result, id: 'c'.repeat(32) }],
+      }),
+    );
+  });
+  await assert.rejects(ambiguous.ensure(hostname), (error: unknown) => {
+    assert.ok(error instanceof DomainProviderError);
+    assert.equal(error.kind, 'correlation');
+    assert.equal(error.mayHaveApplied, false);
+    return true;
+  });
+  assert.deepEqual(methods, ['GET']);
+  const malformed = createCloudflareDomainProvider(config, () =>
+    Promise.resolve(Response.json({ success: true, result: null })),
+  );
+  await assert.rejects(malformed.provision(hostname), (error: unknown) => {
+    assert.ok(error instanceof DomainProviderError);
+    assert.equal(error.kind, 'invalid_response');
+    assert.equal(error.mayHaveApplied, true);
+    return true;
+  });
 });

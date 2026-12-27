@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import type { DomainProvider, DomainReceipt } from './domain-provider.js';
+import {
+  DomainProviderError,
+  type DomainProvider,
+  type DomainReceipt,
+} from './domain-provider.js';
 
 const identifier = /^[a-f0-9]{32}$/;
 const hostnamePattern =
@@ -61,8 +65,10 @@ export function createCloudflareDomainProvider(
       // The site's one CNAME record proves the domain and its certificate.
       ssl: { method: 'http', type: 'dv' },
     });
+    const operation = reference ? 'inspect' : 'provision';
+    let response: Response;
     try {
-      const response = await request(
+      response = await request(
         reference ? endpoint + '/' + reference : endpoint,
         {
           method: reference ? 'GET' : 'POST',
@@ -75,51 +81,65 @@ export function createCloudflareDomainProvider(
           ...(reference ? {} : { body }),
         },
       );
-      if (!response.ok) {
-        await response.body?.cancel().catch(() => {});
-        throw new Error('Provider request failed');
-      }
-      const { result } = responseSchema.parse(await response.json());
-      if (
-        result.hostname !== hostname ||
-        (reference !== undefined && reference !== result.id)
-      ) {
-        throw new Error('Provider correlation failed');
-      }
-      return {
-        provider: 'cloudflare',
-        reference: result.id,
-        hostname,
-        hostnameStatus: result.status,
-        certificateStatus: result.ssl.status,
-        ...(result.ownership_verification
-          ? { ownershipRecord: result.ownership_verification }
-          : {}),
-      };
     } catch {
-      throw new Error('Domain provider outcome unconfirmed');
+      throw new DomainProviderError(operation, 'transport');
     }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      throw new DomainProviderError(operation, 'http', response.status);
+    }
+    let result: z.infer<typeof hostnameSchema>;
+    try {
+      ({ result } = responseSchema.parse(await response.json()));
+    } catch {
+      throw new DomainProviderError(operation, 'invalid_response');
+    }
+    if (
+      result.hostname !== hostname ||
+      (reference !== undefined && reference !== result.id)
+    ) {
+      throw new DomainProviderError(operation, 'correlation');
+    }
+    return {
+      provider: 'cloudflare',
+      reference: result.id,
+      hostname,
+      hostnameStatus: result.status,
+      certificateStatus: result.ssl.status,
+      ...(result.ownership_verification
+        ? { ownershipRecord: result.ownership_verification }
+        : {}),
+    };
   }
 
   /** The provider's reference for a hostname, or null when it has none. */
   async function find(hostname: string): Promise<string | null> {
     validateHostname(hostname);
+    let response: Response;
     try {
-      const response = await request(endpoint + '?hostname=' + hostname, {
+      response = await request(endpoint + '?hostname=' + hostname, {
         method: 'GET',
         redirect: 'error',
         signal: AbortSignal.timeout(30_000),
         headers: { Authorization: 'Bearer ' + apiToken },
       });
-      if (!response.ok) {
-        await response.body?.cancel().catch(() => {});
-        throw new Error('Provider request failed');
-      }
-      const { result } = searchSchema.parse(await response.json());
-      return result.find((item) => item.hostname === hostname)?.id ?? null;
     } catch {
-      throw new Error('Domain provider outcome unconfirmed');
+      throw new DomainProviderError('search', 'transport');
     }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      throw new DomainProviderError('search', 'http', response.status);
+    }
+    let result: z.infer<typeof hostnameSchema>[];
+    try {
+      ({ result } = searchSchema.parse(await response.json()));
+    } catch {
+      throw new DomainProviderError('search', 'invalid_response');
+    }
+    const matches = result.filter((item) => item.hostname === hostname);
+    if (matches.length > 1)
+      throw new DomainProviderError('search', 'correlation');
+    return matches[0]?.id ?? null;
   }
 
   return {
