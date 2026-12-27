@@ -76,6 +76,7 @@ export const retiredActivityPages = [
   'catalog',
   'completion',
   'deployments',
+  'organizations.by-organization-id.purchasing',
 ] as const satisfies readonly (keyof typeof personalActivityActions)[];
 
 export type PersonalActivityPage = keyof typeof personalActivityActions;

@@ -584,16 +584,16 @@ export const activityRoutePolicies = {
     pageId: 'organizations.by-organization-id.funding',
   },
   '/organizations/:organizationId/purchasing': {
-    policy: 'workspace',
-    pageId: 'organizations.by-organization-id.purchasing',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/organizations/:organizationId/billing': {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },
   '/organizations/:organizationId/online-sales': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   // Redirect only; the query carries an organization id.
   '/finance/payout-return': {

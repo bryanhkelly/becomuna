@@ -5,11 +5,14 @@ import type {
   RevenueShare,
   SupplierPayable,
 } from './curriculum-distribution.js';
+import type { CurriculumPurchase } from './curriculum-purchases.js';
 import { distributionPartners } from './curriculum-distribution-input.js';
 import { useSdkQuery } from './query.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
 
 const maxPages = 10;
+/** Orders are paged by identifier, so a short read would miss recent ones. */
+const orderPages = 40;
 const empty = { items: [], complete: true, nextCursor: null };
 
 /** Curriculum listings this organization supplies or distributes. Shared by
@@ -168,4 +171,93 @@ export function useOrganizationNames(organizationId: string) {
     },
   );
   return names.data ?? new Map<string, string>();
+}
+
+/** Curriculum orders this organization bought or sold, newest first. */
+export function useCurriculumPurchases(organizationId: string, enabled = true) {
+  const { client, scopeKey } = useScopedSdk();
+  const headers = { 'x-becomuna-organization': organizationId };
+  return useSdkQuery(
+    `${scopeKey}:curriculum-purchases:${organizationId}:${enabled}`,
+    async (signal) => {
+      if (!enabled) return empty;
+      const all = await iterateCollection<CurriculumPurchase>(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/curriculum-purchases',
+              {
+                headers,
+                signal,
+                params: {
+                  path: { organizationId },
+                  query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                },
+              },
+            ),
+          ),
+        { maxPages: orderPages, signal },
+      );
+      return {
+        ...all,
+        items: [...all.items].sort((a, b) =>
+          b.createdAt.localeCompare(a.createdAt),
+        ),
+      };
+    },
+  );
+}
+
+/** Curriculum licenses this organization holds. */
+export function useHeldLicenses(organizationId: string) {
+  const { client, scopeKey } = useScopedSdk();
+  const headers = { 'x-becomuna-organization': organizationId };
+  return useSdkQuery(
+    `${scopeKey}:acquired-curriculum:${organizationId}`,
+    async (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/acquired-curriculum',
+              {
+                headers,
+                signal,
+                params: {
+                  path: { organizationId },
+                  query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                },
+              },
+            ),
+          ),
+        { maxPages, signal },
+      ),
+  );
+}
+
+/** Curriculum the organization owns, with the version it has published. */
+export function usePublishedCurriculum(organizationId: string) {
+  const { client, scopeKey } = useScopedSdk();
+  const headers = { 'x-becomuna-organization': organizationId };
+  return useSdkQuery(
+    `${scopeKey}:published-curriculum:${organizationId}`,
+    async (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/curriculum',
+              {
+                headers,
+                signal,
+                params: {
+                  path: { organizationId },
+                  query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                },
+              },
+            ),
+          ),
+        { maxPages, signal },
+      ),
+  );
 }

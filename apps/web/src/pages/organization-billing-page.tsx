@@ -9,6 +9,7 @@ import { useParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { queryView } from '../lib/page-state.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
+import { publisherHubPath } from '../lib/publisher-hub.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { recordPath } from '../lib/record-routes.js';
@@ -37,7 +38,7 @@ export function OrganizationBillingPage() {
 }
 
 function BillingDirectory({ organizationId }: { organizationId: string }) {
-  const { client, scopeKey, session } = useScopedSdk();
+  const { client, scopeKey } = useScopedSdk();
   const [cursor, setCursor] = useState<string>();
   const invoices = useSdkQuery(
     `${scopeKey}:billing:${organizationId}:${cursor || 'first'}`,
@@ -65,17 +66,10 @@ function BillingDirectory({ organizationId }: { organizationId: string }) {
           label: 'Organization overview',
         },
         {
-          href: `/organizations/${organizationId}/online-sales`,
-          label: 'Online sales',
+          href: publisherHubPath('sales'),
+          label: 'Sales and payouts',
         },
-        ...(session?.workspace.capabilities.includes('write_finance')
-          ? [
-              {
-                href: `/organizations/${organizationId}/purchasing`,
-                label: 'Purchasing and licensing',
-              },
-            ]
-          : []),
+        { href: '/marketplace', label: 'Purchases and licenses' },
       ]}
       invoices={queryView(invoices, 'Loading invoices.')}
       items={(invoices.data?.items ?? []).map((invoice) => ({

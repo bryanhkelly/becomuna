@@ -49,22 +49,19 @@ function GrantFacts({
  * organizations that license the curriculum, and can revoke that right. */
 export function CurriculumDistributionRightsPanel({
   organizationId,
-  partners,
+  distributorId,
   names,
 }: {
   organizationId: string;
-  partners: readonly { organizationId: string }[];
+  distributorId: string;
   names: ReadonlyMap<string, string>;
 }) {
   const { client } = useScopedSdk();
   const headers = { 'x-becomuna-organization': organizationId };
-  const distributors = [
-    ...new Set(partners.map((partner) => partner.organizationId)),
-  ].map((id) => ({ value: id, label: organizationLabel(id, names) }));
   return (
     <Panel
       title="Distribution rights"
-      description="Let a distributor deliver a curriculum file your organization owns and holds instructional rights to. Revoking a right stops new deliveries; licenses already issued keep their own terms."
+      description="Let this distributor deliver a curriculum file your organization owns and holds instructional rights to. Revoking a right stops new deliveries; licenses already issued keep their own terms."
     >
       <Stack>
         <Notice>
@@ -73,15 +70,8 @@ export function CurriculumDistributionRightsPanel({
         </Notice>
         <OperationForm<string, Grant>
           compact
-          draftKey={`distribution-right:${organizationId}`}
+          draftKey={`distribution-right:${organizationId}:${distributorId}`}
           fields={[
-            {
-              name: 'distributorId',
-              label: 'Distributor',
-              type: 'select',
-              required: true,
-              options: distributors,
-            },
             {
               name: 'assetId',
               label: 'Curriculum file asset ID',
@@ -105,7 +95,7 @@ export function CurriculumDistributionRightsPanel({
                   headers,
                   params: { path: { organizationId } },
                   body: {
-                    distributorId: formText(values['distributorId']),
+                    distributorId: distributorId,
                     assetId: formText(values['assetId']).trim(),
                     validTo: optionalFutureInstant(
                       formText(values['validTo']),

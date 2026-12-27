@@ -131,19 +131,9 @@ export const FundingWorkspacePage = lazy(() =>
     default: module.FundingWorkspacePage,
   })),
 );
-export const InstitutionalPurchasingPage = lazy(() =>
-  import('./pages/institutional-purchasing-page.js').then((module) => ({
-    default: module.InstitutionalPurchasingPage,
-  })),
-);
 export const OrganizationBillingPage = lazy(() =>
   import('./pages/organization-billing-page.js').then((module) => ({
     default: module.OrganizationBillingPage,
-  })),
-);
-export const OrganizationOnlineSalesPage = lazy(() =>
-  import('./pages/organization-online-sales-page.js').then((module) => ({
-    default: module.OrganizationOnlineSalesPage,
   })),
 );
 export const OrganizationInvoicePage = lazy(() =>

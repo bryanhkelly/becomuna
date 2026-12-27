@@ -79,7 +79,7 @@ void test('only the distributor accepts a proposed listing', () => {
   assert.equal(listingStage(listing(), distributor).canAccept, true);
   const own = listingStage(listing(), supplier);
   assert.equal(own.canAccept, false);
-  assert.equal(own.label, 'Proposed · awaiting the distributor');
+  assert.equal(own.label, 'Awaiting the distributor');
 });
 
 void test('either side withdraws an accepted listing once', () => {

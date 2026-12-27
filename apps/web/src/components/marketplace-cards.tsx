@@ -14,6 +14,7 @@ import {
   type MarketplaceListing,
 } from '../lib/marketplace.js';
 import { formatDateTime } from '../lib/format.js';
+import { useSession } from '../lib/session.js';
 
 /** One curriculum listing as a card that opens its marketplace page. */
 export function MarketplaceListingCard({
@@ -105,6 +106,11 @@ const channelSize = 6;
  * quiet when the organization cannot read the marketplace.
  */
 export function AvailableCurriculums() {
+  const { session } = useSession();
+  return session?.workspace.siteScoped ? null : <AvailableRow />;
+}
+
+function AvailableRow() {
   const listings = useMarketplaceListings();
   const items = listings.data?.items ?? [];
   const failed = listings.error != null && listings.data === undefined;

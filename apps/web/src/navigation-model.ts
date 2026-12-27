@@ -76,7 +76,6 @@ const safeguarding = (context: NavigationContext) =>
   context.personal &&
   Boolean(context.operationId) &&
   context.can('write_safeguarding');
-const onlineSales = (context: NavigationContext) => context.can('read_finance');
 
 /** Every destination. `More` lists them in this order. */
 export const destinationDefinitions: readonly NavigationDestinationDefinition[] =
@@ -222,14 +221,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       href: organizationPath('/professional-services'),
       owns: ['/organizations/:organizationId/professional-services/*'],
       visible: inOrganization((context) => context.can('write_enrollment')),
-    },
-    {
-      id: 'purchasing',
-      label: 'Purchasing and licensing',
-      icon: 'overview',
-      href: organizationPath('/purchasing'),
-      owns: ['/organizations/:organizationId/purchasing/*'],
-      visible: inOrganization((context) => context.can('write_finance')),
     },
     {
       id: 'billing',
@@ -548,13 +539,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
           'settings',
           '/settings',
           manages,
-        ],
-        [
-          'organization-online-sales',
-          'Online sales',
-          'billing',
-          '/online-sales',
-          onlineSales,
         ],
       ] as const
     ).map(

@@ -1,0 +1,415 @@
+import {
+  Button,
+  ContentTabs,
+  Drawer,
+  EmptyState,
+  Link as TextLink,
+  Notice,
+  Panel,
+  QueryState,
+  RecordFacts,
+  RecordList,
+  RecordRow,
+  Stack,
+  StatusBadge,
+} from '@becomuna/brentwood';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { requestErrorMessage } from '../lib/api-error.js';
+import { listingStage } from '../lib/curriculum-distribution.js';
+import { organizationLabel } from '../lib/curriculum-distribution-input.js';
+import {
+  useCurriculumPurchases,
+  useDistributionPartners,
+  useManagedListings,
+  useOrganizationNames,
+  useRevenueShares,
+  useSupplierPayables,
+} from '../lib/curriculum-distribution-queries.js';
+import { formatPrice } from '../lib/learner-purchase.js';
+import { marketplaceListingPath } from '../lib/marketplace.js';
+import { useOnlineSales } from '../lib/online-sales-queries.js';
+import {
+  publisherHubPath,
+  publisherTasks,
+  publisherTotals,
+  publisherViews,
+  sellsAnything,
+  waitingListings,
+  type marketplaceAccess,
+  type PublisherRecords,
+} from '../lib/publisher-hub.js';
+import { recordPath } from '../lib/record-routes.js';
+import { useUrlChoice } from '../lib/url-state.js';
+import { CurriculumListingProposal } from './curriculum-listing-proposal.js';
+import { CurriculumListingsPanel } from './curriculum-listings-panel.js';
+import { CurriculumPurchasesPanel } from './curriculum-purchases-panel.js';
+import { CurriculumRevenueSharesPanel } from './curriculum-revenue-shares-panel.js';
+import { CurriculumSupplierPayablesPanel } from './curriculum-supplier-payables-panel.js';
+import {
+  DisputesPanel,
+  OnlineSalesPanel,
+  PayoutSetupButton,
+  PayoutsPanel,
+} from './online-sales.js';
+
+type Access = ReturnType<typeof marketplaceAccess>;
+type HubProps = { organizationId: string; access: Access };
+
+const viewLabels = {
+  overview: 'Overview',
+  listings: 'Listings',
+  sales: 'Sales and payouts',
+} as const;
+
+/** Every read the hub summarizes, each only where the person may make it. */
+function usePublisherRecords({ organizationId, access }: HubProps) {
+  const listings = useManagedListings(organizationId, access.listings);
+  const shares = useRevenueShares(
+    organizationId,
+    access.manage || access.readFinance,
+  );
+  const purchases = useCurriculumPurchases(organizationId, access.readFinance);
+  const payables = useSupplierPayables(organizationId, access.readFinance);
+  const online = useOnlineSales(organizationId, access.onlineSales);
+  const queries = [
+    listings,
+    shares,
+    purchases,
+    payables,
+    online.sales,
+    online.disputes,
+    online.account,
+    online.supplierPayouts,
+  ];
+  const records: PublisherRecords = {
+    organizationId,
+    listings: listings.data?.items ?? [],
+    shares: shares.data?.items ?? [],
+    purchases: purchases.data?.items ?? [],
+    payables: payables.data?.items ?? [],
+    disputes: online.disputes.data ?? [],
+    onlineSales: online.sales.data ?? [],
+    supplierPayouts: online.supplierPayouts.data?.length ?? 0,
+    payoutAccount: Boolean(online.account.data?.account),
+  };
+  const failed = queries.filter(
+    (query) => query.error != null && query.data === undefined,
+  );
+  return {
+    records,
+    loading: queries.some((query) => query.loading && query.data === undefined),
+    error: failed[0]?.error,
+    partial: [listings, shares, purchases, payables].some(
+      (query) => query.data?.complete === false,
+    ),
+    retry: () => failed.forEach((query) => void query.refetch()),
+  };
+}
+
+/** Managing what the organization sells, apart from browsing what it can buy. */
+export function PublisherHub(props: HubProps) {
+  const { access } = props;
+  const [view, setView] = useUrlChoice('view', publisherViews, 'overview');
+  const hub = usePublisherRecords(props);
+  // A failed read cannot prove the organization sells nothing.
+  const invited =
+    view === 'overview' &&
+    !hub.loading &&
+    hub.error === undefined &&
+    !sellsAnything(hub.records);
+  if (invited)
+    return <Invitation {...props} onStart={() => setView('listings')} />;
+  const available = publisherViews.filter(
+    (item) => item !== 'sales' || access.readFinance,
+  );
+  const selected = available.includes(view) ? view : 'overview';
+  const contents = {
+    overview: <Overview hub={hub} {...props} />,
+    listings: <Listings {...props} />,
+    sales: <Sales {...props} />,
+  };
+  return (
+    <ContentTabs
+      label="Publisher hub"
+      selected={selected}
+      onChange={(id) => {
+        const next = available.find((item) => item === id);
+        if (next) setView(next);
+      }}
+      tabs={available.map((id) => ({
+        id,
+        label: viewLabels[id],
+        content: id === selected ? contents[id] : null,
+      }))}
+    />
+  );
+}
+
+function Invitation({
+  organizationId,
+  access,
+  onStart,
+}: HubProps & { onStart: () => void }) {
+  return (
+    <EmptyState
+      kind="first-use"
+      title="Offer your curriculum to other organizations"
+      description={
+        access.writeFinance
+          ? 'Propose published curriculum to a distributor, or set up payouts to sell program places online. Your listings, orders and payouts then appear here.'
+          : 'Your organization does not sell anything yet. Someone with finance permission can start, because a listing sets a price.'
+      }
+      actions={
+        <>
+          {access.propose ? (
+            <Button type="button" onClick={onStart}>
+              Start with a listing
+            </Button>
+          ) : null}
+          {access.writeFinance ? (
+            <PayoutSetupButton
+              organizationId={organizationId}
+              started={false}
+            />
+          ) : null}
+        </>
+      }
+    />
+  );
+}
+
+function Overview({
+  hub,
+  organizationId,
+  access,
+}: HubProps & { hub: ReturnType<typeof usePublisherRecords> }) {
+  const names = useOrganizationNames(organizationId);
+  const totals = publisherTotals(hub.records);
+  const tasks = publisherTasks(hub.records);
+  const waiting = waitingListings(hub.records.listings);
+  const money = (amounts: typeof totals.programSales) =>
+    amounts.length
+      ? amounts
+          .map(({ amount, currency }) =>
+            Number(amount) === 0
+              ? `${currency} 0.00`
+              : formatPrice(amount, currency),
+          )
+          .join(' · ')
+      : 'None yet';
+  return (
+    <QueryState
+      loading={hub.loading ? 'Loading your publishing.' : undefined}
+      error={
+        hub.error === undefined
+          ? undefined
+          : requestErrorMessage(
+              hub.error,
+              'Some of your publishing could not be loaded.',
+            )
+      }
+      onRetry={hub.retry}
+    >
+      <Stack>
+        {tasks.length ? (
+          <Notice tone="attention">
+            <strong>Needs attention:</strong>{' '}
+            {tasks.map((task, index) => (
+              <span key={task.id}>
+                {index ? ', ' : ''}
+                <TextLink asChild>
+                  <Link to={publisherHubPath(task.view)}>{task.text}</Link>
+                </TextLink>
+              </span>
+            ))}
+            .
+          </Notice>
+        ) : null}
+        {hub.partial ? (
+          <Notice tone="info">
+            These figures cover the records loaded; more exist.
+          </Notice>
+        ) : null}
+        <Panel title="Selling now">
+          <RecordFacts
+            items={[
+              ...(access.listings
+                ? [
+                    {
+                      label: 'Active listings',
+                      value: String(totals.activeListings),
+                    },
+                  ]
+                : []),
+              ...(access.readFinance
+                ? [
+                    {
+                      label: 'Licenses sold',
+                      value: String(totals.licensesSold),
+                    },
+                    {
+                      label: 'Curriculum sales',
+                      value: money(totals.curriculumSales),
+                    },
+                  ]
+                : []),
+              ...(access.onlineSales
+                ? [
+                    {
+                      label: 'Program sales',
+                      value: money(totals.programSales),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        </Panel>
+        {access.listings ? (
+          <Panel
+            title="Listings waiting on someone"
+            description="A proposed listing reaches buyers once its distributor accepts it."
+          >
+            <RecordList
+              label="Listings waiting on someone"
+              presentation="plain"
+              empty="No listings are waiting."
+            >
+              {waiting.length
+                ? waiting.map((listing) => {
+                    const stage = listingStage(listing, organizationId);
+                    const partner =
+                      stage.role === 'supplier'
+                        ? listing.distributorId
+                        : listing.supplierId;
+                    return (
+                      <RecordRow
+                        key={listing.listingId}
+                        title={listing.title}
+                        href={marketplaceListingPath(listing.listingId)}
+                        detail={organizationLabel(partner, names)}
+                        status={
+                          <StatusBadge tone={stage.tone}>
+                            {stage.label}
+                          </StatusBadge>
+                        }
+                      />
+                    );
+                  })
+                : null}
+            </RecordList>
+          </Panel>
+        ) : null}
+      </Stack>
+    </QueryState>
+  );
+}
+
+function Listings({ organizationId, access }: HubProps) {
+  const names = useOrganizationNames(organizationId);
+  const partners = useDistributionPartners(organizationId, access.manage);
+  const shares = useRevenueShares(
+    organizationId,
+    access.manage || access.readFinance,
+  );
+  const [proposing, setProposing] = useState(false);
+  const partnerList = partners.data ?? [];
+  return (
+    <Stack>
+      {access.manage && !access.propose ? (
+        <Notice tone="info">
+          Proposing a listing sets its price, so it also needs finance
+          permission.
+        </Notice>
+      ) : null}
+      {access.listings ? (
+        <CurriculumListingsPanel
+          organizationId={organizationId}
+          names={names}
+          canManage={access.manage}
+          {...(access.propose
+            ? {
+                actions: (
+                  <Button type="button" onClick={() => setProposing(true)}>
+                    Propose a listing
+                  </Button>
+                ),
+              }
+            : {})}
+        />
+      ) : null}
+      {access.manage || access.readFinance ? (
+        <CurriculumRevenueSharesPanel
+          organizationId={organizationId}
+          names={names}
+          partners={partnerList}
+          canDecide={access.writeFinance}
+        />
+      ) : null}
+      <Drawer
+        title="Propose a listing"
+        description="Offer published curriculum through a partner organization. The distributor accepts it before buyers can request it."
+        open={proposing}
+        onClose={() => setProposing(false)}
+      >
+        {partners.data && partnerList.length === 0 ? (
+          <EmptyState
+            kind="first-use"
+            presentation="region"
+            title="No partner organizations yet"
+            description="A listing needs a distributor your organization has an accepted relationship with."
+            actions={
+              <Button asChild variant="secondary">
+                <Link
+                  to={`${recordPath({ kind: 'organization', organizationId })}/relationships`}
+                >
+                  Add a partner
+                </Link>
+              </Button>
+            }
+          />
+        ) : (
+          <CurriculumListingProposal
+            organizationId={organizationId}
+            partners={partnerList}
+            names={names}
+            shares={shares.data?.items ?? []}
+          />
+        )}
+      </Drawer>
+    </Stack>
+  );
+}
+
+function Sales({ organizationId, access }: HubProps) {
+  const names = useOrganizationNames(organizationId);
+  return (
+    <Stack>
+      {access.onlineSales ? (
+        <OnlineSalesPanel
+          organizationId={organizationId}
+          canAct={access.writeFinance}
+        />
+      ) : null}
+      <CurriculumPurchasesPanel
+        organizationId={organizationId}
+        side="seller"
+        canAct={access.writeFinance}
+      />
+      <CurriculumSupplierPayablesPanel
+        organizationId={organizationId}
+        names={names}
+        canReview={access.writeFinance}
+      />
+      {access.onlineSales ? (
+        <>
+          <DisputesPanel organizationId={organizationId} />
+          <PayoutsPanel
+            organizationId={organizationId}
+            canAct={access.writeFinance}
+          />
+        </>
+      ) : null}
+    </Stack>
+  );
+}

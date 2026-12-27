@@ -1,6 +1,8 @@
 import {
   ActionDialog,
+  Button,
   DirectoryTable,
+  Drawer,
   EmptyState,
   Notice,
   Panel,
@@ -67,6 +69,7 @@ export function CurriculumRevenueSharesPanel({
   const { client } = useScopedSdk();
   const shares = useRevenueShares(organizationId);
   const decision = useSdkMutation<unknown>();
+  const [proposing, setProposing] = useState(false);
   const [pending, setPending] = useState<{
     share: RevenueShare;
     decision: ShareDecision;
@@ -153,6 +156,19 @@ export function CurriculumRevenueSharesPanel({
     <Panel
       title="Supplier revenue shares"
       description="The share of each paid curriculum sale the distributor owes its supplier. Paid listings need an accepted share."
+      {...(canDecide
+        ? {
+            actions: (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setProposing(true)}
+              >
+                Propose a revenue share
+              </Button>
+            ),
+          }
+        : {})}
     >
       <MutationNotice
         error={decision.error}
@@ -186,14 +202,19 @@ export function CurriculumRevenueSharesPanel({
       {shares.data && !shares.data.complete ? (
         <Notice tone="attention">Additional revenue shares may exist.</Notice>
       ) : null}
-      {canDecide ? (
+      <Drawer
+        title="Propose a revenue share"
+        description="The distributor accepts or rejects it. New terms are a new proposal."
+        open={proposing}
+        onClose={() => setProposing(false)}
+      >
         <CurriculumRevenueShareProposal
           organizationId={organizationId}
           names={names}
           partners={partners}
           onProposed={shares.refetch}
         />
-      ) : null}
+      </Drawer>
       <ActionDialog
         open={pending !== null}
         title={copy.action}

@@ -46,11 +46,11 @@ export function listingStage(
     return role === 'distributor'
       ? {
           ...base,
-          label: 'Proposed · awaiting your acceptance',
+          label: 'Awaiting your acceptance',
           tone: 'attention',
           canAccept: true,
         }
-      : { ...base, label: 'Proposed · awaiting the distributor', tone: 'info' };
+      : { ...base, label: 'Awaiting the distributor', tone: 'info' };
   if (listing.agreementState === 'active')
     return listing.listingState === 'listed'
       ? { ...base, label: 'Listed', tone: 'success', canWithdraw: true }
@@ -84,13 +84,13 @@ export function revenueShareStage(
     return role === 'distributor'
       ? {
           role,
-          label: 'Proposed · awaiting your decision',
+          label: 'Awaiting your decision',
           tone: 'attention',
           decisions: ['accepted', 'rejected'],
         }
       : {
           role,
-          label: 'Proposed · awaiting the distributor',
+          label: 'Awaiting the distributor',
           tone: 'info',
           decisions: ['withdrawn'],
         };

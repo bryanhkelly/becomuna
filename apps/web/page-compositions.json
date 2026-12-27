@@ -134,10 +134,6 @@
       "status": "canonical",
       "brentwood": "PeopleDirectoryPage"
     },
-    "institutional-purchasing-page.tsx": {
-      "status": "canonical",
-      "brentwood": "InstitutionalPurchasingPage"
-    },
     "institutional-relationships-page.tsx": {
       "status": "canonical",
       "brentwood": "InstitutionalRelationshipsPage"
@@ -225,10 +221,6 @@
     "organization-event-page.tsx": {
       "status": "canonical",
       "brentwood": "EventProfilePage"
-    },
-    "organization-online-sales-page.tsx": {
-      "status": "canonical",
-      "brentwood": "OrganizationOnlineSalesPage"
     },
     "organization-page.tsx": {
       "status": "canonical",

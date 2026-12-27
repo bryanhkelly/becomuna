@@ -7,7 +7,10 @@ import {
   optionalFutureInstant,
   organizationLabel,
 } from '../lib/curriculum-distribution-input.js';
-import { useManagedListings } from '../lib/curriculum-distribution-queries.js';
+import {
+  useManagedListings,
+  usePublishedCurriculum,
+} from '../lib/curriculum-distribution-queries.js';
 import { formatPrice, offeringPriceState } from '../lib/learner-purchase.js';
 import { formText } from '../lib/operation-draft.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -105,6 +108,7 @@ export function CurriculumListingProposal({
         }),
       ).items,
   );
+  const curriculum = usePublishedCurriculum(organizationId);
   const distributors = [
     ...new Set(partners.map((partner) => partner.organizationId)),
   ].map((id) => ({ value: id, label: organizationLabel(id, names) }));
@@ -127,7 +131,9 @@ export function CurriculumListingProposal({
           type: 'select',
           required: true,
           description:
-            'A published offering of your Program with exactly one curriculum.',
+            offerings.data?.length === 0
+              ? 'No published offering is open to you. Someone who edits your programs can publish one.'
+              : 'A published offering with exactly one curriculum, not running anywhere yet.',
           options: (offerings.data ?? [])
             .filter((item) => item.versionState === 'published')
             .map((item) => ({
@@ -137,10 +143,20 @@ export function CurriculumListingProposal({
         },
         {
           name: 'courseVersionId',
-          label: 'Published curriculum version ID',
+          label: 'Curriculum',
+          type: 'select',
           required: true,
-          description:
-            'The approved curriculum version the offering delivers, from Curriculum Studio.',
+          description: 'The published curriculum the offering delivers.',
+          options: (curriculum.data?.items ?? []).flatMap((course) =>
+            course.publishedVersionId
+              ? [
+                  {
+                    value: course.publishedVersionId,
+                    label: `${course.title} · version ${course.publishedRevision}`,
+                  },
+                ]
+              : [],
+          ),
         },
         {
           name: 'priceId',
@@ -148,7 +164,7 @@ export function CurriculumListingProposal({
           required: true,
           resetOn: ['offeringVersionId'],
           description:
-            'Publish or retire prices on the offering’s price list in the Catalog.',
+            'Publish or retire prices on the program the offering belongs to.',
           renderControl: ({ id, value, onChange, disabled, values }) => (
             <PriceSelector
               id={id}
@@ -198,7 +214,7 @@ export function CurriculumListingProposal({
         },
       ]}
       submitLabel="Propose listing"
-      successLabel="Listing proposed. The distributor accepts it from Purchasing and licensing."
+      successLabel="Listing proposed. The distributor accepts it in its Publisher hub."
       renderResult={() => null}
       refresh={[listings.refetch]}
       onSubmit={async (values) => {
