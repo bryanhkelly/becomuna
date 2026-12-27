@@ -2047,6 +2047,27 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0203-site-approval-covers-programs and recorded its artifact checksum",
       "skippedMessage": "skipped 0203-site-approval-covers-programs; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0204-record-choices",
+      "sql": "0204-record-choices.sql",
+      "modelSha256": "88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81",
+      "schemaSha256": "a895fa6e2101014dd16f3f292461e0e4dbe1b3d5f12d2b99d0a09c2482c8d576",
+      "artifact": "../forward/0204-record-choices.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0204-record-choices and recorded its artifact checksum",
+      "skippedMessage": "skipped 0204-record-choices; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0205-marketplace-for-sites",
+      "sql": "0205-marketplace-for-sites.sql",
+      "modelSha256": "88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81",
+      "schemaSha256": "a451c8860f98a844d1abffe0e5f2d676530719177c52b7d1369586240da8c02a",
+      "artifact": "../forward/0205-marketplace-for-sites.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0205-marketplace-for-sites and recorded its artifact checksum",
+      "skippedMessage": "skipped 0205-marketplace-for-sites; recorded checksum matches the forward artifact"
     }
   ]
 }
