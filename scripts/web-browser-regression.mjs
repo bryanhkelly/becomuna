@@ -404,7 +404,27 @@ try {
       .getByRole('heading', { name: 'Accept an invitation', exact: true })
       .waitFor();
     await page.getByLabel('Invitation code').waitFor();
-    await page.getByLabel('Choose a password').waitFor();
+    // The rules are stated before submitting, and a refusal lands on its field.
+    const chosen = page.getByLabel('Choose a password');
+    const repeated = page.getByLabel('Confirm password');
+    const lengthRule = page.locator('li[data-met]', {
+      hasText: 'At least 12 characters',
+    });
+    await lengthRule.waitFor();
+    await page.getByLabel('Invitation code').fill('x'.repeat(32));
+    await chosen.fill('eleven-char');
+    await repeated.fill('eleven-char');
+    await page
+      .getByRole('button', { name: 'Accept access invitation' })
+      .click();
+    await page
+      .locator('[role="alert"]', { hasText: 'Use at least 12 characters.' })
+      .first()
+      .waitFor();
+    assert.equal(await chosen.getAttribute('aria-invalid'), 'true');
+    assert.equal(await lengthRule.getAttribute('data-met'), 'false');
+    await chosen.fill('twelve-chars');
+    assert.equal(await lengthRule.getAttribute('data-met'), 'true');
     await page.screenshot({
       path: evidence + '/accept-invitation.png',
       fullPage: true,
