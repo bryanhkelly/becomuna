@@ -10,6 +10,7 @@ import { type paths, iterateCollection } from '@becomuna/sdk';
 import { Link } from 'react-router-dom';
 import { classRecordLink } from '../lib/person-record-links.js';
 import { OperationForm, formText } from './operation-form.js';
+import { choiceField } from './record-choice.js';
 import { unwrap } from '../lib/api.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -148,13 +149,17 @@ function ScopedCredentialGrantAdministration({
       ) : null}
       <OperationForm
         fields={[
-          {
-            name: 'classEnrollmentId',
-            label: 'Learner Class enrollment ID',
-            description:
-              'Use the current or completed Class placement, not the person ID.',
-            required: true,
-          },
+          choiceField(
+            {
+              name: 'classEnrollmentId',
+              label: 'Learner and class',
+              description: 'A current or completed class of the learner.',
+              required: true,
+            },
+            organizationId,
+            'class_placement',
+            { relatedId: operationId },
+          ),
           {
             name: 'roleAssignmentId',
             label: 'Staff responsibility',
@@ -165,11 +170,17 @@ function ScopedCredentialGrantAdministration({
               label: `${row.givenName} ${row.familyName} · ${row.roleCode.replaceAll('_', ' ')}`,
             })),
           },
-          {
-            name: 'evidenceVersionId',
-            label: 'Verified authorization document version ID',
-            required: true,
-          },
+          choiceField(
+            {
+              name: 'evidenceVersionId',
+              label: 'Verified authorization document',
+              description: 'A document already uploaded to this program.',
+              required: true,
+            },
+            organizationId,
+            'document_version',
+            { relatedId: operationId },
+          ),
           {
             name: 'validTo',
             label: 'Authority expires',

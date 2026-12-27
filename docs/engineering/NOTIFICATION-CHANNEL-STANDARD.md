@@ -93,7 +93,7 @@ Delivery controls are implemented in migration `0139-notification-delivery-contr
 - optional notification email (`action_required` and `activity`), summaries and campaign email carry RFC 8058 one-click `List-Unsubscribe`. The link turns off only the choice that sent the message. Security, emergency and transactional email carry none;
 - security, emergency and transactional email can be sent from a separate transactional sender on its own sending subdomain, so optional mail cannot damage the reputation of mandatory mail.
 
-Security notices are produced for a sign-in on a new device and for sign-out by an administrator. Emergency notices are produced by organization alerts and, since migration `0204-safeguarding-report-notices`, by a new safety report, for the people who may review it. That notice names no one and says nothing from the report. Organization alerts, and class announcements as activity, came in migration `0140-class-announcements-and-alerts` ([log](../development/log/2026-12/2026-12-18-class-announcements-and-alerts.md)).
+Security notices are produced for a sign-in on a new device and for sign-out by an administrator. Emergency notices are produced by organization alerts and, since migration `0206-safeguarding-report-notices`, by a new safety report, for the people who may review it. That notice names no one and says nothing from the report. Organization alerts, and class announcements as activity, came in migration `0140-class-announcements-and-alerts` ([log](../development/log/2026-12/2026-12-18-class-announcements-and-alerts.md)).
 
 Web push is implemented in migration `0141-notification-web-push` ([log](../development/log/2026-12/2026-12-18-notification-web-push.md)):
 

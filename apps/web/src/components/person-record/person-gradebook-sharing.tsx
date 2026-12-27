@@ -10,9 +10,9 @@ import {
 import type { PersonRecord } from '../../lib/person-record.js';
 import { localDateTimeInstant } from '../../lib/personal-calendar.js';
 import { useSdkQuery } from '../../lib/query.js';
-import { identifierError } from '../../lib/reporting-governance.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { formText, OperationForm } from '../operation-form.js';
+import { RecordChoiceSelector } from '../record-choice.js';
 
 /**
  * Share one learner's class gradebook with a teacher who already teaches the
@@ -96,11 +96,30 @@ export function PersonGradebookSharing({ record }: { record: PersonRecord }) {
           },
           {
             name: 'evidenceVersionId',
-            label: 'Duty evidence document version identifier',
+            label: 'Duty evidence document',
             description:
-              'A verified, restricted document version uploaded to this operation.',
+              'A verified, restricted document already uploaded to the class’s program.',
             required: true,
-            validate: (value) => identifierError(value),
+            resetOn: ['classEnrollmentId'],
+            renderControl: ({ id, value, onChange, disabled, values }) => (
+              <RecordChoiceSelector
+                id={id}
+                value={formText(value)}
+                onChange={onChange}
+                disabled={disabled}
+                required
+                organizationId={organizationId}
+                kind="document_version"
+                waitsFor="the class"
+                relatedId={
+                  placements.find(
+                    (item) =>
+                      item.classEnrollmentId ===
+                      formText(values['classEnrollmentId']),
+                  )?.operationId
+                }
+              />
+            ),
           },
           {
             name: 'attestation',

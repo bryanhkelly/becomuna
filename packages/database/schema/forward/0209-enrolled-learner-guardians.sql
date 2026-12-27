@@ -1,4 +1,4 @@
--- 0207: a guardian can be added for a learner who is enrolled without a role.
+-- 0209: a guardian can be added for a learner who is enrolled without a role.
 --
 -- Product owner, December 27: administrators, and the leaders of a site that
 -- runs the learner's program, may add the guardian. Until now the learner had

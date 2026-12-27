@@ -1,5 +1,6 @@
 import {
   Button,
+  Field,
   Notice,
   Panel,
   RecordFacts,
@@ -7,9 +8,13 @@ import {
   StatusBadge,
 } from '@becomuna/brentwood';
 import { AssessmentAdministrationForm } from './assessment-administration-form.js';
+import { RecordChoiceSelector } from './record-choice.js';
 import { MutationNotice } from './mutation-notice.js';
 import { unwrap } from '../lib/api.js';
-import type { AssessmentLifecycle } from '../lib/assessment-authoring.js';
+import {
+  earlierAdministration,
+  type AssessmentLifecycle,
+} from '../lib/assessment-authoring.js';
 import { purposeLabels } from '../lib/assessment-labels.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -28,7 +33,7 @@ export function AssessmentAdministrationCreate({
   lifecycle: AssessmentLifecycle;
   update: Update;
 }) {
-  const { client, headers } = useScopedSdk();
+  const { client, headers, session } = useScopedSdk();
   const opening = useSdkMutation<{ state: string }>();
   const administration = lifecycle.administration;
   const form =
@@ -106,11 +111,6 @@ export function AssessmentAdministrationCreate({
                   ? 'Required'
                   : 'Not required',
               },
-              {
-                id: 'reference',
-                label: 'Administration reference',
-                value: administration.administrationId,
-              },
             ]}
           />
           {administration.state === 'draft' ? (
@@ -135,10 +135,33 @@ export function AssessmentAdministrationCreate({
         <Stack>
           {!form ? (
             <Notice>
-              Publish an assessment form above, or enter the reference of an
-              assessment version your organization has already published.
+              Publish an assessment form above, choose one your organization has
+              already published, or continue one given to this class.
             </Notice>
           ) : null}
+          <Field
+            label="Continue an earlier assessment"
+            description="Assessments already set up for this class."
+          >
+            <RecordChoiceSelector
+              id=""
+              value=""
+              onChange={() => undefined}
+              disabled={false}
+              organizationId={session?.workspace.organizationId ?? ''}
+              kind="assessment_administration"
+              relatedId={classId}
+              onRecord={(record) => {
+                if (record)
+                  update((state) => ({
+                    ...state,
+                    administration: earlierAdministration(record),
+                    scorers: [],
+                    grants: [],
+                  }));
+              }}
+            />
+          </Field>
           <AssessmentAdministrationForm
             classId={classId}
             form={form}

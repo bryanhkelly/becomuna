@@ -144,6 +144,18 @@ export interface FulfillmentRow extends QueryResultRow {
   state: string;
 }
 
+export function myMarketplaceAccess(sql: Sql, organizationId: string) {
+  return sql.query<{
+    can_browse: boolean;
+    can_order: boolean;
+    can_sell: boolean;
+  }>(
+    `SELECT can_browse, can_order, can_sell
+     FROM becomuna_auth.my_marketplace_access($1)`,
+    [organizationId],
+  );
+}
+
 export function listCurriculumMarketplace(
   sql: Sql,
   values: readonly [

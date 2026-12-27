@@ -4,7 +4,7 @@ Date: 2026-12-27. Product-owner directed ("Yes, build it with enrollment making 
 
 ## Meaningful changes
 
-- Enrollment itself is the affiliation. No role is granted and nothing is copied, so learners who are already enrolled are covered and nothing can fall out of step. (`0206-enrolled-learner-affiliation`)
+- Enrollment itself is the affiliation. No role is granted and nothing is copied, so learners who are already enrolled are covered and nothing can fall out of step. (`0208-enrolled-learner-affiliation`)
 - Registrars, organization administrators and the leaders of a site that runs the learner's program find enrolled learners in People, its counts and search, and open their records. Partner administrators, teachers, leaders of other sites and other organizations gain nothing.
 - A learner whose enrollments have all ended is former: left out of the usual list and search, listed under Former learners, and their record still opens. Applicants are not affiliated.
 - Each organization sees only its own enrollments for a learner who belongs to several.
@@ -28,12 +28,12 @@ On Node 22 and PostgreSQL 16. The project pins Node 24 and CI uses PostgreSQL 18
 
 ## Remaining work
 
-- Owner authorization to apply 0204 to 0207 to primary, before the API that reads their new columns.
+- Owner authorization to apply 0206 to 0209 to primary, before the API that reads their new columns.
 - Guardians for these learners were allowed next; see [Guardians for enrolled learners](2026-12-27-guardians-for-enrolled-learners.md).
 
 ## References
 
-- [Enrolled learner affiliation](../../../../packages/database/schema/forward/0206-enrolled-learner-affiliation.sql)
+- [Enrolled learner affiliation](../../../../packages/database/schema/forward/0208-enrolled-learner-affiliation.sql)
 - [Who may see a learner](../../../../packages/database/schema/scenarios/enrolled_learner_affiliation.sql)
 - [Migration register](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
 - [Placement map](../../intake/product-cohesion/PLACEMENT-MAP.md)

@@ -1,4 +1,4 @@
--- Canonical 0207 on the synthetic core fixture: who may add a guardian for a
+-- Canonical 0209 on the synthetic core fixture: who may add a guardian for a
 -- learner who is enrolled without a role, and that the record offers it to the
 -- same people. Rolls back.
 \set ON_ERROR_STOP on

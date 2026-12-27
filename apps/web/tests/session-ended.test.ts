@@ -4,6 +4,7 @@ import {
   createSessionEndMonitor,
   sessionEndMessage,
   sessionEndReason,
+  sessionRefused,
 } from '../src/lib/session-ended.js';
 
 const credential = 'current-credential-0123456789';
@@ -175,4 +176,12 @@ void test('the confirmed end reason reaches the session provider', async () => {
     ),
     'ended',
   );
+});
+
+void test('only a refusal from the server discards a saved session', () => {
+  for (const status of [400, 401, 403, 404])
+    assert.equal(sessionRefused(status), true, String(status));
+  // No answer, a restart, a timeout or a rate limit keep the sign-in.
+  for (const status of [undefined, 200, 408, 429, 500, 502, 503])
+    assert.equal(sessionRefused(status), false, String(status));
 });

@@ -22,6 +22,7 @@ import {
   installSessionEndMonitor,
   sessionEndMessage,
   sessionEndReason,
+  sessionRefused,
   type SessionEndReason,
 } from './session-ended.js';
 
@@ -40,6 +41,8 @@ export interface SessionValue {
   contexts: AuthContext[];
   operations: OperationChoice[];
   restoring: boolean;
+  /** The saved session could not be checked; it is kept for `reload`. */
+  restoreFailed: boolean;
   contextPending: boolean;
   error: Error | undefined;
   selectContext: (grantId: string) => Promise<void>;
@@ -115,6 +118,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [contexts, setContexts] = useState<AuthContext[]>([]);
   const [operations, setOperations] = useState<OperationChoice[]>([]);
   const [restoring, setRestoring] = useState(Boolean(context.accessToken));
+  const [restoreFailed, setRestoreFailed] = useState(false);
   const [contextPending, setContextPending] = useState(false);
   const [error, setError] = useState<Error>();
 
@@ -178,15 +182,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!context.accessToken) {
       setSession(undefined);
       setContexts([]);
+      setRestoreFailed(false);
       setRestoring(false);
       return;
     }
     setRestoring(true);
+    setRestoreFailed(false);
     setError(undefined);
+    let status: number | undefined;
     try {
       const response = await client.GET('/api/v1/auth/sessions/current', {
         headers,
       });
+      status = response.response.status;
       const next = unwrap(response);
       const availableOperations = await loadOperations(
         next,
@@ -202,9 +210,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         update({ operationId });
       }
       setSession(next);
-      const resolved = await client.GET('/api/v1/auth/contexts', { headers });
-      setContexts(unwrap(resolved).items);
+      // The session is valid without its list of other contexts.
+      const resolved = await client
+        .GET('/api/v1/auth/contexts', { headers })
+        .catch(() => undefined);
+      setContexts(resolved?.data?.items ?? []);
     } catch (cause) {
+      if (!sessionRefused(status)) {
+        setRestoreFailed(true);
+        return;
+      }
       const nextError =
         cause instanceof Error
           ? cause
@@ -465,6 +480,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       contexts,
       operations,
       restoring,
+      restoreFailed,
       contextPending,
       error,
       selectContext,
@@ -491,6 +507,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       error,
       headers,
       reload,
+      restoreFailed,
       restoring,
       selectContext,
       selectOrganization,

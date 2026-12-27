@@ -6,6 +6,7 @@ import { useSession } from '../lib/session.js';
 import { CurriculumStructureEditor } from '../components/curriculum-structure-editor.js';
 import { parseCurriculumUnits } from '../lib/curriculum-input.js';
 import { OperationForm } from '../components/operation-form';
+import { choiceField } from '../components/record-choice.js';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { curriculumPath } from '../lib/organization-curriculum.js';
@@ -76,12 +77,18 @@ function CurriculumWorkspace() {
               key={assetId}
               compact
               fields={[
-                {
-                  name: 'assetId',
-                  label: 'Asset ID',
-                  required: true,
-                  initialValue: assetId,
-                },
+                choiceField(
+                  {
+                    name: 'assetId',
+                    label: 'File',
+                    required: true,
+                    initialValue: assetId,
+                    description:
+                      'Files registered here that have no rights yet.',
+                  },
+                  context.organizationId ?? '',
+                  'registered_file',
+                ),
               ]}
               submitLabel="Grant rights"
               onSubmit={async (values) =>

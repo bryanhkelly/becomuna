@@ -4,6 +4,7 @@ import { apiHeaders, unwrap } from '../lib/api.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { StudyGroupConversation } from './internal-messages-panel.js';
 import { formText, OperationForm } from './operation-form.js';
+import { choiceField } from './record-choice.js';
 
 type Group =
   paths['/api/v1/classes/{classId}/study-groups/{groupId}']['get']['responses'][200]['content']['application/json'];
@@ -71,19 +72,19 @@ function StudyGroupPolicyBinding({
       description="Require guardian consent before dependent learners take part in this group."
     >
       <Notice tone="info">
-        Enter the identifier of the organization's approved study group
-        participation consent scope for this class. Binding it applies to
-        current and future members; guardians record their decision from the
-        guardian study group page.
+        Choose the organization's approved study group participation policy for
+        this class. It applies to current and future members; guardians record
+        their decision from the guardian study group page.
       </Notice>
       <OperationForm
         compact
         fields={[
-          {
-            name: 'consentScopeId',
-            label: 'Consent scope identifier',
-            required: true,
-          },
+          choiceField(
+            { name: 'consentScopeId', label: 'Policy', required: true },
+            context.organizationId ?? '',
+            'participation_policy',
+            { relatedId: classId },
+          ),
         ]}
         submitLabel="Bind policy"
         successLabel="Participation policy bound to this group."

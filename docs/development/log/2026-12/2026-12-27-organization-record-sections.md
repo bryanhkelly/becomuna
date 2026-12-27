@@ -14,7 +14,7 @@ Date: 2026-12-27. Product-owner directed: step 8, the last step of the approved 
 
 ## Limitations
 
-- No read lists networks, tags, surveys, funding records or sender identities. Returning to one after leaving the page needs its reference, and a tag can be removed only during the visit that added it. The pages say so.
+- No read lists networks, surveys, funding records or sender identities. Returning to one after leaving the page needs its reference. Tags were first recorded here as unlisted too; that was wrong, and Classification now offers the organization's tag catalog. A tag can be removed only during the visit that added it, because no read lists the assignments. The pages say so.
 - Partners are proposed with the reference on their organization record, because no read finds other organizations.
 - Website templates keeps its page; Brentwood's Website and Launch pages always link to it.
 - Site qualification and authorization, subscriptions and benefit balances wait for the owner's answers. Service matching waits for a database fix.

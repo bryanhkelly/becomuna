@@ -1,4 +1,4 @@
--- 0206: enrollment affiliates a learner with the organization that enrolled them.
+-- 0208: enrollment affiliates a learner with the organization that enrolled them.
 --
 -- Product owner, December 27: enrollment makes a learner affiliated. Until now
 -- only a role did, and enrolling never gives one, so a learner could be on a

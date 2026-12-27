@@ -1,4 +1,4 @@
--- Canonical 0206 on the synthetic core fixture: enrollment affiliates a
+-- Canonical 0208 on the synthetic core fixture: enrollment affiliates a
 -- learner. Who finds them and opens their record, who does not, what happens
 -- when enrollment ends, and what enrollment alone never opens. Rolls back.
 \set ON_ERROR_STOP on

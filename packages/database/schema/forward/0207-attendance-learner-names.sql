@@ -1,4 +1,4 @@
--- 0205: attendance records, absence notices and excuse requests carry the
+-- 0207: attendance records, absence notices and excuse requests carry the
 -- learner's name.
 --
 -- Attendance staff saw a name only when the learner was in their organization

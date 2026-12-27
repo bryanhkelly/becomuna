@@ -4,8 +4,8 @@ Date: 2026-12-27. Product-owner directed ("Do the previous recommendations as we
 
 ## Meaningful changes
 
-- A new safety report notifies everyone who may review it, except the person who sent it and the person it is about. It is an emergency notice: in the app, by email and on subscribed browsers, whatever their quiet hours. It names no one and says nothing from the report. Taking the report up as a case clears the notice for everyone. A failed notice never loses the report. (`0204-safeguarding-report-notices`)
-- Absence notices and excuse requests carry the learner's name from the server, so the Work queue and Attendance no longer say "A learner outside your directory". (`0205-attendance-learner-names`)
+- A new safety report notifies everyone who may review it, except the person who sent it and the person it is about. It is an emergency notice: in the app, by email and on subscribed browsers, whatever their quiet hours. It names no one and says nothing from the report. Taking the report up as a case clears the notice for everyone. A failed notice never loses the report. (`0206-safeguarding-report-notices`)
+- Absence notices and excuse requests carry the learner's name from the server, so the Work queue and Attendance no longer say "A learner outside your directory". (`0207-attendance-learner-names`)
 - Attendance no longer asks for an enrollment ID, a typed date or evidence IDs. A day is marked from the list of learners, and a record is corrected by choosing the new state. Room arrivals are attached automatically, and present, late and partial are offered only when there is one.
 - Operations is a page of its own: what needs attention, the person's sites, then students, communications, money and organization, with only what they may open. It has a search. The organization record groups its links the same way.
 - Class rosters, session rosters, Student records, Attendance and Enrollment applications open a person's record when the viewer can open it. Otherwise a name opens People at that person, because everyone has People and reaches it from Messages, and it stays text only when People would not show them either.
@@ -16,8 +16,8 @@ Date: 2026-12-27. Product-owner directed ("Do the previous recommendations as we
 
 ## Limitations
 
-- The API that reads learners' names needs migration 0205 first. Neither migration changes what the running API returns.
-- Both migrations were renumbered to 0204 and 0205 when main took 0202 and 0203. They follow `0203-site-approval-covers-programs`.
+- The API that reads learners' names needs migration 0207 first. Neither migration changes what the running API returns.
+- Both migrations were renumbered to 0206 and 0207 as main took the earlier numbers. They follow `0205-marketplace-for-sites`.
 - Text inside pinned Brentwood pages still says Deployment and Intelligence in places. The renaming there is on an unmerged Brentwood branch.
 - The placements lists in Enrollment and Student records hold only the viewer's own and their children's placements, and still show references. Naming people there needs a server change.
 - Who may message whom is unchanged.
@@ -35,14 +35,14 @@ Run on the merged code (main at `61d016d2`), on Node 22 and PostgreSQL 16. The p
 
 ## Remaining work
 
-- Owner authorization to apply 0204 and 0205 to primary, before the API release that reads learners' names.
+- Owner authorization to apply 0206 and 0207 to primary, before the API release that reads learners' names.
 - Safeguarding review of the learner's form.
 - Steps 6 and 7 of the map, and class completion.
 
 ## References
 
-- [Safety report notices](../../../../packages/database/schema/forward/0204-safeguarding-report-notices.sql)
-- [Learner names](../../../../packages/database/schema/forward/0205-attendance-learner-names.sql)
+- [Safety report notices](../../../../packages/database/schema/forward/0206-safeguarding-report-notices.sql)
+- [Learner names](../../../../packages/database/schema/forward/0207-attendance-learner-names.sql)
 - [Migration register](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
 - [Notification channels](../../../engineering/NOTIFICATION-CHANNEL-STANDARD.md)
 - [Operations](../../../../apps/web/src/pages/operations-page.tsx)

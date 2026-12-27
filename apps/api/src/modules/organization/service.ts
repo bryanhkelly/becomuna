@@ -2070,6 +2070,51 @@ export function createOrganizationService(
       );
     },
 
+    /** Records of one kind, offered by name to the command that uses them. */
+    listRecordChoices(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+      query: {
+        kind: string;
+        relatedId?: string;
+        search?: string;
+        limit?: number;
+        cursor?: string;
+      },
+    ) {
+      assertOrganization(header, organizationId);
+      const paging = pageInput(query);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const rows = await repository.listRecordChoices(sql, {
+            organizationId,
+            kind: query.kind,
+            relatedId: query.relatedId ?? null,
+            search: query.search ?? null,
+            limit: paging.fetchLimit,
+            after: paging.after,
+          });
+          const page = pageOf(rows.rows, paging.limit, (row) => row.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              label: row.label,
+              detail: row.detail,
+              state: row.state,
+              relatedId: row.related_id,
+              reference: row.reference,
+              occursAt: row.occurs_at?.toISOString() ?? null,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
     listRecords(
       credential: string,
       organizationId: string,

@@ -4,12 +4,12 @@ Date: 2026-12-27. Product-owner directed ("Yes to both, bring main in and allow 
 
 ## Meaningful changes
 
-- Administrators, and the leaders of a site that runs the learner's program, may add a guardian for a currently enrolled learner. Registrars, teachers, partners, leaders of other sites and other organizations may not. A learner with a role works as before. (`0207-enrolled-learner-guardians`)
+- Administrators, and the leaders of a site that runs the learner's program, may add a guardian for a currently enrolled learner. Registrars, teachers, partners, leaders of other sites and other organizations may not. A learner with a role works as before. (`0209-enrolled-learner-guardians`)
 - `GET /api/v1/organizations/{organizationId}/guardian-choices` lists who may be named: the people the reader already sees in People, and guardians of the operations they lead or of their current learners. A guardian's role is never held at a site, so a site leader could otherwise name nobody. For a learner without a role the command refuses anyone else.
 - The learner's record offers the form only where the command would accept it, from the same check (`canAddGuardian`). The form is in plain words and shows no IDs.
 - Main's combined pages are kept. Work queue items open the exact class change in Enrollment and the exact transfer on the student's record. The names, icons, dates and wording of this branch were moved onto them.
 - Operations lists school administration, now with School year, so a site's own settings no longer repeat it. Purchasing is under Marketplace.
-- The branch's migrations are renumbered 0204 to 0207, after main's 0202 and 0203.
+- The branch's migrations are renumbered 0206 to 0209, after `0205-marketplace-for-sites`.
 
 ## Fixes found on the way
 
@@ -32,12 +32,12 @@ On Node 22 and PostgreSQL 16. The project pins Node 24 and CI uses PostgreSQL 18
 
 ## Remaining work
 
-- Owner authorization to apply 0204 to 0207 to primary, before their API release. 0202 and 0203 are already applied.
+- Owner authorization to apply 0206 to 0209 to primary, before their API release and after 0205.
 - The Enrollment page still asks for typed IDs and has technical wording in several forms ([log](2026-12-27-programs-enrollment-records.md)).
 
 ## References
 
-- [Guardian rules](../../../../packages/database/schema/forward/0207-enrolled-learner-guardians.sql)
+- [Guardian rules](../../../../packages/database/schema/forward/0209-enrolled-learner-guardians.sql)
 - [Who may add one](../../../../packages/database/schema/scenarios/enrolled_learner_guardians.sql)
 - [Migration register](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
 - [Placement map](../../intake/product-cohesion/PLACEMENT-MAP.md)

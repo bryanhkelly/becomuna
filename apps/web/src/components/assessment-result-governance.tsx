@@ -1,9 +1,9 @@
 import { Notice, Panel, RecordFacts, Stack } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { OperationForm, formText } from './operation-form.js';
+import { choiceField } from './record-choice.js';
 import { loadedRecordField } from './record-selectors.js';
 import { unwrap } from '../lib/api.js';
-import { referenceError } from '../lib/assessment-authoring.js';
 import {
   reviewReasonError,
   roleAssignmentOptions,
@@ -77,14 +77,16 @@ export function AssessmentResultGovernance({
                   options,
                   'Finalize an attempt first.',
                 )
-              : {
-                  name: 'resultId',
-                  label: 'Finalized result reference',
-                  required: true,
-                  description:
-                    'Results have no directory yet. Use the reference shown when the scorer finalized the attempt.',
-                  validate: referenceError,
-                },
+              : choiceField(
+                  {
+                    name: 'resultId',
+                    label: 'Finalized result',
+                    required: true,
+                  },
+                  organizationId ?? '',
+                  'assessment_result',
+                  classId ? { relatedId: classId } : {},
+                ),
             loadedRecordField(
               {
                 name: 'roleAssignmentId',

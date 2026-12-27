@@ -376,6 +376,34 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
+  app.get<{ Params: { organizationId: string } }>(
+    '/api/v1/organizations/:organizationId/marketplace-access',
+    {
+      schema: {
+        operationId: 'getMarketplaceAccess',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({ organizationId: uuidSchema }),
+        response: {
+          200: recordSchemaOf({
+            canBrowse: { type: 'boolean' },
+            canOrder: { type: 'boolean' },
+            canSell: { type: 'boolean' },
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { organizationId } = request.params;
+      return service.getMarketplaceAccess(
+        organizationCredential(request, organizationId),
+        organizationId.toLowerCase(),
+      );
+    },
+  );
+
   app.get<{
     Params: { organizationId: string };
     Querystring: { limit?: number; cursor?: string; search?: string };

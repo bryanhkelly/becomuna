@@ -100,11 +100,6 @@ export function ClassAssessmentsTab({
               },
             ]}
           />
-          <Notice tone="info">
-            Item banks, assessments and administrations have no directory yet,
-            so this view shows what you author here in this visit. Keep the
-            references on each receipt to continue later.
-          </Notice>
           {administration?.state === 'open' ? (
             <CopyTextButton
               text={learnerLink}

@@ -66,7 +66,7 @@ void test('authoring is checked before any item command', () => {
       (issue) => issue.message,
     ),
     [
-      'Enter the item bank reference.',
+      'Choose the item bank.',
       'Item 1 needs a prompt.',
       'Item 1 needs a scoring key.',
     ],
@@ -129,7 +129,6 @@ void test('the lifecycle follows the reference stages', () => {
       form: { ...form, state: 'published' },
       administration: {
         administrationId: 'ad',
-        assessmentVersionId: 'f',
         title: 'T',
         purpose: 'assessed',
         requiresAccessGrant: true,

@@ -122,7 +122,7 @@ EXPECTED_TRIGGERS = {
     # Forward 0175 provisions learning requirements and applies class outcomes.
     ("enrollments", "provision_learning_requirements_on_enrollment"),
     ("class_outcomes", "apply_learning_requirements_on_outcome"),
-    # Forward 0204 tells safeguarding reviewers about a report.
+    # Forward 0206 tells safeguarding reviewers about a report.
     ("safeguarding_reports", "notify_safeguarding_report_received"),
     ("safeguarding_reports", "archive_safeguarding_report_notice"),
     # Forward 0173 learner journey and admissions notifications.
