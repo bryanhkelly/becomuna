@@ -3,6 +3,7 @@ import { beforeEach, test } from 'node:test';
 import { compactResourceId } from '@becomuna/sdk';
 import {
   clearAddresses,
+  learnAddressNames,
   nameAddress,
   registerSiteAddress,
   toAppPath,
@@ -102,6 +103,45 @@ void test('an unknown site name is left for the resolver', () => {
   assert.equal(
     toAppPath('/o/grace-church/main/website'),
     '/o/grace-church/main/website',
+  );
+});
+
+void test('a renamed site shows its new name and still reads its old one', () => {
+  const site = { organizationId: a, siteId: b, organizationSlug: 'grace' };
+  const rooms = `/organizations/${a}/sites/${b}/settings/rooms`;
+  registerSiteAddress({ ...site, siteSlug: 'main' });
+  registerSiteAddress({ ...site, siteSlug: 'riverside' });
+  assert.equal(toBrowserPath(rooms), '/o/grace/riverside/settings/rooms');
+  assert.equal(toAppPath('/o/grace/main/settings/rooms'), rooms);
+});
+
+void test('loaded results name classes and programs, never people', () => {
+  learnAddressNames({
+    items: [
+      {
+        personId: a,
+        personName: 'Ada Lovelace',
+        learnerId: d,
+        learnerName: 'Mila Harbor',
+        eventId: d,
+        title: 'Counseling',
+        placement: { classId: b, classTitle: 'Algebra 1' },
+      },
+      { deploymentId: c, deploymentName: 'Fall Robotics' },
+    ],
+  });
+  assert.equal(toBrowserPath(`/classes/${b}`), `/classes/algebra-1-${B}`);
+  assert.equal(
+    toBrowserPath(`/deployments/${c}`),
+    `/deployments/fall-robotics-${C}`,
+  );
+  assert.equal(
+    toBrowserPath(`/organizations/${c}/people/${a}`),
+    `/organizations/fall-robotics-${C}/people/${A}`,
+  );
+  assert.equal(
+    toBrowserPath(`/calendar/appointments/${d}`),
+    `/calendar/appointments/${D}`,
   );
 });
 

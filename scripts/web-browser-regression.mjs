@@ -2613,6 +2613,36 @@ try {
             destination: friendlyRooms,
             check: 'site-name-address-opens-directly',
           });
+          // The name can change; the old address then opens the same page.
+          claimedSites.set(
+            'harbor/harbor-main',
+            claimedSites.get('harbor/harbor-hall'),
+          );
+          await managerPage.goto(
+            new URL(siteDestination + '/routes', webUrl).toString(),
+          );
+          await assertWorkspace(managerPage);
+          const siteName = managerPage.getByLabel(/^Site name in the address/);
+          await siteName.waitFor();
+          assert.equal(await siteName.inputValue(), 'harbor-hall');
+          await siteName.fill('harbor-main');
+          await managerPage
+            .getByRole('button', { name: 'Save site address', exact: true })
+            .click();
+          await managerPage.waitForURL(
+            new URL('/o/harbor/harbor-main/settings/routes', webUrl).toString(),
+          );
+          await managerPage.goto(friendlyRooms);
+          await assertWorkspace(managerPage);
+          await managerPage.waitForURL(
+            new URL('/o/harbor/harbor-main/settings/rooms', webUrl).toString(),
+          );
+          await row.waitFor();
+          coverage.push({
+            persona: 'platform-administrator',
+            destination: friendlyRooms,
+            check: 'renamed-site-old-address-opens',
+          });
           // Documents and compliance: record a fire inspection that expires
           // within its reminder window; it reads back as expiring soon.
           await managerPage.goto(
@@ -3190,7 +3220,7 @@ try {
         await assertWorkspace(page);
         assert.equal(
           await page
-            .getByRole('button', { name: 'Claim route identity', exact: true })
+            .getByRole('button', { name: 'Save site address', exact: true })
             .count(),
           0,
           'Delegated site leader does not receive organization-only commands',

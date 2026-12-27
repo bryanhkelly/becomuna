@@ -47627,6 +47627,133 @@
       "verbs": "Grant or revoke contact sharing",
       "history": "A new decision revokes the earlier share and keeps its row; no audit event",
       "security": "No direct table access; read and written only through the 0194 functions, which authorize the actor"
+    },
+    "organization_route_aliases": {
+      "domain": "01 Foundation",
+      "meaning": "An address name an organization used before",
+      "introduced_by_forward": "0197-site-address-rename.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "route_slug",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "unique": [
+        [
+          "route_slug"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "organization_route_aliases_organization_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "organization_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "The name stays reserved for the record that gave it up."
+      ],
+      "index_candidates": [],
+      "verbs": "Keep or take back an old address name",
+      "history": "Old names; changes are audit events",
+      "security": "No direct table access; written and read only through the friendly site identity functions, which authorize the actor"
+    },
+    "site_route_aliases": {
+      "domain": "01 Foundation",
+      "meaning": "An address name a site used before",
+      "introduced_by_forward": "0197-site-address-rename.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "route_slug",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "unique": [
+        [
+          "owner_id",
+          "route_slug"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "site_route_aliases_owner_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "owner_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "site_route_aliases_site_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "site_id"
+          ],
+          "target_table": "sites",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "The name stays reserved for the record that gave it up."
+      ],
+      "index_candidates": [],
+      "verbs": "Keep or take back an old address name",
+      "history": "Old names; changes are audit events",
+      "security": "No direct table access; written and read only through the friendly site identity functions, which authorize the actor"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

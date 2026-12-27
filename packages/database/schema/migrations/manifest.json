@@ -1971,6 +1971,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0196-website-design-catalog-1-22 and recorded its artifact checksum",
       "skippedMessage": "skipped 0196-website-design-catalog-1-22; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0197-site-address-rename",
+      "sql": "0197-site-address-rename.sql",
+      "modelSha256": "0f1b5edaf2ac0427fe03197e2916d3ba2986584bf6c6c6ded61c67737ad223da",
+      "schemaSha256": "fd4de499e1c7e57b310bba7f30016f8b7fddf68784b5f782db5041c454a4d333",
+      "artifact": "../forward/0197-site-address-rename.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0197-site-address-rename and recorded its artifact checksum",
+      "skippedMessage": "skipped 0197-site-address-rename; recorded checksum matches the forward artifact"
     }
   ]
 }

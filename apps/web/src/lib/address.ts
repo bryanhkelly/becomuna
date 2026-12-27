@@ -29,6 +29,8 @@ export interface SiteAddress {
 
 const names = new Map<string, string>();
 const sites = new Map<string, SiteAddress>();
+/** Every address name seen, old ones included, and the site it opens. */
+const siteIds = new Map<string, string>();
 const listeners = new Set<() => void>();
 let version = 0;
 
@@ -51,11 +53,59 @@ export const addressVersion = () => version;
  * appointment: addresses are kept in browser history and shared.
  */
 export function nameAddress(id: string, name: string): void {
-  const slug = addressSlug(name);
-  const key = id.toLowerCase();
-  if (!slug || names.get(key) === slug) return;
-  names.set(key, slug);
-  changed();
+  nameAddresses([[id, name]]);
+}
+
+/** Names many records at once, such as the rows of a list. */
+export function nameAddresses(
+  records: Iterable<readonly [id: string, name: string]>,
+): void {
+  let learned = false;
+  for (const [id, name] of records) {
+    const slug = addressSlug(name);
+    const key = id.toLowerCase();
+    if (!slug || names.get(key) === slug) continue;
+    names.set(key, slug);
+    learned = true;
+  }
+  if (learned) changed();
+}
+
+/** API fields that hold a record's id and its name. People, support records
+ * and personal appointments must never be added here. */
+const namedFields = [
+  ['classId', 'classTitle'],
+  ['classId', 'className'],
+  ['deploymentId', 'deploymentName'],
+  ['programId', 'programTitle'],
+  ['organizationId', 'organizationName'],
+] as const;
+
+/** Learns the names a loaded result carries, so links to those records show
+ * them before the records are opened. */
+export function learnAddressNames(data: unknown): void {
+  const found: [string, string][] = [];
+  const visit = (value: unknown, depth: number) => {
+    if (!value || typeof value !== 'object' || depth > 6) return;
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1);
+      return;
+    }
+    const record = value as Record<string, unknown>;
+    for (const [idField, nameField] of namedFields) {
+      const id = record[idField];
+      const name = record[nameField];
+      if (
+        typeof id === 'string' &&
+        typeof name === 'string' &&
+        wholeUuid.test(id)
+      )
+        found.push([id, name]);
+    }
+    for (const item of Object.values(record)) visit(item, depth + 1);
+  };
+  visit(data, 0);
+  nameAddresses(found);
 }
 
 export function registerSiteAddress(site: SiteAddress): void {
@@ -73,6 +123,7 @@ export function registerSiteAddress(site: SiteAddress): void {
   )
     return;
   sites.set(site.siteId, next);
+  siteIds.set(`${next.organizationSlug}/${next.siteSlug}`, site.siteId);
   changed();
 }
 
@@ -80,6 +131,7 @@ export function registerSiteAddress(site: SiteAddress): void {
 export function clearAddresses(): void {
   names.clear();
   sites.clear();
+  siteIds.clear();
   changed();
 }
 
@@ -158,10 +210,7 @@ function toBrowserPathname(pathname: string): string {
 
 function fromFriendlySite(pathname: string): string {
   const [, , organizationSlug, siteSlug, ...parts] = pathname.split('/');
-  const site = [...sites.values()].find(
-    (item) =>
-      item.organizationSlug === organizationSlug && item.siteSlug === siteSlug,
-  );
+  const site = sites.get(siteIds.get(`${organizationSlug}/${siteSlug}`) ?? '');
   if (!site) return pathname;
   const page =
     parts

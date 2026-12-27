@@ -2,12 +2,12 @@
   "name": "@becomuna/brentwood",
   "version": "1.0.0-alpha.1",
   "filename": "becomuna-brentwood-1.0.0-alpha.1.tgz",
-  "integrity": "sha512-xBfc4vMwg49oGATUgu+6JWBWgCGjbM0J9XdzymRtFrNMhUj3D1Knd4p4e6+SAd1Dvj8C0Rt+Ocz/JQCX0f9iLw==",
-  "sha256": "8c1333dcc5de145c859d76ce0d0c1e6673c752ee6a44e5ddb106154fca3fcb9d",
-  "sourceRevision": "8a90d9de7cf0d9af6f48d606b55c68c6a68d2de8",
+  "integrity": "sha512-PUjQJNzDXcOcoGHBwWYUE9o/iaU+OSp2k/vMhR+awuUVbRTU7CEXhhcY3g4pwqmeUaIaKbi++3oYVvMHPSlxqg==",
+  "sha256": "7461aee48f085fb206d7ccab92c37eef33992453a2bc880fba9c812bdb286e0f",
+  "sourceRevision": "d570a3941da9645c8185f5dacad4b337c63e1881",
   "sourceClean": true,
-  "node": "v24.22.1",
+  "node": "v22.24.0",
   "ciRunId": null,
   "ciRunAttempt": null,
-  "verification": "local pack of Brentwood claude/adoring-turing-94cogz 8a90d9de; not a CI integration-candidate artifact"
+  "verification": "local pack of Brentwood claude/kind-gauss-p8oe8j d570a394; not a CI integration-candidate artifact"
 }

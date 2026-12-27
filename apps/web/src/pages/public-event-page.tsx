@@ -1,4 +1,5 @@
 import { useAddressName } from '../lib/use-address-name.js';
+import { useCanonicalAddress } from '../lib/use-canonical-address.js';
 import {
   Button,
   EmptyState,
@@ -48,6 +49,11 @@ export function PublicEventPage() {
   );
   const event = query.data;
   useAddressName(eventId, event?.title);
+  useCanonicalAddress(
+    normalized && eventId && event
+      ? `/public/websites/${normalized}/events/${eventId}`
+      : undefined,
+  );
   return (
     <PageFrame id="main-content" width="reading" tabIndex={-1}>
       <QueryState

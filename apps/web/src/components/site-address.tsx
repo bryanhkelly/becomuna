@@ -1,5 +1,12 @@
-import { PageFrame, Spinner } from '@becomuna/brentwood';
-import { useEffect } from 'react';
+import {
+  Button,
+  Inline,
+  Notice,
+  PageFrame,
+  Spinner,
+  Stack,
+} from '@becomuna/brentwood';
+import { useEffect, useState } from 'react';
 import {
   matchPath,
   Navigate,
@@ -8,7 +15,9 @@ import {
   type Location,
 } from 'react-router-dom';
 import { registerSiteAddress, toAppPath } from '../lib/address.js';
+import { requestErrorMessage } from '../lib/api-error.js';
 import { unwrap } from '../lib/api.js';
+import { useMySites } from '../lib/my-sites.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { NotFoundPage } from '../pages/not-found-page.js';
@@ -91,21 +100,28 @@ export function SiteAddressNames() {
 }
 
 /** Opens `/o/<organization>/<site>/…` when it is entered directly: resolves
- * the names within the person's own access, then shows the page itself. */
+ * the names within the person's own access, then shows the page itself. An old
+ * name opens the site at its current address. */
 export function SiteAddressPage() {
-  const { organizationSlug = '', siteSlug = '' } = useParams();
+  const { organizationSlug = '', siteSlug = '', '*': rest = '' } = useParams();
   const location = useLocation();
-  const { client, scopeKey, headers } = useScopedSdk();
+  const { client, scopeKey, session } = useScopedSdk();
+  const workspaceOrganizationId = session?.workspace.organizationId;
   const resolved = useSdkQuery(
     `${scopeKey}:site-address:${organizationSlug}/${siteSlug}`,
     async (signal) => {
+      // No workspace is named, so a site in another of the person's
+      // organizations is found too.
       const identity = unwrap(
         await client.GET(
           '/api/v1/site-route-identities/{organizationSlug}/{siteSlug}',
-          { headers, signal, params: { path: { organizationSlug, siteSlug } } },
+          { signal, params: { path: { organizationSlug, siteSlug } } },
         ),
       );
       const { organizationId, siteId } = identity;
+      // Its pages read in its own organization's workspace.
+      if (organizationId !== workspaceOrganizationId)
+        return { ...identity, elsewhere: true };
       const site = unwrap(
         await client.GET(
           '/api/v1/organizations/{organizationId}/sites/{siteId}',
@@ -120,11 +136,25 @@ export function SiteAddressPage() {
         ...identity,
         operationId: site.operationId ?? undefined,
       });
-      return identity;
+      return { ...identity, elsewhere: false };
     },
   );
   const here = location.pathname + location.search + location.hash;
-  const page = resolved.data ? toAppPath(here) : here;
+  const site = resolved.data;
+  if (site?.elsewhere)
+    return (
+      <SiteInAnotherOrganization
+        key={site.siteId}
+        organizationId={site.organizationId}
+        siteId={site.siteId}
+        address={`/o/${site.organizationSlug}/${site.siteSlug}`}
+      />
+    );
+  const page = site
+    ? toAppPath(
+        `/o/${site.organizationSlug}/${site.siteSlug}${rest && `/${rest}`}${location.search}${location.hash}`,
+      )
+    : here;
   if (page !== here) return <Navigate to={page} replace />;
   if (resolved.loading)
     return (
@@ -133,4 +163,57 @@ export function SiteAddressPage() {
       </PageFrame>
     );
   return <NotFoundPage />;
+}
+
+/** Opening a site in another organization switches the workspace, so the
+ * person chooses. The address then resolves again in that workspace. */
+function SiteInAnotherOrganization({
+  organizationId,
+  siteId,
+  address,
+}: {
+  organizationId: string;
+  siteId: string;
+  address: string;
+}) {
+  const { selectOrganization } = useScopedSdk();
+  const sites = useMySites();
+  const [pending, setPending] = useState(false);
+  const [problem, setProblem] = useState('');
+  const known = sites.data?.find((item) => item.siteId === siteId);
+  async function open() {
+    setPending(true);
+    setProblem('');
+    try {
+      await selectOrganization(organizationId);
+    } catch (cause) {
+      setProblem(
+        requestErrorMessage(cause, 'The workspace was not changed. Try again.'),
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <PageFrame id="main-content" width="reading" tabIndex={-1}>
+      <h1 tabIndex={-1}>This site is in another organization</h1>
+      <Stack gap="standard">
+        <p>
+          {known ? `${known.siteName}, in ${known.organizationName},` : address}{' '}
+          is not in the organization you are working in now. Opening it switches
+          your workspace.
+        </p>
+        {problem ? (
+          <Notice tone="danger" announcement="assertive">
+            {problem}
+          </Notice>
+        ) : null}
+        <Inline gap="compact">
+          <Button type="button" disabled={pending} onClick={() => void open()}>
+            Switch and open the site
+          </Button>
+        </Inline>
+      </Stack>
+    </PageFrame>
+  );
 }
