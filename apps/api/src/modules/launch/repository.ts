@@ -583,6 +583,46 @@ export function websiteAddress(
   ]);
 }
 
+export interface WebsiteDomainRow {
+  id: string;
+  hostname: string;
+  state: 'pending' | 'verified' | 'active' | 'disabled';
+  verified_at: Date | null;
+}
+
+export function websiteDomains(
+  sql: Sql,
+  scope: LaunchScope,
+  websiteId: string,
+) {
+  return sql.query<WebsiteDomainRow>(
+    'SELECT * FROM becomuna_auth.ws06_website_domains($1,$2,$3,$4)',
+    [scope.organizationId, scope.operationId, scope.siteId, websiteId],
+  );
+}
+
+export function recordWebsiteDomainCheck(
+  sql: Sql,
+  input: LaunchCommand,
+  websiteId: string,
+  domainId: string,
+  ready: boolean,
+) {
+  return sql.query<WebsiteDomainRow>(
+    'SELECT * FROM becomuna_auth.ws06_record_website_domain_check($1,$2,$3,$4,$5,$6,$7,$8)',
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.operationId,
+      input.siteId,
+      websiteId,
+      domainId,
+      ready,
+    ],
+  );
+}
+
 export function requestWebsiteDomain(
   sql: Sql,
   input: LaunchCommand,
@@ -590,12 +630,7 @@ export function requestWebsiteDomain(
   domainId: string,
   hostname: string,
 ) {
-  return sql.query<{
-    id: string;
-    hostname: string;
-    state: string;
-    verified_at: Date;
-  }>(
+  return sql.query<WebsiteDomainRow>(
     'SELECT * FROM becomuna_auth.ws06_request_website_domain($1,$2,$3,$4,$5,$6,$7,$8)',
     [
       input.sessionId,

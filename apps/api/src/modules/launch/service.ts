@@ -31,6 +31,11 @@ import type {
   SiteMediaObject,
   SiteMediaSigner,
 } from './contracts.js';
+import {
+  domainReady,
+  isPlatformHostname,
+  type DomainProvider,
+} from './domain-provider.js';
 import * as repository from './repository.js';
 import * as workspaceRepository from './workspace-repository.js';
 import { projectRenderedWebsite } from './website-rendering.js';
@@ -97,10 +102,20 @@ function publicOffering(row: repository.PublicOfferingRow) {
  * HTTPS origin for offer links; this reserved origin is used only in preview. */
 const previewFallbackOrigin = 'https://preview.becomuna.invalid';
 
+function websiteDomain(row: repository.WebsiteDomainRow) {
+  return {
+    id: row.id,
+    hostname: row.hostname,
+    state: row.state,
+    verifiedAt: row.verified_at?.toISOString() ?? null,
+  };
+}
+
 export function createLaunchService(
   database: Database,
   signMedia?: SiteMediaSigner,
   publicAppOrigin?: string,
+  domains?: DomainProvider,
 ) {
   const previewAppOrigin = publicAppOrigin ?? previewFallbackOrigin;
 
@@ -1124,46 +1139,125 @@ export function createLaunchService(
         },
       );
     },
-    requestWebsiteDomain(
+    /** The website's own domains, newest first. */
+    listWebsiteDomains(
+      credential: string,
+      scope: LaunchScope,
+      websiteId: string,
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireLaunchScope(principal, scope);
+          const { rows } = await repository.websiteDomains(
+            sql,
+            scope,
+            websiteId,
+          );
+          return {
+            target: domains?.target ?? null,
+            items: rows.map(websiteDomain),
+          };
+        },
+      );
+    },
+    /** Asks for a domain and checks it with the provider. Asking again checks
+     * again. The provider is called between the two transactions. */
+    async requestWebsiteDomain(
       credential: string,
       scope: LaunchScope,
       websiteId: string,
       body: { hostname: string; idempotencyKey: string },
     ) {
-      return withAttributedPrincipal(
-        database,
-        credential,
-        false,
-        async (sql, principal) => {
-          requireLaunchScope(principal, scope);
-          const row = one(
-            (
-              await repository.requestWebsiteDomain(
-                sql,
-                {
-                  ...scope,
-                  sessionId: principal.sessionId,
-                  digest: principal.digest,
-                },
+      const hostname = body.hostname.trim().toLowerCase();
+      if (isPlatformHostname(hostname, domains?.target, publicAppOrigin)) {
+        throw new ApiError(
+          422,
+          'DOMAIN_NOT_ALLOWED',
+          'Use a domain that belongs to your site.',
+        );
+      }
+      const command = <T>(
+        work: (
+          sql: Parameters<typeof repository.requestWebsiteDomain>[0],
+          input: Parameters<typeof repository.requestWebsiteDomain>[1],
+          person: string,
+        ) => Promise<T>,
+      ) =>
+        withAttributedPrincipal(
+          database,
+          credential,
+          false,
+          async (sql, principal) => {
+            requireLaunchScope(principal, scope);
+            return work(
+              sql,
+              {
+                ...scope,
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+              },
+              principal.actorPersonId,
+            );
+          },
+        );
+      const requested = await command(async (sql, input, person) =>
+        one(
+          (
+            await repository.requestWebsiteDomain(
+              sql,
+              input,
+              websiteId,
+              deterministicId([
+                'ws06-website-domain',
+                person,
                 websiteId,
-                deterministicId([
-                  'ws06-website-domain',
-                  principal.actorPersonId,
-                  websiteId,
-                  body.idempotencyKey,
-                ]),
-                body.hostname,
-              )
-            ).rows,
-          );
-          return {
-            id: row.id,
-            hostname: row.hostname,
-            state: row.state,
-            verifiedAt: row.verified_at?.toISOString() ?? null,
-          };
-        },
+                body.idempotencyKey,
+              ]),
+              hostname,
+            )
+          ).rows,
+        ),
       );
+      const target = domains?.target ?? null;
+      if (!domains) {
+        return {
+          ...websiteDomain(requested),
+          connection: 'not_available' as const,
+          target,
+        };
+      }
+      let ready: boolean;
+      try {
+        ready = domainReady(await domains.ensure(requested.hostname));
+      } catch {
+        // Unknown is not "not ready": keep the state the last answer gave.
+        return {
+          ...websiteDomain(requested),
+          connection: 'unconfirmed' as const,
+          target,
+        };
+      }
+      const checked = await command(async (sql, input) =>
+        one(
+          (
+            await repository.recordWebsiteDomainCheck(
+              sql,
+              input,
+              websiteId,
+              requested.id,
+              ready,
+            )
+          ).rows,
+        ),
+      );
+      return {
+        ...websiteDomain(checked),
+        connection: ready ? ('ready' as const) : ('waiting' as const),
+        target,
+      };
     },
     /** The site's story in its own words, or null when none is saved. */
     getSiteStory(credential: string, scope: LaunchScope) {

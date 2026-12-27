@@ -53,6 +53,7 @@ import {
   NotificationUnsubscribePage,
   ClassroomDisplayPage,
   GoLinkPage,
+  PublicWebsite,
   PublicWebsitePage,
   PublicEventPage,
   PublicProgramPage,
@@ -61,6 +62,8 @@ import {
   SiteNewPage,
 } from './route-pages.js';
 import { publicDocumentLinks } from './content/public-documents.js';
+import { webConfiguration } from './lib/config.js';
+import { siteOwnDomain } from './lib/public-website.js';
 import { RoleWorkspaceRoute, WorkspaceRoutes } from './workspace-routes.js';
 import {
   buildPhoneNavigation,
@@ -701,10 +704,36 @@ function SessionRetry() {
   );
 }
 
+/** Everything but the website itself, sign-in included, opens on Becomuna. */
+function OpenInApplication() {
+  const { pathname, search, hash } = useLocation();
+  useEffect(() => {
+    if (webConfiguration.appOrigin) {
+      window.location.replace(
+        webConfiguration.appOrigin + pathname + search + hash,
+      );
+    }
+  }, [pathname, search, hash]);
+  return <Spinner label="Opening Becomuna…" />;
+}
+
 export function App() {
   const { session, restoring, restoreFailed, scopeKey } = useSession();
   const location = useLocation();
   const [pairedDisplayRunId, setPairedDisplayRunId] = useState<string>();
+
+  // A site's own domain shows its website and nothing else of Becomuna.
+  const ownDomain = siteOwnDomain(
+    window.location.hostname,
+    webConfiguration.appOrigin,
+  );
+  if (ownDomain) {
+    return location.pathname === '/' ? (
+      <PublicWebsite key={ownDomain} hostname={ownDomain} />
+    ) : (
+      <OpenInApplication />
+    );
+  }
 
   if (matchPath('/go/:code', location.pathname)) {
     return (

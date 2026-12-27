@@ -44,6 +44,8 @@ INSERT INTO website_revisions(id,website_id,revision,template_version_id,brand_v
   ('f3410000-0000-4000-8000-000000000013','f3410000-0000-4000-8000-000000000012',1,'f3410000-0000-4000-8000-000000000029','f3410000-0000-4000-8000-000000000031',jsonb_build_object('registrationActions','[{"itemId":"workshop","classId":"f3410000-0000-4000-8000-000000000011","code":"fixture-public-class"}]'::jsonb),'published');
 INSERT INTO website_publications(id,website_revision_id,published_by,published_at,website_id) VALUES
   ('f3410000-0000-4000-8000-000000000014','f3410000-0000-4000-8000-000000000013','f3410000-0000-4000-8000-000000000002',now(),'f3410000-0000-4000-8000-000000000012');
+-- This site has no launch approval, so publishing closed its connected domain.
+UPDATE website_domains SET state='active' WHERE id='f3410000-0000-4000-8000-000000000027';
 INSERT INTO website_go_links(id,code,state,owner_id,class_id,title,starts_at,expires_at) VALUES
   ('f3410000-0000-4000-8000-000000000015','fixture-public-class','active','f3410000-0000-4000-8000-000000000001','f3410000-0000-4000-8000-000000000011','Fixture class',now()-interval '1 hour',now()+interval '1 hour');
 

@@ -4,7 +4,7 @@ import {
   type ChallengeDelivery,
 } from './modules/identity/email-challenge.js';
 import { randomUUID } from 'node:crypto';
-import cors from '@fastify/cors';
+import cors, { type FastifyCorsOptions } from '@fastify/cors';
 import swagger from '@fastify/swagger';
 import Fastify, {
   type FastifyError,
@@ -76,6 +76,8 @@ import { registerSiteComplianceFileRoutes } from './modules/files/site-complianc
 import type { FileStorage } from './modules/files/storage.js';
 import { loadLaunchConversationAssistant } from './launch-conversation-assistant.js';
 import type { LaunchConversationAssistant } from './modules/launch/conversation-service.js';
+import { loadDomainProvider } from './modules/launch/domain-configuration.js';
+import type { DomainProvider } from './modules/launch/domain-provider.js';
 import { registerLaunchRoutes } from './modules/launch/routes.js';
 import { registerCurriculumPlanImportRoutes } from './modules/programs/curriculum-plan-import-routes.js';
 import { registerProgramsRoutes } from './modules/programs/routes.js';
@@ -204,6 +206,8 @@ export interface AppOverrides {
   webPushPublicKey?: string | null;
   /** Launch Studio's assistant; null turns it off. Read from the environment when omitted. */
   launchAssistant?: LaunchConversationAssistant | null;
+  /** Connects sites' own domains; null turns it off. Read from the environment when omitted. */
+  domainProvider?: DomainProvider | null;
   /** Called after each request that may have changed something. */
   afterWrite?: () => void;
 }
@@ -297,7 +301,7 @@ export async function createApp(
     await database.close();
   });
 
-  await app.register(cors, {
+  const appCors: FastifyCorsOptions = {
     origin: corsOrigins.length > 0 ? corsOrigins : false,
     credentials: false,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -314,6 +318,25 @@ export async function createApp(
     ],
     exposedHeaders: [sessionStateHeader],
     maxAge: 600,
+  };
+  // A site's own domain opens its public website, so any origin may use the
+  // public website routes. They take no credential and show only what is public.
+  const publicWebsiteCors: FastifyCorsOptions = {
+    origin: '*',
+    credentials: false,
+    methods: ['GET', 'POST', 'OPTIONS'],
+    allowedHeaders: ['content-type', 'idempotency-key', 'x-request-id'],
+    maxAge: 600,
+  };
+  await app.register(cors, {
+    delegator: (request, callback) => {
+      callback(
+        null,
+        request.url?.startsWith('/api/v1/public/websites/')
+          ? publicWebsiteCors
+          : appCors,
+      );
+    },
   });
 
   await app.register(swagger, {
@@ -679,6 +702,9 @@ export async function createApp(
     overrides.launchAssistant === undefined
       ? loadLaunchConversationAssistant()
       : overrides.launchAssistant,
+    overrides.domainProvider === undefined
+      ? loadDomainProvider()
+      : (overrides.domainProvider ?? undefined),
   );
 
   const resourceAccessKeys =

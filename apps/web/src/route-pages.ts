@@ -50,6 +50,11 @@ export const PublicProgramPage = lazy(() =>
     default: module.PublicProgramPage,
   })),
 );
+export const PublicWebsite = lazy(() =>
+  import('./pages/public-website-page.js').then((module) => ({
+    default: module.PublicWebsite,
+  })),
+);
 export const PublicWebsitePage = lazy(() =>
   import('./pages/public-website-page.js').then((module) => ({
     default: module.PublicWebsitePage,

@@ -72,3 +72,47 @@ export function renderedSiteEmbedsOfferings(
     Array.isArray((offerings as Record<string, unknown>)['pageIds'])
   );
 }
+
+/** The site's own domain this page was opened at, or null on Becomuna itself.
+ * Only a build that knows its own origin can tell the two apart. */
+export function siteOwnDomain(
+  hostname: string,
+  appOrigin: string | undefined,
+): string | null {
+  if (
+    !appOrigin ||
+    hostname === new URL(appOrigin).hostname ||
+    hostname === 'localhost' ||
+    hostname.endsWith('.workers.dev') ||
+    /^[\d.]+$/.test(hostname)
+  ) {
+    return null;
+  }
+  return normalizePublicHostname(hostname);
+}
+
+/** A domain's connection, in words for the people who run the site. */
+export function domainFacts(
+  domain: { hostname: string; state: string; connection?: string },
+  target: string | null,
+): { label: string; value: string }[] {
+  const status = !target
+    ? 'Saved. Connecting domains is not available yet'
+    : domain.state === 'active'
+      ? 'Connected. It opens your published website'
+      : domain.state === 'verified'
+        ? 'Connected. It opens when the site has launch approval'
+        : domain.connection === 'unconfirmed'
+          ? 'Could not check right now. Request it again in a few minutes'
+          : 'Waiting for the DNS record. Request it again to check';
+  return [
+    { label: domain.hostname, value: status },
+    ...(target && domain.state === 'pending'
+      ? [
+          { label: 'DNS record type', value: 'CNAME' },
+          { label: 'DNS record name', value: domain.hostname },
+          { label: 'DNS record target', value: target },
+        ]
+      : []),
+  ];
+}

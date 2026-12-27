@@ -17,6 +17,7 @@ import type {
   SiteMediaSigner,
 } from './contracts.js';
 import type { LaunchConversationAssistant } from './conversation-service.js';
+import type { DomainProvider } from './domain-provider.js';
 import { createLaunchService } from './service.js';
 import { registerLaunchWorkspaceRoutes } from './workspace-routes.js';
 import { registerSiteLaunchApprovalRoutes } from './approval-routes.js';
@@ -85,14 +86,30 @@ const errors = {
   422: errorSchema,
 };
 
+const websiteDomainFields = {
+  id: uuidSchema,
+  hostname: { type: 'string' },
+  state: {
+    type: 'string',
+    enum: ['pending', 'verified', 'active', 'disabled'],
+  },
+  verifiedAt: { type: 'string', format: 'date-time', nullable: true },
+};
+
 export function registerLaunchRoutes(
   app: FastifyInstance,
   database: Database,
   signMedia?: SiteMediaSigner,
   publicAppOrigin?: string,
   assistant?: LaunchConversationAssistant | null,
+  domains?: DomainProvider,
 ) {
-  const service = createLaunchService(database, signMedia, publicAppOrigin);
+  const service = createLaunchService(
+    database,
+    signMedia,
+    publicAppOrigin,
+    domains,
+  );
   registerReleasedProfessionalProfileRoutes(app, service);
   registerManagedGoLinkRoutes(app, service);
   registerLaunchWorkspaceRoutes(app, database, assistant);
@@ -1281,6 +1298,30 @@ export function registerLaunchRoutes(
         request.params.websiteId,
       ),
   );
+  app.get<{ Params: LaunchScope & { websiteId: string } }>(
+    '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/domains',
+    {
+      schema: {
+        operationId: 'listWebsiteDomains',
+        tags,
+        security,
+        params: record({ ...scope, websiteId: uuidSchema }),
+        response: {
+          200: record({
+            target: { type: 'string', nullable: true },
+            items: { type: 'array', items: record(websiteDomainFields) },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.listWebsiteDomains(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.params.websiteId,
+      ),
+  );
   app.post<{
     Params: LaunchScope & { websiteId: string };
     Body: { hostname: string; idempotencyKey: string };
@@ -1298,10 +1339,12 @@ export function registerLaunchRoutes(
         }),
         response: {
           200: record({
-            id: uuidSchema,
-            hostname: { type: 'string' },
-            state: { type: 'string' },
-            verifiedAt: { type: 'string', format: 'date-time', nullable: true },
+            ...websiteDomainFields,
+            connection: {
+              type: 'string',
+              enum: ['not_available', 'unconfirmed', 'waiting', 'ready'],
+            },
+            target: { type: 'string', nullable: true },
           }),
           ...errors,
         },

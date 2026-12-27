@@ -97,6 +97,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "enrolled_learner_guardians.sql",
     ROOT / "schema" / "scenarios" / "site_class_enrollments.sql",
     ROOT / "schema" / "scenarios" / "included_website_address.sql",
+    ROOT / "schema" / "scenarios" / "site_owned_domains.sql",
 ]
 
 

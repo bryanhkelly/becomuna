@@ -10,8 +10,13 @@ function envString(name: string): string | undefined {
 
 export interface WebConfiguration {
   apiBaseUrl: string;
+  /** The application's own HTTPS origin. Unset, sites' own domains are off. */
+  appOrigin?: string;
 }
 
 export const webConfiguration: WebConfiguration = {
   apiBaseUrl: parseApiBaseUrl(envString('VITE_API_BASE_URL')),
+  ...(envString('VITE_APP_ORIGIN')
+    ? { appOrigin: new URL(envString('VITE_APP_ORIGIN') ?? '').origin }
+    : {}),
 };

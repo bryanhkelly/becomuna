@@ -51,6 +51,8 @@ INSERT INTO website_revisions(id,website_id,revision,template_version_id,brand_v
 INSERT INTO website_publications(id,website_revision_id,published_by,published_at,website_id) VALUES
   ('f9800000-0000-4000-8000-000000000032','f9800000-0000-4000-8000-000000000029','f9800000-0000-4000-8000-000000000003',now(),'f9800000-0000-4000-8000-000000000020'),
   ('f9800000-0000-4000-8000-000000000033','f9800000-0000-4000-8000-000000000031','f9800000-0000-4000-8000-000000000003',now(),'f9800000-0000-4000-8000-000000000022');
+-- This site has no launch approval, so publishing closed its connected domain.
+UPDATE website_domains SET state='active' WHERE id IN ('f9800000-0000-4000-8000-000000000026','f9800000-0000-4000-8000-000000000027','f9800000-0000-4000-8000-000000000028');
 
 INSERT INTO calendars(id,operation_id,name,timezone,owner_person_id) VALUES
   ('f9800000-0000-4000-8000-000000000040','f9800000-0000-4000-8000-000000000006','Operation calendar','UTC',NULL),

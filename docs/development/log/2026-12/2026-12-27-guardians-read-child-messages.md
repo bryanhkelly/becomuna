@@ -4,7 +4,7 @@ Date: 2026-12-27 UTC. Cycle 3 of [WS-PRODUCT-COHESION](../../work/PRODUCT-COHESI
 
 ## Meaningful changes
 
-- **Database.** `child-conversations` adds `communication_threads.guardian_child_id`. The two commands that start a private conversation set it when one person is staff and the other a learner under 18. `list_child_private_threads` and `list_child_private_messages` read by it, and check the guardian's authority and the child's age on every call. Reporting also accepts a guardian who can read the message.
+- **Database.** `0217-child-conversations` adds `communication_threads.guardian_child_id`. The two commands that start a private conversation set it when one person is staff and the other a learner under 18. `list_child_private_threads` and `list_child_private_messages` read by it, and check the guardian's authority and the child's age on every call. Reporting also accepts a guardian who can read the message.
 - **API.** `GET /api/v1/dependents/{learnerId}/message-threads` and `.../{threadId}/messages`. Contacts and inbox conversations say `guardiansCanRead`.
 - **Web.** The child's page in My Family has Messages with staff. New message, the class composer and the conversation show the notice.
 
