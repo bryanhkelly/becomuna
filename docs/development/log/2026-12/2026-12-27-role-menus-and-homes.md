@@ -1,6 +1,6 @@
 # December 27 — role menus, one Home and My Learning records
 
-Date: 2026-12-27. Product-owner directed: the owner approved the [placement map](../../intake/product-cohesion/PLACEMENT-MAP.md) and authorized its first two steps. No migration, API or generated contract changed. The work is on a branch for the owner's review and is not merged.
+Date: 2026-12-27. Product-owner directed: the owner approved the [placement map](../../intake/product-cohesion/PLACEMENT-MAP.md) and authorized its first two steps. No migration, API or generated contract changed. The owner then directed the merge to main ("Send it to main").
 
 ## Meaningful changes
 
@@ -27,7 +27,7 @@ Date: 2026-12-27. Product-owner directed: the owner approved the [placement map]
 
 ## Remaining work
 
-- The owner reviews the menus, Homes and My Learning on the branch. Then CI `verify` and `browser-regression` must pass on the proposed revision before main moves.
+- Confirm the deployed release separately from the merge.
 - Steps 3 to 8 of the map, which empty the "More" group.
 - Program Studio clears answers typed before its saved data has refreshed. Found here, present on main, not fixed in this slice.
 

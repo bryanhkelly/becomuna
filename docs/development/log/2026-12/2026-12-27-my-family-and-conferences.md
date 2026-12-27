@@ -1,6 +1,6 @@
 # December 27 — My Family starts from a child, and Conferences by name
 
-Date: 2026-12-27. Product-owner directed: step 3 of the approved [placement map](../../intake/product-cohesion/PLACEMENT-MAP.md). No migration, API or generated contract changed. The work is on a branch and is not merged.
+Date: 2026-12-27. Product-owner directed: step 3 of the approved [placement map](../../intake/product-cohesion/PLACEMENT-MAP.md). No migration, API or generated contract changed. The owner directed the merge to main ("Yes merge and migrate"); there is no migration to apply.
 
 ## Meaningful changes
 
@@ -31,7 +31,7 @@ Date: 2026-12-27. Product-owner directed: step 3 of the approved [placement map]
 
 ## Remaining work
 
-- The owner reviews the pages. Then CI `verify` and `browser-regression` must pass on the proposed revision before main moves.
+- Confirm the deployed release separately from the merge.
 - Steps 4 to 8 of the map.
 - A plan for private messaging, guardian access and Safety alerts, which need database changes and their own approval.
 
