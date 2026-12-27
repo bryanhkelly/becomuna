@@ -9,7 +9,7 @@ import {
 } from '@becomuna/brentwood/pages';
 import { decodeUuidPathParam, iterateCollection } from '@becomuna/sdk';
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import {
   PersonalCareReporting,
   StaffCareReporting,
@@ -20,6 +20,7 @@ import {
   useAdministrationForm,
 } from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
+import { familyPath } from '../lib/family.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
@@ -443,11 +444,16 @@ function PersonalCare({
   family: boolean;
   records?: StudentCareRecords;
 }) {
+  const [params] = useSearchParams();
+  // My Family opens this page for a child, and the way back returns there.
+  const backHref = family
+    ? familyPath(params.get('learnerId') ?? undefined)
+    : '/learning';
   return (
     <PersonalStudentCareView
       frameId="main-content"
       audience={family ? 'family' : 'learner'}
-      backHref={family ? '/family' : '/learning'}
+      backHref={backHref}
       safetyReport={<PersonalCareReporting family={family} />}
       {...(records ? { records } : {})}
     />

@@ -1,253 +1,332 @@
-import { useEnrollmentPlacements } from '../lib/enrollment-queries.js';
-import { useSdkMutation } from '../lib/use-sdk-mutation.js';
-import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { formatDate, formatDateTime } from '../lib/format.js';
-import { FamilyPage as FamilyView } from '@becomuna/brentwood/pages';
-import { useState } from 'react';
-import { NotificationsPanel } from '../components/notifications-panel.js';
-import { OperationForm, formText } from '../components/operation-form.js';
+import {
+  BackNavigation,
+  Button,
+  DashboardPanel,
+  DisclosureSection,
+  Notice,
+  Stack,
+} from '@becomuna/brentwood';
+import { GuardianDashboardPage as GuardianDashboardView } from '@becomuna/brentwood/pages';
+import { useEffect } from 'react';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { ChildAccess } from '../components/family/child-access.js';
+import { ChildCare } from '../components/family/child-care.js';
+import { ChildClasses } from '../components/family/child-classes.js';
+import { ChildConferences } from '../components/family/child-conferences.js';
+import { ChildRecords } from '../components/family/child-records.js';
+import { ChildRequests } from '../components/family/child-requests.js';
 import { FamilyApplications } from '../components/my-applications.js';
-import { FamilyProgramProgress } from '../components/program-requirements/program-progress.js';
-import { loadedRecordField } from '../components/record-selectors.js';
-import { ReportingLinks } from '../components/reporting-links.js';
-import { unwrap } from '../lib/api.js';
-import { commandState, queryView } from '../lib/page-state.js';
-import { useSdkQuery } from '../lib/query.js';
+import { ProgramProgress } from '../components/program-requirements/program-progress.js';
+import { queryFailure } from '../lib/collection-view.js';
+import {
+  useEnrollmentPlacements,
+  useMyProgramEnrollments,
+} from '../lib/enrollment-queries.js';
+import {
+  childClasses,
+  childSectionLabels,
+  childSections,
+  chooseChild,
+  familyChildren,
+  familyPath,
+  holdsAuthority,
+  type Child,
+  type ChildClass,
+  type ChildSection,
+} from '../lib/family.js';
+import {
+  useDependents,
+  useFamilyClasses,
+  useGuardianAuthorities,
+} from '../lib/family-queries.js';
+import { scheduleEntries } from '../lib/home-tasks.js';
+import { useHomeCalendar } from '../lib/home-work.js';
+import { isPersonalContext } from '../lib/personal-context.js';
+import { useSession } from '../lib/session.js';
+import { useUrlChoice } from '../lib/url-state.js';
 
-type GuardianAuthority = {
-  authorityId: string;
-  personId: string;
-  givenName: string;
-  familyName: string;
-  scope: Record<string, unknown>;
-  verifiedBy: string;
-  validFrom: string | null;
-  validTo: string | null;
-};
-
-function authorityState(
-  item: GuardianAuthority,
-): 'active' | 'scheduled' | 'expired' {
-  const now = Date.now();
-  if (item.validTo && new Date(item.validTo).getTime() <= now) return 'expired';
-  if (item.validFrom && new Date(item.validFrom).getTime() > now)
-    return 'scheduled';
-  return 'active';
-}
-
-function ReleasedGradebookResult({ result }: { result: unknown }) {
-  const value = result as {
-    items: {
-      id: string;
-      title: string;
-      maxPoints: string | null;
-      points: string | null;
-      feedback: string | null;
-      releasedAt: string | null;
-    }[];
-  };
-  if (!Array.isArray(value?.items)) {
-    return (
-      <p>The server response could not be rendered as released results.</p>
-    );
-  }
-  if (value.items.length === 0)
-    return <p>No released results were returned.</p>;
-  return (
-    <ul className="workspace-list">
-      {value.items.map((item) => (
-        <li key={item.id}>
-          <strong>{item.title}</strong>
-          <span>
-            {item.points ?? 'Not scored'}
-            {item.maxPoints ? ` / ${item.maxPoints}` : ''}
-          </span>
-          {item.feedback ? <p>{item.feedback}</p> : null}
-          {item.releasedAt ? (
-            <small>Released {formatDateTime(item.releasedAt)}</small>
-          ) : null}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export function FamilyPage() {
-  const { client, session, headers, organizationHeaders, scopeKey } =
-    useScopedSdk();
-  const [revokingId, setRevokingId] = useState<string>();
-  const revocation = useSdkMutation<void>();
-  const dependents = useSdkQuery(
-    `${scopeKey}:family:dependents`,
-    async (signal) => {
-      const response = await client.GET('/api/v1/dependents', {
-        headers: organizationHeaders,
-        signal,
-        params: { query: { limit: 50 } },
-      });
-      return unwrap(response);
-    },
-  );
-  const authorities = useSdkQuery(
-    `${scopeKey}:family:guardian-authorities`,
-    async (signal) => {
-      const response = await client.GET('/api/v1/guardian-authorities', {
-        headers: organizationHeaders,
-        signal,
-        params: { query: { limit: 50 } },
-      });
-      return unwrap(response);
-    },
-  );
+/** The classes of every child, from the reads that name or link them. */
+function useChildClasses() {
+  const current = useFamilyClasses();
   const placements = useEnrollmentPlacements();
+  const enrollments = useMyProgramEnrollments();
+  return {
+    query: current,
+    of: (learnerId: string): ChildClass[] =>
+      childClasses(
+        learnerId,
+        current.data?.items ?? [],
+        placements.data?.items ?? [],
+        enrollments.data?.items ?? [],
+      ),
+  };
+}
 
-  async function revokeAuthority(authorityId: string) {
-    if (revokingId) return;
-    setRevokingId(authorityId);
-    try {
-      await revocation.execute(
-        async () => {
-          unwrap(
-            await client.POST(
-              '/api/v1/guardian-authorities/{authorityId}/revocation',
-              {
-                headers: organizationHeaders,
-                params: { path: { authorityId } },
-              },
-            ),
-          );
-        },
-        { refresh: [dependents.refetch, authorities.refetch] },
-      );
-    } finally {
-      setRevokingId(undefined);
-    }
-  }
+const frame = { frameId: 'main-content' } as const;
 
-  // Only failures and refresh failures were reported after a revocation.
-  const revocationState =
-    revocation.accepted &&
-    !revocation.pending &&
-    revocation.refreshError == null
-      ? ({ kind: 'idle' } as const)
-      : commandState(revocation, 'Guardian authority revoked.');
-
-  return (
-    <FamilyView
-      frameId="main-content"
-      {...(session?.actor.givenName
-        ? { actorName: session.actor.givenName }
-        : {})}
-      reportingLinks={
-        <>
-          <ReportingLinks
-            reportKeys={[
-              'family-contexts',
-              'released-grades',
-              'daily-attendance-records',
-              'issued-transcripts',
-            ]}
+/** My Family: choose a child, then see their classes, records and requests. */
+export function FamilyPage() {
+  const { session } = useSession();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [section] = useUrlChoice('section', childSections, 'overview');
+  const dependents = useDependents();
+  const learnerId = params.get('learnerId');
+  const failure = queryFailure(dependents);
+  if (failure !== undefined || !dependents.data)
+    return (
+      <GuardianDashboardView
+        {...frame}
+        heading="My Family"
+        directory
+        state={
+          failure !== undefined
+            ? { kind: 'error', message: failure }
+            : { kind: 'loading' }
+        }
+        onRetry={() => void dependents.refetch().catch(() => undefined)}
+      />
+    );
+  const children = familyChildren(dependents.data.items);
+  const choice = chooseChild(
+    children,
+    { learnerId, section },
+    session?.context.representedPersonId,
+  );
+  if (choice.kind === 'unavailable')
+    return (
+      <GuardianDashboardView
+        {...frame}
+        heading="My Family"
+        directory
+        navigation={
+          <BackNavigation
+            label="Back to My Family"
+            onBack={() => void navigate(familyPath())}
           />
-          <FamilyProgramProgress />
-          <FamilyApplications />
-        </>
+        }
+        state={{
+          kind: 'restricted',
+          message: 'This learner is not available in My Family.',
+        }}
+      />
+    );
+  if (choice.kind === 'child')
+    return choice.implied ? (
+      <Navigate to={familyPath(choice.child.personId, section)} replace />
+    ) : (
+      <ChildPage key={choice.child.personId} child={choice.child} />
+    );
+  return <FamilyDirectory learners={children} section={section} />;
+}
+
+function FamilyDirectory({
+  learners,
+  section,
+}: {
+  learners: readonly Child[];
+  /** The part of a child's page an address asked for before a child. */
+  section: ChildSection;
+}) {
+  const classes = useChildClasses();
+  return (
+    <GuardianDashboardView
+      {...frame}
+      heading="My Family"
+      directory
+      quickActions={
+        section !== 'overview' && learners.length ? (
+          <Notice tone="info">
+            Choose a student to see their {childSectionLabels[section]}.
+          </Notice>
+        ) : undefined
       }
-      dependents={queryView(dependents, 'Loading dependents.')}
-      dependentItems={(dependents.data?.items ?? []).map((item) => ({
-        id: item.id,
-        name: `${item.givenName} ${item.familyName}`,
-        personId: item.personId,
-        interval: `${item.validFrom ? formatDate(item.validFrom) : 'No start'} - ${item.validTo ? formatDate(item.validTo) : 'Open ended'}`,
-      }))}
-      onRetryDependents={() => void dependents.refetch()}
-      authorities={queryView(authorities, 'Loading authorities.')}
-      authorityItems={(
-        (authorities.data?.items ?? []) as GuardianAuthority[]
-      ).map((item) => ({
-        id: item.authorityId,
-        dependentName: `${item.givenName} ${item.familyName}`,
-        state: authorityState(item),
-        purpose: Object.keys(item.scope).length
-          ? Object.keys(item.scope).join(', ')
-          : 'No declared purpose',
-        verifiedBy: item.verifiedBy,
-      }))}
-      onRetryAuthorities={() => void authorities.refetch()}
-      revocation={revocationState}
-      {...(revokingId ? { revokingId } : {})}
-      onRevoke={(authorityId) => void revokeAuthority(authorityId)}
-      placements={queryView(placements, 'Loading enrollment placements.')}
-      placementItems={(placements.data?.items ?? []).map((item) => ({
-        id: item.classEnrollmentId,
-        gradesHref: `/family/classes/${item.classId}/grades`,
-        studyGroupsHref: `/family/classes/${item.classId}/study-groups`,
-        messagesHref: `/messages?classId=${encodeURIComponent(item.classId)}`,
-        state: item.state,
-        creditMode: item.creditMode,
-      }))}
-      onRetryPlacements={() => void placements.refetch()}
-      placementsIncomplete={Boolean(
-        placements.data && !placements.data.complete,
-      )}
-      links={{
-        supportHref: '/family/support',
-        attendanceHref: '/family/attendance',
-        recordsHref: '/family/records',
-        reportCardsHref: '/family/report-cards',
-        credentialsHref: '/family/credentials',
-        calendarHref: '/calendar',
-        conferencesHref: '/conferences',
-        notificationsHref: '/notifications',
-        discoverHref: '/discover',
-        fieldTripsHref: '/family/field-trips',
-        enrichmentHref: '/family/enrichment',
-        courseChangesHref: '/family/course-changes',
-        recordsTransferHref: '/family/records-transfer',
-        healthHref: '/family/health',
-        credentialsDeliveryHref: '/family/credential-delivery',
-      }}
-      notifications={<NotificationsPanel />}
-      releasedResultsForm={
-        <OperationForm
-          compact
-          fields={[
-            loadedRecordField(
-              { name: 'learnerId', label: 'Learner', required: true },
-              (dependents.data?.items ?? []).map((item) => ({
-                value: item.personId,
-                label: `${item.givenName} ${item.familyName}`,
-              })),
-              'No dependents are linked to your account.',
-            ),
-            {
-              name: 'classId',
-              label: 'Class reference',
-              description:
-                'Or open Grades from a class under Enrollment placements.',
-              required: true,
-            },
-          ]}
-          submitLabel="Read released results"
-          successLabel="Read complete."
-          renderResult={(result) => <ReleasedGradebookResult result={result} />}
-          onSubmit={async (values) =>
-            unwrap(
-              await client.GET(
-                '/api/v1/learners/{learnerId}/classes/{classId}/gradebook',
-                {
-                  headers,
-                  params: {
-                    path: {
-                      learnerId: formText(values['learnerId']).trim(),
-                      classId: formText(values['classId']).trim(),
-                    },
-                    query: { limit: 99 },
-                  },
-                },
-              ),
-            )
-          }
+      learners={learners.map((child) => {
+        const titles = classes
+          .of(child.personId)
+          .filter((item) => item.current)
+          .map((item) => item.title);
+        return {
+          id: child.personId,
+          name: child.name,
+          href: familyPath(child.personId, section),
+          upcoming: [],
+          ...(titles.length ? { currentLearning: titles.join(', ') } : {}),
+        };
+      })}
+      state={{ kind: 'ready', learner: { name: 'Your family', upcoming: [] } }}
+      tasks={<FamilyApplications />}
+    />
+  );
+}
+
+function ChildPage({ child }: { child: Child }) {
+  const { session, contexts, selectContext, contextPending } = useSession();
+  const navigate = useNavigate();
+  const [section, setSection] = useUrlChoice(
+    'section',
+    childSections,
+    'overview',
+  );
+  const authorities = useGuardianAuthorities();
+  const dependents = useDependents();
+  const classes = useChildClasses();
+  const calendar = useHomeCalendar(0, 14);
+  const self = isPersonalContext(session);
+  const acting =
+    !self && session?.context.representedPersonId === child.personId;
+  const grantTo = (personId: string | undefined, own: boolean) =>
+    contexts.find(
+      (entry) =>
+        entry.personId === personId && (entry.grantKind === 'self') === own,
+    );
+  const ownGrant = grantTo(session?.actor.personId, true);
+  const childGrant = grantTo(child.personId, false);
+  const held = authorities.data?.items ?? [];
+  const may = (purpose: string) =>
+    holdsAuthority(held, child.personId, purpose);
+  // Requests are made by the guardian, never in the child's name.
+  const mayRequest = self && may('enrollment');
+  const items = classes.of(child.personId);
+  const current = items.filter((item) => item.current);
+  const classIds = new Set(current.map((item) => item.classId));
+  const upcoming = scheduleEntries(
+    (calendar.data?.items ?? []).filter(
+      (item) =>
+        item.source === 'family' &&
+        item.sourceId !== null &&
+        classIds.has(item.sourceId),
+    ),
+    calendar.range,
+  ).slice(0, 5);
+
+  // An address that names a part of the page brings that part into view.
+  const ready = authorities.data !== undefined;
+  useEffect(() => {
+    if (ready && section !== 'overview')
+      document.getElementById(section)?.scrollIntoView({ block: 'center' });
+    // Only when the page opens: opening a part by hand must not move it.
+  }, [ready]);
+
+  const failure = queryFailure(authorities);
+  return (
+    <GuardianDashboardView
+      {...frame}
+      profile
+      navigation={
+        <BackNavigation
+          label="Back to My Family"
+          onBack={() => void navigate(familyPath())}
         />
+      }
+      state={
+        failure !== undefined
+          ? { kind: 'error', message: failure }
+          : !ready
+            ? { kind: 'loading' }
+            : {
+                kind: 'ready',
+                learner: {
+                  name: child.name,
+                  upcoming,
+                  ...(classes.query.data ? { classes: current.length } : {}),
+                },
+              }
+      }
+      onRetry={() => void authorities.refetch().catch(() => undefined)}
+      related={
+        <Stack gap="relaxed">
+          {self ? null : (
+            <Notice tone="info">
+              <Stack>
+                <span>
+                  {`You are acting for ${session?.context.givenName ?? 'someone else'} ${session?.context.familyName ?? ''}. Requests and permissions are made in your own name.`}
+                </span>
+                {ownGrant ? (
+                  <span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      loading={contextPending}
+                      onClick={() => void selectContext(ownGrant.grantId)}
+                    >
+                      Return to my own account
+                    </Button>
+                  </span>
+                ) : null}
+              </Stack>
+            </Notice>
+          )}
+          {self ? (
+            <ChildRequests
+              learnerId={child.personId}
+              childName={child.name}
+              tripsAsked={section === 'field-trips'}
+            />
+          ) : null}
+          <ChildClasses
+            learnerId={child.personId}
+            childName={child.name}
+            classes={items}
+            query={classes.query}
+            mayRequest={mayRequest}
+            requestsOpen={self && section === 'course-changes'}
+          />
+          <ChildRecords
+            learnerId={child.personId}
+            childName={child.name}
+            acting={acting}
+            actAs={
+              childGrant
+                ? {
+                    pending: contextPending,
+                    start: () => void selectContext(childGrant.grantId),
+                  }
+                : undefined
+            }
+            mayReadAttendance={self && may('attendance')}
+            mayRequest={mayRequest}
+            section={section}
+            onSection={setSection}
+          />
+          <DashboardPanel title="Programs">
+            <DisclosureSection
+              id="programs"
+              title="Program progress"
+              description="Requirements met and still to do."
+              headingLevel="h3"
+              open={section === 'programs'}
+              onOpenChange={(next) =>
+                setSection(next ? 'programs' : 'overview')
+              }
+            >
+              {section === 'programs' ? (
+                <ProgramProgress learnerId={child.personId} />
+              ) : null}
+            </DisclosureSection>
+          </DashboardPanel>
+          <ChildConferences
+            learnerId={child.personId}
+            mayBook={self && may('conference')}
+          />
+          {self ? (
+            <ChildCare
+              learnerId={child.personId}
+              childName={child.name}
+              mayRequest={mayRequest}
+            />
+          ) : null}
+          {self ? (
+            <ChildAccess
+              childName={child.name}
+              authorities={held.filter(
+                (item) => item.personId === child.personId,
+              )}
+              refresh={[dependents.refetch, authorities.refetch]}
+            />
+          ) : null}
+        </Stack>
       }
     />
   );

@@ -4,12 +4,14 @@ import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   EmptyState,
+  Field,
   QueryState,
   Notice,
+  Select,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { LearnerWorkPage as BrentwoodLearnerWorkPage } from '@becomuna/brentwood/pages';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { iterateCollection } from '@becomuna/sdk';
 import { unwrap } from '../lib/api.js';
 import {
@@ -18,7 +20,9 @@ import {
   type LearningClass,
   type Submission,
 } from '../lib/learner-data.js';
-import { windowState } from '../lib/collection-view.js';
+import { queryFailure, windowState } from '../lib/collection-view.js';
+import { familyChildren, familyPath } from '../lib/family.js';
+import { useDependents, useFamilyClasses } from '../lib/family-queries.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useState } from 'react';
 import { useSession } from '../lib/session.js';
@@ -194,48 +198,96 @@ export function LearnerWorkPage({ view }: { view: 'assignments' | 'grades' }) {
   );
 }
 
+/** One child's released results in one class, opened from My Family. */
 export function FamilyClassGradesPage() {
   const { classId = '' } = useParams();
+  const [params, setParams] = useSearchParams();
   const { session } = useSession();
-  const represented = session?.context;
-  const dependent =
-    represented && represented.representedPersonId !== session?.actor.personId
-      ? represented
-      : undefined;
+  const dependents = useDependents();
+  const classes = useFamilyClasses();
+  const children = familyChildren(dependents.data?.items ?? []);
+  const asked = params.get('learnerId');
+  const represented = session?.context.representedPersonId;
+  // Without a child in the address: the one the account acts for, or the only
+  // child in this class. Several children in one class are chosen by name.
+  const placed = children.filter((child) =>
+    classes.data?.items.some(
+      (item) => item.classId === classId && item.personId === child.personId,
+    ),
+  );
+  const candidates = placed.length ? placed : children;
+  const child = asked
+    ? children.find((item) => item.personId === asked)
+    : (children.find((item) => item.personId === represented) ??
+      (candidates.length === 1 ? candidates[0] : undefined));
+  const title = classes.data?.items.find(
+    (item) => item.classId === classId,
+  )?.classTitle;
+  const failure = queryFailure(dependents);
+  const waiting =
+    !dependents.data || (!asked && !classes.data && classes.error == null);
   return (
     <BrentwoodLearnerWorkPage
       frameId="main-content"
       view="grades"
-      title="Released learning results"
-      subtitle={
-        dependent
-          ? `Selected account context: ${dependent.givenName} ${dependent.familyName}`
-          : 'Select an authorized dependent.'
-      }
+      title={title ? `Released results in ${title}` : 'Released results'}
+      subtitle={child?.name ?? 'Results your school has released.'}
       navigation={
         <p>
-          <Link to="/family">Back to Family</Link>
+          <Link to={familyPath(child?.personId)}>
+            {child ? `Back to ${child.name}` : 'Back to My Family'}
+          </Link>
         </p>
       }
       state={
-        dependent
-          ? { kind: 'ready', rows: [] }
-          : {
-              kind: 'restricted',
-              message:
-                'Select an authorized dependent in the Account context switcher to view released results.',
-            }
+        failure !== undefined
+          ? { kind: 'error', message: failure }
+          : waiting
+            ? { kind: 'loading' }
+            : asked && !child
+              ? {
+                  kind: 'restricted',
+                  message: 'This learner is not available in My Family.',
+                }
+              : { kind: 'ready', rows: [] }
       }
       sections={
-        dependent
+        child
           ? [
               {
                 id: classId,
                 title: 'Class results',
-                content: <GradesPanel classId={classId} />,
+                content: (
+                  <GradesPanel classId={classId} learnerId={child.personId} />
+                ),
               },
             ]
-          : []
+          : [
+              {
+                id: 'choose',
+                title: 'Choose a student',
+                content: (
+                  <Field label="Student">
+                    <Select
+                      value=""
+                      onChange={(event) =>
+                        setParams(
+                          { learnerId: event.target.value },
+                          { replace: true },
+                        )
+                      }
+                    >
+                      <option value="">Select a student</option>
+                      {candidates.map((item) => (
+                        <option key={item.personId} value={item.personId}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                ),
+              },
+            ]
       }
     />
   );

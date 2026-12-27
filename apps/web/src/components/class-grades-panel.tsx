@@ -6,29 +6,39 @@ import { unwrap } from '../lib/api.js';
 import { releasedGradeValue } from '../lib/learner-rules.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
-export function GradesPanel({ classId }: { classId: string }) {
+export function GradesPanel({
+  classId,
+  learnerId: selected,
+}: {
+  classId: string;
+  /** A guardian's child; otherwise the person the account represents. */
+  learnerId?: string;
+}) {
   const { client, session, headers, scopeKey } = useScopedSdk();
-  const grades = useSdkQuery(`${scopeKey}:gradebook:${classId}`, (signal) =>
-    iterateCollection(
-      async (cursor) =>
-        unwrap(
-          await client.GET(
-            '/api/v1/learners/{learnerId}/classes/{classId}/gradebook',
-            {
-              headers,
-              signal,
-              params: {
-                path: {
-                  learnerId: session?.context.representedPersonId || '',
-                  classId,
+  const learnerId = selected ?? session?.context.representedPersonId ?? '';
+  const grades = useSdkQuery(
+    `${scopeKey}:gradebook:${classId}:${learnerId}`,
+    (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/learners/{learnerId}/classes/{classId}/gradebook',
+              {
+                headers,
+                signal,
+                params: {
+                  path: {
+                    learnerId,
+                    classId,
+                  },
+                  query: { limit: 50, ...(cursor ? { cursor } : {}) },
                 },
-                query: { limit: 50, ...(cursor ? { cursor } : {}) },
               },
-            },
+            ),
           ),
-        ),
-      { maxPages: 4, signal },
-    ),
+        { maxPages: 4, signal },
+      ),
   );
   return (
     <CollectionState

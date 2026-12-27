@@ -1,6 +1,6 @@
 # Placement map
 
-Approved by the product owner on 2026-12-27, including the suggested answers to the open questions. Steps 1 and 2 of the [order of work](#order-of-work) are built on a working branch and await the owner's review; nothing else here is built.
+Approved by the product owner on 2026-12-27, including the suggested answers to the open questions. Steps 1 to 3 of the [order of work](#order-of-work) are built; nothing else here is.
 
 It decides where every signed-in page belongs, so navigation can be fixed without moving the clutter from the menu into the pages. It was made by reading Becomuna at `5c720706`, the Brentwood reference application (the demo) at `08d334e` and the Hadalian publisher hub (`hadalian-test`) at `bd21767`. None of them was run.
 
@@ -443,6 +443,9 @@ Each needs its slots confirmed against the pinned version before work starts.
    Built with step 1. Of the 73 pages that were under "Unassigned links", 47 have a settled place and 26 wait in the folded "More" group for steps 3 to 8. Until step 4 the Gradebook keeps the Work queue's place in the teacher menu.
 
 3. **My Family and Conferences.** The heaviest typed-ID screens that families see.
+
+   Built ([log](../../log/2026-12/2026-12-27-my-family-and-conferences.md)). 49 of the 73 pages now have a settled place and 24 wait in "More". Teachers reach Conferences from Create event on Calendar. A guardian's own account still cannot read a child's report cards, transcripts and certificates; that is part of the separate guardian access work.
+
 4. **Work queue and teacher class,** including completion.
 5. **People and Messages.** The facilitator's People menu item appears once their session people do.
 6. **Programs, Enrollment and Student records.**

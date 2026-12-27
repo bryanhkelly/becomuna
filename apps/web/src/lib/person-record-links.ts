@@ -134,19 +134,6 @@ export function classRecordLink(classId: string): PersonRecordLink {
   return recordLink({ kind: 'class', classId });
 }
 
-/** The class a learner or guardian already sees on a grade or credential. */
-export function classExperienceLink(
-  classId: string,
-  family: boolean,
-): PersonRecordLink {
-  return family
-    ? recordLink(
-        { kind: 'class', classId, view: { as: 'family-grades' } },
-        'Released grades',
-      )
-    : recordLink({ kind: 'class', classId, view: { as: 'learner' } });
-}
-
 /** The organization record already named by a publisher or assignment. */
 export function organizationRecordLink(
   organizationId: string,

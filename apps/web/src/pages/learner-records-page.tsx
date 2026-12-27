@@ -15,20 +15,11 @@ import {
 import { windowState } from '../lib/collection-view.js';
 import { useSession } from '../lib/session.js';
 
-type RecordsFrame = {
-  family: boolean;
-  subtitle: string;
-};
-
-function navigation(family: boolean) {
-  return (
-    <p>
-      <Link to={family ? '/family' : '/learning'}>
-        {family ? 'Back to Family' : 'Back to My Learning'}
-      </Link>
-    </p>
-  );
-}
+const navigation = (
+  <p>
+    <Link to="/learning">Back to My Learning</Link>
+  </p>
+);
 
 /** One issued snapshot in the page's transcript contract; missing provenance reads "Not recorded". */
 function transcriptIssuance(
@@ -79,9 +70,12 @@ function transcriptIssuance(
 function TranscriptRecords({
   operationId,
   learnerId,
-  family,
   subtitle,
-}: RecordsFrame & { operationId: string; learnerId: string }) {
+}: {
+  operationId: string;
+  learnerId: string;
+  subtitle: string;
+}) {
   const records = useAcademicTranscripts(operationId, 50);
   const items = representedRecords(records.data?.items ?? [], learnerId)
     .filter((item) => item.issuedAt)
@@ -91,9 +85,8 @@ function TranscriptRecords({
     <BrentwoodLearnerRecordsPage
       frameId="main-content"
       view="transcripts"
-      family={family}
       subtitle={subtitle}
-      navigation={navigation(family)}
+      navigation={navigation}
       state={windowState(
         records,
         [],
@@ -111,14 +104,11 @@ function TranscriptRecords({
 
 export function LearnerRecordsPage({
   view,
-  family = false,
 }: {
   view: 'attendance' | 'transcripts';
-  family?: boolean;
 }) {
   const { session, operationId } = useSession();
   const learnerId = session?.context.representedPersonId;
-  const isDependent = learnerId !== session?.actor.personId;
   const subtitle = session
     ? `${session.context.givenName} ${session.context.familyName}`
     : 'Selected account context';
@@ -127,24 +117,23 @@ export function LearnerRecordsPage({
       <BrentwoodLearnerRecordsPage
         frameId="main-content"
         view="attendance"
-        family={family}
         subtitle={subtitle}
-        navigation={navigation(family)}
+        navigation={navigation}
         state={{ kind: 'ready', rows: [] }}
-        records={<PersonalAttendancePanel family={family} />}
+        records={<PersonalAttendancePanel />}
       />
     );
-  if (!operationId || !learnerId || (family && !isDependent))
+  if (!operationId || !learnerId)
     return (
       <BrentwoodLearnerRecordsPage
         frameId="main-content"
         view="transcripts"
-        family={family}
         subtitle={subtitle}
-        navigation={navigation(family)}
+        navigation={navigation}
         state={{
           kind: 'restricted',
-          message: `Select an authorized operation and ${family ? 'dependent' : 'account'} context to view records.`,
+          message:
+            'Select an authorized operation and account context to view records.',
         }}
       />
     );
@@ -152,7 +141,6 @@ export function LearnerRecordsPage({
     <TranscriptRecords
       operationId={operationId}
       learnerId={learnerId}
-      family={family}
       subtitle={subtitle}
     />
   );

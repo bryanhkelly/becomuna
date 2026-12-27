@@ -13,11 +13,11 @@ import {
   type MyAdmissionApplication,
 } from '../lib/admission-queries.js';
 import { admissionStatus } from '../lib/admission-workflow.js';
+import { familySections } from '../lib/family.js';
 import { formatDateTime } from '../lib/format.js';
 import { queryView } from '../lib/page-state.js';
 import { readableCode } from '../lib/person-record.js';
 import { recordPath } from '../lib/record-routes.js';
-import { familySections } from './program-requirements/program-progress.js';
 import { useUrlChoice } from '../lib/url-state.js';
 
 /** Where an application is opened: its opportunity, for that applicant. */
@@ -96,7 +96,7 @@ export function MyApplications({ family = false }: { family?: boolean }) {
 }
 
 /**
- * Applications on the Family hub: an expandable section opened from the
+ * Applications on My Family: an expandable section opened from the
  * address (`/family?section=applications`). It reads only while open.
  */
 export function FamilyApplications() {

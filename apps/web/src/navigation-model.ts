@@ -176,14 +176,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       label: 'My Family',
       icon: 'people',
       href: fixed('/family'),
-      owns: [
-        '/family/field-trips',
-        '/family/enrichment',
-        '/family/course-changes',
-        '/family/records-transfer',
-        '/family/health',
-        '/family/credential-delivery',
-      ],
       visible: (context) => context.experience('family'),
     },
     {
@@ -202,6 +194,8 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       href: fixed('/conferences'),
       visible: (context) =>
         context.experience('family') || context.can('write_conference'),
+      // Reached from Calendar, a child or a booking notification.
+      elsewhere: true,
     },
     {
       id: 'discover',
@@ -363,14 +357,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
         '/site-day',
       ],
       visible: registrar,
-    },
-    {
-      id: 'enrichment',
-      label: 'Summer and after-school',
-      icon: 'class',
-      href: fixed('/enrichment'),
-      visible: (context) =>
-        programs(context) || family(context) || learner(context),
     },
     {
       id: 'attendance',
@@ -628,34 +614,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
           learner,
         ],
         [
-          'family-attendance',
-          'Family attendance',
-          'calendar',
-          '/family/attendance',
-          family,
-        ],
-        [
-          'family-records',
-          'Family academic records',
-          'evidence',
-          '/family/records',
-          family,
-        ],
-        [
-          'family-report-cards',
-          'Family report cards',
-          'assessment',
-          '/family/report-cards',
-          family,
-        ],
-        [
-          'family-credentials',
-          'Family certificates and badges',
-          'milestone',
-          '/family/credentials',
-          family,
-        ],
-        [
           'family-support',
           'Family support and wellbeing',
           'help',
@@ -845,6 +803,7 @@ export const shellOwnedRoutes: readonly string[] = [
   '/student/*',
   '/guardian/*',
   '/teacher/gradebook',
+  '/enrichment',
   '/class/:classId',
   '/o/:organizationSlug/:siteSlug/*',
 ];

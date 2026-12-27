@@ -22,6 +22,7 @@ import {
   currentAttendance,
   representedRecords,
 } from '../lib/learner-records.js';
+import { familyPath } from '../lib/family.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import {
@@ -392,7 +393,7 @@ function SourceReport({
                 detail: timestamp(row.issuedAt),
                 href: isPersonalContext(session)
                   ? '/learning/records'
-                  : '/family/records',
+                  : familyPath(row.learnerId, 'transcripts'),
               })),
           };
         }
@@ -502,7 +503,7 @@ function SourceReport({
               title: `${row.givenName} ${row.familyName}`,
               state: 'Relationship record',
               detail: `${timestamp(row.validFrom)} to ${row.validTo ? timestamp(row.validTo) : 'open'}`,
-              href: '/family',
+              href: familyPath(row.personId),
             })),
           };
         }

@@ -45,7 +45,7 @@ INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,bir
 VALUES('10000011-0000-4000-8000-000000000021','10000011-0000-4000-8000-000000000020','10000000-0000-4000-8000-000000003001','Mila Harbor',(now()-interval '9 years')::date);
 INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
 VALUES('10000011-0000-4000-8000-000000000022','10000000-0000-4000-8000-000000001005','10000011-0000-4000-8000-000000000020',
-  '{"kind":"parent","enrollment":true}','10000000-0000-4000-8000-000000001006',now()-interval '1 day');
+  '{"kind":"parent","enrollment":true,"attendance":true,"conference":true}','10000000-0000-4000-8000-000000001006',now()-interval '1 day');
 
 -- Robotics is full: another learner holds its only seat.
 INSERT INTO persons(id,given_name,family_name,status)

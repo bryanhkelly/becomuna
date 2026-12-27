@@ -153,7 +153,7 @@ INSERT INTO guardian_authorities(
   '1000000d-0000-4000-8000-000000000074',
   '10000000-0000-4000-8000-000000001005',
   '1000000d-0000-4000-8000-000000000070',
-  '{"kind":"care","instruction":true}',
+  '{"kind":"care","instruction":true,"conference":true}',
   '10000000-0000-4000-8000-000000001003',
   now() - interval '1 day'
 );

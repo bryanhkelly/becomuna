@@ -109,24 +109,24 @@ export const activityRoutePolicies = {
     pageId: 'restricted.surface',
   },
   '/family/credentials': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/family/report-cards': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/learning/records': {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },
   '/family/attendance': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/family/records': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/guardian/attendance': {
     policy: 'redirect',
@@ -308,36 +308,36 @@ export const activityRoutePolicies = {
     pageId: 'restricted.surface',
   },
   '/family/field-trips': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/family/enrichment': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/family/course-changes': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/family/records-transfer': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/family/health': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/family/credential-delivery': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/field-trips': {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },
   '/enrichment': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/registrar/school-year': {
     policy: 'restricted',

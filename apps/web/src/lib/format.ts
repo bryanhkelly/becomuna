@@ -125,6 +125,24 @@ export function formatDateTime(
   }
 }
 
+/** A start and end; the date is said once when both fall on the same day. */
+export function formatDateTimeRange(
+  start: string | null | undefined,
+  end: string | null | undefined,
+): string {
+  const from = formatDateTime(start);
+  const last = parsedDate(end);
+  if (!parsedDate(start) || !last) return from;
+  if (formatDate(start) !== formatDate(end))
+    return `${from} to ${formatDateTime(end)}`;
+  const time = new Intl.DateTimeFormat(display.locale, {
+    timeStyle: 'short',
+    timeZone: display.timeZone,
+    ...hourCycleOption(),
+  }).format(last);
+  return `${from} to ${time}`;
+}
+
 export function formatMonth(value: Date, locale?: string): string {
   return new Intl.DateTimeFormat(locale ?? display.locale, {
     month: 'long',

@@ -72,7 +72,7 @@
     },
     "conferences-page.tsx": {
       "status": "canonical",
-      "brentwood": "ConferencesPage"
+      "brentwood": "CollaborationDirectoryPage"
     },
     "curriculum-collection-page.tsx": {
       "status": "canonical",
@@ -124,19 +124,11 @@
     },
     "family-page.tsx": {
       "status": "canonical",
-      "brentwood": "FamilyPage"
-    },
-    "family-school-page.tsx": {
-      "status": "canonical",
-      "brentwood": "FamilyPage"
+      "brentwood": "GuardianDashboardPage"
     },
     "field-trips-page.tsx": {
       "status": "canonical",
       "brentwood": "FieldTripsPage"
-    },
-    "enrichment-page.tsx": {
-      "status": "canonical",
-      "brentwood": "EnrichmentProgramsPage"
     },
     "funding-workspace-page.tsx": {
       "status": "canonical",

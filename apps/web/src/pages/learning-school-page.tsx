@@ -7,7 +7,6 @@ import { useSession } from '../lib/session.js';
 export function LearningCourseChangesPage() {
   const { session } = useSession();
   const learnerId = session?.actor.personId ?? '';
-  const learnerName = session?.actor.givenName ?? 'You';
   return (
     <BrentwoodMyLearningPage
       frameId="main-content"
@@ -21,9 +20,7 @@ export function LearningCourseChangesPage() {
         </Inline>
       }
       overview={
-        <CourseChangePanel
-          learners={learnerId ? [{ value: learnerId, label: learnerName }] : []}
-        />
+        learnerId ? <CourseChangePanel learnerId={learnerId} /> : undefined
       }
     />
   );

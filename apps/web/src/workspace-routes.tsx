@@ -117,13 +117,7 @@ import {
   CurriculumCollectionPage,
   CurriculumRecordPage,
   FieldTripsPage,
-  FamilyFieldTripsPage,
-  EnrichmentPage,
   SchoolYearSetupPage,
-  FamilyCourseChangesPage,
-  FamilyRecordsTransferPage,
-  FamilyHealthPage,
-  FamilyCredentialDeliveryPage,
   RegistrarCourseChangesPage,
   RegistrarRecordsTransferPage,
   RegistrarCredentialDeliveryPage,
@@ -425,13 +419,11 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   {
     path: '/family/credentials',
-    element: <CredentialWalletPage family />,
-    experience: 'family',
+    element: <Navigate to="/family?section=credentials" replace />,
   },
   {
     path: '/family/report-cards',
-    element: <ReportCardsPage family />,
-    experience: 'family',
+    element: <Navigate to="/family?section=report-cards" replace />,
   },
   {
     path: '/learning/records',
@@ -440,17 +432,15 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   {
     path: '/family/attendance',
-    element: <LearnerRecordsPage family view="attendance" />,
-    experience: 'family',
+    element: <Navigate to="/family?section=attendance" replace />,
   },
   {
     path: '/family/records',
-    element: <LearnerRecordsPage family view="transcripts" />,
-    experience: 'family',
+    element: <Navigate to="/family?section=transcripts" replace />,
   },
   {
     path: '/guardian/attendance',
-    element: <Navigate to="/family/attendance" replace />,
+    element: <Navigate to="/family?section=attendance" replace />,
   },
   {
     path: '/learning/classes/:classId',
@@ -562,36 +552,33 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   { path: '/family', element: <FamilyPage />, experience: 'family' },
   {
     path: '/family/field-trips',
-    element: <FamilyFieldTripsPage />,
-    experience: 'family',
+    element: <Navigate to="/family?section=field-trips" replace />,
   },
   {
     path: '/family/enrichment',
-    element: <EnrichmentPage />,
-    experience: 'family',
+    element: <Navigate to="/discover?show=seasonal" replace />,
   },
   {
     path: '/family/course-changes',
-    element: <FamilyCourseChangesPage />,
-    experience: 'family',
+    element: <Navigate to="/family?section=course-changes" replace />,
   },
   {
     path: '/family/records-transfer',
-    element: <FamilyRecordsTransferPage />,
-    experience: 'family',
+    element: <Navigate to="/family?section=transfer" replace />,
   },
   {
     path: '/family/health',
-    element: <FamilyHealthPage />,
-    experience: 'family',
+    element: <Navigate to="/family?section=health" replace />,
   },
   {
     path: '/family/credential-delivery',
-    element: <FamilyCredentialDeliveryPage />,
-    experience: 'family',
+    element: <Navigate to="/family?section=released" replace />,
   },
   { path: '/field-trips', element: <FieldTripsPage /> },
-  { path: '/enrichment', element: <EnrichmentPage /> },
+  {
+    path: '/enrichment',
+    element: <Navigate to="/discover?show=seasonal" replace />,
+  },
   { path: '/registrar/school-year', element: <SchoolYearSetupPage /> },
   {
     path: '/registrar/course-changes',

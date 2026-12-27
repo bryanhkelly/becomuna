@@ -1,6 +1,5 @@
 import { Stack } from '@becomuna/brentwood';
 import { GuardianDashboardPage as GuardianDashboardView } from '@becomuna/brentwood/pages';
-import { iterateCollection, type paths } from '@becomuna/sdk';
 import {
   HomeHighlights,
   HomeRecentPages,
@@ -8,7 +7,8 @@ import {
   ViewReporting,
 } from '../components/home-panels.js';
 import { useMyAdmissionApplications } from '../lib/admission-queries.js';
-import { unwrap } from '../lib/api.js';
+import { familyChildren, familyPath } from '../lib/family.js';
+import { useDependents } from '../lib/family-queries.js';
 import {
   applicationTasks,
   homeReads,
@@ -21,28 +21,12 @@ import {
   usePersonalTasks,
 } from '../lib/home-work.js';
 import { queryFailure } from '../lib/collection-view.js';
-import { useSdkQuery } from '../lib/query.js';
-import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-
-type Dependent =
-  paths['/api/v1/dependents']['get']['responses'][200]['content']['application/json']['items'][number];
+import { useSession } from '../lib/session.js';
 
 /** A guardian's Home: what needs them, the week ahead, then their learners. */
 export function FamilyHomePage() {
-  const { client, session, organizationHeaders, scopeKey } = useScopedSdk();
-  const dependents = useSdkQuery(`${scopeKey}:home-dependents`, (signal) =>
-    iterateCollection<Dependent>(
-      async (cursor) =>
-        unwrap(
-          await client.GET('/api/v1/dependents', {
-            headers: organizationHeaders,
-            signal,
-            params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
-          }),
-        ),
-      { signal },
-    ),
-  );
+  const { session } = useSession();
+  const dependents = useDependents();
   const personal = usePersonalTasks();
   const applications = useMyAdmissionApplications();
   const trips = useHomeFieldTrips();
@@ -55,7 +39,7 @@ export function FamilyHomePage() {
       description: `${trip.givenName} ${trip.familyName} · ${trip.destination}`,
       actionLabel: 'Review permission',
       actionAllowed: true,
-      href: '/family/field-trips',
+      href: familyPath(trip.learnerId, 'field-trips'),
     }));
   const tasks = [
     ...applicationTasks(applications.data?.items ?? [], true),
@@ -69,12 +53,7 @@ export function FamilyHomePage() {
     ),
     calendar.range,
   ).slice(0, 5);
-  // One person can be linked by several relationships; list each once.
-  const learners = [
-    ...new Map(
-      (dependents.data?.items ?? []).map((item) => [item.personId, item]),
-    ).values(),
-  ];
+  const learners = familyChildren(dependents.data?.items ?? []);
   const failure = queryFailure(dependents);
   return (
     <GuardianDashboardView
@@ -93,8 +72,8 @@ export function FamilyHomePage() {
       onRetry={() => void dependents.refetch().catch(() => undefined)}
       learners={learners.map((item) => ({
         id: item.personId,
-        name: `${item.givenName} ${item.familyName}`,
-        href: '/family',
+        name: item.name,
+        href: familyPath(item.personId),
         upcoming: [],
       }))}
       tasks={<HomeTaskQueue tasks={tasks} {...reads} />}

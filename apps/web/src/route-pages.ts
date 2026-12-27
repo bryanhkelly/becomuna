@@ -511,39 +511,9 @@ export const FieldTripsPage = lazy(() =>
     default: module.FieldTripsPage,
   })),
 );
-export const FamilyFieldTripsPage = lazy(() =>
-  import('./pages/field-trips-page.js').then((module) => ({
-    default: module.FamilyFieldTripsPage,
-  })),
-);
-export const EnrichmentPage = lazy(() =>
-  import('./pages/enrichment-page.js').then((module) => ({
-    default: module.EnrichmentPage,
-  })),
-);
 export const SchoolYearSetupPage = lazy(() =>
   import('./pages/school-year-setup-page.js').then((module) => ({
     default: module.SchoolYearSetupPage,
-  })),
-);
-export const FamilyCourseChangesPage = lazy(() =>
-  import('./pages/family-school-page.js').then((module) => ({
-    default: module.FamilyCourseChangesPage,
-  })),
-);
-export const FamilyRecordsTransferPage = lazy(() =>
-  import('./pages/family-school-page.js').then((module) => ({
-    default: module.FamilyRecordsTransferPage,
-  })),
-);
-export const FamilyHealthPage = lazy(() =>
-  import('./pages/family-school-page.js').then((module) => ({
-    default: module.FamilyHealthPage,
-  })),
-);
-export const FamilyCredentialDeliveryPage = lazy(() =>
-  import('./pages/family-school-page.js').then((module) => ({
-    default: module.FamilyCredentialDeliveryPage,
   })),
 );
 export const RegistrarCourseChangesPage = lazy(() =>
