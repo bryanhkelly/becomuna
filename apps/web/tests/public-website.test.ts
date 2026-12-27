@@ -116,7 +116,11 @@ void test('a waiting domain shows its DNS record and a connected one does not', 
   const target = 'sites.example.com';
   const at = (state: string, connection?: string) =>
     domainFacts(
-      { hostname: 'www.school.org', state, ...(connection ? { connection } : {}) },
+      {
+        hostname: 'www.school.org',
+        state,
+        ...(connection ? { connection } : {}),
+      },
       target,
     );
   assert.deepEqual(
@@ -136,6 +140,9 @@ void test('a waiting domain shows its DNS record and a connected one does not', 
     },
   ]);
   assert.match(at('verified')[0]?.value ?? '', /launch approval/);
-  const off = domainFacts({ hostname: 'www.school.org', state: 'pending' }, null);
+  const off = domainFacts(
+    { hostname: 'www.school.org', state: 'pending' },
+    null,
+  );
   assert.equal(off.length, 1);
 });

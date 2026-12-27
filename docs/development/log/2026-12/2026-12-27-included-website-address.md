@@ -30,7 +30,7 @@ Applied to `becomuna_v1` at 2026-12-27 18:50:31 UTC, with the live API on `14f54
 ## Remaining work
 
 - Publish a real website on the live site and open its address.
-- A site's own domain: Cloudflare configuration, ownership and certificate checks, and a web application that recognizes the domain.
+- A site's own domain: [its own record](2026-12-27-site-owned-domains.md).
 
 ## References
 

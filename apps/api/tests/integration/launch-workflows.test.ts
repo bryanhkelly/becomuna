@@ -11,6 +11,7 @@ import {
   createBecomunaClient,
   credentialStore,
 } from '../../../../packages/sdk/src/index.js';
+import type { DomainProvider } from '../../src/modules/launch/domain-provider.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { createDatabase } from '../../src/foundation/database.js';
@@ -295,6 +296,24 @@ void test(
       poolMax: 2,
       allowOidcReadiness: true,
     });
+    let domainAnswer: 'pending' | 'active' | 'failed' = 'pending';
+    const domainReceipt = (hostname: string) =>
+      domainAnswer === 'failed'
+        ? Promise.reject(new Error('Domain provider outcome unconfirmed'))
+        : Promise.resolve({
+            provider: 'synthetic',
+            reference: 'synthetic-hostname',
+            hostname,
+            hostnameStatus: domainAnswer,
+            certificateStatus: domainAnswer,
+          });
+    const domainProvider: DomainProvider = {
+      name: 'synthetic',
+      target: 'sites.platform.example',
+      ensure: domainReceipt,
+      provision: domainReceipt,
+      inspect: (_reference, hostname) => domainReceipt(hostname),
+    };
     const app = await createApp(
       loadConfig({
         NODE_ENV: 'test',
@@ -309,6 +328,7 @@ void test(
         OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
       }),
       {
+        domainProvider,
         database: readbackDatabase,
         fileStorage,
         fileScanner: {

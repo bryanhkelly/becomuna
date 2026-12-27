@@ -227,11 +227,21 @@ Seller payouts (Stripe Connect, separate charges and transfers):
 
 ## Domains (not activated)
 
-`DOMAIN_PROVIDER=cloudflare`, `CLOUDFLARE_DOMAIN_API_TOKEN` and
-`CLOUDFLARE_DOMAIN_ZONE_ID` select Cloudflare for SaaS custom hostname
-provisioning and inspection. The owner must establish hostname ownership,
-routing and certificate status before publishing; provider status alone
-does not authorize a website. No live provisioning occurs at startup.
+`CLOUDFLARE_DOMAIN_API_TOKEN`, `CLOUDFLARE_DOMAIN_ZONE_ID` and
+`CLOUDFLARE_DOMAIN_TARGET` (with optional `DOMAIN_PROVIDER=cloudflare`)
+connect sites' own domains through Cloudflare for SaaS. Set all three or
+none: a partial set stops the API from starting. The target is the name a
+site's CNAME record points to, such as `sites.example.com`, and its parent is
+the zone. No site may connect a name in that zone or `PUBLIC_APP_ORIGIN`'s
+host. Nothing is registered at startup, only when a site leader requests a
+domain. Provider status alone does not open a website: it must be published
+and its site's launch approval must stand.
+
+In the zone, the target needs a proxied, originless DNS record, must be the
+fallback origin, and a Worker route must send connected domains to the web
+Worker. A `*/*` route also catches the zone's own proxied names, so give those
+their own routes with no Worker. The web build needs `VITE_APP_ORIGIN`, the
+application's HTTPS origin; without it no host is treated as a site's domain.
 
 ## Documents
 

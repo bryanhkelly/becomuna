@@ -82,7 +82,7 @@ void test('a hostname the provider already has is found, not registered again', 
   const seen: string[] = [];
   let known = false;
   const provider = createCloudflareDomainProvider(config, (url, init) => {
-    const search = String(url).includes('?hostname=');
+    const search = (url as string).includes('?hostname=');
     seen.push(`${init?.method} ${search ? 'search' : 'hostname'}`);
     if (search) {
       return Promise.resolve(

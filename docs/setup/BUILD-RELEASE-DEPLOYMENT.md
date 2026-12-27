@@ -33,6 +33,8 @@ the intended HTTPS API endpoint; never put secrets in VITE_ variables.
 The production build refuses to run when VITE_API_BASE_URL is missing or is
 not an absolute HTTP(S) URL, so an unbound artifact is never emitted; set it
 for local `npm run check` and `npm run build` as well.
+Set VITE_APP_ORIGIN to the application's own HTTPS origin before sites connect
+their own domains.
 Preview and staging must use isolated APIs and databases. Build jobs must
 not have production database migration credentials.
 
