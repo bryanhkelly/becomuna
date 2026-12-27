@@ -28,6 +28,7 @@ const runtimeUrl = suppliedRuntimeUrl
     })()
   : `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/${DATABASE}`;
 
+const HARBOR_ORG = 'f1000000-0000-4000-8000-000000000001';
 const FIELDS_ORG = 'f1000000-0000-4000-8000-000000000002';
 const HARBOR = 'f1000000-0000-4000-8000-000000000006';
 const FIELDS = 'f1000000-0000-4000-8000-000000000007';
@@ -520,7 +521,37 @@ void test(
         { params: { path: { operationId: HARBOR } } },
       );
       assert.equal(deniedQueue.response.status, 404);
+      const enrolledAt = (organizationId: string, cursor?: string) =>
+        client.GET('/api/v1/organizations/{organizationId}/class-enrollments', {
+          params: {
+            path: { organizationId },
+            query: { limit: 1, ...(cursor ? { cursor } : {}) },
+          },
+        });
+      const deniedEnrollments = await enrolledAt(HARBOR_ORG);
+      assert.equal(deniedEnrollments.response.status, 404);
       await signIn('staff-a');
+      // Staff read every class enrollment of their operation by name.
+      const listed: string[] = [];
+      let after: string | undefined;
+      do {
+        const enrolled = await enrolledAt(HARBOR_ORG, after);
+        assert.equal(enrolled.response.status, 200);
+        for (const item of enrolled.data?.items ?? []) {
+          assert.ok(item.learnerName && item.classTitle && item.deploymentName);
+          listed.push(item.classEnrollmentId);
+        }
+        after = enrolled.data?.nextCursor ?? undefined;
+      } while (after);
+      assert.ok(listed.includes(ADA_WRITING));
+      assert.equal(
+        String(new Set(listed).size),
+        read(
+          `SELECT count(*) FROM class_enrollments WHERE operation_id = '${HARBOR}'`,
+        ),
+      );
+      const fieldsEnrollments = await enrolledAt(FIELDS_ORG);
+      assert.equal(fieldsEnrollments.response.status, 404);
       const submittedQueue = await client.GET(
         '/api/v1/operations/{operationId}/applications',
         {

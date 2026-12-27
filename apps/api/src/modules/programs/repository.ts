@@ -121,6 +121,13 @@ export interface PlacementRow extends QueryResultRow {
   credit_mode: string;
 }
 
+export interface StaffClassEnrollmentRow extends PlacementRow {
+  person_id: string;
+  learner_name: string;
+  class_title: string;
+  deployment_name: string;
+}
+
 export interface AdmissionApplicationRow extends QueryResultRow {
   application_id: string;
   deployment_id: string;
@@ -223,6 +230,24 @@ export function placements(sql: Sql, limit: number, after: string | null) {
     `SELECT enrollment_id, deployment_id, class_enrollment_id, class_id, state, credit_mode
      FROM becomuna_auth.my_enrollment_placements($1, $2)`,
     [limit, after],
+  );
+}
+
+/** Class enrollments of an organization, for its enrollment and site staff. */
+export function staffClassEnrollments(
+  sql: Sql,
+  organizationId: string,
+  operationId: string | null,
+  siteId: string | null,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<StaffClassEnrollmentRow>(
+    `SELECT class_enrollment_id, enrollment_id, person_id, learner_name,
+            class_id, class_title, deployment_id, deployment_name, state,
+            credit_mode
+     FROM becomuna_auth.staff_class_enrollments($1,$2,$3,$4,$5)`,
+    [organizationId, operationId, siteId, limit, after],
   );
 }
 
