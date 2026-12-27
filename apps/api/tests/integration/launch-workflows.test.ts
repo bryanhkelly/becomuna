@@ -1580,6 +1580,8 @@ void test(
       );
       assert.equal(domain.response.status, 200);
       assert.equal(text(domain.data, 'state'), 'pending');
+      assert.equal(domain.data?.connection, 'waiting');
+      assert.equal(domain.data?.target, 'sites.platform.example');
       assert.equal((domain.data as { verifiedAt?: unknown })?.verifiedAt, null);
       const draftHidden = await client.GET(
         '/api/v1/public/websites/{hostname}',
@@ -1730,11 +1732,61 @@ void test(
       assert.equal(visited.response.status, 200);
       assert.equal(visited.data?.revisionId, revisionId);
 
-      // Controlled domain-verification fixture, not a live DNS assertion.
-      psql(
-        DATABASE,
-        `UPDATE website_domains SET state='active',verified_at=now()
-         WHERE website_id='${websiteId}' AND hostname='harbor-launch.example.test'`,
+      // The site's own domain opens once the provider confirms it. The provider
+      // here is synthetic; no DNS is read.
+      const domainPath =
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/domains';
+      const checkDomain = (hostname: string, idempotencyKey: string) =>
+        client.POST(domainPath, {
+          params: { path: { ...path, websiteId } },
+          headers: harborHeaders,
+          body: { hostname, idempotencyKey },
+        });
+      domainAnswer = 'failed';
+      const unanswered = await checkDomain(
+        'harbor-launch.example.test',
+        'ws06-domain-unanswered',
+      );
+      assert.equal(unanswered.data?.connection, 'unconfirmed');
+      assert.equal(unanswered.data?.state, 'pending');
+      domainAnswer = 'active';
+      const connected = await checkDomain(
+        'harbor-launch.example.test',
+        'ws06-domain-connected',
+      );
+      assert.equal(connected.data?.connection, 'ready');
+      assert.equal(connected.data?.state, 'active');
+      const platformName = await checkDomain(
+        'www.platform.example',
+        'ws06-domain-platform',
+      );
+      assert.equal(platformName.response.status, 422);
+      const siteDomains = await client.GET(domainPath, {
+        params: { path: { ...path, websiteId } },
+        headers: harborHeaders,
+      });
+      assert.equal(siteDomains.data?.target, 'sites.platform.example');
+      assert.deepEqual(
+        siteDomains.data?.items.map((item) => [item.hostname, item.state]),
+        [['harbor-launch.example.test', 'active']],
+      );
+      // A page on the site's own domain may read the public website, and no
+      // other route.
+      const crossSite = await app.inject({
+        method: 'GET',
+        url: '/api/v1/public/websites/harbor-launch.example.test',
+        headers: { origin: 'https://harbor-launch.example.test' },
+      });
+      assert.equal(crossSite.statusCode, 200);
+      assert.equal(crossSite.headers['access-control-allow-origin'], '*');
+      const crossSiteApp = await app.inject({
+        method: 'GET',
+        url: '/api/v1/session',
+        headers: { origin: 'https://harbor-launch.example.test' },
+      });
+      assert.equal(
+        crossSiteApp.headers['access-control-allow-origin'],
+        undefined,
       );
       const publishedMedia = await client.GET(
         '/api/v1/public/websites/{hostname}',

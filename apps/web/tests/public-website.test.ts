@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  domainFacts,
   normalizePublicHostname,
   websiteAddressFact,
   publicOfferingDestination,
   renderedSiteEmbedsOfferings,
+  siteOwnDomain,
 } from '../src/lib/public-website.js';
 
 void test('public website hostnames are normalized without changing authority', () => {
@@ -93,4 +95,47 @@ void test('an address on Becomuna opens the public website page', () => {
     ),
     undefined,
   );
+});
+
+void test('only a host that is not the application opens as a site domain', () => {
+  const app = 'https://app.example.com';
+  assert.equal(siteOwnDomain('www.school.org', app), 'www.school.org');
+  for (const host of [
+    'app.example.com',
+    'localhost',
+    '127.0.0.1',
+    'becomuna.owner.workers.dev',
+  ]) {
+    assert.equal(siteOwnDomain(host, app), null, host);
+  }
+  // A build that does not know its own origin never guesses.
+  assert.equal(siteOwnDomain('www.school.org', undefined), null);
+});
+
+void test('a waiting domain shows its DNS record and a connected one does not', () => {
+  const target = 'sites.example.com';
+  const at = (state: string, connection?: string) =>
+    domainFacts(
+      { hostname: 'www.school.org', state, ...(connection ? { connection } : {}) },
+      target,
+    );
+  assert.deepEqual(
+    at('pending').map((fact) => fact.value),
+    [
+      'Waiting for the DNS record. Request it again to check',
+      'CNAME',
+      'www.school.org',
+      target,
+    ],
+  );
+  assert.match(at('pending', 'unconfirmed')[0]?.value ?? '', /Could not check/);
+  assert.deepEqual(at('active'), [
+    {
+      label: 'www.school.org',
+      value: 'Connected. It opens your published website',
+    },
+  ]);
+  assert.match(at('verified')[0]?.value ?? '', /launch approval/);
+  const off = domainFacts({ hostname: 'www.school.org', state: 'pending' }, null);
+  assert.equal(off.length, 1);
 });

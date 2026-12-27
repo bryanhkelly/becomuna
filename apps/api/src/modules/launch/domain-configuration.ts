@@ -9,7 +9,9 @@ export function loadDomainProvider(
   const apiToken = env['CLOUDFLARE_DOMAIN_API_TOKEN'];
   const zoneId = env['CLOUDFLARE_DOMAIN_ZONE_ID'];
   const target = env['CLOUDFLARE_DOMAIN_TARGET'];
-  if ([selected, apiToken, zoneId, target].every((value) => value === undefined)) {
+  if (
+    [selected, apiToken, zoneId, target].every((value) => value === undefined)
+  ) {
     return undefined;
   }
   if ((selected ?? 'cloudflare') !== 'cloudflare') {

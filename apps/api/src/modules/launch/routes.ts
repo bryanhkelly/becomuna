@@ -89,7 +89,10 @@ const errors = {
 const websiteDomainFields = {
   id: uuidSchema,
   hostname: { type: 'string' },
-  state: { type: 'string', enum: ['pending', 'verified', 'active', 'disabled'] },
+  state: {
+    type: 'string',
+    enum: ['pending', 'verified', 'active', 'disabled'],
+  },
   verifiedAt: { type: 'string', format: 'date-time', nullable: true },
 };
 
