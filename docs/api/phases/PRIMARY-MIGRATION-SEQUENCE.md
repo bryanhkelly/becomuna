@@ -270,6 +270,8 @@ The production ledger was independently read at 97 rows through `0097-session-pl
 
 **Allocated:** `0205-marketplace-for-sites` (product-owner directed, December 27: "Marketplace should be available to single sites"; "Proposal approved. Proceed"). Site leaders browse and order curriculum for their organization, and the leader of an organization's only site also sells. Paying an invoice still needs finance permission. It replaces existing functions with the same signatures and changes how existing commands behave, so it is release-first. Its wrapper will guard the `0204-record-choices` ledger row. Not registered and not applied to primary.
 
+**Allocated:** `0206-included-website-address` (product-owner directed, December 27: "Yes, start on making web addresses go live" and "Do all of the necessary work"). Gives a published website an address on Becomuna itself, with no DNS, while its site's launch approval stands. It changes what publishing does, so it is release-first. Its wrapper guards the `0205-marketplace-for-sites` ledger row. Not yet registered in the manifest. Not applied to primary.
+
 **Next manifest id:** `0204`. Pending candidates do not occupy future manifest sequence slots. Allocate the next contiguous id only once an authored artifact, predecessor guard and acceptance evidence are ready. Do not append a lower-numbered reservation or skip ahead; the compiler and the runner must execute identical order. Previous reservations and dated logs are historical evidence, superseded for allocation purposes.
 
 | Pending candidate                                                                                                   | Owner                                                                  |
