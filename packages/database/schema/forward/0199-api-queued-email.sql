@@ -1,4 +1,4 @@
--- 0198-api-queued-email (WS-COMMUNICATIONS, product-owner directed,
+-- 0199-api-queued-email (WS-COMMUNICATIONS, product-owner directed,
 -- December 27: "Send from the API").
 --
 -- The API sends queued email itself, so no separately scheduled worker is

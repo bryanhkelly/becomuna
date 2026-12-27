@@ -1,3 +1,4 @@
+import { useAddressNames } from '../lib/use-address-name.js';
 import { learningDestination } from '../lib/learning-destination.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
@@ -54,6 +55,8 @@ export function DiscoveryPage() {
   const navigate = useNavigate();
   const programs = discovery.data?.programs ?? [];
   const deployments = discovery.data?.deployments.items ?? [];
+  useAddressNames(discovery.data?.deployments.items);
+  useAddressNames(discovery.data?.programs);
   const deploymentPath = (deploymentId: string) =>
     learningDestination(
       recordPath({ kind: 'offering', deploymentId }),

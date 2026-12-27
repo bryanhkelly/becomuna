@@ -1,3 +1,4 @@
+import { useAddressName } from '../lib/use-address-name.js';
 import { InternalMessagesPanel } from '../components/internal-messages-panel.js';
 import {
   Button,
@@ -302,6 +303,7 @@ export function ClassWorkspacePage() {
       ]
     : [];
 
+  useAddressName(classId, workspace.data?.registration.title);
   useRecordRecentDestination(
     useRecentDestinationScope(),
     workspace.data?.registration.title

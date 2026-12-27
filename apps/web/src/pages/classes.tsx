@@ -1,3 +1,4 @@
+import { useAddressNames } from '../lib/use-address-name.js';
 import { useSession } from '../lib/session.js';
 import {
   Button,
@@ -116,6 +117,8 @@ export function ClassesPage() {
     },
   );
   const classes = query.data?.classes ?? [];
+  useAddressNames(query.data?.classes);
+  useAddressNames(query.data?.deployments);
   const classIds = classes.map((row) => row.id).join(',');
   // Seats come from each Class's registration projection. A Class the actor cannot read
   // registration for, or whose read fails, shows no enrollment rather than zero.

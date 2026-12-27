@@ -51,7 +51,7 @@ or the reason it is not.
 
 It connects with `DATABASE_URL` on one extra connection and takes the
 `becomuna_api_email` role, which holds only the functions a pass calls.
-Migration `0198-api-queued-email` grants it to `becomuna_api_runtime`; that
+Migration `0199-api-queued-email` grants it to `becomuna_api_runtime`; that
 login must never hold `becomuna_communications_worker`, which 0030 refuses. When that login is created after the
 migrations, grant the role along with `becomuna_app`:
 `GRANT becomuna_api_email TO becomuna_api_runtime WITH INHERIT FALSE, SET TRUE`.

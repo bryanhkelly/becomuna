@@ -1,3 +1,4 @@
+import { useAddressNames } from '../lib/use-address-name.js';
 import {
   Button,
   DeploymentDirectoryPage as DeploymentDirectoryView,
@@ -42,6 +43,7 @@ function DeploymentWorkspace() {
         }),
       ),
   );
+  useAddressNames(query.data?.items);
   const offerings = useSdkQuery(
     `${scopeKey}:deployment-offerings:${offeringCursor || 'first'}`,
     async (signal) =>

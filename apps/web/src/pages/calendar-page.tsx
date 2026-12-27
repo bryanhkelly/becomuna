@@ -1,3 +1,4 @@
+import { useAddressNames } from '../lib/use-address-name.js';
 import {
   type QueryViewState,
   type ScheduleColor,
@@ -503,6 +504,8 @@ export function CalendarPage() {
       );
     },
   );
+  // Organization events only; personal appointments are never named.
+  useAddressNames(organization.data?.items);
   const schoolRange = schoolCalendarRange();
   const school = useSdkQuery(
     `${scopeKey}:calendar:school:${operationId ?? 'none'}:${schoolRange.from}`,
