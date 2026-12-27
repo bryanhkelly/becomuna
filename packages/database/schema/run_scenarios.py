@@ -92,6 +92,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "record_choices.sql",
     ROOT / "schema" / "scenarios" / "private_messages.sql",
     ROOT / "schema" / "scenarios" / "safety_alerts.sql",
+    ROOT / "schema" / "scenarios" / "included_website_address.sql",
 ]
 
 

@@ -315,6 +315,9 @@ EXPECTED_TRIGGERS = {
     ("session_attendance", "session_attendance_open_session"),
     ("invoices", "invoices_defer_void"),
     ("invoices", "invoices_void_lines"),
+    # Forward 0206 included website addresses.
+    ("operating_authorizations", "address_authorized_websites"),
+    ("website_publications", "address_published_website"),
 }
 
 

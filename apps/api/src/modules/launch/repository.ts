@@ -567,6 +567,22 @@ export function withdrawWebsite(
   );
 }
 
+export function websiteAddress(
+  sql: Sql,
+  scope: LaunchScope,
+  websiteId: string,
+) {
+  return sql.query<{
+    state: 'not_published' | 'awaiting_launch_approval' | 'live';
+    address: string | null;
+  }>('SELECT * FROM becomuna_auth.ws06_website_address($1,$2,$3,$4)', [
+    scope.organizationId,
+    scope.operationId,
+    scope.siteId,
+    websiteId,
+  ]);
+}
+
 export function requestWebsiteDomain(
   sql: Sql,
   input: LaunchCommand,

@@ -7,11 +7,11 @@ DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.becomuna_migration_history
-    WHERE version='0207-private-messages'
-      AND model_sha256='f8313cf850ce774b26b020d578adf8fd8fc98b72dcdb3f26b74a062de2b70854'
-      AND schema_sha256='c5395f17e9088df6571f9da928094d9b5da87188fe88d8593c36ad0936c539ed'
+    WHERE version='0206-included-website-address'
+      AND model_sha256='88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81'
+      AND schema_sha256='749299a7f65aaf6461a534f58f5f50fb03928be5b6d40d7fda982070bf60835b'
   ) THEN
-    RAISE EXCEPTION '0207-private-messages requires the 0207-private-messages ledger row';
+    RAISE EXCEPTION '0207-private-messages requires the 0206-included-website-address ledger row';
   END IF;
   IF EXISTS (
     SELECT 1 FROM public.becomuna_migration_history WHERE version='0207-private-messages'

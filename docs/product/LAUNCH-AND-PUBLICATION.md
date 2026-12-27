@@ -36,6 +36,8 @@ Scoped site administration; anonymous public resolution only via canonical appro
 
 **One launch approval covers every program (0203, owner directed December 27, 2026).** Offering a program asks for no approval reference: the site's current launch approval is found and covers everything its operation runs. If that approval no longer stands, no further program or class starts. An authorization granted for a single program still covers one. Website approval needs no evidence document; evidence that is named must belong to the organization.
 
+**A published website has an address on Becomuna (0206, owner directed December 27, 2026).** It needs no DNS: `/public/websites/<organization>--<site>`, made from the claimed site address names, or the organization and site names when none are claimed. It opens while the website is published and the site's launch approval stands, whichever came first; Website and brand shows it. It never changes once given. A site's own domain can be requested but is not activated: that needs the Cloudflare configuration in [runtime configuration](../api/foundation/RUNTIME-CONFIGURATION.md) and a verification step that is not built.
+
 ## Dependencies
 
 Identity, programs, resources, professional profiles and communications.

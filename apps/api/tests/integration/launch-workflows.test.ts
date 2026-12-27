@@ -1709,6 +1709,27 @@ void test(
       assert.equal(publicWebsite.response.status, 404);
       assert.equal(publicWebsite.error?.code, 'not_found');
 
+      // Publishing gives the website an address on Becomuna, with no DNS, and
+      // anybody can open it.
+      const address = await client.GET(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/address',
+        {
+          params: { path: { ...path, websiteId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(address.response.status, 200);
+      assert.equal(address.data?.state, 'live');
+      const includedAddress = address.data?.address ?? '';
+      assert.match(includedAddress, /^[a-z0-9-]+--[a-z0-9-]+$/);
+      const visited = await createBecomunaClient({
+        baseUrl: `http://127.0.0.1:${bound.port}`,
+      }).GET('/api/v1/public/websites/{hostname}', {
+        params: { path: { hostname: includedAddress } },
+      });
+      assert.equal(visited.response.status, 200);
+      assert.equal(visited.data?.revisionId, revisionId);
+
       // Controlled domain-verification fixture, not a live DNS assertion.
       psql(
         DATABASE,
@@ -2727,6 +2748,11 @@ void test(
         },
       );
       assert.equal(withdrawnPublic.response.status, 404);
+      const withdrawnIncluded = await client.GET(
+        '/api/v1/public/websites/{hostname}',
+        { params: { path: { hostname: includedAddress } } },
+      );
+      assert.equal(withdrawnIncluded.response.status, 404);
       const withdrawnProbe = await probe(
         'harbor-launch.example.test',
         websiteId,
