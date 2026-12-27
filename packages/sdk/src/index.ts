@@ -11,7 +11,10 @@ export * from './discovery.js';
 export * from './questionnaire.js';
 export * from './notifications.js';
 export {
+  addressSlug,
   compactResourceId,
+  namedResourceSegment,
+  parseResourceSegment,
   decodeUuidPathParam,
   encodeUuidForPath,
 } from './url-identity.js';

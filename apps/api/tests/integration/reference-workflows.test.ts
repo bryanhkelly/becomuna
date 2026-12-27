@@ -5714,7 +5714,27 @@ void test(
           ownerSelection,
           { ...slug, siteSlug: 'new-hall' },
         );
-        assert.equal(renamed.status, 409);
+        assert.equal(renamed.status, 200);
+        // The old address opens the same site and reports its current name.
+        const oldAddress = await request(
+          'GET',
+          lookupPath,
+          owner.credential,
+          ownerSelection,
+        );
+        assert.equal(oldAddress.status, 200);
+        assert.deepEqual(await oldAddress.json(), {
+          ...identity,
+          siteSlug: 'new-hall',
+        });
+        const restored = await request(
+          'POST',
+          claimPath,
+          owner.credential,
+          ownerSelection,
+          slug,
+        );
+        assert.equal(restored.status, 200);
         const narrowed = await request(
           'POST',
           claimPath,

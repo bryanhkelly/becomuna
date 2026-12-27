@@ -83,6 +83,7 @@ import {
 import { programPath } from '../lib/programs.js';
 import { useSdkQuery } from '../lib/query.js';
 import { applicationUrl } from '../lib/share.js';
+import { useAddressName } from '../lib/use-address-name.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 
@@ -323,6 +324,7 @@ function ProgramStudio({ programId }: { programId: string }) {
       ),
   );
   const data = configuration.data;
+  useAddressName(programId, data?.title);
   const settings = data?.settings ?? null;
   const fields = data?.blueprint?.fields;
   const source = data?.blueprint?.title ?? '';

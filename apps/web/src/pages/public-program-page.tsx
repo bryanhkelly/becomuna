@@ -1,3 +1,5 @@
+import { useAddressName } from '../lib/use-address-name.js';
+import { useCanonicalAddress } from '../lib/use-canonical-address.js';
 import {
   EmptyState,
   Notice,
@@ -53,6 +55,10 @@ export function PublicProgramPage() {
     },
   );
   const program = query.data;
+  useAddressName(programId, program?.title);
+  useCanonicalAddress(
+    programId && program ? `/public/programs/${programId}` : undefined,
+  );
   const settings = program?.settings;
   const calendar = settings?.calendar;
   const pricing = settings?.pricing;

@@ -121,3 +121,13 @@ These conveniences change presentation only. They never create, widen or substit
 The learner assignment index combines authorized published assignments with the learner's own bounded submission history. Only a complete history can establish that no submission is recorded; a partial history or failed request is not proof of missing work. The staff grading queue projects previously ungraded submissions and exact unreleased grade revision identifiers returned by the existing staff submission read. Scoring and release remain separate authorized commands. Gradebook filters operate on the returned collection and preserve its completeness warning.
 
 Learner Class routing loads the authorized registration and learning progression before mounting the workspace. Curriculum and schedule are independently loaded only on the corresponding views (curriculum also supplies Overview's resume action). Active My Learning cards open Curriculum directly. Submission retries retain their logical command key across an unchanged draft, including attachment upload declaration, and treat an accepted command separately from a failed readback. Signed resource downloads are prepared and opened through an explicit link, with errors visible to the learner.
+
+## Record addresses
+
+The address bar shows readable addresses while routes, links and API calls use canonical UUIDs. `AddressRouter` translates both ways with [`address.ts`](../../apps/web/src/lib/address.ts); nothing else encodes or decodes an address.
+
+- A record is its name and a 22-character short id: `/classes/algebra-1-<short id>`. Only the id at the end identifies it, so duplicate names, renames and earlier links all work. Without a loaded name the short id stands alone. UUID addresses keep opening.
+- A site whose names are claimed is `/o/<organization>/<site>/…`. The resolver opens it within the person's own access, in any of their organizations; a site outside the current workspace asks before switching. An administrator can change the names, and old names keep opening the site.
+- Write links with UUIDs (`recordPath`). A route parameter that holds a record id ends in `Id`; other parameters, tokens and codes are never rewritten.
+- A page that loads a nameable record calls `useAddressName(id, name)`. Never name a person, a personal appointment or a support or safeguarding record: addresses stay in browser history and are shared.
+- An address is never authority. The API checks every read.

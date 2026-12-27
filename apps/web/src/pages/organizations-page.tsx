@@ -1,3 +1,4 @@
+import { useAddressNames } from '../lib/use-address-name.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   EmptyState,
@@ -46,6 +47,8 @@ export function OrganizationsPage() {
     },
   );
   const navigate = useNavigate();
+
+  useAddressNames(page.data?.items);
 
   function updateIntent(next: { name: string; legalName: string }) {
     setName(next.name);

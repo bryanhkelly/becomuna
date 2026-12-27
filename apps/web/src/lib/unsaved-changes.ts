@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { toAppPath } from './address.js';
 
 /**
  * Device-local registry of editors that hold unsubmitted draft values.
@@ -120,7 +121,11 @@ export function interceptableNavigation(
     return null;
   }
   if (url.origin !== current.origin) return null;
-  if (url.pathname === current.pathname && url.search === current.search)
+  // An anchor may hold the canonical or the readable form of this address.
+  if (
+    toAppPath(url.pathname + url.search) ===
+    toAppPath(current.pathname + current.search)
+  )
     return null;
   return `${url.pathname}${url.search}${url.hash}`;
 }
