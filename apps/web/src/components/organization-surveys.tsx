@@ -1,9 +1,4 @@
-import {
-  Panel,
-  RecordList,
-  RecordRow,
-  Stack,
-} from '@becomuna/brentwood';
+import { Panel, RecordList, RecordRow, Stack } from '@becomuna/brentwood';
 import { useRef, useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { futureInstant } from '../lib/future-instant.js';
