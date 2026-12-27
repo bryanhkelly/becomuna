@@ -1981,6 +1981,28 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0197-calendar-guests and recorded its artifact checksum",
       "skippedMessage": "skipped 0197-calendar-guests; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0198-site-address-rename",
+      "sql": "0198-site-address-rename.sql",
+      "modelSha256": "1cd0de78aa86ce34f4712182155c0bde3f0261922f5ad3ddba62feaea8d62ae3",
+      "schemaSha256": "fd4de499e1c7e57b310bba7f30016f8b7fddf68784b5f782db5041c454a4d333",
+      "artifact": "../forward/0198-site-address-rename.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0198-site-address-rename and recorded its artifact checksum",
+      "skippedMessage": "skipped 0198-site-address-rename; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0199-api-queued-email",
+      "sql": "0199-api-queued-email.sql",
+      "modelSha256": "1cd0de78aa86ce34f4712182155c0bde3f0261922f5ad3ddba62feaea8d62ae3",
+      "schemaSha256": "c9e7e5bf9c9fff00268f45c2468226093786737d97afc22d0d5942c6368c46fd",
+      "artifact": "../forward/0199-api-queued-email.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0199-api-queued-email and recorded its artifact checksum",
+      "skippedMessage": "skipped 0199-api-queued-email; recorded checksum matches the forward artifact"
     }
   ]
 }

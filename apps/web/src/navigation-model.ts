@@ -803,6 +803,7 @@ export const shellOwnedRoutes: readonly string[] = [
   '/guardian/*',
   '/teacher/gradebook',
   '/class/:classId',
+  '/o/:organizationSlug/:siteSlug/*',
 ];
 
 export function navigationContext(session: SessionData): NavigationContext {

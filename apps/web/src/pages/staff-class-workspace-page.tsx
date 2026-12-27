@@ -1,3 +1,4 @@
+import { useAddressName } from '../lib/use-address-name.js';
 import { InternalMessagesPanel } from '../components/internal-messages-panel.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { iterateCollection } from '@becomuna/sdk';
@@ -76,6 +77,7 @@ export function StaffClassWorkspacePage() {
         }),
       ),
   );
+  useAddressName(classId, registration.data?.title);
   useRecordRecentDestination(
     useRecentDestinationScope(),
     registration.data?.title

@@ -1,3 +1,4 @@
+import { useAddressNames } from '../lib/use-address-name.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { Button, Inline, Link, PageSection } from '@becomuna/brentwood';
 import { MyLearningPage as BrentwoodMyLearningPage } from '@becomuna/brentwood/pages';
@@ -45,6 +46,7 @@ export function MyLearningPage() {
   const failure = queryFailure(learning);
   const navigate = useNavigate();
   const items = learning.data?.items ?? [];
+  useAddressNames(learning.data?.items);
   const destination = (item: (typeof items)[number]) =>
     item.status.category === 'active'
       ? `${item.href}?view=curriculum`

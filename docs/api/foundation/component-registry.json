@@ -1269,18 +1269,20 @@
       "dependency_ids": ["CORE-02"],
       "consumers": [
         "apps/api/src/communications-dispatch.ts",
+        "apps/api/src/modules/communications/dispatch-pass.ts",
         "apps/api/src/modules/communications/dispatch-repository.ts"
       ],
       "test_refs": [
         "apps/api/tests/integration/communications-journeys.test.ts",
         "apps/api/tests/communications-dispatch-worker.test.ts",
-        "apps/api/tests/communications-worker-configuration.test.ts"
+        "apps/api/tests/communications-worker-configuration.test.ts",
+        "apps/api/tests/email-loop.test.ts"
       ],
       "evidence_ref": "apps/api/tests/integration/communications-journeys.test.ts",
       "verification_mode": "controlled-provider-local-postgres",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "Explicit bounded execution only; no scheduler activation. File maintenance retains its existing bounded owner.",
+      "limitations": "The API process schedules the email passes when email is configured (email-loop.ts); other background work stays explicit and bounded. File maintenance retains its existing bounded owner.",
       "activation": {
         "workstream": "WS-07",
         "reason": "Campaign delivery intents require bounded background execution with durable claims and replay protection.",

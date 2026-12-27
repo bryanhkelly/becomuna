@@ -420,3 +420,16 @@ export function requireFound<T>(value: T | undefined, failure?: ApiError): T {
   }
   return value;
 }
+
+/** What the log keeps of a server failure: its kind, SQLSTATE, message and
+ * stack, without database detail fields that can echo row values. */
+export function failureForLog(failure: unknown) {
+  if (!(failure instanceof Error)) return { message: String(failure) };
+  const sqlState = (failure as { code?: unknown }).code;
+  return {
+    type: failure.name,
+    message: failure.message,
+    ...(typeof sqlState === 'string' ? { sqlState } : {}),
+    stack: failure.stack,
+  };
+}

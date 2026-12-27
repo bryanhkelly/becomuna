@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
+import { learnAddressNames } from './address.js';
 import {
   createQueryRefreshQueue,
   queryStateForKey,
@@ -107,6 +108,7 @@ class QueryResource<T> {
         (data) => {
           if (!current()) return;
           this.controller = undefined;
+          learnAddressNames(data);
           this.publish({
             key: this.key,
             data,
