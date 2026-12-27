@@ -26,7 +26,7 @@ The product owner then directed six follow-ups on December 27 ("make all of the 
 ## Remaining work
 
 - Run `verify` and `browser-regression` in CI on the integration revision.
-- Apply `0198` to primary after the API release that carries it, with the owner's authorization. Until then a rename is refused as already used, and first claims work.
+- Exercise a rename on primary with a real administrator. `0198` is applied ([log](2026-12-27-primary-0198.md)).
 - The pinned Brentwood revision is on a branch, not on Brentwood main.
 - Plain Brentwood links take their readable form when reached by pointer or keyboard; their markup holds the UUID until then.
 

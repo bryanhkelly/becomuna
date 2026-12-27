@@ -21,7 +21,11 @@ import {
   enterRequestSelection,
   readRequestSelection,
 } from './foundation/context.js';
-import { ApiError, sessionStateHeader } from './foundation/errors.js';
+import {
+  ApiError,
+  sessionStateHeader,
+  failureForLog,
+} from './foundation/errors.js';
 import { uuidPattern, validationFields } from './foundation/http.js';
 import {
   createIdentityVerifier,
@@ -199,6 +203,8 @@ export interface AppOverrides {
   webPushPublicKey?: string | null;
   /** Launch Studio's assistant; null turns it off. Read from the environment when omitted. */
   launchAssistant?: LaunchConversationAssistant | null;
+  /** Called after each request that may have changed something. */
+  afterWrite?: () => void;
 }
 
 export async function createApp(
@@ -449,6 +455,19 @@ export async function createApp(
     reply.header('x-request-id', requestId);
     enterRequestSelection(readRequestSelection(request.headers));
   });
+
+  const { afterWrite } = overrides;
+  if (afterWrite) {
+    app.addHook('onResponse', async (request, reply) => {
+      if (
+        request.method !== 'GET' &&
+        request.method !== 'OPTIONS' &&
+        request.method !== 'HEAD' &&
+        reply.statusCode < 400
+      )
+        afterWrite();
+    });
+  }
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (error instanceof ApiError) {
@@ -711,17 +730,4 @@ export function urlForLog(url: string): string {
     if (secretQuery.test(name)) parameters.set(name, '[redacted]');
   }
   return kept + '?' + parameters.toString();
-}
-
-/** What the log keeps of a server failure: its kind, SQLSTATE, message and
- * stack, without database detail fields that can echo row values. */
-function failureForLog(failure: unknown) {
-  if (!(failure instanceof Error)) return { message: String(failure) };
-  const sqlState = (failure as { code?: unknown }).code;
-  return {
-    type: failure.name,
-    message: failure.message,
-    ...(typeof sqlState === 'string' ? { sqlState } : {}),
-    stack: failure.stack,
-  };
 }
