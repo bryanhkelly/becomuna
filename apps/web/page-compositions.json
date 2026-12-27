@@ -32,7 +32,7 @@
     },
     "campaigns-page.tsx": {
       "status": "canonical",
-      "brentwood": ["CampaignsPage", "CampaignDetailPage"]
+      "brentwood": "CampaignDetailPage"
     },
     "class-announcements-page.tsx": {
       "status": "canonical",
@@ -118,33 +118,13 @@
       "status": "canonical",
       "brentwood": "FieldTripsPage"
     },
-    "funding-workspace-page.tsx": {
-      "status": "canonical",
-      "brentwood": "FundingWorkspacePage"
-    },
     "go-link-page.tsx": {
       "status": "exempt",
       "reason": "Anonymous short-link redirect."
     },
-    "go-links-page.tsx": {
-      "status": "canonical",
-      "brentwood": "ManagedGoLinksPage"
-    },
     "institutional-people-page.tsx": {
       "status": "canonical",
       "brentwood": "PeopleDirectoryPage"
-    },
-    "institutional-relationships-page.tsx": {
-      "status": "canonical",
-      "brentwood": "InstitutionalRelationshipsPage"
-    },
-    "institutional-settings-page.tsx": {
-      "status": "canonical",
-      "brentwood": "InstitutionalSettingsPage"
-    },
-    "institutional-tags-page.tsx": {
-      "status": "canonical",
-      "brentwood": "InstitutionalTagsPage"
     },
     "instruction-reports.tsx": {
       "status": "canonical",
@@ -212,11 +192,11 @@
     },
     "organization-alerts-page.tsx": {
       "status": "canonical",
-      "brentwood": ["OrganizationAlertsPage", "OrganizationAlertPage"]
+      "brentwood": "OrganizationAlertPage"
     },
     "organization-billing-page.tsx": {
       "status": "canonical",
-      "brentwood": ["OrganizationBillingPage", "OrganizationInvoicePage"]
+      "brentwood": "OrganizationInvoicePage"
     },
     "organization-event-page.tsx": {
       "status": "canonical",
@@ -333,10 +313,6 @@
     "study-group-guardian-page.tsx": {
       "status": "canonical",
       "brentwood": "StudyGroupGuardianPage"
-    },
-    "survey-administration-page.tsx": {
-      "status": "canonical",
-      "brentwood": "SurveyAdministrationPage"
     },
     "survey-invitation-page.tsx": {
       "status": "canonical",

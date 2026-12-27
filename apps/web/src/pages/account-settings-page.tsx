@@ -1,3 +1,4 @@
+import { organizationSectionPath } from '../lib/organization-sections.js';
 import {
   Button,
   Notice,
@@ -362,7 +363,7 @@ export function AccountSettingsPage({ section: fixed }: { section?: string }) {
             </Button>
             {canManageOrganization && organizationId ? (
               <Button asChild variant="secondary">
-                <Link to={`/organizations/${organizationId}/settings`}>
+                <Link to={organizationSectionPath(organizationId, 'settings')}>
                   Organization settings
                 </Link>
               </Button>

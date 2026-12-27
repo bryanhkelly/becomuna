@@ -1,12 +1,22 @@
 import { useAddressName } from '../lib/use-address-name.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { Button, Notice } from '@becomuna/brentwood';
+import { Button, ContentTabs, Notice } from '@becomuna/brentwood';
 import {
   OrganizationRecordPage as OrganizationRecordView,
   type OrganizationRecordPageProps,
 } from '@becomuna/brentwood/pages';
-import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useMemo, type ReactNode } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { OrganizationAlerts } from '../components/organization-alerts.js';
+import { OrganizationAttention } from '../components/organization-attention.js';
+import { OrganizationCampaigns } from '../components/organization-campaigns.js';
+import { OrganizationClassification } from '../components/organization-classification.js';
+import { OrganizationFunding } from '../components/organization-funding.js';
+import { OrganizationGoLinks } from '../components/organization-go-links.js';
+import { OrganizationInvoices } from '../components/organization-invoices.js';
+import { OrganizationPartners } from '../components/organization-partners.js';
+import { OrganizationSettings } from '../components/organization-settings.js';
+import { OrganizationSurveys } from '../components/organization-surveys.js';
 import {
   choiceError,
   formErrors,
@@ -17,7 +27,15 @@ import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
+import { codeLabel } from '../lib/format.js';
+import {
+  organizationAccess,
+  organizationSections,
+  organizationViews,
+  type OrganizationAccess,
+} from '../lib/organization-sections.js';
 import { recordPath } from '../lib/record-routes.js';
+import { urlChoice, withUrlValue } from '../lib/url-state.js';
 
 type Operation = {
   id: string;
@@ -61,17 +79,27 @@ const errorProp = (error: unknown): { error?: string } =>
 export function OrganizationPage() {
   const { organizationId = '' } = useParams();
   const { client, scopeKey, session } = useScopedSdk();
-  const [tab, setTab] = useState('overview');
+  const [params, setParams] = useSearchParams();
+  const asked = urlChoice(
+    params.get('section'),
+    organizationSections,
+    'overview',
+  );
+  const access = organizationAccess(session?.workspace, organizationId);
+  const tab = access.sections.includes(asked) ? asked : 'overview';
+  // Each section has its own views and filters; none carry to the next.
+  const setTab = (next: string) =>
+    setParams(
+      withUrlValue(new URLSearchParams(), 'section', next, 'overview'),
+      { replace: true },
+    );
   const headers = useMemo(
     () => ({ 'x-becomuna-organization': organizationId }),
     [organizationId],
   );
-  const canManage =
-    session?.workspace.capabilities.includes('manage_organization') ?? false;
+  const canManage = access.manage;
   const canEstablish =
-    canManage &&
-    session?.workspace.organizationId === organizationId &&
-    !session.workspace.siteScoped;
+    access.manageWide && ['overview', 'operations', 'sites'].includes(tab);
   const record = useSdkQuery(
     `${scopeKey}:organization:${organizationId}`,
     async (signal) => {
@@ -189,39 +217,10 @@ export function OrganizationPage() {
     refresh: [sites.refetch],
   });
 
-  const capabilities = session?.workspace.capabilities ?? [];
   const base = recordPath({
     kind: 'organization',
     organizationId: organizationId,
   });
-  const administrationLinks = [
-    { label: 'Overview', href: base },
-    { label: 'People and access', href: `${base}/people` },
-    { label: 'Networks and affiliations', href: `${base}/relationships` },
-    { label: 'Classification', href: `${base}/classification` },
-    ...(canManage
-      ? [
-          { label: 'Surveys', href: `${base}/surveys` },
-          { label: 'Campaigns', href: `${base}/campaigns` },
-          { label: 'Urgent alerts', href: `${base}/alerts` },
-        ]
-      : []),
-    ...(capabilities.includes('read_finance')
-      ? [{ label: 'Billing', href: `${base}/billing` }]
-      : []),
-    ...(canManage || capabilities.includes('write_finance')
-      ? [{ label: 'Funding', href: `${base}/funding` }]
-      : []),
-    ...(capabilities.includes('write_enrollment')
-      ? [
-          {
-            label: 'Professional services',
-            href: `${base}/professional-services`,
-          },
-        ]
-      : []),
-    { label: 'Settings', href: `${base}/settings` },
-  ];
 
   const data = record.data;
   const state: OrganizationRecordPageProps['state'] = data
@@ -229,33 +228,29 @@ export function OrganizationPage() {
         kind: 'ready',
         record: {
           name: data.name,
-          subtitle: data.legalName || 'Authorized organization record',
-          status: { label: data.status, tone: 'neutral' },
+          subtitle: data.legalName || 'Organization',
+          status: { label: codeLabel(data.status), tone: 'neutral' },
           facts: [
-            { label: 'Organization ID', value: <code>{data.id}</code> },
-            {
-              label: 'Entity reference',
-              value: <code>{data.entityRefId}</code>,
-            },
-            { label: 'Status', value: data.status },
             { label: 'Legal name', value: data.legalName || 'Not set' },
+            {
+              label: 'Reference for partners',
+              value: <code>{data.id}</code>,
+            },
           ],
           operations: {
             rows: ((operations.data?.items ?? []) as readonly Operation[]).map(
               (item) => ({
                 id: item.id,
                 name: item.name,
-                kind: item.kind,
-                reference: item.id,
-                status: { label: item.status, tone: 'neutral' },
+                kind: codeLabel(item.kind),
+                status: { label: codeLabel(item.status), tone: 'neutral' },
               }),
             ),
             loading: operations.loading ? 'Loading operations.' : false,
             ...errorProp(operations.error),
             onRetry: () => void operations.refetch(),
-            description:
-              'Institutional, school, community, and partner activity under this organization.',
-            caption: 'Authorized operations in deterministic order.',
+            description: 'Schools and programs this organization runs.',
+            caption: 'Operations of this organization',
             empty: { title: 'No operations found' },
           },
           sites: {
@@ -263,9 +258,9 @@ export function OrganizationPage() {
               (item) => ({
                 id: item.id,
                 name: item.name,
-                kind: item.kind,
+                kind: codeLabel(item.kind),
                 timezone: item.timezone,
-                status: { label: item.status, tone: 'neutral' },
+                status: { label: codeLabel(item.status), tone: 'neutral' },
                 openAllowed: true,
                 href: `${base}/sites/${item.id}/settings`,
               }),
@@ -274,8 +269,8 @@ export function OrganizationPage() {
             ...errorProp(sites.error),
             onRetry: () => void sites.refetch(),
             description:
-              'Authorized learning and service locations for the organization.',
-            caption: 'Actual location, timezone, kind, and persisted status.',
+              'Places where this organization teaches. Open one for its settings.',
+            caption: 'Sites of this organization',
             empty: { title: 'No sites found' },
           },
         },
@@ -287,7 +282,7 @@ export function OrganizationPage() {
         }
       : {
           kind: 'loading',
-          message: 'Reading the persisted organization record.',
+          message: 'Loading the organization.',
         };
 
   return (
@@ -324,13 +319,23 @@ export function OrganizationPage() {
           </Button>
         </>
       }
-      administrationLinks={administrationLinks}
-      rail={
-        <Notice tone="success">
-          These views are independent API readbacks. Creation does not imply
-          accreditation, operating approval, ownership, or public publication.
-        </Notice>
+      overviewContent={
+        data ? (
+          <>
+            {asked !== tab ? (
+              <Notice tone="attention">
+                That part of the organization needs a role you do not have in
+                the workspace you selected.
+              </Notice>
+            ) : null}
+            <OrganizationAttention
+              organizationId={organizationId}
+              access={access}
+            />
+          </>
+        ) : null
       }
+      additionalTabs={sectionTabs(organizationId, access, tab)}
       {...(canEstablish
         ? {
             commands: {
@@ -346,6 +351,151 @@ export function OrganizationPage() {
             },
           }
         : {})}
+    />
+  );
+}
+
+/** The grouped sections. Only the open one is mounted, so only it reads. */
+function sectionTabs(
+  organizationId: string,
+  access: OrganizationAccess,
+  open: string,
+) {
+  const props = { organizationId };
+  return [
+    {
+      id: 'partners',
+      label: 'People and partners',
+      content: <OrganizationPartners {...props} access={access} />,
+    },
+    {
+      id: 'communications',
+      label: 'Communications',
+      content: (
+        <SectionViews
+          label="Communications"
+          views={organizationViews.communications}
+          tabs={{
+            campaigns: {
+              label: 'Campaigns',
+              content: <OrganizationCampaigns {...props} />,
+            },
+            surveys: {
+              label: 'Surveys',
+              content: <OrganizationSurveys {...props} />,
+            },
+            alerts: {
+              label: 'Urgent alerts',
+              content: <OrganizationAlerts {...props} />,
+            },
+          }}
+        />
+      ),
+    },
+    {
+      id: 'finance',
+      label: 'Finance',
+      content: (
+        <SectionViews
+          label="Finance"
+          views={organizationViews.finance.filter((view) =>
+            view === 'invoices' ? access.invoices : access.funding,
+          )}
+          tabs={{
+            invoices: {
+              label: 'Invoices',
+              content: <OrganizationInvoices {...props} />,
+            },
+            funding: {
+              label: 'Funding',
+              content: (
+                <OrganizationFunding
+                  {...props}
+                  decides={access.fundingDecisions}
+                />
+              ),
+            },
+          }}
+        />
+      ),
+    },
+    {
+      id: 'settings',
+      label: 'Settings',
+      content: (
+        <SectionViews
+          label="Settings"
+          views={organizationViews.settings.filter(
+            (view) => view !== 'go-links' || access.manage,
+          )}
+          tabs={{
+            general: {
+              label: 'General',
+              content: (
+                <OrganizationSettings
+                  {...props}
+                  canManage={access.manageWide}
+                />
+              ),
+            },
+            classification: {
+              label: 'Classification',
+              content: (
+                <OrganizationClassification
+                  {...props}
+                  canManage={access.manage}
+                />
+              ),
+            },
+            'go-links': {
+              label: 'Go Links',
+              content: <OrganizationGoLinks {...props} />,
+            },
+          }}
+        />
+      ),
+    },
+  ]
+    .filter((item) => access.sections.some((section) => section === item.id))
+    .map((item) => (item.id === open ? item : { ...item, content: null }));
+}
+
+/** The views of one section, kept in the address. */
+function SectionViews<T extends string>({
+  label,
+  views,
+  tabs,
+}: {
+  label: string;
+  views: readonly T[];
+  tabs: Record<T, { label: string; content: ReactNode }>;
+}) {
+  const [params, setParams] = useSearchParams();
+  const first = views[0];
+  if (!first) return null;
+  const open = urlChoice(params.get('view'), views, first);
+  const single = views.length === 1;
+  return single ? (
+    tabs[first].content
+  ) : (
+    <ContentTabs
+      label={label}
+      selected={open}
+      onChange={(next) =>
+        setParams(
+          (current) => {
+            const search = new URLSearchParams();
+            search.set('section', current.get('section') ?? '');
+            return withUrlValue(search, 'view', next, first);
+          },
+          { replace: true },
+        )
+      }
+      tabs={views.map((view) => ({
+        id: view,
+        label: tabs[view].label,
+        content: view === open ? tabs[view].content : null,
+      }))}
     />
   );
 }

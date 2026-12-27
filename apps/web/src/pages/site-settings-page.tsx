@@ -24,6 +24,7 @@ import {
   requiredError,
   useAdministrationForm,
 } from '../lib/administration-form.js';
+import { organizationSectionPath } from '../lib/organization-sections.js';
 import { unwrap } from '../lib/api.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { queryView } from '../lib/page-state.js';
@@ -444,7 +445,10 @@ export function SiteSettingsPage() {
       sectionHref={(next) =>
         `${sitePath}/settings${next === 'overview' ? '' : `/${next}`}`
       }
-      organizationSettingsHref={`/organizations/${organizationId}/settings`}
+      organizationSettingsHref={organizationSectionPath(
+        organizationId,
+        'settings',
+      )}
       site={queryView(site, 'Reading site settings.')}
       onRetrySite={() => void site.refetch()}
       {...(data

@@ -60,3 +60,14 @@ export function surveyPredicate(kind: string, input: string) {
   }
   return { op: 'equals' as const, value };
 }
+
+/** The code the database keeps for a survey: lowercase words from its title,
+ * and the start of its id so two surveys can share a title. */
+export function surveyCode(title: string, id: string): string {
+  const words = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^[^a-z]+|_+$/g, '')
+    .slice(0, 48);
+  return `${words || 'survey'}_${id.slice(0, 8).toLowerCase()}`;
+}
