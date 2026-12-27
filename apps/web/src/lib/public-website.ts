@@ -1,9 +1,32 @@
 import { recordPath } from './record-routes.js';
 
-/** A public hostname is a lookup key, never an arbitrary request URL. */
+/** An address on Becomuna itself: organization and site names, `harbor--new-hall`. */
+const includedAddress = /^[a-z0-9]+(?:-[a-z0-9]+)*--[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** Where the public opens the website at one of its addresses. */
+export function publicWebsitePath(address: string): string {
+  return `/public/websites/${encodeURIComponent(address)}`;
+}
+
+/** A website's address on Becomuna, in words for the people who run it. */
+export function websiteAddressFact(
+  read: { state: string; address: string | null } | null | undefined,
+  origin: string,
+): { text: string; href?: string } | undefined {
+  if (read?.state === 'live' && read.address) {
+    const href = origin + publicWebsitePath(read.address);
+    return { text: href, href };
+  }
+  return read?.state === 'awaiting_launch_approval'
+    ? { text: 'Opens when the site has launch approval' }
+    : undefined;
+}
+
+/** A public address is a lookup key, never an arbitrary request URL. */
 export function normalizePublicHostname(input: string): string | null {
   const hostname = input.trim().toLowerCase();
   if (hostname.length > 253 || hostname.length < 4) return null;
+  if (includedAddress.test(hostname)) return hostname;
   const labels = hostname.split('.');
   if (labels.length < 2) return null;
   if (

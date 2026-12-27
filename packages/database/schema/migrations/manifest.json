@@ -2108,6 +2108,17 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0209-enrolled-learner-guardians and recorded its artifact checksum",
       "skippedMessage": "skipped 0209-enrolled-learner-guardians; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0210-included-website-address",
+      "sql": "0210-included-website-address.sql",
+      "modelSha256": "88d92593b02bde220799339cfdcd8dc7ceb2ae11aae9c3cf991b0ca966cbee81",
+      "schemaSha256": "749299a7f65aaf6461a534f58f5f50fb03928be5b6d40d7fda982070bf60835b",
+      "artifact": "../forward/0210-included-website-address.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0210-included-website-address and recorded its artifact checksum",
+      "skippedMessage": "skipped 0210-included-website-address; recorded checksum matches the forward artifact"
     }
   ]
 }

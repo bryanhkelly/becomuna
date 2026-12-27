@@ -32,6 +32,7 @@ import {
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { formatDateTime } from '../lib/format.js';
+import { websiteAddressFact } from '../lib/public-website.js';
 import { commandState, queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
@@ -442,6 +443,22 @@ function useWebsiteRevision({
       );
     },
   });
+  const address = useSdkQuery(
+    `${scopeKey}:website:${websiteId}:address`,
+    async (signal) =>
+      websiteId
+        ? unwrap(
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/address',
+              { headers, signal, params: { path } },
+            ),
+          )
+        : null,
+  );
+  const publicAddress = websiteAddressFact(
+    address.data,
+    window.location.origin,
+  );
   const publishForm = useAdministrationForm({
     initial: { revisionId, confirmed: false },
     draftKey: `${websiteId}:${revisionId}`,
@@ -463,7 +480,7 @@ function useWebsiteRevision({
         ),
       );
     },
-    refresh: [publications.refetch],
+    refresh: [publications.refetch, address.refetch],
   });
   const withdrawForm = useAdministrationForm({
     initial: { confirmed: false },
@@ -478,7 +495,7 @@ function useWebsiteRevision({
         ),
       );
     },
-    refresh: [publications.refetch],
+    refresh: [publications.refetch, address.refetch],
   });
 
   const preview = useWebsitePreview(scope, websiteId, revisionId);
@@ -531,13 +548,39 @@ function useWebsiteRevision({
         : {}),
     preview,
     approveForm,
-    publishForm,
+    publishForm: {
+      ...publishForm,
+      ...(publicAddress
+        ? {
+            receipt: [
+              {
+                label: 'Web address',
+                value: publicAddress.href ? (
+                  <a
+                    href={publicAddress.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {publicAddress.text}
+                  </a>
+                ) : (
+                  publicAddress.text
+                ),
+              },
+            ],
+          }
+        : {}),
+    },
     ...distribution,
     publications: queryView(publications, 'Loading publications.'),
     publicationItems: (publications.data?.items ?? []).map((item) => ({
       id: item.id,
       revision: String(item.revision),
-      state: item.withdrawnAt ? 'Withdrawn' : 'Published',
+      state: item.withdrawnAt
+        ? 'Withdrawn'
+        : publicAddress
+          ? `Published. ${publicAddress.text}`
+          : 'Published',
       published: formatDateTime(item.publishedAt),
     })),
     publicationsIncomplete: !!publications.data?.nextCursor,
