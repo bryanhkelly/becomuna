@@ -21,6 +21,7 @@ import type { ActivityRoutePattern } from './lib/activity-route-policy.js';
 import { useScopedSdk } from './lib/use-scoped-sdk.js';
 import { unwrap } from './lib/api.js';
 import { OperationForm, formText } from './components/operation-form.js';
+import { SiteAddressPage } from './components/site-address.js';
 import { NotFoundPage } from './pages/not-found-page.js';
 import { isPersonalContext } from './lib/personal-context.js';
 import {
@@ -794,6 +795,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     path: '/organizations/:organizationId/go-links',
     element: <GoLinksPage />,
   },
+  { path: '/o/:organizationSlug/:siteSlug/*', element: <SiteAddressPage /> },
   { path: '*', element: <NotFoundPage /> },
 ];
 

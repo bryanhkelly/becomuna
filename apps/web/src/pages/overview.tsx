@@ -1,3 +1,4 @@
+import { useAddressNames } from '../lib/use-address-name.js';
 import { ProgramsOverviewPage } from '@becomuna/brentwood/pages';
 import { useSearchParams } from 'react-router-dom';
 import { AvailableCurriculums } from '../components/marketplace-cards.js';
@@ -56,6 +57,7 @@ export function OverviewPage() {
   const [search] = useSearchParams();
   const programs = useOrganizationPrograms();
   const items = programs.data?.items ?? [];
+  useAddressNames(programs.data?.items);
   const [view, setView] = useCollectionViewMode('programs');
   return (
     <ProgramsOverviewPage

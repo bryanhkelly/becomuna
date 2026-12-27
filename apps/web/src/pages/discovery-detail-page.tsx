@@ -1,3 +1,4 @@
+import { useAddressName } from '../lib/use-address-name.js';
 import { learningDestination } from '../lib/learning-destination.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
@@ -39,6 +40,7 @@ export function DiscoveryDetailPage() {
     onRetry: () => void detail.refetch(),
   };
   const data = detail.data;
+  useAddressName(deploymentId, data?.name);
   if (!data)
     return <DiscoveryDetailView {...view} purchase={unloadedPurchase} />;
   const active = data.state === 'active';

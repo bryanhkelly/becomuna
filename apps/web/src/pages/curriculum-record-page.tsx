@@ -1,3 +1,4 @@
+import { useAddressName } from '../lib/use-address-name.js';
 import {
   Button,
   Grid,
@@ -90,6 +91,7 @@ export function CurriculumRecordPage() {
     'overview',
   );
   const record = query.data;
+  useAddressName(courseId, record?.title);
   const latest = record?.versions[0];
   const published = record?.versions.find(
     (version) => version.state === 'published',

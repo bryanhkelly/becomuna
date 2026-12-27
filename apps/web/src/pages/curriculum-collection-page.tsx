@@ -1,3 +1,4 @@
+import { useAddressNames } from '../lib/use-address-name.js';
 import {
   Button,
   CurriculumCard,
@@ -31,6 +32,7 @@ export function CurriculumCollectionPage() {
   const search = useDeferredValue(query);
   const curriculum = useOrganizationCurriculum(search);
   const items = curriculum.data?.items ?? [];
+  useAddressNames(curriculum.data?.items, 'courseId');
   const [view, setView] = useCollectionViewMode('curriculum');
   const navigate = useNavigate();
   return (

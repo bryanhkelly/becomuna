@@ -1,3 +1,4 @@
+import { useAddressNames } from '../lib/use-address-name.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
 import {
@@ -151,6 +152,7 @@ export function LearnerWorkPage({ view }: { view: 'assignments' | 'grades' }) {
     collectLearningClasses({ api: context, client }, signal),
   );
   const classes = learning.data?.items ?? [];
+  useAddressNames(learning.data?.items);
   return (
     <BrentwoodLearnerWorkPage
       frameId="main-content"

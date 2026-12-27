@@ -1,3 +1,4 @@
+import { useAddressName } from '../lib/use-address-name.js';
 import { useSession } from '../lib/session.js';
 import { Button, Panel } from '@becomuna/brentwood';
 import {
@@ -32,6 +33,7 @@ export function DeploymentDetailPage() {
   );
   const classesHref = `/classes?deployment=${encodeURIComponent(deploymentId)}`;
   const record = query.data;
+  useAddressName(deploymentId, record?.name);
   const state: DeploymentRecordPageProps['state'] = !configured
     ? {
         kind: 'restricted',

@@ -2,12 +2,12 @@
   "name": "@becomuna/brentwood",
   "version": "1.0.0-alpha.1",
   "filename": "becomuna-brentwood-1.0.0-alpha.1.tgz",
-  "integrity": "sha512-VygxkyKxx8cVWIBSQgsdmn//TU9mJcDqfQGMi9OROavgbyatnq28onFBRFOtRdY8/teXqKfB3BjBC3O2etreiw==",
-  "sha256": "b38f0d3674a43b035ab7df9e70d2166cb3ad8450f421f95b565eba2afed27bf3",
-  "sourceRevision": "08d334e7ad29ce8c02dcedeaa54dd9b54dca8ad3",
+  "integrity": "sha512-OG+iTv21ycUbUwv6RVXarylg9AOMruAxQ6O4ckBnwrEvKMLTLpm6xneksLQHhPNUSg8tqj3hrxupGDxgE18Y0Q==",
+  "sha256": "1eec61dde71c07bf39147e9dd75efaf464b2de3bb20c8ee6ddf3d3d55ba1a566",
+  "sourceRevision": "53eca04866534495a8ab7cc6e996511f57667c39",
   "sourceClean": true,
-  "node": "v24.24.0",
+  "node": "v22.24.0",
   "ciRunId": null,
   "ciRunAttempt": null,
-  "verification": "local pack of Brentwood claude/compassionate-fermat-zteslz 08d334e7; not a CI integration-candidate artifact"
+  "verification": "local pack of Brentwood claude/kind-gauss-p8oe8j 53eca048; not a CI integration-candidate artifact"
 }

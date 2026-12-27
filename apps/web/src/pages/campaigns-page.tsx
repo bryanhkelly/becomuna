@@ -1,3 +1,4 @@
+import { useAddressName, useAddressNames } from '../lib/use-address-name.js';
 import { formatDateTime } from '../lib/format.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
@@ -55,6 +56,7 @@ function CampaignDirectory({ organizationId }: { organizationId: string }) {
         }),
       ),
   );
+  useAddressNames(records.data?.items);
   const create = useCommandForm<CampaignCreationDraft>({
     initial: { title: '', senderId: '' },
     validate: (draft) =>
@@ -262,6 +264,7 @@ function CampaignDetail({
     onAccepted: refresh,
   });
   const campaign = record.data;
+  useAddressName(campaignId, campaign?.title);
   const loaded = campaign && !record.error;
   const draft = loaded && campaign.state === 'draft';
   const scheduled = loaded && campaign.state === 'scheduled';
