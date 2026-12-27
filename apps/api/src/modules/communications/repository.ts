@@ -65,6 +65,13 @@ export function unsubscribeCampaignRecipient(sql: Sql, token: string) {
 }
 
 /** Public: turns off the one email choice that sent a notification email. */
+export function stopEventInvitationEmail(sql: Sql, token: string) {
+  return sql.query<{ stopped: boolean }>(
+    `SELECT becomuna_auth.block_calendar_guest_email($1) AS stopped`,
+    [token],
+  );
+}
+
 export function unsubscribeNotificationEmail(sql: Sql, token: string) {
   return sql.query<{ choice: string }>(
     `SELECT choice FROM becomuna_auth.unsubscribe_notification_email($1)`,

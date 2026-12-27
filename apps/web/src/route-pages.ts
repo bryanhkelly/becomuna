@@ -30,6 +30,16 @@ export const NotificationUnsubscribePage = lazy(() =>
     default: module.NotificationUnsubscribePage,
   })),
 );
+export const InvitationEmailStopPage = lazy(() =>
+  import('./pages/campaign-unsubscribe-page.js').then((module) => ({
+    default: module.InvitationEmailStopPage,
+  })),
+);
+export const EventInvitationPage = lazy(() =>
+  import('./pages/event-invitation-page.js').then((module) => ({
+    default: module.EventInvitationPage,
+  })),
+);
 export const PublicEventPage = lazy(() =>
   import('./pages/public-event-page.js').then((module) => ({
     default: module.PublicEventPage,

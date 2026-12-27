@@ -537,6 +537,32 @@ export function registerCommunicationsRoutes(
           (request.params as { token: string }).token,
         ),
     );
+
+    scope.post(
+      '/api/v1/public/event-invitation-email-stops/:token',
+      {
+        schema: {
+          operationId: 'stopEventInvitationEmail',
+          tags: ['Communications'],
+          security: [],
+          description:
+            'Stops calendar invitation email from every organizer to the address that received this link. Repeating it changes nothing.',
+          params: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['token'],
+            properties: { token: uuidSchema },
+          },
+          response: { 204: { type: 'null' }, ...errors },
+        },
+      },
+      async (request, reply) => {
+        await service.stopEventInvitationEmail(
+          (request.params as { token: string }).token,
+        );
+        return reply.status(204).send();
+      },
+    );
     done();
   });
 

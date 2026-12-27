@@ -194,3 +194,72 @@ export function NotificationUnsubscribePage() {
     </PageFrame>
   );
 }
+
+/**
+ * Public page behind the link in event invitation email. It stops invitations
+ * from every organizer to the address that received the link.
+ */
+export function InvitationEmailStopPage() {
+  const { token: tokenParam = '' } = useParams();
+  const token = decodeUuidPathParam(tokenParam);
+  const [status, setStatus] = useState<
+    'ready' | 'pending' | 'done' | 'invalid' | 'failed'
+  >('ready');
+
+  if (!token) {
+    return (
+      <PageFrame id="main-content" width="reading" tabIndex={-1}>
+        <EmptyState title="Link not valid" kind="records" />
+      </PageFrame>
+    );
+  }
+
+  async function stop(value: string) {
+    setStatus('pending');
+    try {
+      const { response } = await publicApi().POST(
+        '/api/v1/public/event-invitation-email-stops/{token}',
+        { params: { path: { token: value } } },
+      );
+      setStatus(
+        response.ok ? 'done' : response.status === 404 ? 'invalid' : 'failed',
+      );
+    } catch {
+      setStatus('failed');
+    }
+  }
+
+  return (
+    <PageFrame id="main-content" width="reading" tabIndex={-1}>
+      <PageHeader title="Stop invitation email" />
+      {status === 'done' ? (
+        <Notice tone="success" announcement="polite">
+          Becomuna will not send event invitations to your address again.
+        </Notice>
+      ) : status === 'invalid' ? (
+        <Notice tone="danger" announcement="assertive">
+          This link is not valid.
+        </Notice>
+      ) : (
+        <>
+          <p>
+            Stop event invitations, changes and cancellations from everyone who
+            uses Becomuna.
+          </p>
+          {status === 'failed' ? (
+            <Notice tone="danger" announcement="assertive">
+              Your choice was not saved. Try again.
+            </Notice>
+          ) : null}
+          <Button
+            type="button"
+            disabled={status === 'pending'}
+            onClick={() => void stop(token)}
+          >
+            {status === 'pending' ? 'Stopping' : 'Stop invitation email'}
+          </Button>
+        </>
+      )}
+    </PageFrame>
+  );
+}

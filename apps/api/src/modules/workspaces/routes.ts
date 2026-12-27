@@ -12,13 +12,16 @@ import {
   calendarEventLinkProjection,
   calendarEventSeriesProjection,
   calendarFeedProjection,
+  calendarGuestsProjection,
   calendarRelationKind,
   calendarRelationsProjection,
   calendarSeriesCancellationProjection,
   calendarSeriesChangeProjection,
   createdCalendarSeriesProjection,
   createdCalendarFeedProjection,
+  guestInvitationProjection,
   highlightProjection,
+  invitedCalendarGuestProjection,
   personalCalendarEventProjection,
   personalCalendarProjection,
   personalEventProjection,
@@ -27,6 +30,20 @@ import {
   workspaceProjection,
 } from './contracts.js';
 import { createWorkspaceService, type AppointmentRelation } from './service.js';
+
+const guestTokenParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['token'],
+  properties: { token: uuidSchema },
+} as const;
+
+const guestReadErrors = {
+  400: errorSchema,
+  401: errorSchema,
+  403: errorSchema,
+  404: errorSchema,
+} as const;
 
 const appointmentOperation = {
   ...uuidSchema,
@@ -377,6 +394,146 @@ export function registerWorkspaceRoutes(
         (request.params as { eventId: string; personId: string }).eventId,
         (request.params as { eventId: string; personId: string }).personId,
       ),
+  );
+  app.get(
+    '/api/v1/calendar-events/:eventId/guests',
+    {
+      schema: {
+        operationId: 'listCalendarEventGuests',
+        tags: ['Workspaces'],
+        summary: 'List the outside guests of an event you organize',
+        description:
+          'Guests invited by email address to a personal appointment or an organization event. Organizers only.',
+        security: [{ bearerAuth: [] }],
+        params: personalEventParams,
+        response: { 200: calendarGuestsProjection, ...guestReadErrors },
+      },
+    },
+    async (request) =>
+      service.calendarGuests(
+        bearerCredential(request.headers.authorization),
+        (request.params as { eventId: string }).eventId,
+      ),
+  );
+  app.post(
+    '/api/v1/calendar-events/:eventId/guests',
+    {
+      schema: {
+        operationId: 'inviteCalendarEventGuest',
+        tags: ['Workspaces'],
+        summary: 'Invite an email address to an event you organize',
+        description:
+          'An address that belongs to someone you could invite by name invites that person. Any other address becomes a guest of this event only and is not added to People. Repeating it changes nothing.',
+        security: [{ bearerAuth: [] }],
+        params: personalEventParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['email'],
+          properties: {
+            email: { type: 'string', minLength: 3, maxLength: 254 },
+          },
+        },
+        response: {
+          200: invitedCalendarGuestProjection,
+          ...guestReadErrors,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.inviteCalendarGuest(
+        bearerCredential(request.headers.authorization),
+        (request.params as { eventId: string }).eventId,
+        (request.body as { email: string }).email,
+      ),
+  );
+  app.delete(
+    '/api/v1/calendar-events/:eventId/guests/:guestId',
+    {
+      schema: {
+        operationId: 'removeCalendarEventGuest',
+        tags: ['Workspaces'],
+        summary: 'Withdraw an outside guest’s invitation',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['eventId', 'guestId'],
+          properties: { eventId: uuidSchema, guestId: uuidSchema },
+        },
+        response: { 200: calendarGuestsProjection, ...guestReadErrors },
+      },
+    },
+    async (request) => {
+      const params = request.params as { eventId: string; guestId: string };
+      return service.removeCalendarGuest(
+        bearerCredential(request.headers.authorization),
+        params.eventId,
+        params.guestId,
+      );
+    },
+  );
+  app.get(
+    '/api/v1/public/event-invitations/:token',
+    {
+      schema: {
+        operationId: 'getPublicEventInvitation',
+        tags: ['Workspaces'],
+        summary: 'Read an emailed event invitation',
+        security: [],
+        params: guestTokenParams,
+        response: {
+          200: guestInvitationProjection,
+          400: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('cache-control', 'private, no-store');
+      return service.guestInvitation(
+        (request.params as { token: string }).token,
+      );
+    },
+  );
+  app.put(
+    '/api/v1/public/event-invitations/:token/response',
+    {
+      schema: {
+        operationId: 'answerPublicEventInvitation',
+        tags: ['Workspaces'],
+        summary: 'Accept or decline an emailed event invitation',
+        security: [],
+        params: guestTokenParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['response'],
+          properties: {
+            response: {
+              type: 'string',
+              enum: ['accepted', 'declined', 'tentative'],
+            },
+          },
+        },
+        response: {
+          200: guestInvitationProjection,
+          400: errorSchema,
+          404: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('cache-control', 'private, no-store');
+      return service.answerGuestInvitation(
+        (request.params as { token: string }).token,
+        (request.body as { response: 'accepted' | 'declined' | 'tentative' })
+          .response,
+      );
+    },
   );
   app.post(
     '/api/v1/me/calendar/events/:eventId/cancellation',

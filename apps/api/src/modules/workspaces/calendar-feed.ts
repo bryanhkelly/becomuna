@@ -1,4 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
+import {
+  foldCalendarLine,
+  calendarStamp as stamp,
+  calendarText as textValue,
+} from '../../foundation/calendar-file.js';
 
 /** 256-bit secret, URL-safe, carried only in the feed path. */
 export function newCalendarFeedToken(): { token: string; sha256: string } {
@@ -20,43 +25,6 @@ export interface CalendarFeedOccurrence {
   organizationName: string | null;
   startsAt: Date;
   endsAt: Date;
-}
-
-const encoder = new TextEncoder();
-
-function stamp(value: Date): string {
-  return value.toISOString().replace(/[-:]|\.\d{3}/g, '');
-}
-
-/** RFC 5545 TEXT on one line: whitespace collapsed, control characters
- * dropped, specials escaped. */
-function textValue(value: string): string {
-  return [...value.replace(/\s+/g, ' ')]
-    .filter((char) => {
-      const code = char.charCodeAt(0);
-      return code >= 32 && code !== 127;
-    })
-    .join('')
-    .slice(0, 500)
-    .replaceAll('\\', '\\\\')
-    .replaceAll(';', '\\;')
-    .replaceAll(',', '\\,');
-}
-
-/** Fold at 75 UTF-8 octets, including the continuation whitespace. */
-function fold(line: string): string {
-  let size = 0;
-  let output = '';
-  for (const char of line) {
-    const bytes = encoder.encode(char).byteLength;
-    if (size + bytes > 75) {
-      output += '\r\n ';
-      size = 1;
-    }
-    output += char;
-    size += bytes;
-  }
-  return output;
 }
 
 const sourceCategory: Record<string, string> = {
@@ -116,5 +84,5 @@ export function calendarFeedDocument(
     );
   }
   lines.push('END:VCALENDAR');
-  return lines.map(fold).join('\r\n') + '\r\n';
+  return lines.map(foldCalendarLine).join('\r\n') + '\r\n';
 }

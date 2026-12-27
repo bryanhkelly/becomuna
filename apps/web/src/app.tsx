@@ -47,6 +47,8 @@ import { isPersonalContext } from './lib/personal-context.js';
 
 import {
   CampaignUnsubscribePage,
+  EventInvitationPage,
+  InvitationEmailStopPage,
   NotificationUnsubscribePage,
   ClassroomDisplayPage,
   GoLinkPage,
@@ -681,6 +683,25 @@ export function App() {
         <Route
           path="/unsubscribe/notifications/:token"
           element={<NotificationUnsubscribePage />}
+        />
+      </Routes>
+    );
+  }
+
+  // An outside guest has no account: the emailed link is enough.
+  if (
+    matchPath('/event-invitations/:token', location.pathname) ||
+    matchPath('/unsubscribe/invitations/:token', location.pathname)
+  ) {
+    return (
+      <Routes>
+        <Route
+          path="/event-invitations/:token"
+          element={<EventInvitationPage />}
+        />
+        <Route
+          path="/unsubscribe/invitations/:token"
+          element={<InvitationEmailStopPage />}
         />
       </Routes>
     );

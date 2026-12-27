@@ -53,6 +53,11 @@ export function createResendProvider(
         Object.entries(message.headers ?? {}).some(
           ([name, value]) =>
             !/^[A-Za-z][A-Za-z0-9-]{0,63}$/.test(name) || !validHeader(value),
+        ) ||
+        (message.attachments ?? []).some(
+          (file) =>
+            !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(file.filename) ||
+            !validHeader(file.contentType),
         )
       ) {
         throw new Error('Email submission is invalid');
@@ -75,6 +80,17 @@ export function createResendProvider(
             tags: [{ name: 'becomuna_delivery_id', value: message.deliveryId }],
             ...(message.html !== undefined ? { html: message.html } : {}),
             ...(message.headers ? { headers: message.headers } : {}),
+            ...(message.attachments?.length
+              ? {
+                  attachments: message.attachments.map((file) => ({
+                    filename: file.filename,
+                    content_type: file.contentType,
+                    content: Buffer.from(file.content, 'utf8').toString(
+                      'base64',
+                    ),
+                  })),
+                }
+              : {}),
           }),
         });
         if (!response.ok) {

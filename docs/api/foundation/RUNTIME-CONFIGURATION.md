@@ -77,6 +77,12 @@ skipped when the campaign pass stops. With both set, provider receipts are
 matched against notification deliveries as well as campaign deliveries.
 Migration `0106-notification-feed` must be applied to the target first.
 
+Email to outside calendar guests is the last email pass, with the notification
+sender and `BECOMUNA_WEB_ORIGIN`. Apply migration `0197-calendar-guests` to the
+target before running a build that includes it. With `BECOMUNA_API_ORIGIN` set,
+the message carries a one-click header that stops invitation email. Until the
+command is scheduled, guests are listed but receive no email.
+
 Optional notification settings, read by the same pass:
 
 - `COMMUNICATIONS_TRANSACTIONAL_SENDER` sends security, emergency and
