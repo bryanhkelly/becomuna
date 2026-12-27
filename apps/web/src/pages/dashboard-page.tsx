@@ -67,7 +67,7 @@ export function DashboardPage() {
       ? [{ href: '/learning/assignments', label: 'Check assignments' }]
       : []),
     ...(kinds.has('teaching_classes')
-      ? [{ href: '/teaching/gradebook', label: 'Open gradebook' }]
+      ? [{ href: '/work', label: 'Open Work queue' }]
       : []),
     ...(kinds.has('facilitation')
       ? [{ href: '/facilitation', label: 'Open upcoming sessions' }]

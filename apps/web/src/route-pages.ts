@@ -424,6 +424,11 @@ export const StaffStudentCarePage = lazy(() =>
     default: module.StaffStudentCarePage,
   })),
 );
+export const WorkQueuePage = lazy(() =>
+  import('./pages/work-queue-page.js').then((module) => ({
+    default: module.WorkQueuePage,
+  })),
+);
 export const TeachingDashboardPage = lazy(() =>
   import('./pages/teaching-dashboard-page.js').then((module) => ({
     default: module.TeachingDashboardPage,

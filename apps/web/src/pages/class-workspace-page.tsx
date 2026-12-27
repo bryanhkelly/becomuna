@@ -22,6 +22,7 @@ import { ReportingLinks } from '../components/reporting-links.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
 import { ClassCalendarExport } from '../components/class-calendar-export.js';
 import { CurriculumPanel } from '../components/class-curriculum-panel.js';
+import { ClassAnnouncementsPanel } from '../components/class-announcements-panel.js';
 import { AssignmentsPanel } from '../components/class-assignments-panel.js';
 import { AssessmentPanel } from '../components/class-assessment-panel.js';
 import { GradesPanel } from '../components/class-grades-panel.js';
@@ -50,6 +51,7 @@ export function ClassWorkspacePage() {
       'assessment',
       'grades',
       'schedule',
+      'announcements',
       'messages',
       'study-groups',
       'tracks',
@@ -267,6 +269,17 @@ export function ClassWorkspacePage() {
           ),
         },
         {
+          id: 'announcements',
+          label: 'Announcements',
+          content:
+            view === 'announcements' ? (
+              <ClassAnnouncementsPanel
+                key={`${scopeKey}:${classId}`}
+                classId={classId}
+              />
+            ) : null,
+        },
+        {
           id: 'messages',
           label: 'Messages',
           // Mounted only while selected: the conversation polls for new
@@ -343,13 +356,6 @@ export function ClassWorkspacePage() {
                   <>
                     <Button asChild variant="secondary">
                       <Link to="/learning">Back to My Learning</Link>
-                    </Button>
-                    <Button asChild variant="secondary">
-                      <Link
-                        to={`/classes/${encodeURIComponent(classId)}/announcements`}
-                      >
-                        Announcements
-                      </Link>
                     </Button>
                   </>
                 ),

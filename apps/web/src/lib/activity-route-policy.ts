@@ -148,9 +148,13 @@ export const activityRoutePolicies = {
     policy: 'workspace',
     pageId: 'teaching',
   },
-  '/teaching/gradebook': {
+  '/work': {
     policy: 'restricted',
     pageId: 'restricted.surface',
+  },
+  '/teaching/gradebook': {
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/teaching/classes/:classId': {
     policy: 'workspace',

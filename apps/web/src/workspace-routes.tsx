@@ -16,7 +16,11 @@ import {
   hasWorkspaceExperience,
   type WorkspaceExperience,
 } from '@becomuna/sdk';
-import { navigationContext, workspaceRoles } from './navigation-model.js';
+import {
+  hasStaffWork,
+  navigationContext,
+  workspaceRoles,
+} from './navigation-model.js';
 import { useSession } from './lib/session.js';
 import type { ActivityRoutePattern } from './lib/activity-route-policy.js';
 import { useScopedSdk } from './lib/use-scoped-sdk.js';
@@ -105,6 +109,7 @@ import {
   PersonalStudentCarePage,
   StaffStudentCarePage,
   TeachingDashboardPage,
+  WorkQueuePage,
   PersonalCalendarEventPage,
   OrganizationEventPage,
   ProfessionalProfilePage,
@@ -310,6 +315,16 @@ function DashboardRoute() {
   }
 }
 
+/** The queue belongs to roles that act on others' requests and work. */
+function WorkQueueRoute() {
+  const { session } = useSession();
+  return session && hasStaffWork(navigationContext(session)) ? (
+    <WorkQueuePage />
+  ) : (
+    <UnavailableWorkspace />
+  );
+}
+
 /** Payout onboarding returns here from the payment provider with the
  * organization in the query; continue on that organization's Online sales. */
 function PayoutReturn() {
@@ -462,11 +477,8 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     element: <TeachingDashboardPage view="classes" />,
     experience: 'teacher',
   },
-  {
-    path: '/teaching/gradebook',
-    element: <TeachingDashboardPage view="grades" />,
-    experience: 'scorer',
-  },
+  { path: '/work', element: <WorkQueueRoute /> },
+  { path: '/teaching/gradebook', element: <Navigate to="/work" replace /> },
   {
     path: '/teaching/classes/:classId',
     element: <StaffClassWorkspacePage />,
@@ -490,7 +502,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   { path: '/guardian/students', element: <Navigate to="/family" replace /> },
   {
     path: '/teacher/gradebook',
-    element: <Navigate to="/teaching/gradebook" replace />,
+    element: <Navigate to="/work" replace />,
   },
   { path: '/calendar', element: <CalendarPage /> },
   { path: '/calendar/new', element: <CalendarPage /> },

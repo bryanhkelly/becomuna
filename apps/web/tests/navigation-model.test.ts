@@ -5,6 +5,7 @@ import { hasWorkspaceExperience } from '@becomuna/sdk';
 import { matchPath } from 'react-router-dom';
 import {
   destinationDefinitions,
+  hasStaffWork,
   menuDestinations,
   roleMenus,
   ownsPath,
@@ -87,8 +88,7 @@ function member(roles: string[], capabilities: string[]): NavigationContext {
   };
 }
 
-// The menus the product owner approved on 2026-12-27. The shared Work queue is
-// not built yet: Gradebook holds its place for teachers.
+// The menus the product owner approved on 2026-12-27.
 void test('each role sees its approved menu, in the approved order', () => {
   const menus: [string, string[], string[], string[]][] = [
     [
@@ -115,7 +115,7 @@ void test('each role sees its approved menu, in the approved order', () => {
       'teacher',
       ['teacher'],
       ['read_gradebook', 'read_learner', 'write_conference', 'write_gradebook'],
-      ['Home', 'Gradebook', 'My Teaching', 'Calendar', 'Messages'],
+      ['Home', 'Work queue', 'My Teaching', 'Calendar', 'Messages'],
     ],
     [
       'facilitator',
@@ -132,7 +132,14 @@ void test('each role sees its approved menu, in the approved order', () => {
         'write_academic_record',
         'read_student_support',
       ],
-      ['Home', 'Enrollment', 'Student records', 'People', 'Calendar'],
+      [
+        'Home',
+        'Work queue',
+        'Enrollment',
+        'Student records',
+        'People',
+        'Calendar',
+      ],
     ],
     [
       'site-leader',
@@ -140,6 +147,7 @@ void test('each role sees its approved menu, in the approved order', () => {
       ['manage_organization'],
       [
         'Home',
+        'Work queue',
         'People',
         'Programs',
         'Curriculum',
@@ -204,12 +212,34 @@ void test('several roles share one menu without repeats', () => {
     menuDestinations(context).map((item) => item.label),
     [
       'Home',
+      'Work queue',
       'My Family',
-      'Gradebook',
       'My Teaching',
       'Calendar',
       'Messages',
       'Discover',
     ],
+  );
+});
+
+void test('the Work queue is only for roles that act on others’ work', () => {
+  const allowed: [string[], string[], boolean][] = [
+    [['teacher'], ['write_gradebook'], true],
+    [['room_facilitator'], ['facilitate_room'], true],
+    [['registrar'], ['write_enrollment'], true],
+    [['site_leader'], ['manage_organization'], true],
+    [['guardian'], ['guardian_relationship'], false],
+    [['learner'], ['read_learner'], false],
+    [['platform_operator'], ['administer_accounts'], false],
+  ];
+  for (const [roles, capabilities, expected] of allowed)
+    assert.equal(hasStaffWork(member(roles, capabilities)), expected, roles[0]);
+  // Someone acting for another person does not carry their own queue.
+  assert.equal(
+    hasStaffWork({
+      ...member(['teacher'], ['write_gradebook']),
+      personal: false,
+    }),
+    false,
   );
 });

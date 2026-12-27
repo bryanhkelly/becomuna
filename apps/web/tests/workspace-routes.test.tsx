@@ -57,7 +57,6 @@ void test('workspace route catalog retains representative experience guards', ()
   for (const [location, experience] of [
     ['/learning/classes/class-id', 'learner'],
     ['/family/classes/class-id/grades', 'family'],
-    ['/teaching/gradebook', 'scorer'],
     ['/teaching/classes/class-id/support/person-id', 'instructional'],
     ['/teaching', 'teacher'],
   ] as const) {
@@ -107,6 +106,16 @@ void test('every retired family address opens the part that now holds it', () =>
   }
   for (const retired of ['/enrichment', '/family/enrichment'])
     assert.equal(target(retired), '/discover?show=seasonal', retired);
+});
+
+void test('the retired gradebook addresses open the Work queue', () => {
+  for (const retired of ['/teaching/gradebook', '/teacher/gradebook'])
+    assert.match(
+      source,
+      new RegExp(
+        `path: '${retired}',\\s*element: <Navigate to="/work" replace />`,
+      ),
+    );
 });
 
 void test('every record address opens a registered page, not a redirect or the fallback', () => {
