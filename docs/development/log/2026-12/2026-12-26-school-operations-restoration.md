@@ -55,12 +55,10 @@ Canonical `verify` and `browser-regression` have not run on this revision. Main 
 
 ## Remaining work
 
-- Release the API, then apply `0193` and `0194` to primary with owner authorization. Both are release-first. The school operations pages are unavailable until `0194` is applied.
 - Contact shares are recorded, but no screen for site staff reads them yet.
 - An accepted health update is merged over the matching keys of the health profile. The submitted update is kept.
 - The coordinator promotes a CI Brentwood artifact and regenerates OpenAPI/SDK if those surfaces must match a coordinator pin.
-- Primary `becomuna_v1` is unchanged.
-- Main is protected. Land only after `verify` and `browser-regression` pass on the proposed revision.
+- The work is on main, the API is released, and `0194` has been [applied to primary](2026-12-27-primary-0194.md).
 
 ## References
 

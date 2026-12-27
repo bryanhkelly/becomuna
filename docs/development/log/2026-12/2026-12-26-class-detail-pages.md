@@ -19,8 +19,8 @@ Date: 2026-12-26. Product owner directed: "bind offers to class detail pages in 
 
 ## Remaining work
 
-- Release the API from main, then apply 0193 with separate owner authorization straight after. 0188 to 0192 are already applied. Between the two, the published packs do not match the adapter, so website design setup fails closed. Primary held no websites when 0192 was applied.
-- The owner directed the merge without waiting for `verify`, which was still running on `52223ba`; `browser-regression` had passed there. Read the results on main.
+- The API is released from main. 0193 was [applied to primary](2026-12-26-primary-0193.md) ahead of it.
+- The owner directed the merge without waiting for `verify`, which was still running on `52223ba`; both checks later passed there.
 - An editor cannot yet attach an offering to a detail page they wrote themselves.
 
 ## References
