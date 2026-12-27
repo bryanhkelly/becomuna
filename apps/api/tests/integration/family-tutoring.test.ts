@@ -261,6 +261,16 @@ void test(
       assert.ok(bought?.forName);
       assert.equal(bought.tutorName, null);
       const { entitlementId } = bought;
+      // The guardian finds the child by name, and nobody else's records.
+      const find = async (query: string) => {
+        const read = await client.GET('/api/v1/me/record-search', {
+          params: { query: { query } },
+        });
+        assert.equal(read.response.status, 200, JSON.stringify(read.error));
+        return (read.data?.items ?? []).map((item) => item.kind);
+      };
+      assert.deepEqual(await find(bought.forName), ['child']);
+      assert.deepEqual(await find('zz'), []);
       const purchase = { params: { path: { entitlementId } } };
 
       // The school finds a tutor. A child's tutor also needs a clearance.

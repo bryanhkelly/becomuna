@@ -89,6 +89,24 @@ const myPeopleSchema = recordSchemaOf({
   truncated: { type: 'boolean' },
 });
 
+const recordSearchSchema = recordSchemaOf({
+  items: {
+    type: 'array',
+    items: recordSchemaOf({
+      kind: {
+        type: 'string',
+        enum: ['child', 'person', 'contact', 'class', 'program', 'site'],
+        description:
+          "child: one of the reader's children. person: someone in the organization's People. contact: someone on the reader's own People page.",
+      },
+      id: uuidSchema,
+      organizationId: nullableUuid,
+      title: text,
+      detail: nullableText,
+    }),
+  },
+});
+
 const contactSharingSchema = recordSchemaOf({
   items: {
     type: 'array',
@@ -281,6 +299,35 @@ export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
         credential(request),
         request.query.query,
         request.query.limit,
+      ),
+  );
+
+  app.get<{ Querystring: { query: string; organizationId?: string } }>(
+    '/api/v1/me/record-search',
+    {
+      schema: {
+        operationId: 'searchMyRecords',
+        tags,
+        security,
+        description:
+          'Records whose name matches and whose page the reader may open: their children, people and classes, and, for the organization they are working in, its people, classes, programs and sites. Every word must begin a word of the name. At most five of each kind, best match first. What was typed is not stored.',
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['query'],
+          properties: {
+            query: { type: 'string', minLength: 2, maxLength: 80 },
+            organizationId: uuidSchema,
+          },
+        },
+        response: { 200: recordSearchSchema, 400: errorSchema, ...errors },
+      },
+    },
+    (request) =>
+      service.searchMyRecords(
+        credential(request),
+        request.query.query,
+        request.query.organizationId,
       ),
   );
 

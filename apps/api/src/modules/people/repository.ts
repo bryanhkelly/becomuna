@@ -117,6 +117,31 @@ export function platformFindAccounts(
   );
 }
 
+export type RecordMatchRow = {
+  kind: 'child' | 'person' | 'contact' | 'class' | 'program' | 'site';
+  id: string;
+  organization_id: string | null;
+  title: string;
+  detail: string | null;
+};
+
+/** Records whose name matches and whose page the signed-in person may open. */
+export function searchMyRecords(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId?: string | undefined;
+    query: string;
+  },
+) {
+  return sql.query<RecordMatchRow>(
+    `SELECT kind, id, organization_id, title, detail
+     FROM becomuna_auth.search_my_records($1, $2, $3, $4)`,
+    [input.sessionId, input.digest, input.organizationId ?? null, input.query],
+  );
+}
+
 export type ContactRow = {
   id: string;
   name: string;

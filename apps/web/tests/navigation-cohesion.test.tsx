@@ -10,7 +10,8 @@ import {
   menuDestinations,
   navigationContext,
 } from '../src/navigation-model.js';
-import { searchNavigation } from '../src/components/navigation-search.js';
+import { matchPath, recordGroups } from '../src/lib/record-matches.js';
+import { searchNavigation } from '../src/lib/navigation-matches.js';
 import { workspaceRecordAction } from '../src/lib/workspace-actions.js';
 import type { SessionData } from '../src/lib/session.js';
 
@@ -151,6 +152,32 @@ void test('search finds every page the person can open, and no other', () => {
   // Pages outside the menu stay findable; other roles' pages do not appear.
   assert.deepEqual(labels('sign-in'), [['Other pages', 'Sign-in & security']]);
   assert.deepEqual(labels('gradebook'), []);
+});
+
+void test('found records are grouped by kind and open their own page', () => {
+  const match = (
+    kind: Parameters<typeof matchPath>[0]['kind'],
+    organizationId: string | null = null,
+  ) => ({ kind, id: 'x', organizationId, title: kind, detail: null });
+  assert.deepEqual(
+    recordGroups([
+      match('class', 'o'),
+      match('person', 'o'),
+      match('contact'),
+      match('child'),
+      match('program', 'o'),
+      match('site', 'o'),
+    ]).map((group) => [group.label, ...group.items.map((item) => item.id)]),
+    [
+      ['My Family', '/family?learnerId=x'],
+      ['People', '/organizations/o/people/x', '/people?person=x'],
+      ['Classes', '/classes/x'],
+      ['Programs', '/programs/x'],
+      ['Sites', '/organizations/o/sites/x/settings'],
+    ],
+  );
+  // A record that names no organization its page needs is not offered.
+  assert.deepEqual(recordGroups([match('site')]), []);
 });
 
 void test('More holds only pages the person can open and the menu lacks', () => {

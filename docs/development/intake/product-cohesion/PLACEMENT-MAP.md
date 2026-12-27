@@ -490,7 +490,7 @@ Each needs its slots confirmed against the pinned version before work starts.
 
    Built ([log](../../log/2026-12/2026-12-27-organization-record-sections.md)). An organization administrator's "More" now holds only Discover. Website templates left the menu but keeps its own page, because Brentwood's Website and Launch pages always link to it. Surveys, funding, networks and senders are not listed by any read, so returning to one still needs its reference; listing them needs a database change. Not built: site qualification, subscriptions and benefit balances (each waits for the owner's answer) and service matching (its database function must be fixed first).
 
-The nine-item site leader menu is reviewed once people have used it. Selling tutoring and materials on their own is separate work, because it needs a database change. So is private messaging for every role; it should come before or with step 5. Safety alerts ship with it, because guardians should not gain access to a child's messages before the child has a private way to reach staff.
+The nine-item site leader menu was [reviewed](../../log/2026-12/2026-12-27-record-search.md) and stays: too few people have used it to show what to merge. Selling tutoring and materials on their own is separate work, because it needs a database change. So is private messaging for every role; it should come before or with step 5. Safety alerts ship with it, because guardians should not gain access to a child's messages before the child has a private way to reach staff.
 
 A page leaves the menu only after its new entry point works. Until then it stays where it is.
 
@@ -506,4 +506,4 @@ A page leaves the menu only after its new entry point works. Until then it stays
 - Placements marked Proposed are judgments from reading code. The journeys in the order above are the real test.
 - Some merged views may need names or lists the API does not return. Where that would need a database change, the view ships without that detail.
 - Public pages, sign-in and the classroom display are outside this map.
-- Search across records is a separate workstream. "Find a page" keeps working, but finds only menu pages, so it should also cover the pages that leave the menu.
+- Search finds pages and people, classes, programs and sites from one box ([log](../../log/2026-12/2026-12-27-record-search.md)). Other records are not searched yet.

@@ -152,6 +152,11 @@ void test('request logs leave out secret links', () => {
     urlForLog('/api/v1/classes/1?limit=5'),
     '/api/v1/classes/1?limit=5',
   );
+  // What someone typed to find a person or record is not kept.
+  assert.equal(
+    urlForLog('/api/v1/me/record-search?query=Sam&organizationId=o'),
+    '/api/v1/me/record-search?query=%5Bredacted%5D&organizationId=o',
+  );
   assert.equal(urlForLog('/api/v1/go/abc'), '/api/v1/go/abc');
 });
 
