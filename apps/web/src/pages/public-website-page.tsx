@@ -11,9 +11,9 @@ import { OperationForm, formText } from '../components/operation-form.js';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { WebsiteContent } from '../components/website-content.js';
 import { publicApi, unwrap } from '../lib/api.js';
+import { webConfiguration } from '../lib/config.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDate } from '../lib/format.js';
-import { formatPrice } from '../lib/learner-purchase.js';
 import {
   offeringStructuredData,
   structuredDataJson,
@@ -22,6 +22,7 @@ import { organizationEventEntry } from '../lib/organization-events.js';
 import {
   normalizePublicHostname,
   publicOfferingDestination,
+  publicOfferingPriceSummary,
   renderedSiteEmbedsOfferings,
 } from '../lib/public-website.js';
 
@@ -66,10 +67,11 @@ export function PublicWebsite({ hostname }: { hostname: string }) {
             <PublicInquiry client={client} hostname={hostname} />
             <PublicEnrichment client={client} hostname={hostname} />
             <PublicEvents client={client} hostname={hostname} />
-            {renderedSiteEmbedsOfferings(website.data.content) ? null : (
-              <PublicOfferings client={client} hostname={hostname} />
-            )}
-            <OfferingStructuredData client={client} hostname={hostname} />
+            <PublicOfferingContent
+              client={client}
+              hostname={hostname}
+              embedded={renderedSiteEmbedsOfferings(website.data.content)}
+            />
           </>
         ) : null}
       </QueryState>
@@ -253,22 +255,33 @@ function usePublicOfferings(
   );
 }
 
-/** schema.org data for search engines, for embedded and listed offerings
- * alike. Not visible on the page. */
-function OfferingStructuredData({
+/** The fallback list and structured data share one current offering response,
+ * while a bound website presents its own list. Structured links always point
+ * to the application's own origin, including on separately hosted sites. */
+function PublicOfferingContent({
   client,
   hostname,
+  embedded,
 }: {
   client: ReturnType<typeof publicApi>;
   hostname: string;
+  embedded: boolean;
 }) {
   const offerings = usePublicOfferings(client, hostname);
   const data = offerings.data
-    ? offeringStructuredData(offerings.data.items, window.location.origin)
+    ? offeringStructuredData(
+        offerings.data.items,
+        webConfiguration.appOrigin ?? window.location.origin,
+      )
     : undefined;
-  return data ? (
-    <script type="application/ld+json">{structuredDataJson(data)}</script>
-  ) : null;
+  return (
+    <>
+      {embedded ? null : <PublicOfferings offerings={offerings} />}
+      {data ? (
+        <script type="application/ld+json">{structuredDataJson(data)}</script>
+      ) : null}
+    </>
+  );
 }
 
 /** Offerings the website's organization has opened to the public. Buying or
@@ -276,13 +289,10 @@ function OfferingStructuredData({
  * record. Rendered outside the sandboxed partner document so actions work
  * without loosening its sandbox. */
 function PublicOfferings({
-  client,
-  hostname,
+  offerings,
 }: {
-  client: ReturnType<typeof publicApi>;
-  hostname: string;
+  offerings: ReturnType<typeof usePublicOfferings>;
 }) {
-  const offerings = usePublicOfferings(client, hostname);
   const items = offerings.data?.items ?? [];
   const timeZone = offerings.data?.timeZone ?? 'UTC';
   if (!offerings.loading && !offerings.error && items.length === 0) return null;
@@ -299,7 +309,7 @@ function PublicOfferings({
         <ul className="workspace-list">
           {items.map((offering) => {
             const destination = publicOfferingDestination(offering);
-            const price = offering.prices[0];
+            const price = publicOfferingPriceSummary(offering.prices);
             return (
               <li key={offering.deploymentId}>
                 <strong>{offering.title}</strong>
@@ -315,11 +325,7 @@ function PublicOfferings({
                     offering.registrationClosesAt
                       ? `Registration closes ${formatDate(offering.registrationClosesAt, { timeZone })}`
                       : null,
-                    price
-                      ? offering.prices.length > 1
-                        ? `From ${formatPrice(price.amount, price.currency)}`
-                        : formatPrice(price.amount, price.currency)
-                      : null,
+                    price,
                   ]
                     .filter(Boolean)
                     .join(' · ')}

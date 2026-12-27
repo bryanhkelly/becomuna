@@ -1,3 +1,4 @@
+import { formatPrice } from './learner-purchase.js';
 import { recordPath } from './record-routes.js';
 
 /** An address on Becomuna itself: organization and site names, `harbor--new-hall`. */
@@ -53,6 +54,41 @@ export function publicOfferingDestination(offering: {
       recordPath({ kind: 'offering', deploymentId: offering.deploymentId })
     ? offering.action.path
     : undefined;
+}
+
+/** Display the lowest known price only within one currency, independently of
+ * API ordering. An absent price is not a promise of free registration. */
+export function publicOfferingPriceSummary(
+  prices: readonly { amount: string; currency: string }[],
+): string | undefined {
+  if (!prices.length) return undefined;
+  const values: { label: string; units: bigint; currency: string }[] = [];
+  for (const price of prices) {
+    if (typeof price.amount !== 'string' || typeof price.currency !== 'string')
+      return 'See pricing options';
+    const match = /^(\d{1,18})(?:\.(\d{1,6}))?$/.exec(price.amount);
+    if (!match || !/^[A-Z]{3}$/.test(price.currency))
+      return 'See pricing options';
+    const whole = (match[1] ?? '0').replace(/^0+(?=\d)/, '');
+    const fraction = match[2] ?? '';
+    const units = BigInt(whole) * 1000000n + BigInt(fraction.padEnd(6, '0'));
+    values.push({
+      label: formatPrice(
+        whole + (fraction ? '.' + fraction : ''),
+        price.currency,
+      ),
+      units,
+      currency: price.currency,
+    });
+  }
+  if (new Set(values.map((price) => price.currency)).size > 1)
+    return 'See pricing options by currency';
+  const minimum = values.reduce((min, price) =>
+    price.units < min.units ? price : min,
+  );
+  const varies = values.some((price) => price.units !== minimum.units);
+  if (varies && minimum.units === 0n) return 'Free option available';
+  return (varies ? 'From ' : '') + minimum.label;
 }
 
 /** Whether the server-rendered site document already presents live
