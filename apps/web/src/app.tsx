@@ -38,6 +38,7 @@ import {
   classroomFragmentAfterSignIn,
 } from './lib/classroom-code.js';
 
+import { RoleAcceptanceGate } from './components/role-acceptance-gate.js';
 import { IdleSessionWarning } from './components/idle-session-warning.js';
 import { usePersonalActivityCollection } from './lib/personal-activity-collection.js';
 import { NotificationLink } from './components/notification-link.js';
@@ -765,12 +766,20 @@ export function App() {
     );
   }
 
-  return (
+  const workspace = (
     <AuthenticatedShell key={scopeKey}>
       <Suspense fallback={<Spinner label="Loading workspace…" />}>
         <RouteFocus />
         <WorkspaceRoutes />
       </Suspense>
     </AuthenticatedShell>
+  );
+  // This page already lists the same offers inside the workspace.
+  return matchPath('/me/role-invitation', location.pathname) ? (
+    workspace
+  ) : (
+    <RoleAcceptanceGate key={`entry:${scopeKey}`}>
+      {workspace}
+    </RoleAcceptanceGate>
   );
 }

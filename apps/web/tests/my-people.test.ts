@@ -10,6 +10,7 @@ import {
   contactDraftErrors,
   contactMatches,
   emptyContactDraft,
+  gatherOrganizationPeople,
   gatherPeople,
   organizationView,
   relationshipLabel,
@@ -215,5 +216,28 @@ void test('A role is offered only where the database lets it apply', () => {
   assert.deepEqual(
     addPersonErrors({ ...teacher, scopeKind: 'site', scopeId: 'site-1' }),
     {},
+  );
+});
+
+void test('organization people are one entry each, without the reader', () => {
+  const people = gatherOrganizationPeople(
+    [
+      {
+        organizationId: 'a',
+        name: 'Harbor School',
+        people: [{ personId: 'me' }, { personId: 'cy' }],
+      },
+      {
+        organizationId: 'b',
+        name: 'Hill School',
+        people: [{ personId: 'cy' }],
+      },
+    ],
+    'me',
+  );
+  assert.deepEqual([...people.keys()], ['cy']);
+  assert.deepEqual(
+    people.get('cy')?.map((place) => place.organization.name),
+    ['Harbor School', 'Hill School'],
   );
 });
