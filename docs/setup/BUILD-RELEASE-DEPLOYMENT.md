@@ -59,7 +59,7 @@ Draft preview and saved preview bind those offerings from the site even when
 sees the Programs page. Preview offer links then use
 `https://preview.becomuna.invalid` until the published origin is set.
 
-Renderer 1.22.0 (pinned since 2026-12-27; 1.21.0 and 1.20.0 from 2026-12-26, 1.17.0 from 2026-12-21, 1.16.0 before) changed the composition renderer identity again, and migration 0195 trusts its release. Reinstall every
+Renderer 1.23.0 (pinned since 2026-12-27; 1.22.0 earlier that day, 1.21.0 and 1.20.0 from 2026-12-26, 1.17.0 from 2026-12-21, 1.16.0 before) changed the composition renderer identity again, and migration 0213 trusts its release. Reinstall every
 installed `becomuna-website-pack/v2` design pack (`node
 scripts/website-template-install.mjs --bundle`, then the governed install job);
 until then their websites fail closed with "pinned website renderer or revision

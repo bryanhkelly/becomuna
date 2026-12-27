@@ -29,7 +29,7 @@
       "components": [
         {
           "component": "home-support",
-          "variant": "columns"
+          "variant": "pillars"
         }
       ]
     },
