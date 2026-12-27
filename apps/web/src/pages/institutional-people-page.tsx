@@ -24,6 +24,7 @@ import { iterateCollection } from '@becomuna/sdk';
 import { useEffect, useRef, useMemo, useState } from 'react';
 import type { OrganizationPeopleProps } from '../lib/organization-people.js';
 import { organizationView } from '../lib/my-people-presentation.js';
+import { useMessageHref } from '../lib/private-messages.js';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { GuardianAuthorityGrant } from '../components/guardian-authority-grant.js';
 import {
@@ -940,6 +941,10 @@ export function InstitutionalPeoplePage({
     const tagId = added ?? removed;
     if (tagId) void circles.setTag(openPersonId, tagId, !!added, refreshPeople);
   }
+  const openMessageHref = useMessageHref(
+    openPersonId || undefined,
+    organizationId,
+  );
   const personDrawer = (
     <Drawer
       title="Person summary"
@@ -964,6 +969,16 @@ export function InstitutionalPeoplePage({
                   : { label: 'No account', tone: 'neutral' }
               }
               actions={[
+                ...(openMessageHref
+                  ? [
+                      {
+                        id: 'message',
+                        label: 'Message',
+                        icon: 'communication' as const,
+                        href: openMessageHref,
+                      },
+                    ]
+                  : []),
                 ...(record.email
                   ? [
                       {

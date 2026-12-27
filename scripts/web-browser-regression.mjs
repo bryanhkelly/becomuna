@@ -5732,38 +5732,166 @@ try {
       .getByRole('heading', { name: 'People' })
       .first()
       .waitFor();
-    // New message: choose someone in People and return to Messages with them.
+    // New message: find someone by name in Messages, then talk both ways.
     await learnerPage.setViewportSize({ width: 1440, height: 900 });
     await learnerPage.goto(webUrl + '/messages');
     await learnerPage.getByRole('button', { name: 'New message' }).click();
-    await learnerPage.waitForURL((url) => url.pathname === '/people');
-    await learnerPage.getByText('Choose who to message.').waitFor();
-    await inspect(learnerPage, 'learner chooses who to message', 390);
-    await learnerPage.setViewportSize({ width: 1440, height: 900 });
-    await learnerPage
-      .getByRole('main')
-      .getByRole('button', { name: /^Grace Teacher/ })
-      .first()
-      .click();
-    await learnerPage.waitForURL((url) => url.pathname === '/messages');
-    const recipient = learnerPage.getByRole('combobox', {
-      name: /^Recipient/,
-    });
-    await recipient.waitFor();
-    assert.ok(await recipient.inputValue(), 'the chosen person is selected');
+    const recipient = learnerPage.getByRole('combobox', { name: /^To/ });
+    await recipient.fill('Grace');
+    await learnerPage.getByRole('option', { name: /^Grace Teacher/ }).click();
     await learnerPage
       .getByRole('textbox', { name: /^Subject/ })
       .fill('Browser clay question');
     await learnerPage
       .getByRole('textbox', { name: /^Message/ })
       .fill('Which clay should I bring?');
-    await inspect(learnerPage, 'learner new message', 1440);
-    await learnerPage.screenshot({
-      path: evidence + '/new-message-1440.png',
-      fullPage: true,
-    });
+    for (const width of [390, 1440]) {
+      await inspect(learnerPage, 'learner new message', width);
+      await learnerPage.screenshot({
+        path: evidence + `/new-message-${width}.png`,
+        fullPage: true,
+      });
+    }
     await learnerPage.getByRole('button', { name: 'Send message' }).click();
+    await learnerPage.getByRole('button', { name: 'Post message' }).waitFor();
     await learnerPage.getByText('Which clay should I bring?').first().waitFor();
+    await teacherPage.goto(webUrl + '/messages');
+    await staffMain
+      .getByRole('button', { name: 'Browser clay question' })
+      .click();
+    await staffMain.getByText('Which clay should I bring?').waitFor();
+    await staffMain
+      .getByRole('textbox', { name: /^Message/ })
+      .fill('Red clay.');
+    await staffMain.getByRole('button', { name: 'Post message' }).click();
+    // The posted message, not the text still in the message box: blocking
+    // before it is sent would refuse it.
+    await staffMain.locator('p', { hasText: 'Red clay.' }).waitFor();
+    // Staff may block a learner; the learner still reads, without a reason.
+    await staffMain.getByRole('button', { name: /^Block / }).click();
+    await staffMain.getByText(/^You blocked /).waitFor();
+    await inspect(teacherPage, 'teacher blocked a conversation', 1440);
+    await learnerPage.reload();
+    await learnerPage
+      .getByRole('button', { name: 'Browser clay question' })
+      .click();
+    await learnerPage.getByText('Red clay.').waitFor();
+    await learnerPage
+      .getByText('You can read this conversation, but new messages')
+      .waitFor();
+    assert.equal(
+      await learnerPage.getByRole('button', { name: 'Post message' }).count(),
+      0,
+      'a blocked person cannot reply',
+    );
+    assert.equal(
+      await learnerPage.getByRole('button', { name: /^Block / }).count(),
+      0,
+      'staff cannot be blocked',
+    );
+    await learnerPage
+      .getByRole('button', { name: 'Report', exact: true })
+      .click();
+    await learnerPage
+      .getByRole('textbox', { name: /^What is wrong/ })
+      .fill('Browser report');
+    await learnerPage.getByRole('button', { name: 'Send report' }).click();
+    await learnerPage.getByText(/^Reported\./).waitFor();
+    await inspect(learnerPage, 'learner reported a message', 390);
+    await staffMain.getByRole('button', { name: /^Unblock / }).click();
+    await staffMain.getByRole('button', { name: /^Block / }).waitFor();
+    // Safety alerts: a manager turns them on after a review, a learner tells
+    // the team, and the team answers outside the ordinary conversations.
+    execFileSync(
+      'psql',
+      [
+        '-d',
+        owner.toString(),
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-X',
+        '-q',
+        '-c',
+        `INSERT INTO operation_capabilities(id,operation_id,capability_id,capability_code,enabled)
+           SELECT gen_random_uuid(),d.operation_id,cap.id,cap.code,true
+           FROM classes c JOIN deployments d ON d.id=c.deployment_id, capabilities cap
+           WHERE c.id='${practiceClass}' AND cap.code='safeguarding_intake'
+           ON CONFLICT (operation_id,capability_id) DO UPDATE SET enabled=true;
+         SELECT becomuna_auth.ensure_role_permission(id,'write_safeguarding')
+           FROM roles WHERE code='organization_administrator';`,
+      ],
+      { stdio: 'inherit' },
+    );
+    const managerPage = await openSchoolPage('platform-administrator');
+    await managerPage.goto(
+      webUrl + `/organizations/${harborOrganization}/settings`,
+    );
+    const alertSetting = managerPage.getByRole('main');
+    await alertSetting
+      .getByRole('textbox', { name: /^Who reviewed it/ })
+      .fill('Browser reviewer');
+    await alertSetting
+      .getByRole('textbox', { name: /^Their role/ })
+      .fill('Counsel');
+    await alertSetting
+      .getByRole('textbox', { name: /^Date reviewed/ })
+      .fill('2026-01-15');
+    await inspect(managerPage, 'safety alert setting', 390);
+    await alertSetting
+      .getByRole('button', { name: 'Turn safety alerts on' })
+      .click();
+    await alertSetting.getByText(/^Safety alerts are on\./).waitFor();
+    await learnerPage.goto(webUrl + '/messages');
+    await learnerPage.getByRole('button', { name: 'New message' }).click();
+    await learnerPage
+      .getByRole('button', { name: 'Send a safety alert' })
+      .click();
+    await learnerPage.waitForURL((url) => url.pathname === '/learning/support');
+    await learnerPage
+      .getByRole('textbox', { name: /^What do you want to tell us/ })
+      .fill('Browser safety alert');
+    for (const width of [390, 1440]) {
+      await inspect(learnerPage, 'learner safety alert', width);
+      await learnerPage.screenshot({
+        path: evidence + `/safety-alert-learner-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await learnerPage
+      .getByRole('button', { name: 'Send safety alert' })
+      .click();
+    await learnerPage
+      .locator('p', { hasText: 'Browser safety alert' })
+      .first()
+      .waitFor();
+    await registrarPage.goto(webUrl + '/student-services/safeguarding');
+    const alertTeam = registrarPage.getByRole('main');
+    await alertTeam.getByRole('button', { name: /^Ada / }).first().click();
+    await alertTeam.getByText('Browser safety alert').first().waitFor();
+    await alertTeam
+      .getByRole('textbox', { name: /^Message/ })
+      .fill('We are here to help.');
+    await alertTeam.getByRole('button', { name: 'Post message' }).click();
+    await alertTeam.locator('p', { hasText: 'We are here to help.' }).waitFor();
+    for (const width of [390, 1440]) {
+      await inspect(registrarPage, 'team safety alert', width);
+      await registrarPage.screenshot({
+        path: evidence + `/safety-alert-team-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await learnerPage.reload();
+    await learnerPage.getByRole('button', { name: /^Sent / }).click();
+    await learnerPage.getByText('We are here to help.').waitFor();
+    await learnerPage.goto(webUrl + '/messages');
+    await learnerPage
+      .getByRole('button', { name: 'Browser clay question' })
+      .waitFor();
+    assert.equal(
+      await learnerPage.getByText('We are here to help.').count(),
+      0,
+      'a safety alert stays out of the ordinary conversations',
+    );
     // A facilitator's People holds the learners in their own sessions.
     execFileSync(
       'psql',

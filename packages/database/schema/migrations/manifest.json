@@ -2119,6 +2119,50 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0210-included-website-address and recorded its artifact checksum",
       "skippedMessage": "skipped 0210-included-website-address; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0211-private-messages",
+      "sql": "0211-private-messages.sql",
+      "modelSha256": "bdfc0cfed0f2b9056da0a40e4a25174cea5d08d3e54fc398cf1d1273288467f4",
+      "schemaSha256": "123e88a3ea81e46504600761697f538d5ce92be1db3c476eeed6a35c207c75df",
+      "artifact": "../forward/0211-private-messages.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0211-private-messages and recorded its artifact checksum",
+      "skippedMessage": "skipped 0211-private-messages; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0212-safety-alerts",
+      "sql": "0212-safety-alerts.sql",
+      "modelSha256": "bdfc0cfed0f2b9056da0a40e4a25174cea5d08d3e54fc398cf1d1273288467f4",
+      "schemaSha256": "54a1c18311382bd89f331f29a3dda73d3eb10211bf5fd2b428f8060844fb6d21",
+      "artifact": "../forward/0212-safety-alerts.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0212-safety-alerts and recorded its artifact checksum",
+      "skippedMessage": "skipped 0212-safety-alerts; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0213-website-renderer-1-23",
+      "sql": "0213-website-renderer-1-23.sql",
+      "modelSha256": "bdfc0cfed0f2b9056da0a40e4a25174cea5d08d3e54fc398cf1d1273288467f4",
+      "schemaSha256": "c47b7cd3ae4e87f2773a7a152e65f1f45ab8eb93523c055e985fdbfc34d90d9e",
+      "artifact": "../forward/0213-website-renderer-1-23.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0213-website-renderer-1-23 and recorded its artifact checksum",
+      "skippedMessage": "skipped 0213-website-renderer-1-23; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0214-website-design-catalog-1-23",
+      "sql": "0214-website-design-catalog-1-23.sql",
+      "modelSha256": "bdfc0cfed0f2b9056da0a40e4a25174cea5d08d3e54fc398cf1d1273288467f4",
+      "schemaSha256": "37ecc925c66d286599798d0bfbf060017eb796d631f1ccc835560e8fe0e5e8d7",
+      "artifact": "../forward/0214-website-design-catalog-1-23.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0214-website-design-catalog-1-23 and recorded its artifact checksum",
+      "skippedMessage": "skipped 0214-website-design-catalog-1-23; recorded checksum matches the forward artifact"
     }
   ]
 }

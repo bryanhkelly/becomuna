@@ -1,6 +1,6 @@
 # Proposal: private messages for everyone, and safety alerts
 
-Status: **approved by the product owner on 2026-12-27** ("Yes all three items approved. Proceed"). Being built. Building it does not apply it to the primary database, which needs its own go-ahead.
+Status: **approved by the product owner on 2026-12-27** ("Yes all three items approved. Proceed"). Built ([log](../../log/2026-12/2026-12-27-private-messages-and-safety-alerts.md)). Building it does not apply it to the primary database, which needs its own go-ahead.
 
 Input for [WS-PRODUCT-COHESION](../../work/PRODUCT-COHESION.md), cycle 2 after the [placement map](PLACEMENT-MAP.md), whose decisions it follows. It was made by reading the messaging and safeguarding database functions on 2026-12-27.
 
@@ -55,7 +55,7 @@ This stays in cycle 3, so a child has the private way to reach staff first. Conv
 | A. Private messages | Adds a conversation kind; changes the inbox's rules  | API release first, then the database |
 | B. Safety alerts    | Adds replies and notices; narrows who opens a report | API release first, then the database |
 
-Another workstream is taking 0206, so these are expected to be 0207 and 0208. They are reserved on main only after approval.
+These are 0211 and 0212.
 
 ## How it is accepted
 

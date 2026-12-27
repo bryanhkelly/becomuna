@@ -60,6 +60,42 @@ test('home arrangements keep every entry, page link and heading order for all si
     }
 });
 
+test('no opening section repeats the entries listed below it', () => {
+  for (const pack of packs)
+    for (const website of registry.listWebsites()) {
+      const page = website.pages.find((entry) => entry.intent === 'home');
+      const html = renderPage({
+        pack,
+        brand: registry.getBrand('community'),
+        website,
+        pageId: page.id,
+        registry,
+        linkMode: 'static',
+      }).html;
+      const opening = html
+        .split('data-region="hero"')[1]
+        .split('data-region="')[0];
+      const pillars =
+        html.match(
+          /<ul class="wt-links wt-links--pillars">[\s\S]*?<\/ul>/,
+        )?.[0] ?? '';
+      for (const id of page.items) {
+        const { title } = website.items.find((item) => item.id === id);
+        const headings = [
+          ...opening.matchAll(/<h[23][^>]*>([\s\S]*?)<\/h[23]>/g),
+        ].map(([, text]) => text.replace(/<[^>]+>/g, '').trim());
+        assert.ok(
+          !headings.includes(title),
+          pack.id + ' ' + website.id + ' ' + title,
+        );
+        assert.ok(
+          !pillars.includes('>' + title + '<'),
+          pack.id + ' ' + website.id + ' ' + title,
+        );
+      }
+    }
+});
+
 test('entries keep their offer in every arrangement', () => {
   const offer = {
     facts: [{ label: 'Price', value: '$25.00' }],

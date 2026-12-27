@@ -184,6 +184,11 @@
     },
     {
       "component": "home-support",
+      "variant": "pillars",
+      "implemented": true
+    },
+    {
+      "component": "home-support",
       "variant": "pills",
       "implemented": true
     },

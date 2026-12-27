@@ -1,11 +1,10 @@
 import { escapeHtml } from './util.mjs';
-import { topicDestinations, relatedDestinations, contentFacts, destinationList } from './content-links.mjs';
+import { topicDestinations, contentFacts, destinationList } from './content-links.mjs';
 
 export function heroInnerHtml(variant, ctx, { media, secondaryMedia, title, summary, secondary, actions }) {
   const { website } = ctx;
   const eyebrow = escapeHtml(website.brandConcept ?? 'Welcome');
   const topics = topicDestinations(ctx);
-  const related = relatedDestinations(ctx);
   const facts = contentFacts(ctx);
 
   switch (variant) {
@@ -97,7 +96,6 @@ export function heroInnerHtml(variant, ctx, { media, secondaryMedia, title, summ
   <h1 id="hero-title" class="wt-display">${escapeHtml(title)}</h1>
   <p class="wt-lead">${escapeHtml(summary)}</p>
   ${actions}
-  ${related.length ? `<div class="wt-hero__pillars wt-grid wt-grid--3">${related.map(item=>`<article class="wt-pillar"><h2 class="wt-display"><a href="${item.href}" data-activity-action="website.related.navigate">${escapeHtml(item.label)}</a></h2>${item.description ? `<p>${escapeHtml(item.description)}</p>` : ''}</article>`).join('')}</div>` : ''}
 </section>`;
     case 'campus':
       return `<section class="wt-hero wt-hero--campus wt-hero--mosaic" aria-labelledby="hero-title">

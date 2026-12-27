@@ -1,4 +1,3 @@
-import { useMyPeople } from '../lib/person-names.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
@@ -13,12 +12,18 @@ import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useEffect, useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { isPersonalContext } from '../lib/personal-context.js';
+import { canUseMessages } from '../lib/private-messages.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
-import { useGuardedNavigate } from './unsaved-changes-guard.js';
 import { MessageThreadPanel } from './message-thread-panel.js';
 import { formText, OperationForm } from './operation-form.js';
+import {
+  PrivateMessageComposer,
+  PrivateThreadControls,
+  ReportedMessages,
+} from './private-messages.js';
 import { formatDateTime } from '../lib/format.js';
+import { useGuardedNavigate } from './unsaved-changes-guard.js';
 
 type Thread =
   paths['/api/v1/me/communication-threads']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -271,7 +276,7 @@ function DiscussionLifecycle({
   thread,
   onRefresh,
 }: {
-  thread: Thread;
+  thread: Thread & { classId: string };
   onRefresh: () => void;
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
@@ -463,14 +468,33 @@ function ThreadHistory({
                     ),
                 }
               : {})}
+            onReport={async (messageId, reason) =>
+              unwrap(
+                await client.POST(
+                  '/api/v1/me/communication-threads/{threadId}/messages/{messageId}/report',
+                  {
+                    headers,
+                    params: { path: { threadId, messageId } },
+                    body: { reason },
+                  },
+                ),
+              )
+            }
             onRefresh={refresh}
           />
         ) : null}
       </QueryState>
+      {thread.threadKind === 'private' && !thread.classId ? (
+        <PrivateThreadControls threadId={threadId} onChanged={refresh} />
+      ) : null}
       {thread.canModerate &&
+      thread.classId &&
       (thread.threadKind === 'class_discussion' ||
         thread.threadKind === 'lesson_discussion') ? (
-        <DiscussionLifecycle thread={thread} onRefresh={refresh} />
+        <DiscussionLifecycle
+          thread={{ ...thread, classId: thread.classId }}
+          onRefresh={refresh}
+        />
       ) : null}
     </div>
   );
@@ -651,15 +675,8 @@ export function SessionConversation({
   );
 }
 
-/** Whether anyone can be written to; undefined until that is known. */
-function useCanMessageSomeone(): boolean | undefined {
-  const people = useMyPeople();
-  return people.data?.circles.some((circle) =>
-    circle.people.some((person) => person.messageClassId),
-  );
-}
-
 function AuthorizedMessages({
+  organizationId,
   classId,
   threadId,
   personId,
@@ -667,13 +684,16 @@ function AuthorizedMessages({
   classId?: string;
   threadId?: string;
   personId?: string;
+  /** Absent for a learner or guardian without a staff role. */
+  organizationId?: string;
 }) {
   const navigate = useGuardedNavigate();
   const { scopeKey, session } = useSession();
   // A linked thread opens only if the authorized inbox returns it.
   const [selectedId, setSelectedId] = useState(threadId ?? '');
+  // People opens Messages with someone chosen; New message starts empty.
+  const [composing, setComposing] = useState(Boolean(personId));
   const inbox = useInternalInbox();
-  const reachable = useCanMessageSomeone();
   const threads = (inbox.data?.items ?? [])
     .filter((thread) => !classId || thread.classId === classId)
     .sort(
@@ -687,6 +707,7 @@ function AuthorizedMessages({
   );
   function onCreated(threadId: string) {
     setSelectedId(threadId);
+    setComposing(false);
     void inbox.refetch();
   }
   const composer = classId ? (
@@ -699,7 +720,18 @@ function AuthorizedMessages({
   ) : null;
   return (
     <div className="page-stack">
-      {personId && !selected ? composer : null}
+      {!classId && organizationId ? (
+        <ReportedMessages organizationId={organizationId} />
+      ) : null}
+      {classId && personId && !selected ? composer : null}
+      {!classId && composing ? (
+        <PrivateMessageComposer
+          key={`${scopeKey}:new-message`}
+          {...(personId ? { personId } : {})}
+          onCreated={onCreated}
+          onCancel={() => setComposing(false)}
+        />
+      ) : null}
       <Panel
         title="Conversations"
         description="Your messages and class discussions."
@@ -709,20 +741,12 @@ function AuthorizedMessages({
             <Button variant="outline" onClick={() => navigate('/people')}>
               People
             </Button>
-            {classId || reachable === false ? null : (
-              <Button onClick={() => navigate('/people?message=new')}>
-                New message
-              </Button>
+            {classId || composing ? null : (
+              <Button onClick={() => setComposing(true)}>New message</Button>
             )}
           </Inline>
         }
       >
-        {!classId && reachable === false ? (
-          <Notice tone="info">
-            There is no one you can message yet. You can write to people once
-            they share a class with you, or with a child in your care.
-          </Notice>
-        ) : null}
         <QueryState
           loading={inbox.loading ? 'Loading conversations.' : undefined}
           error={errorMessage(inbox.error)}
@@ -798,8 +822,7 @@ export function InternalMessagesPanel({
   personId?: string;
 }) {
   const { scopeKey, session } = useSession();
-  // Conversations belong to the person, with or without an organization.
-  if (!isPersonalContext(session)) {
+  if (!canUseMessages(session)) {
     return (
       <Notice tone="info">
         Switch back to your own account to read and send messages. You cannot
@@ -810,6 +833,9 @@ export function InternalMessagesPanel({
   return (
     <AuthorizedMessages
       key={`${scopeKey}:${classId ?? 'all'}:${threadId ?? ''}:${personId ?? ''}`}
+      {...(session?.workspace.organizationId
+        ? { organizationId: session.workspace.organizationId }
+        : {})}
       {...(classId ? { classId } : {})}
       {...(threadId ? { threadId } : {})}
       {...(personId ? { personId } : {})}

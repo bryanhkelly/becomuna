@@ -1,0 +1,191 @@
+import type { Database } from '../../foundation/database.js';
+import {
+  withAttributedPrincipal as withActor,
+  type Principal,
+} from '../../foundation/context.js';
+import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
+import { instant, pageInput, pageOf } from '../../foundation/http.js';
+import { deterministicId } from '../../foundation/identity.js';
+import * as repository from './private-messaging-repository.js';
+
+export type Page = { limit?: number; cursor?: string };
+export type ContactQuery = Page & { search?: string; personId?: string };
+export type StartThread = {
+  recipientId: string;
+  subject: string;
+  body: string;
+  idempotencyKey: string;
+};
+export type ReportMessage = { reason: string };
+export type DecideReport = { remove: boolean; reason: string };
+
+function scoped(principal: Principal, id: string) {
+  return [principal.sessionId, principal.digest, id] as const;
+}
+
+function receipt(rows: { id: string }[], expected: string) {
+  requireMutationReceipt(rows[0]?.id, expected, {
+    exact: true,
+    failure: new ApiError(503, 'unavailable', 'Message receipt unavailable.'),
+  });
+}
+
+/** Private conversations between two people of one organization, and the
+ * messages people reported. The database decides who may write to whom. */
+export function createPrivateMessagingService(database: Database) {
+  return {
+    contacts(credential: string, query: ContactQuery) {
+      return withActor(database, credential, true, async (sql, principal) => {
+        const { limit, fetchLimit, after } = pageInput(query);
+        const result = await repository.contacts(
+          sql,
+          [
+            principal.sessionId,
+            principal.digest,
+            principal.workspace.organizationId,
+          ],
+          query.search ?? null,
+          query.personId ?? null,
+          fetchLimit,
+          after,
+        );
+        return pageOf(
+          result.rows.map((row) => ({
+            personId: row.person_id,
+            displayName: row.display_name,
+            relationship: row.relationship,
+            about: row.about,
+            organizationId: row.organization_id,
+            organizationName: row.organization_name,
+          })),
+          limit,
+          (row) => row.personId,
+        );
+      });
+    },
+    start(credential: string, organizationId: string, body: StartThread) {
+      return withActor(database, credential, false, async (sql, principal) => {
+        const id = (purpose: string) =>
+          deterministicId([
+            purpose,
+            principal.actorPersonId,
+            organizationId,
+            body.idempotencyKey,
+          ]);
+        const threadId = id('private-thread');
+        const messageId = id('private-thread-message');
+        const result = await repository.startThread(
+          sql,
+          scoped(principal, organizationId),
+          {
+            recipientId: body.recipientId,
+            threadId,
+            messageId,
+            actorMemberId: id('private-thread-actor'),
+            peerMemberId: id('private-thread-peer'),
+            eventId: id('private-thread-created'),
+            subject: body.subject,
+            body: body.body,
+          },
+        );
+        receipt(result.rows, threadId);
+        return { threadId, messageId };
+      });
+    },
+    thread(credential: string, threadId: string) {
+      return withActor(database, credential, true, async (sql, principal) => {
+        const row = (
+          await repository.readThread(sql, scoped(principal, threadId))
+        ).rows[0];
+        if (!row)
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        return {
+          organizationId: row.organization_id,
+          peerId: row.peer_id,
+          peerName: row.peer_name,
+          canPost: row.can_post,
+          blocked: row.blocked,
+          canBlock: row.can_block,
+        };
+      });
+    },
+    block(credential: string, threadId: string, blocked: boolean) {
+      return withActor(database, credential, false, async (sql, principal) => {
+        const result = await repository.setBlock(
+          sql,
+          scoped(principal, threadId),
+          blocked,
+        );
+        receipt(result.rows, threadId);
+        return { threadId, blocked };
+      });
+    },
+    report(
+      credential: string,
+      threadId: string,
+      messageId: string,
+      body: ReportMessage,
+    ) {
+      return withActor(database, credential, false, async (sql, principal) => {
+        // One report per person and message, so a repeat returns the first.
+        const reportId = deterministicId([
+          'message-report',
+          principal.actorPersonId,
+          messageId,
+        ]);
+        const result = await repository.reportMessage(
+          sql,
+          [principal.sessionId, principal.digest],
+          threadId,
+          messageId,
+          reportId,
+          body.reason,
+        );
+        receipt(result.rows, reportId);
+        return { reportId };
+      });
+    },
+    reports(credential: string, organizationId: string, query: Page) {
+      return withActor(database, credential, true, async (sql, principal) => {
+        const { limit, fetchLimit, after } = pageInput(query);
+        const result = await repository.reports(
+          sql,
+          scoped(principal, organizationId),
+          fetchLimit,
+          after,
+        );
+        return pageOf(
+          result.rows.map((row) => ({
+            reportId: row.report_id,
+            reportedAt: instant(row.reported_at),
+            reporterName: row.reporter_name,
+            reason: row.reason,
+            authorName: row.author_name,
+            body: row.body,
+            sentAt: instant(row.sent_at),
+          })),
+          limit,
+          (row) => row.reportId,
+        );
+      });
+    },
+    decide(
+      credential: string,
+      organizationId: string,
+      reportId: string,
+      body: DecideReport,
+    ) {
+      return withActor(database, credential, false, async (sql, principal) => {
+        const result = await repository.decideReport(
+          sql,
+          scoped(principal, organizationId),
+          reportId,
+          body.remove,
+          body.reason,
+        );
+        receipt(result.rows, reportId);
+        return { reportId };
+      });
+    },
+  };
+}

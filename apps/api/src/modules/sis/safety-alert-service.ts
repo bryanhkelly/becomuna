@@ -1,0 +1,235 @@
+import {
+  withAttributedPrincipal as withActor,
+  type Principal,
+} from '../../foundation/context.js';
+import type { Database, Sql } from '../../foundation/database.js';
+import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
+import { instant, pageInput, pageOf } from '../../foundation/http.js';
+import { deterministicId } from '../../foundation/identity.js';
+
+export type Page = { limit?: number; cursor?: string };
+export type SendAlert = {
+  operationId: string;
+  aboutId?: string;
+  body: string;
+  idempotencyKey: string;
+};
+export type ReplyAlert = { body: string; idempotencyKey: string };
+export type AlertSetting = {
+  enabled: boolean;
+  reviewerName?: string;
+  reviewerRole?: string;
+  reviewedOn?: string;
+  idempotencyKey: string;
+};
+
+type AlertRow = {
+  report_id: string;
+  learner_name: string;
+  sent_at: Date;
+  last_message_at: Date;
+  case_state: string | null;
+};
+
+function commandId(principal: Principal, kind: string, ...keys: string[]) {
+  return deterministicId([kind, principal.actorPersonId, ...keys]);
+}
+
+async function command(
+  sql: Sql,
+  statement: string,
+  values: unknown[],
+  expected: string,
+) {
+  const result = await sql.query<{ id: string }>(
+    `SELECT becomuna_auth.${statement} AS id`,
+    values,
+  );
+  requireMutationReceipt(result.rows[0]?.id, expected);
+}
+
+/** Safety alerts between a learner and the safeguarding team. The database
+ * decides who may send, open and answer one; nobody else learns it exists. */
+export function createSafetyAlertService(database: Database) {
+  function list(credential: string, query: Page, operationId: string | null) {
+    return withActor(database, credential, true, async (sql, principal) => {
+      const { limit, fetchLimit, after } = pageInput(query);
+      const result = await sql.query<AlertRow>(
+        'SELECT * FROM becomuna_auth.list_safety_alerts($1,$2,$3,$4,$5)',
+        [principal.sessionId, principal.digest, operationId, fetchLimit, after],
+      );
+      return pageOf(
+        result.rows.map((row) => ({
+          reportId: row.report_id,
+          learnerName: row.learner_name,
+          sentAt: instant(row.sent_at),
+          lastMessageAt: instant(row.last_message_at),
+          caseState: row.case_state,
+        })),
+        limit,
+        (row) => row.reportId,
+      );
+    });
+  }
+  return {
+    mine: (credential: string, query: Page) => list(credential, query, null),
+    team: (credential: string, query: Page & { operationId: string }) =>
+      list(credential, query, query.operationId),
+    places(credential: string) {
+      return withActor(database, credential, true, async (sql, principal) => {
+        const actor = [principal.sessionId, principal.digest];
+        const places = await sql.query<{
+          operation_id: string;
+          organization_name: string;
+        }>('SELECT * FROM becomuna_auth.safety_alert_places($1,$2)', actor);
+        const items = [];
+        for (const place of places.rows) {
+          const people = await sql.query<{
+            person_id: string;
+            display_name: string;
+            reads_alerts: boolean;
+          }>('SELECT * FROM becomuna_auth.safety_alert_people($1,$2,$3)', [
+            ...actor,
+            place.operation_id,
+          ]);
+          items.push({
+            operationId: place.operation_id,
+            organizationName: place.organization_name,
+            people: people.rows.map((row) => ({
+              personId: row.person_id,
+              displayName: row.display_name,
+              readsAlerts: row.reads_alerts,
+            })),
+          });
+        }
+        return { items };
+      });
+    },
+    send(credential: string, body: SendAlert) {
+      return withActor(database, credential, false, async (sql, principal) => {
+        const reportId = commandId(
+          principal,
+          'safety-alert',
+          body.idempotencyKey,
+        );
+        await command(
+          sql,
+          'send_safety_alert($1,$2,$3,$4,$5,$6)',
+          [
+            principal.sessionId,
+            principal.digest,
+            reportId,
+            body.operationId,
+            body.aboutId ?? null,
+            body.body,
+          ],
+          reportId,
+        );
+        return { reportId };
+      });
+    },
+    messages(credential: string, reportId: string) {
+      return withActor(database, credential, true, async (sql, principal) => {
+        const result = await sql.query<{
+          message_id: string;
+          author_name: string;
+          is_own: boolean;
+          body: string;
+          sent_at: Date;
+          can_post: boolean;
+        }>('SELECT * FROM becomuna_auth.list_safety_alert_messages($1,$2,$3)', [
+          principal.sessionId,
+          principal.digest,
+          reportId,
+        ]);
+        const first = result.rows[0];
+        if (!first)
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        return {
+          canPost: first.can_post,
+          items: result.rows.map((row) => ({
+            messageId: row.message_id,
+            authorName: row.author_name,
+            isOwn: row.is_own,
+            body: row.body,
+            sentAt: instant(row.sent_at),
+          })),
+        };
+      });
+    },
+    reply(credential: string, reportId: string, body: ReplyAlert) {
+      return withActor(database, credential, false, async (sql, principal) => {
+        const messageId = commandId(
+          principal,
+          'safety-alert-reply',
+          reportId,
+          body.idempotencyKey,
+        );
+        await command(
+          sql,
+          'reply_safety_alert($1,$2,$3,$4,$5)',
+          [
+            principal.sessionId,
+            principal.digest,
+            reportId,
+            messageId,
+            body.body,
+          ],
+          messageId,
+        );
+        return { messageId };
+      });
+    },
+    setting(credential: string, organizationId: string) {
+      return withActor(database, credential, true, async (sql, principal) => {
+        const result = await sql.query<{
+          enabled: boolean;
+          ready: boolean;
+          reviewer_name: string | null;
+          reviewer_role: string | null;
+          reviewed_on: string | null;
+        }>(
+          `SELECT enabled,ready,reviewer_name,reviewer_role,reviewed_on::text
+           FROM becomuna_auth.read_safety_alert_setting($1,$2,$3)`,
+          [principal.sessionId, principal.digest, organizationId],
+        );
+        const row = result.rows[0];
+        if (!row)
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        return {
+          enabled: row.enabled,
+          ready: row.ready,
+          reviewerName: row.reviewer_name,
+          reviewerRole: row.reviewer_role,
+          reviewedOn: row.reviewed_on,
+        };
+      });
+    },
+    set(credential: string, organizationId: string, body: AlertSetting) {
+      return withActor(database, credential, false, async (sql, principal) => {
+        const reviewId = commandId(
+          principal,
+          'safety-alert-review',
+          organizationId,
+          body.idempotencyKey,
+        );
+        await command(
+          sql,
+          'set_safety_alerts($1,$2,$3,$4,$5,$6,$7,$8)',
+          [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            reviewId,
+            body.enabled,
+            body.reviewerName ?? null,
+            body.reviewerRole ?? null,
+            body.reviewedOn ?? null,
+          ],
+          reviewId,
+        );
+        return { enabled: body.enabled };
+      });
+    },
+  };
+}
