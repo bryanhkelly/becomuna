@@ -7,7 +7,8 @@ export type SharedContacts = {
 };
 
 export type MyPersonRow = {
-  circle_kind: 'class' | 'study_group' | 'teaching' | 'dependent';
+  circle_kind:
+    'class' | 'study_group' | 'teaching' | 'dependent' | 'organization';
   circle_id: string;
   circle_label: string;
   person_id: string;

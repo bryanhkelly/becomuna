@@ -25,6 +25,7 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import {
   accountStatusLabel,
+  circlesBesideDirectories,
   circleView,
   contactDraft,
   contactMatches,
@@ -61,6 +62,7 @@ const groupTitles: Record<CircleKind, string> = {
   teaching: 'Classes I teach',
   class: 'My classes',
   study_group: 'Study groups',
+  organization: 'My organizations',
 };
 
 const groupOrder: readonly CircleKind[] = [
@@ -68,6 +70,7 @@ const groupOrder: readonly CircleKind[] = [
   'teaching',
   'class',
   'study_group',
+  'organization',
 ];
 
 function describe(connection: Person['connections'][number]) {
@@ -250,8 +253,12 @@ export function MyPeoplePage() {
   );
   const myContacts = (contacts.data?.items ?? []) as readonly Contact[];
   const circles = useMemo(
-    () => (people.data?.circles ?? []) as readonly Circle[],
-    [people.data],
+    () =>
+      circlesBesideDirectories(
+        (people.data?.circles ?? []) as readonly Circle[],
+        destinations.data,
+      ),
+    [people.data, destinations.data],
   );
   const choices = (sharing.data?.items ?? []) as readonly SharingChoice[];
 
@@ -877,7 +884,7 @@ export function MyPeoplePage() {
                 description={
                   organizations.length > 0
                     ? 'People appear here when they join your organizations, or when you join a class, teach one, or care for a learner.'
-                    : 'People appear here when you join a class, teach one, or care for a learner.'
+                    : 'People appear here when you join a class, teach one, care for a learner, or work with others in an organization.'
                 }
                 kind="first-use"
               />

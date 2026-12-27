@@ -4101,6 +4101,26 @@ try {
         visited.add(destination);
         coverage.push({ persona: persona.key, destination });
       }
+      if (persona.key === 'teacher') {
+        // People: a teacher sees the site leader and other staff they work
+        // with, by name and role.
+        await page.goto(new URL('/people', webUrl).toString());
+        await assertWorkspace(page);
+        await page
+          .getByRole('row')
+          .filter({ hasText: 'Lee Site Leader' })
+          .getByText('Site leader · Harbor Learning Center')
+          .waitFor();
+        await page.screenshot({
+          path: evidence + '/people-teacher-staff.png',
+          fullPage: true,
+        });
+        coverage.push({
+          persona: persona.key,
+          destination: '/people',
+          check: 'people-staff-colleagues',
+        });
+      }
       if (persona.key === 'learner-harbor' || persona.key === 'guardian') {
         // People: circles from the persona's own records, and the choice to
         // share contact details with a class.
