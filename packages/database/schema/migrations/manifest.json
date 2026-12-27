@@ -2014,6 +2014,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0200-staff-colleagues and recorded its artifact checksum",
       "skippedMessage": "skipped 0200-staff-colleagues; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0201-class-completion",
+      "sql": "0201-class-completion.sql",
+      "modelSha256": "76a8b04f8a48b49cdff6824a7a6a4b8422f6ea9dfc189beb5f17b55d4a9ed234",
+      "schemaSha256": "7b51c1ff1674c77a9932cb59f0fb9301887be074149409b55740aaf7b9090c02",
+      "artifact": "../forward/0201-class-completion.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0201-class-completion and recorded its artifact checksum",
+      "skippedMessage": "skipped 0201-class-completion; recorded checksum matches the forward artifact"
     }
   ]
 }

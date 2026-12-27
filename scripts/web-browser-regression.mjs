@@ -5467,6 +5467,113 @@ try {
       path: evidence + '/people-organization-1440.png',
       fullPage: true,
     });
+    // Class completion: a registrar chooses the policy, the teacher records it
+    // from the roster, and only the registrar can undo it.
+    const registrarMain = registrarPage.getByRole('main');
+    const openCompletion = async () => {
+      await registrarPage.goto(webUrl + `/classes/${practiceClass}`);
+      await registrarPage
+        .getByRole('tab', { name: 'Completion', exact: true })
+        .click();
+    };
+    const openRoster = () =>
+      teacherPage.goto(
+        webUrl + `/teaching/classes/${practiceClass}?view=roster`,
+      );
+    await openRoster();
+    await staffMain
+      .getByText(/^A registrar or administrator needs to choose/)
+      .waitFor();
+    await openCompletion();
+    await registrarMain
+      .getByRole('link', { name: 'Publish a completion policy' })
+      .click();
+    await registrarPage.waitForURL((url) => url.pathname === '/completion');
+    for (const [code, minutes] of [
+      ['browser-hours', '60'],
+      ['browser-taught', ''],
+    ]) {
+      await registrarMain
+        .getByRole('textbox', { name: /^(Policy )?code/i })
+        .fill(code);
+      const timed = registrarMain.getByLabel('Requires verified time');
+      if ((await timed.isChecked()) !== Boolean(minutes)) await timed.click();
+      await registrarMain.getByLabel('Minimum verified minutes').fill(minutes);
+      await registrarMain
+        .getByRole('button', { name: 'Publish policy' })
+        .click();
+      await registrarMain.getByText(code).first().waitFor();
+    }
+    await openCompletion();
+    const choosePolicy = async (label, command) => {
+      const select = registrarMain.getByRole('combobox', {
+        name: /^Completion policy/,
+      });
+      await select.waitFor();
+      const option = select.locator('option').filter({ hasText: label });
+      await select.selectOption(await option.getAttribute('value'));
+      await registrarMain.getByRole('button', { name: command }).click();
+      await registrarMain
+        .getByText('The completion policy is saved.')
+        .waitFor();
+    };
+    await choosePolicy('browser-hours', 'Use this policy');
+    await registrarMain
+      .getByText('Missing: 0 of 60 verified minutes')
+      .first()
+      .waitFor();
+    assert.equal(
+      await registrarMain
+        .getByRole('button', { name: /^Record completion for / })
+        .count(),
+      0,
+      'completion is not offered while evidence is missing',
+    );
+    for (const width of [390, 1440]) {
+      await inspect(registrarPage, 'registrar class completion', width);
+      await registrarPage.screenshot({
+        path: evidence + `/class-completion-registrar-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await choosePolicy('browser-taught', 'Change policy');
+    await openRoster();
+    const recordCompletion = staffMain
+      .getByRole('button', { name: /^Record completion for / })
+      .first();
+    await recordCompletion.click();
+    await staffMain
+      .getByText(/Only a registrar or administrator can undo it\.$/)
+      .waitFor();
+    for (const width of [390, 1440]) {
+      await inspect(teacherPage, 'teacher class completion', width);
+      await teacherPage.screenshot({
+        path: evidence + `/class-completion-teacher-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await staffMain.getByRole('button', { name: 'Confirm completion' }).click();
+    await staffMain.getByText(/^Completion recorded for /).waitFor();
+    assert.equal(
+      await staffMain
+        .getByRole('button', { name: /^Undo completion for / })
+        .count(),
+      0,
+      'a teacher is not offered undo',
+    );
+    await openCompletion();
+    await registrarMain
+      .getByRole('button', { name: /^Undo completion for / })
+      .first()
+      .click();
+    await registrarMain
+      .getByRole('textbox', { name: /^Reason for undoing/ })
+      .fill('Recorded for the wrong learner');
+    await registrarMain
+      .getByRole('button', { name: 'Undo completion', exact: true })
+      .click();
+    await registrarMain.getByText(/^Completion undone for /).waitFor();
+    await registrarMain.getByText(/Recorded for the wrong learner$/).waitFor();
     await learnerPage.goto(webUrl + '/work');
     await learnerPage
       .getByRole('heading', { name: 'Workspace unavailable', exact: true })

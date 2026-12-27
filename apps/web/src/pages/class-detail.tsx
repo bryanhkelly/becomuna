@@ -1,5 +1,6 @@
 import { useAddressName } from '../lib/use-address-name.js';
 import { ClassAgePolicy } from '../components/class-age-policy.js';
+import { ClassCompletionPanel } from '../components/class-completion-panel.js';
 import { classConnections } from '../lib/class-connections.js';
 import { ClassRegistrationLink } from '../components/class-registration-link.js';
 import { formatDateTime } from '../lib/format.js';
@@ -43,6 +44,11 @@ export function ClassDetailPage() {
     session?.workspace,
     'instructional',
   );
+  // The API checks authority again for this class.
+  const canManageCompletion =
+    session?.workspace.capabilities.some(
+      (item) => item === 'write_enrollment' || item === 'manage_completion',
+    ) ?? false;
   const [selectedTab, setSelectedTab] = useState('overview');
   const meetingScheduleRequests = useRef(
     new Map<string, { occurrenceId: string; eventId: string }>(),
@@ -213,6 +219,24 @@ export function ClassDetailPage() {
           }
         : {})}
       agePolicy={<ClassAgePolicy classId={classId} />}
+      additionalTabs={
+        canManageCompletion
+          ? [
+              {
+                id: 'completion',
+                label: 'Completion',
+                content:
+                  selectedTab === 'completion' ? (
+                    <ClassCompletionPanel
+                      key={`${scopeKey}:${classId}`}
+                      classId={classId}
+                      onChanged={query.refetch}
+                    />
+                  ) : null,
+              },
+            ]
+          : []
+      }
       management={{
         registrationWindow: {
           form: (

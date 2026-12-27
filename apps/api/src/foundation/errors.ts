@@ -92,6 +92,36 @@ const guestRefusals: readonly (readonly [string, string])[] = [
   ],
 ];
 
+/** Why class completion could not be recorded or undone. */
+const completionRefusals: readonly (readonly [string, string])[] = [
+  [
+    'verified learning time requirement unmet',
+    'This learner does not have enough verified learning time yet.',
+  ],
+  [
+    'course completion evidence unmet',
+    'This learner has not finished every activity in the course yet.',
+  ],
+  ['completion final grade unmet', 'This learner has no final grade yet.'],
+  [
+    'completion policy not adopted for class',
+    'The completion policy of this class changed. Refresh and try again.',
+  ],
+  [
+    'completion needs an active enrollment',
+    'This learner is not active in the class.',
+  ],
+  [
+    'completion award must be revoked first',
+    'Revoke the certificate or badge issued for this completion first.',
+  ],
+  [
+    'completion is already relied on',
+    'A funding claim or repeat authorization uses this completion, so it cannot be undone here.',
+  ],
+  ['completion reversal reason required', 'Enter why you are undoing this.'],
+];
+
 function translateKnownDatabaseError(error: unknown): ApiError {
   const pgError = pgLike(error);
   const code = pgError?.code ?? '';
@@ -196,6 +226,12 @@ function translateKnownDatabaseError(error: unknown): ApiError {
     const guestRefusal = guestRefusals.find(([text]) => message.includes(text));
     if (guestRefusal) {
       return new ApiError(422, 'invalid_precondition', guestRefusal[1]);
+    }
+    const completionRefusal = completionRefusals.find(([text]) =>
+      message.includes(text),
+    );
+    if (completionRefusal) {
+      return new ApiError(422, 'invalid_precondition', completionRefusal[1]);
     }
     if (message.includes('capacity') || message.includes('already booked')) {
       return new ApiError(
