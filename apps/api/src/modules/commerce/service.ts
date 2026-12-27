@@ -1028,9 +1028,8 @@ export function createCommerceService(
             ]),
             classId,
             policyId: body.policyId,
-            validFrom: body.validFrom
-              ? new Date(body.validFrom)
-              : new Date(Date.now() - 60_000),
+            // The database sets an omitted date, so a retry finds the same one.
+            validFrom: body.validFrom ? new Date(body.validFrom) : null,
           });
           const row = requireMutationResult(result.rows);
           return {

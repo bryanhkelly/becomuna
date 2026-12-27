@@ -808,7 +808,7 @@ export function adoptClassCompletionPolicy(
     adoptionId: string;
     classId: string;
     policyId: string;
-    validFrom: Date;
+    validFrom: Date | null;
   },
 ) {
   return sql.query<ClassCompletionAdoptionRow>(

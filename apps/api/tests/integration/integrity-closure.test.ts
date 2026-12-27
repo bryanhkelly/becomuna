@@ -523,6 +523,51 @@ void test(
         },
       );
       assert.equal(adoptedStrict.response.status, 200);
+      const adopt = (body: {
+        policyId: string;
+        validFrom?: string;
+        idempotencyKey: string;
+      }) =>
+        client.POST('/api/v1/classes/{classId}/completion-policy-adoptions', {
+          params: { path: { classId: IDS.writing } },
+          body,
+        });
+      const adoptedAgain = await adopt({
+        policyId: strictId,
+        idempotencyKey: 'integrity-time-adoption',
+      });
+      assert.equal(
+        adoptedAgain.response.status,
+        200,
+        JSON.stringify(adoptedAgain.error),
+      );
+      assert.deepEqual(adoptedAgain.data, adoptedStrict.data);
+      const adoptedWithDate = await adopt({
+        policyId: strictId,
+        validFrom: '2026-01-01T00:00:00.000Z',
+        idempotencyKey: 'integrity-time-adoption',
+      });
+      assert.equal(adoptedWithDate.response.status, 409);
+      const foreignPolicy = 'f4000000-0000-4000-8000-000000000221';
+      psql(
+        DATABASE,
+        `INSERT INTO completion_policy_versions(id, owner_id, code, revision,
+           requires_course_completion, requires_verified_time, rules, state)
+         SELECT '${foreignPolicy}', id, 'integrity-foreign', 1, false, false, '{}', 'published'
+         FROM organizations WHERE id <> '${IDS.harbor}' ORDER BY id LIMIT 1`,
+      );
+      const adoptedForeign = await adopt({
+        policyId: foreignPolicy,
+        idempotencyKey: 'integrity-foreign-adoption',
+      });
+      assert.equal(adoptedForeign.response.status, 422);
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) FROM class_completion_policies WHERE policy_version_id IN ('${foreignPolicy}', '${strictId}')`,
+        ).trim(),
+        '1',
+      );
       const unmet = await client.POST(
         '/api/v1/class-enrollments/{classEnrollmentId}/completion',
         {

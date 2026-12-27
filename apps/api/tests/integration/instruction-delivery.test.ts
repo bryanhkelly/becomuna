@@ -645,6 +645,16 @@ void test(
         },
       );
       assert.equal(changedRelease.response.status, 409);
+      for (const changed of [
+        { eventId: 'f3000000-0000-4000-8000-0000000000d1' },
+        { requestId: 'f3000000-0000-4000-8000-0000000000e1' },
+      ]) {
+        const changedIdentity = await client.POST(
+          '/api/v1/class-runs/{runId}/activities',
+          { params: { path: { runId } }, body: { ...releaseBody, ...changed } },
+        );
+        assert.equal(changedIdentity.response.status, 409);
+      }
       assert.equal(
         (
           await client.POST(
