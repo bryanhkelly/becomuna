@@ -1604,6 +1604,47 @@ try {
         const destination = home + '?section=programs';
         coverage.push({ persona: persona.key, destination });
         visited.add(destination);
+        // Retired addresses open the page that now holds their content.
+        for (const [retired, pathname, section] of family
+          ? [['/start/family', '/family', null]]
+          : [
+              ['/start/student', '/learning', null],
+              ['/learning/school', '/learning', 'records'],
+            ]) {
+          await page.goto(new URL(retired, webUrl).toString());
+          await assertWorkspace(page);
+          await page.waitForURL(
+            (url) =>
+              url.pathname === pathname &&
+              url.searchParams.get('section') === section,
+          );
+          coverage.push({ persona: persona.key, destination: retired });
+        }
+        if (!family) {
+          // Every record the learner holds opens from one section.
+          const records = page.getByRole('tabpanel');
+          await records
+            .getByRole('heading', { name: 'Records released to you' })
+            .waitFor();
+          for (const [name, href] of [
+            ['Released grades', '/learning/grades'],
+            ['Attendance', '/learning/attendance'],
+            ['Transcripts', '/learning/records'],
+            ['Report card grades', '/learning/report-cards'],
+            ['Certificates and badges', '/learning/credentials'],
+          ]) {
+            const link = records.getByRole('link', { name }).first();
+            await link.waitFor();
+            assert.equal(await link.getAttribute('href'), href);
+          }
+          for (const width of [390, 1440]) {
+            await inspect(page, 'learner records section', width);
+            await page.screenshot({
+              path: evidence + '/learner-records-' + width + '.png',
+              fullPage: true,
+            });
+          }
+        }
       }
       if (persona.key === 'teacher') {
         // Record, then correct, the learner's session attendance. The

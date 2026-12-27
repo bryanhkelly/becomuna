@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { hasWorkspaceExperience } from '@becomuna/sdk';
 import { matchPath } from 'react-router-dom';
 import {
   destinationDefinitions,
-  navigationGroups,
+  menuDestinations,
+  roleMenus,
   ownsPath,
   prefixScore,
   shellOwnedRoutes,
+  workspaceRoles,
   type NavigationContext,
 } from '../src/navigation-model.js';
 
@@ -24,6 +27,7 @@ const everything: NavigationContext = {
   organizationId: 'x',
   operationId: 'x',
   personal: true,
+  roles: [],
   capabilities: ['read_student_support'],
   can: () => true,
   canAny: () => true,
@@ -45,12 +49,11 @@ function owners(pathname: string) {
     .map((destination) => destination.id);
 }
 
-void test('destinations have unique ids and belong to a declared group', () => {
+void test('destinations have unique ids and every menu names real destinations', () => {
   const ids = destinationDefinitions.map((destination) => destination.id);
   assert.equal(new Set(ids).size, ids.length);
-  const groups = new Set(navigationGroups.map((group) => group.id));
-  for (const destination of destinationDefinitions)
-    assert.ok(groups.has(destination.group), destination.id);
+  for (const [role, menu] of Object.entries(roleMenus))
+    for (const id of menu) assert.ok(ids.includes(id), `${role}: ${id}`);
 });
 
 void test('every registered route is owned by a destination or by the shell', () => {
@@ -71,4 +74,142 @@ void test('shell-owned routes are not also navigation destinations', () => {
     const pathname = samplePath(route);
     assert.deepEqual(owners(pathname), [], route);
   }
+});
+
+function member(roles: string[], capabilities: string[]): NavigationContext {
+  const workspace = { roles, capabilities };
+  return {
+    ...everything,
+    ...workspace,
+    can: (capability) => capabilities.includes(capability),
+    canAny: (pattern) => capabilities.some((item) => pattern.test(item)),
+    experience: (kind) => hasWorkspaceExperience(workspace, kind),
+  };
+}
+
+// The menus the product owner approved on 2026-12-27. The shared Work queue is
+// not built yet: Gradebook holds its place for teachers.
+void test('each role sees its approved menu, in the approved order', () => {
+  const menus: [string, string[], string[], string[]][] = [
+    [
+      'learner',
+      ['learner'],
+      ['read_learner'],
+      [
+        'Home',
+        'My Learning',
+        'Assignments',
+        'Calendar',
+        'Messages',
+        'Discover',
+      ],
+    ],
+    [
+      'family',
+      ['guardian'],
+      ['guardian_relationship'],
+      ['Home', 'My Family', 'Calendar', 'Messages', 'Discover'],
+    ],
+    [
+      // Teachers may read learners; that does not make them learners.
+      'teacher',
+      ['teacher'],
+      ['read_gradebook', 'read_learner', 'write_conference', 'write_gradebook'],
+      ['Home', 'Gradebook', 'My Teaching', 'Calendar', 'Messages'],
+    ],
+    [
+      'facilitator',
+      ['room_facilitator'],
+      ['facilitate_room', 'write_presence'],
+      ['Home', 'My Sessions', 'Calendar', 'Messages'],
+    ],
+    [
+      'registrar',
+      ['registrar'],
+      [
+        'write_enrollment',
+        'write_catalog',
+        'write_academic_record',
+        'read_student_support',
+      ],
+      ['Home', 'Enrollment', 'Student records', 'People', 'Calendar'],
+    ],
+    [
+      'site-leader',
+      ['site_leader'],
+      ['manage_organization'],
+      [
+        'Home',
+        'People',
+        'Programs',
+        'Curriculum',
+        'Marketplace',
+        'Operations',
+        'Calendar',
+        'Messages',
+      ],
+    ],
+    [
+      'student-services',
+      ['counselor'],
+      ['read_student_support'],
+      ['Home', 'Student services', 'Calendar', 'Messages'],
+    ],
+    [
+      'finance',
+      ['bookkeeper'],
+      ['read_finance'],
+      ['Home', 'Finance', 'Calendar', 'Messages'],
+    ],
+    ['executive', ['executive'], [], ['Home', 'Intelligence', 'Calendar']],
+    [
+      'platform',
+      ['platform_operator'],
+      ['administer_accounts', 'approve_site_launch'],
+      ['Home', 'Accounts', 'Launch approvals', 'Intelligence', 'Calendar'],
+    ],
+    [
+      'member',
+      ['partner_administrator'],
+      ['coordinate_partner'],
+      ['Home', 'Calendar', 'Messages', 'Discover'],
+    ],
+  ];
+  for (const [role, roles, capabilities, expected] of menus) {
+    const context = member(roles, capabilities);
+    assert.deepEqual(workspaceRoles(context), [role]);
+    assert.deepEqual(
+      menuDestinations(context).map((item) => item.label),
+      expected,
+      role,
+    );
+  }
+});
+
+void test('platform staff open their own Home, whatever else they manage', () => {
+  const context = member(
+    ['platform_operator', 'organization_administrator'],
+    ['administer_accounts', 'approve_site_launch', 'manage_organization'],
+  );
+  assert.deepEqual(workspaceRoles(context), ['platform', 'site-leader']);
+});
+
+void test('several roles share one menu without repeats', () => {
+  const context = member(
+    ['teacher', 'guardian'],
+    ['read_learner', 'write_gradebook', 'guardian_relationship'],
+  );
+  assert.deepEqual(workspaceRoles(context), ['teacher', 'family']);
+  assert.deepEqual(
+    menuDestinations(context).map((item) => item.label),
+    [
+      'Home',
+      'My Family',
+      'Gradebook',
+      'My Teaching',
+      'Calendar',
+      'Messages',
+      'Discover',
+    ],
+  );
 });

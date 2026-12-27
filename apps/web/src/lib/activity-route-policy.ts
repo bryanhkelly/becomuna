@@ -368,8 +368,8 @@ export const activityRoutePolicies = {
     pageId: 'restricted.surface',
   },
   '/learning/school': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/learning/field-trips': {
     policy: 'restricted',
@@ -384,16 +384,16 @@ export const activityRoutePolicies = {
     pageId: 'restricted.surface',
   },
   '/start/family': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/start/student': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/start/staff': {
-    policy: 'restricted',
-    pageId: 'restricted.surface',
+    policy: 'redirect',
+    pageId: 'redirect.surface',
   },
   '/people': {
     policy: 'restricted',

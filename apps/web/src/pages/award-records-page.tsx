@@ -1,27 +1,23 @@
 import { downloadVerifiedArtifact } from '../lib/artifact-download.js';
 import { formatDate } from '../lib/format.js';
+import {
+  useLearnerCredentials,
+  useReportCardGrades,
+  type LearnerCredential as Credential,
+  type ReportCardGrade as Grade,
+} from '../lib/learner-record-queries.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   CredentialWalletPage as CredentialWalletView,
   LearnerReportCardsPage as ReportCardsView,
   type LearnerReportCardPeriod,
 } from '@becomuna/brentwood/pages';
-import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { queryView } from '../lib/page-state.js';
 import { classExperienceLink } from '../lib/person-record-links.js';
-import {
-  isQueryEpochCurrent,
-  useQueryEpoch,
-  useSdkQuery,
-} from '../lib/query.js';
+import { isQueryEpochCurrent, useQueryEpoch } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
-
-type Grade =
-  paths['/api/v1/report-card-grades']['get']['responses'][200]['content']['application/json']['items'][number];
-type Credential =
-  paths['/api/v1/my-learning/credentials']['get']['responses'][200]['content']['application/json']['items'][number];
 
 function dateLabel(value: string | null) {
   return formatDate(value, { empty: 'Not recorded' });
@@ -71,31 +67,6 @@ function reportCardPeriods(
       })),
     };
   });
-}
-
-function useReportCardGrades(operationId: string, learnerId: string) {
-  const { client, headers, scopeKey } = useScopedSdk();
-  return useSdkQuery(
-    `${scopeKey}:report-card:${operationId}:${learnerId}`,
-    (signal) =>
-      iterateCollection<Grade>(
-        async (cursor) =>
-          unwrap(
-            await client.GET('/api/v1/report-card-grades', {
-              headers,
-              signal,
-              params: {
-                query: {
-                  operationId,
-                  limit: 50,
-                  ...(cursor ? { cursor } : {}),
-                },
-              },
-            }),
-          ),
-        { maxPages: 20, signal },
-      ),
-  );
 }
 
 function ReportCardResults({
@@ -178,29 +149,8 @@ function CredentialResults({
   operationId?: string;
   family: boolean;
 }) {
-  const { client, headers, scopeKey } = useScopedSdk();
-  const records = useSdkQuery(
-    `${scopeKey}:credentials:${issuerId}:${operationId ?? ''}`,
-    (signal) =>
-      iterateCollection<Credential>(
-        async (cursor) =>
-          unwrap(
-            await client.GET('/api/v1/my-learning/credentials', {
-              headers,
-              signal,
-              params: {
-                query: {
-                  issuerId,
-                  ...(operationId ? { operationId } : {}),
-                  limit: 50,
-                  ...(cursor ? { cursor } : {}),
-                },
-              },
-            }),
-          ),
-        { maxPages: 20, signal },
-      ),
-  );
+  const { client, headers } = useScopedSdk();
+  const records = useLearnerCredentials(issuerId, operationId);
   const items = (records.data?.items ?? []).filter(
     (item) => item.kind !== null,
   );

@@ -2,24 +2,23 @@ import {
   Button,
   ProductIcon,
   WorkspaceSearchDialog,
-  type ProductNavigationGroup,
   type WorkspaceSearchGroup,
 } from '@becomuna/brentwood';
 import { useEffect, useMemo, useState } from 'react';
 import { useGuardedNavigate } from './unsaved-changes-guard.js';
+import type { SessionData } from '../lib/session.js';
 import { navigationDestinations } from '../workspace-navigation.js';
 
 /**
- * Search the pages in this session's navigation. Results come only from the
- * navigation registry, so search never reveals a destination
- * the navigation itself would hide.
+ * Search the pages this session can open. Results come only from the navigation
+ * registry, so search never reveals a destination the person's roles hide.
  */
 export function searchNavigation(
-  groups: readonly ProductNavigationGroup[],
+  session: SessionData,
   query: string,
 ): WorkspaceSearchGroup[] {
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  const matches = navigationDestinations(groups).filter((destination) => {
+  const matches = navigationDestinations(session).filter((destination) => {
     const text =
       `${destination.label} ${destination.group}`.toLocaleLowerCase();
     return terms.every((term) => text.includes(term));
@@ -42,17 +41,13 @@ export function searchNavigation(
   return [...byGroup.values()];
 }
 
-export function NavigationSearch({
-  groups,
-}: {
-  groups: readonly ProductNavigationGroup[];
-}) {
+export function NavigationSearch({ session }: { session: SessionData }) {
   const navigate = useGuardedNavigate();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const results = useMemo(
-    () => searchNavigation(groups, query),
-    [groups, query],
+    () => searchNavigation(session, query),
+    [session, query],
   );
 
   useEffect(() => {

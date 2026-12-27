@@ -13,6 +13,9 @@ import { iterateCollection } from '@becomuna/sdk';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { SupervisionLearnerPresence } from '../components/supervision-learner-presence.js';
 import { SupervisionDutyActions } from '../components/supervision-duty-actions.js';
+import { HomeTaskQueue } from '../components/home-panels.js';
+import { homeReads } from '../lib/home-tasks.js';
+import { usePersonalTasks } from '../lib/home-work.js';
 import { recordPath } from '../lib/record-routes.js';
 
 function ClassReviewQueue({ classId }: { classId: string }) {
@@ -166,6 +169,7 @@ export function TeachingDashboardPage({
     'facilitator-period',
     'supervision-duties',
   ]);
+  const personal = usePersonalTasks();
   const scope = view === 'home' ? 'today' : 'all';
 
   return (
@@ -175,14 +179,14 @@ export function TeachingDashboardPage({
       metrics={[]}
       title={
         view === 'classes'
-          ? 'Teaching Classes'
+          ? 'My Teaching'
           : view === 'grades'
             ? 'Gradebook'
             : view === 'sessions'
-              ? 'Sessions and room duties'
-              : `${session?.actor.givenName || 'Staff'}'s teaching day`
+              ? 'My Sessions'
+              : `${session?.actor.givenName || 'Staff'}'s ${teacher || grader ? 'teaching day' : 'day'}`
       }
-      subtitle="Teaching, facilitation, scoring context, and room coverage assigned to the current actor."
+      subtitle="Your classes, sessions and room duties."
       {...(view === 'home' || view === 'sessions'
         ? {
             facilitatedSessions: {
@@ -274,7 +278,7 @@ export function TeachingDashboardPage({
             },
           }
         : {})}
-      {...(view !== 'sessions'
+      {...(view !== 'sessions' && (view !== 'home' || teacher || grader)
         ? {
             teachingClasses: {
               presentation:
@@ -371,7 +375,24 @@ export function TeachingDashboardPage({
       {...(isPersonalContext(session)
         ? { professionalProfileHref: '/me/professional-profile' }
         : {})}
-      relatedReports={relatedReports}
+      relatedReports={
+        view === 'home'
+          ? [
+              { label: 'View reporting', href: '/intelligence' },
+              ...relatedReports,
+            ]
+          : relatedReports
+      }
+      {...(view === 'home'
+        ? {
+            tasks: (
+              <HomeTaskQueue
+                tasks={personal.tasks}
+                {...homeReads(personal.reads)}
+              />
+            ),
+          }
+        : {})}
     />
   );
 }

@@ -65,7 +65,7 @@ export function LearnerDailyAgenda() {
       </CollectionState>
       <Inline>
         <Button asChild variant="outline" size="sm">
-          <Link to="/learning/classroom-connect">Classroom Connect</Link>
+          <Link to="/learning/classroom-connect">Join a live class</Link>
         </Button>
         <Button asChild variant="ghost" size="sm">
           <Link to="/calendar">Calendar</Link>

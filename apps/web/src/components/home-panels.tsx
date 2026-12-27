@@ -1,0 +1,117 @@
+import {
+  Button,
+  DashboardPanel,
+  DashboardPreviewList,
+  DashboardTaskQueue,
+  Link,
+  Notice,
+} from '@becomuna/brentwood';
+import { unwrap } from '../lib/api.js';
+import type { HomeTask } from '../lib/home-tasks.js';
+import { useSdkQuery } from '../lib/query.js';
+import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
+import {
+  clearRecentDestinations,
+  recentDestinationKindLabels,
+  useRecentDestinations,
+} from '../lib/recent-destinations.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useGuardedNavigate } from './unsaved-changes-guard.js';
+
+/** Shown wherever a list behind Home could not be read. */
+export function HomeReadNotice({ failed }: { failed: boolean }) {
+  return failed ? (
+    <Notice tone="attention">
+      Some of your lists could not be checked, so more may be waiting than Home
+      shows. Reload the page to try again.
+    </Notice>
+  ) : null;
+}
+
+/** The first things that need the person, each opening where it is done. */
+export function HomeTaskQueue({
+  tasks,
+  loading,
+  failed,
+}: {
+  tasks: readonly HomeTask[];
+  loading: boolean;
+  failed: boolean;
+}) {
+  const navigate = useGuardedNavigate();
+  return (
+    <>
+      <HomeReadNotice failed={failed} />
+      <DashboardTaskQueue
+        title="What needs you"
+        items={tasks}
+        onOpen={(id) => {
+          const task = tasks.find((item) => item.id === id);
+          if (task) void navigate(task.href);
+        }}
+        {...(loading && !tasks.length
+          ? { loading: 'Checking what needs you.' }
+          : {})}
+        emptyMessage={
+          failed
+            ? 'Nothing found in the lists that loaded.'
+            : 'Nothing needs you right now.'
+        }
+      />
+    </>
+  );
+}
+
+/** Announcements and other highlights for this workspace, when there are any. */
+export function HomeHighlights() {
+  const { client, headers, scopeKey } = useScopedSdk();
+  const highlights = useSdkQuery(
+    `${scopeKey}:dashboard-highlights`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/dashboard-highlights', { headers, signal }),
+      ),
+  );
+  const items = (highlights.data?.items ?? []).flatMap((item) =>
+    item.link ? [{ id: item.id, title: item.title, href: item.link }] : [],
+  );
+  return items.length ? (
+    <DashboardPanel title="Highlights">
+      <DashboardPreviewList items={items} />
+    </DashboardPanel>
+  ) : null;
+}
+
+/** Pages this account opened recently on this device, when there are any. */
+export function HomeRecentPages() {
+  const scope = useRecentDestinationScope();
+  const recent = useRecentDestinations(scope);
+  return recent.length ? (
+    <DashboardPanel
+      title="Recently opened"
+      action={
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => clearRecentDestinations(scope)}
+        >
+          Clear
+        </Button>
+      }
+    >
+      <DashboardPreviewList
+        items={recent.map((item) => ({
+          id: item.path,
+          title: item.label,
+          description: recentDestinationKindLabels[item.kind],
+          href: item.path,
+        }))}
+      />
+    </DashboardPanel>
+  ) : null;
+}
+
+export function ViewReporting() {
+  return <Link href="/intelligence">View reporting</Link>;
+}

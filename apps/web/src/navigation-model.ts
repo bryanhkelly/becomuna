@@ -8,30 +8,17 @@ import { canReadSupport } from './lib/student-support.js';
 
 /**
  * The workspace navigation model as data, following Brentwood's navigation
- * model standard (brentwood docs/engineering/NAVIGATION-MODEL.md): groups of
- * destinations, each shown when the workspace can use it, and each owning
- * the routes that keep it current. Presentation only: canonical API
+ * model standard (brentwood docs/engineering/NAVIGATION-MODEL.md): destinations,
+ * each shown when the workspace can use it and owning the routes that keep it
+ * current, and one short menu for each role. Presentation only: canonical API
  * authorization is unchanged.
  */
-export type NavigationGroupId =
-  | 'workspace'
-  | 'instructional'
-  | 'programs'
-  | 'student-records'
-  | 'personal'
-  | 'unplaced'
-  | 'other-roles';
-
-export interface NavigationGroupDefinition {
-  readonly id: NavigationGroupId;
-  readonly label: string;
-}
-
 /** The facts about a session that decide which destinations it sees. */
 export interface NavigationContext {
   readonly organizationId: string | null;
   readonly operationId: string | null;
   readonly personal: boolean;
+  readonly roles: readonly string[];
   readonly capabilities: readonly string[];
   readonly can: (capability: string) => boolean;
   readonly canAny: (pattern: RegExp) => boolean;
@@ -43,7 +30,6 @@ export interface NavigationContext {
 
 export interface NavigationDestinationDefinition {
   readonly id: string;
-  readonly group: NavigationGroupId;
   readonly label: string;
   readonly icon: ProductIconName;
   /** The destination's own address; its subpaths are owned by prefix. */
@@ -54,20 +40,12 @@ export interface NavigationDestinationDefinition {
    * keep it current (for example a session page owns by Sessions).
    */
   readonly owns?: readonly string[];
+  /**
+   * Opened from Home, from another page or from the account menu, so it is
+   * found by search but listed in a menu only when a role's menu names it.
+   */
+  readonly elsewhere?: true;
 }
-
-export const navigationGroups: readonly NavigationGroupDefinition[] = [
-  { id: 'workspace', label: 'Workspace' },
-  { id: 'instructional', label: 'Instructional workspace' },
-  { id: 'programs', label: 'Program administration' },
-  { id: 'student-records', label: 'Student records' },
-  { id: 'personal', label: 'Personal settings' },
-  // Temporary: screens that have no settled place in the navigation yet. Move
-  // each into its own group as its place is decided, then remove this group.
-  { id: 'unplaced', label: 'Not yet placed' },
-  // Temporary: filled by `otherRoleDestinations`, never by a definition.
-  { id: 'other-roles', label: 'Needs another role' },
-];
 
 const always = () => true;
 const fixed = (href: string) => () => href;
@@ -103,12 +81,11 @@ const safeguarding = (context: NavigationContext) =>
   context.can('write_safeguarding');
 const onlineSales = (context: NavigationContext) => context.can('read_finance');
 
-/** Every destination, in display order within its group. */
+/** Every destination. `More` lists them in this order. */
 export const destinationDefinitions: readonly NavigationDestinationDefinition[] =
   [
     {
       id: 'home',
-      group: 'workspace',
       label: 'Home',
       icon: 'home',
       href: fixed('/'),
@@ -116,7 +93,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'messages',
-      group: 'workspace',
       label: 'Messages',
       icon: 'overview',
       href: fixed('/messages'),
@@ -124,25 +100,24 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'intelligence',
-      group: 'workspace',
-      label: 'My intelligence',
+      label: 'Intelligence',
       icon: 'evidence',
       href: fixed('/intelligence'),
       visible: always,
+      elsewhere: true,
     },
     {
       id: 'reports',
-      group: 'workspace',
       label: 'My reports',
       icon: 'evidence',
       href: fixed('/reports'),
       visible: always,
+      elsewhere: true,
     },
     {
       id: 'site-settings',
-      group: 'workspace',
-      label: 'Site settings',
-      icon: 'settings',
+      label: 'Operations',
+      icon: 'site',
       href: fixed('/site/settings'),
       owns: [
         '/organizations/:organizationId/sites/:siteId/settings',
@@ -152,7 +127,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'create-site',
-      group: 'workspace',
       label: 'Create a site',
       icon: 'site',
       href: fixed('/site/new'),
@@ -160,7 +134,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'calendar',
-      group: 'workspace',
       label: 'Calendar',
       icon: 'calendar',
       href: fixed('/calendar'),
@@ -169,28 +142,22 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'learning',
-      group: 'workspace',
       label: 'My Learning',
       icon: 'class',
       href: fixed('/learning'),
-      owns: [
-        '/learning/course-changes',
-        '/learning/school',
-        '/learning/field-trips',
-      ],
+      owns: ['/learning/course-changes', '/learning/field-trips'],
       visible: learner,
     },
     {
       id: 'classroom-connect',
-      group: 'workspace',
       label: 'Classroom Connect',
       icon: 'class',
       href: fixed('/learning/classroom-connect'),
       visible: learner,
+      elsewhere: true,
     },
     {
       id: 'learning-assignments',
-      group: 'workspace',
       label: 'Assignments',
       icon: 'assessment',
       href: fixed('/learning/assignments'),
@@ -198,16 +165,15 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'learning-grades',
-      group: 'workspace',
       label: 'Released grades',
       icon: 'evidence',
       href: fixed('/learning/grades'),
       visible: learner,
+      elsewhere: true,
     },
     {
       id: 'family',
-      group: 'workspace',
-      label: 'Family',
+      label: 'My Family',
       icon: 'people',
       href: fixed('/family'),
       owns: [
@@ -222,7 +188,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'people',
-      group: 'workspace',
       label: 'People',
       icon: 'people',
       href: fixed('/people'),
@@ -232,7 +197,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'conferences',
-      group: 'workspace',
       label: 'Conferences',
       icon: 'calendar',
       href: fixed('/conferences'),
@@ -241,7 +205,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'discover',
-      group: 'workspace',
       label: 'Discover',
       icon: 'search',
       href: fixed('/discover'),
@@ -252,7 +215,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'funding',
-      group: 'workspace',
       label: 'Funding',
       icon: 'overview',
       href: organizationPath('/funding'),
@@ -263,7 +225,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'professional-services',
-      group: 'workspace',
       label: 'Professional services',
       icon: 'overview',
       href: organizationPath('/professional-services'),
@@ -272,7 +233,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'purchasing',
-      group: 'workspace',
       label: 'Purchasing and licensing',
       icon: 'overview',
       href: organizationPath('/purchasing'),
@@ -281,8 +241,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'billing',
-      group: 'workspace',
-      label: 'Billing',
+      label: 'Finance',
       icon: 'overview',
       href: organizationPath('/billing'),
       owns: ['/organizations/:organizationId/billing/*'],
@@ -290,15 +249,13 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'platform-accounts',
-      group: 'workspace',
-      label: 'Platform accounts',
+      label: 'Accounts',
       icon: 'organization',
       href: fixed('/platform/accounts'),
       visible: (context) => context.can('administer_accounts'),
     },
     {
       id: 'platform-launch-approvals',
-      group: 'workspace',
       label: 'Launch approvals',
       icon: 'organization',
       href: fixed('/platform/launch-approvals'),
@@ -306,7 +263,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'surveys',
-      group: 'workspace',
       label: 'Surveys',
       icon: 'overview',
       href: organizationPath('/surveys'),
@@ -315,7 +271,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'campaigns',
-      group: 'workspace',
       label: 'Campaigns',
       icon: 'overview',
       href: organizationPath('/campaigns'),
@@ -324,7 +279,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'marketplace',
-      group: 'workspace',
       label: 'Marketplace',
       icon: 'favorite',
       href: fixed('/marketplace'),
@@ -337,7 +291,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'website-templates',
-      group: 'workspace',
       label: 'Website templates',
       icon: 'site',
       href: fixed('/website-templates'),
@@ -345,7 +298,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'organizations',
-      group: 'workspace',
       label: 'Organizations',
       icon: 'organization',
       href: fixed('/organizations'),
@@ -354,8 +306,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'teaching',
-      group: 'instructional',
-      label: 'Teaching Classes',
+      label: 'My Teaching',
       icon: 'class',
       href: fixed('/teaching'),
       visible: (context) =>
@@ -363,7 +314,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'teaching-grades',
-      group: 'instructional',
       label: 'Gradebook',
       icon: 'assessment',
       href: fixed('/teaching/gradebook'),
@@ -373,8 +323,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'facilitation',
-      group: 'instructional',
-      label: 'Sessions and room duties',
+      label: 'My Sessions',
       icon: 'calendar',
       href: fixed('/facilitation'),
       visible: (context) => context.experience('instructional'),
@@ -382,17 +331,16 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     ...(
       [
-        ['program-overview', 'Programs', 'overview', '/programs'],
+        ['program-overview', 'Programs', 'program', '/programs'],
         ['catalog', 'Catalog', 'program', '/catalog'],
-        ['curriculum', 'Curriculum', 'evidence', '/curriculum'],
+        ['curriculum', 'Curriculum', 'class', '/curriculum'],
         ['deployments', 'Deployments', 'site', '/deployments'],
         ['classes', 'Classes', 'class', '/classes'],
-        ['enrollments', 'Admissions and capacity', 'people', '/enrollments'],
+        ['enrollments', 'Enrollment', 'people', '/enrollments'],
         ['completion', 'Completion policy', 'assessment', '/completion'],
       ] as const
     ).map(([id, label, icon, href]): NavigationDestinationDefinition => ({
       id,
-      group: 'programs',
       label,
       icon,
       href: fixed(href),
@@ -400,8 +348,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     })),
     {
       id: 'registrar',
-      group: 'student-records',
-      label: 'Registrar records',
+      label: 'Student records',
       icon: 'evidence',
       href: fixed('/registrar'),
       owns: [
@@ -419,7 +366,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'enrichment',
-      group: 'programs',
       label: 'Summer and after-school',
       icon: 'class',
       href: fixed('/enrichment'),
@@ -428,7 +374,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'attendance',
-      group: 'student-records',
       label: 'Official attendance',
       icon: 'calendar',
       href: fixed('/attendance'),
@@ -436,8 +381,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'student-services',
-      group: 'student-records',
-      label: 'Restricted services',
+      label: 'Student services',
       icon: 'people',
       href: fixed('/student-services'),
       visible: studentServices,
@@ -519,29 +463,29 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     ).map(
       ([id, label, icon, href, visible]): NavigationDestinationDefinition => ({
         id,
-        group: 'personal',
         label,
         icon,
         href: fixed(href),
         visible,
+        elsewhere: true,
       }),
     ),
     {
       id: 'settings-purchases',
-      group: 'personal',
       label: 'Purchases & receipts',
       icon: 'billing',
       href: fixed('/me/settings/purchases'),
       owns: ['/me/purchases/*'],
       visible: personal,
+      elsewhere: true,
     },
     {
       id: 'settings-family',
-      group: 'personal',
       label: 'Family & dependents',
       icon: 'people',
       href: fixed('/me/settings/family'),
       visible: (context) => context.personal && family(context),
+      elsewhere: true,
     },
     ...(
       [
@@ -563,11 +507,11 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     ).map(
       ([id, label, icon, href, visible]): NavigationDestinationDefinition => ({
         id,
-        group: 'personal',
         label,
         icon,
         href: fixed(href),
         visible,
+        elsewhere: true,
       }),
     ),
     ...(
@@ -626,13 +570,33 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     ).map(
       ([id, label, icon, href, visible]): NavigationDestinationDefinition => ({
         id,
-        group: 'unplaced',
         label,
         icon,
         href: organizationPath(href),
         visible: inOrganization(visible),
       }),
     ),
+    {
+      id: 'learning-support',
+      label: 'My support and wellbeing',
+      icon: 'help',
+      href: fixed('/learning/support'),
+      visible: learner,
+    },
+    {
+      id: 'support-caseload',
+      label: 'Support caseload',
+      icon: 'people',
+      href: fixed('/student-services/support'),
+      visible: support,
+    },
+    {
+      id: 'safeguarding',
+      label: 'Safeguarding',
+      icon: 'security',
+      href: fixed('/student-services/safeguarding'),
+      visible: safeguarding,
+    },
     ...(
       [
         [
@@ -661,13 +625,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
           'My certificates and badges',
           'milestone',
           '/learning/credentials',
-          learner,
-        ],
-        [
-          'learning-support',
-          'My support and wellbeing',
-          'help',
-          '/learning/support',
           learner,
         ],
         [
@@ -705,23 +662,6 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
           '/family/support',
           family,
         ],
-        [
-          'support-caseload',
-          'Support caseload',
-          'people',
-          '/student-services/support',
-          support,
-        ],
-        [
-          'safeguarding',
-          'Safeguarding',
-          'security',
-          '/student-services/safeguarding',
-          safeguarding,
-        ],
-        ['start-family', 'Family start', 'people', '/start/family', always],
-        ['start-student', 'Student start', 'class', '/start/student', always],
-        ['start-staff', 'Staff start', 'people', '/start/staff', always],
         ['help', 'Help with your account', 'help', '/help', always],
         ['privacy', 'Privacy notice', 'document', '/privacy', always],
         ['terms', 'Terms of use', 'document', '/terms', always],
@@ -729,60 +669,160 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     ).map(
       ([id, label, icon, href, visible]): NavigationDestinationDefinition => ({
         id,
-        group: 'unplaced',
         label,
         icon,
         href: fixed(href),
         visible,
+        elsewhere: true,
       }),
     ),
   ];
 
+export type WorkspaceRole =
+  | 'site-leader'
+  | 'registrar'
+  | 'teacher'
+  | 'facilitator'
+  | 'family'
+  | 'learner'
+  | 'student-services'
+  | 'finance'
+  | 'executive'
+  | 'platform'
+  | 'member';
+
 /**
- * A site administrator's navigation, after the Brentwood reference site leader
- * (apps/reference/primary-navigation.ts), at the product owner's direction with
- * Messages in place of Communications and Curriculum added. Every other destination they can see is listed under
- * `unassignedGroup`, folded by default.
+ * The menu for each role, approved by the product owner on 2026-12-27
+ * (docs/development/intake/product-cohesion/PLACEMENT-MAP.md). The shared Work
+ * queue is not built yet: the gradebook keeps its place for teachers, and
+ * facilitators get People once it holds the people in their sessions.
  */
-export const siteAdministrationDestinations: readonly {
-  readonly id: string;
-  readonly label?: string;
-  readonly icon?: ProductIconName;
-}[] = [
-  { id: 'home' },
-  { id: 'people' },
-  { id: 'program-overview', icon: 'program' },
-  { id: 'site-settings', label: 'Operations', icon: 'site' },
-  { id: 'calendar' },
-  { id: 'messages' },
-  { id: 'curriculum', icon: 'class' },
-  { id: 'marketplace' },
+export const roleMenus: Readonly<Record<WorkspaceRole, readonly string[]>> = {
+  'site-leader': [
+    'home',
+    'people',
+    'program-overview',
+    'curriculum',
+    'marketplace',
+    'site-settings',
+    'calendar',
+    'messages',
+  ],
+  registrar: ['home', 'enrollments', 'registrar', 'people', 'calendar'],
+  teacher: ['home', 'teaching-grades', 'teaching', 'calendar', 'messages'],
+  facilitator: ['home', 'facilitation', 'calendar', 'messages'],
+  family: ['home', 'family', 'calendar', 'messages', 'discover'],
+  learner: [
+    'home',
+    'learning',
+    'learning-assignments',
+    'calendar',
+    'messages',
+    'discover',
+  ],
+  'student-services': ['home', 'student-services', 'calendar', 'messages'],
+  finance: ['home', 'billing', 'calendar', 'messages'],
+  executive: ['home', 'intelligence', 'calendar'],
+  platform: [
+    'home',
+    'platform-accounts',
+    'platform-launch-approvals',
+    'intelligence',
+    'calendar',
+  ],
+  member: ['home', 'calendar', 'messages', 'discover'],
+};
+
+/** One order for every menu, so a person with several roles gets one menu. */
+const menuOrder: readonly string[] = [
+  'home',
+  'learning',
+  'learning-assignments',
+  'family',
+  'teaching-grades',
+  'teaching',
+  'facilitation',
+  'enrollments',
+  'registrar',
+  'people',
+  'student-services',
+  'program-overview',
+  'curriculum',
+  'marketplace',
+  'site-settings',
+  'billing',
+  'platform-accounts',
+  'platform-launch-approvals',
+  'intelligence',
+  'calendar',
+  'messages',
+  'discover',
 ];
 
-export const unassignedGroup = {
-  id: 'unassigned-links',
-  label: 'Unassigned links',
-} as const;
-
-/** Whoever manages the selected organization sees the site administration menu. */
-export function isSiteAdministrator(context: NavigationContext) {
-  return Boolean(context.organizationId) && manages(context);
-}
+/** Pages that have no menu place or other entry yet, folded by default. */
+export const moreGroup = { id: 'more', label: 'More' } as const;
 
 /**
- * Temporary, at the product owner's direction: an organization administrator
- * acting for themselves also sees the screens their own roles do not open, so
- * every screen can be found and placed. Presentation only: each page still
- * shows its own unavailable state and the API still decides access.
+ * The roles the selected workspace gives the person, most administrative
+ * first. The first one decides which Home opens. Student services and finance
+ * have menus of their own only where no broader role already covers them.
  */
-export function otherRoleDestinations(
+export function workspaceRoles(
+  context: NavigationContext,
+): readonly WorkspaceRole[] {
+  const named = (pattern: RegExp) =>
+    context.roles.some((role) => pattern.test(role));
+  const instructional = context.experience('instructional');
+  const teacher = context.experience('teacher') || context.experience('scorer');
+  const siteLeader = Boolean(context.organizationId) && manages(context);
+  const registrarRole =
+    named(/registrar/i) ||
+    context.canAny(/^(write|issue)_academic_record$/) ||
+    (!siteLeader && context.can('write_enrollment'));
+  const broad = siteLeader || registrarRole;
+  const platform =
+    context.can('administer_accounts') || context.can('approve_site_launch');
+  const roles: WorkspaceRole[] = [
+    ...(platform ? (['platform'] as const) : []),
+    ...(siteLeader ? (['site-leader'] as const) : []),
+    ...(registrarRole ? (['registrar'] as const) : []),
+    ...(teacher ? (['teacher'] as const) : []),
+    ...(instructional && !teacher ? (['facilitator'] as const) : []),
+    ...(family(context) ? (['family'] as const) : []),
+    // Staff may read learners; that alone does not make them a learner.
+    ...(named(/learner|student/i) ||
+    (learner(context) && !instructional && !broad)
+      ? (['learner'] as const)
+      : []),
+    ...(!broad && !instructional && studentServices(context)
+      ? (['student-services'] as const)
+      : []),
+    ...(!broad && context.canAny(/^(read|write)_finance$/)
+      ? (['finance'] as const)
+      : []),
+    ...(named(/executive/i) ? (['executive'] as const) : []),
+  ];
+  return roles.length ? roles : ['member'];
+}
+
+/** The menu for the person's roles: the union, once each, in one order. */
+export function menuDestinations(
   context: NavigationContext,
 ): readonly NavigationDestinationDefinition[] {
-  if (!context.personal || !context.organizationId || !manages(context))
-    return [];
-  return destinationDefinitions.filter(
-    (destination) => !destination.visible(context),
+  const roles = workspaceRoles(context);
+  const named = new Set(roles.flatMap((role) => roleMenus[role]));
+  // A site leader's items open for whoever manages the organization.
+  const managed = new Set(
+    roles.includes('site-leader') ? roleMenus['site-leader'] : [],
   );
+  return menuOrder.flatMap((id) => {
+    const destination = destinationDefinitions.find((item) => item.id === id);
+    return destination &&
+      named.has(id) &&
+      (managed.has(id) || destination.visible(context))
+      ? [destination]
+      : [];
+  });
 }
 
 /**
@@ -791,6 +831,9 @@ export function otherRoleDestinations(
  * Every other registered route is owned by a destination.
  */
 export const shellOwnedRoutes: readonly string[] = [
+  '/start/family',
+  '/start/student',
+  '/start/staff',
   '/me/activity',
   '/notifications',
   '/purchases/:outcome',
@@ -812,6 +855,7 @@ export function navigationContext(session: SessionData): NavigationContext {
     organizationId,
     operationId: session.workspace.operationId || null,
     personal: isPersonalContext(session),
+    roles: session.workspace.roles,
     capabilities,
     can: (capability) => capabilities.includes(capability),
     canAny: (pattern) => capabilities.some((item) => pattern.test(item)),

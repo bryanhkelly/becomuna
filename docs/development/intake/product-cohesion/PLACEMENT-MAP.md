@@ -1,6 +1,6 @@
 # Placement map
 
-Seventh draft for the product owner's review, 2026-12-27. It includes the owner's comments on the earlier drafts. Nothing here is built, and no screen has changed.
+Approved by the product owner on 2026-12-27, including the suggested answers to the open questions. Steps 1 and 2 of the [order of work](#order-of-work) are built on a working branch and await the owner's review; nothing else here is built.
 
 It decides where every signed-in page belongs, so navigation can be fixed without moving the clutter from the menu into the pages. It was made by reading Becomuna at `5c720706`, the Brentwood reference application (the demo) at `08d334e` and the Hadalian publisher hub (`hadalian-test`) at `bd21767`. None of them was run.
 
@@ -150,10 +150,10 @@ Worth copying: the status-first overview, the single attention notice, a record 
 
 All of these belong in Discover as types of result, as the demo does for educator services. Discover shows a type only once it can be bought, so there are no empty sections.
 
-## Open questions
+## Open questions, answered with the approval
 
-1. **What do roles the demo does not cover see?** Suggested: Home, Student services, Calendar and Messages for student services staff; Home, Finance, Calendar and Messages for finance staff. Finance opens that section of the organization record.
-2. **When do the "Needs another role" links go?** The owner asked for them so every screen could be found and placed. Suggested: once this map is approved.
+1. **What do roles the demo does not cover see?** Agreed: Home, Student services, Calendar and Messages for student services staff; Home, Finance, Calendar and Messages for finance staff. Finance opens that section of the organization record.
+2. **When do the "Needs another role" links go?** The owner asked for them so every screen could be found and placed. Agreed: once this map is approved.
 
 ## Page by page
 
@@ -439,6 +439,9 @@ Each needs its slots confirmed against the pinned version before work starts.
 
 1. **Menus and redirects.** Lands with step 2, so no page becomes unreachable.
 2. **Role homes and My Learning,** with the queue's first items on Home.
+
+   Built with step 1. Of the 73 pages that were under "Unassigned links", 47 have a settled place and 26 wait in the folded "More" group for steps 3 to 8. Until step 4 the Gradebook keeps the Work queue's place in the teacher menu.
+
 3. **My Family and Conferences.** The heaviest typed-ID screens that families see.
 4. **Work queue and teacher class,** including completion.
 5. **People and Messages.** The facilitator's People menu item appears once their session people do.

@@ -60,7 +60,7 @@ import {
 import { publicDocumentLinks } from './content/public-documents.js';
 import { RoleWorkspaceRoute, WorkspaceRoutes } from './workspace-routes.js';
 import { buildWorkspaceNavigation } from './workspace-navigation.js';
-import { unassignedGroup } from './navigation-model.js';
+import { moreGroup } from './navigation-model.js';
 import {
   UnsavedChangesGuard,
   useGuardedNavigate,
@@ -558,6 +558,7 @@ function ContextControls() {
 const accountDestinations: Record<string, string> = {
   profile: '/me/settings/profile',
   settings: '/me/settings',
+  help: '/help',
 };
 
 function AuthenticatedShell({ children }: { children: ReactNode }) {
@@ -570,11 +571,11 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
     () => (session ? buildWorkspaceNavigation(session, location.pathname) : []),
     [session, location.pathname],
   );
-  // Unassigned links start folded; a group holding the current page stays open.
+  // More starts folded; a group holding the current page stays open.
   const [collapsedGroupIds, setCollapsedGroupIds] = useState<string[]>([
-    unassignedGroup.id,
+    moreGroup.id,
   ]);
-  const foldable = groups.some((group) => group.id === unassignedGroup.id);
+  const foldable = groups.some((group) => group.id === moreGroup.id);
   if (!session) return null;
   const canViewPersonalActivity = isPersonalContext(session);
 
@@ -605,7 +606,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
       context={<ContextControls />}
       actions={
         <>
-          <NavigationSearch groups={groups} />
+          <NavigationSearch session={session} />
           <NotificationLink key={scopeKey} />
         </>
       }
@@ -632,10 +633,15 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
                 ]
               : []),
             {
+              id: 'help',
+              label: 'Help',
+              icon: <ProductIcon name="help" />,
+            },
+            {
               id: 'sign-out',
               label: 'Sign out',
               icon: <ProductIcon name="signOut" />,
-              separatorBefore: canViewPersonalActivity,
+              separatorBefore: true,
             },
           ]}
           onSelect={(id) => {
