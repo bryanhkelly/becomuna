@@ -277,6 +277,15 @@ export function createCommunicationsService(database: Database) {
     },
 
     /** Public one-click unsubscribe from optional notification email. */
+    stopEventInvitationEmail(token: string) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const result = await repository.stopEventInvitationEmail(sql, token);
+        if (result.rows[0]?.stopped !== true) {
+          throw new ApiError(404, 'not_found', 'This link is not valid.');
+        }
+      });
+    },
+
     unsubscribeNotificationEmail(token: string) {
       return database.run({ readOnly: false }, async (sql) => {
         const result = await repository.unsubscribeNotificationEmail(

@@ -1973,15 +1973,25 @@
       "skippedMessage": "skipped 0196-website-design-catalog-1-22; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0197-site-address-rename",
-      "sql": "0197-site-address-rename.sql",
-      "modelSha256": "0f1b5edaf2ac0427fe03197e2916d3ba2986584bf6c6c6ded61c67737ad223da",
+      "version": "0197-calendar-guests",
+      "sql": "0197-calendar-guests.sql",
+      "modelSha256": "8dd11ba0f6bb859f6eb7f63066ab9aa9c6850738abee116e8ea3f4967de9d787",
+      "schemaSha256": "ee89fcaf764cffef7803913d92a91d91ff3f67cae0eef33275e3894b7f5edc7e",
+      "artifact": "../forward/0197-calendar-guests.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0197-calendar-guests and recorded its artifact checksum",
+      "skippedMessage": "skipped 0197-calendar-guests; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0198-site-address-rename",
+      "sql": "0198-site-address-rename.sql",
+      "modelSha256": "1cd0de78aa86ce34f4712182155c0bde3f0261922f5ad3ddba62feaea8d62ae3",
       "schemaSha256": "fd4de499e1c7e57b310bba7f30016f8b7fddf68784b5f782db5041c454a4d333",
-      "artifact": "../forward/0197-site-address-rename.sql",
+      "artifact": "../forward/0198-site-address-rename.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0197-site-address-rename and recorded its artifact checksum",
-      "skippedMessage": "skipped 0197-site-address-rename; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0198-site-address-rename and recorded its artifact checksum",
+      "skippedMessage": "skipped 0198-site-address-rename; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -1,6 +1,7 @@
 import {
   type SessionPrincipal,
   requireOperationWorkspace,
+  withCommandAttributionBoundary,
   withSessionPrincipal,
   withSessionSql,
   withWorkspacePrincipal,
@@ -34,6 +35,39 @@ export function requirePersonalParticipation(
       'Restore your own account context to view personal participation.',
     );
   }
+}
+
+async function calendarGuests(sql: Sql, eventId: string) {
+  const event = one((await repository.calendarGuestEvent(sql, eventId)).rows);
+  if (!event.event_id) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+  const rows = (await repository.calendarEventGuests(sql, eventId)).rows;
+  return rows.map((row) => ({
+    id: row.guest_id,
+    email: row.email,
+    responseState: row.response_state,
+    respondedAt: row.responded_at ? instant(row.responded_at) : null,
+    emailState: row.email_state,
+  }));
+}
+
+function guestInvitationView(row: repository.GuestInvitationRow) {
+  return {
+    eventId: row.event_id,
+    title: row.title,
+    description: row.description,
+    state: row.event_state,
+    startsAt: instant(row.starts_at),
+    endsAt: instant(row.ends_at),
+    timezone: row.timezone,
+    organizerName: row.organizer_name,
+    organizationName: row.organization_name,
+    locationName: row.location_name,
+    meetingUrl: row.meeting_url,
+    responseState: row.response_state,
+    canRespond: row.can_respond,
+  };
 }
 
 export function validatePersonalCalendarRange(start: string, end: string) {
@@ -409,6 +443,72 @@ export function createWorkspaceService(database: Database) {
           return projectPersonalCalendarEvent(sql, one(rows.rows));
         },
       );
+    },
+    calendarGuests(credential: string, eventId: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => ({ items: await calendarGuests(sql, eventId) }),
+      );
+    },
+    inviteCalendarGuest(credential: string, eventId: string, email: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const invited = one(
+            (
+              await repository.inviteCalendarGuest(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                eventId,
+                email,
+              })
+            ).rows,
+          );
+          return {
+            invitedPersonId: invited.invited_person_id,
+            items: await calendarGuests(sql, eventId),
+          };
+        },
+      );
+    },
+    removeCalendarGuest(credential: string, eventId: string, guestId: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          await repository.removeCalendarGuest(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            eventId,
+            guestId,
+          });
+          return { items: await calendarGuests(sql, eventId) };
+        },
+      );
+    },
+    /** Public: the emailed token is the only authority. */
+    guestInvitation(token: string) {
+      return database.run({ readOnly: true }, async (sql) =>
+        guestInvitationView(
+          one((await repository.guestInvitation(sql, token)).rows),
+        ),
+      );
+    },
+    answerGuestInvitation(
+      token: string,
+      response: 'accepted' | 'declined' | 'tentative',
+    ) {
+      return database.run({ readOnly: false }, async (sql) => {
+        await repository.answerGuestInvitation(sql, token, response);
+        return guestInvitationView(
+          one((await repository.guestInvitation(sql, token)).rows),
+        );
+      });
     },
     invitePersonalCalendarEventPerson(
       credential: string,

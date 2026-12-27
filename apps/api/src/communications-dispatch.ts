@@ -2,6 +2,7 @@ import { createDatabase } from './foundation/database.js';
 import { loadEmailProvider } from './modules/communications/configuration.js';
 import { createCampaignDispatchRepository } from './modules/communications/dispatch-repository.js';
 import { dispatchCampaignEmails } from './modules/communications/dispatch-worker.js';
+import { createGuestInvitationDispatchRepository } from './modules/communications/guest-invitation-dispatch.js';
 import {
   apiOriginSetting,
   assembleNotificationDigests,
@@ -24,7 +25,7 @@ const digestAssemblyBatch = 200;
  * One worker pass, one role and one provider: calendar reminders, campaign
  * email, each with an unsubscribe link, then notification email when it is
  * configured: single notification email, then the summaries whose time has
- * come. Both notification passes run the same bounded dispatch loop. Web
+ * come, then invitations to outside calendar guests. These passes run the same bounded dispatch loop. Web
  * push follows when VAPID keys are configured.
  */
 async function run() {
@@ -92,6 +93,18 @@ async function run() {
             target.limit,
           )
         : undefined;
+    // Calendar email to outside guests, from the notification sender.
+    const guestResult =
+      notifications &&
+      !campaigns.stopped &&
+      !notificationResult?.stopped &&
+      !digestResult?.stopped
+        ? await dispatchCampaignEmails(
+            createGuestInvitationDispatchRepository(database, notifications),
+            provider,
+            target.limit,
+          )
+        : undefined;
     // Push runs on its own: a stopped email pass does not hold back
     // emergency and security pushes.
     const pushResult = push
@@ -104,6 +117,7 @@ async function run() {
         notifications: notificationResult ?? null,
         digestsAssembled,
         digests: digestResult ?? null,
+        guestInvitations: guestResult ?? null,
         pushes: pushResult ?? null,
       }) + '\n',
     );
@@ -114,6 +128,8 @@ async function run() {
       (notificationResult?.unrecorded ?? 0) > 0 ||
       digestResult?.stopped ||
       (digestResult?.unrecorded ?? 0) > 0 ||
+      guestResult?.stopped ||
+      (guestResult?.unrecorded ?? 0) > 0 ||
       pushResult?.stopped
     )
       process.exitCode = 1;

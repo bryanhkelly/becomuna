@@ -659,6 +659,15 @@ export const activityRoutePolicies = {
     policy: 'system',
     pageId: 'system.surface',
   },
+  // These paths carry an outside guest's invitation token; never collected.
+  '/event-invitations/:token': {
+    policy: 'system',
+    pageId: 'system.surface',
+  },
+  '/unsubscribe/invitations/:token': {
+    policy: 'system',
+    pageId: 'system.surface',
+  },
   // The path carries a campaign unsubscribe token; never collected.
   '/unsubscribe/:token': {
     policy: 'system',

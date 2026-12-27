@@ -11,6 +11,8 @@ import { EventProfilePage } from '@becomuna/brentwood/pages';
 import { decodeUuidPathParam } from '@becomuna/sdk';
 import { useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
+import { guestStatus } from '../lib/event-guest-text.js';
+import { useEventGuests } from '../lib/event-guests.js';
 import { InviteePicker, type Invitee } from '../components/invitee-picker.js';
 import { MeetingHostPicker } from '../components/meeting-host-picker.js';
 import { MutationNotice } from '../components/mutation-notice.js';
@@ -143,6 +145,7 @@ export function OrganizationEventPage() {
     },
   );
   const invitation = useSdkMutation<unknown>();
+  const guests = useEventGuests(eventId, invitees.refetch);
   function changeInvitees(next: Invitee[]) {
     if (!eventId) return;
     const current = invitees.data ?? [];
@@ -296,9 +299,9 @@ export function OrganizationEventPage() {
               {
                 label: 'Invitees',
                 value: invitees.data
-                  ? `${invitees.data.length} invited, ${
-                      invitees.data.filter(
-                        (person) => person.responseState === 'accepted',
+                  ? `${invitees.data.length + guests.guests.length} invited, ${
+                      [...invitees.data, ...guests.guests].filter(
+                        (invitee) => invitee.responseState === 'accepted',
                       ).length
                     } accepted`
                   : 'Loading',
@@ -452,7 +455,7 @@ export function OrganizationEventPage() {
               title="Invitees"
               description={
                 event.publicationState === 'published'
-                  ? 'Each new invitee is notified now and sees the event on their calendar.'
+                  ? 'Each new invitee is told now. People outside Becomuna get an email they can answer without an account.'
                   : 'Invitees are notified when you publish the event.'
               }
             >
@@ -462,6 +465,9 @@ export function OrganizationEventPage() {
               {invitation.error instanceof Error ? (
                 <Notice tone="danger">{invitation.error.message}</Notice>
               ) : null}
+              {guests.error instanceof Error ? (
+                <Notice tone="danger">{guests.error.message}</Notice>
+              ) : null}
               <InviteePicker
                 operationId={event.operationId}
                 value={(invitees.data ?? []).map((person) => ({
@@ -469,7 +475,16 @@ export function OrganizationEventPage() {
                   displayName: `${person.displayName} (${inviteeAnswer(person.responseState)})`,
                 }))}
                 onChange={changeInvitees}
-                disabled={invitees.loading || invitation.pending}
+                guests={guests.guests.map((guest) => ({
+                  key: guest.id,
+                  email: guest.email,
+                  status: guestStatus(guest),
+                }))}
+                onInviteEmail={guests.invite}
+                onRemoveGuest={guests.remove}
+                disabled={
+                  invitees.loading || invitation.pending || guests.pending
+                }
               />
             </Panel>
             <Panel

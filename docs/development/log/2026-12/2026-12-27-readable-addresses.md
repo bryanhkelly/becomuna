@@ -9,7 +9,7 @@
 
 The product owner then directed six follow-ups on December 27 ("make all of the recommended changes"):
 
-- **Site names can change.** `claimFriendlySiteIdentity` now also renames, and the Site address section of Site settings offers it. Each old name stays reserved for the site or organization that gave it up, so old links open the site at its current address and nobody can take them over. This is migration `0197-site-address-rename`; the API contract is unchanged. Brentwood is pinned to a revision whose section says names can change.
+- **Site names can change.** `claimFriendlySiteIdentity` now also renames, and the Site address section of Site settings offers it. Each old name stays reserved for the site or organization that gave it up, so old links open the site at its current address and nobody can take them over. This is migration `0198-site-address-rename`; the API contract is unchanged. Brentwood is pinned to a revision whose section says names can change.
 - **An address is suggested during setup.** Launch Studio's forms have a Site address step for organization administrators. It suggests names from the organization's and site's names; the person confirms them in Site settings.
 - **Site links open across organizations.** The resolver call no longer names the current workspace. When the site is in another of the person's organizations, the page offers to switch and then opens the site.
 - **Links carry names sooner.** Names are learned when lists load, from an explicit list of id and name fields that has no person fields.
@@ -26,7 +26,7 @@ The product owner then directed six follow-ups on December 27 ("make all of the 
 ## Remaining work
 
 - Run `verify` and `browser-regression` in CI on the integration revision.
-- Apply `0197` to primary after the API release that carries it, with the owner's authorization. Until then a rename is refused as already used, and first claims work.
+- Apply `0198` to primary after the API release that carries it, with the owner's authorization. Until then a rename is refused as already used, and first claims work.
 - The pinned Brentwood revision is on a branch, not on Brentwood main.
 - Plain Brentwood links take their readable form when reached by pointer or keyboard; their markup holds the UUID until then.
 
