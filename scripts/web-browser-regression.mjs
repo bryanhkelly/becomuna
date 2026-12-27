@@ -5688,13 +5688,26 @@ try {
       ],
       { stdio: 'inherit' },
     );
-    // A leader of one site is told the Marketplace is the organization's.
+    // The leader of the organization's only site browses, orders and sells.
     const siteLeaderPage = await openSchoolPage('site-leader');
     await siteLeaderPage.goto(webUrl + '/marketplace');
     await siteLeaderPage
-      .getByText(/^The Marketplace covers your whole organization/)
+      .getByRole('tab', { name: 'Publisher hub', exact: true })
       .waitFor();
     await inspect(siteLeaderPage, 'marketplace for one site', 390);
+    await siteLeaderPage
+      .locator('#main-content')
+      .getByRole('link', { name: /Northstar geometry/ })
+      .first()
+      .click();
+    await siteLeaderPage
+      .getByRole('heading', { name: 'Buy this curriculum' })
+      .waitFor();
+    assert.equal(
+      await siteLeaderPage.getByText(/needs finance permission/).count(),
+      0,
+      'a site leader may order',
+    );
     const grantOrganizationRole = (code, permissions) =>
       execFileSync('psql', [
         '-d',

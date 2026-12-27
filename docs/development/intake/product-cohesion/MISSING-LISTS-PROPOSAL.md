@@ -1,6 +1,6 @@
 # Proposal: lists to choose from, and the Marketplace for one site
 
-Status: **proposed on 2026-12-27; waits for the product owner's approval.** Nothing here is built. Building it does not apply it to the primary database, which needs its own go-ahead.
+Status: **approved by the product owner on 2026-12-27** ("Proposal approved. Proceed") and built the same day; see the [log entry](../../log/2026-12/2026-12-27-record-choices-and-site-marketplace.md). Neither migration is applied to the primary database, which needs its own go-ahead.
 
 Input for [WS-PRODUCT-COHESION](../../work/PRODUCT-COHESION.md), cycle 1 after the [placement map](PLACEMENT-MAP.md). It was made by reading the registered API contract, the database functions and the web forms on 2026-12-27.
 
@@ -15,7 +15,7 @@ It takes two migrations, because they carry different risk:
 | A. Lists               | Adds reads only. No table, rule or stored data moves | May go to the database before its API release   |
 | B. Marketplace by site | Changes who may use existing Marketplace commands    | API release first, then the database (required) |
 
-The next free number is 0204. Numbers are reserved on main only after approval.
+They are 0204 (`0204-record-choices`) and 0205 (`0205-marketplace-for-sites`).
 
 ## Migration A: lists
 
@@ -35,6 +35,8 @@ Each list shows only what the person may already manage, inside the organization
 | Learner's class             | Assessments open to this learner                                                        | The learner                               |
 | Reports                     | Coverage proposals awaiting a decision                                                  | People who may decide them                |
 | Launch, brands, credentials | The organization's documents, brands and competency versions                            | People who can already use them           |
+
+**Added while building.** These forms also asked for a reference, and the person using them could not read the record any other way: a class's calendar, rooms and sessions that may still change, a learner's place in a class, study group rules, admission offers, past observations of a measure, and files registered without rights.
 
 **Partners stay on a reference.** A list would let any organization browse every other one. The partner gives you the reference from its own organization page.
 

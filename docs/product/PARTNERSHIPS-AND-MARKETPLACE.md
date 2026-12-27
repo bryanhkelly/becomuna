@@ -18,6 +18,16 @@ Professional profile publication, service request/match/completion, earnings, pa
 
 Profile and publication consent are distinct from identity. Service completion records earnings but does not implicitly schedule a session or create a task. Use canonical commerce, task and qualification contracts. External funding or partnership agreements are not implied by synthetic scenarios.
 
+Who may use the curriculum Marketplace (migration 0205):
+
+| Person                                 | Browse and see licenses                       | Order curriculum | Sell in the Publisher hub                 |
+| -------------------------------------- | --------------------------------------------- | ---------------- | ----------------------------------------- |
+| Leader of the organization's only site | Yes                                           | Yes              | Yes, except setting the price of an offer |
+| Leader of one of several sites         | Yes                                           | Yes              | No                                        |
+| Role for the whole organization        | With curriculum, finance or manager authority | With finance     | With manager authority                    |
+
+An ordered license belongs to the whole organization. Paying an invoice needs finance permission. A draft site does not count as a second site; when a second one opens, the first leader keeps ordering and stops selling. The server answers what applies through `GET /organizations/{organizationId}/marketplace-access`.
+
 ## Lifecycle
 
 Publish authorized profile, request service, match engagement, complete with receipt; reuse scheduling or launch commands explicitly.
