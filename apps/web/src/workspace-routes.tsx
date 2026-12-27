@@ -22,6 +22,7 @@ import {
   navigationContext,
   workspaceRoles,
 } from './navigation-model.js';
+import { marketplaceAccess, publisherHubPath } from './lib/publisher-hub.js';
 import { useSession } from './lib/session.js';
 import type { ActivityRoutePattern } from './lib/activity-route-policy.js';
 import { organizationView } from './lib/my-people-presentation.js';
@@ -46,9 +47,7 @@ import {
   WebsiteTemplatesPage,
   ProfessionalServicesPage,
   FundingWorkspacePage,
-  InstitutionalPurchasingPage,
   OrganizationBillingPage,
-  OrganizationOnlineSalesPage,
   OrganizationInvoicePage,
   AttendancePage,
   AssessmentScoringPage,
@@ -349,8 +348,34 @@ function SupportCaseloadRedirect() {
   );
 }
 
+/** The Marketplace is for those who may read the organization's curriculum
+ * or finances. */
+function MarketplaceRoute({ children }: { children: ReactNode }) {
+  const { session } = useSession();
+  return session?.workspace.organizationId &&
+    marketplaceAccess(session.workspace.capabilities).open ? (
+    <>{children}</>
+  ) : (
+    <UnavailableWorkspace />
+  );
+}
+
+/** Buying and selling are sections of the Marketplace, which shows the
+ * selected organization; another organization's address must not open it. */
+function MarketplaceRedirect({ to }: { to: string }) {
+  const { organizationId = '' } = useParams();
+  const { hash } = useLocation();
+  const { session } = useSession();
+  const { pathname, search } = new URL(to, window.location.origin);
+  return session?.workspace.organizationId === organizationId ? (
+    <Navigate to={{ pathname, search, hash }} replace />
+  ) : (
+    <UnavailableWorkspace />
+  );
+}
+
 /** Payout onboarding returns here from the payment provider with the
- * organization in the query; continue on that organization's Online sales. */
+ * organization in the query; continue on that organization's sales. */
 function PayoutReturn() {
   const [params] = useSearchParams();
   const id = decodeUuidPathParam(params.get('organization') ?? '');
@@ -712,8 +737,22 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   },
   { path: '/programs/:programId', element: <ProgramRecordPage /> },
   { path: '/programs/:programId/studio', element: <ProgramStudioPage /> },
-  { path: '/marketplace', element: <MarketplacePage /> },
-  { path: '/marketplace/:listingId', element: <MarketplaceListingPage /> },
+  {
+    path: '/marketplace',
+    element: (
+      <MarketplaceRoute>
+        <MarketplacePage />
+      </MarketplaceRoute>
+    ),
+  },
+  {
+    path: '/marketplace/:listingId',
+    element: (
+      <MarketplaceRoute>
+        <MarketplaceListingPage />
+      </MarketplaceRoute>
+    ),
+  },
   {
     path: '/catalog',
     element: <Navigate to="/programs" replace />,
@@ -819,7 +858,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     path: '/organizations/:organizationId/purchasing',
     element: (
       <PermittedRoute capability="write_finance">
-        <InstitutionalPurchasingPage />
+        <MarketplaceRedirect to="/marketplace" />
       </PermittedRoute>
     ),
   },
@@ -835,7 +874,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     path: '/organizations/:organizationId/online-sales',
     element: (
       <PermittedRoute capability="read_finance">
-        <OrganizationOnlineSalesPage />
+        <MarketplaceRedirect to={publisherHubPath('sales')} />
       </PermittedRoute>
     ),
   },

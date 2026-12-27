@@ -209,9 +209,6 @@ export function OrganizationPage() {
     ...(capabilities.includes('read_finance')
       ? [{ label: 'Billing', href: `${base}/billing` }]
       : []),
-    ...(capabilities.includes('write_finance')
-      ? [{ label: 'Purchasing and licensing', href: `${base}/purchasing` }]
-      : []),
     ...(canManage || capabilities.includes('write_finance')
       ? [{ label: 'Funding', href: `${base}/funding` }]
       : []),

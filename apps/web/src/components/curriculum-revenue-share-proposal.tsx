@@ -53,7 +53,7 @@ export function CurriculumRevenueShareProposal({
         },
       ]}
       submitLabel="Propose revenue share"
-      successLabel="Revenue share proposed. The distributor decides it on its Purchasing and licensing page."
+      successLabel="Revenue share proposed. The distributor decides it in its Publisher hub."
       renderResult={() => null}
       refresh={[onProposed]}
       onSubmit={async (values) =>

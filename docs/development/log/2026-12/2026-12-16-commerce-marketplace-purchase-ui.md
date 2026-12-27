@@ -19,7 +19,7 @@ Purchase recovery now retains an opaque request UUID and price fingerprint under
 ## References
 
 - [PR #210](https://github.com/bryanhkelly/becomuna/pull/210)
-- [Marketplace directory](../../../../apps/web/src/components/curriculum-marketplace-directory.tsx)
+- Marketplace directory (since replaced by [the Marketplace cards](../../../../apps/web/src/components/marketplace-cards.tsx))
 - [Marketplace purchase tests](../../../../apps/web/tests/curriculum-marketplace-purchase.test.ts)
 
 - [Request recovery tests](../../../../apps/web/tests/marketplace-request-recovery.test.ts)

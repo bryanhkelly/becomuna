@@ -1,5 +1,5 @@
 import { useAddressNames } from '../lib/use-address-name.js';
-import { Button, EmptyState } from '@becomuna/brentwood';
+import { ContentTabs, EmptyState, Notice, Stack } from '@becomuna/brentwood';
 import {
   DiscoveryCollection,
   DiscoveryPage as BrentwoodDiscoveryPage,
@@ -9,8 +9,10 @@ import {
   MarketplaceListingCard,
   MarketplaceListingTable,
 } from '../components/marketplace-cards.js';
+import { HeldCurriculum } from '../components/held-curriculum.js';
+import { PublisherHub } from '../components/publisher-hub.js';
 import { useCollectionViewMode } from '../lib/collection-view-mode.js';
-import { collectionView } from '../lib/collection-view.js';
+import { queryFailure } from '../lib/collection-view.js';
 import {
   filterListings,
   listingSuppliers,
@@ -19,6 +21,13 @@ import {
   type MarketplacePriceFilter,
   type MarketplaceSort,
 } from '../lib/marketplace.js';
+import {
+  marketplaceAccess,
+  marketplaceSections,
+  organizationWideMarketplace,
+} from '../lib/publisher-hub.js';
+import { useSession } from '../lib/session.js';
+import { useUrlChoice } from '../lib/url-state.js';
 
 const initial: MarketplaceFilters = {
   query: '',
@@ -27,8 +36,65 @@ const initial: MarketplaceFilters = {
   sort: 'recommended',
 };
 
-/** Curriculum other organizations offer to the selected organization. */
+/** Curriculum other organizations offer, what this organization has bought,
+ * and, apart from it, what this organization sells. */
 export function MarketplacePage() {
+  const { session, scopeKey } = useSession();
+  const [section, setSection] = useUrlChoice(
+    'section',
+    marketplaceSections,
+    'browse',
+  );
+  const organizationId = session?.workspace.organizationId ?? '';
+  const access = marketplaceAccess(session?.workspace.capabilities ?? []);
+  const props = { organizationId, access };
+  return (
+    <BrentwoodDiscoveryPage
+      frameId="main-content"
+      title="Marketplace"
+      subtitle="Find curriculum for your organization, and manage what it sells."
+      {...(session?.workspace.siteScoped
+        ? {
+            state: {
+              kind: 'restricted' as const,
+              message: organizationWideMarketplace,
+            },
+          }
+        : {})}
+    >
+      <ContentTabs
+        key={`${scopeKey}:${organizationId}`}
+        label="Marketplace"
+        selected={section}
+        onChange={(id) => {
+          const next = marketplaceSections.find((item) => item === id);
+          if (next) setSection(next);
+        }}
+        tabs={[
+          {
+            id: 'browse',
+            label: 'Browse',
+            content: section === 'browse' ? <Browse {...props} /> : null,
+          },
+          {
+            id: 'publisher',
+            label: 'Publisher hub',
+            content:
+              section === 'publisher' ? <PublisherHub {...props} /> : null,
+          },
+        ]}
+      />
+    </BrentwoodDiscoveryPage>
+  );
+}
+
+function Browse({
+  organizationId,
+  access,
+}: {
+  organizationId: string;
+  access: ReturnType<typeof marketplaceAccess>;
+}) {
   const listings = useMarketplaceListings();
   const [filters, setFilters] = useState(initial);
   const items = listings.data?.items ?? [];
@@ -36,39 +102,30 @@ export function MarketplacePage() {
   const shown = useMemo(() => filterListings(items, filters), [items, filters]);
   const suppliers = useMemo(() => listingSuppliers(items), [items]);
   const [view, setView] = useCollectionViewMode('marketplace');
+  const failure = queryFailure(
+    listings,
+    'The marketplace could not be loaded.',
+  );
 
   return (
-    <BrentwoodDiscoveryPage
-      frameId="main-content"
-      title="Marketplace"
-      subtitle="Curriculum other organizations offer to yours. Opening a listing shows its terms; a listing is not a purchase."
-      actions={
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => void listings.refetch()}
-        >
-          Refresh
-        </Button>
-      }
-      state={collectionView(
-        listings,
-        items.length,
-        'Loading the marketplace.',
-        'More listings may exist beyond what was loaded.',
-        'The marketplace could not be loaded.',
-      )}
-      onRetry={() => void listings.refetch().catch(() => undefined)}
-      empty={
-        <EmptyState
-          kind="first-use"
-          title="Nothing in the marketplace yet"
-          description="Curriculum appears here when another organization offers it to yours."
-        />
-      }
-    >
+    <Stack>
+      {listings.data?.complete === false ? (
+        <Notice tone="attention">
+          More offers may exist beyond what was loaded.
+        </Notice>
+      ) : null}
       <DiscoveryCollection
-        title="Curriculum"
+        title="Curriculum offered to you"
+        description="Opening an offer shows its terms; an offer is not a purchase."
+        {...(listings.loading && !listings.data
+          ? { loading: 'Loading the marketplace.' }
+          : {})}
+        {...(failure
+          ? {
+              error: failure,
+              onRetry: () => void listings.refetch().catch(() => undefined),
+            }
+          : {})}
         view={{
           value: view,
           onValueChange: setView,
@@ -126,18 +183,28 @@ export function MarketplacePage() {
             count === 1 ? 'Show 1 result' : `Show ${count} results`,
         }}
         empty={
-          <EmptyState
-            kind="matches"
-            presentation="region"
-            title="No curriculum matches"
-            description="Change or clear the filters."
-          />
+          items.length ? (
+            <EmptyState
+              kind="matches"
+              presentation="region"
+              title="No curriculum matches"
+              description="Change or clear the filters."
+            />
+          ) : (
+            <EmptyState
+              kind="first-use"
+              presentation="region"
+              title="Nothing in the marketplace yet"
+              description="Curriculum appears here when another organization offers it to yours."
+            />
+          )
         }
       >
         {shown.map((listing) => (
           <MarketplaceListingCard key={listing.listingId} listing={listing} />
         ))}
       </DiscoveryCollection>
-    </BrentwoodDiscoveryPage>
+      <HeldCurriculum organizationId={organizationId} access={access} />
+    </Stack>
   );
 }

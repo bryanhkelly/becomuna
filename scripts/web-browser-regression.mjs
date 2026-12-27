@@ -5665,6 +5665,234 @@ try {
     );
     visited.add('/work');
     process.stdout.write('School operations browser journeys passed.\n');
+
+    // Marketplace: buying and selling are two sections of one menu item, and
+    // the old purchasing and sales addresses open the section that has them.
+    execFileSync(
+      'psql',
+      [
+        '-d',
+        owner.toString(),
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-X',
+        '-q',
+        '-f',
+        fileURLToPath(
+          new URL('./marketplace-browser-seed.sql', import.meta.url),
+        ),
+      ],
+      { stdio: 'inherit' },
+    );
+    // A leader of one site is told the Marketplace is the organization's.
+    const siteLeaderPage = await openSchoolPage('site-leader');
+    await siteLeaderPage.goto(webUrl + '/marketplace');
+    await siteLeaderPage
+      .getByText(/^The Marketplace covers your whole organization/)
+      .waitFor();
+    await inspect(siteLeaderPage, 'marketplace for one site', 390);
+    const grantOrganizationRole = (code, permissions) =>
+      execFileSync('psql', [
+        '-d',
+        owner.toString(),
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-X',
+        '-q',
+        '-c',
+        `WITH granted_role AS (
+           INSERT INTO roles(id, code, name)
+           VALUES (gen_random_uuid(), '${code}', '${code}')
+           RETURNING id
+         ), wanted AS (
+           INSERT INTO permissions(id, code)
+           SELECT gen_random_uuid(), unnest(ARRAY['${permissions.join("','")}'])
+           ON CONFLICT (code) DO UPDATE SET code = excluded.code
+           RETURNING id
+         ), granted AS (
+           INSERT INTO role_permissions(id, role_id, permission_id)
+           SELECT gen_random_uuid(), granted_role.id, wanted.id
+           FROM granted_role, wanted
+         )
+         INSERT INTO role_assignments(id, person_id, role_id, scope_id, valid_from)
+         SELECT gen_random_uuid(), '10000000-0000-4000-8000-000000001007',
+           granted_role.id, scope.id, now() - interval '1 hour'
+         FROM granted_role, entity_refs scope
+         WHERE scope.kind = 'organization'
+           AND scope.organization_id = '${harborOrganization}'`,
+      ]);
+    grantOrganizationRole('browser_organization_leader', [
+      'manage_organization',
+      'write_catalog',
+    ]);
+    const leaderSession = await openSyntheticNativeSession({
+      personaKey: 'site-leader',
+      organizationId: harborOrganization,
+      baseUrl: apiUrl,
+      accessCode,
+    });
+    const leaderContext = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+    });
+    schoolContexts.push(leaderContext);
+    const leaderPage = await signedInPage(
+      leaderContext,
+      {
+        credentials: leaderSession.credentials,
+        session: { workspace: { organizationId: harborOrganization } },
+      },
+      harborOrganization,
+    );
+    const market = leaderPage.getByRole('main');
+    const snapshot = async (name) => {
+      for (const width of [390, 1440]) {
+        await inspect(leaderPage, name, width);
+        await leaderPage.screenshot({
+          path: `${evidence}/${name}-${width}.png`,
+          fullPage: true,
+        });
+      }
+    };
+    await leaderPage.goto(webUrl + '/');
+    await assertWorkspace(leaderPage);
+    await leaderPage
+      .getByRole('link', { name: 'Marketplace', exact: true })
+      .first()
+      .click();
+    await market.getByText('Northstar geometry').first().waitFor();
+    await market.getByText('No licensed curriculum').waitFor();
+    await snapshot('marketplace-browse');
+    await market.getByRole('tab', { name: 'Publisher hub' }).click();
+    await market.getByText('1 proposed listing to accept').waitFor();
+    assert.equal(
+      await market.getByRole('tab', { name: 'Sales and payouts' }).count(),
+      0,
+      'sales need finance authority',
+    );
+    await snapshot('publisher-overview');
+    await market
+      .getByRole('link', { name: '1 proposed listing to accept' })
+      .click();
+    await market
+      .getByRole('link', { name: /^Northstar algebra/ })
+      .filter({ visible: true })
+      .first()
+      .click();
+    await market
+      .getByRole('button', { name: 'Accept listing', exact: true })
+      .click();
+    await leaderPage
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Accept listing', exact: true })
+      .click();
+    await market.getByText(/^Listing accepted\./).waitFor();
+    await snapshot('publisher-listing');
+    await market.getByRole('link', { name: 'Back to your listings' }).click();
+    await market.getByText(/^Proposing a listing sets its price/).waitFor();
+
+    // Finance staff buy, and see sales and payouts, at the same address.
+    grantOrganizationRole('browser_finance', ['read_finance', 'write_finance']);
+    await leaderPage.goto(
+      webUrl + '/marketplace?section=publisher&view=listings',
+    );
+    // The proposal names its curriculum, offering, price and distributor.
+    await market.getByRole('button', { name: 'Propose a listing' }).click();
+    const proposal = leaderPage.getByRole('dialog', {
+      name: 'Propose a listing',
+    });
+    await proposal
+      .getByRole('combobox', { name: /^Distributor/ })
+      .selectOption({ index: 1 });
+    await proposal
+      .getByRole('combobox', { name: /^Wholesale offering/ })
+      .selectOption({ label: 'Harbor marine science license · revision 1' });
+    await proposal
+      .getByRole('combobox', { name: /^Curriculum/ })
+      .selectOption({ label: 'Harbor marine science · version 1' });
+    await proposal.getByRole('combobox', { name: /^Wholesale price/ }).click();
+    await leaderPage.getByRole('option', { name: 'Free' }).click();
+    await leaderPage.screenshot({
+      path: `${evidence}/publisher-propose-1440.png`,
+    });
+    await proposal
+      .getByRole('button', { name: 'Propose listing', exact: true })
+      .click();
+    await proposal.getByText(/^Listing proposed\./).waitFor();
+    await leaderPage.keyboard.press('Escape');
+    await proposal.waitFor({ state: 'hidden' });
+    await market
+      .getByRole('link', { name: /^Harbor marine science/ })
+      .filter({ visible: true })
+      .first()
+      .waitFor();
+    await snapshot('publisher-listings');
+    await leaderPage.goto(
+      `${webUrl}/organizations/${harborOrganization}/online-sales`,
+    );
+    await leaderPage.waitForURL(
+      (url) =>
+        url.pathname === '/marketplace' &&
+        url.searchParams.get('section') === 'publisher' &&
+        url.searchParams.get('view') === 'sales',
+    );
+    for (const name of [
+      'Program sales',
+      'Curriculum orders',
+      'Supplier payables',
+      'Disputes',
+      'Payouts',
+    ])
+      await market.getByRole('heading', { name, exact: true }).waitFor();
+    await market.getByText('No curriculum orders').waitFor();
+    await snapshot('publisher-sales');
+    await leaderPage.goto(
+      `${webUrl}/organizations/${harborOrganization}/purchasing`,
+    );
+    await leaderPage.waitForURL(
+      (url) => url.pathname === '/marketplace' && !url.search,
+    );
+    await market
+      .getByRole('link', { name: /Northstar geometry/ })
+      .first()
+      .click();
+    await market.getByRole('button', { name: 'Request purchase' }).click();
+    await market
+      .getByRole('button', { name: 'Confirm purchase request' })
+      .click();
+    await market.getByText('Purchase request recorded.').waitFor();
+    await leaderPage.goto(webUrl + '/marketplace');
+    await market
+      .getByRole('list', { name: 'Curriculum purchases' })
+      .getByText('Northstar geometry')
+      .waitFor();
+    await market.getByRole('button', { name: 'Buy program places' }).click();
+    await leaderPage
+      .getByRole('dialog', { name: 'Buy program places' })
+      .getByRole('combobox', { name: /^Program/ })
+      .waitFor();
+    await leaderPage.keyboard.press('Escape');
+    await snapshot('marketplace-purchases');
+    // Another organization's old address and a role without the authority
+    // open nothing.
+    const refusedPages = [
+      [
+        leaderPage,
+        '/organizations/10000000-0000-4000-8000-000000000016/purchasing',
+      ],
+      [await openSchoolPage('teacher'), '/marketplace?section=publisher'],
+    ];
+    for (const [page, destination] of refusedPages) {
+      await page.goto(webUrl + destination);
+      await page
+        .getByRole('heading', { name: 'Workspace unavailable', exact: true })
+        .waitFor();
+    }
+    coverage.push(
+      { persona: 'site-leader', destination: '/marketplace' },
+      { persona: 'teacher', destination: '/marketplace', check: 'refused' },
+    );
+    visited.add('/marketplace');
+    process.stdout.write('Marketplace browser journeys passed.\n');
   } finally {
     for (const context of schoolContexts) await context.close();
   }

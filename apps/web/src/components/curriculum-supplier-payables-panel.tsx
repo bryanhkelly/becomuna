@@ -180,7 +180,7 @@ export function CurriculumSupplierPayablesPanel({
   return (
     <Panel
       title="Supplier payables"
-      description="The curriculum supplier’s share of each paid sale, after refunds. The selling organization approves it; Becomuna then pays the supplier. Supplier payouts appear on Online sales."
+      description="The curriculum supplier’s share of each paid sale, after refunds. The selling organization approves it; Becomuna then pays the supplier. Paid shares appear under Supplier payouts."
     >
       <MutationNotice
         error={review.error}

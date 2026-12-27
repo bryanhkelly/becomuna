@@ -461,6 +461,9 @@ Each needs its slots confirmed against the pinned version before work starts.
    Built ([log](../../log/2026-12/2026-12-27-programs-enrollment-records.md)). Offering a program still needs an approval reference typed in, and ten Enrollment and Student records forms still need one, because no read lists those records. Removing them needs a database change.
 
 7. **Marketplace and Publisher hub.**
+
+   Built ([log](../../log/2026-12/2026-12-27-marketplace-publisher-hub.md)). Distribution rights and Record a license still need a reference typed in, because no read lists those records. A site leader whose role covers one site cannot use the Marketplace, which the database opens only to organization-wide roles. Both need a database change.
+
 8. **Operations and the organization record.**
 
 The nine-item site leader menu is reviewed once people have used it. Selling tutoring and materials on their own is separate work, because it needs a database change. So is private messaging for every role; it should come before or with step 5. Safety alerts ship with it, because guardians should not gain access to a child's messages before the child has a private way to reach staff.
