@@ -19,10 +19,20 @@ A site could request a domain, but nothing ever connected one.
 
 Nothing has been tried against Cloudflare.
 
+## Primary application
+
+Applied to `becomuna_v1` at 2026-12-27 21:55:34 UTC, as the product owner authorized ("Yes, authorized to apply 0216"). The API had reported `c3711f8`, which carries it, and reported `a04e8da` afterwards.
+
+- Rehearsed first on a disposable database at 0215, where the scenario then passed and a second run was refused.
+- One guarded statement checked the last ledger row and the artifact checksum, applied the artifact and recorded it.
+- Read back separately: 216 rows; the four functions and their grants are identical to the rehearsal. The API stayed ready.
+- Primary had no website domains, so no data changed.
+
+Schema `f617281bbc997aec1d9f09e29db7fcaae9b5ecc26fba2c800587aae4d0de7a71`, model `bdfc0cfed0f2b9056da0a40e4a25174cea5d08d3e54fc398cf1d1273288467f4`.
+
 ## Remaining work
 
 - Product owner: add `aepistle.com` to the Cloudflare account, then the settings in [runtime configuration](../../../api/foundation/RUNTIME-CONFIGURATION.md).
-- Release the API, then apply 0216 to primary after 0211 to 0215, with the product owner's authorization.
 - Connect one real domain and open it. Bare domains such as `school.org` are unconfirmed: many DNS services do not allow a CNAME there.
 - Removing a domain. The Website domain form's description in Brentwood predates this.
 
