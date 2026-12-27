@@ -74,6 +74,24 @@ export function translateDatabaseError(error: unknown): ApiError {
   return translated;
 }
 
+/** Refusals an organizer can act on when inviting by email address. */
+const guestRefusals: readonly (readonly [string, string])[] = [
+  ['guest email address is not valid', 'Enter a complete email address.'],
+  [
+    'guest email address is the organizer',
+    'That is your own email address. You are already on this event.',
+  ],
+  [
+    'outside guests need an adult organizer',
+    'Learners under 18 cannot invite people outside Becomuna. Ask a guardian or teacher.',
+  ],
+  ['calendar guest limit reached', 'This event has reached its guest limit.'],
+  [
+    'calendar guest daily limit reached',
+    'You have invited the most guests allowed in one day. Try again tomorrow.',
+  ],
+];
+
 function translateKnownDatabaseError(error: unknown): ApiError {
   const pgError = pgLike(error);
   const code = pgError?.code ?? '';
@@ -174,6 +192,10 @@ function translateKnownDatabaseError(error: unknown): ApiError {
         'Choose a start that is still ahead.',
         { fields: { start: ['Choose a start that is still ahead.'] } },
       );
+    }
+    const guestRefusal = guestRefusals.find(([text]) => message.includes(text));
+    if (guestRefusal) {
+      return new ApiError(422, 'invalid_precondition', guestRefusal[1]);
     }
     if (message.includes('capacity') || message.includes('already booked')) {
       return new ApiError(

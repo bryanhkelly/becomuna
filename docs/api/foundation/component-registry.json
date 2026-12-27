@@ -1082,7 +1082,10 @@
         "CampaignReceiptRepository",
         "receiveResendDeliveryReceipt",
         "unsubscribeFromCampaignEmail",
-        "unsubscribeFromNotificationEmail"
+        "unsubscribeFromNotificationEmail",
+        "getPublicEventInvitation",
+        "answerPublicEventInvitation",
+        "stopEventInvitationEmail"
       ],
       "dependency_ids": ["CORE-02", "AUTH-05", "PLAT-04"],
       "consumers": [
@@ -1106,7 +1109,10 @@
         "operation_ids": [
           "receiveResendDeliveryReceipt",
           "unsubscribeFromCampaignEmail",
-          "unsubscribeFromNotificationEmail"
+          "unsubscribeFromNotificationEmail",
+          "getPublicEventInvitation",
+          "answerPublicEventInvitation",
+          "stopEventInvitationEmail"
         ]
       },
       "operation_access": [
@@ -1143,6 +1149,39 @@
           "test_ref": "apps/api/tests/integration/communications-journeys.test.ts",
           "positive": "assert.equal(oneClick.status, 200)",
           "negative": "assert.equal(unknownOneClick.status, 404)"
+        },
+        {
+          "operation_id": "getPublicEventInvitation",
+          "mode": "public",
+          "workstream": "WS-07",
+          "path": "/api/v1/public/event-invitations/{token}",
+          "method": "get",
+          "policy": "The token is a random identifier carried only by the invited address's own calendar email. It discloses that one event's details and the guest's own answer, never other guests or any email address; unknown and withdrawn tokens are concealed.",
+          "test_ref": "apps/api/tests/integration/communications-journeys.test.ts",
+          "positive": "assert.equal(guestView.response.status, 200)",
+          "negative": "assert.equal(unknownInvitation.response.status, 404)"
+        },
+        {
+          "operation_id": "answerPublicEventInvitation",
+          "mode": "public",
+          "workstream": "WS-07",
+          "path": "/api/v1/public/event-invitations/{token}/response",
+          "method": "put",
+          "policy": "The emailed token records only that guest's answer to that one event, and only while the event is scheduled and has not ended; unknown and withdrawn tokens are concealed.",
+          "test_ref": "apps/api/tests/integration/communications-journeys.test.ts",
+          "positive": "assert.equal(guestAnswer.response.status, 200)",
+          "negative": "assert.equal(unknownAnswer.response.status, 404)"
+        },
+        {
+          "operation_id": "stopEventInvitationEmail",
+          "mode": "public",
+          "workstream": "WS-07",
+          "path": "/api/v1/public/event-invitation-email-stops/{token}",
+          "method": "post",
+          "policy": "The emailed token stops later calendar invitation email to the address that received it. It affects no other address or kind of email and discloses nothing; unknown tokens are concealed.",
+          "test_ref": "apps/api/tests/integration/communications-journeys.test.ts",
+          "positive": "assert.equal(stopped.status, 204)",
+          "negative": "assert.equal(unknownStop.status, 404)"
         }
       ],
       "evidence": {

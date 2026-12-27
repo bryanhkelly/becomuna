@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
@@ -21,7 +22,11 @@ import {
   createNotificationDigestRepository,
 } from '../../src/modules/communications/notification-dispatch-repository.js';
 import { dispatchCampaignEmails } from '../../src/modules/communications/dispatch-worker.js';
-import type { EmailProvider } from '../../src/modules/communications/email-provider.js';
+import type {
+  EmailMessage,
+  EmailProvider,
+} from '../../src/modules/communications/email-provider.js';
+import { createGuestInvitationDispatchRepository } from '../../src/modules/communications/guest-invitation-dispatch.js';
 
 const DATABASE = 'becomuna_test_ws07_http';
 const ISSUER = 'https://identity.test.becomuna.local';
@@ -2054,6 +2059,227 @@ void test(
           },
         );
         assert.equal(unknownOneClick.status, 404);
+
+        // Someone without an account is invited by email address, answers
+        // from the emailed link and can stop the email.
+        const GUEST = 'visiting.parent@example.test';
+        const appointmentId = randomUUID();
+        const appointmentStart = new Date(
+          Math.ceil((Date.now() + 48 * 3600000) / 60000) * 60000,
+        );
+        const appointment = await client.PUT(
+          '/api/v1/me/calendar/events/{eventId}',
+          {
+            params: { path: { eventId: appointmentId } },
+            body: {
+              title: 'Campus tour',
+              startsAt: appointmentStart.toISOString(),
+              endsAt: new Date(
+                appointmentStart.getTime() + 3600000,
+              ).toISOString(),
+              timezone: 'America/New_York',
+              inviteePersonIds: [],
+            },
+          },
+        );
+        assert.equal(
+          appointment.response.status,
+          200,
+          JSON.stringify(appointment.error),
+        );
+        const guestsPath = {
+          params: { path: { eventId: appointmentId } },
+        } as const;
+        const invalidGuest = await client.POST(
+          '/api/v1/calendar-events/{eventId}/guests',
+          { ...guestsPath, body: { email: 'not an address' } },
+        );
+        assert.equal(invalidGuest.response.status, 422);
+        assert.equal(
+          invalidGuest.error?.message,
+          'Enter a complete email address.',
+        );
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const invitedGuest = await client.POST(
+            '/api/v1/calendar-events/{eventId}/guests',
+            { ...guestsPath, body: { email: GUEST.toUpperCase() } },
+          );
+          assert.equal(
+            invitedGuest.response.status,
+            200,
+            JSON.stringify(invitedGuest.error),
+          );
+          assert.equal(invitedGuest.data?.invitedPersonId, null);
+          assert.deepEqual(
+            invitedGuest.data?.items.map((item) => [
+              item.email,
+              item.responseState,
+              item.emailState,
+            ]),
+            [[GUEST, 'invited', 'queued']],
+          );
+          assert.ok(!JSON.stringify(invitedGuest.data).includes('token'));
+        }
+        // The address does not become a contact of a person.
+        assert.equal(
+          scalar(`SELECT count(*) FROM person_contacts WHERE value='${GUEST}'`),
+          '0',
+        );
+        const guestMail: EmailMessage[] = [];
+        const guestProvider: EmailProvider = {
+          name: 'controlled',
+          send(input) {
+            guestMail.push(input);
+            return Promise.resolve({
+              state: 'accepted',
+              provider: 'controlled',
+              reference: `controlled-guest-${guestMail.length}`,
+            });
+          },
+        };
+        const guestRepository = createGuestInvitationDispatchRepository(
+          workerDatabase,
+          {
+            sender: 'notify@example.test',
+            origin: 'https://app.example.test',
+            unsubscribeOrigin: 'https://api.example.test',
+          },
+        );
+        const guestPasses = await Promise.all([
+          dispatchCampaignEmails(guestRepository, guestProvider),
+          dispatchCampaignEmails(guestRepository, guestProvider),
+        ]);
+        assert.equal(
+          guestPasses.reduce((n, pass) => n + pass.accepted, 0),
+          1,
+        );
+        const guestToken = scalar(
+          `SELECT access_token FROM calendar_guests WHERE event_id='${appointmentId}'`,
+        );
+        assert.equal(guestMail[0]?.to, GUEST);
+        assert.equal(guestMail[0]?.subject, 'Invitation: Campus tour');
+        assert.ok(
+          guestMail[0]?.text.includes(
+            `https://app.example.test/event-invitations/${guestToken}`,
+          ),
+        );
+        assert.equal(
+          guestMail[0]?.headers?.['List-Unsubscribe'],
+          `<https://api.example.test/api/v1/public/event-invitation-email-stops/${guestToken}>`,
+        );
+        assert.match(
+          guestMail[0]?.attachments?.[0]?.content ?? '',
+          /STATUS:CONFIRMED/,
+        );
+
+        const guestClient = createBecomunaClient({
+          baseUrl: `http://127.0.0.1:${bound.port}`,
+        });
+        const guestView = await guestClient.GET(
+          '/api/v1/public/event-invitations/{token}',
+          { params: { path: { token: guestToken } } },
+        );
+        assert.equal(guestView.response.status, 200);
+        assert.equal(
+          guestView.response.headers.get('cache-control'),
+          'private, no-store',
+        );
+        assert.equal(guestView.data?.title, 'Campus tour');
+        assert.equal(guestView.data?.responseState, 'invited');
+        assert.ok(!JSON.stringify(guestView.data).includes(GUEST));
+        const unknownInvitation = await guestClient.GET(
+          '/api/v1/public/event-invitations/{token}',
+          { params: { path: { token: randomUUID() } } },
+        );
+        assert.equal(unknownInvitation.response.status, 404);
+        const guestAnswer = await guestClient.PUT(
+          '/api/v1/public/event-invitations/{token}/response',
+          {
+            params: { path: { token: guestToken } },
+            body: { response: 'accepted' },
+          },
+        );
+        assert.equal(guestAnswer.response.status, 200);
+        assert.equal(guestAnswer.data?.responseState, 'accepted');
+        const unknownAnswer = await guestClient.PUT(
+          '/api/v1/public/event-invitations/{token}/response',
+          {
+            params: { path: { token: randomUUID() } },
+            body: { response: 'accepted' },
+          },
+        );
+        assert.equal(unknownAnswer.response.status, 404);
+        const answered = await client.GET(
+          '/api/v1/calendar-events/{eventId}/guests',
+          guestsPath,
+        );
+        assert.equal(answered.data?.items[0]?.responseState, 'accepted');
+        assert.equal(answered.data?.items[0]?.emailState, 'sent');
+
+        // Nobody but the organizer reads or changes the guests.
+        const guestId = answered.data?.items[0]?.id ?? '';
+        await signIn('outsider');
+        const hiddenGuests = await client.GET(
+          '/api/v1/calendar-events/{eventId}/guests',
+          guestsPath,
+        );
+        assert.equal(hiddenGuests.response.status, 404);
+        const refusedGuest = await client.POST(
+          '/api/v1/calendar-events/{eventId}/guests',
+          { ...guestsPath, body: { email: 'someone.else@example.test' } },
+        );
+        assert.equal(refusedGuest.response.status, 404);
+        const refusedRemoval = await client.DELETE(
+          '/api/v1/calendar-events/{eventId}/guests/{guestId}',
+          { params: { path: { eventId: appointmentId, guestId } } },
+        );
+        assert.equal(refusedRemoval.response.status, 404);
+        await signIn('staff-a');
+
+        // Withdrawing sends one email, then the link shows nothing.
+        const removedGuest = await client.DELETE(
+          '/api/v1/calendar-events/{eventId}/guests/{guestId}',
+          { params: { path: { eventId: appointmentId, guestId } } },
+        );
+        assert.equal(removedGuest.response.status, 200);
+        assert.deepEqual(removedGuest.data?.items, []);
+        await dispatchCampaignEmails(guestRepository, guestProvider);
+        assert.equal(
+          guestMail[1]?.subject,
+          'Invitation withdrawn: Campus tour',
+        );
+        assert.match(
+          guestMail[1]?.attachments?.[0]?.content ?? '',
+          /STATUS:CANCELLED/,
+        );
+
+        // One click stops invitation email to the address from anyone.
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const stopped = await fetch(
+            `http://127.0.0.1:${bound.port}/api/v1/public/event-invitation-email-stops/${guestToken}`,
+            {
+              method: 'POST',
+              headers: { 'content-type': 'application/x-www-form-urlencoded' },
+              body: 'List-Unsubscribe=One-Click',
+            },
+          );
+          assert.equal(stopped.status, 204);
+        }
+        const unknownStop = await fetch(
+          `http://127.0.0.1:${bound.port}/api/v1/public/event-invitation-email-stops/${randomUUID()}`,
+          { method: 'POST' },
+        );
+        assert.equal(unknownStop.status, 404);
+        const blockedGuest = await client.POST(
+          '/api/v1/calendar-events/{eventId}/guests',
+          { ...guestsPath, body: { email: GUEST } },
+        );
+        assert.equal(blockedGuest.data?.items[0]?.emailState, 'not_delivered');
+        assert.equal(
+          (await dispatchCampaignEmails(guestRepository, guestProvider))
+            .accepted,
+          0,
+        );
       } finally {
         await workerDatabase.close();
       }

@@ -273,6 +273,8 @@ EXPECTED_TRIGGERS = {
     ("program_version_page_questions", "program_version_page_questions_frozen"),
     ("program_version_settings", "program_version_settings_page_highlights"),
     ("interest_events", "notify_organization_event_publication"),
+    ("interest_events", "notify_calendar_guests_of_publication"),
+    ("calendar_events", "notify_calendar_guests_of_change"),
     # Forward 0115 purchase notifications.
     ("purchase_fulfillments", "notify_purchase_fulfilled"),
     ("refunds", "notify_purchase_refunded"),
@@ -695,6 +697,10 @@ WHERE extname = 'btree_gist';
         signature("on domain_events aggregate_id event_kind occurred_at where aggregate_type = 'notification_delivery'"),
         # Forward 0129 looks up notification digest leases and attempts the same way.
         signature("on domain_events aggregate_id event_kind occurred_at where aggregate_type = 'notification_digest'"),
+        # Forward 0197 looks up calendar guest email leases and attempts the same
+        # way, and claims the oldest waiting email.
+        signature("on domain_events aggregate_id event_kind occurred_at where aggregate_type = 'calendar_guest_delivery'"),
+        signature("on calendar_guest_deliveries created_at id where state = 'queued'"),
         signature("on instructional_track_policies course_adoption_id tstzrange(valid_from, valid_to, '[)') where state = 'published'"),
         signature("on resource_reservations space_id tstzrange(starts_at, ends_at, '[)') where state = any (array['held', 'confirmed'])"),
         signature("on generation_runs lane priority desc deadline_at created_at id where work_state = 'queued'"),

@@ -2073,6 +2073,32 @@ void test(
         },
       );
       assert.deepEqual(emptied.data?.items, []);
+      // Organizers invite anyone by email address, whatever the visibility;
+      // the address does not become a person or a prospect.
+      const peopleBefore = scalar(
+        `SELECT (SELECT count(*) FROM persons) || '|' || (SELECT count(*) FROM prospects)`,
+      );
+      for (const [eventId, emailState] of [
+        [membersEventId, 'queued'],
+        [draftEventId, 'waiting'],
+      ] as const) {
+        const guest = await client.POST(
+          '/api/v1/calendar-events/{eventId}/guests',
+          {
+            params: { path: { eventId } },
+            headers: harborHeaders,
+            body: { email: 'supplier@example.test' },
+          },
+        );
+        assert.equal(guest.response.status, 200, JSON.stringify(guest.error));
+        assert.equal(guest.data?.items[0]?.emailState, emailState);
+      }
+      assert.equal(
+        scalar(
+          `SELECT (SELECT count(*) FROM persons) || '|' || (SELECT count(*) FROM prospects)`,
+        ),
+        peopleBefore,
+      );
       // Calendar subscription feed: created for the session's own person,
       // read anonymously by its secret path, unknown once turned off.
       const createdFeed = await client.POST('/api/v1/me/calendar/feed', {});

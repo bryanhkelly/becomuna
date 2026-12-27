@@ -78,6 +78,8 @@ Quiet hours are implemented in migration `0126-notification-quiet-hours`, Decemb
 - the email worker does not claim notification email for that person during the window, except `security` and `emergency`; the email is sent once the window ends;
 - the setting is on the notification settings screen (`getMyNotificationQuietHours`, `setMyNotificationQuietHours`, `clearMyNotificationQuietHours`).
 
+Email to outside calendar guests is implemented in migration `0197-calendar-guests` ([log](../development/log/2026-12/2026-12-27-calendar-guests.md)). It uses the notification sender and the same worker, attempts and receipts. The recipient has no account or preferences, so every email carries a one-click link that stops all invitation email to the address.
+
 Digests are implemented in migration `0138-notification-digests`, December 18, 2026 ([log](../development/log/2026-12/2026-12-18-notification-digests.md)):
 
 - each person can choose a daily or weekly summary of update (`activity`) email at a time and, for weekly, a day in their own time zone;

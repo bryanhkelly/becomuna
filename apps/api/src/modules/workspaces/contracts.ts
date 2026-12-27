@@ -230,6 +230,57 @@ export const createdCalendarFeedProjection = recordSchemaOf({
 });
 
 const instantSchema = { type: 'string', format: 'date-time' } as const;
+const invitationState = {
+  type: 'string',
+  enum: ['invited', 'accepted', 'declined', 'tentative'],
+} as const;
+
+const calendarGuests = {
+  type: 'array',
+  items: recordSchemaOf({
+    id: uuidSchema,
+    email: text,
+    responseState: invitationState,
+    respondedAt: nullableInstant,
+    emailState: {
+      type: 'string',
+      enum: ['waiting', 'queued', 'sent', 'not_delivered'],
+      description:
+        'waiting: the event is not published yet. not_delivered: the address refused the email or asked for none.',
+    },
+  }),
+} as const;
+
+export const calendarGuestsProjection = recordSchemaOf({
+  items: calendarGuests,
+});
+
+export const invitedCalendarGuestProjection = recordSchemaOf({
+  invitedPersonId: {
+    ...nullableUuid,
+    description:
+      'The person invited, when the address belongs to someone you could invite by name.',
+  },
+  items: calendarGuests,
+});
+
+/** What an emailed link shows: one event, never its other guests. */
+export const guestInvitationProjection = recordSchemaOf({
+  eventId: uuidSchema,
+  title: text,
+  description: nullableText,
+  state: { type: 'string', enum: ['scheduled', 'cancelled', 'completed'] },
+  startsAt: instantSchema,
+  endsAt: instantSchema,
+  timezone: text,
+  organizerName: nullableText,
+  organizationName: nullableText,
+  locationName: nullableText,
+  meetingUrl: nullableText,
+  responseState: invitationState,
+  canRespond: { type: 'boolean' },
+});
+
 const seriesFrequency = {
   type: 'string',
   enum: ['daily', 'weekly', 'monthly'],
