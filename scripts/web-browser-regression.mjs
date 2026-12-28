@@ -5975,7 +5975,12 @@ try {
     await managerPage.goto(
       webUrl + `/organizations/${harborOrganization}/settings`,
     );
+    // An earlier journey left reporting on, so it goes off and on again.
+    await alertSetting
+      .getByRole('button', { name: 'Turn safety reporting off' })
+      .click();
     const reportingForm = reviewForm('Turn safety reporting on');
+    await reportingForm.waitFor();
     await fillReview(reportingForm);
     for (const width of [390, 1440]) {
       await inspect(managerPage, 'safety reporting setting', width);
