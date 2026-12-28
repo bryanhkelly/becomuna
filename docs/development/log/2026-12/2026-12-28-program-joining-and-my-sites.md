@@ -2,7 +2,7 @@
 
 Date: 2026-12-28. Product-owner directed: the "Learner accounts and site relationships" handoff (branch `claude/peaceful-bohr-fcyvkr`, documents only, not merged). Capabilities `CAP-002`, `CAP-005`.
 
-Status: **implemented and verified on a disposable database, on `claude/tender-wozniak-reks8e`. Not merged, not on primary. The migration number `0228` is allocated and not yet registered.**
+Status: **implemented and verified on a disposable database. `0228-program-joining-and-my-sites` is on primary since 2026-12-28 05:58 UTC. The product owner directed the merge to main without waiting for CI; `verify` and `browser-regression` had not run on this code.**
 
 ## Meaningful changes
 
@@ -30,7 +30,7 @@ Status: **implemented and verified on a disposable database, on `claude/tender-w
 ## Remaining work
 
 - Let staff record or change the sites of a program that is already offered.
-- Register `0228` after `0227`. The API reads its new columns, so it must reach primary before the API release.
+- Confirm the API release that carries this. See [the primary application](2026-12-28-primary-0225-0228.md).
 - The handoff names `0225` for this package. `0225` is family accounts. The product owner allocates the numbers.
 
 ## References
