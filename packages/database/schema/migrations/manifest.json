@@ -2395,6 +2395,16 @@
       "appliedMessage": "applied 0236-source-labels-and-class-clash-notices and recorded its artifact checksum",
       "skippedMessage": "skipped 0236-source-labels-and-class-clash-notices; recorded checksum matches the forward artifact",
       "releaseFirst": true
+    },
+    {
+      "version": "0237-released-result-status",
+      "sql": "0237-released-result-status.sql",
+      "modelSha256": "15bfab627b7e2e183dd669d16c839af4b28d39b1794402cdc3ffbb87833cd64e",
+      "schemaSha256": "d415b3761920f5b3b49ada4e244acb00efc276c7c3280f09e4a9fbe21ed7602d",
+      "artifact": "../forward/0237-released-result-status.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0237-released-result-status and recorded its artifact checksum",
+      "skippedMessage": "skipped 0237-released-result-status; recorded checksum matches the forward artifact"
     }
   ]
 }
