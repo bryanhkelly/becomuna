@@ -5,9 +5,9 @@ import {
   deliverCode,
   type EmailPurpose,
   type EmailProof,
-  type ChallengeDelivery,
   maskEmail,
 } from './email-challenge.js';
+import type { ChallengeDelivery } from '../../foundation/email-delivery.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import {
   ApiError,

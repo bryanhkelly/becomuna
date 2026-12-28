@@ -2409,7 +2409,7 @@
     {
       "version": "0238-transaction-admission-integrity",
       "sql": "0238-transaction-admission-integrity.sql",
-      "modelSha256": "0d7fde75e64f91e944bafbb29deb6e66ee459720c4b046388ef5ce9f3f59dfc1",
+      "modelSha256": "e260889612a35d15615712d36d5224b85c47cd7dccc2fbf274144df54136259c",
       "schemaSha256": "be8ed86880ee6c28ff1376627b9e2a70ed12623a8247c941f2146ea7d7b8eb23",
       "artifact": "../forward/0238-transaction-admission-integrity.sql",
       "recordChecksums": true,

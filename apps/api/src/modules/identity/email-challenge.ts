@@ -1,5 +1,6 @@
 import { createHmac, randomInt } from 'node:crypto';
 import { ApiError } from '../../foundation/errors.js';
+import type { ChallengeDelivery } from '../../foundation/email-delivery.js';
 
 export type EmailPurpose =
   | 'sign-in'
@@ -9,26 +10,6 @@ export type EmailPurpose =
   | 'two-step'
   | 'email-change';
 export type EmailProof = { email: string; challengeId: string; code: string };
-export type DeliveryLog = {
-  info(details: object, message: string): void;
-  warn(details: object, message: string): void;
-};
-export type ChallengeDelivery = {
-  from: string;
-  key: string;
-  /** Records each submission outcome by challenge id; never the address or code. */
-  log?: DeliveryLog;
-  provider: {
-    send(message: {
-      from: string;
-      to: string;
-      deliveryId: string;
-      idempotencyKey: string;
-      subject: string;
-      text: string;
-    }): Promise<{ state: string }>;
-  };
-};
 
 /** "ada@example.org" becomes "a••@example.org": enough to recognize, not
  * enough to harvest. */
