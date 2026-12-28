@@ -65,7 +65,34 @@ export const RAW_WRITE_CEILINGS = {
   'packages/database/schema/fixtures/api_foundation_seed.sql': 64,
 };
 
-// Suites that still carry their own reset or identity provider. No additions.
+// Suites that still create their own database instead of using
+// support/disposable-api.ts. Entries only leave; no additions.
+export const OWN_HARNESS_DEBT = new Set([
+  'apps/api/tests/integration/account-security-devices.test.ts',
+  'apps/api/tests/integration/account-self-service.test.ts',
+  'apps/api/tests/integration/account-session-administration.test.ts',
+  'apps/api/tests/integration/ai-execution-crash-windows.test.ts',
+  'apps/api/tests/integration/ai-execution-durable-runtime.test.ts',
+  'apps/api/tests/integration/curriculum-plan-import.test.ts',
+  'apps/api/tests/integration/family-materials.test.ts',
+  'apps/api/tests/integration/family-tutoring.test.ts',
+  'apps/api/tests/integration/knowledge-generation-dispatch.test.ts',
+  'apps/api/tests/integration/launch-approval.test.ts',
+  'apps/api/tests/integration/launch-studio-shared-facts.test.ts',
+  'apps/api/tests/integration/marketplace-sites.test.ts',
+  'apps/api/tests/integration/my-sites.test.ts',
+  'apps/api/tests/integration/organization-curriculum.test.ts',
+  'apps/api/tests/integration/private-messages.test.ts',
+  'apps/api/tests/integration/product-activity-round-trip.test.ts',
+  'apps/api/tests/integration/program-configuration.test.ts',
+  'apps/api/tests/integration/program-record-measures.test.ts',
+  'apps/api/tests/integration/session-activity-recording.test.ts',
+  'apps/api/tests/integration/session-security.test.ts',
+  'apps/api/tests/integration/site-compliance-documents.test.ts',
+  'apps/api/tests/integration/site-setup-details.test.ts',
+  'apps/api/tests/integration/site-signup.test.ts',
+]);
+
 export const FORBIDDEN_DATA_ACCESS = [
   'drizzle-orm',
   'drizzle-kit',
@@ -81,7 +108,7 @@ export const FORBIDDEN_DATA_ACCESS = [
 const RAW_WRITE =
   /\b(INSERT\s+INTO|UPDATE\s+[a-z_."]+\s+SET|DELETE\s+FROM)\b/gi;
 const OWN_HARNESS =
-  /^(?:export )?(?:async )?function (?:resetDatabase|assertDisposable)\b|generateKeyPair\(/m;
+  /^(?:export )?(?:async )?function (?:resetDatabase|assertDisposable)\b|generateKeyPair\(|CREATE DATABASE/m;
 const TEST_BRANCH =
   /NODE_ENV\s*===?\s*['"]test['"]|['"]test['"]\s*===?\s*[\w.]*NODE_ENV/;
 
@@ -191,9 +218,14 @@ export function checkTestArchitecture(root) {
       errors.push(`${path}: invalid layer ${entry.layer} for an API suite`);
     }
     const text = readFileSync(file, 'utf8');
-    if (ownsHarness(text)) {
+    if (ownsHarness(text) && !OWN_HARNESS_DEBT.has(path)) {
       errors.push(
-        `${path}: use support/disposable-api.ts instead of a local reset or identity provider`,
+        `${path}: use support/disposable-api.ts instead of a local database, reset or identity provider`,
+      );
+    }
+    if (!ownsHarness(text) && OWN_HARNESS_DEBT.has(path)) {
+      errors.push(
+        `${path}: uses the shared harness; remove it from OWN_HARNESS_DEBT`,
       );
     }
   }

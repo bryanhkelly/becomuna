@@ -982,14 +982,14 @@
       "path": "apps/api/tests/integration/ai-execution-crash-windows.test.ts",
       "layer": "database_function",
       "rawWriteBaseline": 2,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": "Crash windows of the 0074 runtime; writes simulate interrupted executions."
     },
     {
       "path": "apps/api/tests/integration/ai-execution-durable-runtime.test.ts",
       "layer": "database_function",
       "rawWriteBaseline": 15,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": "Durable runtime claims; writes simulate provider outcomes."
     },
     {
@@ -1031,7 +1031,7 @@
       "path": "apps/api/tests/integration/knowledge-generation-dispatch.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 3,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
@@ -1094,21 +1094,21 @@
       "path": "apps/api/tests/integration/account-security-devices.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 11,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
       "path": "apps/api/tests/integration/account-self-service.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 9,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
       "path": "apps/api/tests/integration/account-session-administration.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 5,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
@@ -1129,28 +1129,28 @@
       "path": "apps/api/tests/integration/curriculum-plan-import.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 2,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
       "path": "apps/api/tests/integration/family-materials.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 15,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
       "path": "apps/api/tests/integration/family-tutoring.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 19,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
       "path": "apps/api/tests/integration/launch-approval.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 1,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
@@ -1164,56 +1164,56 @@
       "path": "apps/api/tests/integration/launch-studio-shared-facts.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 0,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
       "path": "apps/api/tests/integration/marketplace-sites.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 8,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
       "path": "apps/api/tests/integration/my-sites.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 1,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
       "path": "apps/api/tests/integration/organization-curriculum.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 6,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
       "path": "apps/api/tests/integration/private-messages.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 20,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
       "path": "apps/api/tests/integration/product-activity-round-trip.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 5,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
       "path": "apps/api/tests/integration/program-configuration.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 15,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
       "path": "apps/api/tests/integration/program-record-measures.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 5,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
@@ -1227,14 +1227,14 @@
       "path": "apps/api/tests/integration/session-activity-recording.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 6,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
       "path": "apps/api/tests/integration/session-security.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 10,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
@@ -1248,21 +1248,21 @@
       "path": "apps/api/tests/integration/site-compliance-documents.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 2,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
       "path": "apps/api/tests/integration/site-setup-details.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 1,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {
       "path": "apps/api/tests/integration/site-signup.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 0,
-      "ownHarness": false,
+      "ownHarness": true,
       "note": ""
     },
     {

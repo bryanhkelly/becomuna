@@ -73,6 +73,7 @@ test('counts raw business writes across lines', () => {
 test('detects a suite-local reset or identity provider', () => {
   assert.ok(ownsHarness('function resetDatabase(): void {}'));
   assert.ok(ownsHarness('await generateKeyPair("RS256")'));
+  assert.ok(ownsHarness("psql(admin, 'CREATE DATABASE ' + name);"));
   assert.ok(
     !ownsHarness(
       "import { startDisposableApi } from './support/disposable-api.js';",
