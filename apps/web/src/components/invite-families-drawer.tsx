@@ -250,7 +250,7 @@ export function InviteFamiliesDrawer({
                 Try the failed ones again
               </Button>
             ) : null}
-            {messages.length ? (
+            {messages.length && !pending ? (
               <CopyTextButton
                 text={messages.join('\n\n')}
                 label="Copy all messages"
