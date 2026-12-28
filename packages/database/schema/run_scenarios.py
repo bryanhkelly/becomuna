@@ -36,6 +36,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "notification_delivery_controls.sql",
     ROOT / "schema" / "scenarios" / "authorization.sql",
     ROOT / "schema" / "scenarios" / "gradebook_basics.sql",
+    ROOT / "schema" / "scenarios" / "program_sites_and_requests.sql",
     ROOT / "schema" / "scenarios" / "authorized_commands.sql",
     ROOT / "schema" / "scenarios" / "persona_operations.sql",
     ROOT / "schema" / "candidates" / "joint03-acceptance.sql",

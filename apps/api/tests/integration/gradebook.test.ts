@@ -474,6 +474,88 @@ void test(
           }
         }
       });
+
+      await context.test('a learner asks for a grade review', async () => {
+        const sendReview = (idempotencyKey: string, itemId?: string) =>
+          client.POST('/api/v1/learners/{learnerId}/grade-review-requests', {
+            params: { path: { learnerId: ADA } },
+            body: {
+              classId: WRITING,
+              ...(itemId ? { itemId } : {}),
+              message: 'Question 3 was not counted.',
+              idempotencyKey,
+            },
+          });
+        const list = async () =>
+          (
+            await client.GET('/api/v1/learner-requests', {
+              params: { query: { classId: WRITING } },
+            })
+          ).data?.items ?? [];
+        const answer = (requestId: string, reply = 'You were right.') =>
+          client.POST('/api/v1/learner-requests/{requestId}/answer', {
+            params: { path: { requestId } },
+            body: { outcome: 'changed', reply },
+          });
+        await as('learner-a');
+        const sent = await sendReview('review-paper', paperId);
+        assert.equal(sent.response.status, 200, JSON.stringify(sent.error));
+        const requestId = sent.data?.requestId ?? '';
+        assert.deepEqual(
+          (await sendReview('review-paper', paperId)).data,
+          sent.data,
+        );
+        // One open request for each grade; the class grade is its own.
+        assert.equal(
+          (await sendReview('review-again', paperId)).response.status,
+          409,
+        );
+        const whole = await sendReview('review-class');
+        assert.equal(whole.response.status, 200);
+        const taken = await client.POST(
+          '/api/v1/learner-requests/{requestId}/withdrawal',
+          { params: { path: { requestId: whole.data?.requestId ?? '' } } },
+        );
+        assert.equal(taken.response.status, 200);
+        assert.equal((await answer(requestId)).response.status, 404);
+        assert.deepEqual(
+          (await list()).map((item) => [item.state, item.mayAnswer]),
+          [
+            ['open', false],
+            ['withdrawn', false],
+          ],
+        );
+        // Someone in another organization neither sends, sees nor answers.
+        await api.signIn('outsider');
+        api.selectOrganization(undefined);
+        assert.equal(
+          (await sendReview('review-outsider', paperId)).response.status,
+          404,
+        );
+        assert.deepEqual(await list(), []);
+        assert.equal((await answer(requestId)).response.status, 404);
+
+        await as('teacher-a');
+        assert.equal(
+          (await sendReview('review-teacher', paperId)).response.status,
+          404,
+        );
+        assert.equal((await list())[0]?.itemTitle, 'Paper test');
+        assert.equal((await list())[0]?.mayAnswer, true);
+        const answered = await answer(requestId);
+        assert.equal(
+          answered.response.status,
+          200,
+          JSON.stringify(answered.error),
+        );
+        assert.equal((await answer(requestId)).response.status, 200);
+        assert.equal((await answer(requestId, 'No.')).response.status, 422);
+        await as('learner-a');
+        assert.equal(
+          (await list()).find((item) => item.requestId === requestId)?.reply,
+          'You were right.',
+        );
+      });
     } finally {
       await api.close();
     }

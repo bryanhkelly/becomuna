@@ -2364,6 +2364,16 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0233-conference-organizer-class-time and recorded its artifact checksum",
       "skippedMessage": "skipped 0233-conference-organizer-class-time; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0234-program-sites-and-requests",
+      "sql": "0234-program-sites-and-requests.sql",
+      "modelSha256": "107b1301ae2ca1b857295c428c73f3b323ffbd61fb61c2a8cb3c010622d87a32",
+      "schemaSha256": "a663e5baa33607611167c2bdd12c0177486e2a42a836f8248201fdfec76f6636",
+      "artifact": "../forward/0234-program-sites-and-requests.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0234-program-sites-and-requests and recorded its artifact checksum",
+      "skippedMessage": "skipped 0234-program-sites-and-requests; recorded checksum matches the forward artifact"
     }
   ]
 }

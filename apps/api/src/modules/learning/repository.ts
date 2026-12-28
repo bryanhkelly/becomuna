@@ -1761,6 +1761,13 @@ export function myAssignmentWork(sql: Sql, assignmentId: string) {
   }>('SELECT * FROM becomuna_auth.my_assignment_work($1)', [assignmentId]);
 }
 
+export function myAssignmentOperation(sql: Sql, assignmentId: string) {
+  return sql.query<{ operation_id: string | null }>(
+    'SELECT becomuna_auth.my_assignment_operation($1) AS operation_id',
+    [assignmentId],
+  );
+}
+
 export function myAssignmentReopening(sql: Sql, assignmentId: string) {
   return sql.query<{ note: string; submit_by: Date; open: boolean }>(
     'SELECT note, submit_by, open FROM becomuna_auth.my_assignment_reopening($1)',

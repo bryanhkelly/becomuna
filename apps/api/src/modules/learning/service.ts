@@ -1966,6 +1966,9 @@ export function createLearningService(database: Database) {
           await repository.myAssignmentReopening(sql, assignmentId)
         ).rows[0];
         return {
+          operationId:
+            (await repository.myAssignmentOperation(sql, assignmentId)).rows[0]
+              ?.operation_id ?? null,
           items: work.rows.map((row) => ({
             submissionId: row.submission_id,
             attempt: row.attempt_no,

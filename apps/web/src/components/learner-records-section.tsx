@@ -1,10 +1,12 @@
 import {
+  DisclosureSection,
   Notice,
   PageSection,
   RecordList,
   RecordRow,
   Stack,
 } from '@becomuna/brentwood';
+import { useState } from 'react';
 import { useAcademicTranscripts } from '../lib/academic-record-queries.js';
 import { formatDate } from '../lib/format.js';
 import {
@@ -13,6 +15,7 @@ import {
 } from '../lib/learner-record-queries.js';
 import { representedRecords } from '../lib/learner-records.js';
 import { useSession } from '../lib/session.js';
+import { RecordCorrectionRequests } from './learner-requests.js';
 import { CredentialReleaseList } from './credential-release-list.js';
 
 /** What a bounded read confirms: a count, a lower bound, or neither. */
@@ -99,6 +102,7 @@ export function LearnerRecordsSection() {
   const { session, operationId } = useSession();
   const learnerId = session?.context.representedPersonId;
   const issuerId = session?.workspace.organizationId;
+  const [correcting, setCorrecting] = useState(false);
   return (
     <Stack gap="relaxed">
       <PageSection
@@ -125,6 +129,19 @@ export function LearnerRecordsSection() {
             />
           ) : null}
         </RecordList>
+        {learnerId ? (
+          <DisclosureSection
+            title="Corrections"
+            description="Tell a school when something it holds about you is wrong."
+            headingLevel="h4"
+            open={correcting}
+            onOpenChange={setCorrecting}
+          >
+            {correcting ? (
+              <RecordCorrectionRequests learnerId={learnerId} />
+            ) : null}
+          </DisclosureSection>
+        ) : null}
         {operationId ? null : (
           <Notice tone="info">
             Select a program workspace to see transcripts, report cards and

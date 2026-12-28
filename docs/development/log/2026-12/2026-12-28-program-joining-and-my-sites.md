@@ -2,7 +2,7 @@
 
 Date: 2026-12-28. Product-owner directed: the "Learner accounts and site relationships" handoff (branch `claude/peaceful-bohr-fcyvkr`, documents only, not merged). Capabilities `CAP-002`, `CAP-005`.
 
-Status: **implemented and verified on a disposable database. `0228-program-joining-and-my-sites` is on primary since 2026-12-28 05:58 UTC. The product owner directed the merge to main without waiting for CI; `verify` and `browser-regression` had not run on this code.**
+Status: **implemented and verified on a disposable database. `0228-program-joining-and-my-sites` is on primary since 2026-12-28 05:58 UTC. The product owner directed the merge to main without waiting for CI. Both CI jobs later passed on main (`839d9fa6`), and the live API has carried it since 2026-12-28.**
 
 ## Meaningful changes
 
@@ -30,7 +30,7 @@ Status: **implemented and verified on a disposable database. `0228-program-joini
 ## Remaining work
 
 - Let staff record or change the sites of a program that is already offered.
-- Confirm the API release that carries this. See [the primary application](2026-12-28-primary-0225-0228.md).
+- No page has been opened with a signed-in production account. See [the primary application](2026-12-28-primary-0225-0228.md).
 - The handoff names `0225` for this package. `0225` is family accounts. The product owner allocates the numbers.
 
 ## References

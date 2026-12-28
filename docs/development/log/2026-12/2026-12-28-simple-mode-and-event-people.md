@@ -2,7 +2,7 @@
 
 Date: 2026-12-28. Product-owner directed: "Build both". Capabilities `CAP-017` and organization setup.
 
-Status: **implemented and verified on a disposable database. 0231 and 0232 are registered after 0230, both release first. The product owner directed merging and applying them to primary once 0230 is in ("Merge and go live").**
+Status: **merged to main and applied to primary at 2026-12-28 07:33 UTC, before the API release and before CI finished, as the product owner directed ("Can you skip the full verify, checks and tests and merge and migrate").**
 
 ## Meaningful changes
 
@@ -21,11 +21,12 @@ Status: **implemented and verified on a disposable database. 0231 and 0232 are r
 
 - `event_people_across_scopes.sql` failed before the change and passes after it. The full scenario run passes with both.
 - `organization-structure.test.ts` runs the API as `becomuna_api_runtime`: defaults, saving once, refusing No with two sites, refusal for outsiders and teachers, and a site teacher refused before their role and found and invited after it.
-- API and web unit tests, lint, types, architecture, Brentwood, migration and documentation checks pass. The production web build was checked in a browser with a new organization. Every API integration suite passes, run one file at a time. Neither CI job has run on this code.
+- API and web unit tests, lint, types, architecture, Brentwood, migration and documentation checks pass. The production web build was checked in a browser with a new organization. Every API integration suite passes, run one file at a time. CI on the merged commit `b73df80a` then failed twice, both on tests that expected the old behavior: the browser regression picked a program operation in an organization with one, and `launch-workflows.test.ts` treated a teacher of the same operation as an outsider. The tests now cover both modes and use a teacher of another organization. The full browser regression passes locally.
+- On primary, read only: the reported teacher counts for the operation, and nobody counts without a tie to the organization that runs it.
 
 ## Remaining work
 
-- After the release, apply 0231 and 0232 to primary and record them in [the register](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md).
+- Confirm the API release that carries `getOrganizationStructure`. Until it is live, screens show every level.
 
 ## References
 

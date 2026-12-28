@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
@@ -12,6 +13,7 @@ import {
   adminPsql,
   adminRead,
   disposableRun,
+  listen,
   startDisposableApi,
 } from './support/disposable-api.js';
 import { createR2Storage } from '../../src/modules/files/storage.js';
@@ -45,7 +47,20 @@ void test(
   async () => {
     // Controlled private-storage provider for the classroom video upload.
     const classroomVideoBytes = Buffer.alloc(128);
-    const fileStorage = createR2Storage(
+    // The API reads captions itself, so the provider answers for them.
+    const captionBytes = Buffer.from(
+      'WEBVTT\n\n00:00.000 --> 00:02.000\nWelcome to class.\n',
+    );
+    const provider = createServer((_request, response) => {
+      response.writeHead(200, {
+        'Content-Length': String(captionBytes.length),
+        'Content-Type': 'text/vtt',
+      });
+      response.end(captionBytes);
+    });
+    const captionUrl = `http://127.0.0.1:${await listen(provider)}/captions`;
+    let held = { bytes: classroomVideoBytes, contentType: 'video/mp4' };
+    const videoStorage = createR2Storage(
       {
         accountId: 'a'.repeat(32),
         bucket: 'test-private',
@@ -55,14 +70,23 @@ void test(
       },
       () =>
         Promise.resolve(
-          new Response(new Uint8Array(classroomVideoBytes), {
+          new Response(new Uint8Array(held.bytes), {
             headers: {
-              'Content-Length': String(classroomVideoBytes.length),
-              'Content-Type': 'video/mp4',
+              'Content-Length': String(held.bytes.length),
+              'Content-Type': held.contentType,
             },
           }),
         ),
     );
+    const fileStorage = {
+      ...videoStorage,
+      createDownload: (
+        ...[object, seconds]: Parameters<typeof videoStorage.createDownload>
+      ) =>
+        object.contentType === 'text/vtt'
+          ? captionUrl
+          : videoStorage.createDownload(object, seconds),
+    };
     const api = await startDisposableApi({
       database: DATABASE,
       poolMax: 3,
@@ -172,6 +196,41 @@ void test(
         ).response.status,
         200,
       );
+      held = { bytes: captionBytes, contentType: 'text/vtt' };
+      const captionUpload = await client.POST('/api/v1/files/uploads', {
+        body: {
+          operationId: IDS.operation,
+          contentType: 'text/vtt',
+          size: captionBytes.length,
+          sha256: createHash('sha256').update(captionBytes).digest('hex'),
+          idempotencyKey: 'ws03-classroom-captions-upload',
+        },
+      });
+      const captionId = captionUpload.data?.uploadId ?? '';
+      for (const step of ['complete', 'activate'] as const) {
+        const stepped = await client.POST(
+          `/api/v1/operations/{operationId}/files/uploads/{uploadId}/${step}`,
+          {
+            params: {
+              path: { operationId: IDS.operation, uploadId: captionId },
+            },
+          },
+        );
+        assert.equal(
+          stepped.response.status,
+          200,
+          JSON.stringify(stepped.error),
+        );
+      }
+      held = { bytes: classroomVideoBytes, contentType: 'video/mp4' };
+      const captionRights = await client.POST('/api/v1/curriculum/rights', {
+        body: {
+          operationId: IDS.operation,
+          assetId: captionId,
+          idempotencyKey: 'ws03-classroom-captions-rights',
+        },
+      });
+      assert.equal(captionRights.response.status, 200);
       const draft = await client.POST('/api/v1/curriculum/drafts', {
         body: {
           operationId: IDS.operation,
@@ -189,6 +248,11 @@ void test(
                       title: 'Facilitated instructional video',
                       kind: 'video',
                       assetId: classroomVideoAssetId,
+                    },
+                    {
+                      title: 'Captions',
+                      kind: 'other',
+                      assetId: captionId,
                     },
                   ],
                 },
@@ -812,6 +876,16 @@ void test(
         JSON.stringify(facilitatorMedia.error),
       );
       assert.equal(facilitatorMedia.data?.assetId, classroomVideoAssetId);
+      const captions = () =>
+        client.GET('/api/v1/class-runs/{runId}/media/{assetId}/captions', {
+          params: { path: { runId, assetId: classroomVideoAssetId } },
+        });
+      const captioned = await captions();
+      assert.equal(
+        captioned.data?.captions,
+        captionBytes.toString(),
+        JSON.stringify(captioned.error),
+      );
       assert.equal(facilitatorMedia.data?.expiresInSeconds, 60);
       assert.equal(
         new URL(facilitatorMedia.data?.url ?? '').protocol,
@@ -915,6 +989,7 @@ void test(
         { params: { path: { runId, assetId: classroomVideoAssetId } } },
       );
       assert.equal(outsiderMedia.response.status, 404);
+      assert.equal((await captions()).response.status, 404);
       const outsiderPairing = await client.POST(
         '/api/v1/class-runs/{runId}/device-connections',
         {
@@ -1330,6 +1405,22 @@ void test(
       assert.equal(
         new URL(presentationMedia.data?.url ?? '').protocol,
         'https:',
+      );
+      const shownCaptions = (pairingToken: string) =>
+        publicClient.POST(
+          '/api/v1/class-runs/{runId}/presentation/media/{assetId}/captions',
+          {
+            params: { path: { runId, assetId: classroomVideoAssetId } },
+            body: { pairingToken },
+          },
+        );
+      assert.equal(
+        (await shownCaptions(token)).data?.captions,
+        captionBytes.toString(),
+      );
+      assert.equal(
+        (await shownCaptions('INVALIDPAIRING0001')).data?.captions ?? null,
+        null,
       );
       const deniedPresentationMedia = await publicClient.POST(
         '/api/v1/class-runs/{runId}/presentation/media/{assetId}/download',
@@ -2170,6 +2261,7 @@ void test(
       );
     } finally {
       await api.close();
+      provider.close();
     }
   },
 );

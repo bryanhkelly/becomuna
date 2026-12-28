@@ -13,12 +13,18 @@ import { useApiContext } from '../lib/api-context';
 import { useOrganizationStructure } from '../lib/use-organization-structure.js';
 import { useSdkQuery } from '../lib/query';
 import { recordPath } from '../lib/record-routes.js';
+import {
+  AdmissionLevels,
+  DeploymentSites,
+} from '../components/deployment-settings.js';
 import { OfferingRequirementsPanel } from '../components/program-requirements/offering-requirements-panel.js';
 
 export function DeploymentDetailPage() {
   const { deploymentId = '' } = useParams();
   const { context, configured, client: api } = useApiContext();
   const { scopeKey, session } = useSession();
+  const may = (capability: string) =>
+    session?.workspace.capabilities.includes(capability) === true;
   const structure = useOrganizationStructure(
     session?.workspace.organizationId || undefined,
   ).data;
@@ -133,8 +139,26 @@ export function DeploymentDetailPage() {
       selectedTab={tab}
       onTabChange={setTab}
       onRetry={() => void query.refetch()}
-      additionalTabs={
-        record?.offeringVersionId
+      additionalTabs={[
+        ...(record && may('write_catalog')
+          ? [
+              {
+                id: 'sites',
+                label: 'Sites',
+                content: <DeploymentSites deploymentId={deploymentId} />,
+              },
+            ]
+          : []),
+        ...(record && may('write_enrollment')
+          ? [
+              {
+                id: 'seats',
+                label: 'Seats by grade',
+                content: <AdmissionLevels deploymentId={deploymentId} />,
+              },
+            ]
+          : []),
+        ...(record?.offeringVersionId
           ? [
               {
                 id: 'requirements',
@@ -146,8 +170,8 @@ export function DeploymentDetailPage() {
                 ),
               },
             ]
-          : []
-      }
+          : []),
+      ]}
       actions={
         configured ? (
           <>

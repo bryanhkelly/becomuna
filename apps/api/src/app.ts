@@ -83,6 +83,9 @@ import type { DomainProvider } from './modules/launch/domain-provider.js';
 import { registerLaunchRoutes } from './modules/launch/routes.js';
 import { registerCurriculumPlanImportRoutes } from './modules/programs/curriculum-plan-import-routes.js';
 import { registerApplicationDocumentRoutes } from './modules/files/application-document-files.js';
+import { registerLearnerRequestRoutes } from './modules/learning/learner-request-routes.js';
+import { registerLessonContentRoutes } from './modules/programs/lesson-content-routes.js';
+import { registerProgramSupportRoutes } from './modules/programs/program-support-routes.js';
 import { registerAdmissionRecordRoutes } from './modules/programs/admission-record-routes.js';
 import { registerProgramsRoutes } from './modules/programs/routes.js';
 import {
@@ -655,6 +658,9 @@ export async function createApp(
   registerFileUploadRoutes(app, database, fileStorage, fileScanner);
   registerSiteComplianceFileRoutes(app, database, fileStorage, fileScanner);
   registerAdmissionRecordRoutes(app, database);
+  registerProgramSupportRoutes(app, database);
+  registerLessonContentRoutes(app, database);
+  registerLearnerRequestRoutes(app, database);
   registerApplicationDocumentRoutes(app, database, fileStorage, fileScanner);
   registerConferenceRoutes(app, database);
   registerPeopleRoutes(app, database);

@@ -1,4 +1,5 @@
 import { useAddressName } from '../lib/use-address-name.js';
+import { ClassLessonGuides } from '../components/lesson-content.js';
 import { InternalMessagesPanel } from '../components/internal-messages-panel.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { iterateCollection } from '@becomuna/sdk';
@@ -435,6 +436,17 @@ export function StaffClassWorkspacePage() {
           content:
             selectedTab === 'announcements' ? (
               <ClassAnnouncementsPanel
+                key={`${scopeKey}:${classId}`}
+                classId={classId}
+              />
+            ) : null,
+        },
+        {
+          id: 'lesson-guides',
+          label: 'Lesson guides',
+          content:
+            selectedTab === 'lesson-guides' ? (
+              <ClassLessonGuides
                 key={`${scopeKey}:${classId}`}
                 classId={classId}
               />

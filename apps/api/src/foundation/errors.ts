@@ -113,6 +113,33 @@ const familySaleRefusals: readonly (readonly [string, string])[] = [
   ],
 ];
 
+/** What staff can act on when a program, admission or lesson change is refused. */
+const programRefusals: readonly (readonly [string, string])[] = [
+  [
+    'classes of this program meet at a site you left out',
+    'Classes of this program meet at a site you left out. Move or cancel those sessions first, or keep the site.',
+  ],
+  [
+    'this program has ended',
+    'This program has ended, so its sites stay as they are.',
+  ],
+  [
+    'choose sites this operation runs',
+    'Choose at least one active site of the organization that runs this program.',
+  ],
+  [
+    'no seats are left for this grade or level',
+    'No seats are left for this grade or level. Raise its limit, or put the applicant on the waitlist.',
+  ],
+  ['list each grade or level once', 'List each grade or level once.'],
+  [
+    'an approved or published course cannot change',
+    'An approved or published course version cannot change.',
+  ],
+  ['this request was already answered', 'This request was already answered.'],
+  ['this request is closed', 'This request is closed.'],
+];
+
 const completionRefusals: readonly (readonly [string, string])[] = [
   [
     'verified learning time requirement unmet',
@@ -298,6 +325,7 @@ function translateKnownDatabaseError(error: unknown): ApiError {
     }
     const completionRefusal = [
       ...completionRefusals,
+      ...programRefusals,
       ...familySaleRefusals,
     ].find(([text]) => message.includes(text));
     if (completionRefusal) {

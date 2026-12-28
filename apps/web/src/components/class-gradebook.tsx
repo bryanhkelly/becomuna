@@ -16,6 +16,7 @@ import { localDateTimeInstant } from '../lib/personal-calendar.js';
 import { useSdkQuery } from '../lib/query.js';
 import { scoredByHand } from '../lib/score-grid.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { StaffLearnerRequests } from './learner-requests.js';
 import { ClassScoreGrid } from './class-score-grid.js';
 import {
   formText,
@@ -412,6 +413,12 @@ export function ClassGradebook({
   ];
   return (
     <Stack>
+      <Panel
+        title="Questions about grades"
+        description="Learners and families asking you to look at a grade again."
+      >
+        <StaffLearnerRequests classId={classId} />
+      </Panel>
       <Panel
         title="Current grades"
         description="Where each learner stands from the work graded so far. This is not a final grade."

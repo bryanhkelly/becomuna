@@ -14,6 +14,7 @@ import {
 import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ContactDrawer } from '../components/contact-drawer.js';
+import { InviteFamiliesDrawer } from '../components/invite-families-drawer.js';
 import { AddPersonDrawer } from '../components/add-person-drawer.js';
 import { unwrap } from '../lib/api.js';
 import { requestErrorMessage } from '../lib/api-error.js';
@@ -474,6 +475,7 @@ export function MyPeoplePage({
       : []),
   ];
   const [adding, setAdding] = useState(false);
+  const [invitingFamilies, setInvitingFamilies] = useState(false);
   // Reloads an organization's directory after an invitation from Add.
   const [invited, setInvited] = useState(0);
   const invitable = (destinations.data?.organizations ?? []).filter(
@@ -873,28 +875,46 @@ export function MyPeoplePage({
           ),
         };
   const addButton = (
-    <Button
-      onClick={() => {
-        contactCommand.reset();
-        setAdding(true);
-      }}
-    >
-      Add a person
-    </Button>
+    <>
+      <Button
+        onClick={() => {
+          contactCommand.reset();
+          setAdding(true);
+        }}
+      >
+        Add a person
+      </Button>
+      {invitable.length > 0 ? (
+        <Button variant="outline" onClick={() => setInvitingFamilies(true)}>
+          Invite families
+        </Button>
+      ) : null}
+    </>
   );
   const addDrawer = (
-    <AddPersonDrawer
-      open={adding}
-      organizations={invitable}
-      contactPending={contactCommand.pending}
-      contactError={contactCommand.error}
-      onSaveContact={saveContact}
-      onInvited={() => {
-        setInvited((count) => count + 1);
-        void colleagues.refetch();
-      }}
-      onClose={() => setAdding(false)}
-    />
+    <>
+      <AddPersonDrawer
+        open={adding}
+        organizations={invitable}
+        contactPending={contactCommand.pending}
+        contactError={contactCommand.error}
+        onSaveContact={saveContact}
+        onInvited={() => {
+          setInvited((count) => count + 1);
+          void colleagues.refetch();
+        }}
+        onClose={() => setAdding(false)}
+      />
+      <InviteFamiliesDrawer
+        open={invitingFamilies}
+        organizations={invitable}
+        onInvited={() => {
+          setInvited((count) => count + 1);
+          void colleagues.refetch();
+        }}
+        onClose={() => setInvitingFamilies(false)}
+      />
+    </>
   );
   // One People page: choosing an organization shows its directory, with the
   // invitations and access tools the reader may use there.

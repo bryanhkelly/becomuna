@@ -16,6 +16,7 @@ import {
   syntheticNativeEmail,
   syntheticNativePersonas,
 } from './synthetic-native-personas.mjs';
+import { programSettingsJourney } from './program-settings-browser-journey.mjs';
 import { seedClassroomConnectBrowser } from './classroom-connect-browser-seed.mjs';
 import { runGradebookJourney } from './gradebook-browser-journey.mjs';
 
@@ -2984,6 +2985,33 @@ try {
               exact: true,
             }),
           });
+          // With one operation a registrar's role covers the organization, and
+          // no other level is offered.
+          await form.getByLabel(/^Role /).selectOption('registrar');
+          const places = form.getByLabel(/^Applies to/).locator('option');
+          await places
+            .filter({ hasText: 'Whole organization' })
+            .waitFor({ state: 'attached' });
+          await managerPage.waitForFunction(
+            () =>
+              ![...globalThis.document.querySelectorAll('option')].some(
+                (option) => option.textContent === 'Program operation',
+              ),
+          );
+          // An organization that runs separate programs chooses among them.
+          const answerStructure = async (multipleOperations) => {
+            const answered = await manager.client.PUT(
+              '/api/v1/organizations/{organizationId}/structure',
+              {
+                headers,
+                params: { path: { organizationId: scope.organizationId } },
+                body: { multipleSites: false, multipleOperations },
+              },
+            );
+            assert.equal(answered.response.status, 200);
+          };
+          await answerStructure(true);
+          await managerPage.reload();
           await form.getByLabel(/^Given name/).fill('Pending');
           await form.getByLabel(/^Family name/).fill('Registrar');
           await form.getByLabel(/^Email/).fill(email);
@@ -3029,6 +3057,7 @@ try {
             scope.operationId,
           );
           const invitation = await response.json();
+          await answerStructure(false);
           const staffRow = managerPage
             .getByRole('row')
             .filter({ hasText: email });
@@ -7055,6 +7084,17 @@ try {
       .getByRole('button', { name: 'Try again', exact: true })
       .click();
     await assertWorkspace(leaderPage);
+    await programSettingsJourney({
+      webUrl,
+      evidence,
+      deploymentId: '1000000b-0000-4000-8000-000000000005',
+      family,
+      openChild,
+      registrarPage,
+      leaderPage,
+      inspect,
+    });
+    process.stdout.write('Program settings browser journeys passed.\n');
     // A teacher has no authority over the organization, so an old address
     // opens none of its sections.
     const teacherRecord = await openSchoolPage('teacher');
