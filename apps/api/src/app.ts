@@ -26,6 +26,10 @@ import {
   sessionStateHeader,
   failureForLog,
 } from './foundation/errors.js';
+import {
+  clientRefusal,
+  protectionHeaders,
+} from './foundation/http-protection.js';
 import { uuidPattern, validationFields } from './foundation/http.js';
 import {
   createIdentityVerifier,
@@ -484,6 +488,7 @@ export async function createApp(
         : request.id;
     request.id = requestId;
     reply.header('x-request-id', requestId);
+    reply.headers(protectionHeaders);
     enterRequestSelection(readRequestSelection(request.headers));
   });
 
@@ -537,16 +542,21 @@ export async function createApp(
         correlationId: request.id,
       });
     }
-    request.log.error({ error }, 'Unhandled request failure');
-    return reply
-      .status(
-        error.statusCode && error.statusCode < 500 ? error.statusCode : 500,
-      )
-      .send({
-        code: 'internal_error',
-        message: 'An unexpected error occurred.',
+    const refusal = clientRefusal(error.statusCode);
+    if (refusal) {
+      request.log.warn({ error }, 'Request refused');
+      return reply.status(refusal.status).send({
+        code: refusal.code,
+        message: refusal.message,
         correlationId: request.id,
       });
+    }
+    request.log.error({ error }, 'Unhandled request failure');
+    return reply.status(500).send({
+      code: 'internal_error',
+      message: 'An unexpected error occurred.',
+      correlationId: request.id,
+    });
   });
 
   app.get(
