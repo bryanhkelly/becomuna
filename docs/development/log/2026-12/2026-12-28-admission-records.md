@@ -24,7 +24,8 @@ Status: **implemented and verified on a disposable database, on `claude/tender-w
 
 ## Verification
 
-VERIFICATION
+- `admission-records.test.ts` runs the API as `becomuna_api_runtime`: answers saved while a draft and fixed once submitted; a change removes the signature; staff enter answers from paper but cannot sign; a document counts only once its file is verified and clean, and a family cannot review its own; staff enter an applicant who has no account, and the same person twice is refused; leaving the program ends every class place and offers the seat to the next person.
+- The full integration suite, unit tests, scenario checks, reporting upgrade, and fresh-against-upgraded catalog comparison pass on a disposable database with `0224` to `0227` registered temporarily. The two CI jobs have not run on this branch.
 
 ## Remaining work
 

@@ -5413,12 +5413,12 @@ try {
     await family
       .getByText('Nothing for Mila Harbor is waiting for your answer.')
       .waitFor();
-    // Released results open from the child's class and lead back to the child.
+    // Assigned work and released results open from the child's class and lead back to the child.
     await family
       .getByRole('link', { name: 'Grades in Family clay studio' })
       .click();
     await family
-      .getByRole('heading', { name: 'Released results in Family clay studio' })
+      .getByRole('heading', { name: 'Work and results in Family clay studio' })
       .waitFor();
     await family.getByText('No released gradebook items').waitFor();
     await inspect(family, 'guardian child class results', 390);
