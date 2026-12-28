@@ -12,6 +12,7 @@ import { Link, useParams } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useApiContext } from '../lib/api-context.js';
+import { useOrganizationStructure } from '../lib/use-organization-structure.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { commandState, queryView } from '../lib/page-state.js';
@@ -63,6 +64,9 @@ export function FacilitatorSessionPage() {
 function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   const { context } = useApiContext();
   const { headers, scopeKey, session: account } = useSession();
+  const structure = useOrganizationStructure(
+    account?.workspace.organizationId || undefined,
+  ).data;
   const client = useMemo(() => createApi(context), [context]);
   const [pending, setPending] = useState<string>();
   const [notice, setNotice] = useState<string>();
@@ -721,7 +725,9 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               { label: 'State', value: session.state },
               { label: 'Starts', value: dateTime(session.startsAt) },
               { label: 'Ends', value: dateTime(session.endsAt) },
-              { label: 'Operation', value: session.operationId },
+              ...(structure?.multipleOperations === false
+                ? []
+                : [{ label: 'Operation', value: session.operationId }]),
               {
                 label: 'Class',
                 value: (

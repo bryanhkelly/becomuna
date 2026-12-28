@@ -65,6 +65,8 @@ import {
   SiteNewPage,
 } from './route-pages.js';
 import { publicDocumentLinks } from './content/public-documents.js';
+import { showsOperation } from './lib/organization-structure.js';
+import { useOrganizationStructure } from './lib/use-organization-structure.js';
 import { webConfiguration } from './lib/config.js';
 import { siteOwnDomain } from './lib/public-website.js';
 import { RoleWorkspaceRoute, WorkspaceRoutes } from './workspace-routes.js';
@@ -474,6 +476,9 @@ function ContextControls() {
     operationId,
     error,
   } = useSession();
+  const structure = useOrganizationStructure(
+    session?.workspace.organizationId || undefined,
+  );
   const navigate = useNavigate();
   const [confirmation, setConfirmation] = useState<{
     action: () => void | Promise<void>;
@@ -527,7 +532,7 @@ function ContextControls() {
           }
         }}
       />
-      {operations.length ? (
+      {showsOperation(operations.length, structure.data) ? (
         <ProductContextSwitcher
           label="Operation"
           kind="workspace"

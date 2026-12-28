@@ -25,6 +25,8 @@ import {
   useAdministrationForm,
 } from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
+import { onlyScopeId } from '../lib/organization-structure.js';
+import { useOrganizationStructure } from '../lib/use-organization-structure.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
@@ -159,6 +161,10 @@ export function OrganizationPage() {
       : null,
   );
 
+  const structure = useOrganizationStructure(organizationId).data;
+  const onlyOperation = onlyScopeId('operation', structure);
+  const oneOperation =
+    structure?.multipleOperations === false && structure.operationCount > 0;
   const operationOptions = (
     (operations.data?.items ?? []) as readonly Operation[]
   ).map((operation) => ({ value: operation.id, label: operation.name }));
@@ -185,12 +191,12 @@ export function OrganizationPage() {
   });
   const createSite = useAdministrationForm({
     initial: {
-      operationId: '',
+      operationId: onlyOperation,
       name: '',
       kind: '',
       timezone: 'America/Los_Angeles',
     },
-    draftKey: `${organizationId}:create-site`,
+    draftKey: `${organizationId}:create-site:${onlyOperation}`,
     validate: (draft) =>
       formErrors({
         operationId: choiceError(draft.operationId, operationOptions, true),
@@ -238,22 +244,27 @@ export function OrganizationPage() {
               value: <code>{data.id}</code>,
             },
           ],
-          operations: {
-            rows: ((operations.data?.items ?? []) as readonly Operation[]).map(
-              (item) => ({
-                id: item.id,
-                name: item.name,
-                kind: codeLabel(item.kind),
-                status: { label: codeLabel(item.status), tone: 'neutral' },
+          // Shown only when the organization runs more than one.
+          ...(oneOperation
+            ? {}
+            : {
+                operations: {
+                  rows: (
+                    (operations.data?.items ?? []) as readonly Operation[]
+                  ).map((item) => ({
+                    id: item.id,
+                    name: item.name,
+                    kind: codeLabel(item.kind),
+                    status: { label: codeLabel(item.status), tone: 'neutral' },
+                  })),
+                  loading: operations.loading ? 'Loading operations.' : false,
+                  ...errorProp(operations.error),
+                  onRetry: () => void operations.refetch(),
+                  description: 'Schools and programs this organization runs.',
+                  caption: 'Operations of this organization',
+                  empty: { title: 'No operations found' },
+                },
               }),
-            ),
-            loading: operations.loading ? 'Loading operations.' : false,
-            ...errorProp(operations.error),
-            onRetry: () => void operations.refetch(),
-            description: 'Schools and programs this organization runs.',
-            caption: 'Operations of this organization',
-            empty: { title: 'No operations found' },
-          },
           sites: {
             rows: ((sites.data?.items ?? []) as readonly Site[]).map(
               (item) => ({
@@ -340,15 +351,25 @@ export function OrganizationPage() {
       {...(canEstablish
         ? {
             commands: {
-              establishOperation: {
-                ...establishOperation,
-                kindOptions: operationKinds,
-              },
-              createSite: {
-                ...createSite,
-                operationOptions,
-                kindOptions: siteKinds,
-              },
+              // A level answered No in setup is not offered here; the answer
+              // changes in Settings.
+              ...(oneOperation
+                ? {}
+                : {
+                    establishOperation: {
+                      ...establishOperation,
+                      kindOptions: operationKinds,
+                    },
+                  }),
+              ...(structure?.multipleSites === false && structure.siteCount > 0
+                ? {}
+                : {
+                    createSite: {
+                      ...createSite,
+                      operationOptions,
+                      kindOptions: siteKinds,
+                    },
+                  }),
             },
           }
         : {})}

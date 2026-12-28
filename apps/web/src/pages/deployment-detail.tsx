@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
+import { useOrganizationStructure } from '../lib/use-organization-structure.js';
 import { useSdkQuery } from '../lib/query';
 import { recordPath } from '../lib/record-routes.js';
 import { OfferingRequirementsPanel } from '../components/program-requirements/offering-requirements-panel.js';
@@ -17,7 +18,10 @@ import { OfferingRequirementsPanel } from '../components/program-requirements/of
 export function DeploymentDetailPage() {
   const { deploymentId = '' } = useParams();
   const { context, configured, client: api } = useApiContext();
-  const { scopeKey } = useSession();
+  const { scopeKey, session } = useSession();
+  const structure = useOrganizationStructure(
+    session?.workspace.organizationId || undefined,
+  ).data;
   const [search] = useSearchParams();
   // `?view=requirements` opens the program requirements from related records.
   const [tab, setTab] = useState(search.get('view') ?? 'overview');
@@ -48,10 +52,14 @@ export function DeploymentDetailPage() {
             subtitle: deploymentId,
             status: { label: record.state || 'Unknown', tone: 'neutral' },
             facts: [
-              {
-                label: 'Operation',
-                value: <code>{record.operationId || '-'}</code>,
-              },
+              ...(structure?.multipleOperations === false
+                ? []
+                : [
+                    {
+                      label: 'Operation',
+                      value: <code>{record.operationId || '-'}</code>,
+                    },
+                  ]),
               {
                 label: 'Program',
                 value: <code>{record.programId || '-'}</code>,

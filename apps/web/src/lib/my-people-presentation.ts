@@ -275,6 +275,14 @@ const invitationRoleScopes: Record<string, readonly string[]> = {
   learner: ['operation', 'site', 'class'],
   guardian: ['organization', 'operation'],
   partner_administrator: ['organization'],
+  organization_administrator: ['organization'],
+  credential_author: ['operation'],
+  credential_approver: ['operation'],
+  credential_issuer: ['operation'],
+  credential_revoker: ['operation'],
+  safeguarding_team: ['organization', 'operation'],
+  health_staff: ['organization', 'operation'],
+  support_coordinator: ['organization', 'operation'],
 };
 
 /** The scope kinds a role may be invited to; every kind before a role is chosen. */

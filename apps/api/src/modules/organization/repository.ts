@@ -1968,6 +1968,45 @@ export function organizationSessionPolicy(sql: Sql, organizationId: string) {
   );
 }
 
+export interface OrganizationStructureRow {
+  multiple_sites: boolean;
+  multiple_operations: boolean;
+  site_count: number;
+  operation_count: number;
+  only_site_id: string | null;
+  only_operation_id: string | null;
+  answered_at: Date | null;
+}
+
+/** Whether the organization uses several sites or operations. */
+export function organizationStructure(sql: Sql, organizationId: string) {
+  return sql.query<OrganizationStructureRow>(
+    'SELECT * FROM becomuna_auth.organization_structure($1)',
+    [organizationId],
+  );
+}
+
+export function setOrganizationStructure(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    multipleSites: boolean;
+    multipleOperations: boolean;
+  },
+) {
+  return sql.query(
+    'SELECT becomuna_auth.set_organization_structure($1,$2,$3,$4,$5)',
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.multipleSites,
+      input.multipleOperations,
+    ],
+  );
+}
+
 export function setOrganizationSessionPolicy(
   sql: Sql,
   input: {
