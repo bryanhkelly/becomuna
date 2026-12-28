@@ -19,6 +19,7 @@ import {
 import {
   createOrganizationEventService,
   createOrganizationService,
+  type InvitationDelivery,
 } from './service.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
@@ -120,6 +121,10 @@ const invitationRecord = recordSchemaOf({
   email: text,
   state: text,
   invitationCode: { type: 'string', minLength: 24, maxLength: 128 },
+  emailDelivery: {
+    type: 'string',
+    enum: ['not_requested', 'accepted', 'unconfirmed', 'unavailable'],
+  },
   invitationExpiresAt: { type: 'string', format: 'date-time' },
 });
 const invitationWithdrawalRecord = recordSchemaOf({
@@ -901,9 +906,14 @@ export function registerOrganizationRoutes(
   server: FastifyInstance,
   database: Database,
   verifier: IdentityVerifier | undefined,
+  invitationDelivery?: InvitationDelivery,
 ): void {
   const app = server.withTypeProvider<SchemaTypes>();
-  const service = createOrganizationService(database, verifier);
+  const service = createOrganizationService(
+    database,
+    verifier,
+    invitationDelivery,
+  );
 
   app.get(
     '/api/v1/organizations',
@@ -1738,6 +1748,7 @@ export function registerOrganizationRoutes(
               enum: [...scopeKinds],
             },
             scopeId: uuidSchema,
+            emailInvitation: { type: 'boolean' },
           },
         },
         response: {

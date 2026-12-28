@@ -10,6 +10,10 @@ import {
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import {
+  projectionPageProperties,
+  projectionPageQuerySchema,
+} from '../../foundation/projection-page.js';
+import {
   amount,
   bool,
   currency,
@@ -136,13 +140,20 @@ export function registerTutoringRoutes(
       schema: {
         ...shared,
         operationId: 'listOrganizationTutoringSales',
+        querystring: projectionPageQuerySchema,
         params: recordSchemaOf({ organizationId: uuidSchema }),
         response: {
-          200: listOf({
-            orderId: uuidSchema,
-            title: text,
-            sessionCount: count,
-            held: count,
+          200: recordSchemaOf({
+            ...projectionPageProperties,
+            items: {
+              type: 'array',
+              items: recordSchemaOf({
+                orderId: uuidSchema,
+                title: text,
+                sessionCount: count,
+                held: count,
+              }),
+            },
           }),
           ...errors,
         },
@@ -152,6 +163,7 @@ export function registerTutoringRoutes(
       return service.sales(
         bearerCredential(request.headers.authorization),
         request.params.organizationId,
+        request.query,
       );
     },
   );

@@ -9,6 +9,7 @@ import {
   setCommandIntent,
 } from '../src/client-lifecycle.js';
 import { namedScope } from '../src/session-scope.js';
+import { iterateCollection } from '../src/index.js';
 
 void test('pure client scope distinguishes represented grants', () => {
   const base = {
@@ -62,4 +63,21 @@ void test('command identity survives retries and rotates only on new intent or a
   resetCommandAttempt(attempt, newKey);
   assert.notEqual(attempt.key, accepted);
   assert.equal(attempt.intent, undefined);
+});
+
+void test('collection iteration stops on a repeated cursor and reports an incomplete collection', async () => {
+  const requests: (string | null)[] = [];
+  const result = await iterateCollection((cursor) => {
+    requests.push(cursor);
+    return Promise.resolve({
+      items: [cursor ?? 'first'],
+      nextCursor: 'second',
+    });
+  });
+  assert.deepEqual(requests, [null, 'second']);
+  assert.deepEqual(result, {
+    items: ['first', 'second'],
+    complete: false,
+    nextCursor: 'second',
+  });
 });

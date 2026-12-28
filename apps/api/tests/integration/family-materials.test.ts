@@ -76,6 +76,7 @@ void test(
       // Private storage serves the declared bytes.
       const scanBytes = Buffer.from('%PDF-1.4 practice pack');
       const scanDigest = createHash('sha256').update(scanBytes).digest('hex');
+      let signingFails = false;
       const fileStorage = createR2Storage(
         {
           accountId: 'a'.repeat(32),
@@ -116,7 +117,13 @@ void test(
               },
             },
           },
-          fileStorage,
+          fileStorage: {
+            ...fileStorage,
+            createDownload(...args) {
+              if (signingFails) throw new Error('Storage signing unavailable');
+              return fileStorage.createDownload(...args);
+            },
+          },
           fileScanner: {
             scan: (object) =>
               Promise.resolve({
@@ -325,8 +332,26 @@ void test(
       assert.ok(
         offered.every((item) => item.children[0]?.personId === learnerId),
       );
-      const order = await buy(pack, 'for-lena', learnerId);
+      const [order, recoveredOrder] = await Promise.all([
+        buy(pack, 'for-lena', learnerId),
+        buy(pack, 'resume-lena', learnerId),
+      ]);
       assert.equal(order.response.status, 200, JSON.stringify(order.error));
+      assert.equal(
+        recoveredOrder.response.status,
+        200,
+        JSON.stringify(recoveredOrder.error),
+      );
+      assert.deepEqual(recoveredOrder.data, order.data);
+      assert.deepEqual(
+        (await buy(pack, 'resume-lena', learnerId)).data,
+        order.data,
+      );
+      assert.equal(
+        (await buy(paidPack, 'resume-lena', learnerId)).response.status,
+        409,
+        'a resumed request remains bound to its original payload',
+      );
       assert.deepEqual(
         (await buy(pack, 'for-lena', learnerId)).data,
         order.data,
@@ -388,6 +413,16 @@ void test(
       const [own] = await mine();
       assert.equal(own?.entitlementId, bought.entitlementId);
       assert.equal(own.forName, null);
+      signingFails = true;
+      assert.equal((await download(own.entitlementId)).response.status, 500);
+      as(admin1);
+      assert.equal(
+        (await sales()).data?.items[0]?.firstDownloadedAt,
+        null,
+        'failed signing did not record an issued link',
+      );
+      as(learner);
+      signingFails = false;
       const file = await download(own.entitlementId);
       assert.equal(file.response.status, 200, JSON.stringify(file.error));
       assert.equal(file.response.headers.get('cache-control'), 'no-store');
@@ -410,6 +445,11 @@ void test(
         (await buy(pack, 'too-late', learnerId)).response.status,
         404,
       );
+      for (const key of ['for-lena', 'resume-lena']) {
+        const replay = await buy(pack, key, learnerId);
+        assert.equal(replay.response.status, 200, JSON.stringify(replay.error));
+        assert.equal(replay.data?.orderId, orderId);
+      }
       assert.equal((await download(bought.entitlementId)).response.status, 200);
     } finally {
       await app?.close();
