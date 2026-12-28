@@ -760,6 +760,13 @@
       "note": "Commands and projections under the application role; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/safety_roles_and_reporting.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/family_materials.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1133,6 +1140,13 @@
       "note": ""
     },
     {
+      "path": "apps/api/tests/integration/safety-roles.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
       "path": "apps/api/tests/integration/gradebook.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 0,
@@ -1339,12 +1353,6 @@
       "module": "programs",
       "need": "A learner or guardian records consent and issues a time-bounded, scoped individual access grant (read_learner) to a teacher assignment; revocation ends it. Assess whether /api/v1/enrollment-consents is the owning operation before adding one.",
       "blocks": ["launch-workflows.test.ts roster consent grant"]
-    },
-    {
-      "capability": "Safeguarding team and reports",
-      "module": "sis",
-      "need": "Assign the safeguarding permissions through a role an administrator can grant, and turn on safeguarding_intake for an operation, so a report can be filed and received.",
-      "blocks": ["child-safety.test.ts overdue report notices"]
     },
     {
       "capability": "Purpose-specific resource grants",

@@ -17,6 +17,19 @@ const bool = { type: 'boolean' } as const;
 const timestamp = { type: 'string', format: 'date-time' } as const;
 const body = { type: 'string', minLength: 1, maxLength: 4000 } as const;
 const label = { type: 'string', minLength: 1, maxLength: 200 } as const;
+/** Turning either on needs who reviewed it, in which role, and when. */
+const reviewedSwitch = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['enabled', 'idempotencyKey'],
+  properties: {
+    enabled: bool,
+    reviewerName: label,
+    reviewerRole: label,
+    reviewedOn: { ...text, format: 'date' },
+    idempotencyKey: idempotencyKeySchema,
+  },
+} as const;
 const shared = { tags: ['SIS'], security: [{ bearerAuth: [] }] };
 const errors = {
   400: errorSchema,
@@ -216,18 +229,7 @@ export function registerSafetyAlertRoutes(
         ...shared,
         operationId: 'setSafetyAlertSetting',
         params: organizationParams,
-        body: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['enabled', 'idempotencyKey'],
-          properties: {
-            enabled: bool,
-            reviewerName: label,
-            reviewerRole: label,
-            reviewedOn: { ...text, format: 'date' },
-            idempotencyKey: idempotencyKeySchema,
-          },
-        },
+        body: reviewedSwitch,
         response: { 200: recordSchemaOf({ enabled: bool }), ...errors },
       },
     },
@@ -235,6 +237,57 @@ export function registerSafetyAlertRoutes(
       service.set(
         credential(request, reply),
         organizationOf(request),
+        request.body,
+      ),
+  );
+  app.get(
+    '/api/v1/organizations/:organizationId/safety-reporting',
+    {
+      schema: {
+        ...shared,
+        operationId: 'listSafetyReporting',
+        params: organizationParams,
+        response: {
+          200: recordSchemaOf({
+            items: {
+              type: 'array',
+              items: recordSchemaOf({
+                operationId: uuidSchema,
+                operationName: text,
+                enabled: bool,
+                teamSize: { type: 'integer', minimum: 0 },
+                reviewerName: { ...text, nullable: true },
+                reviewerRole: { ...text, nullable: true },
+                reviewedOn: { ...text, format: 'date', nullable: true },
+              }),
+            },
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) =>
+      service.reporting(credential(request, reply), organizationOf(request)),
+  );
+  app.put(
+    '/api/v1/organizations/:organizationId/safety-reporting/:operationId',
+    {
+      schema: {
+        ...shared,
+        operationId: 'setSafetyReporting',
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          operationId: uuidSchema,
+        }),
+        body: reviewedSwitch,
+        response: { 200: recordSchemaOf({ enabled: bool }), ...errors },
+      },
+    },
+    async (request, reply) =>
+      service.setReporting(
+        credential(request, reply),
+        organizationOf(request),
+        request.params.operationId,
         request.body,
       ),
   );

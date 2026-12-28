@@ -3,7 +3,7 @@ import { unwrap } from '../lib/api.js';
 import { formatDate } from '../lib/format.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { formText, OperationForm } from './operation-form.js';
+import { ReviewedSwitch, type SwitchReview } from './reviewed-switch.js';
 
 /** Turns safety alerts on after a qualified review, or off at any time. */
 export function SafetyAlertSetting({
@@ -25,13 +25,7 @@ export function SafetyAlertSetting({
       ),
   );
   const current = setting.data;
-  const save = async (body: {
-    enabled: boolean;
-    reviewerName?: string;
-    reviewerRole?: string;
-    reviewedOn?: string;
-    idempotencyKey: string;
-  }) =>
+  const save = async (body: SwitchReview) =>
     unwrap(
       await client.PUT(
         '/api/v1/organizations/{organizationId}/safety-alert-setting',
@@ -65,18 +59,11 @@ export function SafetyAlertSetting({
                 cannot send alerts.
               </Notice>
             )}
-            <OperationForm
-              compact
-              fields={[]}
-              submitLabel="Turn safety alerts off"
-              submitTone="danger"
-              onSubmit={(values) =>
-                save({
-                  enabled: false,
-                  idempotencyKey: formText(values['idempotencyKey']),
-                })
-              }
-              onSuccess={() => setting.refetch()}
+            <ReviewedSwitch
+              name="safety alerts"
+              on
+              save={save}
+              refresh={setting.refetch}
             />
           </Stack>
         ) : current?.ready ? (
@@ -85,45 +72,17 @@ export function SafetyAlertSetting({
               Before you turn this on, have someone qualified review your
               mandatory reporting duties and guardians’ rights to records.
             </Notice>
-            <OperationForm
-              fields={[
-                {
-                  name: 'reviewerName',
-                  label: 'Who reviewed it',
-                  required: true,
-                },
-                {
-                  name: 'reviewerRole',
-                  label: 'Their role or qualification',
-                  required: true,
-                },
-                {
-                  name: 'reviewedOn',
-                  label: 'Date reviewed (YYYY-MM-DD)',
-                  required: true,
-                  validate: (value) =>
-                    /^\d{4}-\d{2}-\d{2}$/.test(formText(value))
-                      ? undefined
-                      : 'Enter the date as YYYY-MM-DD.',
-                },
-              ]}
-              submitLabel="Turn safety alerts on"
-              onSubmit={(values) =>
-                save({
-                  enabled: true,
-                  reviewerName: formText(values['reviewerName']).trim(),
-                  reviewerRole: formText(values['reviewerRole']).trim(),
-                  reviewedOn: formText(values['reviewedOn']),
-                  idempotencyKey: formText(values['idempotencyKey']),
-                })
-              }
-              onSuccess={() => setting.refetch()}
+            <ReviewedSwitch
+              name="safety alerts"
+              on={false}
+              save={save}
+              refresh={setting.refetch}
             />
           </Stack>
         ) : current ? (
           <Notice tone="info">
-            Safety alerts are off. They need a program with safety reporting set
-            up and at least two people on its safeguarding team.
+            Safety alerts are off. First turn on safety reporting for a program,
+            above.
           </Notice>
         ) : null}
       </QueryState>

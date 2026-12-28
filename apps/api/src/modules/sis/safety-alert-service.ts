@@ -251,5 +251,65 @@ export function createSafetyAlertService(database: Database) {
         return { enabled: body.enabled };
       });
     },
+    reporting(credential: string, organizationId: string) {
+      return withActor(database, credential, true, async (sql, principal) => {
+        const result = await sql.query<{
+          operation_id: string;
+          operation_name: string;
+          enabled: boolean;
+          team_size: number;
+          reviewer_name: string | null;
+          reviewer_role: string | null;
+          reviewed_on: string | null;
+        }>(
+          `SELECT operation_id,operation_name,enabled,team_size,reviewer_name,reviewer_role,reviewed_on::text
+           FROM becomuna_auth.list_safety_reporting($1,$2,$3)`,
+          [principal.sessionId, principal.digest, organizationId],
+        );
+        return {
+          items: result.rows.map((row) => ({
+            operationId: row.operation_id,
+            operationName: row.operation_name,
+            enabled: row.enabled,
+            teamSize: row.team_size,
+            reviewerName: row.reviewer_name,
+            reviewerRole: row.reviewer_role,
+            reviewedOn: row.reviewed_on,
+          })),
+        };
+      });
+    },
+    setReporting(
+      credential: string,
+      organizationId: string,
+      operationId: string,
+      body: AlertSetting,
+    ) {
+      return withActor(database, credential, false, async (sql, principal) => {
+        const reviewId = commandId(
+          principal,
+          'safety-reporting-review',
+          operationId,
+          body.idempotencyKey,
+        );
+        await command(
+          sql,
+          'set_safety_reporting($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+          [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            operationId,
+            reviewId,
+            body.enabled,
+            body.reviewerName ?? null,
+            body.reviewerRole ?? null,
+            body.reviewedOn ?? null,
+          ],
+          reviewId,
+        );
+        return { enabled: body.enabled };
+      });
+    },
   };
 }

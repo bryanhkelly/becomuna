@@ -47,6 +47,9 @@ const assignableRoles = [
   'credential_approver',
   'credential_issuer',
   'credential_revoker',
+  'safeguarding_team',
+  'health_staff',
+  'support_coordinator',
 ] as const;
 type AssignableRole = (typeof assignableRoles)[number];
 
