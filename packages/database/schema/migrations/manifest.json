@@ -2250,6 +2250,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0222-approval-dates-and-funding and recorded its artifact checksum",
       "skippedMessage": "skipped 0222-approval-dates-and-funding; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0223-exact-retries-and-conference-overlap",
+      "sql": "0223-exact-retries-and-conference-overlap.sql",
+      "modelSha256": "0e63945b829efc1493fd92f757725d6abd7f9e605209ba9bbb37cb721f520a4d",
+      "schemaSha256": "cd2de16b85b34ab890d7b417c77a35f8db08a1e8aaa3db9c32886a05e0824dff",
+      "artifact": "../forward/0223-exact-retries-and-conference-overlap.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0223-exact-retries-and-conference-overlap and recorded its artifact checksum",
+      "skippedMessage": "skipped 0223-exact-retries-and-conference-overlap; recorded checksum matches the forward artifact"
     }
   ]
 }
