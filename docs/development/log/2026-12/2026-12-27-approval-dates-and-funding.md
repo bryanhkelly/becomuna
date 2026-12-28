@@ -20,7 +20,7 @@ Date: 2026-12-27 UTC. Cycle 6 of [WS-PRODUCT-COHESION](../../work/PRODUCT-COHESI
 
 ## Remaining work
 
-- `0222-approval-dates-and-funding` is release-first and follows `0221-replay-and-policy-owner`. Not applied to primary.
+- `0222-approval-dates-and-funding` is release-first and follows `0221-replay-and-policy-owner`, which is on primary. Not applied to primary.
 - An address closes by date at the next regular reminder pass, not at midnight.
 - Programs carry no site. In an operation with several sites, new programs and classes stay open while any of them is approved. No production operation has several sites.
 

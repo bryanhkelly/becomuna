@@ -14,11 +14,13 @@ It is release-first, because existing commands behave differently. Between the A
 
 ## Verification
 
-On a disposable PostgreSQL 16 database, `integrity-closure.test.ts`, `instruction-delivery.test.ts` and `phase02-closure.test.ts` pass. New cases: a repeated adoption, the same key with a start date, another organization's policy, and a repeated release with a changed event or request. PostgreSQL 18 and the full suites run in CI.
+On a disposable PostgreSQL 16 database, `integrity-closure.test.ts`, `instruction-delivery.test.ts` and `phase02-closure.test.ts` pass. New cases: a repeated adoption, the same key with a start date, another organization's policy, and a repeated release with a changed event or request. `verify` and `browser-regression` passed on `f8cbb15c` (run 52190409972), which is on main.
+
+The product owner approved applying the migration before the merge ("Yes"). It was applied to primary `becomuna_v1` at 2026-12-28 00:13 UTC in one transaction that checked the `0220` ledger row and the artifact checksum. Read back: 221 rows, both function bodies equal to the artifact, execute rights unchanged. Primary held no policy adoptions or activity releases when it was read before the change.
 
 ## Remaining work
 
-- Merge, and primary application with the product owner's go-ahead.
+- Confirm that the API release is live, then close #49 and #59.
 - An adoption made without a start date before this release still conflicts if it is repeated.
 - `verify/cycle5-search` also uses number 0221, which its session released. It needs a new number when that work resumes.
 
