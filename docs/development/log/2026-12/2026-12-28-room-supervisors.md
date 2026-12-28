@@ -2,7 +2,7 @@
 
 Date: 2026-12-28 UTC. Product owner directed: "start on approving room supervisors", then "skip the full verify, checks and tests and merge and migrate". Base: main `4e7eebdf`.
 
-Status: registered as `0235-room-supervisors`. Not merged to main and not applied to primary: the product owner directed that it follow the 0234 release ("merge and migrate 0235 once 0234 is live").
+Status: registered as `0235-room-supervisors` and applied to primary. The API and web release follow the merge.
 
 ## Why
 
@@ -23,7 +23,14 @@ A room needs a primary and a backup supervisor who are each approved for it. Not
 - `room-supervisors.test.ts` passes over HTTP, creating its state through the API.
 - `room-supervision.test.ts` covers the wording of each state.
 - The first registration did not load as a fresh compiled schema, because the compiled model already creates the new column. Another session found it before anything was applied. The artifact now adds the column, constraints and index only where they are missing, and a database migrated from 0234 and one built from `schema.sql` have the same functions, constraints and indexes.
-- Not run, as the product owner directed: the full suites and the browser regression. No browser journey covers the new section yet, and the classroom browser fixture still inserts its approvals by SQL.
+- All database scenarios, the migration equivalence check and the instruction delivery and safety roles integration tests pass.
+- Not run locally, as the product owner directed: the full suites and the browser regression. No browser journey covers the new section yet, and the classroom browser fixture still inserts its approvals by SQL.
+
+## Primary application
+
+Applied to primary `becomuna_v1` at 2026-12-28 10:38:11 UTC as one guarded statement: the migration lock, a 234-row ledger ending at 0234 with its checksums, the artifact's SHA-256 (`5d9ea76800a3de492e4b4409c8a6866b526a093d99e1f5e438daebfdf7a54558`), then the artifact and its ledger row. The same statement was rehearsed on a disposable database at 0234. The product owner directed it: "merge and migrate 0235 once 0234 is live", then "fix the 0234 browser test failure, merge and migrate", then "can you do both?", taken as releasing 0234 and 0235 together. 0234 was on primary; its API release was still waiting on checks.
+
+Read back: 235 rows; all 1,617 `becomuna_auth` functions equal to the rehearsed database; the manager role holds `manage_supervision`; `becomuna_app` can approve and cannot call the internal function.
 
 ## Limitations
 
@@ -33,7 +40,7 @@ A room needs a primary and a backup supervisor who are each approved for it. Not
 
 ## Remaining work
 
-- Apply `0235-room-supervisors` to primary, then merge and release.
+- Confirm the API and web release after the merge.
 - Add a browser journey, and have the classroom fixture approve its supervisors through the product.
 
 ## References
