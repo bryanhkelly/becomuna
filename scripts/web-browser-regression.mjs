@@ -457,6 +457,12 @@ try {
     'apps/web',
   );
   await ready(webUrl, web);
+  // Everything below runs under the policy production sends.
+  assert.match(
+    (await globalThis.fetch(webUrl)).headers.get('content-security-policy') ??
+      '',
+    /script-src 'self';/,
+  );
   browser = await chromium.launch({ headless: true });
 
   // Retain real production sign-in evidence even when backend readiness fails.
@@ -1592,6 +1598,10 @@ try {
       const page = await context.newPage();
       const pageErrors = [];
       page.on('pageerror', (error) => pageErrors.push(error.message));
+      page.on('console', (message) => {
+        if (/content security policy/i.test(message.text()))
+          pageErrors.push(message.text());
+      });
       await page.goto(webUrl);
       await page.evaluate(
         ({ credential, configuration }) => {

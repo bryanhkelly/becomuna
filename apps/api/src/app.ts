@@ -110,6 +110,13 @@ import {
   registerNativeMediaWebhookRoute,
   type NativeMediaWebhookTarget,
 } from './modules/resources/native-media-webhook-routes.js';
+import {
+  createRequestLimiter,
+  defaultRequestLimits,
+  isLimited,
+  type RequestCaller,
+  type RequestLimits,
+} from './foundation/request-limits.js';
 import { registerReportingRoutes } from './modules/reporting/routes.js';
 import { registerSurveyRoutes } from './modules/surveys/routes.js';
 import { registerSisRoutes } from './modules/sis/routes.js';
@@ -218,6 +225,8 @@ export interface AppOverrides {
   launchAssistant?: LaunchConversationAssistant | null;
   /** Connects sites' own domains; null turns it off. Read from the environment when omitted. */
   domainProvider?: DomainProvider | null;
+  /** Requests a minute for one session and one address. */
+  requestLimits?: RequestLimits;
   /** Called after each request that may have changed something. */
   afterWrite?: () => void;
 }
@@ -349,7 +358,7 @@ export async function createApp(
       'x-becomuna-preview-token',
       'x-becomuna-device',
     ],
-    exposedHeaders: [sessionStateHeader],
+    exposedHeaders: [sessionStateHeader, 'retry-after'],
     maxAge: 600,
   };
   // A site's own domain opens its public website, so any origin may use the
@@ -512,6 +521,40 @@ export async function createApp(
     reply.header('x-request-id', requestId);
     reply.headers(protectionHeaders);
     enterRequestSelection(readRequestSelection(request.headers));
+  });
+
+  const limiter = createRequestLimiter(
+    overrides.requestLimits ?? defaultRequestLimits,
+  );
+  // A route open to everyone answers any credential, so proves nothing of one.
+  const callerOf = (request: FastifyRequest): RequestCaller => ({
+    address: request.ip,
+    authorization: request.routeOptions.schema?.security?.some(
+      (scheme) => 'bearerAuth' in scheme,
+    )
+      ? request.headers.authorization
+      : undefined,
+  });
+  app.addHook('onRequest', (request, _reply, done) => {
+    const seconds = isLimited(request.method, request.url)
+      ? limiter.admit(callerOf(request))
+      : undefined;
+    if (seconds === undefined) return done();
+    request.log.warn({ seconds }, 'Request limit reached');
+    done(
+      new ApiError(
+        429,
+        'rate_limited',
+        'Too many requests. Wait a minute and try again.',
+        undefined,
+        { 'retry-after': String(seconds) },
+      ),
+    );
+  });
+  app.addHook('onResponse', (request, reply, done) => {
+    if (reply.statusCode !== 429 && isLimited(request.method, request.url))
+      limiter.answered(callerOf(request), reply.statusCode);
+    done();
   });
 
   const { afterWrite } = overrides;

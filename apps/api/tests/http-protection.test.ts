@@ -28,6 +28,8 @@ void test('the web app is sent the protections its pages rely on', () => {
   for (const name of Object.keys(protectionHeaders)) {
     assert.match(web, new RegExp(`^  ${name}: \\S`, 'im'), name);
   }
+  // Only the app's own script files run: nothing inline, evaluated or remote.
+  assert.match(web, /script-src 'self'(?:;|$)/m);
 });
 
 void test('the API protects every answer and names what it refused', async () => {

@@ -12,6 +12,15 @@ A successful collection is `{ "items": [], "nextCursor": null }`. `limit` is 1 t
 
 The error `code` values used by the foundation are `invalid_request`, `unauthenticated`, `forbidden`, `context_required`, `not_found`, `conflict`, `conflict_revision`, `invalid_precondition`, `unavailable`, `rate_limited`, and `internal_error`.
 
+## Request limits
+
+A signed-in session may send 1,200 requests a minute. Requests without a working session share 1,200 a minute for their network address. Beyond that the answer is 429 `rate_limited` with `Retry-After` in seconds; send nothing until then.
+
+- Sessions are never counted by address, so people at one school do not use up each other's requests.
+- A credential counts against its address only when it is refused. Trying many stops that address; sessions already working there continue.
+- Health checks and signed provider messages (`/api/v1/health`, `/api/v1/providers`, `/api/v1/provider-callbacks`) are not limited.
+- Each API process counts by itself and forgets at restart, so several instances allow several times as much. The limits stop runaway clients and floods. Sign-in, email codes and paid services keep their own stricter limits, which the database holds for every instance.
+
 ## Operation access
 
 Default to the existing opaque-session bearer scheme for every operation. Existing exact health and session-bootstrap routes are the only implicit exceptions. For a legitimate new public or purpose-token operation, WS-00 integrates an explicit component registry `operation_access` record containing `operation_id`, `method` (lowercase), `path`, `mode` (public or purpose-token), `workstream`, `policy`, `test_ref`, `positive` and `negative` evidence markers. A purpose-token record also names `security_scheme`, distinct from bearerAuth and declared in OpenAPI. Component must be verified; demand-driven components must own the activated operation. Public routes explicitly declare operation-level security as an empty array; purpose-token routes explicitly declare only their named scheme. An absent security declaration does not authorize a public operation.
