@@ -2,7 +2,7 @@
 
 Date: 2026-12-28. Product-owner directed: close the admissions and enrollment gaps against CAN OS (`e8a513c`). Capability `CAP-005`.
 
-Status: **implemented and verified on a disposable database, on `claude/tender-wozniak-reks8e`. Not merged, not on primary. The migration number `0226` is allocated and not yet registered.**
+Status: **implemented and verified on a disposable database. `0226-admission-records` is on primary since 2026-12-28 05:49 UTC. The product owner directed the merge to main without waiting for CI; `verify` and `browser-regression` had not run on this code.**
 
 ## Meaningful changes
 
@@ -29,7 +29,7 @@ Status: **implemented and verified on a disposable database, on `claude/tender-w
 
 ## Remaining work
 
-- Register `0226` after `0225`. It only adds to the schema and widens one read, so it can reach primary before the API release.
+- Confirm the API release that carries this. See [the primary application](2026-12-28-primary-0225-0228.md).
 
 ## References
 

@@ -2,7 +2,7 @@
 
 Date: 2026-12-28. Product-owner directed: close the new-family gaps against CAN OS (`e8a513c`). Capabilities `CAP-002`, `CAP-014`.
 
-Status: **implemented and verified on a disposable database, on `claude/tender-wozniak-reks8e`. Not merged, not on primary. The migration number `0225` is allocated and not yet registered.**
+Status: **implemented and verified on a disposable database. `0225-family-self-service` is on primary since 2026-12-28 05:45 UTC. The product owner directed the merge to main without waiting for CI; `verify` and `browser-regression` had not run on this code.**
 
 ## Meaningful changes
 
@@ -22,7 +22,7 @@ Status: **implemented and verified on a disposable database, on `claude/tender-w
 
 ## Remaining work
 
-- Allocate and register the migration. It must reach primary **before** the API release, because every session read calls `actor_participation()`. Until it is registered, integration suites that build their database from the manifest fail on this branch.
+- Confirm the API release that carries this. See [the primary application](2026-12-28-primary-0225-0228.md).
 - A child a school already has on record still needs the school to add the guardian. There is no merge of two records of one child.
 
 ## References
