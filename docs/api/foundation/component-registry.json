@@ -633,6 +633,17 @@
           "negative": "assert.equal(deniedPresentationMedia.response.status, 404)"
         },
         {
+          "operation_id": "getClassroomPresentationCaptions",
+          "method": "post",
+          "path": "/api/v1/class-runs/{runId}/presentation/media/{assetId}/captions",
+          "mode": "public",
+          "workstream": "WS-03",
+          "policy": "Presentation captions require an unexpired pairing token for the running class run and only the video currently in playback focus; they return the text of its verified caption file, and an invalid pairing token or another asset reads as having no captions.",
+          "test_ref": "apps/api/tests/integration/instruction-delivery.test.ts",
+          "positive": "assert.equal(captionsShown.data?.captions, captionBytes.toString())",
+          "negative": "assert.equal(captionsDenied.data?.captions ?? null, null)"
+        },
+        {
           "operation_id": "readCalendarFeed",
           "method": "get",
           "path": "/api/v1/public/calendar-feeds/{token}",
