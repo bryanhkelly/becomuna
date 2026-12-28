@@ -874,9 +874,7 @@ export function App() {
     (displayPairing || displayMatch.params.runId === pairedDisplayRunId),
   );
 
-  // Rechecking a session that is already open keeps the page: replacing it
-  // would close menus and lose what the person has typed.
-  if (restoring && !session) {
+  if (restoring) {
     return (
       <PageFrame id="main-content" tabIndex={-1}>
         <h1 tabIndex={-1}>Restoring your session</h1>
