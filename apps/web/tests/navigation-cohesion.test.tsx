@@ -82,7 +82,7 @@ void test('detail pages highlight exactly one destination', () => {
           'Programs',
           'Curriculum',
           'Marketplace',
-          'Operations',
+          'Site settings',
           'Calendar',
           'Messages',
         ],

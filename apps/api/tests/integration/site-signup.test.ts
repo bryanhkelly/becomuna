@@ -1,113 +1,50 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { accountMailbox } from './support/builders.js';
 import {
-  createBecomunaClient,
-  credentialStore,
-} from '../../../../packages/sdk/src/index.js';
-import { createApp } from '../../src/app.js';
-import { loadConfig } from '../../src/config.js';
+  disposableRun,
+  startDisposableApi,
+  type DisposableApi,
+} from './support/disposable-api.js';
 
-const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
-const supported = Boolean(
-  adminUrl &&
-  process.env['BECOMUNA_DISPOSABLE'] === '1' &&
-  ['localhost', '127.0.0.1', '[::1]'].includes(new URL(adminUrl).hostname),
-);
-const schema = fileURLToPath(
-  new URL('../../../../packages/database/schema/schema.sql', import.meta.url),
-);
-const PASSWORD = 'site-signup-test';
+const DATABASE = 'becomuna_test_site_signup';
 
 void test(
   'anyone creates a site: email-verified sign-up, the signed-in path, retries and organization isolation',
-  { skip: !supported },
+  disposableRun,
   async () => {
-    assert.ok(adminUrl);
-    const databaseName =
-      'becomuna_test_site_signup_' + randomBytes(6).toString('hex');
-    const admin = new URL(adminUrl);
-    admin.pathname = '/postgres';
-    const database = new URL(admin);
-    database.pathname = '/' + databaseName;
-    const psql = (url: URL, sql: string) =>
-      execFileSync(
-        'psql',
-        ['-v', 'ON_ERROR_STOP=1', '-X', '-qAt', '-d', url.toString()],
-        { encoding: 'utf8', input: sql, stdio: ['pipe', 'pipe', 'pipe'] },
-      ).trim();
-
-    psql(admin, 'CREATE DATABASE ' + databaseName);
-    let app: Awaited<ReturnType<typeof createApp>> | undefined;
+    let api: DisposableApi | undefined;
     try {
-      execFileSync(
-        'psql',
-        [
-          '-v',
-          'ON_ERROR_STOP=1',
-          '-X',
-          '-q',
-          '-d',
-          database.toString(),
-          '-f',
-          schema,
-        ],
-        { stdio: 'ignore' },
-      );
-      psql(
-        database,
-        `DO $$ BEGIN
-           CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
-             NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-         EXCEPTION WHEN duplicate_object THEN
-           ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
-         END $$;
-         GRANT becomuna_app TO becomuna_api_runtime;
-         GRANT CONNECT ON DATABASE ${databaseName} TO becomuna_api_runtime;`,
-      );
-      const runtime = new URL(database);
-      runtime.username = 'becomuna_api_runtime';
-      runtime.password = PASSWORD;
-
-      const mailbox = new Map<string, string>();
+      const mailbox = accountMailbox();
       const subjects: string[] = [];
-      app = await createApp(
-        loadConfig({
-          NODE_ENV: 'test',
-          HOST: '127.0.0.1',
-          PORT: '3000',
-          LOG_LEVEL: 'fatal',
-          DATABASE_URL: runtime.toString(),
-          DATABASE_NAME: databaseName,
-          DB_POOL_MAX: '2',
-        }),
-        {
+      const email = mailbox.options.accountEmail;
+      assert.ok(email);
+      api = await startDisposableApi({
+        database: DATABASE,
+        poolMax: 2,
+        app: {
           accountEmail: {
-            from: 'access@example.test',
-            key: randomUUID(),
+            ...email,
             provider: {
               send(message) {
-                const code = message.text.match(/\b[0-9]{8}\b/)?.[0];
-                if (code) mailbox.set(message.deliveryId, code);
                 subjects.push(message.subject);
-                return Promise.resolve({ state: 'accepted' });
+                return email.provider.send(message);
               },
             },
           },
         },
-      );
-      await app.listen({ host: '127.0.0.1', port: 0 });
-      const bound = app.server.address();
-      assert.ok(bound && typeof bound !== 'string');
-      const credentials = credentialStore();
-      const client = createBecomunaClient({
-        baseUrl: `http://127.0.0.1:${bound.port}`,
-        accessToken: credentials.accessToken,
       });
+      const { client, credentials } = api;
+      const psql = api.database.read;
       // Codes are delivered without waiting on the provider; let them land.
       const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+      // The foundation seed holds its own catalog; nothing may be added to it.
+      const catalog = () =>
+        psql(
+          `SELECT (SELECT count(*) FROM programs) + (SELECT count(*) FROM classes)`,
+        );
+      const seededCatalog = catalog();
 
       const founder = {
         email: 'Founder@Example.test',
@@ -133,7 +70,7 @@ void test(
       assert.deepEqual(Object.keys(sent.data ?? {}), ['challengeId']);
       const challengeId = sent.data?.challengeId ?? '';
       await settle();
-      const code = mailbox.get(challengeId) ?? '';
+      const code = mailbox.codes.get(challengeId) ?? '';
       assert.match(code, /^[0-9]{8}$/);
       assert.equal(subjects.at(-1), 'Your code to create your Becomuna site');
 
@@ -166,7 +103,6 @@ void test(
       // Nothing exists until the code is redeemed.
       assert.equal(
         psql(
-          database,
           "SELECT count(*) FROM sites WHERE name='Analytical Learning Center'",
         ),
         '0',
@@ -211,20 +147,13 @@ void test(
       assert.equal(read.data?.kind, 'physical');
       assert.equal(
         psql(
-          database,
           `SELECT name FROM organizations WHERE id='${site.organizationId}'`,
         ),
         'Analytical Community Trust',
       );
 
       // Creating a site publishes nothing and opens nothing.
-      assert.equal(
-        psql(
-          database,
-          `SELECT (SELECT count(*) FROM programs) + (SELECT count(*) FROM classes)`,
-        ),
-        '0',
-      );
+      assert.equal(catalog(), seededCatalog);
 
       // The founder signs in again with their new private access code.
       credentials.replace('');
@@ -235,11 +164,11 @@ void test(
       credentials.replace(signedIn.data?.credential ?? '');
 
       // An email that already has an account gets the same answer and no code.
-      const before = mailbox.size;
+      const before = mailbox.codes.size;
       const again = await request(founder);
       assert.equal(again.response.status, 202);
       await settle();
-      assert.equal(mailbox.size, before);
+      assert.equal(mailbox.codes.size, before);
 
       // Signed in, the founder creates a second site in a new organization.
       const own = {
@@ -300,7 +229,7 @@ void test(
           params: { path: { challengeId: otherId } },
           body: {
             email: 'other.founder@example.test',
-            code: mailbox.get(otherId) ?? '',
+            code: mailbox.codes.get(otherId) ?? '',
             accessCode: 'Other-Founder-2026!',
           },
         },
@@ -325,8 +254,7 @@ void test(
         401,
       );
     } finally {
-      await app?.close();
-      psql(admin, `DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
+      await api?.close();
     }
   },
 );

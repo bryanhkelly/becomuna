@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFile, execFileSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import test from 'node:test';
 import { createDatabase } from '../../src/foundation/database.js';
 import {
@@ -20,77 +18,48 @@ import { dispatchGeneration } from '../../src/modules/ai/generation-dispatch.js'
 import { createGenerationDispatchRepository } from '../../src/modules/ai/generation-dispatch-repository.js';
 import { renderPrivateTextCandidate } from '../../src/modules/instruction/text-candidate.js';
 import { buildSyntheticLesson } from '../knowledge-to-product-fixture.js';
+import {
+  adminPsql,
+  adminPsqlAsync,
+  disposableRun,
+  resetDisposableDatabase,
+  RUNTIME_PASSWORD,
+} from './support/disposable-api.js';
 
-const admin = process.env['BECOMUNA_ADMIN_URL'];
-const disposable = process.env['BECOMUNA_DISPOSABLE'] === '1';
-const local = Boolean(
-  admin &&
-  ['localhost', '127.0.0.1', '[::1]'].includes(new URL(admin).hostname),
+const DATABASE = 'becomuna_test_generation_dispatch';
+const WORKER = 'becomuna_generation_worker_runtime';
+const generationSeed = fileURLToPath(
+  new URL(
+    '../../../../packages/database/schema/fixtures/knowledge-generation-seed.sql',
+    import.meta.url,
+  ),
 );
-
-if (process.env['CI'] === 'true' && (!disposable || !local)) {
-  throw new Error('CI requires a local disposable generation database.');
-}
-
-const root = new URL('../../../../', import.meta.url);
-const execFileAsync = promisify(execFile);
 
 void test(
   'generation dispatch fences concurrent execution and atomically contends for budget',
-  {
-    skip: !disposable || !local ? 'local disposable database required' : false,
-  },
+  disposableRun,
   async () => {
-    if (!admin) throw new Error('Explicit local admin URL required');
-    const suffix = randomBytes(8).toString('hex');
-    const name = 'becomuna_test_generation_' + suffix;
-    const runtime = 'generation_fixture_' + suffix;
-    const password = randomBytes(24).toString('hex');
-    const target = new URL(admin);
-    const maintenance = new URL(admin);
-    maintenance.pathname = '/postgres';
-    target.pathname = '/' + name;
-    const psql = (url: URL, args: string[]) =>
-      execFileSync(
-        'psql',
-        ['-X', '-v', 'ON_ERROR_STOP=1', '-d', url.toString(), ...args],
-        { encoding: 'utf8' },
-      ).trim();
-    const psqlAsync = async (url: URL, args: string[]) => {
-      const { stdout } = await execFileAsync(
-        'psql',
-        ['-X', '-v', 'ON_ERROR_STOP=1', '-d', url.toString(), ...args],
-        { encoding: 'utf8' },
-      );
-      return stdout.trim();
-    };
-    const query = (sql: string) => psql(target, ['-Atq', '-c', sql]);
-    const file = (path: string, variables: string[] = []) =>
-      psql(target, [...variables, '-f', fileURLToPath(new URL(path, root))]);
+    const query = (sql: string) => adminPsql(DATABASE, sql).replace(/\n$/, '');
+    const queryAsync = async (sql: string) =>
+      (await adminPsqlAsync(DATABASE, sql)).replace(/\n$/, '');
 
     const lesson = buildSyntheticLesson();
     const guide = lesson.generation.find(
       ({ spec }) => spec.kind === 'study_guide',
     );
     assert.ok(guide);
-    let createdDatabase = false;
-    let createdRole = false;
     const connections: ReturnType<typeof createDatabase>[] = [];
     try {
-      psql(maintenance, ['-c', 'CREATE DATABASE ' + name]);
-      createdDatabase = true;
-      // Migration 0066 tables and restricted commands are part of schema.sql.
-      file('packages/database/schema/schema.sql');
+      const database = resetDisposableDatabase(DATABASE);
       query(`
         INSERT INTO public.organizations(id,name,legal_name,status)
         VALUES('00000000-0000-4000-8000-000000000001','Generation fixture','Generation fixture','active');
         INSERT INTO public.persons(id,given_name,family_name,status)
         VALUES('00000000-0000-4000-8000-00000000000c','Fixture','Author','active');
       `);
-      file('packages/database/schema/fixtures/knowledge-generation-seed.sql', [
-        '-v',
-        'generation_source_digest=' + lesson.extraction.sourceDigest,
-      ]);
+      adminPsql(DATABASE, '', generationSeed, {
+        generation_source_digest: lesson.extraction.sourceDigest,
+      });
       const reserve = (key: string, digest: string, amount: number) =>
         query(`
           SELECT becomuna_auth.reserve_generation_fixture(
@@ -113,9 +82,7 @@ void test(
         VALUES('${contentionBudget}','00000000-0000-4000-8000-000000000001',100)
       `);
       const reserveContention = (key: string, digest: string) =>
-        psqlAsync(target, [
-          '-Atq',
-          '-c',
+        queryAsync(
           `SELECT becomuna_auth.reserve_generation_fixture(
             '${randomUUID()}','${key}',
             '00000000-0000-4000-8000-000000000001','${contentionBudget}',
@@ -126,7 +93,7 @@ void test(
             'dc000000-0000-4000-8000-000000000004',
             '${digest}','v1',now()+interval '1 hour',60
           )`,
-        ]);
+        );
       const contentionResults = await Promise.all([
         reserveContention('generation-contention-a', guide.digest),
         reserveContention('generation-contention-b', lesson.knowledge.digest),
@@ -148,22 +115,27 @@ void test(
         ),
         '1',
       );
-      psql(maintenance, [
-        '-c',
-        `CREATE ROLE ${runtime} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB NOCREATEROLE`,
-      ]);
-      createdRole = true;
-      query(`GRANT becomuna_generation_worker TO ${runtime};
-        GRANT CONNECT ON DATABASE ${name} TO ${runtime};`);
-      const url = new URL(target);
-      url.username = runtime;
-      url.password = password;
+      query(`
+        DO $$ BEGIN
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${WORKER}') THEN
+            CREATE ROLE ${WORKER} LOGIN PASSWORD '${RUNTIME_PASSWORD}'
+              NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB NOCREATEROLE;
+          ELSE
+            ALTER ROLE ${WORKER} PASSWORD '${RUNTIME_PASSWORD}';
+          END IF;
+        END $$;
+        GRANT becomuna_generation_worker TO ${WORKER};
+        GRANT CONNECT ON DATABASE ${DATABASE} TO ${WORKER};
+      `);
+      const url = new URL(database.runtimeUrl);
+      url.username = WORKER;
+      url.password = RUNTIME_PASSWORD;
       for (let index = 0; index < 2; index++) {
         connections.push(
           createDatabase({
             connectionString: url.toString(),
-            databaseName: name,
-            runtimeRole: runtime,
+            databaseName: DATABASE,
+            runtimeRole: WORKER,
             appRole: 'becomuna_generation_worker',
             poolMax: 1,
           }),
@@ -227,11 +199,9 @@ void test(
       );
       const settlementResults = await Promise.all(
         [0, 1].map(() =>
-          psqlAsync(target, [
-            '-Atq',
-            '-c',
+          queryAsync(
             "SELECT becomuna_auth.settle_generation_fixture('generation-guide',2,10)",
-          ]),
+          ),
         ),
       );
       assert.deepEqual(settlementResults.sort(), ['f', 't']);
@@ -389,12 +359,6 @@ void test(
       );
     } finally {
       await Promise.all(connections.map((connection) => connection.close()));
-      if (createdDatabase) {
-        psql(maintenance, ['-c', 'DROP DATABASE ' + name + ' WITH (FORCE)']);
-      }
-      if (createdRole) {
-        psql(maintenance, ['-c', 'DROP ROLE ' + runtime]);
-      }
     }
   },
 );

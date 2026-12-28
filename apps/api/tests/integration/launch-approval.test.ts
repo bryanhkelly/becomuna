@@ -1,110 +1,27 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { accountMailbox } from './support/builders.js';
 import {
-  createBecomunaClient,
-  credentialStore,
-} from '../../../../packages/sdk/src/index.js';
-import { createApp } from '../../src/app.js';
-import { loadConfig } from '../../src/config.js';
+  disposableRun,
+  startDisposableApi,
+  type DisposableApi,
+} from './support/disposable-api.js';
 
-const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
-const supported = Boolean(
-  adminUrl &&
-  process.env['BECOMUNA_DISPOSABLE'] === '1' &&
-  ['localhost', '127.0.0.1', '[::1]'].includes(new URL(adminUrl).hostname),
-);
-const schema = fileURLToPath(
-  new URL('../../../../packages/database/schema/schema.sql', import.meta.url),
-);
-const PASSWORD = 'launch-approval-test';
+const DATABASE = 'becomuna_test_launch_approval';
 
 void test(
   'A site asks for launch approval and only a platform administrator approves it',
-  { skip: !supported },
+  disposableRun,
   async () => {
-    assert.ok(adminUrl);
-    const databaseName =
-      'becomuna_test_launch_approval_' + randomBytes(6).toString('hex');
-    const admin = new URL(adminUrl);
-    admin.pathname = '/postgres';
-    const database = new URL(admin);
-    database.pathname = '/' + databaseName;
-    const psql = (url: URL, sql: string) =>
-      execFileSync(
-        'psql',
-        ['-v', 'ON_ERROR_STOP=1', '-X', '-qAt', '-d', url.toString()],
-        { encoding: 'utf8', input: sql, stdio: ['pipe', 'pipe', 'pipe'] },
-      ).trim();
-
-    psql(admin, 'CREATE DATABASE ' + databaseName);
-    let app: Awaited<ReturnType<typeof createApp>> | undefined;
+    const mailbox = accountMailbox();
+    let api: DisposableApi | undefined;
     try {
-      execFileSync(
-        'psql',
-        [
-          '-v',
-          'ON_ERROR_STOP=1',
-          '-X',
-          '-q',
-          '-d',
-          database.toString(),
-          '-f',
-          schema,
-        ],
-        { stdio: 'ignore' },
-      );
-      psql(
-        database,
-        `DO $$ BEGIN
-           CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
-             NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-         EXCEPTION WHEN duplicate_object THEN
-           ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
-         END $$;
-         GRANT becomuna_app TO becomuna_api_runtime;
-         GRANT CONNECT ON DATABASE ${databaseName} TO becomuna_api_runtime;`,
-      );
-      const runtime = new URL(database);
-      runtime.username = 'becomuna_api_runtime';
-      runtime.password = PASSWORD;
-
-      const mailbox = new Map<string, string>();
-      app = await createApp(
-        loadConfig({
-          NODE_ENV: 'test',
-          HOST: '127.0.0.1',
-          PORT: '3000',
-          LOG_LEVEL: 'fatal',
-          DATABASE_URL: runtime.toString(),
-          DATABASE_NAME: databaseName,
-          DB_POOL_MAX: '2',
-        }),
-        {
-          accountEmail: {
-            from: 'access@example.test',
-            key: randomUUID(),
-            provider: {
-              send(message) {
-                const code = message.text.match(/\b[0-9]{8}\b/)?.[0];
-                if (code) mailbox.set(message.deliveryId, code);
-                return Promise.resolve({ state: 'accepted' });
-              },
-            },
-          },
-        },
-      );
-      await app.listen({ host: '127.0.0.1', port: 0 });
-      const bound = app.server.address();
-      assert.ok(bound && typeof bound !== 'string');
-      const credentials = credentialStore();
-      const client = createBecomunaClient({
-        baseUrl: `http://127.0.0.1:${bound.port}`,
-        accessToken: credentials.accessToken,
+      api = await startDisposableApi({
+        database: DATABASE,
+        poolMax: 2,
+        app: mailbox.options,
       });
-      const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+      const { client, credentials, database } = api;
 
       /** A new person signs up and creates a site, as /site/new does. */
       const signUp = async (email: string, siteName: string) => {
@@ -120,14 +37,14 @@ void test(
         });
         assert.equal(sent.response.status, 202);
         const challengeId = sent.data?.challengeId ?? '';
-        await settle();
+        const code = await mailbox.codeFor(challengeId);
         const created = await client.POST(
           '/api/v1/site-signups/{challengeId}/completion',
           {
             params: { path: { challengeId } },
             body: {
               email,
-              code: mailbox.get(challengeId) ?? '',
+              code,
               accessCode: 'Setup-Details-2026!',
             },
           },
@@ -178,8 +95,7 @@ void test(
         });
 
       // The reviewer is a platform operator in their own organization.
-      psql(
-        database,
+      database.admin(
         `INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
          SELECT gen_random_uuid(),'${reviewer.personId}',r.id,e.id,now()-interval '1 minute'
          FROM roles r, entity_refs e
@@ -278,8 +194,7 @@ void test(
       assert.equal(approved.data?.decidedBy, 'Grace Hopper');
       assert.equal(approved.data?.authorization?.state, 'approved');
       assert.equal(
-        psql(
-          database,
+        database.read(
           `SELECT kind||':'||state||':'||(issuer_id='${reviewer.site.organizationId}')
            FROM operating_authorizations WHERE operation_id='${site.operationId}'`,
         ),
@@ -374,8 +289,7 @@ void test(
       as('');
       assert.equal((await queue('all')).response.status, 401);
     } finally {
-      await app?.close();
-      psql(admin, `DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
+      await api?.close();
     }
   },
 );
