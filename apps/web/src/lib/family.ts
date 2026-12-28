@@ -17,6 +17,7 @@ export const childSections = [
   'released',
   'transfer',
   'health',
+  'pickup',
   'programs',
 ] as const;
 export type ChildSection = (typeof childSections)[number];
@@ -38,6 +39,7 @@ export const childSectionLabels: Record<
   released: 'released records',
   transfer: 'records transfers',
   health: 'health information',
+  pickup: 'pickup list',
   programs: 'program progress',
 };
 

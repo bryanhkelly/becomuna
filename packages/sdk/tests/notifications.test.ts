@@ -423,6 +423,12 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
     },
     { type: 'organization_alert', organizationId: id, alertId: id },
     { type: 'safeguarding_report', operationId: id, reportId: id },
+    ...(['overdue', 'unattended'] as const).map((stage) => ({
+      type: 'safeguarding_report' as const,
+      operationId: id,
+      reportId: id,
+      stage,
+    })),
     {
       type: 'admission_submitted',
       applicationId: id,

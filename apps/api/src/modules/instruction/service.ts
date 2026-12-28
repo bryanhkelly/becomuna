@@ -1454,6 +1454,7 @@ export function createInstructionService(database: Database) {
               collectorId: row.collector_id,
               givenName: row.given_name,
               familyName: row.family_name,
+              relationship: row.relationship,
             })),
           };
         },

@@ -315,6 +315,7 @@ The production ledger was independently read at 97 rows through `0097-session-pl
 | Public website class actions                                                                                        | WS-LAUNCH-STUDIO                                                       |
 | Website template pack v2 registration                                                                               | WS-LAUNCH-STUDIO                                                       |
 | Launch intelligence durable job admission                                                                           | WS-LAUNCH-STUDIO                                                       |
+| Child pickup, lifting custody holds and overdue safeguarding reports (`candidates/child-safety-workflows.sql`)      | WS-PRODUCT-COHESION                                                    |
 
 No pending candidate is activated by this sequence reconciliation. Verify the actual target ledger, exact checksums and isolated fresh/upgrade acceptance before any separately authorized primary application.
 

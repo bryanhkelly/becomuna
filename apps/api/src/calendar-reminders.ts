@@ -1,11 +1,13 @@
 import { createDatabase } from './foundation/database.js';
+import { issueSafeguardingOverdueNotices } from './modules/communications/safeguarding-overdue.js';
 import { campaignWorkerTarget } from './modules/communications/worker-configuration.js';
 
 /** Upper bound on calendar reminders issued in one pass. */
 const calendarReminderBatch = 500;
 
 /**
- * One calendar reminder pass as the communications worker. It needs no email
+ * One reminder pass as the communications worker: overdue safeguarding
+ * reports, then calendar reminders. It needs no email
  * provider: reminders are in-app notifications, and an opted-in one-day
  * reminder's email is queued for the next dispatch pass. Run it at least
  * every 15 minutes so one-hour reminders arrive on time.
@@ -14,6 +16,7 @@ async function run() {
   const target = campaignWorkerTarget(process.env);
   const database = createDatabase(target.database);
   try {
+    const safeguardingOverdue = await issueSafeguardingOverdueNotices(database);
     const issued = await database.run({ readOnly: false }, async (sql) => {
       const result = await sql.query<{ issued: number }>(
         'SELECT becomuna_auth.issue_calendar_reminders($1) AS issued',
@@ -35,7 +38,9 @@ async function run() {
         (compliance.rows[0]?.issued ?? 0)
       );
     });
-    process.stdout.write(JSON.stringify({ reminders: issued }) + '\n');
+    process.stdout.write(
+      JSON.stringify({ safeguardingOverdue, reminders: issued }) + '\n',
+    );
   } finally {
     await database.close();
   }

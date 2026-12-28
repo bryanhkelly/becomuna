@@ -117,7 +117,13 @@ export type NotificationSubject =
       family: boolean;
     }
   | { type: 'organization_alert'; organizationId: string; alertId: string }
-  | { type: 'safeguarding_report'; operationId: string; reportId: string }
+  | {
+      type: 'safeguarding_report';
+      operationId: string;
+      reportId: string;
+      /** Set when nobody took the report up: `unattended` tells a manager. */
+      stage?: 'overdue' | 'unattended';
+    }
   | {
       type: 'report_card';
       event: 'published' | 'corrected';
@@ -1001,8 +1007,15 @@ export function classifyNotification(notification: {
   if (kind === 'safety' && source === 'safeguarding_report') {
     const operationId = text(payload['operationId']);
     const reportId = text(payload['reportId']);
+    const stage = oneOf(payload['stage'], ['overdue', 'unattended'] as const);
+    if (payload['stage'] !== undefined && !stage) return undefined;
     return operationId && reportId
-      ? { type: 'safeguarding_report', operationId, reportId }
+      ? {
+          type: 'safeguarding_report',
+          operationId,
+          reportId,
+          ...(stage ? { stage } : {}),
+        }
       : undefined;
   }
   if (kind === 'academic' && source === 'report_card') {
@@ -1118,7 +1131,11 @@ export function notificationTitle(subject: NotificationSubject): string {
     case 'organization_alert':
       return 'Urgent notice';
     case 'safeguarding_report':
-      return 'New safety report to review';
+      return subject.stage === 'overdue'
+        ? 'Safety report still waiting'
+        : subject.stage === 'unattended'
+          ? 'Safety report not taken up'
+          : 'New safety report to review';
     case 'admission_submitted':
       return 'New application to review';
     case 'admission_decided':

@@ -18,6 +18,12 @@ Academic years and terms, student placement, custody, student health/support, sa
 
 Institutional records are distinct from community enrollment. Guardian relationships do not automatically authorize every restricted record. Safeguarding and private care information require purpose-specific authority and confidentiality. A safeguarding team member who is or was the learner's guardian, or whom a safety alert is about, is never told of it and cannot find or open it. An organization turns safety alerts on only after a qualified review, and only with two safeguarding team members.
 
+The next rules need the unregistered candidate `child-safety-workflows` ([log](../development/log/2026-12/2026-12-28-child-safety-workflows.md)) and are not live until it is allocated and applied:
+
+- A guardian whose current authority over a child includes custody says who may collect them, on the child's My Family page: themself, or an adult by the legal name on their ID, how they know the child and an optional last day. No ID number is asked for or kept. Guardians see and stop only the people they added. Nobody is added while a custody hold is in effect.
+- A custody hold blocks release to everyone. Lifting it takes two safeguarding team members: one gives the basis and the evidence, another approves. The person who asked can only take the request back. Someone who is or was the child's guardian does neither. Only the program that recorded the hold can lift it.
+- A safeguarding report nobody has taken up is raised again with the people who may review it after one hour, four hours and each full day. After a day, or as soon as nobody is left to review it, the people who manage the organization or program are told that a report is waiting, never what it says or whom it is about.
+
 ## Lifecycle
 
 Create academic context and student placement; manage authorized corrections, conference booking/preparation/completion and restricted care lifecycle. A registrar proposes, authorizes, invites and records a field trip; a guardian signs or declines; a learner sees assigned trips. A guardian sends a health update for registrar review. A guardian requests a records transfer to a named destination; the registrar records the secure handoff. A registrar issues a diploma from an approved graduation decision and may revoke it with a reason.

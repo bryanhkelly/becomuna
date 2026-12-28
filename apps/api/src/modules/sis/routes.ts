@@ -11,6 +11,7 @@ import { sisProjections } from './contracts.js';
 import { createSisService } from './service.js';
 import { registerSafeguardingIntakeRoutes } from './safeguarding-intake-routes.js';
 import { registerSafetyAlertRoutes } from './safety-alert-routes.js';
+import { registerChildReleaseRoutes } from './child-release-routes.js';
 import { registerAttendanceRecordingRoutes } from './attendance-recording-routes.js';
 import { registerStudentSupportLifecycleRoutes } from './student-support-lifecycle-routes.js';
 import { registerSchoolCalendarRoutes } from './school-calendar-routes.js';
@@ -37,6 +38,7 @@ export function registerSisRoutes(
   const app = server.withTypeProvider<SchemaTypes>();
   registerSafeguardingIntakeRoutes(app, database);
   registerSafetyAlertRoutes(app, database);
+  registerChildReleaseRoutes(app, database);
   registerAttendanceRecordingRoutes(app, database);
   registerStudentSupportLifecycleRoutes(app, database);
   registerSchoolCalendarRoutes(app, database);

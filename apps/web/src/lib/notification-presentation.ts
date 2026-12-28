@@ -117,7 +117,10 @@ export function notificationDestination(
     case 'organization_alert':
       return recordPath({ kind: 'alert', alertId: subject.alertId });
     case 'safeguarding_report':
-      return '/student-services/safeguarding';
+      // Managers cannot open the report; they can see who is on the team.
+      return subject.stage === 'unattended'
+        ? '/people'
+        : '/student-services/safeguarding';
   }
 }
 
@@ -255,7 +258,11 @@ function notificationBody(subject: NotificationSubject | undefined): string {
     case 'organization_alert':
       return 'Read this urgent notice now.';
     case 'safeguarding_report':
-      return 'Someone sent a safety report. Review it now.';
+      return subject.stage === 'unattended'
+        ? 'Nobody on the safeguarding team has taken up a safety report. Contact them now. The report itself stays with the team.'
+        : subject.stage === 'overdue'
+          ? 'Nobody has taken up this safety report yet. Review it now.'
+          : 'Someone sent a safety report. Review it now.';
     default:
       return 'Open the related workspace for details.';
   }
@@ -336,7 +343,7 @@ function actionLabel(subject: NotificationSubject): string {
     case 'organization_alert':
       return 'Read alert';
     case 'safeguarding_report':
-      return 'Review report';
+      return subject.stage === 'unattended' ? 'See people' : 'Review report';
   }
 }
 
