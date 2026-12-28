@@ -2,7 +2,7 @@
 
 Date: 2026-12-28 UTC. Product owner directed: "start on approving room supervisors", then "skip the full verify, checks and tests and merge and migrate". Base: main `4e7eebdf`.
 
-Status: implemented as the unregistered candidate `candidates/room-supervisors.sql`. Not merged to main and not applied to primary. It waits for `0231` and `0232` to reach primary and for `0233`, which is claimed for conferences on `verify/allocate-0233`.
+Status: implemented as the unregistered candidate `candidates/room-supervisors.sql`. Not merged to main and not applied to primary. `0235-room-supervisors` is allocated to it on main. It is registered once `0234-program-sites-and-requests` is in the manifest, and applied once 0231 to 0234 are on primary.
 
 ## Why
 
@@ -32,7 +32,7 @@ A room needs a primary and a backup supervisor who are each approved for it. Not
 
 ## Remaining work
 
-- Allocate and register the migration after 0233, apply it to primary, then merge and release.
+- Register `0235-room-supervisors` after 0234, apply it to primary, then merge and release.
 - Add a browser journey, and have the classroom fixture approve its supervisors through the product.
 
 ## References
