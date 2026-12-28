@@ -206,11 +206,12 @@ void test('reviewed administration and registration contracts have explicit fiel
       createStaffInvitation: {
         input: {
           visible: 'givenName familyName email roleCode scopeKind scopeId',
-          internal: 'assignmentId personId accountId grantId contactId',
+          internal:
+            'assignmentId personId accountId grantId contactId emailInvitation',
         },
         output: {
           visible:
-            'email invitationCode invitationExpiresAt roleCode scopeKind scopeId state',
+            'email invitationCode invitationExpiresAt roleCode scopeKind scopeId state emailDelivery',
           internal:
             'assignmentId personId organizationId invitationId accountId',
         },
