@@ -1,3 +1,5 @@
+import { recordSchemaOf } from './http.js';
+
 export const missingWork = {
   type: 'string',
   enum: ['block', 'zero', 'percent', 'exclude'],
@@ -21,3 +23,31 @@ export const gradingSettingsSchema = {
     undated: blockOrExclude,
   },
 } as const;
+
+export const gradingSettingsView = recordSchemaOf({
+  missing: missingWork,
+  missingPercent: { type: 'number', nullable: true },
+  missingGraceDays: { type: 'integer' },
+  ungraded: blockOrExclude,
+  undated: blockOrExclude,
+});
+
+export interface GradingSettings {
+  missing?: 'block' | 'zero' | 'percent' | 'exclude';
+  missingPercent?: number;
+  missingGraceDays?: number;
+  ungraded?: 'block' | 'exclude';
+  undated?: 'block' | 'exclude';
+}
+
+/** The settings a person can see and choose; the calculation method is fixed. */
+export function gradingSettingsOf(settings: Record<string, unknown>) {
+  const percent = settings['missingPercent'];
+  return {
+    missing: settings['missing'] as NonNullable<GradingSettings['missing']>,
+    missingPercent: typeof percent === 'number' ? percent : null,
+    missingGraceDays: Number(settings['missingGraceDays']),
+    ungraded: settings['ungraded'] as NonNullable<GradingSettings['ungraded']>,
+    undated: settings['undated'] as NonNullable<GradingSettings['undated']>,
+  };
+}

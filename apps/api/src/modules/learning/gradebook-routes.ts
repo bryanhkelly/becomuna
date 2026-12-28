@@ -9,9 +9,8 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import {
-  blockOrExclude,
   gradingSettingsSchema,
-  missingWork as missing,
+  gradingSettingsView,
 } from '../../foundation/grading-settings.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
@@ -35,14 +34,6 @@ const dispositions = [
   'ungraded',
   'feedback_only',
 ] as const;
-const settingsView = recordSchemaOf({
-  missing,
-  missingPercent: { type: 'number', nullable: true },
-  missingGraceDays: count,
-  ungraded: blockOrExclude,
-  undated: blockOrExclude,
-});
-
 const bandSchema = {
   type: 'object',
   additionalProperties: false,
@@ -83,6 +74,26 @@ const organizationParams = {
   properties: { organizationId: uuidSchema },
 } as const;
 
+const programParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['organizationId', 'programId'],
+  properties: { organizationId: uuidSchema, programId: uuidSchema },
+} as const;
+const defaultsView = recordSchemaOf({
+  revision: count,
+  settings: gradingSettingsView,
+  locked: flag,
+  source: { type: 'string', enum: ['organization', 'program'] },
+  organizationLocked: flag,
+});
+const defaultsProperties = {
+  settings: gradingSettingsSchema,
+  locked: flag,
+  expectedRevision: { type: 'integer', minimum: 0 },
+  idempotencyKey: idempotency,
+} as const;
+
 const readErrors = {
   400: errorSchema,
   401: errorSchema,
@@ -109,6 +120,8 @@ export function registerGradebookRoutes(
       schema: {
         operationId: 'listClassGradebookItems',
         summary: 'Everything a class grades, for its teachers',
+        description:
+          'An assessment is identified by its administration, before and after its first result.',
         ...shared,
         params: classParams,
         querystring: pageQuerySchema,
@@ -272,6 +285,59 @@ export function registerGradebookRoutes(
       ),
   );
 
+  app.post(
+    '/api/v1/classes/:classId/gradebook-scores',
+    {
+      schema: {
+        operationId: 'recordGradebookScores',
+        summary: 'Score many learners at once; all are recorded or none',
+        ...shared,
+        params: classParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['scores', 'idempotencyKey'],
+          properties: {
+            scores: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 200,
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: [
+                  'itemId',
+                  'classEnrollmentId',
+                  'points',
+                  'expectedHead',
+                ],
+                properties: {
+                  itemId: uuidSchema,
+                  classEnrollmentId: uuidSchema,
+                  points,
+                  expectedHead: { type: 'integer', minimum: 0 },
+                },
+              },
+            },
+            reason: { type: 'string', minLength: 1, maxLength: 1000 },
+            release: flag,
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          200: recordSchemaOf({ recordedCount: count }),
+          ...commandErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.recordScores(
+        bearerCredential(request.headers.authorization),
+        request.params.classId,
+        request.body,
+      ),
+  );
+
   app.get(
     '/api/v1/classes/:classId/current-grades',
     {
@@ -358,10 +424,10 @@ export function registerGradebookRoutes(
                 minPercent: { type: 'number' },
               }),
             },
-            settings: { ...settingsView, nullable: true },
+            settings: { ...gradingSettingsView, nullable: true },
             finalized: flag,
             institutionManaged: flag,
-            defaultSettings: settingsView,
+            defaultSettings: gradingSettingsView,
             defaultsLocked: flag,
           }),
           ...readErrors,
@@ -424,11 +490,7 @@ export function registerGradebookRoutes(
         ...shared,
         params: organizationParams,
         response: {
-          200: recordSchemaOf({
-            revision: count,
-            settings: settingsView,
-            locked: flag,
-          }),
+          200: defaultsView,
           ...readErrors,
         },
       },
@@ -437,6 +499,7 @@ export function registerGradebookRoutes(
       service.defaults(
         bearerCredential(request.headers.authorization),
         request.params.organizationId,
+        null,
       ),
   );
 
@@ -457,12 +520,7 @@ export function registerGradebookRoutes(
             'expectedRevision',
             'idempotencyKey',
           ],
-          properties: {
-            settings: gradingSettingsSchema,
-            locked: flag,
-            expectedRevision: { type: 'integer', minimum: 0 },
-            idempotencyKey: idempotency,
-          },
+          properties: defaultsProperties,
         },
         response: {
           200: recordSchemaOf({ revision: count }),
@@ -474,6 +532,56 @@ export function registerGradebookRoutes(
       service.setDefaults(
         bearerCredential(request.headers.authorization),
         request.params.organizationId,
+        null,
+        request.body,
+      ),
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/programs/:programId/gradebook-defaults',
+    {
+      schema: {
+        operationId: 'getProgramGradebookDefaults',
+        summary: 'Grading settings the program’s new class policies start from',
+        ...shared,
+        params: programParams,
+        response: { 200: defaultsView, ...readErrors },
+      },
+    },
+    async (request) =>
+      service.defaults(
+        bearerCredential(request.headers.authorization),
+        request.params.organizationId,
+        request.params.programId,
+      ),
+  );
+
+  app.post(
+    '/api/v1/organizations/:organizationId/programs/:programId/gradebook-defaults',
+    {
+      schema: {
+        operationId: 'setProgramGradebookDefaults',
+        summary:
+          'Give a program its own settings, or omit them to follow the organization',
+        ...shared,
+        params: programParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['locked', 'expectedRevision', 'idempotencyKey'],
+          properties: defaultsProperties,
+        },
+        response: {
+          200: recordSchemaOf({ revision: count }),
+          ...commandErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.setDefaults(
+        bearerCredential(request.headers.authorization),
+        request.params.organizationId,
+        request.params.programId,
         request.body,
       ),
   );

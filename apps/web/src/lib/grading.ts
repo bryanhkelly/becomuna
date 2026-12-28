@@ -95,6 +95,26 @@ export function gradingSettingsFields(
   ];
 }
 
+/** The settings in one line, for a list of policies. */
+export function gradingSettingsText(settings: GradingSettingsView): string {
+  const label = (
+    choices: readonly { value: string; label: string }[],
+    value: string,
+  ) => choices.find((item) => item.value === value)?.label ?? value;
+  const missing =
+    settings.missing === 'percent'
+      ? `Counts as ${settings.missingPercent ?? 0}%`
+      : label(missingChoices, settings.missing);
+  const grace = settings.missingGraceDays
+    ? ` after ${settings.missingGraceDays} ${settings.missingGraceDays === 1 ? 'day' : 'days'}`
+    : '';
+  return [
+    `Missing: ${missing}${grace}`,
+    `No grade yet: ${label(waitingChoices, settings.ungraded)}`,
+    `No due date: ${label(waitingChoices, settings.undated)}`,
+  ].join(' · ');
+}
+
 /** The settings a submitted form asks for. */
 export function gradingSettingsFrom(
   values: Readonly<Record<string, unknown>>,

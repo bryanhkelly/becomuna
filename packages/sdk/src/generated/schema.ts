@@ -2801,7 +2801,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Everything a class grades, for its teachers */
+        /**
+         * Everything a class grades, for its teachers
+         * @description An assessment is identified by its administration, before and after its first result.
+         */
         get: operations["listClassGradebookItems"];
         put?: never;
         /** Add work done outside Becomuna to the gradebook */
@@ -2824,6 +2827,23 @@ export interface paths {
         put?: never;
         /** Score, excuse, mark missing or clear without a submission */
         post: operations["recordGradebookResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{classId}/gradebook-scores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Score many learners at once; all are recorded or none */
+        post: operations["recordGradebookScores"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2894,6 +2914,24 @@ export interface paths {
         put?: never;
         /** Change the defaults, and say whether classes may differ */
         post: operations["setGradebookDefaults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/programs/{programId}/gradebook-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Grading settings the program’s new class policies start from */
+        get: operations["getProgramGradebookDefaults"];
+        put?: never;
+        /** Give a program its own settings, or omit them to follow the organization */
+        post: operations["setProgramGradebookDefaults"];
         delete?: never;
         options?: never;
         head?: never;
@@ -43110,6 +43148,156 @@ export interface operations {
             };
         };
     };
+    recordGradebookScores: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    scores: {
+                        itemId: string;
+                        classEnrollmentId: string;
+                        points: string;
+                        expectedHead: number;
+                    }[];
+                    reason?: string;
+                    release?: boolean;
+                    idempotencyKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        recordedCount: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     listClassCurrentGrades: {
         parameters: {
             query?: {
@@ -43679,6 +43867,9 @@ export interface operations {
                             undated: "block" | "exclude";
                         };
                         locked: boolean;
+                        /** @enum {string} */
+                        source: "organization" | "program";
+                        organizationLocked: boolean;
                     };
                 };
             };
@@ -43773,6 +43964,282 @@ export interface operations {
             content: {
                 "application/json": {
                     settings: {
+                        /**
+                         * @description Missing work: the teacher decides, counts as zero, counts as missingPercent, or is left out.
+                         * @enum {string}
+                         */
+                        missing?: "block" | "zero" | "percent" | "exclude";
+                        missingPercent?: number;
+                        missingGraceDays?: number;
+                        /** @enum {string} */
+                        ungraded?: "block" | "exclude";
+                        /** @enum {string} */
+                        undated?: "block" | "exclude";
+                    };
+                    locked: boolean;
+                    expectedRevision: number;
+                    idempotencyKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getProgramGradebookDefaults: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                programId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                        settings: {
+                            /**
+                             * @description Missing work: the teacher decides, counts as zero, counts as missingPercent, or is left out.
+                             * @enum {string}
+                             */
+                            missing: "block" | "zero" | "percent" | "exclude";
+                            missingPercent: number | null;
+                            missingGraceDays: number;
+                            /** @enum {string} */
+                            ungraded: "block" | "exclude";
+                            /** @enum {string} */
+                            undated: "block" | "exclude";
+                        };
+                        locked: boolean;
+                        /** @enum {string} */
+                        source: "organization" | "program";
+                        organizationLocked: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    setProgramGradebookDefaults: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                organizationId: string;
+                programId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    settings?: {
                         /**
                          * @description Missing work: the teacher decides, counts as zero, counts as missingPercent, or is left out.
                          * @enum {string}
@@ -76763,6 +77230,19 @@ export interface operations {
                                 label: string;
                                 minPercent: number;
                             }[];
+                            settings: {
+                                /**
+                                 * @description Missing work: the teacher decides, counts as zero, counts as missingPercent, or is left out.
+                                 * @enum {string}
+                                 */
+                                missing: "block" | "zero" | "percent" | "exclude";
+                                missingPercent: number | null;
+                                missingGraceDays: number;
+                                /** @enum {string} */
+                                ungraded: "block" | "exclude";
+                                /** @enum {string} */
+                                undated: "block" | "exclude";
+                            } | null;
                         }[];
                         nextCursor: string | null;
                     };

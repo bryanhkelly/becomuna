@@ -37,6 +37,7 @@ import { useState } from 'react';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { confirmLeave } from '../lib/unsaved-changes.js';
+import { gradeNumber } from '../lib/grading.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { recordWindow } from '../lib/window-state.js';
 import { recordPath } from '../lib/record-routes.js';
@@ -642,7 +643,7 @@ export function StaffClassWorkspacePage() {
                     id: item.id,
                     title: item.title,
                     learner: `${item.givenName} ${item.familyName}`,
-                    points: `${item.points ?? 'No points'}${item.maxPoints ? ` / ${item.maxPoints}` : ''}`,
+                    points: `${item.points === null ? 'No points' : gradeNumber(item.points)}${item.maxPoints ? ` / ${gradeNumber(item.maxPoints)}` : ''}`,
                     detail: `${item.releasedAt ? 'Released' : 'Not released'} · ${item.state} · ${item.disposition} · revision ${item.revision}`,
                   })),
                 'Class gradebook could not be loaded.',

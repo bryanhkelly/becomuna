@@ -146,7 +146,8 @@ export function ClassResultSetup({
       )}
       {data.defaultsLocked && !data.finalized ? (
         <Notice tone="info">
-          Your organization sets how missing and ungraded work counts.
+          Your organization or program sets how missing and ungraded work
+          counts.
         </Notice>
       ) : null}
     </Panel>

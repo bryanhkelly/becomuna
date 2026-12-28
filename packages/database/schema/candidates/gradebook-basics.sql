@@ -84,18 +84,60 @@ BEGIN
 END $function$
 ;
 
+-- An assessment's entry needed an accepted result. It may now also be missing,
+-- excused or cleared without one; a score still needs the accepted result.
+ALTER TABLE public.evaluation_revisions DROP CONSTRAINT IF EXISTS evaluation_revisions_assessed_bundle;
+ALTER TABLE public.evaluation_revisions ADD CONSTRAINT evaluation_revisions_assessed_bundle CHECK ((administration_key = 'none' AND administration_id IS NULL AND assessment_result_id IS NULL AND assessment_attempt_id IS NULL AND assessment_purpose IS NULL AND review_id IS NULL AND review_decision IS NULL) OR (administration_id IS NOT NULL AND administration_key = administration_id::text AND assessment_result_id IS NOT NULL AND assessment_attempt_id IS NOT NULL AND assessment_purpose = 'assessed' AND review_id IS NOT NULL AND review_decision = 'accepted') OR (administration_id IS NOT NULL AND administration_key = administration_id::text AND disposition IN ('missing', 'excused', 'ungraded') AND assessment_result_id IS NULL AND assessment_attempt_id IS NULL AND assessment_purpose IS NULL AND review_id IS NULL AND review_decision IS NULL));
+
+CREATE FUNCTION becomuna_auth.assessment_applies(p_administration uuid, p_enrollment uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT EXISTS(SELECT 1 FROM public.assessment_administrations ad
+    JOIN public.class_enrollments ce ON ce.id=p_enrollment AND ce.class_id=ad.class_id
+    WHERE ad.id=p_administration AND ad.purpose='assessed'
+      AND (NOT ad.requires_access_grant
+        OR EXISTS(SELECT 1 FROM public.assessment_access_grants g WHERE g.administration_id=ad.id
+          AND g.class_enrollment_id=ce.id AND g.revoked_at IS NULL)
+        OR EXISTS(SELECT 1 FROM public.assessment_attempts t WHERE t.administration_id=ad.id AND t.class_enrollment_id=ce.id)))
+$$;
+
+-- What a fixed form is worth. A form with groups may give each learner
+-- different questions, so its worth is known only from a result.
+CREATE FUNCTION becomuna_auth.assessment_total_points(p_version uuid)
+RETURNS numeric LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT sum(iv.max_points) FROM public.assessment_version_items vi
+  JOIN public.item_versions iv ON iv.id=vi.item_version_id
+  WHERE vi.assessment_version_id=p_version
+    AND NOT EXISTS(SELECT 1 FROM public.assessment_form_groups f WHERE f.assessment_version_id=p_version)
+$$;
+
+-- Closed, past any grace, and never started. A started attempt is left to the
+-- teacher, and so is an assessment whose track may not include the learner.
+CREATE FUNCTION becomuna_auth.assessment_is_missing(p_administration uuid, p_enrollment uuid, p_grace integer)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT EXISTS(SELECT 1 FROM public.assessment_administrations ad WHERE ad.id=p_administration
+    AND ad.track_policy_id IS NULL AND ad.closes_at+make_interval(days=>coalesce(p_grace,0))<now()
+    AND NOT EXISTS(SELECT 1 FROM public.assessment_attempts t
+      WHERE t.administration_id=ad.id AND t.class_enrollment_id=p_enrollment AND t.state<>'voided'))
+$$;
+
 -- Records one learner's result for an item, whether or not Becomuna holds the
--- work. A score for submitted work goes through grade_submission, which pins
+-- work. An assessment is named by its administration, because it has no
+-- gradebook item until its first result; p_new_item is then used. Its score
+-- comes from the accepted result, so only the other results are taken here. A score for submitted work goes through grade_submission, which pins
 -- the submission. Missing, excused and cleared results are released at once, as
 -- record_missing_work does; a score or feedback waits unless p_release.
 CREATE FUNCTION becomuna_auth.record_gradebook_result(
   p_session uuid, p_digest text, p_class uuid, p_item uuid, p_class_enrollment uuid,
-  p_evaluation uuid, p_revision uuid, p_expected_head integer, p_disposition text,
+  p_new_item uuid, p_evaluation uuid, p_revision uuid, p_expected_head integer, p_disposition text,
   p_points numeric, p_feedback text, p_reason text, p_release boolean
 ) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE
   actor_id uuid; item public.gradebook_items%ROWTYPE; e public.evaluations%ROWTYPE;
+  ad public.assessment_administrations%ROWTYPE;
   ce public.class_enrollments%ROWTYPE; prior public.evaluation_revisions%ROWTYPE;
   same public.evaluation_revisions%ROWTYPE; v_due timestamptz; v_submitted boolean:=false;
   v_reason text:=nullif(btrim(p_reason),''); v_feedback text:=nullif(btrim(p_feedback),'');
@@ -104,19 +146,45 @@ BEGIN
   actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
   SELECT * INTO item FROM public.gradebook_items WHERE id=p_item AND class_id=p_class FOR UPDATE;
   SELECT * INTO ce FROM public.class_enrollments WHERE id=p_class_enrollment AND class_id=p_class;
-  IF item.id IS NULL OR ce.id IS NULL OR ce.credit_mode='audit'
-    OR ce.state NOT IN ('active','completed') THEN
+  IF item.id IS NULL THEN
+    SELECT * INTO ad FROM public.assessment_administrations
+    WHERE id=p_item AND class_id=p_class AND purpose='assessed' AND state IN ('open','closed') FOR UPDATE;
+  END IF;
+  IF (item.id IS NULL AND ad.id IS NULL) OR item.administration_id IS NOT NULL
+    OR ce.id IS NULL OR ce.credit_mode='audit' OR ce.state NOT IN ('active','completed') THEN
     RAISE EXCEPTION 'grading is not authorized' USING ERRCODE='insufficient_privilege';
   END IF;
-  SELECT * INTO e FROM public.evaluations WHERE item_id=p_item AND class_enrollment_id=ce.id;
+  IF ad.id IS NOT NULL THEN
+    IF NOT becomuna_auth.effective_grant(ce.person_id,ce.operation_id,ce.deployment_id,ce.class_id,'write_gradebook')
+      OR NOT EXISTS(SELECT 1 FROM public.class_staff_assignments ca WHERE ca.class_id=p_class
+        AND ca.person_id=actor_id AND ca.role IN ('teacher','instructor','grader')
+        AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now())) THEN
+      RAISE EXCEPTION 'grading is not authorized' USING ERRCODE='insufficient_privilege';
+    END IF;
+    IF NOT becomuna_auth.assessment_applies(ad.id,ce.id) THEN
+      RAISE EXCEPTION 'work was not assigned to this learner' USING ERRCODE='check_violation';
+    END IF;
+    IF p_disposition IS NULL OR p_disposition NOT IN ('missing','excused','ungraded') THEN
+      RAISE EXCEPTION 'an assessment is scored from its result' USING ERRCODE='check_violation';
+    END IF;
+    SELECT * INTO item FROM public.gradebook_items WHERE administration_id=ad.id ORDER BY created_at,id LIMIT 1;
+    IF item.id IS NULL THEN
+      INSERT INTO public.gradebook_items(id,class_id,administration_id,administration_purpose,administration_key,
+        title,category,max_points)
+      SELECT p_new_item,p_class,ad.id,'assessed',ad.id::text,coalesce(av.configuration->>'title','Assessment'),
+        'assessment',becomuna_auth.assessment_total_points(av.id)
+      FROM public.assessment_versions av WHERE av.id=ad.assessment_version_id RETURNING * INTO item;
+    END IF;
+  END IF;
+  SELECT * INTO e FROM public.evaluations WHERE item_id=item.id AND class_enrollment_id=ce.id;
   IF e.id IS NULL THEN
-    IF item.counts_at IS NULL THEN
+    IF item.counts_at IS NULL AND ad.id IS NULL THEN
       RAISE EXCEPTION 'work was not assigned to this learner' USING ERRCODE='check_violation';
     END IF;
     INSERT INTO public.evaluations(id,item_id,administration_key,class_enrollment_id,class_id)
-    VALUES(p_evaluation,p_item,'none',ce.id,p_class) RETURNING * INTO e;
+    VALUES(p_evaluation,item.id,item.administration_key,ce.id,p_class) RETURNING * INTO e;
   END IF;
-  PERFORM becomuna_auth.require_grading_context(e.id,actor_id);
+  IF ad.id IS NULL THEN PERFORM becomuna_auth.require_grading_context(e.id,actor_id); END IF;
   IF p_disposition IS NULL OR p_disposition NOT IN ('scored','missing','excused','ungraded','feedback_only')
     OR (p_disposition='scored') IS DISTINCT FROM (p_points IS NOT NULL)
     OR (p_disposition='feedback_only' AND v_feedback IS NULL)
@@ -135,7 +203,11 @@ BEGIN
     END IF;
     RETURN p_revision;
   END IF;
-  IF item.assignment_id IS NULL THEN
+  IF ad.id IS NOT NULL THEN
+    v_due:=ad.closes_at;
+    v_submitted:=EXISTS(SELECT 1 FROM public.assessment_attempts t WHERE t.administration_id=ad.id
+      AND t.class_enrollment_id=ce.id AND t.state IN ('submitted','evaluated'));
+  ELSIF item.assignment_id IS NULL THEN
     v_due:=item.counts_at;
   ELSE
     SELECT rev.due_at,EXISTS(SELECT 1 FROM public.submissions s WHERE s.recipient_id=r.id
@@ -160,9 +232,9 @@ BEGIN
   IF p_disposition='ungraded' AND prior.id IS NULL THEN
     RAISE EXCEPTION 'there is no result to clear' USING ERRCODE='check_violation';
   END IF;
-  INSERT INTO public.evaluation_revisions(id,evaluation_id,class_enrollment_id,class_id,administration_key,
+  INSERT INTO public.evaluation_revisions(id,evaluation_id,class_enrollment_id,class_id,administration_key,administration_id,
     revision,points,feedback,state,evaluator_id,recorded_at,disposition,override_reason,released_at)
-  VALUES(p_revision,e.id,ce.id,p_class,'none',coalesce(prior.revision,0)+1,p_points,v_feedback,'finalized',
+  VALUES(p_revision,e.id,ce.id,p_class,item.administration_key,item.administration_id,coalesce(prior.revision,0)+1,p_points,v_feedback,'finalized',
     actor_id,now(),p_disposition,v_reason,CASE WHEN v_release THEN now() END);
   RETURN p_revision;
 END $$;
@@ -171,21 +243,26 @@ END $$;
 -- 2. Grading settings
 -- ---------------------------------------------------------------------------
 
--- An organization's defaults are kept as revisions; the last one applies to
--- policies set after it. A class keeps the settings it was given.
+-- An organization's defaults, and its own for a program, are kept as revisions;
+-- the last one applies to policies set after it. A class keeps the settings it
+-- was given. A program revision without settings follows the organization again.
 CREATE TABLE public.gradebook_default_revisions (
   id uuid PRIMARY KEY,
   created_at timestamptz NOT NULL DEFAULT now(),
   organization_id uuid NOT NULL REFERENCES public.organizations(id),
+  program_id uuid REFERENCES public.programs(id),
   revision integer NOT NULL,
-  settings jsonb NOT NULL,
+  settings jsonb,
   locked boolean NOT NULL,
   set_by uuid NOT NULL REFERENCES public.persons(id),
-  CONSTRAINT gradebook_default_revisions_organization_id_revision_key UNIQUE (organization_id,revision),
-  CONSTRAINT gradebook_default_revisions_positive_revision CHECK (revision >= 1)
+  CONSTRAINT gradebook_default_revisions_positive_revision CHECK (revision >= 1),
+  CONSTRAINT gradebook_default_revisions_settings CHECK (settings IS NOT NULL OR (program_id IS NOT NULL AND NOT locked))
 );
 COMMENT ON TABLE public.gradebook_default_revisions IS
-  'Grading settings an organization gives new class policies, and whether classes may differ';
+  'Grading settings an organization gives new class policies, overall or for one program, and whether classes may differ';
+CREATE UNIQUE INDEX gradebook_default_revisions_organization ON public.gradebook_default_revisions(organization_id,revision) WHERE (program_id IS NULL);
+CREATE UNIQUE INDEX gradebook_default_revisions_program ON public.gradebook_default_revisions(organization_id,program_id,revision) WHERE (program_id IS NOT NULL);
+CREATE INDEX ix_gradebook_default_revisions_program_id ON public.gradebook_default_revisions(program_id);
 CREATE INDEX ix_gradebook_default_revisions_set_by ON public.gradebook_default_revisions(set_by);
 
 -- The full settings, or null when they are not valid. A policy recorded before
@@ -213,30 +290,65 @@ BEGIN
   RETURN s;
 END $$;
 
--- The settings a new class policy gets: the organization's defaults with the
--- class's own choices over them, unless the organization has locked them.
-CREATE FUNCTION becomuna_auth.resolve_grading_settings(p_organization uuid, p_settings jsonb)
+-- What applies to a program's new class policies. An organization that locks its
+-- settings overrides its programs.
+CREATE FUNCTION becomuna_auth.effective_gradebook_defaults(p_organization uuid, p_program uuid)
+RETURNS TABLE(settings jsonb,locked boolean,source text) LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT CASE WHEN own.id IS NOT NULL AND own.settings IS NOT NULL AND NOT coalesce(org.locked,false) THEN own.settings
+      ELSE coalesce(org.settings,becomuna_auth.complete_grading_settings('{}')) END,
+    CASE WHEN coalesce(org.locked,false) THEN true WHEN own.settings IS NOT NULL THEN own.locked ELSE false END,
+    CASE WHEN own.settings IS NOT NULL AND NOT coalesce(org.locked,false) THEN 'program' ELSE 'organization' END
+  FROM (SELECT 1) one
+  LEFT JOIN LATERAL(SELECT * FROM public.gradebook_default_revisions x
+    WHERE x.organization_id=p_organization AND x.program_id IS NULL ORDER BY x.revision DESC LIMIT 1) org ON true
+  LEFT JOIN LATERAL(SELECT * FROM public.gradebook_default_revisions x
+    WHERE x.organization_id=p_organization AND x.program_id=p_program ORDER BY x.revision DESC LIMIT 1) own ON true
+$$;
+
+CREATE FUNCTION becomuna_auth.class_program(p_class uuid)
+RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT f.program_id FROM public.classes c JOIN public.deployments d ON d.id=c.deployment_id
+  JOIN public.offering_versions v ON v.id=d.offering_version_id JOIN public.offerings f ON f.id=v.offering_id
+  WHERE c.id=p_class
+$$;
+
+-- The settings a new class policy gets: those defaults with the class's own
+-- choices over them, unless they are locked.
+CREATE FUNCTION becomuna_auth.resolve_grading_settings(p_organization uuid, p_program uuid, p_settings jsonb)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE d public.gradebook_default_revisions%ROWTYPE; base jsonb; resolved jsonb;
+DECLARE d record; base jsonb; resolved jsonb;
 BEGIN
-  SELECT * INTO d FROM public.gradebook_default_revisions
-  WHERE organization_id=p_organization ORDER BY revision DESC LIMIT 1;
-  base:=coalesce(d.settings,becomuna_auth.complete_grading_settings('{}'));
-  IF p_settings IS NULL THEN RETURN base; END IF;
+  SELECT * INTO STRICT d FROM becomuna_auth.effective_gradebook_defaults(p_organization,p_program);
+  IF p_settings IS NULL THEN RETURN d.settings; END IF;
+  base:=d.settings;
   IF p_settings ? 'missing' THEN base:=base-'missingPercent'; END IF;
   resolved:=becomuna_auth.complete_grading_settings(base||p_settings);
   IF resolved IS NULL THEN
     RAISE EXCEPTION 'invalid grading settings' USING ERRCODE='check_violation';
   END IF;
   IF d.locked AND resolved<>d.settings THEN
-    RAISE EXCEPTION 'grading settings are locked by the organization' USING ERRCODE='check_violation';
+    RAISE EXCEPTION 'grading settings are locked by the %',d.source USING ERRCODE='check_violation';
   END IF;
   RETURN resolved;
 END $$;
 
+-- Whether the actor may see and set these defaults. A program's are for whoever
+-- may author it, in the organization that publishes or runs it.
+CREATE FUNCTION becomuna_auth.can_set_gradebook_defaults(p_organization uuid, p_program uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT CASE WHEN p_program IS NULL THEN becomuna_auth.actor_has_organization_permission(p_organization,'manage_organization')
+    ELSE (becomuna_auth.actor_has_organization_permission(p_organization,'manage_organization')
+        OR becomuna_auth.actor_has_organization_permission(p_organization,'write_catalog'))
+      AND (EXISTS(SELECT 1 FROM public.programs p WHERE p.id=p_program AND p.publisher_id=p_organization)
+        OR EXISTS(SELECT 1 FROM public.offerings f JOIN public.offering_versions v ON v.offering_id=f.id
+          JOIN public.deployments d ON d.offering_version_id=v.id JOIN public.operations o ON o.id=d.operation_id
+          WHERE f.program_id=p_program AND o.operator_id=p_organization)) END
+$$;
+
 CREATE FUNCTION becomuna_auth.set_gradebook_defaults(
-  p_session uuid, p_digest text, p_organization uuid, p_revision_id uuid,
+  p_session uuid, p_digest text, p_organization uuid, p_program uuid, p_revision_id uuid,
   p_expected integer, p_settings jsonb, p_locked boolean
 ) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,public,pg_temp AS $$
@@ -244,29 +356,35 @@ DECLARE actor_id uuid; complete jsonb; head integer; existing public.gradebook_d
 BEGIN
   actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
   PERFORM becomuna_auth.require_curriculum_record_workspace(p_organization);
-  IF NOT becomuna_auth.actor_has_organization_permission(p_organization,'manage_organization') THEN
+  IF NOT coalesce(becomuna_auth.can_set_gradebook_defaults(p_organization,p_program),false) THEN
     RAISE EXCEPTION 'gradebook defaults not authorized' USING ERRCODE='insufficient_privilege';
   END IF;
-  complete:=becomuna_auth.complete_grading_settings(p_settings);
-  IF complete IS NULL OR p_revision_id IS NULL OR p_locked IS NULL THEN
+  complete:=CASE WHEN p_settings IS NOT NULL THEN becomuna_auth.complete_grading_settings(p_settings) END;
+  IF p_revision_id IS NULL OR p_locked IS NULL
+    OR (complete IS NULL AND (p_settings IS NOT NULL OR p_program IS NULL OR p_locked)) THEN
     RAISE EXCEPTION 'invalid grading settings' USING ERRCODE='check_violation';
   END IF;
   PERFORM 1 FROM public.organizations WHERE id=p_organization FOR UPDATE;
   SELECT * INTO existing FROM public.gradebook_default_revisions WHERE id=p_revision_id;
   IF FOUND THEN
-    IF existing.organization_id<>p_organization OR existing.settings<>complete
-      OR existing.locked<>p_locked OR existing.set_by<>actor_id OR existing.revision<>p_expected+1 THEN
+    IF existing.organization_id<>p_organization OR existing.program_id IS DISTINCT FROM p_program
+      OR existing.settings IS DISTINCT FROM complete OR existing.locked<>p_locked
+      OR existing.set_by<>actor_id OR existing.revision<>p_expected+1 THEN
       RAISE EXCEPTION 'gradebook defaults replay conflict' USING ERRCODE='unique_violation';
     END IF;
     RETURN existing.revision;
   END IF;
+  IF p_program IS NOT NULL AND complete IS NOT NULL
+    AND (SELECT d.locked FROM becomuna_auth.effective_gradebook_defaults(p_organization,NULL) d) THEN
+    RAISE EXCEPTION 'grading settings are locked by the organization' USING ERRCODE='check_violation';
+  END IF;
   SELECT coalesce(max(revision),0) INTO head FROM public.gradebook_default_revisions
-  WHERE organization_id=p_organization;
+  WHERE organization_id=p_organization AND program_id IS NOT DISTINCT FROM p_program;
   IF head IS DISTINCT FROM p_expected THEN
     RAISE EXCEPTION 'gradebook defaults changed' USING ERRCODE='serialization_failure';
   END IF;
-  INSERT INTO public.gradebook_default_revisions(id,organization_id,revision,settings,locked,set_by)
-  VALUES(p_revision_id,p_organization,head+1,complete,p_locked,actor_id);
+  INSERT INTO public.gradebook_default_revisions(id,organization_id,program_id,revision,settings,locked,set_by)
+  VALUES(p_revision_id,p_organization,p_program,head+1,complete,p_locked,actor_id);
   RETURN head+1;
 END $$;
 
@@ -322,7 +440,7 @@ BEGIN
  VALUES(p_scale_version,p_scale,1,jsonb_build_object('entries',p_bands),'published');
  INSERT INTO public.grading_policies(id,owner_id,name) VALUES(p_policy,issuer,btrim(p_name));
  INSERT INTO public.grading_policy_versions(id,policy_id,revision,scale_version_id,rules,state)
- VALUES(p_policy_version,p_policy,1,p_scale_version,becomuna_auth.resolve_grading_settings(issuer,p_settings),'published');
+ VALUES(p_policy_version,p_policy,1,p_scale_version,becomuna_auth.resolve_grading_settings(issuer,becomuna_auth.class_program(p_class),p_settings),'published');
  INSERT INTO public.class_grading_policies(id,class_id,policy_version_id,valid_from,valid_to)
  VALUES(p_binding,p_class,p_policy_version,p_from,p_to);
  INSERT INTO public.audit_events(id,actor_id,action,object_type,object_id,occurred_at,details,auth_session_id)
@@ -344,7 +462,7 @@ CREATE OR REPLACE FUNCTION becomuna_auth.period_grade_evidence(p_class uuid, p_c
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
-DECLARE rules jsonb; auto_missing boolean; treatment text; adjusted jsonb:='[]'; cp public.class_grade_checkpoints%ROWTYPE; ce public.class_enrollments%ROWTYPE;
+DECLARE rules jsonb; auto_missing boolean; excused boolean; treatment text; adjusted jsonb:='[]'; cp public.class_grade_checkpoints%ROWTYPE; ce public.class_enrollments%ROWTYPE;
  pol public.grading_policy_versions%ROWTYPE; scale public.grading_scale_versions%ROWTYPE;
  item record; ev public.evaluations%ROWTYPE; rev public.evaluation_revisions%ROWTYPE;
  latest_submission uuid; latest_result uuid; latest_attempt uuid; latest_review uuid; reason text;
@@ -387,8 +505,8 @@ BEGIN
    AND (ar.due_at IS NULL OR (ar.due_at>=cp.window_start AND ar.due_at<cp.window_end))
    AND EXISTS(SELECT 1 FROM public.assignment_recipients r WHERE r.assignment_revision_id=ar.id AND r.class_enrollment_id=ce.id)
   UNION ALL
-  SELECT ad.id,'assessment',coalesce(gi.title,'Assessed administration'),ad.assessment_version_id,
-   gi.id,gi.max_points,gi.weight,
+  SELECT ad.id,'assessment',coalesce(gi.title,(SELECT av.configuration->>'title' FROM public.assessment_versions av WHERE av.id=ad.assessment_version_id),'Assessed administration'),ad.assessment_version_id,
+   gi.id,CASE WHEN gi.id IS NULL THEN becomuna_auth.assessment_total_points(ad.assessment_version_id) ELSE gi.max_points END,gi.weight,
    ad.track_policy_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.assessment_attempts at
       WHERE at.administration_id=ad.id AND at.class_enrollment_id=ce.id),ad.closes_at IS NULL,ad.closes_at
   FROM public.assessment_administrations ad
@@ -408,19 +526,25 @@ BEGIN
  LOOP
   reason:=NULL; treatment:=NULL;
   ev:=NULL; rev:=NULL; latest_submission:=NULL; latest_result:=NULL; latest_attempt:=NULL; latest_review:=NULL;
-  IF item.unscheduled THEN
+  SELECT * INTO ev FROM public.evaluations e WHERE e.item_id=item.item_id AND e.class_enrollment_id=ce.id;
+  SELECT * INTO rev FROM public.evaluation_revisions r WHERE r.evaluation_id=ev.id ORDER BY r.revision DESC LIMIT 1;
+  excused:=coalesce(rev.disposition='excused' AND rev.state='finalized' AND rev.released_at<=transaction_timestamp(),false);
+  IF NOT excused AND (item.unscheduled OR item.ambiguous) THEN ev:=NULL; rev:=NULL; END IF;
+  -- Excused work adds nothing, so nothing else about it needs settling.
+  IF excused THEN NULL;
+  ELSIF item.unscheduled THEN
    IF rules->>'undated'='exclude' THEN treatment:='undated_left_out'; ELSE reason:='due_date_required'; END IF;
   ELSIF item.ambiguous THEN reason:='assessment_track_requires_review';
-  ELSIF item.item_id IS NULL OR item.max_points IS NULL THEN reason:='gradebook_configuration_missing';
+  ELSIF item.max_points IS NULL OR (item.item_id IS NULL AND item.source_kind<>'assessment') THEN reason:='gradebook_configuration_missing';
   ELSIF item.weight IS NOT NULL AND item.weight<>1 THEN reason:='weighted_policy_requires_review';
   ELSIF item.max_points=0 THEN CONTINUE;
   ELSE
-   SELECT * INTO ev FROM public.evaluations e WHERE e.item_id=item.item_id AND e.class_enrollment_id=ce.id;
-   SELECT * INTO rev FROM public.evaluation_revisions r WHERE r.evaluation_id=ev.id ORDER BY r.revision DESC LIMIT 1;
    -- Assigned work past its due time and any grace, with nothing submitted and
    -- nothing recorded, is missing unless the policy leaves that to the teacher.
-   auto_missing:=rev.id IS NULL AND item.source_kind='assignment' AND rules->>'missing'<>'block'
-    AND becomuna_auth.assigned_work_is_missing(item.source_revision,ce.id,item.due_at,(rules->>'missingGraceDays')::integer);
+   auto_missing:=rev.id IS NULL AND rules->>'missing'<>'block' AND CASE item.source_kind
+    WHEN 'assignment' THEN becomuna_auth.assigned_work_is_missing(item.source_revision,ce.id,item.due_at,(rules->>'missingGraceDays')::integer)
+    WHEN 'assessment' THEN becomuna_auth.assessment_is_missing(item.source_id,ce.id,(rules->>'missingGraceDays')::integer)
+    ELSE false END;
    IF auto_missing THEN treatment:='missing_'||(rules->>'missing');
    ELSIF rev.id IS NULL THEN
     IF rules->>'ungraded'='exclude' THEN treatment:='ungraded_left_out'; ELSE reason:='not_graded'; END IF;
@@ -611,7 +735,7 @@ BEGIN
     OR (cp.id IS NULL AND EXISTS(SELECT 1 FROM public.class_grading_policies b WHERE b.class_id=p_class)) THEN
     RAISE EXCEPTION 'the institution sets grading for this class' USING ERRCODE='check_violation';
   END IF;
-  resolved:=becomuna_auth.resolve_grading_settings(issuer,p_settings);
+  resolved:=becomuna_auth.resolve_grading_settings(issuer,becomuna_auth.class_program(p_class),p_settings);
   INSERT INTO public.grading_scales(id,owner_id,name,kind) VALUES(p_scale,issuer,btrim(p_title),'letter');
   INSERT INTO public.grading_scale_versions(id,scale_id,revision,rules,state)
   VALUES(p_scale_version,p_scale,1,jsonb_build_object('entries',p_bands),'published');
@@ -647,20 +771,35 @@ SET search_path=pg_catalog,public,pg_temp AS $$
       AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now()))
 $$;
 
+-- An assessment is listed by its administration, before and after its first result.
 CREATE FUNCTION becomuna_auth.staff_gradebook_items(p_class uuid, p_limit integer, p_after uuid)
 RETURNS TABLE(item_id uuid,title text,category text,source text,max_points numeric,counts_at timestamptz,
   learners integer,recorded integer)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-  SELECT i.id,i.title,i.category,
-    CASE WHEN i.assignment_id IS NOT NULL THEN 'assignment' WHEN i.administration_id IS NOT NULL THEN 'assessment' ELSE 'manual' END,
-    i.max_points,
-    coalesce(i.counts_at,(SELECT ar.due_at FROM public.assignment_revisions ar
-      WHERE ar.assignment_id=i.assignment_id AND ar.published_at IS NOT NULL ORDER BY ar.revision DESC LIMIT 1)),
-    count(e.id)::integer,
-    count(e.id) FILTER (WHERE EXISTS(SELECT 1 FROM public.evaluation_revisions r WHERE r.evaluation_id=e.id))::integer
-  FROM public.gradebook_items i LEFT JOIN public.evaluations e ON e.item_id=i.id
-  WHERE i.class_id=p_class AND becomuna_auth.is_class_grader(p_class) AND (p_after IS NULL OR i.id>p_after)
-  GROUP BY i.id ORDER BY i.id LIMIT greatest(1,least(coalesce(p_limit,50),101))
+  SELECT x.* FROM (
+    SELECT i.id AS item_id,i.title,i.category,CASE WHEN i.assignment_id IS NOT NULL THEN 'assignment' ELSE 'manual' END,
+      i.max_points,
+      coalesce(i.counts_at,(SELECT ar.due_at FROM public.assignment_revisions ar
+        WHERE ar.assignment_id=i.assignment_id AND ar.published_at IS NOT NULL ORDER BY ar.revision DESC LIMIT 1)),
+      count(e.id)::integer,
+      count(e.id) FILTER (WHERE EXISTS(SELECT 1 FROM public.evaluation_revisions r WHERE r.evaluation_id=e.id))::integer
+    FROM public.gradebook_items i LEFT JOIN public.evaluations e ON e.item_id=i.id
+    WHERE i.class_id=p_class AND i.administration_id IS NULL
+    GROUP BY i.id
+    UNION ALL
+    SELECT ad.id,coalesce(i.title,av.configuration->>'title','Assessment'),coalesce(i.category,'assessment'),'assessment',
+      CASE WHEN i.id IS NULL THEN becomuna_auth.assessment_total_points(av.id) ELSE i.max_points END,ad.closes_at,
+      (SELECT count(*) FROM public.class_enrollments ce WHERE ce.class_id=p_class AND ce.credit_mode<>'audit'
+        AND ce.state IN ('active','completed') AND becomuna_auth.assessment_applies(ad.id,ce.id))::integer,
+      (SELECT count(*) FROM public.evaluations e WHERE e.item_id=i.id
+        AND EXISTS(SELECT 1 FROM public.evaluation_revisions r WHERE r.evaluation_id=e.id))::integer
+    FROM public.assessment_administrations ad JOIN public.assessment_versions av ON av.id=ad.assessment_version_id
+    LEFT JOIN LATERAL(SELECT g.* FROM public.gradebook_items g WHERE g.administration_id=ad.id
+      ORDER BY g.created_at,g.id LIMIT 1) i ON true
+    WHERE ad.class_id=p_class AND ad.purpose='assessed' AND ad.state IN ('open','closed')
+  ) x
+  WHERE becomuna_auth.is_class_grader(p_class) AND (p_after IS NULL OR x.item_id>p_after)
+  ORDER BY x.item_id LIMIT greatest(1,least(coalesce(p_limit,50),101))
 $$;
 
 -- The learners of one item with the latest result, recorded or not.
@@ -668,18 +807,28 @@ CREATE FUNCTION becomuna_auth.staff_gradebook_item_results(p_class uuid, p_item 
 RETURNS TABLE(class_enrollment_id uuid,learner_person_id uuid,given_name text,family_name text,assigned boolean,
   submitted boolean,revision_id uuid,expected_head integer,disposition text,points numeric,feedback text,released_at timestamptz)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-  SELECT ce.id,p.id,p.given_name,p.family_name,e.id IS NOT NULL,
+  WITH target AS (
+    SELECT i.id,i.assignment_id,NULL::uuid AS administration_id,i.counts_at FROM public.gradebook_items i
+    WHERE i.id=p_item AND i.class_id=p_class AND i.administration_id IS NULL
+    UNION ALL
+    SELECT (SELECT g.id FROM public.gradebook_items g WHERE g.administration_id=ad.id ORDER BY g.created_at,g.id LIMIT 1),
+      NULL,ad.id,NULL
+    FROM public.assessment_administrations ad
+    WHERE ad.id=p_item AND ad.class_id=p_class AND ad.purpose='assessed' AND ad.state IN ('open','closed'))
+  SELECT ce.id,p.id,p.given_name,p.family_name,e.id IS NOT NULL OR i.administration_id IS NOT NULL,
     EXISTS(SELECT 1 FROM public.assignment_recipients r JOIN public.assignment_revisions ar ON ar.id=r.assignment_revision_id
       JOIN public.submissions s ON s.recipient_id=r.id
-      WHERE ar.assignment_id=i.assignment_id AND r.class_enrollment_id=ce.id AND s.state IN ('submitted','reviewed','returned')),
+      WHERE ar.assignment_id=i.assignment_id AND r.class_enrollment_id=ce.id AND s.state IN ('submitted','reviewed','returned'))
+    OR EXISTS(SELECT 1 FROM public.assessment_attempts t WHERE t.administration_id=i.administration_id
+      AND t.class_enrollment_id=ce.id AND t.state IN ('submitted','evaluated')),
     v.id,coalesce(v.revision,0),v.disposition,v.points,v.feedback,v.released_at
-  FROM public.gradebook_items i JOIN public.class_enrollments ce ON ce.class_id=i.class_id
+  FROM target i JOIN public.class_enrollments ce ON ce.class_id=p_class
   JOIN public.persons p ON p.id=ce.person_id
   LEFT JOIN public.evaluations e ON e.item_id=i.id AND e.class_enrollment_id=ce.id
   LEFT JOIN LATERAL(SELECT r.* FROM public.evaluation_revisions r WHERE r.evaluation_id=e.id ORDER BY r.revision DESC LIMIT 1) v ON true
-  WHERE i.id=p_item AND i.class_id=p_class AND becomuna_auth.is_class_grader(p_class)
+  WHERE becomuna_auth.is_class_grader(p_class)
     AND ce.credit_mode<>'audit' AND ce.state IN ('active','completed')
-    AND (e.id IS NOT NULL OR i.counts_at IS NOT NULL)
+    AND (e.id IS NOT NULL OR i.counts_at IS NOT NULL OR becomuna_auth.assessment_applies(i.administration_id,ce.id))
     AND becomuna_auth.effective_grant(ce.person_id,ce.operation_id,ce.deployment_id,ce.class_id,'read_gradebook')
     AND (p_after IS NULL OR ce.id>p_after)
   ORDER BY ce.id LIMIT greatest(1,least(coalesce(p_limit,50),101))
@@ -717,7 +866,18 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
     FROM ce CROSS JOIN settings st JOIN public.evaluations e ON e.class_enrollment_id=ce.id
     JOIN public.gradebook_items i ON i.id=e.item_id
     LEFT JOIN LATERAL(SELECT r.* FROM public.evaluation_revisions r WHERE r.evaluation_id=e.id AND r.state='finalized'
-      AND (NOT p_released_only OR r.released_at<=now()) ORDER BY r.revision DESC LIMIT 1) v ON true),
+      AND (NOT p_released_only OR r.released_at<=now()) ORDER BY r.revision DESC LIMIT 1) v ON true
+    UNION ALL
+    -- Assessments with nothing in the gradebook for this learner yet.
+    SELECT becomuna_auth.assessment_total_points(ad.assessment_version_id),NULL,NULL,NULL,
+      becomuna_auth.assessment_is_missing(ad.id,ce.id,(st.rules->>'missingGraceDays')::integer),
+      ad.state='open' AND (ad.closes_at IS NULL OR ad.closes_at>now())
+        AND NOT EXISTS(SELECT 1 FROM public.assessment_attempts t WHERE t.administration_id=ad.id
+          AND t.class_enrollment_id=ce.id AND t.state IN ('submitted','evaluated'))
+    FROM ce CROSS JOIN settings st JOIN public.assessment_administrations ad ON ad.class_id=ce.class_id
+    WHERE ad.state IN ('open','closed') AND becomuna_auth.assessment_applies(ad.id,ce.id)
+      AND NOT EXISTS(SELECT 1 FROM public.evaluations e JOIN public.gradebook_items i ON i.id=e.item_id
+        WHERE i.administration_id=ad.id AND e.class_enrollment_id=ce.id)),
   marked AS (
     SELECT w.*,(coalesce(w.disposition='missing',false) OR w.overdue) AS is_missing,
       (coalesce(w.disposition='missing',false) OR w.overdue) AND st.rules->>'missing' IN ('zero','percent') AS counts_missing,
@@ -788,11 +948,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
     EXISTS(SELECT 1 FROM public.class_outcomes o WHERE o.grade_checkpoint_id=cp.id),
     EXISTS(SELECT 1 FROM public.class_grade_checkpoints x WHERE x.class_id=c.id AND x.grading_period_id IS NOT NULL)
       OR (cp.id IS NULL AND EXISTS(SELECT 1 FROM public.class_grading_policies x WHERE x.class_id=c.id)),
-    becomuna_auth.resolve_grading_settings(op.operator_id,NULL),
-    coalesce((SELECT d.locked FROM public.gradebook_default_revisions d WHERE d.organization_id=op.operator_id
-      ORDER BY d.revision DESC LIMIT 1),false)
+    d.settings,d.locked
   FROM public.classes c JOIN public.deployments dep ON dep.id=c.deployment_id
   JOIN public.operations op ON op.id=dep.operation_id
+  CROSS JOIN LATERAL becomuna_auth.effective_gradebook_defaults(op.operator_id,becomuna_auth.class_program(c.id)) d
   LEFT JOIN public.class_grade_checkpoints cp ON cp.class_id=c.id AND cp.grading_period_id IS NULL AND cp.code='class-result'
   LEFT JOIN LATERAL(SELECT s.rules->'entries' AS bands,becomuna_auth.complete_grading_settings(v.rules) AS settings
     FROM public.class_grading_policies x JOIN public.grading_policy_versions v ON v.id=x.policy_version_id
@@ -801,36 +960,59 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
   WHERE c.id=p_class AND becomuna_auth.is_class_grader(p_class)
 $$;
 
-CREATE FUNCTION becomuna_auth.gradebook_defaults(p_organization uuid)
-RETURNS TABLE(revision integer,settings jsonb,locked boolean)
+-- With p_program, what the program's classes get: its own settings, or the
+-- organization's while it has none or they are locked.
+CREATE FUNCTION becomuna_auth.gradebook_defaults(p_organization uuid, p_program uuid)
+RETURNS TABLE(revision integer,settings jsonb,locked boolean,source text,organization_locked boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-  SELECT coalesce(d.revision,0),coalesce(d.settings,becomuna_auth.complete_grading_settings('{}')),coalesce(d.locked,false)
-  FROM (SELECT 1) one LEFT JOIN LATERAL(SELECT * FROM public.gradebook_default_revisions x
-    WHERE x.organization_id=p_organization ORDER BY x.revision DESC LIMIT 1) d ON true
-  WHERE becomuna_auth.actor_has_organization_permission(p_organization,'manage_organization')
+  SELECT coalesce((SELECT max(x.revision) FROM public.gradebook_default_revisions x
+      WHERE x.organization_id=p_organization AND x.program_id IS NOT DISTINCT FROM p_program),0),
+    d.settings,d.locked,d.source,
+    (SELECT o.locked FROM becomuna_auth.effective_gradebook_defaults(p_organization,NULL) o)
+  FROM becomuna_auth.effective_gradebook_defaults(p_organization,p_program) d
+  WHERE becomuna_auth.can_set_gradebook_defaults(p_organization,p_program)
+$$;
+
+-- The registrar's policy list with the settings each policy was given.
+CREATE FUNCTION becomuna_auth.class_period_policies_with_settings(
+  p_session uuid, p_digest text, p_operation uuid, p_class uuid, p_limit integer, p_after uuid)
+RETURNS TABLE(binding_id uuid,policy_version_id uuid,name text,valid_from timestamptz,valid_to timestamptz,
+  method text,bands jsonb,settings jsonb)
+LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT l.*,becomuna_auth.complete_grading_settings(v.rules)
+  FROM becomuna_auth.list_class_period_grading_policies(p_session,p_digest,p_operation,p_class,p_limit,p_after) l
+  JOIN public.grading_policy_versions v ON v.id=l.policy_version_id ORDER BY l.binding_id
 $$;
 
 REVOKE ALL ON TABLE public.gradebook_default_revisions FROM PUBLIC,becomuna_app;
 REVOKE ALL ON FUNCTION becomuna_auth.complete_grading_settings(jsonb),
-  becomuna_auth.resolve_grading_settings(uuid,jsonb),
+  becomuna_auth.resolve_grading_settings(uuid,uuid,jsonb),
+  becomuna_auth.effective_gradebook_defaults(uuid,uuid),
+  becomuna_auth.can_set_gradebook_defaults(uuid,uuid),
+  becomuna_auth.class_program(uuid),
+  becomuna_auth.assessment_applies(uuid,uuid),
+  becomuna_auth.assessment_total_points(uuid),
+  becomuna_auth.assessment_is_missing(uuid,uuid,integer),
   becomuna_auth.assigned_work_is_missing(uuid,uuid,timestamptz,integer),
   becomuna_auth.is_class_grader(uuid),
   becomuna_auth.class_current_grade(uuid,boolean) FROM PUBLIC,becomuna_app;
 REVOKE ALL ON FUNCTION becomuna_auth.create_gradebook_item(uuid,text,uuid,uuid,text,text,numeric,timestamptz),
-  becomuna_auth.record_gradebook_result(uuid,text,uuid,uuid,uuid,uuid,uuid,integer,text,numeric,text,text,boolean),
-  becomuna_auth.set_gradebook_defaults(uuid,text,uuid,uuid,integer,jsonb,boolean),
+  becomuna_auth.record_gradebook_result(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,integer,text,numeric,text,text,boolean),
+  becomuna_auth.set_gradebook_defaults(uuid,text,uuid,uuid,uuid,integer,jsonb,boolean),
   becomuna_auth.configure_class_result(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,uuid,text,jsonb,timestamptz,timestamptz,jsonb),
   becomuna_auth.staff_gradebook_items(uuid,integer,uuid),
   becomuna_auth.staff_gradebook_item_results(uuid,uuid,integer,uuid),
   becomuna_auth.staff_class_current_grades(uuid,integer,uuid),
   becomuna_auth.learner_class_current_grade(uuid,uuid),
-  becomuna_auth.class_result_setup(uuid),becomuna_auth.gradebook_defaults(uuid) FROM PUBLIC;
+  becomuna_auth.class_result_setup(uuid),becomuna_auth.gradebook_defaults(uuid,uuid),
+  becomuna_auth.class_period_policies_with_settings(uuid,text,uuid,uuid,integer,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.create_gradebook_item(uuid,text,uuid,uuid,text,text,numeric,timestamptz),
-  becomuna_auth.record_gradebook_result(uuid,text,uuid,uuid,uuid,uuid,uuid,integer,text,numeric,text,text,boolean),
-  becomuna_auth.set_gradebook_defaults(uuid,text,uuid,uuid,integer,jsonb,boolean),
+  becomuna_auth.record_gradebook_result(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,integer,text,numeric,text,text,boolean),
+  becomuna_auth.set_gradebook_defaults(uuid,text,uuid,uuid,uuid,integer,jsonb,boolean),
   becomuna_auth.configure_class_result(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,uuid,text,jsonb,timestamptz,timestamptz,jsonb),
   becomuna_auth.staff_gradebook_items(uuid,integer,uuid),
   becomuna_auth.staff_gradebook_item_results(uuid,uuid,integer,uuid),
   becomuna_auth.staff_class_current_grades(uuid,integer,uuid),
   becomuna_auth.learner_class_current_grade(uuid,uuid),
-  becomuna_auth.class_result_setup(uuid),becomuna_auth.gradebook_defaults(uuid) TO becomuna_app;
+  becomuna_auth.class_result_setup(uuid),becomuna_auth.gradebook_defaults(uuid,uuid),
+  becomuna_auth.class_period_policies_with_settings(uuid,text,uuid,uuid,integer,uuid) TO becomuna_app;

@@ -21,6 +21,7 @@ import { formatDateTime } from '../lib/format.js';
 import {
   gradingSettingsFields,
   gradingSettingsFrom,
+  gradingSettingsText,
   parseGradeBands,
 } from '../lib/grading.js';
 
@@ -331,6 +332,14 @@ function ClassGradingPolicies({
                 .join(' · ') || 'Not configured',
           },
           {
+            id: 'settings',
+            title: 'Missing and waiting work',
+            render: (row) =>
+              row.settings
+                ? gradingSettingsText(row.settings)
+                : 'Not readable; publish a new policy',
+          },
+          {
             id: 'start',
             title: 'Effective from',
             render: (row) =>
@@ -382,6 +391,22 @@ function ClassGradingPolicies({
             type: 'textarea',
             required: true,
           },
+          {
+            name: 'rules',
+            label: 'Rules for missing and waiting work',
+            type: 'select',
+            required: true,
+            options: [
+              {
+                value: 'default',
+                label: 'Use the program or organization rules',
+              },
+              { value: 'own', label: 'Use the choices below' },
+            ],
+            initialValue: 'default',
+            description:
+              'The remaining choices only count with "Use the choices below".',
+          },
           ...gradingSettingsFields(strictSettings),
         ]}
         submitLabel="Publish Class grading policy"
@@ -401,7 +426,9 @@ function ClassGradingPolicies({
                     formText(values['validFrom']),
                   ).toISOString(),
                   validTo: new Date(formText(values['validTo'])).toISOString(),
-                  settings: gradingSettingsFrom(values),
+                  ...(values['rules'] === 'own'
+                    ? { settings: gradingSettingsFrom(values) }
+                    : {}),
                   idempotencyKey: formText(values['idempotencyKey']),
                 },
               },

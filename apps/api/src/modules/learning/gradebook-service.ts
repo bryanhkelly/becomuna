@@ -1,12 +1,16 @@
 import {
   requireTeacherWorkspace,
   withAttributedPrincipal,
-  withManageOrganizationCommand,
+  withOrganizationLevelPrincipal,
   withSessionPrincipal,
   withSessionSql,
   type Principal,
 } from '../../foundation/context.js';
 import type { Database, Sql } from '../../foundation/database.js';
+import {
+  gradingSettingsOf,
+  type GradingSettings,
+} from '../../foundation/grading-settings.js';
 import {
   requireMutationReceipt,
   requireVisibleResult,
@@ -18,14 +22,6 @@ import {
   pageOf,
 } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
-
-export interface GradingSettings {
-  missing?: 'block' | 'zero' | 'percent' | 'exclude';
-  missingPercent?: number;
-  missingGraceDays?: number;
-  ungraded?: 'block' | 'exclude';
-  undated?: 'block' | 'exclude';
-}
 
 export interface GradeBand {
   label: string;
@@ -63,18 +59,6 @@ function nullableNumeric(value: string | null) {
   return value === null ? null : numericText(value);
 }
 
-/** The settings a person can see and choose; the calculation method is fixed. */
-function settingsView(settings: Record<string, unknown>) {
-  const percent = settings['missingPercent'];
-  return {
-    missing: settings['missing'] as NonNullable<GradingSettings['missing']>,
-    missingPercent: typeof percent === 'number' ? percent : null,
-    missingGraceDays: Number(settings['missingGraceDays']),
-    ungraded: settings['ungraded'] as NonNullable<GradingSettings['ungraded']>,
-    undated: settings['undated'] as NonNullable<GradingSettings['undated']>,
-  };
-}
-
 function currentGrade(row: CurrentGradeRow) {
   return {
     classEnrollmentId: row.class_enrollment_id,
@@ -86,6 +70,71 @@ function currentGrade(row: CurrentGradeRow) {
     missingCount: row.missing_count,
     excusedCount: row.excused_count,
   };
+}
+
+interface RecordedResult {
+  itemId: string;
+  classEnrollmentId: string;
+  disposition: Disposition;
+  points?: string;
+  feedback?: string;
+  reason?: string;
+  release?: boolean;
+  expectedHead: number;
+}
+
+/** Records the results in one statement, so either all are kept or none. An
+ * assessment is addressed by its administration; its item and evaluation ids
+ * match the ones adopting a result uses, so a later adoption finds them. */
+async function recordResults(
+  sql: Sql,
+  principal: Principal,
+  classId: string,
+  idempotencyKey: string,
+  results: readonly RecordedResult[],
+) {
+  const rows = results
+    .map((result) => ({
+      item: result.itemId,
+      new_item: deterministicId(['assessment-gradebook-item', result.itemId]),
+      enrollment: result.classEnrollmentId,
+      evaluation: deterministicId([
+        'assessment-evaluation',
+        result.itemId,
+        result.classEnrollmentId,
+      ]),
+      revision: deterministicId([
+        'gradebook-result',
+        principal.actorPersonId,
+        result.itemId,
+        result.classEnrollmentId,
+        idempotencyKey,
+      ]),
+      expected_head: result.expectedHead,
+      disposition: result.disposition,
+      points: result.points ?? null,
+      feedback: result.feedback ?? null,
+      reason: result.reason ?? null,
+      release: result.release ?? false,
+    }))
+    // One order for everyone, so two teachers saving at once cannot deadlock.
+    .sort((a, b) =>
+      `${a.item}${a.enrollment}` < `${b.item}${b.enrollment}` ? -1 : 1,
+    );
+  const recorded = await sql.query<{ id: string }>(
+    `SELECT becomuna_auth.record_gradebook_result(
+       $1, $2, $3, r.item, r.enrollment, r.new_item, r.evaluation, r.revision,
+       r.expected_head, r.disposition, r.points, r.feedback, r.reason, r.release) AS id
+     FROM jsonb_to_recordset($4::jsonb) AS r(
+       item uuid, new_item uuid, enrollment uuid, evaluation uuid, revision uuid,
+       expected_head integer, disposition text, points numeric, feedback text,
+       reason text, release boolean)`,
+    [principal.sessionId, principal.digest, classId, JSON.stringify(rows)],
+  );
+  rows.forEach((row, index) =>
+    requireMutationReceipt(recorded.rows[index]?.id, row.revision),
+  );
+  return rows.map((row) => row.revision);
 }
 
 export function createGradebookService(database: Database) {
@@ -254,42 +303,53 @@ export function createGradebookService(database: Database) {
       },
     ) {
       return teacherCommand(credential, classId, async (sql, principal) => {
-        const revisionId = deterministicId([
-          'gradebook-result',
-          principal.actorPersonId,
-          itemId,
-          body.classEnrollmentId,
-          body.idempotencyKey,
-        ]);
-        const result = await sql.query<{ id: string }>(
-          `SELECT becomuna_auth.record_gradebook_result(
-             $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) AS id`,
-          [
-            principal.sessionId,
-            principal.digest,
-            classId,
-            itemId,
-            body.classEnrollmentId,
-            deterministicId([
-              'gradebook-evaluation',
-              itemId,
-              body.classEnrollmentId,
-            ]),
-            revisionId,
-            body.expectedHead,
-            body.disposition,
-            body.points ?? null,
-            body.feedback ?? null,
-            body.reason ?? null,
-            body.release ?? false,
-          ],
+        const { idempotencyKey, ...result } = body;
+        const [revisionId = ''] = await recordResults(
+          sql,
+          principal,
+          classId,
+          idempotencyKey,
+          [{ ...result, itemId }],
         );
-        requireMutationReceipt(result.rows[0]?.id, revisionId);
         return {
           revisionId,
           disposition: body.disposition,
           expectedHead: body.expectedHead + 1,
         };
+      });
+    },
+
+    recordScores(
+      credential: string,
+      classId: string,
+      body: {
+        scores: {
+          itemId: string;
+          classEnrollmentId: string;
+          points: string;
+          expectedHead: number;
+        }[];
+        reason?: string;
+        release?: boolean;
+        idempotencyKey: string;
+      },
+    ) {
+      return teacherCommand(credential, classId, async (sql, principal) => {
+        const recorded = await recordResults(
+          sql,
+          principal,
+          classId,
+          body.idempotencyKey,
+          body.scores.map((score) => ({
+            ...score,
+            disposition: 'scored' as const,
+            ...(body.reason && score.expectedHead > 0
+              ? { reason: body.reason }
+              : {}),
+            release: body.release ?? false,
+          })),
+        );
+        return { recordedCount: recorded.length };
       });
     },
 
@@ -372,10 +432,10 @@ export function createGradebookService(database: Database) {
           startsAt: instant(row.valid_from),
           endsAt: instant(row.valid_to),
           bands: row.bands ?? [],
-          settings: row.settings ? settingsView(row.settings) : null,
+          settings: row.settings ? gradingSettingsOf(row.settings) : null,
           finalized: row.finalized,
           institutionManaged: row.institution_managed,
-          defaultSettings: settingsView(row.default_settings),
+          defaultSettings: gradingSettingsOf(row.default_settings),
           defaultsLocked: row.defaults_locked,
         };
       });
@@ -426,8 +486,12 @@ export function createGradebookService(database: Database) {
       });
     },
 
-    defaults(credential: string, organizationId: string) {
-      return withManageOrganizationCommand(
+    defaults(
+      credential: string,
+      organizationId: string,
+      programId: string | null,
+    ) {
+      return withOrganizationLevelPrincipal(
         database,
         credential,
         organizationId,
@@ -437,48 +501,57 @@ export function createGradebookService(database: Database) {
             revision: number;
             settings: Record<string, unknown>;
             locked: boolean;
-          }>('SELECT * FROM becomuna_auth.gradebook_defaults($1)', [
+            source: 'organization' | 'program';
+            organization_locked: boolean;
+          }>('SELECT * FROM becomuna_auth.gradebook_defaults($1, $2)', [
             organizationId,
+            programId,
           ]);
           const row = requireVisibleResult(rows.rows);
           return {
             revision: row.revision,
-            settings: settingsView(row.settings),
+            settings: gradingSettingsOf(row.settings),
             locked: row.locked,
+            source: row.source,
+            organizationLocked: row.organization_locked,
           };
         },
       );
     },
 
+    /** Without settings a program follows its organization again. */
     setDefaults(
       credential: string,
       organizationId: string,
+      programId: string | null,
       body: {
-        settings: GradingSettings;
+        settings?: GradingSettings;
         locked: boolean;
         expectedRevision: number;
         idempotencyKey: string;
       },
     ) {
-      return withManageOrganizationCommand(
+      return withOrganizationLevelPrincipal(
         database,
         credential,
         organizationId,
         false,
-        async (sql, command) => {
+        async (sql, principal) => {
           const result = await sql.query<{ revision: number }>(
-            `SELECT becomuna_auth.set_gradebook_defaults($1, $2, $3, $4, $5, $6::jsonb, $7) AS revision`,
+            `SELECT becomuna_auth.set_gradebook_defaults($1, $2, $3, $4, $5, $6, $7::jsonb, $8) AS revision`,
             [
-              command.sessionId,
-              command.digest,
+              principal.sessionId,
+              principal.digest,
               organizationId,
+              programId,
               deterministicId([
                 'gradebook-defaults',
                 organizationId,
+                programId ?? '',
                 body.idempotencyKey,
               ]),
               body.expectedRevision,
-              JSON.stringify(body.settings),
+              body.settings ? JSON.stringify(body.settings) : null,
               body.locked,
             ],
           );

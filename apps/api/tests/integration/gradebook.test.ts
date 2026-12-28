@@ -3,6 +3,8 @@ import test from 'node:test';
 import { disposableRun, startDisposableApi } from './support/disposable-api.js';
 
 const HARBOR = 'f1000000-0000-4000-8000-000000000001';
+const PROGRAM = 'f1000000-0000-4000-8000-000000000008';
+const OTHER_PROGRAM = 'f1000000-0000-4000-8000-000000000009';
 const WRITING = 'f1000000-0000-4000-8000-000000000030';
 const ADA = 'f1000000-0000-4000-8000-000000000020';
 const ADA_WRITING = 'f1000000-0000-4000-8000-000000000035';
@@ -213,6 +215,126 @@ void test(
           },
         });
         assert.equal(stale.response.status, 409);
+      });
+
+      await context.test('a program may set its own rules', async () => {
+        const defaults =
+          '/api/v1/organizations/{organizationId}/programs/{programId}/gradebook-defaults' as const;
+        const path = {
+          params: { path: { organizationId: HARBOR, programId: PROGRAM } },
+        };
+        const save = (
+          expectedRevision: number,
+          key: string,
+          body: { settings?: { missing: 'zero' }; locked: boolean },
+        ) =>
+          client.POST(defaults, {
+            ...path,
+            body: { ...body, expectedRevision, idempotencyKey: key },
+          });
+        const forClass = async () => {
+          await as('teacher-a');
+          const read = await client.GET(setup, classPath);
+          return read.data;
+        };
+        await as('teacher-a');
+        const denied = await save(0, 'teacher-program', { locked: false });
+        assert.ok([403, 404].includes(denied.response.status));
+        await as('staff-a');
+        const elsewhere = await client.GET(defaults, {
+          params: {
+            path: { organizationId: HARBOR, programId: OTHER_PROGRAM },
+          },
+        });
+        assert.ok([403, 404].includes(elsewhere.response.status));
+        const before = await client.GET(defaults, path);
+        assert.equal(before.data?.source, 'organization');
+        assert.equal(before.data?.settings.missingPercent, 50);
+        const own = await save(0, 'program-own', {
+          settings: { missing: 'zero' },
+          locked: true,
+        });
+        assert.equal(own.data?.revision, 1, JSON.stringify(own.error));
+        const locked = await forClass();
+        assert.equal(locked?.defaultSettings.missing, 'zero');
+        assert.equal(locked?.defaultsLocked, true);
+        await as('staff-a');
+        const lockWithoutRules = await save(1, 'program-empty-lock', {
+          locked: true,
+        });
+        assert.equal(lockWithoutRules.response.status, 422);
+        const cleared = await save(1, 'program-cleared', { locked: false });
+        assert.equal(cleared.data?.revision, 2, JSON.stringify(cleared.error));
+        const followed = await forClass();
+        assert.equal(followed?.defaultSettings.missingPercent, 50);
+        assert.equal(followed?.defaultsLocked, false);
+      });
+
+      await context.test('a class of scores is saved together', async () => {
+        const grid = '/api/v1/classes/{classId}/gradebook-scores' as const;
+        await as('teacher-a');
+        const ids: string[] = [];
+        // Future work, so that it stays outside the class result below.
+        for (const name of ['Reading', 'Spelling']) {
+          const created = await client.POST(items, {
+            ...classPath,
+            body: {
+              ...paper,
+              title: name,
+              maxPoints: '10',
+              countsAt: hoursAgo(-24),
+              idempotencyKey: `grid-${name}`,
+            },
+          });
+          ids.push(created.data?.itemId ?? '');
+        }
+        const save = (key: string, points: string[], heads: number[]) =>
+          client.POST(grid, {
+            ...classPath,
+            body: {
+              scores: ids.map((itemId, index) => ({
+                itemId,
+                classEnrollmentId: ADA_WRITING,
+                points: points[index] ?? '',
+                expectedHead: heads[index] ?? 0,
+              })),
+              idempotencyKey: key,
+              ...(heads[0] ? { reason: 'Recount' } : {}),
+            },
+          });
+        const latest = async () =>
+          Promise.all(
+            ids.map(async (itemId) => {
+              const read = await client.GET(results, {
+                params: { path: { classId: WRITING, itemId } },
+              });
+              const row = read.data?.items[0];
+              return [row?.expectedHead, row && Number(row.points)];
+            }),
+          );
+        const tooHigh = await save('grid-too-high', ['8', '11'], [0, 0]);
+        assert.equal(tooHigh.response.status, 422);
+        assert.deepEqual(await latest(), [
+          [0, 0],
+          [0, 0],
+        ]);
+        const saved = await save('grid-saved', ['8', '0'], [0, 0]);
+        assert.equal(saved.data?.recordedCount, 2, JSON.stringify(saved.error));
+        const repeat = await save('grid-saved', ['8', '0'], [0, 0]);
+        assert.equal(repeat.data?.recordedCount, 2);
+        assert.deepEqual(await latest(), [
+          [1, 8],
+          [1, 0],
+        ]);
+        const partlyStale = await save('grid-stale', ['9', '9'], [1, 0]);
+        assert.equal(partlyStale.response.status, 409);
+        assert.deepEqual(await latest(), [
+          [1, 8],
+          [1, 0],
+        ]);
+        await as('learner-a');
+        const learner = await save('grid-learner', ['10', '10'], [1, 1]);
+        assert.ok([403, 404].includes(learner.response.status));
       });
 
       await context.test('the class result reaches the learner', async () => {

@@ -9,6 +9,13 @@ Date: 2026-12-28 UTC. The product owner answered "Yes" to registering the gradeb
 - Web: the teacher's gradebook and period grades views, the learner's and guardian's grades, the organization's Settings > Grading view, and the registrar's period policy form. They use existing Brentwood page slots.
 - Work graded without a submission no longer counts as "submission changed" when a final grade is worked out. It does if a submission arrives later.
 
+The product owner then said "Continue with the known gaps", which added:
+
+- Grading rules by program, between the organization's and the class's.
+- One grid for many scores, saved in one command.
+- Assessments in the gradebook before their first result, so a learner can be excused or marked missing. This widens the check `evaluation_revisions_assessed_bundle` for results without a score.
+- The registrar's policy list shows each policy's rules. The registrar's form now starts from the program's or organization's rules instead of always sending strict ones.
+
 ## Verification
 
 All on disposable PostgreSQL 18 databases, with the candidate registered only in a scratch copy.
@@ -21,6 +28,7 @@ All on disposable PostgreSQL 18 databases, with the candidate registered only in
 
 ## Remaining work
 
+- The registrar's form and list and the assessment controls were not driven in a browser; the database scenario and API suites cover their rules.
 - The migration `0225-gradebook-basics` is not registered, so this branch cannot merge yet: its integration test and the changed period policy command need the migration.
 - The guardian's view shares the learner's component and database rule, but was not tested as a guardian.
 - The canonical browser regression was not run on this change.

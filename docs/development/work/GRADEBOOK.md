@@ -5,8 +5,11 @@ Status, dependencies and coordination live in [STATE.json](../STATE.json). Follo
 ## Outcome
 
 - A teacher grades work done outside Becomuna and records scored, missing, excused, ungraded or feedback-only results, with corrections kept.
-- An organization sets how missing, ungraded and undated work counts, and may lock it. A class may otherwise choose its own. Policies recorded earlier keep their meaning.
+- An organization sets how missing, ungraded and undated work counts, and may lock it. A program may have its own rules, and may lock them for its classes. A class may otherwise choose its own. Policies recorded earlier keep their meaning.
 - A teacher gives noncredit learners a class result without the institutional academic record capability. It never becomes an official grade.
+- A teacher scores many learners and pieces of work in one grid, saved together or not at all.
+- An assessment is in the gradebook before its first result. A teacher can excuse a learner from it or mark it missing; a score still comes only from the accepted result. A closed assessment nobody started follows the missing-work rule.
+- A registrar sees the rules each period policy was given.
 - Staff see each learner's current grade. A learner, or a guardian with gradebook access, sees it from released work only.
 
 ## Acceptance
@@ -26,7 +29,5 @@ It must be applied before the API that uses it is released: the existing period 
 
 - Register the migration, then pass `verify` and `browser-regression` on the merged revision.
 - Add the gradebook journey to the canonical browser regression.
-- Settings by program: the brief allows them, slice 1 has organization and class only.
-- An assessment that was never added to the gradebook still blocks a final grade and cannot be excused.
-- The registrar can set a period policy's settings but cannot read them back in the policy list.
-- Results are recorded one learner at a time.
+- An assessment with grouped questions has no known total before its first result. Until then a learner can be excused, but it otherwise blocks a final grade.
+- The allocation entry names one table and one column. When registering, also name the wider `evaluation_revisions_assessed_bundle` check.

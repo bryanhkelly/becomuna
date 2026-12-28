@@ -19,12 +19,21 @@
       }
     ]
   },
+  "changed_constraints": {
+    "evaluation_revisions": [
+      {
+        "name": "evaluation_revisions_assessed_bundle",
+        "kind": "check",
+        "expression": "(administration_key = 'none' AND administration_id IS NULL AND assessment_result_id IS NULL AND assessment_attempt_id IS NULL AND assessment_purpose IS NULL AND review_id IS NULL AND review_decision IS NULL) OR (administration_id IS NOT NULL AND administration_key = administration_id::text AND assessment_result_id IS NOT NULL AND assessment_attempt_id IS NOT NULL AND assessment_purpose = 'assessed' AND review_id IS NOT NULL AND review_decision = 'accepted') OR (administration_id IS NOT NULL AND administration_key = administration_id::text AND disposition IN ('missing', 'excused', 'ungraded') AND assessment_result_id IS NULL AND assessment_attempt_id IS NULL AND assessment_purpose IS NULL AND review_id IS NULL AND review_decision IS NULL)"
+      }
+    ]
+  },
   "added_index_candidates": {},
   "added_triggers": {},
   "tables": {
     "gradebook_default_revisions": {
       "domain": "03 LMS and participation",
-      "meaning": "Grading settings an organization gives new class policies, and whether classes may differ",
+      "meaning": "Grading settings an organization gives new class policies, overall or for one program, and whether classes may differ",
       "columns": [
         {
           "name": "id",
@@ -45,6 +54,12 @@
           "references": "organizations.id"
         },
         {
+          "name": "program_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "programs.id"
+        },
+        {
           "name": "revision",
           "type": "integer",
           "nullable": false
@@ -52,7 +67,7 @@
         {
           "name": "settings",
           "type": "jsonb",
-          "nullable": false
+          "nullable": true
         },
         {
           "name": "locked",
@@ -66,20 +81,39 @@
           "references": "persons.id"
         }
       ],
-      "unique": [
-        [
-          "organization_id",
-          "revision"
-        ]
-      ],
       "structured_constraints": [
         {
           "name": "gradebook_default_revisions_positive_revision",
           "kind": "check",
           "expression": "revision >= 1"
+        },
+        {
+          "name": "gradebook_default_revisions_settings",
+          "kind": "check",
+          "expression": "settings IS NOT NULL OR (program_id IS NOT NULL AND NOT locked)"
+        },
+        {
+          "name": "gradebook_default_revisions_organization",
+          "kind": "partial_unique",
+          "columns": [
+            "organization_id",
+            "revision"
+          ],
+          "predicate": "program_id IS NULL"
+        },
+        {
+          "name": "gradebook_default_revisions_program",
+          "kind": "partial_unique",
+          "columns": [
+            "organization_id",
+            "program_id",
+            "revision"
+          ],
+          "predicate": "program_id IS NOT NULL"
         }
       ],
       "index_candidates": [
+        "program_id",
         "set_by"
       ],
       "constraints": [

@@ -1052,6 +1052,7 @@ export interface ClassPeriodPolicyRow extends QueryResultRow {
   valid_to: Date | null;
   method: string | null;
   bands: unknown;
+  settings: Record<string, unknown> | null;
 }
 export interface ClassPeriodPolicyInput {
   operationId: string;
@@ -1070,7 +1071,7 @@ export function classPeriodPolicies(
   after: string | null,
 ) {
   return sql.query<ClassPeriodPolicyRow>(
-    'SELECT * FROM becomuna_auth.list_class_period_grading_policies($1,$2,$3,$4,$5,$6)',
+    'SELECT * FROM becomuna_auth.class_period_policies_with_settings($1,$2,$3,$4,$5,$6)',
     [scope.sessionId, scope.digest, scope.operationId, classId, limit, after],
   );
 }

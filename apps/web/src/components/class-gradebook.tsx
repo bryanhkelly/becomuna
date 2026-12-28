@@ -14,7 +14,9 @@ import { formatDateTime } from '../lib/format.js';
 import { currentGradeLabel, gradeNumber } from '../lib/grading.js';
 import { localDateTimeInstant } from '../lib/personal-calendar.js';
 import { useSdkQuery } from '../lib/query.js';
+import { scoredByHand } from '../lib/score-grid.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { ClassScoreGrid } from './class-score-grid.js';
 import {
   formText,
   OperationForm,
@@ -87,18 +89,26 @@ function RecordResult({
 }) {
   const { client, headers } = useScopedSdk();
   const correction = row.expectedHead > 0;
-  // Submitted work is scored in submission review, against what was handed in.
+  const assessment = item.source === 'assessment';
+  // Submitted work is scored in submission review, against what was handed in,
+  // and an assessment from its result.
+  const scored = !row.submitted && !assessment;
   const choices = options(dispositions).filter(
     ({ value }) =>
-      !row.submitted || value === 'excused' || value === 'ungraded',
+      scored ||
+      value === 'excused' ||
+      (value === 'missing' && !row.submitted) ||
+      (value === 'ungraded' && correction),
   );
   return (
     <Panel
       title={`${item.title}: ${row.givenName} ${row.familyName}`}
       description={
-        row.submitted
-          ? 'This learner handed work in, so score it from their submission.'
-          : 'Record a result for work done outside Becomuna. Missing and excused are shown to the learner at once.'
+        assessment
+          ? 'Scores come from the assessment. Here you can excuse this learner or mark the assessment missing.'
+          : row.submitted
+            ? 'This learner handed work in, so score it from their submission.'
+            : 'Record a result for work done outside Becomuna. Missing and excused are shown to the learner at once.'
       }
     >
       <OperationForm
@@ -111,7 +121,7 @@ function RecordResult({
             options: choices,
             initialValue: choices[0]?.value ?? '',
           },
-          ...(row.submitted
+          ...(!scored
             ? []
             : ([
                 {
@@ -186,16 +196,19 @@ function RecordResult({
 function ItemResults({
   classId,
   item,
+  version,
   refresh,
 }: {
   classId: string;
   item: Item;
+  /** Changes when scores were saved from the grid. */
+  version: number;
   refresh: readonly (() => Promise<void>)[];
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
   const [chosen, setChosen] = useState('');
   const results = useSdkQuery(
-    `${scopeKey}:gradebook-results:${classId}:${item.id}`,
+    `${scopeKey}:gradebook-results:${classId}:${item.id}:${version}`,
     (signal) =>
       iterateCollection<Result>(
         async (cursor) =>
@@ -359,6 +372,9 @@ export function ClassGradebook({
       ),
   );
   const item = items.data?.items.find((row) => row.id === chosen);
+  const [recorded, setRecorded] = useState(0);
+  const [gridSaved, setGridSaved] = useState(0);
+  const byHand = scoredByHand(items.data?.items ?? []);
   const itemColumns: DirectoryColumn<Item>[] = [
     { id: 'title', title: 'Work', render: (row) => row.title },
     {
@@ -381,20 +397,17 @@ export function ClassGradebook({
     {
       id: 'open',
       title: 'Open',
-      render: (row) =>
-        row.source === 'assessment' ? (
-          'Scored in assessments'
-        ) : (
-          <Button
-            size="sm"
-            type="button"
-            variant={row.id === chosen ? 'secondary' : 'outline'}
-            aria-label={`Open results for ${row.title}`}
-            onClick={() => setChosen(row.id)}
-          >
-            Results
-          </Button>
-        ),
+      render: (row) => (
+        <Button
+          size="sm"
+          type="button"
+          variant={row.id === chosen ? 'secondary' : 'outline'}
+          aria-label={`Open results for ${row.title}`}
+          onClick={() => setChosen(row.id)}
+        >
+          Results
+        </Button>
+      ),
     },
   ];
   return (
@@ -420,7 +433,7 @@ export function ClassGradebook({
       </Panel>
       <Panel
         title="Graded work"
-        description="Assignments, and work done outside Becomuna such as a paper test or a presentation."
+        description="Assignments, assessments, and work done outside Becomuna such as a paper test or a presentation."
       >
         <DirectoryTable
           label="Graded work"
@@ -442,7 +455,32 @@ export function ClassGradebook({
           key={item.id}
           classId={classId}
           item={item}
-          refresh={[grades.refetch, items.refetch, onRecorded]}
+          version={gridSaved}
+          refresh={[
+            grades.refetch,
+            items.refetch,
+            onRecorded,
+            () => {
+              setRecorded((count) => count + 1);
+              return Promise.resolve();
+            },
+          ]}
+        />
+      ) : null}
+      {byHand.length ? (
+        <ClassScoreGrid
+          classId={classId}
+          items={byHand}
+          version={recorded}
+          refresh={[
+            grades.refetch,
+            items.refetch,
+            onRecorded,
+            () => {
+              setGridSaved((count) => count + 1);
+              return Promise.resolve();
+            },
+          ]}
         />
       ) : null}
       <Panel title="Add offline work">
