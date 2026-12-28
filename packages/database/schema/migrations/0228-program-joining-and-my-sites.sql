@@ -9,7 +9,7 @@ BEGIN
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0227-teaching-and-learning'
       AND model_sha256='58c3672e82ea0c8b13e4021fff7adeaac2d2be7f9910096b9629270aa6e80a51'
-      AND schema_sha256='7c6674ebc4a2463b46fc0cd929495677dda184bca90587496e98292de29ccef1'
+      AND schema_sha256='10072adc872a198bd44a3df800343d89e1a5024daa5b6c0744b0ed90f9e313a7'
   ) THEN
     RAISE EXCEPTION '0228-program-joining-and-my-sites requires the 0227-teaching-and-learning ledger row';
   END IF;
