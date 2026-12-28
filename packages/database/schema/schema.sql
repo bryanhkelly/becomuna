@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 64393f6d9eb43f4b79dfa3a0f93f1cfa37ad63e6dddb1e9f752e65f6b7781f39
+-- SHA256: 4cb61c1f52e57a67f773c1f5a133873695f5702924887defb19765f749dcaed7
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -106920,7 +106920,7 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.write_lesson_content_checked(uuid,text,u
 -- The protected checked entry point is now the only application write.
 REVOKE EXECUTE ON FUNCTION becomuna_auth.write_lesson_content(uuid,text,uuid,text,uuid[],text[]) FROM becomuna_app;
 
--- forward/0240-message-inbox.sql
+-- forward/0241-message-inbox.sql
 -- The Messages page: who a conversation is with, what was last said, what I
 -- sent, what I set aside, and announcements across my classes.
 --
