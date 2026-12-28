@@ -20,9 +20,9 @@ void test('independent reminder transactions continue after a failure without an
       return work({
         query: (statement: string) => {
           calls.push(statement);
-          return statement.includes('issue_assignment_due_reminders')
-            ? Promise.reject(new Error('unavailable'))
-            : Promise.resolve({ rows: [{ issued: 1 }] });
+          if (statement.includes('issue_assignment_due_reminders'))
+            return Promise.reject(new Error('unavailable'));
+          return Promise.resolve({ rows: [{ issued: 1 }] });
         },
       });
     },

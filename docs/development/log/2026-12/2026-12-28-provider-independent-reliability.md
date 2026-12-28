@@ -18,4 +18,4 @@ Existing renderer and Brentwood pins remain unchanged pending their reviewed art
 
 ## References
 
-- [Build and release](../../../setup/BUILD-RELEASE-DEPLOYMENT.md)
+- [Build, release and deployment](../../../setup/BUILD-RELEASE-DEPLOYMENT.md)
