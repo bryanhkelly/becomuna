@@ -67,7 +67,7 @@ export function ChildAccess({
                   type="button"
                   size="sm"
                   variant="outline"
-                  aria-label={`End your access to ${authorityPurposes(item.scope)}`}
+                  aria-label={`End access: ${authorityPurposes(item.scope)}`}
                   onClick={() =>
                     confirmation.open({
                       title: `End your access to ${childName}?`,

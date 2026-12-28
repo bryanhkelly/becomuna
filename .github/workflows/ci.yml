@@ -99,7 +99,7 @@ jobs:
       - name: Enforce compressed frontend bundle budgets
         run: npm run release:bundle
       - name: Release tooling regression tests
-        run: node --test scripts/release.test.mjs scripts/bundle-budget.test.mjs
+        run: node --test scripts/release.test.mjs scripts/bundle-budget.test.mjs scripts/accessibility-check.test.mjs scripts/operation-evidence.test.mjs scripts/check-ledger.test.mjs
       - run: npm run lint
       - name: Check formatting and report exact corrections
         run: |
@@ -151,7 +151,11 @@ jobs:
           CI: 'true'
           BECOMUNA_DISPOSABLE: '1'
           BECOMUNA_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
+          BECOMUNA_OPERATION_EVIDENCE: /tmp/becomuna-operation-evidence
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/record-operations.mjs
         run: npm run test:integration
+      - name: Require an accepted and a refused request for each operation
+        run: node scripts/operation-evidence.mjs /tmp/becomuna-operation-evidence
       - run: npm run architecture:check
       - run: npm run foundation:accept
       - run: npm run smoke

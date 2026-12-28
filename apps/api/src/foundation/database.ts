@@ -33,6 +33,8 @@ export interface Database {
     work: (sql: Sql) => Promise<T>,
   ): Promise<T>;
   readiness(): Promise<Readiness>;
+  /** Connections open and idle, and requests waiting for one, right now. */
+  connections?(): { open: number; idle: number; waiting: number };
   close(): Promise<void>;
 }
 
@@ -159,6 +161,9 @@ function discard(client: PoolClient, error: unknown): void {
   );
 }
 
+/** A transaction left waiting this long holds its locks for nobody. */
+const idleTransactionTimeout = '60s';
+
 export function createDatabase(target: DatabaseTarget): Database {
   assertIdentifier(target.runtimeRole, 'runtime role');
   assertIdentifier(target.appRole, 'application role');
@@ -181,6 +186,23 @@ export function createDatabase(target: DatabaseTarget): Database {
         ...failureCode(error),
       }) + '\n',
     );
+  });
+
+  // The pool handles errors only while a connection is idle. One lost between
+  // two statements of a transaction reports it on the connection itself, and
+  // unhandled that would end the whole process instead of one request.
+  const lost = new WeakSet<PoolClient>();
+  pool.on('connect', (client) => {
+    client.on('error', (error: unknown) => {
+      if (lost.has(client)) return;
+      lost.add(client);
+      process.stderr.write(
+        JSON.stringify({
+          event: 'database_connection_lost',
+          ...failureCode(error),
+        }) + '\n',
+      );
+    });
   });
 
   const pooledClean = async (client: PoolClient): Promise<boolean> => {
@@ -225,10 +247,9 @@ export function createDatabase(target: DatabaseTarget): Database {
     };
     try {
       await assertRuntimeSession(client, target);
+      // SET LOCAL ends with the transaction, so it is safe behind a pooler.
       await client.query(
-        options.isolation === 'serializable'
-          ? 'BEGIN ISOLATION LEVEL SERIALIZABLE'
-          : 'BEGIN',
+        `BEGIN${options.isolation === 'serializable' ? ' ISOLATION LEVEL SERIALIZABLE' : ''}; SET LOCAL idle_in_transaction_session_timeout = '${idleTransactionTimeout}'`,
       );
       if (options.readOnly) {
         await client.query('SET TRANSACTION READ ONLY');
@@ -252,8 +273,15 @@ export function createDatabase(target: DatabaseTarget): Database {
       }
       return value;
     } catch (error) {
-      const translated =
-        error instanceof ApiError ? error : translateDatabaseError(error);
+      const translated = lost.has(client)
+        ? new ApiError(
+            503,
+            'unavailable',
+            'The runtime database is unavailable.',
+          )
+        : error instanceof ApiError
+          ? error
+          : translateDatabaseError(error);
       try {
         await client.query('ROLLBACK');
       } catch (rollbackError) {
@@ -271,6 +299,11 @@ export function createDatabase(target: DatabaseTarget): Database {
 
   return {
     run,
+    connections: () => ({
+      open: pool.totalCount,
+      idle: pool.idleCount,
+      waiting: pool.waitingCount,
+    }),
     async readiness(): Promise<Readiness> {
       let client: PoolClient;
       try {

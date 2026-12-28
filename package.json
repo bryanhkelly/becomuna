@@ -31,6 +31,7 @@
     "auth:open-native-persona": "node scripts/synthetic-native-session.mjs",
     "auth:owner:preflight": "node scripts/preflight-platform-owner.mjs",
     "db:migrate": "node scripts/db-migrate.mjs",
+    "db:ledger": "node scripts/check-ledger.mjs",
     "db:migration-equivalence": "node scripts/verify-migration-equivalence.mjs",
     "contracts:generate": "node packages/contracts/scripts/generate-contract.mjs --write",
     "contracts:check": "node packages/contracts/scripts/generate-contract.mjs --check",
@@ -72,6 +73,7 @@
   "devDependencies": {
     "@eslint/js": "9.39.3",
     "@types/node": "24.0.0",
+    "axe-core": "4.14.1",
     "eslint": "9.39.3",
     "openapi-typescript": "7.13.0",
     "prettier": "3.10.3",

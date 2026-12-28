@@ -58,6 +58,7 @@ void test('reports readiness as unavailable until database and identity are conf
     dependencies: [
       { name: 'database', state: 'unavailable' },
       { name: 'identity', state: 'unavailable' },
+      { name: 'external_identity', state: 'not_configured' },
     ],
   });
   assert.match(String(response.headers['x-request-id']), /^[0-9a-f-]{36}$/);

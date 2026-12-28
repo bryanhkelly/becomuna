@@ -93,6 +93,12 @@ protected environments, pinned deployment tooling, production approval,
 deployment serialization and rollback permissions. Verify environment-specific
 configuration before sharing an artifact across providers.
 
+### Watching the API
+
+Every five minutes, and when it stops, the API logs `Request summary.` with the number of requests, refusals (4xx) and failures (5xx), the most requests seen waiting for a database connection, and the ten routes that failed most or were slowest. It names route patterns only, never people, organizations or addresses. Alert on `failed` above zero for two summaries in a row, and on `mostWaiting` staying above zero: the connection pool is then too small or a query is slow. `database_connection_lost` means the database dropped a connection; one request failed and the API carried on.
+
+`LEDGER_DATABASE_URL=... npm run db:ledger` compares a database's applied migrations and checksums with this checkout. It only reads, and shows the host and database but never the login.
+
 ## Production platform owner readiness
 
 Before declaring a first production deployment administratively ready, the
