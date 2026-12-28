@@ -1,0 +1,27 @@
+# Test architecture foundation
+
+## Meaningful changes
+
+Owner-directed WS-ECOSYSTEM-STABILIZATION test reassessment, rebuilt on main at `b7ee73e8`. The canonical API and generated SDK are the path for business workflows and synthetic business data; raw SQL stays for database integrity, database function verification and the infrastructure bootstrap. The [test architecture standard](../../../engineering/TEST-ARCHITECTURE-STANDARD.md) defines the layers, where test state comes from and how a scenario moves, and forbids new seed files, new test environment variables and parallel harnesses.
+
+The [inventory](../../../engineering/test-inventory.json) classifies all 103 scenarios (including `closure/` files and those included with `\ir`) and all 40 API integration suites. Scenarios: 79 database function, 19 database integrity, 1 infrastructure bootstrap, and 4 SQL business workflows to migrate. Seven newer scenarios that narrate lifecycles with few negative paths are marked for review against their API suites. Missing operations that block migration: professional services and sponsored funding (commerce), online live class join (instruction), learner-record access grants (programs), document intake for publication evidence (documents) and purpose-specific resource grants (resources).
+
+There is one shared harness, `apps/api/tests/integration/support/disposable-api.ts`. It resets the database, applies only `api_foundation_seed.sql`, starts the identity provider and the API, and signs in through the canonical auth endpoint. It reads no environment variables beyond the existing ones. `disposable-launch-harness.ts` is folded into it and removed. `support/builders.ts` grants and accepts roles, authors, approves, publishes and adopts curriculum, and schedules sessions with activity-plan sync, all through the SDK. `programs-enrollment`, `reference-workflows` and `website-template-install` use the harness, and COM-02 uses the builders.
+
+`npm run architecture:check` runs `scripts/check-test-architecture.mjs`. It fails on unclassified scenarios or suites, new SQL business workflows, raw writes above or below a file's recorded ceiling, a new suite-local harness, an ORM or query builder, or product code branching on a test environment. Ceilings only decrease. Twelve suites still carry their own reset and identity provider and are listed as debt.
+
+## Verification
+
+`programs-enrollment`, `reference-workflows` and `website-template-install` pass against disposable PostgreSQL 18 (30 tests, 0 failures). The checker passes on the repository, and its tests cover each failure rule. Canonical CI and independent review remain outstanding.
+
+## Remaining work
+
+- Move the twelve remaining own-harness suites to the shared harness and shrink `OWN_HARNESS_DEBT`.
+- Review the seven lifecycle scenarios against their API suites; move the four SQL business workflows to SDK workflows, keeping their negatives.
+- Implement the recorded missing operations in their owning modules, then remove the matching raw writes and lower their ceilings.
+- Assess Drizzle separately against the existing data-access architecture.
+
+## References
+
+- [Ecosystem integration](../../intake/ecosystem-stabilization/EXECUTION-BRIEF.md)
+- [Scenario-driven integration standard](../../../engineering/SCENARIO-DRIVEN-INTEGRATION-STANDARD.md)
