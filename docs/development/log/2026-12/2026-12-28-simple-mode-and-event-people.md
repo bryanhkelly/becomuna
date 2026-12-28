@@ -21,7 +21,7 @@ Status: **implemented on `claude/lucid-cray-7sijer` and verified on a disposable
 
 - `event_people_across_scopes.sql` failed before the change and passes after it. The full scenario run passes with both candidates applied.
 - `organization-structure.test.ts` runs the API as `becomuna_api_runtime`: defaults, saving once, refusing No with two sites, refusal for outsiders and teachers, and a site teacher refused before their role and found and invited after it.
-- API and web unit tests, lint, types, architecture, Brentwood, migration and documentation checks pass. The production web build was checked in a browser with a new organization. Neither CI job has run on this code, and the full API integration suite was not run.
+- API and web unit tests, lint, types, architecture, Brentwood, migration and documentation checks pass. The production web build was checked in a browser with a new organization. Every API integration suite passes, run one file at a time. Neither CI job has run on this code.
 
 ## Remaining work
 
