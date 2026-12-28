@@ -2331,6 +2331,49 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0230-safety-roles-and-reporting and recorded its artifact checksum",
       "skippedMessage": "skipped 0230-safety-roles-and-reporting; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0231-event-people-across-scopes",
+      "sql": "0231-event-people-across-scopes.sql",
+      "modelSha256": "4fec33d303ccdb76475481edca6b7799fb2830673842381c8147bbefe32c152a",
+      "schemaSha256": "69c7043e4fd2f7fe7018620cb077b3e072d0e7e56eb09e6ab07f5abd3470edd8",
+      "artifact": "../forward/0231-event-people-across-scopes.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0231-event-people-across-scopes and recorded its artifact checksum",
+      "skippedMessage": "skipped 0231-event-people-across-scopes; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0232-organization-structure",
+      "sql": "0232-organization-structure.sql",
+      "modelSha256": "eb7da9d79efcbaeb15b7297a68546d84e5ae3f86b3a42848de34c3348e782993",
+      "schemaSha256": "d7d7f54da9ae78713f29d342321ae24a0653228645f98c69e983a7e10e41d503",
+      "artifact": "../forward/0232-organization-structure.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0232-organization-structure and recorded its artifact checksum",
+      "skippedMessage": "skipped 0232-organization-structure; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0233-conference-organizer-class-time",
+      "sql": "0233-conference-organizer-class-time.sql",
+      "modelSha256": "eb7da9d79efcbaeb15b7297a68546d84e5ae3f86b3a42848de34c3348e782993",
+      "schemaSha256": "cc616941311d11d53d1ec90e9234a4c1cd1d2acf4c34ac8456527070e53e9bb5",
+      "artifact": "../forward/0233-conference-organizer-class-time.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0233-conference-organizer-class-time and recorded its artifact checksum",
+      "skippedMessage": "skipped 0233-conference-organizer-class-time; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0234-program-sites-and-requests",
+      "sql": "0234-program-sites-and-requests.sql",
+      "modelSha256": "107b1301ae2ca1b857295c428c73f3b323ffbd61fb61c2a8cb3c010622d87a32",
+      "schemaSha256": "a663e5baa33607611167c2bdd12c0177486e2a42a836f8248201fdfec76f6636",
+      "artifact": "../forward/0234-program-sites-and-requests.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0234-program-sites-and-requests and recorded its artifact checksum",
+      "skippedMessage": "skipped 0234-program-sites-and-requests; recorded checksum matches the forward artifact"
     }
   ]
 }

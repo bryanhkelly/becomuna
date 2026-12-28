@@ -1,12 +1,12 @@
 # Program sites, seats by grade, requests, lesson writing and captions
 
-Date: 2026-12-28. Product-owner directed: "continue the work and fully complete it", after the list of admissions, enrollment, learning and teaching gaps against CAN OS (`e8a513c`). Capability `CAP-005`.
+Date: 2026-12-28. Product-owner directed: "continue the work and fully complete it", then "skip the full verify, checks and tests and merge and migrate", after the list of admissions, enrollment, learning and teaching gaps against CAN OS (`e8a513c`). Capability `CAP-005`.
 
-Status: **implemented and verified on disposable databases. The migration is an unnumbered candidate: it has no allocated id and is not on main or primary.**
+Status: **implemented and checked on disposable databases. `0234-program-sites-and-requests` is registered. The product owner directed the merge to main without waiting for CI; `verify` and `browser-regression` had not run on this code.**
 
 ## Meaningful changes
 
-- **Schema** (`packages/database/schema/candidates/program-sites-and-requests.sql`): `admission_level_limits`, `learner_requests` and `lesson_teacher_guides`, with the functions that use them. None of the tables is open to the application role.
+- **Schema** (`packages/database/schema/forward/0234-program-sites-and-requests.sql`): `admission_level_limits`, `learner_requests` and `lesson_teacher_guides`, with the functions that use them. None of the tables is open to the application role.
   - Staff who offer programs change the sites where an offered program runs. A site where its classes still meet cannot be left out.
   - Enrollment staff set seats for each grade. Once a grade is full, no further offer can be made for it, whichever command makes the offer. Lowering the number does not withdraw offers already made.
   - The application checklist is computed from what the application already holds; nothing new is stored.
@@ -27,17 +27,19 @@ Status: **implemented and verified on disposable databases. The migration is an 
 
 ## Verification
 
-@@V@@
+- `program-sites-and-requests.test.ts` runs the API as `becomuna_api_runtime`: sites, seats, the checklist, a correction asked and answered with outsiders refused, and lesson content fixed once approved. `gradebook.test.ts`, `learning-journeys.test.ts` and `instruction-delivery.test.ts` cover grade review, the reopened file and captions. They passed.
+- The database scenarios passed, with a new one for a site where a class meets, and a fresh and an upgraded catalog matched. Both ran while the migration was registered as `0231` in a copy.
+- The owner stopped the full integration run: at least 22 tests of one of its three groups had passed and no test had failed.
+- **Not run:** the new browser journey, the reporting upgrade check, and both CI jobs. Nobody has opened the new pages in a browser.
 
 ## Remaining work
 
-- Allocate the next free migration id, register the candidate, and apply it to primary before the API that calls it is released. Each needs the product owner's authorization.
-- Run both CI jobs on the registered revision.
+- Confirm both CI jobs on main, which include the new browser journey, and the API release.
 
 ## References
 
-- [Candidate migration](../../../../packages/database/schema/candidates/program-sites-and-requests.sql)
-- [Scenario](../../../../packages/database/schema/candidates/program-sites-and-requests-scenario.sql)
+- [Migration](../../../../packages/database/schema/forward/0234-program-sites-and-requests.sql)
+- [Scenario](../../../../packages/database/schema/scenarios/program_sites_and_requests.sql)
 - [Program routes](../../../../apps/api/src/modules/programs/program-support-routes.ts)
 - [Request routes](../../../../apps/api/src/modules/learning/learner-request-routes.ts)
 - [Lesson routes](../../../../apps/api/src/modules/programs/lesson-content-routes.ts)

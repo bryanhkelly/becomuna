@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
+import { useOrganizationStructure } from '../lib/use-organization-structure.js';
 import { useSdkQuery } from '../lib/query';
 import { recordPath } from '../lib/record-routes.js';
 import {
@@ -24,6 +25,9 @@ export function DeploymentDetailPage() {
   const { scopeKey, session } = useSession();
   const may = (capability: string) =>
     session?.workspace.capabilities.includes(capability) === true;
+  const structure = useOrganizationStructure(
+    session?.workspace.organizationId || undefined,
+  ).data;
   const [search] = useSearchParams();
   // `?view=requirements` opens the program requirements from related records.
   const [tab, setTab] = useState(search.get('view') ?? 'overview');
@@ -54,10 +58,14 @@ export function DeploymentDetailPage() {
             subtitle: deploymentId,
             status: { label: record.state || 'Unknown', tone: 'neutral' },
             facts: [
-              {
-                label: 'Operation',
-                value: <code>{record.operationId || '-'}</code>,
-              },
+              ...(structure?.multipleOperations === false
+                ? []
+                : [
+                    {
+                      label: 'Operation',
+                      value: <code>{record.operationId || '-'}</code>,
+                    },
+                  ]),
               {
                 label: 'Program',
                 value: <code>{record.programId || '-'}</code>,

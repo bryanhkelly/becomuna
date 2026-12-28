@@ -19,10 +19,17 @@ import {
   addPersonContact,
   addPersonErrors,
   emptyAddPersonDraft,
-  invitationScopeKinds,
   type AddPersonDraft,
   type ContactDraft,
 } from '../lib/my-people-presentation.js';
+import {
+  automaticRoleScope,
+  nextRoleDraft,
+  onlyScopeId,
+  roleScopeChoices,
+  type RoleScopeKind,
+} from '../lib/organization-structure.js';
+import { useOrganizationStructure } from '../lib/use-organization-structure.js';
 import { readableCode } from '../lib/person-record.js';
 import { applicationUrl, staffInvitationMessage } from '../lib/share.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -41,23 +48,6 @@ const roleCodes = [
   'partner_administrator',
 ] as const;
 type InviteRole = (typeof roleCodes)[number];
-
-const scopeKinds = [
-  { value: 'organization', label: 'Whole organization' },
-  { value: 'operation', label: 'Program operation' },
-  { value: 'site', label: 'Site' },
-  { value: 'network', label: 'Network' },
-  { value: 'class', label: 'Class' },
-] as const;
-type ScopeKind = (typeof scopeKinds)[number]['value'];
-
-function scopesFor(roleCode: string) {
-  const allowed = invitationScopeKinds(
-    roleCode,
-    scopeKinds.map((kind) => kind.value),
-  );
-  return scopeKinds.filter((kind) => allowed.includes(kind.value));
-}
 
 type Invitation = {
   invitationExpiresAt: string;
@@ -94,7 +84,7 @@ export function AddPersonDrawer({
   onClose: () => void;
 }) {
   const { client } = useScopedSdk();
-  const [draft, setDraft] = useState<AddPersonDraft>(emptyAddPersonDraft);
+  const [typed, setDraft] = useState<AddPersonDraft>(emptyAddPersonDraft);
   const [submitted, setSubmitted] = useState(false);
   const [invitation, setInvitation] = useState<{
     result: Invitation;
@@ -126,8 +116,17 @@ export function AddPersonDrawer({
   }, [open]);
 
   const target = organizations.find(
-    (organization) => organization.organizationId === draft.saveTo,
+    (organization) => organization.organizationId === typed.saveTo,
   );
+  const structure = useOrganizationStructure(target?.organizationId).data;
+  // With one site and one operation the role applies everywhere it can, and
+  // the form does not ask where.
+  const automatic =
+    target && typed.roleCode
+      ? automaticRoleScope(typed.roleCode, structure)
+      : undefined;
+  const draft: AddPersonDraft = automatic ? { ...typed, ...automatic } : typed;
+  const places = roleScopeChoices(draft.roleCode, structure);
   const toContacts = target === undefined;
   const pending = invite.pending || contactPending;
   const errors = addPersonErrors({
@@ -195,7 +194,7 @@ export function AddPersonDrawer({
                 familyName: draft.familyName.trim(),
                 email,
                 roleCode: draft.roleCode as InviteRole,
-                scopeKind: draft.scopeKind as ScopeKind,
+                scopeKind: draft.scopeKind as RoleScopeKind,
                 scopeId: draft.scopeId,
               },
             },
@@ -344,23 +343,14 @@ export function AddPersonDrawer({
                   <Select
                     value={draft.roleCode}
                     onChange={(event) => {
-                      const roleCode = event.target.value;
-                      const allowed = scopesFor(roleCode);
-                      if (
-                        allowed.some((kind) => kind.value === draft.scopeKind)
-                      )
-                        update({ roleCode });
-                      else {
-                        const scopeKind = allowed[0]?.value ?? 'organization';
-                        update({
-                          roleCode,
-                          scopeKind,
-                          scopeId:
-                            scopeKind === 'organization'
-                              ? target.organizationId
-                              : '',
-                        });
-                      }
+                      update(
+                        nextRoleDraft(
+                          draft,
+                          { ...draft, roleCode: event.target.value },
+                          structure,
+                          target.organizationId,
+                        ),
+                      );
                     }}
                   >
                     <option value="">Choose a role</option>
@@ -371,50 +361,55 @@ export function AddPersonDrawer({
                     ))}
                   </Select>
                 </Field>
-                <Field
-                  label="Where the role applies"
-                  required
-                  {...errorProp(shown.scopeKind)}
-                >
-                  <Select
-                    value={draft.scopeKind}
-                    onChange={(event) =>
-                      update({
-                        scopeKind: event.target.value,
-                        scopeId:
-                          event.target.value === 'organization'
-                            ? target.organizationId
-                            : '',
-                      })
-                    }
-                  >
-                    {scopesFor(draft.roleCode).map((kind) => (
-                      <option key={kind.value} value={kind.value}>
-                        {kind.label}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                {draft.scopeKind !== 'organization' && (
+                {!automatic && draft.roleCode && (
                   <Field
-                    label={
-                      scopeKinds.find((kind) => kind.value === draft.scopeKind)
-                        ?.label ?? 'Record'
-                    }
+                    label="Where the role applies"
                     required
-                    {...errorProp(shown.scopeId)}
+                    {...errorProp(shown.scopeKind)}
                   >
-                    <ScopeSelector
-                      id="add-person-scope"
-                      required
-                      disabled={pending}
-                      organizationId={target.organizationId}
-                      scopeKind={draft.scopeKind}
-                      value={draft.scopeId}
-                      onChange={(scopeId) => update({ scopeId })}
-                    />
+                    <Select
+                      value={draft.scopeKind}
+                      onChange={(event) =>
+                        update(
+                          nextRoleDraft(
+                            draft,
+                            { ...draft, scopeKind: event.target.value },
+                            structure,
+                            target.organizationId,
+                          ),
+                        )
+                      }
+                    >
+                      {places.map((kind) => (
+                        <option key={kind.value} value={kind.value}>
+                          {kind.label}
+                        </option>
+                      ))}
+                    </Select>
                   </Field>
                 )}
+                {!automatic &&
+                  draft.scopeKind !== 'organization' &&
+                  onlyScopeId(draft.scopeKind, structure) === '' && (
+                    <Field
+                      label={
+                        places.find((kind) => kind.value === draft.scopeKind)
+                          ?.label ?? 'Record'
+                      }
+                      required
+                      {...errorProp(shown.scopeId)}
+                    >
+                      <ScopeSelector
+                        id="add-person-scope"
+                        required
+                        disabled={pending}
+                        organizationId={target.organizationId}
+                        scopeKind={draft.scopeKind}
+                        value={draft.scopeId}
+                        onChange={(scopeId) => update({ scopeId })}
+                      />
+                    </Field>
+                  )}
               </>
             )}
             {failure != null && (

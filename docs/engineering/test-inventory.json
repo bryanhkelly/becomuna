@@ -221,6 +221,13 @@
       "note": "Commands and projections under the application role; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/event_people_across_scopes.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/calendar_lookups.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -744,6 +751,13 @@
       "disposition": "keep",
       "dependents": [],
       "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/program_sites_and_requests.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "A program's sites under the application role; rolls back."
     },
     {
       "path": "packages/database/schema/scenarios/child_safety_workflows.sql",
@@ -1291,6 +1305,13 @@
       "layer": "api_integration",
       "rawWriteBaseline": 1,
       "ownHarness": true,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/organization-structure.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
       "note": ""
     },
     {
