@@ -154,7 +154,7 @@
         "joint03-acceptance.sql",
         "report-cards-credential-read-projections-scenario.sql"
       ],
-      "note": "Prerequisite world committed as rows for later database suites. Grading, conferences, launch publication and academic records are proven over HTTP (learning-journeys, REF-05, API-E2E-06, launch-workflows, reference-workflows); their readbacks were removed. Kept: revision immutability and conference capacity at the constraint level, and the professional and sponsored-funding readbacks until those operations exist (see missingOperations)."
+      "note": "Prerequisite world committed as rows for later database suites. Grading, conferences, launch publication, academic records, professional services and sponsored funding are proven over HTTP (learning-journeys, REF-05, API-E2E-06, launch-workflows, reference-workflows, phase02-closure, integrity-closure); their readbacks were removed. Kept: revision immutability and conference capacity at the constraint level."
     },
     {
       "path": "packages/database/schema/scenarios/session_assessment_reporting.sql",
@@ -533,7 +533,7 @@
       "layer": "database_function",
       "disposition": "keep",
       "dependents": ["resource_grants_meeting_launch.sql"],
-      "note": "Migration 0032 restricted commands. Bootstraps a purpose grant: grant issuance has no API yet (see missingOperations)."
+      "note": "Migration 0032 restricted commands. The purpose-specific grant is issued and revoked through issue_external_resource_grant and revoke_external_resource_grant as the resource owner."
     },
     {
       "path": "packages/database/schema/scenarios/shared_foundation_structure.sql",
@@ -1331,18 +1331,6 @@
   ],
   "missingOperations": [
     {
-      "capability": "Professional services",
-      "module": "commerce",
-      "need": "Provider qualification, service offering publication and compensation terms. match_professional_engagement fabricates a synthetic qualification, offering and terms, and completion does not derive the earning from the terms.",
-      "blocks": ["cross_domain.sql professional marketplace"]
-    },
-    {
-      "capability": "Sponsored funding",
-      "module": "commerce",
-      "need": "Publish funding program versions and opportunities, decide applications into awards and allocate awards to deployments through the API.",
-      "blocks": ["cross_domain.sql sponsored learning"]
-    },
-    {
       "capability": "Online live class join",
       "module": "instruction",
       "need": "A learner joins an online live session, recording the device connection.",
@@ -1353,12 +1341,6 @@
       "module": "programs",
       "need": "A learner or guardian records consent and issues a time-bounded, scoped individual access grant (read_learner) to a teacher assignment; revocation ends it. Assess whether /api/v1/enrollment-consents is the owning operation before adding one.",
       "blocks": ["launch-workflows.test.ts roster consent grant"]
-    },
-    {
-      "capability": "Purpose-specific resource grants",
-      "module": "resources",
-      "need": "Grant issuance for external resource access.",
-      "blocks": ["resource_meetings.sql bootstrap grant"]
     },
     {
       "capability": "Institutional report issuance",
