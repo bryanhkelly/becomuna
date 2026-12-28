@@ -1868,9 +1868,10 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       inviteePath(ADA),
     );
     assert.equal(invited.response.status, 200, JSON.stringify(invited.error));
+    // Owen teaches at another organization.
     const outsiderInvite = await client.PUT(
       '/api/v1/organization-events/{eventId}/invitees/{personId}',
-      inviteePath(IDS.teacher),
+      inviteePath('f1000000-0000-4000-8000-000000000024'),
     );
     assert.ok([403, 404, 409, 422].includes(outsiderInvite.response.status));
     const inviteeList = await client.GET(
