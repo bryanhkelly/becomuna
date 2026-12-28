@@ -1566,6 +1566,12 @@ export function registerSchoolOperationsRoutes(
                 siteId: uuidSchema,
                 siteName: { type: 'string' },
                 organizationName: { type: 'string' },
+                relationship: {
+                  type: 'string',
+                  enum: ['current', 'pending', 'on_record', 'past'],
+                  description:
+                    'current: enrolled there. pending: applied or waiting for a place. on_record: a school there has a record of the person. past: completed, withdrew or transferred.',
+                },
               }),
             },
           }),

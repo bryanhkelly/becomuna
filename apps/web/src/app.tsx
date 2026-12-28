@@ -11,6 +11,7 @@ import {
   Spinner,
   type ProductNavigationItem,
 } from '@becomuna/brentwood';
+import { accountStartHref } from './lib/account-start.js';
 import { AccountAccessPage } from '@becomuna/brentwood/pages';
 import {
   Suspense,
@@ -59,6 +60,7 @@ import {
   PublicProgramPage,
   AuthCallbackPage,
   PublicDocumentPage,
+  AccountStartPage,
   FamilyStartPage,
   SiteNewPage,
 } from './route-pages.js';
@@ -425,14 +427,20 @@ function SignInPage() {
                   ]).toString(),
               },
               {
+                id: 'account',
+                prompt: 'New to Becomuna?',
+                label: 'Create an account',
+                href: accountStartHref('personal', location.pathname),
+              },
+              {
                 id: 'family',
                 prompt: 'Enrolling a child?',
                 label: 'Create a family account',
-                href: '/start/family',
+                href: accountStartHref('family', location.pathname),
               },
               {
                 id: 'site',
-                prompt: 'New to Becomuna?',
+                prompt: 'Running a school or program?',
                 label: 'Create a site',
                 href: '/site/new',
               },
@@ -869,6 +877,14 @@ export function App() {
           element={
             <Suspense fallback={<Spinner label="Loading…" />}>
               <SiteNewPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/start"
+          element={
+            <Suspense fallback={<Spinner label="Loading…" />}>
+              <AccountStartPage />
             </Suspense>
           }
         />

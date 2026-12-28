@@ -52,7 +52,6 @@ void test('switches use session labels and resolve operations only after the ins
 });
 void test('invalid, ambiguous and out-of-scope choices do not open a scoped class', () => {
   for (const search of [
-    'organizationId=unknown',
     'operationId=adult',
     'organizationId=',
     'organizationId=north&organizationId=south',
@@ -62,6 +61,13 @@ void test('invalid, ambiguous and out-of-scope choices do not open a scoped clas
   ]) {
     assert.equal(resolve(search).kind, 'unavailable', search);
   }
+});
+void test('a person with a workspace can open a program elsewhere', () => {
+  assert.equal(resolve('organizationId=unknown').kind, 'ready');
+  assert.equal(
+    resolve('organizationId=unknown&operationId=evening').kind,
+    'ready',
+  );
 });
 void test('old links and participants without staff workspaces retain API-scoped access', () => {
   assert.equal(resolve('').kind, 'ready');

@@ -591,6 +591,15 @@ export function StaffClassWorkspacePage() {
                             item.releasableGradeRevisionId
                           }
                           submissionId={item.id}
+                          evaluationId={item.evaluationId}
+                          latest={
+                            !(submissions.data?.items ?? []).some(
+                              (other) =>
+                                other.recipientId === item.recipientId &&
+                                (other.submittedAt ?? '') >
+                                  (item.submittedAt ?? ''),
+                            )
+                          }
                           learner={`${item.givenName} ${item.familyName}`}
                           state={item.state}
                           points={item.points}

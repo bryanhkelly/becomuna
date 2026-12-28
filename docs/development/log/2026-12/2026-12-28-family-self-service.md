@@ -6,12 +6,12 @@ Status: **implemented and verified on a disposable database, on `claude/tender-w
 
 ## Meaningful changes
 
-- **Schema** (`packages/database/schema/forward/0224-family-self-service.sql`): `family_signups` and `guardian_declarations`, and the functions that use them. Neither table is open to the application role.
-  - A family account is created by redeeming an emailed code, with no organization and no invitation. The rules are those of site sign-up: 10 minutes, 5 wrong codes, 5 requests an hour, one use.
+- **Schema** (`packages/database/schema/forward/0224-family-self-service.sql`): `account_signups` and `guardian_declarations`, and the functions that use them. Neither table is open to the application role.
+  - An account is created by redeeming an emailed code, with no organization and no invitation. The rules are those of site sign-up: 10 minutes, 5 wrong codes, 5 requests an hour, one use.
   - A guardian adds a child under 18 who has no account. The child is always a new person, never matched to an existing record. The guardian receives authority for enrollment only.
   - The school where the child applies or is enrolled confirms the guardian and chooses what else they may do. Learning support, health and custody need someone who leads there. Nobody confirms their own relationship.
   - The declared birth date reaches the school's record of the child with the application or enrollment, when that record has none.
-- **API**: `requestFamilySignup`, `completeFamilySignup` (public), `addMyChild`, `listGuardianDeclarations`, `confirmGuardianDeclaration`. OpenAPI and SDK regenerated; only additions. The session presents the family experience to a person who created a family account.
+- **API**: `requestAccountSignup`, `completeAccountSignup` (public), `addMyChild`, `listGuardianDeclarations`, `confirmGuardianDeclaration`. OpenAPI and SDK regenerated; only additions. The session presents the family pages to a person who created a family account, and the learner pages to one who enrolled themself.
 - **Web**: `/start/family`, signed out and signed in; **Create a family account** on the sign-in page; **Add a child** in My Family; "Waiting for the school" in a child's access list; a **Guardians** queue in Enrollment.
 
 ## Verification
@@ -22,12 +22,12 @@ Status: **implemented and verified on a disposable database, on `claude/tender-w
 
 ## Remaining work
 
-- Allocate and register the migration. It must reach primary **before** the API release, because every session read calls `actor_is_family()`. Until it is registered, integration suites that build their database from the manifest fail on this branch.
+- Allocate and register the migration. It must reach primary **before** the API release, because every session read calls `actor_participation()`. Until it is registered, integration suites that build their database from the manifest fail on this branch.
 - A child a school already has on record still needs the school to add the guardian. There is no merge of two records of one child.
 
 ## References
 
 - [Schema](../../../../packages/database/schema/forward/0224-family-self-service.sql)
 - [Integration test](../../../../apps/api/tests/integration/family-self-service.test.ts)
-- [Family start page](../../../../apps/web/src/pages/family-start-page.tsx)
+- [Family start page](../../../../apps/web/src/pages/account-start-page.tsx)
 - [Guardian confirmations](../../../../apps/web/src/components/guardian-confirmations.tsx)

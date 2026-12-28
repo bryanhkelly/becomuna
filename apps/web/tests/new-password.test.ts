@@ -107,7 +107,7 @@ void test('every form that sets a password uses the shared rule', () => {
   for (const path of [
     'app.tsx',
     'pages/site-new-page.tsx',
-    'pages/family-start-page.tsx',
+    'pages/account-start-page.tsx',
     'components/account-security-settings.tsx',
   ]) {
     const source = read(path);

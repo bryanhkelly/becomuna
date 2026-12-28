@@ -16,6 +16,7 @@ import {
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { createR2Storage } from '../../src/modules/files/storage.js';
+import { exerciseReturnsAndKeys } from './support/returns-and-keys-journey.js';
 
 const DATABASE = 'becomuna_test_ws04_api';
 const ISSUER = 'https://identity.test.becomuna.local';
@@ -1316,6 +1317,23 @@ void test(
         { params: { path: { revisionId: assessmentGradeRevisionId } } },
       );
       assert.equal(releasedAssessment.response.status, 200);
+
+      await exerciseReturnsAndKeys({
+        client,
+        teacher: () => signIn('teacher-a', IDS.harbor),
+        learner: () => signIn('learner-a'),
+        guardian: () => signIn('guardian-a'),
+        sql: (statement) => psql(DATABASE, statement).trim(),
+        ids: {
+          classId: IDS.classId,
+          enrollmentId: IDS.enrollmentId,
+          learnerId: IDS.ada,
+          teacherId: IDS.grace,
+          ownerId: IDS.harbor,
+          bankId: 'd4000000-0000-4000-8000-000000000015',
+          roleAssignmentId: 'd4000000-0000-4000-8000-000000000005',
+        },
+      });
 
       const persisted = psql(
         DATABASE,

@@ -1095,6 +1095,7 @@ export function createSchoolOperationsService(database: Database) {
             siteId: row.site_id,
             siteName: row.site_name,
             organizationName: row.organization_name,
+            relationship: row.relationship,
           })),
         };
       });

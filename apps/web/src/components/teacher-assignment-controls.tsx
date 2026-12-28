@@ -10,6 +10,7 @@ import {
   Field,
 } from '@becomuna/brentwood';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { ReopenWork } from './reopen-work.js';
 import { useState } from 'react';
 import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import { requestId, unwrap } from '../lib/api.js';
@@ -232,6 +233,8 @@ export function SubmissionReviewItem({
   savedFeedback,
   releasableGradeRevisionId,
   submissionId,
+  evaluationId,
+  latest,
   learner,
   state,
   points,
@@ -250,6 +253,9 @@ export function SubmissionReviewItem({
   savedFeedback: string | null;
   releasableGradeRevisionId: string | null;
   submissionId: string;
+  evaluationId: string | null;
+  /** The learner has sent nothing newer for this assignment. */
+  latest: boolean;
   learner: string;
   state: string;
   points: string | null;
@@ -263,6 +269,7 @@ export function SubmissionReviewItem({
   const { client, headers } = useScopedSdk();
   const [nextPoints, setNextPoints] = useState(points || '');
   const [feedback, setFeedback] = useState(savedFeedback || '');
+  const [reason, setReason] = useState('');
   const [owner] = useState(() => Symbol('submission-grade'));
   const [saved, setSaved] = useState(() =>
     JSON.stringify([points || '', savedFeedback || '']),
@@ -286,6 +293,7 @@ export function SubmissionReviewItem({
           body: {
             points: nextPoints.trim(),
             feedback: feedback.trim(),
+            ...(expectedHead ? { reason: reason.trim() } : {}),
             expectedHead,
             idempotencyKey: requestId(),
           },
@@ -392,6 +400,18 @@ export function SubmissionReviewItem({
             onChange={(event) => setFeedback(event.target.value)}
           />
         </Field>
+        {expectedHead ? (
+          <Field
+            label="Reason for the change"
+            description="An earlier grade is on record. Say why it changes."
+          >
+            <Input
+              value={reason}
+              maxLength={1000}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </Field>
+        ) : null}
       </div>
       <div className="action-row">
         <Button
@@ -403,6 +423,7 @@ export function SubmissionReviewItem({
             !nextPoints.trim() ||
             !Number.isFinite(Number(nextPoints)) ||
             Number(nextPoints) < 0 ||
+            (expectedHead > 0 && !reason.trim()) ||
             Boolean(pending)
           }
         >
@@ -424,6 +445,15 @@ export function SubmissionReviewItem({
         <Notice tone="danger" announcement="assertive">
           {error}
         </Notice>
+      ) : null}
+      {evaluationId && latest ? (
+        <ReopenWork
+          classId={classId}
+          evaluationId={evaluationId}
+          submissionId={submissionId}
+          learner={learner}
+          refresh={reload}
+        />
       ) : null}
       <ActionDialog {...confirmation.dialog} />
     </li>

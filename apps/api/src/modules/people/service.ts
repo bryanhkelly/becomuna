@@ -237,6 +237,38 @@ export function createPeopleService(database: Database) {
       );
     },
 
+    birthDateRequired(credential: string, classId: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => ({
+          required:
+            (await repository.birthDateRequired(sql, classId)).rows[0]
+              ?.required ?? false,
+        }),
+      );
+    },
+
+    setMyBirthDate(credential: string, birthDate: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => ({
+          birthDate: requireSingleMutationRow(
+            (
+              await repository.setBirthDate(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                birthDate,
+              })
+            ).rows,
+          ).birth_date,
+        }),
+      );
+    },
+
     addMyChild(
       credential: string,
       declarationId: string,

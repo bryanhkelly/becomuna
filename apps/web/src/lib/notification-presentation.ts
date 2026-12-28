@@ -29,6 +29,8 @@ export function notificationDestination(
       return '/conferences';
     case 'assignment_due':
       return '/learning/assignments';
+    case 'work_reopened':
+      return `/learning/classes/${encodeURIComponent(subject.classId)}?view=assignments&assignment=${encodeURIComponent(subject.assignmentId)}`;
     case 'site_compliance':
       return `/organizations/${encodeURIComponent(subject.organizationId)}/sites/${encodeURIComponent(subject.siteId)}/settings/documents`;
     case 'launch_approval':
@@ -164,6 +166,8 @@ function notificationBody(subject: NotificationSubject | undefined): string {
     }
     case 'assignment_due':
       return `An assignment is due ${calendarStart(subject.dueAt)}.`;
+    case 'work_reopened':
+      return `${subject.returned ? 'Your work was returned with a note. Send it again' : 'You can still send this work'} by ${calendarStart(subject.submitBy)}.`;
     case 'site_compliance':
       return subject.stage === 'expired'
         ? `${subject.title} expired on ${subject.expiresOn}. Renew it and update the site's documents.`
@@ -267,6 +271,8 @@ function actionLabel(subject: NotificationSubject): string {
       return 'View conferences';
     case 'assignment_due':
       return 'View assignments';
+    case 'work_reopened':
+      return 'Open assignment';
     case 'site_compliance':
       return 'Open site documents';
     case 'launch_approval':

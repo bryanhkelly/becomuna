@@ -19,7 +19,7 @@ import { Link } from 'react-router-dom';
 import type { Assignment, Submission } from '../lib/learner-data.js';
 import { putToStorage, unwrap } from '../lib/api.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
-import { useSdkQuery } from '../lib/query.js';
+import { useOptionalSdkQuery, useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 
 function messageOf(error: unknown, fallback: string): string {
@@ -123,7 +123,7 @@ function AssignmentSubmission({
   submissionsComplete: boolean;
   refresh: () => Promise<void>;
 }) {
-  const { client, context, headers } = useScopedSdk();
+  const { client, context, headers, scopeKey } = useScopedSdk();
   const [response, setResponse] = useState('');
   const [file, setFile] = useState<File>();
   const [progress, setProgress] = useState<DocumentUploadProgress>({
@@ -136,6 +136,23 @@ function AssignmentSubmission({
   const own = submissions.filter(
     (item) => item.assignmentId === assignment.assignmentId,
   );
+  const pastDue =
+    Boolean(assignment.dueAt) &&
+    Date.parse(assignment.dueAt ?? '') < Date.now();
+  const work = useOptionalSdkQuery(
+    own.length > 0 || pastDue,
+    `${scopeKey}:my-work:${assignment.assignmentId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/assignments/{assignmentId}/my-work', {
+          headers,
+          signal,
+          params: { path: { assignmentId: assignment.assignmentId } },
+        }),
+      ),
+  );
+  const reopening = work.data?.reopening;
+  const closed = pastDue && Boolean(work.data) && !reopening?.open;
 
   async function submit() {
     await mutation.execute(
@@ -182,7 +199,7 @@ function AssignmentSubmission({
           setFile(undefined);
           setProgress({ kind: 'idle' });
         },
-        refresh: [refresh],
+        refresh: [refresh, work.refetch],
       },
     );
   }
@@ -199,83 +216,108 @@ function AssignmentSubmission({
         classId={classId}
         assignmentId={assignment.assignmentId}
       />
-      {own.length ? (
-        <div className="page-stack">
-          {own.map((item) => (
-            <p key={item.id}>
-              Submission {item.revision}:{' '}
-              <StatusBadge>{item.state}</StatusBadge>
-              {item.submittedAt
-                ? `, submitted ${dateTime(item.submittedAt)}`
-                : ''}
-            </p>
-          ))}
-        </div>
-      ) : (
+      {work.error ? (
+        <Notice tone="attention">
+          Your earlier work could not be shown. Reload to try again.
+        </Notice>
+      ) : null}
+      {work.data?.items.map((item) => (
+        <section key={item.submissionId}>
+          <h4>
+            Submission {item.attempt}{' '}
+            <StatusBadge>
+              {item.state === 'returned' ? 'Returned to revise' : 'Submitted'}
+            </StatusBadge>
+          </h4>
+          {item.submittedAt ? <p>Sent {dateTime(item.submittedAt)}</p> : null}
+          {item.text ? <p className="prompt-block">{item.text}</p> : null}
+          {item.returnNote ? (
+            <Notice tone="attention">
+              Your teacher asked: {item.returnNote}
+            </Notice>
+          ) : null}
+        </section>
+      ))}
+      {!own.length ? (
         <p>
           {submissionsComplete
             ? 'You have not submitted this assignment yet.'
             : 'Submission history is incomplete. Additional submissions may exist.'}
         </p>
-      )}
-      {!context.operationId ? (
-        <Notice tone="attention">
-          A file attachment requires a selected operation. Text-only submission
-          remains available through the server.
+      ) : null}
+      {reopening?.open ? (
+        <Notice tone="info">
+          You can submit until {dateTime(reopening.submitBy)}.
+          {own.length ? '' : ` ${reopening.note}`}
         </Notice>
       ) : null}
-      <div className="form-stack">
-        <Field label="Submission response">
-          <Textarea
-            value={response}
-            onChange={(event) => setResponse(event.target.value)}
-            disabled={mutation.pending}
-          />
-        </Field>
-        <DocumentUploadField
-          label="Attachment"
-          file={file ?? null}
-          onFileChange={(selected) => {
-            setFile(selected ?? undefined);
-            setProgress({ kind: 'idle' });
-            setFileSelection((current) => current + 1);
-          }}
-          progress={progress}
-          fileDescription="Optional, up to 100 MB. The file is checked for malware before it is submitted."
-          disabled={!context.operationId || mutation.pending}
-        />
-        <div>
-          <Button
-            type="button"
-            onClick={() => void submit()}
-            loading={mutation.pending}
-            disabled={
-              mutation.pending ||
-              Boolean(mutation.refreshError) ||
-              (!response.trim() && !file)
-            }
-          >
-            Submit assignment
-          </Button>
-        </div>
-        {mutation.accepted ? (
-          <Notice tone="success">Assignment submitted.</Notice>
-        ) : null}
-        {mutation.error ? (
-          <Notice tone="danger" announcement="assertive">
-            {messageOf(
-              mutation.error,
-              'The submission could not be confirmed. Retry the unchanged draft.',
-            )}
-          </Notice>
-        ) : null}
-        {mutation.refreshError ? (
-          <Notice tone="attention">
-            The submission was accepted, but history could not refresh. Reload
-            before submitting again.
-          </Notice>
-        ) : null}
-      </div>
+      {closed ? (
+        <Notice tone="info">
+          This assignment is past its due time. Ask your teacher if you can
+          still send it.
+        </Notice>
+      ) : (
+        <>
+          {!context.operationId ? (
+            <Notice tone="attention">
+              Files cannot be attached from this workspace. You can answer in
+              text.
+            </Notice>
+          ) : null}
+          <div className="form-stack">
+            <Field label="Submission response">
+              <Textarea
+                value={response}
+                onChange={(event) => setResponse(event.target.value)}
+                disabled={mutation.pending}
+              />
+            </Field>
+            <DocumentUploadField
+              label="Attachment"
+              file={file ?? null}
+              onFileChange={(selected) => {
+                setFile(selected ?? undefined);
+                setProgress({ kind: 'idle' });
+                setFileSelection((current) => current + 1);
+              }}
+              progress={progress}
+              fileDescription="Optional, up to 100 MB. The file is checked for malware before it is submitted."
+              disabled={!context.operationId || mutation.pending}
+            />
+            <div>
+              <Button
+                type="button"
+                onClick={() => void submit()}
+                loading={mutation.pending}
+                disabled={
+                  mutation.pending ||
+                  Boolean(mutation.refreshError) ||
+                  (!response.trim() && !file)
+                }
+              >
+                Submit assignment
+              </Button>
+            </div>
+            {mutation.accepted ? (
+              <Notice tone="success">Assignment submitted.</Notice>
+            ) : null}
+            {mutation.error ? (
+              <Notice tone="danger" announcement="assertive">
+                {messageOf(
+                  mutation.error,
+                  'The submission could not be confirmed. Retry the unchanged draft.',
+                )}
+              </Notice>
+            ) : null}
+            {mutation.refreshError ? (
+              <Notice tone="attention">
+                The submission was accepted, but history could not refresh.
+                Reload before submitting again.
+              </Notice>
+            ) : null}
+          </div>
+        </>
+      )}
     </Panel>
   );
 }
@@ -349,11 +391,13 @@ export function AssignmentsPanel({
       ) : null}
       <div className="page-stack">
         {requestedAssignmentId ? (
-          <Button asChild variant="secondary">
-            <Link to={`/learning/classes/${classId}?view=assignments`}>
-              All assignments
-            </Link>
-          </Button>
+          <div className="action-row">
+            <Button asChild variant="secondary">
+              <Link to={`/learning/classes/${classId}?view=assignments`}>
+                All assignments
+              </Link>
+            </Button>
+          </div>
         ) : null}
         {requestedAssignmentId && visible?.length === 0 ? (
           <Notice tone="attention">

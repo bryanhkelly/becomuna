@@ -417,6 +417,50 @@ export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
       ),
   );
 
+  app.get<{ Params: { classId: string } }>(
+    '/api/v1/classes/:classId/my-birth-date-requirement',
+    {
+      schema: {
+        operationId: 'getMyBirthDateRequirement',
+        tags,
+        security,
+        description:
+          'Whether joining the class needs the signed-in person to give their birth date first, because its program checks ages and none is known.',
+        params: recordSchemaOf({ classId: uuidSchema }),
+        response: {
+          200: recordSchemaOf({ required: { type: 'boolean' } }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.birthDateRequired(credential(request), request.params.classId),
+  );
+  app.put<{ Body: { birthDate: string } }>(
+    '/api/v1/me/birth-date',
+    {
+      schema: {
+        operationId: 'setMyBirthDate',
+        tags,
+        security,
+        description:
+          'An adult gives their own birth date. A school receives it when they apply or register there. It can be corrected until a school holds it. Repeating it changes nothing.',
+        body: recordSchemaOf({
+          birthDate: { type: 'string', format: 'date' },
+        }),
+        response: {
+          200: recordSchemaOf({
+            birthDate: { type: 'string', format: 'date' },
+          }),
+          400: errorSchema,
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.setMyBirthDate(credential(request), request.body.birthDate),
+  );
+
   const childSchema = recordSchemaOf({
     declarationId: uuidSchema,
     personId: uuidSchema,

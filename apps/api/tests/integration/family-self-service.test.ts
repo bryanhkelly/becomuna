@@ -141,15 +141,20 @@ void test(
         return created.data;
       };
       const requestAccount = (email: string) =>
-        client.POST('/api/v1/family-signups', {
-          body: { email, givenName: 'Grace', familyName: 'Hopper' },
+        client.POST('/api/v1/account-signups', {
+          body: {
+            email,
+            givenName: 'Grace',
+            familyName: 'Hopper',
+            purpose: 'family',
+          },
         });
       const completeAccount = (
         challengeId: string,
         email: string,
         code: string,
       ) =>
-        client.POST('/api/v1/family-signups/{challengeId}/completion', {
+        client.POST('/api/v1/account-signups/{challengeId}/completion', {
           params: { path: { challengeId } },
           body: { email, code, accessCode: 'Family-Access-2026!' },
         });
@@ -184,7 +189,7 @@ void test(
         401,
       );
       assert.equal(
-        psql(database, 'SELECT failed_attempts FROM family_signups'),
+        psql(database, 'SELECT failed_attempts FROM account_signups'),
         '1',
       );
       assert.equal(
@@ -422,7 +427,7 @@ void test(
       // neither table directly.
       credentials.replace('');
       assert.equal((await add(randomUUID())).response.status, 401);
-      for (const table of ['family_signups', 'guardian_declarations'])
+      for (const table of ['account_signups', 'guardian_declarations'])
         assert.throws(() =>
           psql(
             runtime,

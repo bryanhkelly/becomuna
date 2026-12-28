@@ -192,6 +192,23 @@ export type ChildInput = {
 };
 
 /** Adds a child without an account; the adult vouches for the relationship. */
+export function birthDateRequired(sql: Sql, classId: string) {
+  return sql.query<{ required: boolean }>(
+    `SELECT becomuna_auth.my_birth_date_required($1) AS required`,
+    [classId],
+  );
+}
+
+export function setBirthDate(
+  sql: Sql,
+  input: { sessionId: string; digest: string; birthDate: string },
+) {
+  return sql.query<{ birth_date: string }>(
+    `SELECT becomuna_auth.set_my_birth_date($1, $2, $3::date)::text AS birth_date`,
+    [input.sessionId, input.digest, input.birthDate],
+  );
+}
+
 export function declareChild(
   sql: Sql,
   input: {

@@ -1,8 +1,10 @@
--- Families start on their own.
+-- Adults create their own account, and families start on their own.
 --
 -- An adult without an account verifies their email with a one-time code and
 -- receives a personal account. It belongs to no organization, enrolls nobody
--- and grants no authority over anyone.
+-- and grants no authority over anyone. The purpose says why they came: to take
+-- part themself, or for their children. It decides which pages they are offered
+-- first, never what they may read or do.
 --
 -- A signed-in adult adds a child who has no account. This always creates a new
 -- person and never searches for or links an existing one, so it cannot reveal
@@ -11,12 +13,13 @@
 -- the declaration stays unconfirmed until staff where the child applied or is
 -- enrolled confirm the relationship and decide what else it covers.
 
-CREATE TABLE public.family_signups (
+CREATE TABLE public.account_signups (
   id uuid PRIMARY KEY,
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   email text NOT NULL,
   given_name text NOT NULL,
   family_name text NOT NULL,
+  purpose text NOT NULL,
   token_digest text NOT NULL,
   expires_at timestamptz NOT NULL,
   failed_attempts integer NOT NULL DEFAULT 0,
@@ -24,20 +27,21 @@ CREATE TABLE public.family_signups (
   revoked_at timestamptz,
   account_id uuid REFERENCES public.accounts(id),
   person_id uuid REFERENCES public.persons(id),
-  CONSTRAINT family_signups_email_check CHECK (email = lower(btrim(email)) AND length(email) BETWEEN 3 AND 254),
-  CONSTRAINT family_signups_given_name_check CHECK (given_name = btrim(given_name) AND length(given_name) BETWEEN 1 AND 80),
-  CONSTRAINT family_signups_family_name_check CHECK (family_name = btrim(family_name) AND length(family_name) BETWEEN 1 AND 80),
-  CONSTRAINT family_signups_token_digest_check CHECK (token_digest ~ '^[0-9a-f]{64}$'),
-  CONSTRAINT family_signups_failed_attempts_check CHECK (failed_attempts BETWEEN 0 AND 5),
-  CONSTRAINT family_signups_outcome_check CHECK (consumed_at IS NULL OR revoked_at IS NULL),
-  CONSTRAINT family_signups_consumed_check CHECK (
+  CONSTRAINT account_signups_email_check CHECK (email = lower(btrim(email)) AND length(email) BETWEEN 3 AND 254),
+  CONSTRAINT account_signups_given_name_check CHECK (given_name = btrim(given_name) AND length(given_name) BETWEEN 1 AND 80),
+  CONSTRAINT account_signups_family_name_check CHECK (family_name = btrim(family_name) AND length(family_name) BETWEEN 1 AND 80),
+  CONSTRAINT account_signups_purpose_check CHECK (purpose IN ('personal', 'family')),
+  CONSTRAINT account_signups_token_digest_check CHECK (token_digest ~ '^[0-9a-f]{64}$'),
+  CONSTRAINT account_signups_failed_attempts_check CHECK (failed_attempts BETWEEN 0 AND 5),
+  CONSTRAINT account_signups_outcome_check CHECK (consumed_at IS NULL OR revoked_at IS NULL),
+  CONSTRAINT account_signups_consumed_check CHECK (
     (consumed_at IS NULL) = (account_id IS NULL) AND (consumed_at IS NULL) = (person_id IS NULL)
   )
 );
-CREATE INDEX family_signups_email ON public.family_signups(email);
-CREATE INDEX family_signups_expires_at ON public.family_signups(expires_at);
-CREATE INDEX family_signups_person_id ON public.family_signups(person_id);
-REVOKE ALL ON public.family_signups FROM PUBLIC, becomuna_app;
+CREATE INDEX account_signups_email ON public.account_signups(email);
+CREATE INDEX account_signups_expires_at ON public.account_signups(expires_at);
+CREATE INDEX account_signups_person_id ON public.account_signups(person_id);
+REVOKE ALL ON public.account_signups FROM PUBLIC, becomuna_app;
 
 CREATE TABLE public.guardian_declarations (
   id uuid PRIMARY KEY,
@@ -68,8 +72,8 @@ REVOKE ALL ON public.guardian_declarations FROM PUBLIC, becomuna_app;
 -- Records a pending sign-up for an email that has no account. Returns false,
 -- without saying why, when the email already has an account or an open
 -- invitation, or has asked too often; the caller answers the same either way.
-CREATE FUNCTION becomuna_auth.request_family_signup(
-  p_id uuid, p_email text, p_given_name text, p_family_name text, p_token_digest text
+CREATE FUNCTION becomuna_auth.request_account_signup(
+  p_id uuid, p_email text, p_given_name text, p_family_name text, p_purpose text, p_token_digest text
 ) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
 DECLARE
@@ -81,10 +85,11 @@ BEGIN
      OR length(normalized) > 254
      OR given IS NULL OR length(given) NOT BETWEEN 1 AND 80
      OR family IS NULL OR length(family) NOT BETWEEN 1 AND 80
+     OR p_purpose IS NULL OR p_purpose NOT IN ('personal', 'family')
      OR p_token_digest IS NULL OR p_token_digest !~ '^[0-9a-f]{64}$' THEN
     RAISE EXCEPTION 'sign-up is not valid' USING ERRCODE = 'check_violation';
   END IF;
-  PERFORM pg_advisory_xact_lock(hashtextextended('family-signup:' || normalized, 0));
+  PERFORM pg_advisory_xact_lock(hashtextextended('account-signup:' || normalized, 0));
   IF EXISTS (SELECT 1 FROM native_access_credentials c WHERE c.email = normalized)
      OR EXISTS (SELECT 1 FROM auth_identities i WHERE i.issuer = 'urn:becomuna:native' AND i.subject = normalized)
      OR EXISTS (
@@ -94,21 +99,21 @@ BEGIN
      ) THEN
     RETURN false;
   END IF;
-  IF (SELECT count(*) FROM family_signups s
+  IF (SELECT count(*) FROM account_signups s
        WHERE s.email = normalized AND s.created_at > clock_timestamp() - interval '1 hour') >= 5 THEN
     RETURN false;
   END IF;
-  UPDATE family_signups SET revoked_at = clock_timestamp()
+  UPDATE account_signups SET revoked_at = clock_timestamp()
    WHERE email = normalized AND consumed_at IS NULL AND revoked_at IS NULL;
-  INSERT INTO family_signups (id, email, given_name, family_name, token_digest, expires_at)
-  VALUES (p_id, normalized, given, family, p_token_digest, clock_timestamp() + interval '10 minutes');
+  INSERT INTO account_signups (id, email, given_name, family_name, purpose, token_digest, expires_at)
+  VALUES (p_id, normalized, given, family, p_purpose, p_token_digest, clock_timestamp() + interval '10 minutes');
   RETURN true;
 END $$;
 
 -- Redeems a sign-up code. On a match it creates the person, their account and
 -- private access code; otherwise it counts the failed attempt and returns no
 -- row.
-CREATE FUNCTION becomuna_auth.complete_family_signup(
+CREATE FUNCTION becomuna_auth.complete_account_signup(
   p_id uuid, p_email text, p_token_digest text,
   p_person uuid, p_account uuid, p_grant uuid, p_contact uuid,
   p_credential uuid, p_identity uuid, p_credential_hash text
@@ -116,7 +121,7 @@ CREATE FUNCTION becomuna_auth.complete_family_signup(
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
 DECLARE
   normalized text := lower(btrim(p_email));
-  signup family_signups%ROWTYPE;
+  signup account_signups%ROWTYPE;
   checked_at timestamptz;
 BEGIN
   IF p_id IS NULL OR normalized IS NULL OR normalized = ''
@@ -125,8 +130,8 @@ BEGIN
      OR p_credential_hash IS NULL OR length(p_credential_hash) > 512 THEN
     RAISE EXCEPTION 'sign-up is not valid' USING ERRCODE = 'check_violation';
   END IF;
-  PERFORM pg_advisory_xact_lock(hashtextextended('family-signup:' || normalized, 0));
-  SELECT * INTO signup FROM family_signups s
+  PERFORM pg_advisory_xact_lock(hashtextextended('account-signup:' || normalized, 0));
+  SELECT * INTO signup FROM account_signups s
    WHERE s.id = p_id AND s.email = normalized
      AND s.consumed_at IS NULL AND s.revoked_at IS NULL
    FOR UPDATE;
@@ -135,13 +140,13 @@ BEGIN
     RETURN;
   END IF;
   IF signup.token_digest IS DISTINCT FROM p_token_digest THEN
-    UPDATE family_signups SET failed_attempts = failed_attempts + 1 WHERE id = p_id;
+    UPDATE account_signups SET failed_attempts = failed_attempts + 1 WHERE id = p_id;
     RETURN;
   END IF;
   -- An account made for this email since the code was sent wins.
   IF EXISTS (SELECT 1 FROM native_access_credentials c WHERE c.email = normalized)
      OR EXISTS (SELECT 1 FROM auth_identities i WHERE i.issuer = 'urn:becomuna:native' AND i.subject = normalized) THEN
-    UPDATE family_signups SET revoked_at = checked_at WHERE id = p_id;
+    UPDATE account_signups SET revoked_at = checked_at WHERE id = p_id;
     RETURN;
   END IF;
 
@@ -157,7 +162,7 @@ BEGIN
   INSERT INTO auth_identities (id, account_id, issuer, subject)
   VALUES (p_identity, p_account, 'urn:becomuna:native', normalized);
 
-  UPDATE family_signups
+  UPDATE account_signups
      SET consumed_at = checked_at, account_id = p_account, person_id = p_person
    WHERE id = p_id;
 
@@ -168,18 +173,23 @@ BEGIN
   RETURN NEXT;
 END $$;
 
--- Whether the signed-in person is here as a family: they hold a current
--- guardian authority, or created their account as a family. It decides which
--- pages they are offered, never what they may read.
-CREATE FUNCTION becomuna_auth.actor_is_family() RETURNS boolean
+-- How the signed-in person takes part without a role from a school. Family:
+-- they hold a current guardian authority, or created their account for their
+-- children. Learner: they are or were enrolled themself. It decides which pages
+-- they are offered, never what they may read.
+CREATE FUNCTION becomuna_auth.actor_participation(OUT family boolean, OUT learner boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
   SELECT EXISTS (
     SELECT 1 FROM guardian_authorities a
      WHERE a.guardian_id = becomuna_auth.actor() AND a.revoked_at IS NULL
        AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
   ) OR EXISTS (
-    SELECT 1 FROM family_signups s
+    SELECT 1 FROM account_signups s
      WHERE s.person_id = becomuna_auth.actor() AND s.consumed_at IS NOT NULL
+       AND s.purpose = 'family'
+  ), EXISTS (
+    SELECT 1 FROM enrollments e
+     WHERE e.person_id = becomuna_auth.actor() AND e.state IN ('pending', 'active', 'completed')
   )
 $$;
 
@@ -396,15 +406,15 @@ END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.record_declared_birth_date() FROM PUBLIC, becomuna_app;
 REVOKE ALL ON FUNCTION becomuna_auth.actor_confirms_guardian_of(uuid, uuid, boolean) FROM PUBLIC, becomuna_app;
-REVOKE ALL ON FUNCTION becomuna_auth.request_family_signup(uuid, text, text, text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION becomuna_auth.complete_family_signup(uuid, text, text, uuid, uuid, uuid, uuid, uuid, uuid, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION becomuna_auth.actor_is_family() FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.request_account_signup(uuid, text, text, text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.complete_account_signup(uuid, text, text, uuid, uuid, uuid, uuid, uuid, uuid, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.actor_participation() FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.declare_child(uuid, text, uuid, uuid, uuid, text, text, date, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.guardian_declarations_to_confirm(uuid, integer, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.confirm_guardian_declaration(uuid, text, uuid, uuid, uuid, jsonb) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION becomuna_auth.request_family_signup(uuid, text, text, text, text) TO becomuna_app;
-GRANT EXECUTE ON FUNCTION becomuna_auth.complete_family_signup(uuid, text, text, uuid, uuid, uuid, uuid, uuid, uuid, text) TO becomuna_app;
-GRANT EXECUTE ON FUNCTION becomuna_auth.actor_is_family() TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.request_account_signup(uuid, text, text, text, text, text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.complete_account_signup(uuid, text, text, uuid, uuid, uuid, uuid, uuid, uuid, text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.actor_participation() TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.declare_child(uuid, text, uuid, uuid, uuid, text, text, date, text) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.guardian_declarations_to_confirm(uuid, integer, uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.confirm_guardian_declaration(uuid, text, uuid, uuid, uuid, jsonb) TO becomuna_app;

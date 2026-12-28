@@ -91,9 +91,9 @@ export interface AuthenticationValue {
   /** Emails a code to a person creating a site; returns its challenge id. */
   requestSiteSignup: (input: SiteSignupRequest) => Promise<string>;
   /** Emails a code to an adult creating a family account. */
-  requestFamilySignup: (input: FamilySignupRequest) => Promise<string>;
+  requestAccountSignup: (input: AccountSignupRequest) => Promise<string>;
   /** Redeems the code: creates the account and signs in. */
-  completeFamilySignup: (
+  completeAccountSignup: (
     challengeId: string,
     proof: { email: string; code: string; accessCode: string },
   ) => Promise<SessionData>;
@@ -106,8 +106,8 @@ export interface AuthenticationValue {
 
 export type SiteSignupRequest =
   paths['/api/v1/site-signups']['post']['requestBody']['content']['application/json'];
-export type FamilySignupRequest =
-  paths['/api/v1/family-signups']['post']['requestBody']['content']['application/json'];
+export type AccountSignupRequest =
+  paths['/api/v1/account-signups']['post']['requestBody']['content']['application/json'];
 export type SitePlacement =
   paths['/api/v1/site-signups/{challengeId}/completion']['post']['responses'][201]['content']['application/json']['site'];
 
@@ -575,18 +575,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           await client.POST('/api/v1/site-signups', { body: input }),
         ).challengeId;
       },
-      async requestFamilySignup(input) {
+      async requestAccountSignup(input) {
         setError(undefined);
         return unwrap(
-          await client.POST('/api/v1/family-signups', { body: input }),
+          await client.POST('/api/v1/account-signups', { body: input }),
         ).challengeId;
       },
-      async completeFamilySignup(challengeId, proof) {
+      async completeAccountSignup(challengeId, proof) {
         setError(undefined);
         return acceptSession(
           unwrap(
             await client.POST(
-              '/api/v1/family-signups/{challengeId}/completion',
+              '/api/v1/account-signups/{challengeId}/completion',
               {
                 headers: signInHeaders(),
                 params: { path: { challengeId } },

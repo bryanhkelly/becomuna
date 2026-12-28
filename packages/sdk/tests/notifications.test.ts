@@ -377,6 +377,13 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
       }),
     ),
     { type: 'assignment_due', assignmentId: id, classId: id, dueAt: startsAt },
+    {
+      type: 'work_reopened',
+      assignmentId: id,
+      classId: id,
+      returned: true,
+      submitBy: startsAt,
+    },
     ...(['expiring', 'expired'] as const).map((stage) => ({
       type: 'site_compliance' as const,
       stage,

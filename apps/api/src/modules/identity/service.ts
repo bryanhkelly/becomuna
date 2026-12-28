@@ -66,10 +66,12 @@ export type SiteSignupRequest = {
   siteKind: 'physical' | 'virtual';
 };
 
-export type FamilySignupRequest = {
+export type AccountSignupRequest = {
   email: string;
   givenName: string;
   familyName: string;
+  /** Why they came: to take part themself, or for their children. */
+  purpose: 'personal' | 'family';
 };
 
 export interface IdentityService {
@@ -96,11 +98,11 @@ export interface IdentityService {
     address: string,
     deviceMarker?: string,
   ): Promise<Record<string, unknown>>;
-  requestFamilySignup(
-    input: FamilySignupRequest,
+  requestAccountSignup(
+    input: AccountSignupRequest,
     address: string,
   ): Promise<{ challengeId: string }>;
-  completeFamilySignup(
+  completeAccountSignup(
     input: EmailProof & { accessCode: string },
     address: string,
     deviceMarker?: string,
@@ -294,7 +296,7 @@ export function createIdentityService(
           grantId: row.grant_id,
           grantKind: 'self',
           purpose: null,
-          family: await repository.actorIsFamily(sql),
+          participation: await repository.actorParticipation(sql),
         },
         projected,
       ),
@@ -308,7 +310,7 @@ export function createIdentityService(
       | 'send-code'
       | 'check-code'
       | 'site-signup'
-      | 'family-signup',
+      | 'account-signup',
     email: string,
     clientAddress: string,
   ) {
@@ -535,36 +537,37 @@ export function createIdentityService(
       await releaseAttempts(attempts);
       return outcome;
     },
-    async requestFamilySignup(input, address) {
+    async requestAccountSignup(input, address) {
       const sender = requireDelivery(delivery);
       const email = normalizedEmail(input.email);
-      await claimAttempts('family-signup', email, address);
+      await claimAttempts('account-signup', email, address);
       const proof = { email, challengeId: newId(), code: createCode() };
       const issued = await database.run({ readOnly: false }, (sql) =>
-        repository.requestFamilySignup(sql, {
+        repository.requestAccountSignup(sql, {
           id: proof.challengeId,
           email,
           givenName: input.givenName,
           familyName: input.familyName,
-          tokenDigest: challengeMac(sender.key, 'family-signup', proof),
+          purpose: input.purpose,
+          tokenDigest: challengeMac(sender.key, 'account-signup', proof),
         }),
       );
       // As for a site: the answer never reveals that an account exists.
-      if (issued) void deliverCode(sender, 'family-signup', proof);
+      if (issued) void deliverCode(sender, 'account-signup', proof);
       return { challengeId: proof.challengeId };
     },
-    async completeFamilySignup(input, address, deviceMarker) {
+    async completeAccountSignup(input, address, deviceMarker) {
       const { key } = requireDelivery(delivery);
       const email = normalizedEmail(input.email);
       const attempts = await claimAttempts('check-code', email, address);
       const credentialHash = await newAccessCodeHash(input.accessCode);
-      const tokenDigest = challengeMac(key, 'family-signup', {
+      const tokenDigest = challengeMac(key, 'account-signup', {
         ...input,
         email,
       });
       const session = await database.run({ readOnly: false }, async (sql) => {
         const created = (
-          await repository.completeFamilySignup(sql, {
+          await repository.completeAccountSignup(sql, {
             id: input.challengeId,
             email,
             tokenDigest,
@@ -780,7 +783,7 @@ export function createIdentityService(
         credential,
         true,
         async (sql, principal) =>
-          sessionView(principal, await repository.actorIsFamily(sql)),
+          sessionView(principal, await repository.actorParticipation(sql)),
         organizationId,
       );
     },
@@ -847,7 +850,7 @@ export function createIdentityService(
                 grantId: row.grant_id,
                 grantKind: row.grant_kind,
                 purpose: row.purpose,
-                family: await repository.actorIsFamily(sql),
+                participation: await repository.actorParticipation(sql),
               },
               projectWorkspace(workspaces.rows, organizationId),
             ),
@@ -1148,13 +1151,12 @@ interface SessionFacts {
   grantId: string;
   grantKind: string;
   purpose: string | null;
-  /** The person is a guardian or created a family account. */
-  family: boolean;
+  participation: repository.Participation;
 }
 
 function sessionView(
   principal: Principal,
-  family: boolean,
+  participation: repository.Participation,
 ): Record<string, unknown> {
   return sessionBody(
     {
@@ -1171,7 +1173,7 @@ function sessionView(
       grantId: principal.grantId,
       grantKind: principal.grantKind,
       purpose: principal.purpose,
-      family,
+      participation,
     },
     {
       workspace: principal.workspace,
@@ -1194,16 +1196,19 @@ function sessionBody(
     siteName: projected.workspace.siteName,
     siteScoped: projected.workspace.siteScoped,
     roles: projected.workspace.roles,
-    // A guardian is offered the family pages in every workspace, and without
-    // one: guardianship belongs to the person, not to a school role.
-    capabilities: facts.family
-      ? [
-          ...new Set([
-            ...projected.workspace.capabilities,
-            'guardian_relationship',
-          ]),
-        ]
-      : projected.workspace.capabilities,
+    // A guardian is offered the family pages, and someone who enrolled
+    // themself the learner pages, in every workspace and without one: both
+    // belong to the person, not to a school role. This changes what the
+    // session describes; commands check the principal, which is unchanged.
+    capabilities: [
+      ...new Set([
+        ...projected.workspace.capabilities,
+        ...(facts.participation.family ? ['guardian_relationship'] : []),
+        ...(facts.participation.learner && facts.grantKind === 'self'
+          ? ['read_learner']
+          : []),
+      ]),
+    ],
     operationIds: projected.workspace.operationIds,
   };
   return {

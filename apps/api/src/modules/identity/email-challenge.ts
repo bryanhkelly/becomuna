@@ -5,7 +5,7 @@ export type EmailPurpose =
   | 'sign-in'
   | 'reset'
   | 'site-signup'
-  | 'family-signup'
+  | 'account-signup'
   | 'two-step'
   | 'email-change';
 export type EmailProof = { email: string; challengeId: string; code: string };
@@ -101,7 +101,7 @@ function codeWording(purpose: EmailPurpose): {
         action: 'confirm your email and create your Becomuna site',
         subject: 'Your code to create your Becomuna site',
       };
-    case 'family-signup':
+    case 'account-signup':
       return {
         action: 'confirm your email and create your Becomuna account',
         subject: 'Your code to create your Becomuna account',

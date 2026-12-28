@@ -31,7 +31,9 @@ export function learningDecision(
   // Participants without staff workspaces rely on resource-level API access.
   if (!organizations.length) return { kind: 'ready' };
   const org = organizations.find((item) => item.organizationId === orgs[0]);
-  if (!org) return { kind: 'unavailable' };
+  // A program can belong to an organization the person has no workspace in: a
+  // leader at one church may join another's. The API decides what they can open.
+  if (!org) return { kind: 'ready' };
   if (org.organizationId !== current.organizationId)
     return { kind: 'organization', id: org.organizationId, name: org.name };
   if (!ops.length || ops[0] === current.operationId) return { kind: 'ready' };

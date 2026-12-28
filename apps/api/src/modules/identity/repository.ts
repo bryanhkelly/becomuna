@@ -402,30 +402,32 @@ export function completeSiteSignup(
   );
 }
 
-export async function requestFamilySignup(
+export async function requestAccountSignup(
   sql: Sql,
   input: {
     id: string;
     email: string;
     givenName: string;
     familyName: string;
+    purpose: 'personal' | 'family';
     tokenDigest: string;
   },
 ) {
   const result = await sql.query<{ issued: boolean }>(
-    'SELECT becomuna_auth.request_family_signup($1,$2,$3,$4,$5) AS issued',
+    'SELECT becomuna_auth.request_account_signup($1,$2,$3,$4,$5,$6) AS issued',
     [
       input.id,
       input.email,
       input.givenName,
       input.familyName,
+      input.purpose,
       input.tokenDigest,
     ],
   );
   return result.rows[0]?.issued === true;
 }
 
-export function completeFamilySignup(
+export function completeAccountSignup(
   sql: Sql,
   input: {
     id: string;
@@ -442,7 +444,7 @@ export function completeFamilySignup(
 ) {
   return sql.query<{ issuer: string; subject: string }>(
     `SELECT issuer, subject
-     FROM becomuna_auth.complete_family_signup($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+     FROM becomuna_auth.complete_account_signup($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
     [
       input.id,
       input.email,
@@ -458,12 +460,19 @@ export function completeFamilySignup(
   );
 }
 
-/** Whether the signed-in person is a guardian or created a family account. */
-export async function actorIsFamily(sql: Sql) {
-  const result = await sql.query<{ family: boolean }>(
-    'SELECT becomuna_auth.actor_is_family() AS family',
+export interface Participation {
+  /** The person is a guardian or created a family account. */
+  family: boolean;
+  /** The person is or was enrolled themself. */
+  learner: boolean;
+}
+
+/** How the signed-in person takes part without a role from a school. */
+export async function actorParticipation(sql: Sql): Promise<Participation> {
+  const result = await sql.query<Participation>(
+    'SELECT family, learner FROM becomuna_auth.actor_participation()',
   );
-  return result.rows[0]?.family === true;
+  return result.rows[0] ?? { family: false, learner: false };
 }
 
 export async function issueEmailChallenge(

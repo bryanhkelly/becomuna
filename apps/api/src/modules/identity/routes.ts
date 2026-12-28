@@ -17,7 +17,7 @@ import {
 import { bearerCredential } from '../../foundation/identity.js';
 import type { EmailProof, EmailPurpose } from './email-challenge.js';
 import type {
-  FamilySignupRequest,
+  AccountSignupRequest,
   IdentityService,
   SiteSignupRequest,
 } from './service.js';
@@ -340,19 +340,24 @@ export function registerIdentityRoutes(
         );
     },
   );
-  app.post<{ Body: FamilySignupRequest }>(
-    '/api/v1/family-signups',
+  app.post<{ Body: AccountSignupRequest }>(
+    '/api/v1/account-signups',
     {
       schema: {
-        operationId: 'requestFamilySignup',
+        operationId: 'requestAccountSignup',
         tags: ['Identity'],
         description:
-          'Starts creating a personal account for an adult with a family. A code is emailed only when the address can sign up; the answer is the same either way. Nothing is created until the code is redeemed.',
+          'Starts creating a personal account for an adult, to take part themself or for their children. A code is emailed only when the address can sign up; the answer is the same either way. Nothing is created until the code is redeemed.',
         body: {
           type: 'object',
           additionalProperties: false,
-          required: ['email', 'givenName', 'familyName'],
-          properties: { email, givenName: personName, familyName: personName },
+          required: ['email', 'givenName', 'familyName', 'purpose'],
+          properties: {
+            email,
+            givenName: personName,
+            familyName: personName,
+            purpose: { type: 'string', enum: ['personal', 'family'] },
+          },
         },
         response: {
           202: {
@@ -370,16 +375,16 @@ export function registerIdentityRoutes(
       reply
         .header('Cache-Control', 'no-store')
         .status(202)
-        .send(await service.requestFamilySignup(request.body, request.ip)),
+        .send(await service.requestAccountSignup(request.body, request.ip)),
   );
   app.post<{
     Params: { challengeId: string };
     Body: { email: string; code: string; accessCode: string };
   }>(
-    '/api/v1/family-signups/:challengeId/completion',
+    '/api/v1/account-signups/:challengeId/completion',
     {
       schema: {
-        operationId: 'completeFamilySignup',
+        operationId: 'completeAccountSignup',
         tags: ['Identity'],
         description:
           'Redeems the emailed code: creates the person, their account and private access code, and signs them in. The account belongs to no organization and enrolls nobody.',
@@ -407,7 +412,7 @@ export function registerIdentityRoutes(
         .header('Cache-Control', 'no-store')
         .status(201)
         .send(
-          await service.completeFamilySignup(
+          await service.completeAccountSignup(
             { ...request.body, challengeId: request.params.challengeId },
             request.ip,
             deviceMarker(request),

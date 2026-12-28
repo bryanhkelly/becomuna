@@ -159,6 +159,25 @@ async function requireDeploymentAwardScope(
   return command;
 }
 
+function missingWorkRuleView(
+  row:
+    | {
+        active: boolean;
+        after_hours: number;
+        since: Date | null;
+        set_by_name: string | null;
+      }
+    | undefined,
+) {
+  if (!row) throw new ApiError(404, 'not_found', 'The resource was not found.');
+  return {
+    active: row.active,
+    afterHours: row.after_hours,
+    since: row.active ? instant(row.since) : null,
+    setByName: row.active ? row.set_by_name : null,
+  };
+}
+
 export function createLearningService(database: Database) {
   return {
     awardVersions(
@@ -1896,6 +1915,153 @@ export function createLearningService(database: Database) {
       );
     },
 
+    /** Returns submitted work, or accepts work that was never submitted. */
+    reopenAssignedWork(
+      credential: string,
+      classId: string,
+      evaluationId: string,
+      body: {
+        submissionId?: string;
+        note: string;
+        submitBy: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          await requireTeacherWorkspace(sql, principal, classId);
+          const reopeningId = deterministicId([
+            'work-reopening',
+            principal.actorPersonId,
+            evaluationId,
+            body.idempotencyKey,
+          ]);
+          await repository.reopenAssignedWork(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            classId,
+            evaluationId,
+            reopeningId,
+            submissionId: body.submissionId ?? null,
+            note: body.note,
+            submitBy: body.submitBy,
+          });
+          return {
+            reopeningId,
+            evaluationId,
+            submissionId: body.submissionId ?? null,
+            submitBy: body.submitBy,
+          };
+        },
+      );
+    },
+
+    myAssignmentWork(credential: string, assignmentId: string) {
+      return withSessionSql(database, credential, true, async (sql) => {
+        const work = await repository.myAssignmentWork(sql, assignmentId);
+        const reopening = (
+          await repository.myAssignmentReopening(sql, assignmentId)
+        ).rows[0];
+        return {
+          items: work.rows.map((row) => ({
+            submissionId: row.submission_id,
+            attempt: row.attempt_no,
+            state: row.state,
+            submittedAt: instant(row.submitted_at),
+            text:
+              typeof row.response === 'object' &&
+              row.response !== null &&
+              'text' in row.response &&
+              typeof row.response.text === 'string'
+                ? row.response.text
+                : null,
+            returnNote: row.return_note,
+            returnedAt: instant(row.returned_at),
+          })),
+          reopening: reopening
+            ? {
+                note: reopening.note,
+                submitBy: instant(reopening.submit_by),
+                open: reopening.open,
+              }
+            : null,
+        };
+      });
+    },
+
+    missingWorkRule(credential: string, classId: string) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await requireTeacherWorkspace(sql, principal, classId);
+          return missingWorkRuleView(
+            (await repository.missingWorkRule(sql, classId)).rows[0],
+          );
+        },
+      );
+    },
+
+    setMissingWorkRule(
+      credential: string,
+      classId: string,
+      body: { active: boolean; afterHours: number },
+    ) {
+      return withAttributedPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          await requireTeacherWorkspace(sql, principal, classId);
+          await repository.setMissingWorkRule(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            classId,
+            active: body.active,
+            afterHours: body.afterHours,
+          });
+          return missingWorkRuleView(
+            (await repository.missingWorkRule(sql, classId)).rows[0],
+          );
+        },
+      );
+    },
+
+    learnerClassAssignments(
+      credential: string,
+      learnerId: string,
+      classId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withSessionSql(database, credential, true, async (sql) => {
+        const rows = await repository.learnerClassAssignments(
+          sql,
+          learnerId,
+          classId,
+          fetchLimit,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (row) => row.assignment_id);
+        return {
+          items: page.items.map((row) => ({
+            assignmentId: row.assignment_id,
+            title: row.title,
+            instructions: row.instructions,
+            dueAt: instant(row.due_at),
+            status: row.status,
+            submittedAt: instant(row.submitted_at),
+            submitBy: instant(row.submit_by),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+
     async release(credential: string, revisionId: string) {
       return withCommandAttributionBoundary(
         database,
@@ -2011,6 +2177,7 @@ export function createLearningService(database: Database) {
               closesAt: row.closes_at?.toISOString() ?? null,
               accessGrantId: row.access_grant_id,
               classEnrollmentId: row.class_enrollment_id,
+              attemptId: row.attempt_id,
             }),
           ),
           nextCursor: null,
@@ -2078,6 +2245,8 @@ export function createLearningService(database: Database) {
             maxPoints: numericText(row.max_points),
             prompt: row.prompt,
             scoringKey: row.scoring_key,
+            scoreRevision: row.score_revision,
+            points: row.points === null ? null : numericText(row.points),
           })),
           nextCursor: page.nextCursor,
         };
@@ -2135,6 +2304,25 @@ export function createLearningService(database: Database) {
             points: body.points,
           };
         },
+      );
+    },
+
+    /** Scores answers with a clear key; repeating it scores only what is new. */
+    scoreKeyedResponses(credential: string, scoringAssignmentId: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) =>
+          requireMutationResult(
+            (
+              await repository.scoreKeyedResponses(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                scoringAssignmentId,
+              })
+            ).rows,
+          ),
       );
     },
 

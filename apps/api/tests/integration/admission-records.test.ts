@@ -173,15 +173,20 @@ void test(
         return created.data;
       };
       const requestAccount = (email: string) =>
-        client.POST('/api/v1/family-signups', {
-          body: { email, givenName: 'Grace', familyName: 'Hopper' },
+        client.POST('/api/v1/account-signups', {
+          body: {
+            email,
+            givenName: 'Grace',
+            familyName: 'Hopper',
+            purpose: 'family',
+          },
         });
       const completeAccount = (
         challengeId: string,
         email: string,
         code: string,
       ) =>
-        client.POST('/api/v1/family-signups/{challengeId}/completion', {
+        client.POST('/api/v1/account-signups/{challengeId}/completion', {
           params: { path: { challengeId } },
           body: { email, code, accessCode: 'Family-Access-2026!' },
         });

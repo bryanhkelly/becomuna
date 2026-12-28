@@ -5,9 +5,10 @@ import {
 } from '@becomuna/brentwood/pages';
 import { hasWorkspaceExperience } from '@becomuna/sdk';
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { AddChild } from '../components/family/add-child.js';
 import { publicDocumentLinks } from '../content/public-documents.js';
+import { accountStartHref, programPath } from '../lib/account-start.js';
 import { problemText } from '../lib/api-error.js';
 import {
   confirmationChecklist,
@@ -17,31 +18,73 @@ import {
 } from '../lib/new-password.js';
 import { useAuthentication, useSession } from '../lib/session.js';
 
+type Purpose = 'personal' | 'family';
+
+const copy: Record<Purpose, { title: string; subtitle: string; have: string }> =
+  {
+    personal: {
+      title: 'Create your account',
+      subtitle:
+        'For adults aged 18 or older. One account works at every school, church and organization here. Creating an account does not enroll you.',
+      have: 'Already have an account? Sign in instead.',
+    },
+    family: {
+      title: 'Create your family account',
+      subtitle:
+        'For parents and guardians aged 18 or older. Next, you add your children and find a school or program. Creating an account does not enroll anyone.',
+      have: 'Already have an account? Sign in, then add your children in My Family.',
+    },
+  };
+
 /**
- * Where a family starts. Without an account, an adult confirms their email
- * with a code and chooses a password. Signed in, they add their first child;
- * someone already here as a family goes to My Family.
+ * Where an adult starts without an invitation: they confirm their email with a
+ * code, choose a password and return to the program they came from.
+ */
+export function AccountStartPage() {
+  const { session } = useSession();
+  const [params] = useSearchParams();
+  if (!session) return <AccountSignupForm purpose="personal" />;
+  return <Navigate to={programPath(params.get('next')) ?? '/'} replace />;
+}
+
+/**
+ * Where a family starts. Signed in, they add their first child, then go to
+ * the program they came from. Someone already here as a family who came from
+ * no program goes to My Family.
  */
 export function FamilyStartPage() {
   const { session, reload } = useSession();
-  if (!session) return <FamilySignupForm />;
-  if (hasWorkspaceExperience(session.workspace, 'family'))
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const next = programPath(params.get('next'));
+  if (!session) return <AccountSignupForm purpose="family" />;
+  if (!next && hasWorkspaceExperience(session.workspace, 'family'))
     return <Navigate to="/family" replace />;
   return (
     <GuardianDashboardView
       frameId="main-content"
       heading="My Family"
       directory
-      quickActions={<AddChild open onAdded={reload} />}
+      quickActions={
+        <AddChild
+          open
+          onAdded={async () => {
+            await reload();
+            if (next) await navigate(next, { replace: true });
+          }}
+        />
+      }
       state={{ kind: 'ready', learner: { name: 'Your family', upcoming: [] } }}
       learners={[]}
     />
   );
 }
 
-function FamilySignupForm() {
+function AccountSignupForm({ purpose }: { purpose: Purpose }) {
   const navigate = useNavigate();
-  const { requestFamilySignup, completeFamilySignup } = useAuthentication();
+  const [params] = useSearchParams();
+  const next = programPath(params.get('next'));
+  const { requestAccountSignup, completeAccountSignup } = useAuthentication();
   const [givenName, setGivenName] = useState('');
   const [familyName, setFamilyName] = useState('');
   const [email, setEmail] = useState('');
@@ -67,10 +110,11 @@ function FamilySignupForm() {
     if (Object.keys(missing).length) return;
     setPending(true);
     try {
-      const id = await requestFamilySignup({
+      const id = await requestAccountSignup({
         email: email.trim(),
         givenName: givenName.trim(),
         familyName: familyName.trim(),
+        purpose,
       });
       setCode('');
       setChallengeId(id);
@@ -90,12 +134,19 @@ function FamilySignupForm() {
     setProblem('');
     setPending(true);
     try {
-      await completeFamilySignup(challengeId, {
+      await completeAccountSignup(challengeId, {
         email: email.trim(),
         code,
         accessCode,
       });
-      await navigate('/family', { replace: true });
+      await navigate(
+        purpose === 'family'
+          ? next
+            ? accountStartHref('family', next)
+            : '/family'
+          : (next ?? '/'),
+        { replace: true },
+      );
     } catch (cause) {
       setProblem(
         problemText(cause, 'Your account was not created. Try again.'),
@@ -109,8 +160,8 @@ function FamilySignupForm() {
     <AccountAccessPage
       footerLinks={publicDocumentLinks}
       frameId="main-content"
-      title="Create your family account"
-      subtitle="For parents and guardians aged 18 or older. Next, you add your children and find a school or program. Creating an account does not enroll anyone."
+      title={copy[purpose].title}
+      subtitle={copy[purpose].subtitle}
       method="site-registration"
       submitLabel={challengeId ? 'Create account' : 'Email me a code'}
       pendingLabel={challengeId ? 'Creating account' : 'Sending a code'}
@@ -153,8 +204,8 @@ function FamilySignupForm() {
           {challengeId && (
             <Notice tone="info" announcement="polite">
               If {email.trim()} can be used for a new account, we sent it an
-              8-digit code. Use the newest code within 10 minutes. Already have
-              an account? Sign in, then add your children in My Family.
+              8-digit code. Use the newest code within 10 minutes.{' '}
+              {copy[purpose].have}
             </Notice>
           )}
           {problem && (
@@ -183,7 +234,7 @@ function FamilySignupForm() {
                 id: 'sign-in',
                 prompt: 'Already have an account?',
                 label: 'Sign in',
-                href: '/family',
+                href: next ?? (purpose === 'family' ? '/family' : '/'),
               },
             ],
           })}

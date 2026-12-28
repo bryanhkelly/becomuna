@@ -294,7 +294,7 @@
       "status": "canonical",
       "brentwood": "SafeguardingWorkspacePage"
     },
-    "family-start-page.tsx": {
+    "account-start-page.tsx": {
       "status": "canonical",
       "brentwood": ["AccountAccessPage", "GuardianDashboardPage"]
     },
