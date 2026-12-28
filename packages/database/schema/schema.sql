@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 8c2f59ba0e8b48094264bed518c0a31fa4c713073f7e5934de2e58fceb727343
+-- SHA256: 0fdd1fc084a6a852cbbbd3fff1e7cb29247637401c32961b844aa6c165ac637e
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -99806,7 +99806,7 @@ BEGIN
 END
 $$;
 
--- forward/0225-family-self-service.sql
+-- forward/0226-family-self-service.sql
 -- Adults create their own account, and families start on their own.
 --
 -- An adult without an account verifies their email with a one-time code and
@@ -100228,7 +100228,7 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.declare_child(uuid, text, uuid, uuid, uu
 GRANT EXECUTE ON FUNCTION becomuna_auth.guardian_declarations_to_confirm(uuid, integer, uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.confirm_guardian_declaration(uuid, text, uuid, uuid, uuid, jsonb) TO becomuna_app;
 
--- forward/0226-admission-records.sql
+-- forward/0227-admission-records.sql
 -- What an application says, the documents that support it, an applicant the
 -- school enters itself, and leaving a program. An application was only a
 -- request with no answers, and nothing could end a program enrollment.
@@ -100872,7 +100872,7 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.review_application_document(uuid, text, 
 GRANT EXECUTE ON FUNCTION becomuna_auth.enter_applicant(uuid, text, uuid, uuid, uuid, uuid, text, text, date) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.end_program_enrollment(uuid, text, uuid, uuid, text, text, text) TO becomuna_app;
 
--- forward/0227-teaching-and-learning.sql
+-- forward/0228-teaching-and-learning.sql
 -- Teaching and learning: answers with a clear key are scored in one step,
 -- work can go back to a learner with a note, a teacher can have unsubmitted
 -- work recorded as missing on its own, and a guardian who reads grades also
@@ -101568,7 +101568,7 @@ TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.record_due_missing_work(integer)
 TO becomuna_communications_worker, becomuna_api_email;
 
--- forward/0228-program-joining-and-my-sites.sql
+-- forward/0229-program-joining-and-my-sites.sql
 -- Joining from a public program page, and an accurate list of a person's sites.
 
 -- The sites that deliver an offering: the ones recorded for it or, when none

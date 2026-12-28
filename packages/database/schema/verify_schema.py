@@ -117,18 +117,18 @@ PRIVATE_EVIDENCE = {
     "launch_output_links",
     # Forward 0147 launch section conversations: restricted commands only.
     "launch_conversation_turns",
-    # Forward 0227 returned work and automatic missing work: restricted commands only.
+    # Forward 0228 returned work and automatic missing work: restricted commands only.
     "work_reopenings",
     "class_missing_work_rules",
 }
 EXPECTED_TRIGGERS = {
-    # Forward 0225.
-    ("applications", "applications_declared_birth_date"),
-    # Forward 0225.
-    ("enrollments", "enrollments_declared_birth_date"),
     # Forward 0226.
+    ("applications", "applications_declared_birth_date"),
+    # Forward 0226.
+    ("enrollments", "enrollments_declared_birth_date"),
+    # Forward 0227.
     ("file_upload_intents", "application_document_upload_guard"),
-    # Forward 0228.
+    # Forward 0229.
     ("class_enrollments", "class_enrollments_0_declared_birth_date"),
     # Forward 0175 provisions learning requirements and applies class outcomes.
     ("enrollments", "provision_learning_requirements_on_enrollment"),

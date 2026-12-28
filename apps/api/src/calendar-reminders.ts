@@ -24,7 +24,7 @@ async function run() {
         'SELECT becomuna_auth.issue_assignment_due_reminders($1) AS issued',
         [calendarReminderBatch],
       );
-      // Unsubmitted work a teacher chose to have recorded as missing (0227).
+      // Unsubmitted work a teacher chose to have recorded as missing (0228).
       const missing = await sql.query<{ issued: number }>(
         'SELECT becomuna_auth.record_due_missing_work($1) AS issued',
         [calendarReminderBatch],

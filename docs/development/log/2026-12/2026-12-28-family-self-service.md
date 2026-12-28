@@ -2,11 +2,11 @@
 
 Date: 2026-12-28. Product-owner directed: close the new-family gaps against CAN OS (`e8a513c`). Capabilities `CAP-002`, `CAP-014`.
 
-Status: **implemented and verified on a disposable database, on `claude/tender-wozniak-reks8e`. Not merged, not on primary. The migration number `0225` is provisional and is neither allocated nor registered.**
+Status: **implemented and verified on a disposable database, on `claude/tender-wozniak-reks8e`. Not merged, not on primary. The migration number `0226` is allocated and not yet registered.**
 
 ## Meaningful changes
 
-- **Schema** (`packages/database/schema/forward/0225-family-self-service.sql`): `account_signups` and `guardian_declarations`, and the functions that use them. Neither table is open to the application role.
+- **Schema** (`packages/database/schema/forward/0226-family-self-service.sql`): `account_signups` and `guardian_declarations`, and the functions that use them. Neither table is open to the application role.
   - An account is created by redeeming an emailed code, with no organization and no invitation. The rules are those of site sign-up: 10 minutes, 5 wrong codes, 5 requests an hour, one use.
   - A guardian adds a child under 18 who has no account. The child is always a new person, never matched to an existing record. The guardian receives authority for enrollment only.
   - The school where the child applies or is enrolled confirms the guardian and chooses what else they may do. Learning support, health and custody need someone who leads there. Nobody confirms their own relationship.
@@ -27,7 +27,7 @@ Status: **implemented and verified on a disposable database, on `claude/tender-w
 
 ## References
 
-- [Schema](../../../../packages/database/schema/forward/0225-family-self-service.sql)
+- [Schema](../../../../packages/database/schema/forward/0226-family-self-service.sql)
 - [Integration test](../../../../apps/api/tests/integration/family-self-service.test.ts)
 - [Family start page](../../../../apps/web/src/pages/account-start-page.tsx)
 - [Guardian confirmations](../../../../apps/web/src/components/guardian-confirmations.tsx)

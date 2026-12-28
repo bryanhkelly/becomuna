@@ -48773,7 +48773,7 @@
     "account_signups": {
       "domain": "01 Foundation",
       "meaning": "A pending or redeemed request by an adult to create an account, for themself or their children, verified by a one-time email code",
-      "introduced_by_forward": "0225-family-self-service.sql",
+      "introduced_by_forward": "0226-family-self-service.sql",
       "columns": [
         {
           "name": "id",
@@ -48938,7 +48938,7 @@
     "guardian_declarations": {
       "domain": "01 Foundation",
       "meaning": "A child an adult added without an account, vouched for by that adult until a school confirms the relationship",
-      "introduced_by_forward": "0225-family-self-service.sql",
+      "introduced_by_forward": "0226-family-self-service.sql",
       "columns": [
         {
           "name": "id",
@@ -49109,7 +49109,7 @@
     "application_details": {
       "domain": "03 LMS and participation",
       "meaning": "The answers given with an application and the signature that covers them",
-      "introduced_by_forward": "0226-admission-records.sql",
+      "introduced_by_forward": "0227-admission-records.sql",
       "columns": [
         {
           "name": "application_id",
@@ -49259,7 +49259,7 @@
     "application_documents": {
       "domain": "03 LMS and participation",
       "meaning": "A scanned document supporting an application, with the school's review",
-      "introduced_by_forward": "0226-admission-records.sql",
+      "introduced_by_forward": "0227-admission-records.sql",
       "columns": [
         {
           "name": "upload_id",
@@ -49405,7 +49405,7 @@
     "enrollment_exits": {
       "domain": "03 LMS and participation",
       "meaning": "Why and how a program enrollment ended before completion",
-      "introduced_by_forward": "0226-admission-records.sql",
+      "introduced_by_forward": "0227-admission-records.sql",
       "columns": [
         {
           "name": "id",
@@ -49507,7 +49507,7 @@
     "work_reopenings": {
       "domain": "03 LMS and participation",
       "meaning": "A teacher lets one learner submit an assignment again, with a note and a last time",
-      "introduced_by_forward": "0227-teaching-and-learning.sql",
+      "introduced_by_forward": "0228-teaching-and-learning.sql",
       "columns": [
         {
           "name": "id",
@@ -49619,7 +49619,7 @@
     "class_missing_work_rules": {
       "domain": "03 LMS and participation",
       "meaning": "A class teacher chose to have unsubmitted work recorded as missing after its due time",
-      "introduced_by_forward": "0227-teaching-and-learning.sql",
+      "introduced_by_forward": "0228-teaching-and-learning.sql",
       "columns": [
         {
           "name": "class_id",
@@ -49699,7 +49699,7 @@
     "declared_birth_dates": {
       "domain": "01 Foundation",
       "meaning": "The birth date an adult gave for themself, passed to a school when they apply or register there",
-      "introduced_by_forward": "0228-program-joining-and-my-sites.sql",
+      "introduced_by_forward": "0229-program-joining-and-my-sites.sql",
       "columns": [
         {
           "name": "person_id",
