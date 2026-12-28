@@ -1,6 +1,6 @@
 # December 28 — "Operations" is now "Site settings"
 
-Status: **implemented on `claude/lucid-cray-7sijer`.** Directed by the product owner, who found the word unclear beside the program operations an organization runs.
+Status: **merging to main, as the product owner approved ("Merge the rename"). The full browser regression passed locally before the merge with main.** Directed by the product owner, who found the word unclear beside the program operations an organization runs.
 
 ## What changed
 

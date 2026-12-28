@@ -23,7 +23,7 @@ No migration was needed.
 
 ## Remaining work
 
-- Naming "excused" or "missing" on each released entry a family sees needs the released gradebook read to return it, a database change.
+- Naming "excused" or "missing" on each released entry a family sees: done in [released result status](2026-12-28-released-result-status.md).
 - An assessment with grouped questions cannot be created or started yet, so its unknown total is left to the feature that adds them.
 
 ## References

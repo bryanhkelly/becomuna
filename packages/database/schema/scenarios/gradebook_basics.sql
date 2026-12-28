@@ -123,6 +123,13 @@ BEGIN
  SELECT * INTO g FROM becomuna_auth.learner_class_current_grade(learner,cls);
  IF g.percentage IS DISTINCT FROM 86.67 OR g.excused_count<>1 OR g.final_label IS NOT NULL THEN RAISE EXCEPTION 'learner current grade %',g; END IF;
  IF EXISTS(SELECT 1 FROM becomuna_auth.staff_gradebook_item_results(cls,paper,50,NULL)) THEN RAISE EXCEPTION 'learner read staff results'; END IF;
+ -- The learner sees why a released result has no score, and an outsider nothing.
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.released_gradebook(learner,cls,50,NULL) x WHERE x.item_id=talk AND x.points IS NULL AND x.disposition='excused')
+  OR NOT EXISTS(SELECT 1 FROM becomuna_auth.released_gradebook(learner,cls,50,NULL) x WHERE x.item_id=paper AND x.points=40 AND x.disposition='scored')
+  OR (SELECT count(*) FROM becomuna_auth.released_gradebook(learner,cls,50,NULL))<>(SELECT count(*) FROM becomuna_auth.authorized_class_gradebook(learner,cls,50,NULL))
+ THEN RAISE EXCEPTION 'released gradebook status'; END IF;
+ PERFORM set_config('becomuna.actor_person_id',out_p::text,true);
+ IF EXISTS(SELECT 1 FROM becomuna_auth.released_gradebook(learner,cls,50,NULL)) THEN RAISE EXCEPTION 'outsider read released results'; END IF;
 
  -- The essay is three days late with nothing handed in. The same facts under
  -- each choice for missing work: 40 of 50 scored, essay worth 100. The core
