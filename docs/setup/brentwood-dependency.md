@@ -5,10 +5,10 @@ The web app consumes the immutable tarball `apps/web/vendor/becomuna-brentwood-1
 | Evidence     | Current pin                                                                                                                         |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Package      | `@becomuna/brentwood@1.0.0-alpha.1`                                                                                                 |
-| Source       | [`030a4afd`](https://github.com/bryanhkelly/brentwood/commit/030a4afd1350a963f24e7b45608f51cd29491e4a)                              |
+| Source       | [`594c9138`](https://github.com/bryanhkelly/brentwood/commit/594c9138aa07854e2a345b3b007563ea130fa12c)                              |
 | Verified run | None. This archive was packed locally from a clean commit on the Brentwood branch `claude/blissful-mayer-vfiuah`. `ciRunId` is null |
-| SHA-256      | `57fac6046ac0302f01d6d9f4d76cd08502ff6e12cb6af6e276c7b782109d35a1`                                                                  |
-| Integrity    | `sha512-uAB5RzOmyjNT6WnL1J8pnim/v4GESpB+xiQSu65Xe6PK+9ZSLB90cYshxvNChp0+6Soz6KnI2qie/kP7NMs6+A==`                                   |
+| SHA-256      | `218f7649ea14a7d648e356796261c59578c2e5a34a3ddf1cede14ac1c48b6a04`                                                                  |
+| Integrity    | `sha512-Ipm1A6v1/xIjy+CUTl7u9cbNqgEcTXaQ0QSnnHPWpAlc1HXkSMrNUJ6/JdcC0HnRsYgeOK1ERO7FnvZ2bRirBg==`                                   |
 | Node         | `v22.24.0`                                                                                                                          |
 
 Pattern-layer page compositions ship from `@becomuna/brentwood/pages`. The package root re-exports `@becomuna/brentwood/core`, `@becomuna/brentwood/patterns`, `@becomuna/brentwood/domain` and `@becomuna/brentwood/analytics`. Becomuna imports those page exports and their types from `/pages`.

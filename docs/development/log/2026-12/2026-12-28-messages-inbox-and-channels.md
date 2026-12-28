@@ -1,0 +1,27 @@
+# Messages: one inbox, class channels and a safeguarding mailbox
+
+The product owner approved the redesign and directed: "Make the changes in Brentwood and implement in the app". Work is on `claude/blissful-mayer-vfiuah` in both repositories and is not on main.
+
+## Meaningful changes
+
+- `/messages` renders the new Brentwood `MessagesPage` with real conversations, classes, announcements and safety alerts. Every place on the page is an address, and links from classes, People and notifications still open.
+- The API lists each conversation with the other person, the last message and the reader's own marks. It adds classes, announcements across classes, reading a whole conversation, Follow up and Mark as unread.
+- Class staff without a site display name are named to their class, where they had shown as Participant. Learners without one still show as Participant.
+- The safeguarding team's alerts appear as a mailbox over the existing alert and case commands. Taking one up is the existing triage.
+- The Brentwood pin moves to `594c9138`, a local pack of the matching branch. It carries the four Brentwood main commits after `d33499f3` as well.
+
+## Verification
+
+VERIFICATION
+
+## Remaining work
+
+- `0240-message-inbox` is authored, compiled and not registered. `0239-graduation-and-official-records` is allocated and has not landed, and ids cannot be skipped. Until `0240` is registered the canonical jobs build a database without it, so they fail on this branch. It must reach primary before the API that calls it.
+- The Brentwood branch needs its own CI, visual review and merge before its archive is a verified candidate.
+- A guardian's version of the page is not designed. The wording around safety alerts needs a qualified safeguarding review.
+
+## References
+
+- [Messaging and collaboration](../../../product/MESSAGING-AND-COLLABORATION.md)
+- [Primary migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
+- [Brentwood dependency evidence](../../../setup/brentwood-dependency.md)

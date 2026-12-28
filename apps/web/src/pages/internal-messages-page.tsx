@@ -511,7 +511,7 @@ function AuthorizedMessages() {
       icon: 'milestone',
       count: threads.filter((item) => item.followUp).length,
     },
-    { id: 'sent', label: titles.sent, icon: 'forward' },
+    { id: 'sent', label: titles.sent, icon: 'send' },
     {
       id: 'announcements',
       label: titles.announcements,

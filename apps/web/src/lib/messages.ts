@@ -1,7 +1,6 @@
 import type { paths } from '@becomuna/sdk';
 import type { MessageClassTone, MessageRow } from '@becomuna/brentwood/pages';
 import { formatDate, formatDateTime } from './format.js';
-import { guardiansCanReadText } from './private-messages.js';
 
 type Items<Path extends keyof paths> = paths[Path] extends {
   get: {
@@ -18,6 +17,9 @@ export type ThreadMessage =
   Items<'/api/v1/me/communication-threads/{threadId}/messages'>;
 export type MessageClass = Items<'/api/v1/me/message-classes'>;
 export type MessageAnnouncement = Items<'/api/v1/me/class-announcements'>;
+
+/** Said before writing and in the conversation, to both people. */
+export const guardiansCanReadText = 'Guardians can read this conversation.';
 
 /** Mailboxes named in the address. A class is named by `classId` instead. */
 export const mailboxes = [

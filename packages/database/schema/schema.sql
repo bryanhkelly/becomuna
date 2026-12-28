@@ -106942,14 +106942,19 @@ CREATE TABLE public.communication_thread_marks (
 CREATE INDEX communication_thread_marks_person_idx ON public.communication_thread_marks (person_id);
 REVOKE ALL ON public.communication_thread_marks FROM PUBLIC, becomuna_app;
 
--- The name the conversation already shows for one of its authors.
+-- The name the conversation already shows for one of its authors. Class staff
+-- without a site display name are named, as they are in the class's contacts; a
+-- learner without one stays a participant to their classmates.
 CREATE FUNCTION becomuna_auth.thread_person_name(p_thread uuid, p_person uuid)
 RETURNS text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
   SELECT CASE WHEN er.class_id IS NULL THEN becomuna_auth.private_message_name(er.organization_id, p_person)
     ELSE coalesce((SELECT profile.display_name FROM classes c JOIN deployments d ON d.id = c.deployment_id
       JOIN person_operation_profiles profile ON profile.operation_id = d.operation_id AND profile.person_id = p_person
-      WHERE c.id = er.class_id), 'Participant') END
+      WHERE c.id = er.class_id),
+      (SELECT p.given_name || ' ' || p.family_name FROM persons p WHERE p.id = p_person AND EXISTS (
+        SELECT 1 FROM class_staff_assignments s WHERE s.class_id = er.class_id AND s.person_id = p.id)),
+      'Participant') END
   FROM communication_threads t JOIN entity_refs er ON er.id = t.scope_id WHERE t.id = p_thread
 $$;
 
@@ -106996,7 +107001,9 @@ CREATE FUNCTION becomuna_auth.list_message_history(p_session uuid, p_digest text
 RETURNS TABLE(message_id uuid, author_name text, is_own boolean, body text, sent_at timestamptz, hidden boolean, unread boolean,
   reply_to_id uuid, author_id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
-  SELECT l.*, m.sender_id
+  SELECT l.message_id, CASE WHEN l.author_name = 'Participant' THEN becomuna_auth.thread_person_name(p_thread, m.sender_id)
+      ELSE l.author_name END,
+    l.is_own, l.body, l.sent_at, l.hidden, l.unread, l.reply_to_id, m.sender_id
   FROM becomuna_auth.list_internal_thread_messages(p_session, p_digest, p_thread, p_limit, p_after) l
   JOIN communication_messages m ON m.id = l.message_id
   ORDER BY l.message_id

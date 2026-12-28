@@ -180,6 +180,7 @@ void test(
            SELECT gen_random_uuid(),'${teacherId}',becomuna_auth.ensure_role('teacher','Teacher'),e.id,now()-interval '1 day'
            FROM entity_refs e WHERE e.operation_id='${operation}' AND e.kind='operation';
          SELECT becomuna_auth.ensure_role_permission(becomuna_auth.ensure_role('teacher','Teacher'),'read_learner');
+         SELECT becomuna_auth.ensure_role_permission(becomuna_auth.ensure_role('teacher','Teacher'),'manage_delivery');
          INSERT INTO enrollments(id,person_id,deployment_id,state,starts_at) VALUES('${enrollment}','${learnerId}','${deployment}','active',now()-interval '1 day');
          INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id)
            VALUES(gen_random_uuid(),'${classId}','${enrollment}','${learnerId}','active','noncredit',now()-interval '1 day','${deployment}','${operation}');`,
@@ -355,6 +356,27 @@ void test(
         { headers, params: { query: { limit: 50 } } },
       );
       assert.deepEqual(announcementList.data?.items, []);
+      // Class staff are named to their class without a site display name.
+      const post = await client.POST('/api/v1/classes/{classId}/discussions', {
+        headers,
+        params: { path: { classId: classId ?? '' } },
+        body: {
+          subject: 'Boots',
+          body: 'The yard is muddy',
+          idempotencyKey: randomUUID(),
+        },
+      });
+      assert.equal(post.response.status, 200, JSON.stringify(post.error));
+      as(learner);
+      const classPost = (
+        await client.GET('/api/v1/me/communication-threads', {
+          headers,
+          params: { query: { limit: 50 } },
+        })
+      ).data?.items.find((item) => item.subject === 'Boots');
+      assert.equal(classPost?.classTitle, 'Clay');
+      assert.equal(classPost?.firstMessage?.authorName, 'Theo Lovelace');
+      as(teacher);
       const block = (blocked: boolean) =>
         client.PUT('/api/v1/me/communication-threads/{threadId}/block', {
           ...thread,
@@ -557,7 +579,11 @@ void test(
         headers,
         params: { query: { limit: 50 } },
       });
-      assert.equal(threads.data?.items.length, 1, 'only the ordinary thread');
+      assert.deepEqual(
+        threads.data?.items.map((item) => item.subject).sort(),
+        ['Boots', 'Clay'],
+        'only the ordinary conversations',
+      );
       // Someone who has left the team finds nothing.
       psql(
         database,
