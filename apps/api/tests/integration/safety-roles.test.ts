@@ -166,6 +166,40 @@ void test(
       assert.equal((await records())?.enabled, false);
       await signInGrace();
       await refused(keepRecords(true));
+      // Someone from outside reads and changes none of it.
+      await signIn('outsider');
+      await refused(client.GET(recordsPath, { headers, params: { path } }));
+      await refused(requirement());
+      const ofProgram = { headers, params: { path: { operationId } } };
+      await refused(
+        client.GET(
+          '/api/v1/operations/{operationId}/graduation-requirements',
+          ofProgram,
+        ),
+      );
+      await refused(
+        client.GET(
+          '/api/v1/operations/{operationId}/my-official-records',
+          ofProgram,
+        ),
+      );
+      await refused(
+        client.POST(
+          '/api/v1/graduation-confirmations/{confirmationId}/withdrawal',
+          {
+            headers,
+            params: { path: { confirmationId: randomUUID() } },
+            body: {},
+          },
+        ),
+      );
+      await refused(
+        client.POST('/api/v1/credential-releases/{releaseId}/file', {
+          headers,
+          params: { path: { releaseId: randomUUID() } },
+          body: {},
+        }),
+      );
       await signIn('staff-a');
 
       // Each role opens its own work only.
