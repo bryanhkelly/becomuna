@@ -7,6 +7,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { healthSummary } from '../lib/school-operations.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { recordKindLabel } from './credential-release-list.js';
+import { RecordFileButton } from './record-file-button.js';
 import { OperationForm, formText } from './operation-form.js';
 import { RequestScope } from './request-scope.js';
 import { RecordAction, RecordList } from './school-operations.js';
@@ -547,35 +548,41 @@ export function DiplomaPanel({
               {item.issuedAt ? `, issued ${formatDateTime(item.issuedAt)}` : ''}
             </p>
             {item.state !== 'revoked' ? (
-              <OperationForm
-                compact
-                fields={[
-                  {
-                    name: 'reason',
-                    label: 'Revocation reason',
-                    required: true,
-                  },
-                ]}
-                submitLabel="Revoke diploma"
-                submitTone="danger"
-                successLabel="Diploma revoked."
-                refresh={refresh}
-                onSubmit={async (values) =>
-                  unwrap(
-                    await client.POST(
-                      '/api/v1/diplomas/{issuanceId}/revocation',
-                      {
-                        headers,
-                        params: { path: { issuanceId: item.id } },
-                        body: {
-                          reason: formText(values['reason']).trim(),
-                          idempotencyKey: String(values.idempotencyKey),
+              <>
+                <RecordFileButton
+                  issuanceId={item.id}
+                  label="Download diploma"
+                />
+                <OperationForm
+                  compact
+                  fields={[
+                    {
+                      name: 'reason',
+                      label: 'Revocation reason',
+                      required: true,
+                    },
+                  ]}
+                  submitLabel="Revoke diploma"
+                  submitTone="danger"
+                  successLabel="Diploma revoked."
+                  refresh={refresh}
+                  onSubmit={async (values) =>
+                    unwrap(
+                      await client.POST(
+                        '/api/v1/diplomas/{issuanceId}/revocation',
+                        {
+                          headers,
+                          params: { path: { issuanceId: item.id } },
+                          body: {
+                            reason: formText(values['reason']).trim(),
+                            idempotencyKey: String(values.idempotencyKey),
+                          },
                         },
-                      },
-                    ),
-                  )
-                }
-              />
+                      ),
+                    )
+                  }
+                />
+              </>
             ) : null}
           </Stack>
         )}

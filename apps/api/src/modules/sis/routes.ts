@@ -16,6 +16,7 @@ import { registerChildReleaseRoutes } from './child-release-routes.js';
 import { registerAttendanceRecordingRoutes } from './attendance-recording-routes.js';
 import { registerStudentSupportLifecycleRoutes } from './student-support-lifecycle-routes.js';
 import { registerSchoolCalendarRoutes } from './school-calendar-routes.js';
+import { registerOfficialRecordRoutes } from './official-record-routes.js';
 import { registerSchoolOperationsRoutes } from './school-operations-routes.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
@@ -44,6 +45,7 @@ export function registerSisRoutes(
   registerStudentSupportLifecycleRoutes(app, database);
   registerSchoolCalendarRoutes(app, database);
   registerSchoolOperationsRoutes(app, database);
+  registerOfficialRecordRoutes(app, database);
   const service = createSisService(database);
   app.post(
     '/api/v1/academic-years',

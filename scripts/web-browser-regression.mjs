@@ -6023,6 +6023,35 @@ try {
       .getByRole('button', { name: 'Turn safety reporting on' })
       .click();
     await alertSetting.getByText(/Safety reporting is on\./).waitFor();
+    // Official records go on after a review; then a registrar says what
+    // students need to graduate.
+    await managerPage.reload();
+    const recordsForm = reviewForm('Turn official records on');
+    await fillReview(recordsForm);
+    await inspect(managerPage, 'official records setting', 390);
+    await recordsForm
+      .getByRole('button', { name: 'Turn official records on' })
+      .click();
+    await alertSetting
+      .getByRole('button', { name: 'Turn official records off' })
+      .waitFor();
+    await alertSetting.getByText(/reviewed by Browser reviewer/).waitFor();
+    await registrarPage.goto(webUrl + '/registrar/school-year');
+    const requirements = registrarPage
+      .getByRole('main')
+      .getByRole('textbox', { name: /^Requirements/ });
+    await requirements.fill('English, 4\nTotal credits, 24\nService hours');
+    await registrarPage
+      .getByRole('button', { name: 'Publish requirements' })
+      .click();
+    await registrarPage.getByText(/^Version 1, published/).waitFor();
+    for (const width of [390, 1440]) {
+      await inspect(registrarPage, 'graduation requirements', width);
+      await registrarPage.screenshot({
+        path: evidence + `/graduation-requirements-${width}.png`,
+        fullPage: true,
+      });
+    }
     await managerPage.reload();
     await fillReview(reviewForm('Turn safety alerts on'));
     await inspect(managerPage, 'safety alert setting', 390);
