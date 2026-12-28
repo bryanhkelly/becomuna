@@ -26,7 +26,7 @@ Status: **merged to main and applied to primary at 2026-12-28 07:33 UTC, before 
 
 ## Remaining work
 
-- Confirm the API release that carries `getOrganizationStructure`. Until it is live, screens show every level.
+- None. The API release that carries `getOrganizationStructure` went live at `75cbe64d`, read back at 2026-12-28 08:37 UTC; all three checks passed on that commit.
 
 ## References
 

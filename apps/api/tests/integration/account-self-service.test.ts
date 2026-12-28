@@ -1,77 +1,50 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { createBecomunaClient } from '../../../../packages/sdk/src/index.js';
 import type { paths } from '../../../../packages/sdk/src/generated/schema.js';
-import { createApp } from '../../src/app.js';
-import { loadConfig } from '../../src/config.js';
 import { hashAccessCode } from '../../src/foundation/native-access.js';
+import {
+  disposableRun,
+  startDisposableApi,
+  type DisposableApi,
+} from './support/disposable-api.js';
 
-const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
-const supported = Boolean(
-  adminUrl &&
-  process.env['BECOMUNA_DISPOSABLE'] === '1' &&
-  ['localhost', '127.0.0.1', '[::1]'].includes(new URL(adminUrl).hostname),
-);
-const schema = fileURLToPath(
-  new URL('../../../../packages/database/schema/schema.sql', import.meta.url),
-);
 /** The documented 401 body of createAuthSession. */
 type SignInRefusal =
   paths['/api/v1/auth/sessions']['post']['responses'][401]['content']['application/json'];
-const RUNTIME_PASSWORD = 'account-self-service-test';
 
 void test(
   'account self-service: personal information, email change, password, two-step sign-in, preferences, data export and closure for the own account only',
-  { skip: !supported },
+  disposableRun,
   async () => {
-    assert.ok(adminUrl);
-    const databaseName =
-      'becomuna_test_account_self_' + randomBytes(6).toString('hex');
-    const admin = new URL(adminUrl);
-    admin.pathname = '/postgres';
-    const database = new URL(admin);
-    database.pathname = '/' + databaseName;
-    const psql = (url: URL, sql: string) =>
-      execFileSync(
-        'psql',
-        ['-v', 'ON_ERROR_STOP=1', '-X', '-qAt', '-d', url.toString()],
-        { encoding: 'utf8', input: sql, stdio: ['pipe', 'pipe', 'pipe'] },
-      ).trim();
-    const db = (sql: string) => psql(database, sql);
-
-    psql(admin, 'CREATE DATABASE ' + databaseName);
-    let app: Awaited<ReturnType<typeof createApp>> | undefined;
+    const mailbox = new Map<string, string>();
+    const sent: Array<{ to: string; subject: string; deliveryId: string }> = [];
+    let api: DisposableApi | undefined;
     try {
-      execFileSync(
-        'psql',
-        [
-          '-v',
-          'ON_ERROR_STOP=1',
-          '-X',
-          '-q',
-          '-d',
-          database.toString(),
-          '-f',
-          schema,
-        ],
-        { stdio: 'ignore' },
-      );
-      db(
-        `DO $$ BEGIN
-           CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${RUNTIME_PASSWORD}'
-             NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-         EXCEPTION WHEN duplicate_object THEN
-           ALTER ROLE becomuna_api_runtime PASSWORD '${RUNTIME_PASSWORD}';
-         END $$;
-         GRANT becomuna_app TO becomuna_api_runtime;
-         GRANT CONNECT ON DATABASE ${databaseName} TO becomuna_api_runtime;`,
-      );
-      const runtime = new URL(database);
-      runtime.username = 'becomuna_api_runtime';
-      runtime.password = RUNTIME_PASSWORD;
+      api = await startDisposableApi({
+        database: 'becomuna_test_account_self_service',
+        poolMax: 2,
+        app: {
+          accountEmail: {
+            from: 'access@example.test',
+            key: randomUUID(),
+            provider: {
+              send(message) {
+                const code = message.text.match(/\b[0-9]{8}\b/)?.[0];
+                if (code) mailbox.set(message.deliveryId, code);
+                sent.push({
+                  to: message.to,
+                  subject: message.subject,
+                  deliveryId: message.deliveryId,
+                });
+                return Promise.resolve({ state: 'accepted' });
+              },
+            },
+          },
+        },
+      });
+      const db = api.database.read;
 
       // Synthetic native accounts: person, account, self grant, verified
       // email, password and native identity, as invitation acceptance makes.
@@ -94,42 +67,7 @@ void test(
         return { id, account };
       }
 
-      const mailbox = new Map<string, string>();
-      const sent: Array<{ to: string; subject: string; deliveryId: string }> =
-        [];
-      app = await createApp(
-        loadConfig({
-          NODE_ENV: 'test',
-          HOST: '127.0.0.1',
-          PORT: '3000',
-          LOG_LEVEL: 'fatal',
-          DATABASE_URL: runtime.toString(),
-          DATABASE_NAME: databaseName,
-          DB_POOL_MAX: '2',
-        }),
-        {
-          accountEmail: {
-            from: 'access@example.test',
-            key: randomUUID(),
-            provider: {
-              send(message) {
-                const code = message.text.match(/\b[0-9]{8}\b/)?.[0];
-                if (code) mailbox.set(message.deliveryId, code);
-                sent.push({
-                  to: message.to,
-                  subject: message.subject,
-                  deliveryId: message.deliveryId,
-                });
-                return Promise.resolve({ state: 'accepted' });
-              },
-            },
-          },
-        },
-      );
-      await app.listen({ host: '127.0.0.1', port: 0 });
-      const bound = app.server.address();
-      assert.ok(bound && typeof bound !== 'string');
-      const baseUrl = `http://127.0.0.1:${bound.port}`;
+      const baseUrl = api.baseUrl;
       const as = (token = '') =>
         createBecomunaClient({
           baseUrl,
@@ -827,8 +765,7 @@ void test(
         );
       }
     } finally {
-      await app?.close();
-      psql(admin, `DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
+      await api?.close();
     }
   },
 );

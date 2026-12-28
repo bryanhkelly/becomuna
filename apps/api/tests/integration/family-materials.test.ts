@@ -1,122 +1,36 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { accountMailbox, fileStore } from './support/builders.js';
 import {
-  createBecomunaClient,
-  credentialStore,
-} from '../../../../packages/sdk/src/index.js';
-import { createApp } from '../../src/app.js';
-import { loadConfig } from '../../src/config.js';
-import { createR2Storage } from '../../src/modules/files/storage.js';
+  disposableRun,
+  startDisposableApi,
+  type DisposableApi,
+} from './support/disposable-api.js';
 
-const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
-const supported = Boolean(
-  adminUrl &&
-  process.env['BECOMUNA_DISPOSABLE'] === '1' &&
-  ['localhost', '127.0.0.1', '[::1]'].includes(new URL(adminUrl).hostname),
-);
-const schema = fileURLToPath(
-  new URL('../../../../packages/database/schema/schema.sql', import.meta.url),
-);
-const PASSWORD = 'family-materials-test';
+const DATABASE = 'becomuna_test_family_materials';
 
 void test(
   'A school sells a file, a guardian gets it for a child, and both download it',
-  { skip: !supported },
+  disposableRun,
   async () => {
-    assert.ok(adminUrl);
-    const databaseName =
-      'becomuna_test_materials_' + randomBytes(6).toString('hex');
-    const admin = new URL(adminUrl);
-    admin.pathname = '/postgres';
-    const database = new URL(admin);
-    database.pathname = '/' + databaseName;
-    const psql = (url: URL, sql: string) =>
-      execFileSync(
-        'psql',
-        ['-v', 'ON_ERROR_STOP=1', '-X', '-qAt', '-d', url.toString()],
-        { encoding: 'utf8', input: sql, stdio: ['pipe', 'pipe', 'pipe'] },
-      ).trim();
-
-    psql(admin, 'CREATE DATABASE ' + databaseName);
-    let app: Awaited<ReturnType<typeof createApp>> | undefined;
+    const mailbox = accountMailbox();
+    const files = fileStore();
+    let api: DisposableApi | undefined;
     try {
-      execFileSync(
-        'psql',
-        [
-          '-v',
-          'ON_ERROR_STOP=1',
-          '-X',
-          '-q',
-          '-d',
-          database.toString(),
-          '-f',
-          schema,
-        ],
-        { stdio: 'ignore' },
-      );
-      psql(
-        database,
-        `DO $$ BEGIN
-           CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
-             NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-         EXCEPTION WHEN duplicate_object THEN
-           ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
-         END $$;
-         GRANT becomuna_app TO becomuna_api_runtime;
-         GRANT CONNECT ON DATABASE ${databaseName} TO becomuna_api_runtime;`,
-      );
-      const runtime = new URL(database);
-      runtime.username = 'becomuna_api_runtime';
-      runtime.password = PASSWORD;
-
-      const mailbox = new Map<string, string>();
       // Private storage serves the declared bytes.
       const scanBytes = Buffer.from('%PDF-1.4 practice pack');
       const scanDigest = createHash('sha256').update(scanBytes).digest('hex');
+      files.serve(scanBytes, 'application/pdf');
+      const fileStorage = files.options.fileStorage;
+      assert.ok(fileStorage);
       let signingFails = false;
-      const fileStorage = createR2Storage(
-        {
-          accountId: 'a'.repeat(32),
-          bucket: 'test-private',
-          accessKeyId: 'test-key',
-          secretAccessKey: 'test-secret',
-          namespace: 'isolated-test',
-        },
-        () =>
-          Promise.resolve(
-            new Response(new Uint8Array(scanBytes), {
-              headers: {
-                'Content-Length': String(scanBytes.length),
-                'Content-Type': 'application/pdf',
-              },
-            }),
-          ),
-      );
-      app = await createApp(
-        loadConfig({
-          NODE_ENV: 'test',
-          HOST: '127.0.0.1',
-          PORT: '3000',
-          LOG_LEVEL: 'fatal',
-          DATABASE_URL: runtime.toString(),
-          DATABASE_NAME: databaseName,
-          DB_POOL_MAX: '2',
-        }),
-        {
-          accountEmail: {
-            from: 'access@example.test',
-            key: randomUUID(),
-            provider: {
-              send(message) {
-                const code = message.text.match(/\b[0-9]{8}\b/)?.[0];
-                if (code) mailbox.set(message.deliveryId, code);
-                return Promise.resolve({ state: 'accepted' });
-              },
-            },
-          },
+      api = await startDisposableApi({
+        database: DATABASE,
+        poolMax: 2,
+        app: {
+          ...mailbox.options,
+          ...files.options,
           fileStorage: {
             ...fileStorage,
             createDownload(...args) {
@@ -124,26 +38,9 @@ void test(
               return fileStorage.createDownload(...args);
             },
           },
-          fileScanner: {
-            scan: (object) =>
-              Promise.resolve({
-                provider: 'fixture-scanner',
-                reference: 'fixture-evidence-receipt',
-                sha256: object.sha256,
-                verdict: 'clean',
-              }),
-          },
         },
-      );
-      await app.listen({ host: '127.0.0.1', port: 0 });
-      const bound = app.server.address();
-      assert.ok(bound && typeof bound !== 'string');
-      const credentials = credentialStore();
-      const client = createBecomunaClient({
-        baseUrl: `http://127.0.0.1:${bound.port}`,
-        accessToken: credentials.accessToken,
       });
-      const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+      const { client, credentials, database } = api;
 
       /** A new person signs up and creates a site in a new organization. */
       const signUp = async (email: string, siteName: string) => {
@@ -159,14 +56,14 @@ void test(
         });
         assert.equal(sent.response.status, 202);
         const challengeId = sent.data?.challengeId ?? '';
-        await settle();
+        const code = await mailbox.codeFor(challengeId);
         const created = await client.POST(
           '/api/v1/site-signups/{challengeId}/completion',
           {
             params: { path: { challengeId } },
             body: {
               email,
-              code: mailbox.get(challengeId) ?? '',
+              code,
               accessCode: 'Curriculum-Reads-2026!',
             },
           },
@@ -182,8 +79,7 @@ void test(
       const headers = { 'X-Becomuna-Organization': organizationId };
       const path = { organizationId };
       const personOf = (id: string) =>
-        psql(
-          database,
+        database.read(
           `SELECT DISTINCT ra.person_id FROM role_assignments ra
            WHERE becomuna_auth.organization_of_ref(ra.scope_id)='${id}'`,
         );
@@ -193,10 +89,16 @@ void test(
       const operationId = randomUUID();
       const [program, version, offering, offeringVersion, deployment] =
         Array.from({ length: 5 }, () => randomUUID());
-      psql(
-        database,
-        `UPDATE organizations SET status='active';
-         UPDATE sites SET status='active';
+      const organizations = [
+        organizationId,
+        learner.site.organizationId,
+        guardian.site.organizationId,
+      ]
+        .map((id) => `'${id}'`)
+        .join(',');
+      database.admin(
+        `UPDATE organizations SET status='active' WHERE id IN (${organizations});
+         UPDATE sites SET status='active' WHERE owner_id IN (${organizations});
          -- The two families hold no role anywhere.
          UPDATE role_assignments SET revoked_at=now() WHERE person_id IN ('${learnerId}','${guardianId}');
          INSERT INTO currencies(id,code,minor_units) VALUES(gen_random_uuid(),'USD',2) ON CONFLICT DO NOTHING;
@@ -452,8 +354,7 @@ void test(
       }
       assert.equal((await download(bought.entitlementId)).response.status, 200);
     } finally {
-      await app?.close();
-      psql(admin, `DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
+      await api?.close();
     }
   },
 );

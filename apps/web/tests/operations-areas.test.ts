@@ -25,7 +25,7 @@ const titles = (capabilities: string[], needle?: string) =>
     area.links.map((link) => link.title),
   ]);
 
-void test('Operations groups the jobs a site leader may open', () => {
+void test('Site settings groups the jobs a site leader may open', () => {
   assert.deepEqual(titles(['manage_organization', 'read_finance']), [
     ['Communications', ['Urgent alerts', 'Campaigns', 'Surveys']],
     ['Money', ['Finance', 'Funding', 'Marketplace']],

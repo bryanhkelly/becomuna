@@ -1,46 +1,19 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import {
-  createBecomunaClient,
-  credentialStore,
-} from '../../../../packages/sdk/src/index.js';
-import { createApp } from '../../src/app.js';
-import { loadConfig } from '../../src/config.js';
 import type { FileStorage } from '../../src/modules/files/storage.js';
-
-const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
-const supported = Boolean(
-  adminUrl &&
-  process.env['BECOMUNA_DISPOSABLE'] === '1' &&
-  ['localhost', '127.0.0.1', '[::1]'].includes(new URL(adminUrl).hostname),
-);
-const schema = fileURLToPath(
-  new URL('../../../../packages/database/schema/schema.sql', import.meta.url),
-);
-const PASSWORD = 'curriculum-plan-import-test';
+import { accountMailbox } from './support/builders.js';
+import {
+  disposableRun,
+  startDisposableApi,
+  type DisposableApi,
+} from './support/disposable-api.js';
 
 void test(
   'An author imports a curriculum plan as private drafts, loads its content and reads it back; a ready course is published only after a review of its content, and other organizations are refused',
-  { skip: !supported },
+  disposableRun,
   async () => {
-    assert.ok(adminUrl);
-    const databaseName =
-      'becomuna_test_plan_import_' + randomBytes(6).toString('hex');
-    const admin = new URL(adminUrl);
-    admin.pathname = '/postgres';
-    const database = new URL(admin);
-    database.pathname = '/' + databaseName;
-    const psql = (url: URL, sql: string) =>
-      execFileSync(
-        'psql',
-        ['-v', 'ON_ERROR_STOP=1', '-X', '-qAt', '-d', url.toString()],
-        { encoding: 'utf8', input: sql, stdio: ['pipe', 'pipe', 'pipe'] },
-      ).trim();
-
     // Private storage holding exactly the bytes the test puts there.
     const stored = new Map<string, { bytes: Buffer; contentType: string }>();
     const bucket = createServer((request, response) => {
@@ -78,50 +51,13 @@ void test(
           : Promise.reject(new Error('Stored object mismatch'));
       },
     };
-    psql(admin, 'CREATE DATABASE ' + databaseName);
-    let app: Awaited<ReturnType<typeof createApp>> | undefined;
+    const mailbox = accountMailbox();
+    let api: DisposableApi | undefined;
     try {
-      execFileSync(
-        'psql',
-        [
-          '-v',
-          'ON_ERROR_STOP=1',
-          '-X',
-          '-q',
-          '-d',
-          database.toString(),
-          '-f',
-          schema,
-        ],
-        { stdio: 'ignore' },
-      );
-      psql(
-        database,
-        `DO $$ BEGIN
-           CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
-             NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-         EXCEPTION WHEN duplicate_object THEN
-           ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
-         END $$;
-         GRANT becomuna_app TO becomuna_api_runtime;
-         GRANT CONNECT ON DATABASE ${databaseName} TO becomuna_api_runtime;`,
-      );
-      const runtime = new URL(database);
-      runtime.username = 'becomuna_api_runtime';
-      runtime.password = PASSWORD;
-
-      const mailbox = new Map<string, string>();
-      app = await createApp(
-        loadConfig({
-          NODE_ENV: 'test',
-          HOST: '127.0.0.1',
-          PORT: '3000',
-          LOG_LEVEL: 'fatal',
-          DATABASE_URL: runtime.toString(),
-          DATABASE_NAME: databaseName,
-          DB_POOL_MAX: '2',
-        }),
-        {
+      api = await startDisposableApi({
+        database: 'becomuna_test_curriculum_plan_import',
+        poolMax: 2,
+        app: {
           fileStorage,
           fileScanner: {
             scan: (object) =>
@@ -132,28 +68,10 @@ void test(
                 verdict: 'clean',
               }),
           },
-          accountEmail: {
-            from: 'access@example.test',
-            key: randomUUID(),
-            provider: {
-              send(message) {
-                const code = message.text.match(/\b[0-9]{8}\b/)?.[0];
-                if (code) mailbox.set(message.deliveryId, code);
-                return Promise.resolve({ state: 'accepted' });
-              },
-            },
-          },
+          ...mailbox.options,
         },
-      );
-      await app.listen({ host: '127.0.0.1', port: 0 });
-      const bound = app.server.address();
-      assert.ok(bound && typeof bound !== 'string');
-      const credentials = credentialStore();
-      const client = createBecomunaClient({
-        baseUrl: `http://127.0.0.1:${bound.port}`,
-        accessToken: credentials.accessToken,
       });
-      const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+      const { client, credentials, database } = api;
 
       /** A new person signs up and creates a site in a new organization. */
       const signUp = async (email: string, siteName: string) => {
@@ -169,14 +87,13 @@ void test(
         });
         assert.equal(sent.response.status, 202);
         const challengeId = sent.data?.challengeId ?? '';
-        await settle();
         const created = await client.POST(
           '/api/v1/site-signups/{challengeId}/completion',
           {
             params: { path: { challengeId } },
             body: {
               email,
-              code: mailbox.get(challengeId) ?? '',
+              code: await mailbox.codeFor(challengeId),
               accessCode: 'Curriculum-Reads-2026!',
             },
           },
@@ -187,8 +104,7 @@ void test(
       };
       /** The only person holding a role in an organization: its founder. */
       const founderOf = (organizationId: string) =>
-        psql(
-          database,
+        database.read(
           `SELECT DISTINCT ra.person_id FROM role_assignments ra
            JOIN entity_refs er ON er.id=ra.scope_id
            WHERE er.organization_id='${organizationId}' AND er.kind='organization'`,
@@ -200,8 +116,7 @@ void test(
         role: string,
         permissions: string[],
       ) =>
-        psql(
-          database,
+        database.admin(
           `SELECT becomuna_auth.ensure_role('${role}','${role}');
            ${permissions
              .map(
@@ -378,8 +293,7 @@ void test(
           params: { path: { importId }, query: { operationId: operation } },
         });
       const courseCount = () =>
-        psql(
-          database,
+        database.read(
           `SELECT count(*) FROM courses WHERE publisher_id='${harborOrg}'`,
         );
 
@@ -537,8 +451,7 @@ void test(
         ],
       );
       assert.equal(
-        psql(
-          database,
+        database.read(
           `SELECT count(*) FROM activity_assets WHERE asset_id='${handout.uploadId}'`,
         ),
         '2',
@@ -575,8 +488,7 @@ void test(
           body: { operationId, courseVersionId, idempotencyKey },
         });
       const versionState = () =>
-        psql(
-          database,
+        database.read(
           `SELECT state FROM course_versions WHERE id='${courseVersionId}'`,
         );
       assert.equal((await publish('too-early')).response.status, 422);
@@ -695,8 +607,7 @@ void test(
       assert.equal(narrow.response.status, 403);
 
       // Withdrawn rights show at once and stop further loading.
-      psql(
-        database,
+      database.admin(
         `UPDATE asset_rights_grants SET revoked_at=now(),revoked_by='${harborFounder}'
            WHERE id='${planFile.rightsGrantId}'`,
       );
@@ -746,8 +657,7 @@ void test(
       assert.deepEqual(otherList.data?.items, []);
     } finally {
       bucket.close();
-      await app?.close();
-      psql(admin, `DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
+      await api?.close();
     }
   },
 );

@@ -114,7 +114,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
     },
     {
       id: 'site-settings',
-      label: 'Operations',
+      label: 'Site settings',
       icon: 'site',
       href: fixed('/site/settings'),
       owns: [
@@ -365,7 +365,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       icon: 'studyGroup',
       href: fixed('/enrollments'),
       visible: programs,
-      // In the registrar's menu; site leaders open it from Operations.
+      // In the registrar's menu; site leaders open it from Site settings.
       elsewhere: true,
     },
     {
@@ -375,7 +375,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       href: fixed('/registrar'),
       owns: ['/registrar/school-year', '/field-trips'],
       visible: registrar,
-      // In the registrar's menu; site leaders open it from Operations.
+      // In the registrar's menu; site leaders open it from Site settings.
       elsewhere: true,
     },
     {
@@ -394,7 +394,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       icon: 'help',
       href: fixed('/student-services'),
       visible: studentServices,
-      // In the student services menu; others open it from Operations.
+      // In the student services menu; others open it from Site settings.
       elsewhere: true,
     },
     ...(

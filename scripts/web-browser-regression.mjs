@@ -230,6 +230,70 @@ async function recordDuty(page, name, supervisionStaffId) {
   assert.equal((await recorded).status(), 200);
 }
 
+function roomSupervisorRecord(organizationId) {
+  const facilitator = syntheticNativePersonas.find(
+    (item) => item.key === 'facilitator',
+  );
+  return `/organizations/${organizationId}/people/${facilitator.personId}?section=teaching`;
+}
+
+// A manager approves the facilitator to supervise rooms for a few days, is
+// told that it ends soon, and renews it. Duty check-in then relies on it.
+async function approveRoomSupervisor(organizationId) {
+  const manager = await openSyntheticNativeSession({
+    personaKey: 'platform-administrator',
+    organizationId,
+    baseUrl: apiUrl,
+    accessCode,
+  });
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+  });
+  const page = await signedInPage(context, manager, organizationId);
+  try {
+    await page.goto(
+      new URL(roomSupervisorRecord(organizationId), webUrl).toString(),
+    );
+    await assertWorkspace(page);
+    const rooms = page.getByRole('list', { name: /^Room supervision for / });
+    await rooms.getByText('Not approved', { exact: true }).waitFor();
+    for (const [action, days, status] of [
+      ['Approve', 7, 'Ends soon'],
+      ['Renew', 90, 'Approved'],
+    ]) {
+      await rooms
+        .getByLabel(/^Approved until/)
+        .fill(toDatetimeLocal(Date.now() + days * 86_400_000));
+      const saved = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PUT' &&
+          new URL(response.url()).pathname.endsWith('/room-supervision'),
+      );
+      await rooms
+        .getByRole('button', { name: new RegExp(`^${action} for `) })
+        .click();
+      const response = await saved;
+      assert.equal(response.status(), 200, await response.text());
+      await rooms.getByText(status, { exact: true }).waitFor();
+    }
+    await rooms
+      .getByRole('button', { name: /^Renew for / })
+      .waitFor({ state: 'detached' });
+    for (const width of [390, 1440]) {
+      await inspect(page, 'manager room supervision', width);
+    }
+  } catch (error) {
+    mkdirSync(evidence, { recursive: true });
+    await page.screenshot({
+      path: evidence + '/room-supervision.png',
+      fullPage: true,
+    });
+    throw error;
+  } finally {
+    await context.close();
+  }
+}
+
 // Opening and finishing a run each ask for confirmation in a dialog whose
 // confirming button repeats the command's name.
 async function confirmRunCommand(page, name) {
@@ -1887,6 +1951,12 @@ try {
         await page.goto(new URL(handoffDestination, webUrl).toString());
         await assertWorkspace(page);
         await recordDuty(page, 'Check in for duty', classroomHandoffPrimaryId);
+        await approveRoomSupervisor(persona.organizationId);
+        coverage.push({
+          persona: 'platform-administrator',
+          destination: roomSupervisorRecord(persona.organizationId),
+          check: 'room-supervisor-approval-renewal',
+        });
         const facilitatorOpened = await openSyntheticNativeSession({
           personaKey: 'facilitator',
           organizationId: '10000000-0000-4000-8000-000000000013',
@@ -4120,7 +4190,7 @@ try {
         visited.add(studioDestination);
 
         // Create a site returns to the unfinished launch instead of starting
-        // another site, and Operations groups the work and opens the site.
+        // another site, and Site settings groups the work and opens the site.
         await page.goto(new URL('/site/new', webUrl).toString());
         await page.waitForURL(opens(studioDestination));
         await page
@@ -4132,7 +4202,11 @@ try {
           .waitFor();
         await page.goto(new URL('/site/settings', webUrl).toString());
         await page
-          .getByRole('heading', { level: 1, name: 'Operations', exact: true })
+          .getByRole('heading', {
+            level: 1,
+            name: 'Site settings',
+            exact: true,
+          })
           .waitFor();
         // This leader holds no student permissions, so Students is left out.
         for (const name of [
@@ -7043,11 +7117,11 @@ try {
     await market.getByText('Needs attention:').waitFor();
     assert.equal(
       await leaderPage
-        .getByRole('link', { name: 'Operations', exact: true })
+        .getByRole('link', { name: 'Site settings', exact: true })
         .first()
         .getAttribute('aria-current'),
       'page',
-      'the organization record belongs to Operations',
+      'the organization record belongs to Site settings',
     );
     await snapshot('organization-overview');
     await market
