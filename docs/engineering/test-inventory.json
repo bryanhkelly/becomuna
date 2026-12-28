@@ -140,8 +140,8 @@
     },
     {
       "path": "packages/database/schema/scenarios/cross_domain.sql",
-      "layer": "business_workflow",
-      "disposition": "migrate",
+      "layer": "database_integrity",
+      "disposition": "keep",
       "dependents": [
         "academic_issuance.sql",
         "authorization.sql",
@@ -154,12 +154,12 @@
         "joint03-acceptance.sql",
         "report-cards-credential-read-projections-scenario.sql"
       ],
-      "note": "Six lifecycles written as superuser rows. Launch qualification, brand and publication are covered by launch-workflows over HTTP; grading by learning-journeys and REF workflows; conferences by REF-05; transcripts by reference workflows. Professional marketplace and sponsored funding need legitimate API operations first (see missingOperations). Rows referenced by later database tests stay as labelled prerequisites."
+      "note": "Prerequisite world committed as rows for later database suites. Grading, conferences, launch publication and academic records are proven over HTTP (learning-journeys, REF-05, API-E2E-06, launch-workflows, reference-workflows); their readbacks were removed. Kept: revision immutability and conference capacity at the constraint level, and the professional and sponsored-funding readbacks until those operations exist (see missingOperations)."
     },
     {
       "path": "packages/database/schema/scenarios/session_assessment_reporting.sql",
-      "layer": "business_workflow",
-      "disposition": "migrate",
+      "layer": "database_integrity",
+      "disposition": "keep",
       "dependents": [
         "assessed_delivery.sql",
         "authorization.sql",
@@ -167,7 +167,7 @@
         "facilitated_integrity.sql",
         "reservation_lifecycle.sql"
       ],
-      "note": "Delegated and shared-device sessions, formative assessment, reporting and refunds as raw rows. Keep the representation-revocation and gradebook-exclusion negatives in the database layer or prove them over HTTP before removal."
+      "note": "Prerequisite world committed as rows for later database suites. Assessed results and refunds are proven over HTTP (learning-journeys, commerce suites); their readbacks were removed. Kept: session_status() for representation revocation and shared-device sign-out, the constraint keeping formative work out of the gradebook, and the report readback until report issuance has an operation (see missingOperations)."
     },
     {
       "path": "packages/database/schema/scenarios/facilitated_integrity.sql",
@@ -304,8 +304,8 @@
     },
     {
       "path": "packages/database/schema/scenarios/persona_operations.sql",
-      "layer": "business_workflow",
-      "disposition": "migrate",
+      "layer": "database_function",
+      "disposition": "keep",
       "dependents": [
         "academic_issuance.sql",
         "assessed_delivery.sql",
@@ -313,7 +313,7 @@
         "delivery_lifecycle.sql",
         "registrar-admission-queue-scenario.sql"
       ],
-      "note": "Guardian conference, registrar transfer and room presence through functions; REF-05, programs-enrollment and instruction-delivery cover these over HTTP. Keep the unrelated-learner, self-transfer and guardian-presence denials until asserted over HTTP. Later database tests depend on its rows."
+      "note": "Canonical conference, transfer and presence functions under the application role; later scenarios depend on its state. Unrelated-learner booking, full-slot reschedule, self-transfer and guardian presence are proven over HTTP (REF-05, programs-enrollment, instruction-delivery). Transfer into a full class stays here as a seat-locking invariant."
     },
     {
       "path": "packages/database/schema/candidates/joint03-acceptance.sql",
@@ -372,10 +372,10 @@
     },
     {
       "path": "packages/database/schema/scenarios/delivery_lifecycle.sql",
-      "layer": "business_workflow",
-      "disposition": "migrate",
+      "layer": "database_function",
+      "disposition": "keep",
       "dependents": ["class_age_policy.sql", "classroom_adult_departure.sql"],
-      "note": "Facilitated session, handoff and closure; instruction-delivery (WS-03) covers the lifecycle over HTTP. Curriculum and plan are already established through canonical functions."
+      "note": "Canonical delivery functions under the application role; later scenarios depend on its state. The lifecycle and each refusal (learner planning or opening, unchecked backup handoff, finishing with a learner present, released primary finishing, unknown-age check-out) are proven over HTTP in instruction-delivery."
     },
     {
       "path": "packages/database/schema/scenarios/classroom_adult_departure.sql",
@@ -636,9 +636,9 @@
     {
       "path": "packages/database/schema/scenarios/organization_event_registration.sql",
       "layer": "database_function",
-      "disposition": "review",
+      "disposition": "keep",
       "dependents": [],
-      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+      "note": "Reviewed: registration refusals for invited, draft, outsider and other-tenant events, idempotent repeat and an unexposed helper. organization-journeys.test.ts drives registration over HTTP."
     },
     {
       "path": "packages/database/schema/scenarios/ai_job_execution_durability.sql",
@@ -678,9 +678,9 @@
     {
       "path": "packages/database/schema/scenarios/site_launch_approval.sql",
       "layer": "database_function",
-      "disposition": "review",
+      "disposition": "keep",
       "dependents": [],
-      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+      "note": "Reviewed: permission refusals per actor, replay conflicts, check constraints, refused direct table writes and date-driven expiry through the reminder pass. launch-approval.test.ts proves the lifecycle over HTTP; the database layer keeps these."
     },
     {
       "path": "packages/database/schema/scenarios/staff_colleagues.sql",
@@ -699,16 +699,16 @@
     {
       "path": "packages/database/schema/scenarios/site_leader_self_approval.sql",
       "layer": "database_function",
-      "disposition": "review",
+      "disposition": "keep",
       "dependents": [],
-      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+      "note": "Reviewed: self-approval matrix by role for websites, class and program awards, recorded approvers and an unexposed helper. Database-only authority rules."
     },
     {
       "path": "packages/database/schema/scenarios/site_approval_covers_programs.sql",
       "layer": "database_function",
-      "disposition": "review",
+      "disposition": "keep",
       "dependents": [],
-      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+      "note": "Reviewed: authorization scope (operation-wide versus one program), cross-tenant refusal and a superseded approval stopping new programs and classes."
     },
     {
       "path": "packages/database/schema/scenarios/record_choices.sql",
@@ -727,9 +727,9 @@
     {
       "path": "packages/database/schema/scenarios/child_conversations.sql",
       "layer": "database_function",
-      "disposition": "review",
+      "disposition": "keep",
       "dependents": [],
-      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+      "note": "Reviewed: guardian read-access matrix (who, which child, which conversation, age and authority changes) and refusal of every write. Database-only visibility rules."
     },
     {
       "path": "packages/database/schema/scenarios/safety_alerts.sql",
@@ -783,16 +783,16 @@
     {
       "path": "packages/database/schema/scenarios/included_website_address.sql",
       "layer": "database_function",
-      "disposition": "review",
+      "disposition": "keep",
       "dependents": ["site_owned_domains.sql"],
-      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+      "note": "Reviewed: address state derived from publication and approval, including suspension and restoration, cross-tenant reads and unexposed internal functions."
     },
     {
       "path": "packages/database/schema/scenarios/site_owned_domains.sql",
       "layer": "database_function",
-      "disposition": "review",
+      "disposition": "keep",
       "dependents": [],
-      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+      "note": "Reviewed: domain state machine against provider checks and approval, one row per hostname, and tenant and site scoping."
     },
     {
       "path": "packages/database/schema/closure/indexed-learning-lookup-rehearsal.sql",
@@ -1329,6 +1329,12 @@
       "module": "resources",
       "need": "Grant issuance for external resource access.",
       "blocks": ["resource_meetings.sql bootstrap grant"]
+    },
+    {
+      "capability": "Institutional report issuance",
+      "module": "reporting",
+      "need": "Issue a report from reviewed metric observations, pinning the observations it reports. No command writes report_issuances today.",
+      "blocks": ["session_assessment_reporting.sql report readback"]
     }
   ]
 }
