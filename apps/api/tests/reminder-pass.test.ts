@@ -8,7 +8,7 @@ import {
 import { apiReminderEnabled } from '../src/modules/communications/email-loop.js';
 import { loadConfig } from '../src/config.js';
 
-test('independent reminder transactions continue after a failure without an email provider', async () => {
+void test('independent reminder transactions continue after a failure without an email provider', async () => {
   const calls: string[] = [];
   let transactions = 0;
   const database = {
@@ -18,11 +18,11 @@ test('independent reminder transactions continue after a failure without an emai
     ) => {
       transactions++;
       return work({
-        query: async (statement: string) => {
+        query: (statement: string) => {
           calls.push(statement);
           if (statement.includes('issue_assignment_due_reminders'))
-            throw new Error('unavailable');
-          return { rows: [{ issued: 1 }] };
+            return Promise.reject(new Error('unavailable'));
+          return Promise.resolve({ rows: [{ issued: 1 }] });
         },
       });
     },
@@ -39,7 +39,7 @@ test('independent reminder transactions continue after a failure without an emai
   await assert.rejects(runDispatchPass(database, { limit: 20 }));
   assert.equal(transactions, 12);
 });
-test('production reminders are provider-independent and development is opt-in', () => {
+void test('production reminders are provider-independent and development is opt-in', () => {
   const env = {
     NODE_ENV: 'production',
     DATABASE_URL: 'postgres://runtime@localhost/becomuna_test',
