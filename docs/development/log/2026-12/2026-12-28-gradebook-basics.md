@@ -28,12 +28,16 @@ All on disposable PostgreSQL 18 databases, with the candidate registered only in
 - Web unit tests, type checks, lint, architecture, contract, SDK and Brentwood checks pass.
 - A local production build was driven in Chromium: defaults, offline work, a score, class result setup, finalization and the learner's view, with learner and teacher pages also at 390 pixels wide. This was a local check, not the canonical browser regression.
 
+After the move to `0229`: the upgrade from 0222 to 0229, the complete database scenarios with migration equivalence, and `gradebook`, `learning-journeys`, `reference-workflows`, `organization-journeys`, `instruction-delivery`, `communications-journeys` and `child-safety` pass on the merged schema.
+
+Applied to primary `becomuna_v1` at 2026-12-28 06:23 UTC in one transaction that checked the artifact checksum, the 228-row ledger and the `0228` row. Read back: 229 rows, and the gradebook, grading and assessment functions and their execute rights equal to the tested database.
+
 ## Remaining work
 
 - The registrar's form and list and the assessment controls were not driven in a browser; the database scenario and API suites cover their rules.
 - The guardian's view shares the learner's component and database rule, but was not tested as a guardian.
-- The canonical browser regression was not run on this change.
-- Nothing was applied to primary or deployed. Other limits are in the work specification.
+- The canonical browser regression passed on `ebc2b389`, but has no gradebook journey yet. `verify` stopped there on the formatting of an unrelated file, since corrected on main, so its later steps did not run. The product owner directed merging without waiting for the full checks.
+- Confirm the API release that carries this. Other limits are in the work specification.
 
 ## References
 
