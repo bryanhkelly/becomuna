@@ -14,10 +14,7 @@ import {
   parseInstant,
 } from '../../foundation/http.js';
 import * as repository from './repository.js';
-
-function idFor(kind: string, key: string, ...parts: string[]): string {
-  return deterministicId([kind, key, ...parts]);
-}
+import { idFor } from './command-id.js';
 
 function row<T>(result: { rows: T[] }): T {
   return requireVisibleResult(result.rows);
@@ -939,6 +936,7 @@ export function createProgramsService(database: Database) {
         name: string;
         startsAt: string;
         endsAt: string;
+        siteIds?: string[];
         idempotencyKey: string;
       },
     ) {
@@ -966,6 +964,14 @@ export function createProgramsService(database: Database) {
               endsAt: parseInstant(body.endsAt, 'endsAt'),
             }),
           );
+          if (body.siteIds)
+            await repository.recordDeliverySites(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              operationId: body.operationId,
+              deploymentId: String(deployed['deployment_id']),
+              siteIds: body.siteIds,
+            });
           return {
             deploymentId: deployed['deployment_id'],
             state: deployed['deployment_state'],
@@ -982,9 +988,9 @@ export function createProgramsService(database: Database) {
         deploymentId: string;
         title: string;
         deliveryMode: string;
-        capacity: number | null;
-        startsAt: string | null;
-        endsAt: string | null;
+        capacity?: number | null;
+        startsAt?: string | null;
+        endsAt?: string | null;
         sessionCount: number;
         idempotencyKey: string;
       },
@@ -1013,7 +1019,7 @@ export function createProgramsService(database: Database) {
               classId: idFor('class', key, body.deploymentId),
               title: body.title,
               deliveryMode: body.deliveryMode,
-              capacity: body.capacity,
+              capacity: body.capacity ?? null,
               startsAt: body.startsAt
                 ? parseInstant(body.startsAt, 'startsAt')
                 : null,
@@ -1886,7 +1892,7 @@ export function createProgramsService(database: Database) {
         deploymentId: string;
         code: string;
         title: string;
-        capacity: number | null;
+        capacity?: number | null;
         idempotencyKey: string;
       },
     ) {
@@ -1903,7 +1909,7 @@ export function createProgramsService(database: Database) {
               cohortId: idFor('cohort', body.idempotencyKey, body.deploymentId),
               code: body.code,
               title: body.title,
-              capacity: body.capacity,
+              capacity: body.capacity ?? null,
             }),
           );
           return {

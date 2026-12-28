@@ -101240,6 +101240,55 @@ TO becomuna_communications_worker, becomuna_api_email;
 -- forward/0227-program-joining-and-my-sites.sql
 -- Joining from a public program page, and an accurate list of a person's sites.
 
+-- The sites that deliver an offering: the ones recorded for it or, when none
+-- are, the only site of whoever runs it. An organization with several sites
+-- says which when it offers the program.
+CREATE FUNCTION becomuna_auth.delivery_sites(p_deployment uuid) RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT ds.site_id FROM deployment_sites ds WHERE ds.deployment_id = p_deployment
+  UNION ALL
+  SELECT min(os.site_id::text)::uuid FROM deployments d
+    JOIN operation_sites os ON os.operation_id = d.operation_id
+     AND os.valid_from <= now() AND (os.valid_to IS NULL OR os.valid_to > now())
+    JOIN sites s ON s.id = os.site_id AND s.status = 'active'
+   WHERE d.id = p_deployment
+     AND NOT EXISTS (SELECT 1 FROM deployment_sites ds WHERE ds.deployment_id = p_deployment)
+  HAVING count(DISTINCT os.site_id) = 1
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.delivery_sites(uuid) FROM PUBLIC;
+
+-- Records where an offering takes place, once, by whoever may offer it.
+CREATE FUNCTION becomuna_auth.record_delivery_sites(
+  p_session uuid, p_digest text, p_operation uuid, p_deployment uuid, p_sites uuid[]
+) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_sites uuid[]; v_recorded uuid[];
+BEGIN
+  PERFORM becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
+  PERFORM 1 FROM deployments WHERE id = p_deployment AND operation_id = p_operation FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'offering is not available' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT array_agg(DISTINCT x ORDER BY x) INTO v_sites FROM unnest(p_sites) x;
+  IF v_sites IS NULL OR EXISTS (
+    SELECT 1 FROM unnest(v_sites) x WHERE NOT EXISTS (
+      SELECT 1 FROM operation_sites os JOIN sites s ON s.id = os.site_id AND s.status = 'active'
+       WHERE os.operation_id = p_operation AND os.site_id = x
+         AND os.valid_from <= now() AND (os.valid_to IS NULL OR os.valid_to > now()))
+  ) THEN
+    RAISE EXCEPTION 'choose sites this operation runs' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT array_agg(site_id ORDER BY site_id) INTO v_recorded FROM deployment_sites WHERE deployment_id = p_deployment;
+  IF v_recorded = v_sites THEN RETURN; END IF;
+  IF v_recorded IS NOT NULL THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  END IF;
+  INSERT INTO deployment_sites (id, deployment_id, site_id)
+  SELECT gen_random_uuid(), p_deployment, x FROM unnest(v_sites) x;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.record_delivery_sites(uuid, text, uuid, uuid, uuid[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_delivery_sites(uuid, text, uuid, uuid, uuid[]) TO becomuna_app;
+
 -- As before, and where the program can be joined now: each running offering of
 -- the published version whose registration is open to anyone, with whoever
 -- offers it and the sites that deliver it. Empty while the author keeps
@@ -101257,9 +101306,8 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_tem
           'registrationClosesAt', x.closes_at) ORDER BY x.starts_at NULLS LAST, x.organization_name, x.id)
         FROM (
           SELECT d.id, org.name AS organization_name, d.starts_at, d.ends_at, w.closes_at,
-                 COALESCE((SELECT jsonb_agg(s.name ORDER BY s.name) FROM deployment_sites ds
-                             JOIN sites s ON s.id = ds.site_id AND s.status = 'active'
-                            WHERE ds.deployment_id = d.id), '[]'::jsonb) AS site_names
+                 COALESCE((SELECT jsonb_agg(s.name ORDER BY s.name) FROM becomuna_auth.delivery_sites(d.id) ds(site_id)
+                             JOIN sites s ON s.id = ds.site_id AND s.status = 'active'), '[]'::jsonb) AS site_names
             FROM offering_versions ov
             JOIN offerings f ON f.id = ov.offering_id AND f.status = 'available'
             JOIN deployments d ON d.offering_version_id = ov.id AND d.state = 'active'
@@ -101315,7 +101363,7 @@ BEGIN
   ), delivered AS (
     SELECT ds.site_id, d.operation_id, t.person_id, t.rank
       FROM taking_part t JOIN deployments d ON d.id = t.deployment_id
-      JOIN deployment_sites ds ON ds.deployment_id = d.id
+      CROSS JOIN LATERAL becomuna_auth.delivery_sites(d.id) ds(site_id)
   ), on_record AS (
     SELECT known.operation_id, known.person_id FROM (
       SELECT pop.operation_id, pop.person_id FROM person_operation_profiles pop JOIN people USING (person_id)

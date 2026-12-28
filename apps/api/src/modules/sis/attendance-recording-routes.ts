@@ -11,6 +11,7 @@ import {
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import { createSisService } from './service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const excuseDecision = {
   type: 'string',
@@ -142,9 +143,10 @@ const roster = collectionSchemaOf(
  * This is the canonical recording roster, not expected-attendance policy.
  */
 export function registerAttendanceRecordingRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createSisService(database);
   app.get(
     '/api/v1/me/daily-attendance',
@@ -174,12 +176,7 @@ export function registerAttendanceRecordingRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.personalAttendance(
         bearerCredential(request.headers.authorization),
-        request.query as {
-          operationId?: string;
-          learnerId?: string;
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
       );
     },
   );
@@ -212,12 +209,7 @@ export function registerAttendanceRecordingRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.attendanceRecordingRoster(
         bearerCredential(request.headers.authorization),
-        request.query as {
-          operationId: string;
-          date: string;
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
         readRequestSelection(request.headers).siteId,
       );
     },
@@ -244,8 +236,8 @@ export function registerAttendanceRecordingRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.submitAttendanceExcuse(
         bearerCredential(request.headers.authorization),
-        (request.params as { attendanceId: string }).attendanceId,
-        request.body as { reason: string; idempotencyKey: string },
+        request.params.attendanceId,
+        request.body,
       );
     },
   );
@@ -278,13 +270,8 @@ export function registerAttendanceRecordingRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.reviewAttendanceExcuse(
         bearerCredential(request.headers.authorization),
-        (request.params as { requestId: string }).requestId,
-        request.body as {
-          operationId: string;
-          decision: 'approved' | 'denied';
-          reason: string;
-          idempotencyKey: string;
-        },
+        request.params.requestId,
+        request.body,
       );
     },
   );
@@ -310,12 +297,7 @@ export function registerAttendanceRecordingRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.attendanceExcuses(
         bearerCredential(request.headers.authorization),
-        request.query as {
-          operationId?: string;
-          learnerId?: string;
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
         true,
       );
     },
@@ -342,11 +324,7 @@ export function registerAttendanceRecordingRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.attendanceExcuses(
         bearerCredential(request.headers.authorization),
-        request.query as {
-          operationId: string;
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
         false,
       );
     },
@@ -374,12 +352,7 @@ export function registerAttendanceRecordingRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.expectedAttendance(
         bearerCredential(request.headers.authorization),
-        request.query as {
-          operationId: string;
-          date: string;
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
       );
     },
   );
@@ -437,17 +410,7 @@ export function registerAttendanceRecordingRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.recordAttendanceBatch(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          operationId: string;
-          date: string;
-          idempotencyKey: string;
-          entries: {
-            enrollmentId: string;
-            state: string;
-            priorAttendanceId?: string | null;
-            presenceIds: string[];
-          }[];
-        },
+        request.body,
       );
     },
   );
@@ -474,7 +437,7 @@ export function registerAttendanceRecordingRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.attendanceNoticeDays(
         bearerCredential(request.headers.authorization),
-        request.query as { learnerId?: string; from: string; to: string },
+        request.query,
       );
     },
   );
@@ -500,12 +463,7 @@ export function registerAttendanceRecordingRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.absenceNotices(
         bearerCredential(request.headers.authorization),
-        request.query as {
-          learnerId?: string;
-          operationId?: string;
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
         true,
       );
     },
@@ -532,11 +490,7 @@ export function registerAttendanceRecordingRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.absenceNotices(
         bearerCredential(request.headers.authorization),
-        request.query as {
-          operationId: string;
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
         false,
       );
     },
@@ -565,12 +519,7 @@ export function registerAttendanceRecordingRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.submitAbsenceNotice(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          enrollmentId: string;
-          attendanceDate: string;
-          reason: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -606,12 +555,8 @@ export function registerAttendanceRecordingRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.resolveAbsenceNotice(
         bearerCredential(request.headers.authorization),
-        (request.params as { noticeId: string }).noticeId,
-        request.body as {
-          state: 'acknowledged' | 'withdrawn';
-          operationId?: string;
-          idempotencyKey: string;
-        },
+        request.params.noticeId,
+        request.body,
       );
     },
   );
@@ -639,7 +584,7 @@ export function registerAttendanceRecordingRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.attendancePeriodSummary(
         bearerCredential(request.headers.authorization),
-        request.query as { operationId: string; from: string; to: string },
+        request.query,
       );
     },
   );

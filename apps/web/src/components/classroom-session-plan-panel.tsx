@@ -10,10 +10,7 @@ import { unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
-
-function messageOf(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
+import { messageOf } from '../lib/error-message.js';
 
 type PlanItem = {
   sessionActivityId: string;

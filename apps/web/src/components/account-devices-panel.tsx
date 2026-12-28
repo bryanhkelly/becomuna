@@ -14,10 +14,7 @@ import { invalidateSdkQuery, useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useIdentityConfirmation } from './identity-confirmation.js';
-
-function failure(cause: unknown, fallback: string) {
-  return cause instanceof Error && cause.message ? cause.message : fallback;
-}
+import { failure } from '../lib/failure-message.js';
 
 export interface SignInDevice {
   id: string;

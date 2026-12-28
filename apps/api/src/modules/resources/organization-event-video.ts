@@ -6,6 +6,7 @@ import {
   errorSchema,
   idempotencyKeySchema,
   uuidSchema,
+  recordSchemaOf as record,
 } from '../../foundation/http.js';
 import {
   bearerCredential,
@@ -21,6 +22,7 @@ import {
   type NativeLiveKitAccountResolver,
 } from './native-meeting-join.js';
 import * as repository from './repository.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 /**
  * Becomuna-hosted video for organization events (migrations 0164 and 0169).
@@ -295,12 +297,6 @@ function iso(value: Date | null) {
   return value ? new Date(value).toISOString() : null;
 }
 
-const record = (properties: Record<string, object>) => ({
-  type: 'object',
-  additionalProperties: false,
-  required: Object.keys(properties),
-  properties,
-});
 const security = [{ bearerAuth: [] }];
 const tags = ['Resources'];
 const errors = {
@@ -311,13 +307,13 @@ const errors = {
   409: errorSchema,
   422: errorSchema,
   503: errorSchema,
-};
+} as const;
 const event = record({ eventId: uuidSchema });
 const eventPerson = record({ eventId: uuidSchema, personId: uuidSchema });
 const admissionSchema = {
   type: 'string',
   enum: ['none', 'waiting', 'admitted', 'denied', 'removed'],
-};
+} as const;
 const nullable = (schema: Record<string, unknown>) => ({
   ...schema,
   nullable: true,
@@ -330,18 +326,19 @@ const changeSchema = record({
 /** Organization event video routes. Every route is registered; without the
  * hosting binding, adding and joining answer 503. */
 export function registerOrganizationEventVideoRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   binding: NativeLiveKitBinding | undefined,
   resolveAccount: NativeLiveKitAccountResolver | undefined,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createOrganizationEventVideoService(
     database,
     binding,
     resolveAccount,
   );
 
-  app.get<{ Params: { eventId: string } }>(
+  app.get(
     '/api/v1/me/calendar/events/:eventId/video',
     {
       schema: {
@@ -381,7 +378,7 @@ export function registerOrganizationEventVideoRoutes(
     },
   );
 
-  app.post<{ Params: { eventId: string } }>(
+  app.post(
     '/api/v1/me/calendar/events/:eventId/video',
     {
       schema: {
@@ -399,7 +396,7 @@ export function registerOrganizationEventVideoRoutes(
       ),
   );
 
-  app.post<{ Params: { eventId: string } }>(
+  app.post(
     '/api/v1/me/calendar/events/:eventId/video/removal',
     {
       schema: {
@@ -417,10 +414,7 @@ export function registerOrganizationEventVideoRoutes(
       ),
   );
 
-  app.post<{
-    Params: { eventId: string };
-    Body: { idempotencyKey: string };
-  }>(
+  app.post(
     '/api/v1/me/calendar/events/:eventId/video/join',
     {
       schema: {
@@ -455,7 +449,7 @@ export function registerOrganizationEventVideoRoutes(
     },
   );
 
-  app.post<{ Params: { eventId: string } }>(
+  app.post(
     '/api/v1/me/calendar/events/:eventId/video/admission',
     {
       schema: {
@@ -476,10 +470,7 @@ export function registerOrganizationEventVideoRoutes(
       ),
   );
 
-  app.put<{
-    Params: { eventId: string };
-    Body: { admissionRequired: boolean };
-  }>(
+  app.put(
     '/api/v1/me/calendar/events/:eventId/video/settings',
     {
       schema: {
@@ -505,7 +496,7 @@ export function registerOrganizationEventVideoRoutes(
       ),
   );
 
-  app.get<{ Params: { eventId: string } }>(
+  app.get(
     '/api/v1/me/calendar/events/:eventId/video/participants',
     {
       schema: {
@@ -555,10 +546,7 @@ export function registerOrganizationEventVideoRoutes(
     },
   );
 
-  app.post<{
-    Params: { eventId: string; personId: string };
-    Body: { state: 'admitted' | 'denied' | 'removed'; presenter: boolean };
-  }>(
+  app.post(
     '/api/v1/me/calendar/events/:eventId/video/participants/:personId/decision',
     {
       schema: {
@@ -592,7 +580,7 @@ export function registerOrganizationEventVideoRoutes(
       ),
   );
 
-  app.post<{ Params: { eventId: string; personId: string } }>(
+  app.post(
     '/api/v1/me/calendar/events/:eventId/video/participants/:personId/mute',
     {
       schema: {
@@ -618,13 +606,7 @@ export function registerOrganizationEventVideoRoutes(
       ),
   );
 
-  app.post<{
-    Params: { eventId: string };
-    Body: {
-      registrationId: string;
-      state: 'registered' | 'attended' | 'no_show';
-    };
-  }>(
+  app.post(
     '/api/v1/me/calendar/events/:eventId/video/attendance',
     {
       schema: {

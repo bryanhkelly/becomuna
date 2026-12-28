@@ -21,10 +21,7 @@ import { putToStorage, unwrap } from '../lib/api.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useOptionalSdkQuery, useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
-
-function messageOf(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
+import { messageOf } from '../lib/error-message.js';
 
 function AssignmentFiles({
   classId,

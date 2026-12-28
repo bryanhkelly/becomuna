@@ -25,6 +25,7 @@ import {
 } from './private-document.js';
 import type { FileScanner } from './quarantine.js';
 import type { FileStorage } from './storage.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 /**
  * A copy of a site compliance document's file (a scanned certificate). The
@@ -250,11 +251,12 @@ export function createSiteComplianceFileService(
 }
 
 export function registerSiteComplianceFileRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   storage: FileStorage | undefined,
   scanner: FileScanner | undefined,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createSiteComplianceFileService(database, storage, scanner);
   const base =
     '/api/v1/organizations/:organizationId/sites/:siteId/compliance-documents';
@@ -312,16 +314,13 @@ export function registerSiteComplianceFileRoutes(
     },
     async (request, reply) => {
       reply.header('Cache-Control', 'no-store');
-      const params = request.params as {
-        organizationId: string;
-        siteId: string;
-      };
+      const params = request.params;
       assertOrganization(selectedOrganization(request), params.organizationId);
       return service.reserve(
         bearerCredential(request.headers.authorization),
         params.organizationId,
         params.siteId,
-        request.body as ReserveBody,
+        request.body,
       );
     },
   );
@@ -342,11 +341,7 @@ export function registerSiteComplianceFileRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        siteId: string;
-        uploadId: string;
-      };
+      const params = request.params;
       assertOrganization(selectedOrganization(request), params.organizationId);
       return service.finish(
         bearerCredential(request.headers.authorization),
@@ -377,11 +372,7 @@ export function registerSiteComplianceFileRoutes(
     },
     async (request, reply) => {
       reply.header('Cache-Control', 'no-store');
-      const params = request.params as {
-        organizationId: string;
-        siteId: string;
-        documentId: string;
-      };
+      const params = request.params;
       assertOrganization(selectedOrganization(request), params.organizationId);
       return service.download(
         bearerCredential(request.headers.authorization),
@@ -410,10 +401,7 @@ export function registerSiteComplianceFileRoutes(
     },
     async (request, reply) => {
       reply.header('Cache-Control', 'no-store');
-      const params = request.params as {
-        applicationId: string;
-        documentId: string;
-      };
+      const params = request.params;
       return service.downloadForApproval(
         bearerCredential(request.headers.authorization),
         params.applicationId,

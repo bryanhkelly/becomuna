@@ -15,6 +15,7 @@ import { registerAttendanceRecordingRoutes } from './attendance-recording-routes
 import { registerStudentSupportLifecycleRoutes } from './student-support-lifecycle-routes.js';
 import { registerSchoolCalendarRoutes } from './school-calendar-routes.js';
 import { registerSchoolOperationsRoutes } from './school-operations-routes.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const decimal = {
   type: 'string',
@@ -30,9 +31,10 @@ const commandErrors = {
 } as const;
 
 export function registerSisRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   registerSafeguardingIntakeRoutes(app, database);
   registerSafetyAlertRoutes(app, database);
   registerAttendanceRecordingRoutes(app, database);
@@ -69,18 +71,14 @@ export function registerSisRoutes(
       },
     },
     async (request, reply) =>
-      reply.status(200).send(
-        await service.createYear(
-          bearerCredential(request.headers.authorization),
-          request.body as {
-            operationId: string;
-            name: string;
-            startsOn: string;
-            endsOn: string;
-            idempotencyKey: string;
-          },
+      reply
+        .status(200)
+        .send(
+          await service.createYear(
+            bearerCredential(request.headers.authorization),
+            request.body,
+          ),
         ),
-      ),
   );
 
   app.post(
@@ -114,13 +112,7 @@ export function registerSisRoutes(
     async (request) =>
       service.createTerm(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          academicYearId: string;
-          name: string;
-          startsOn: string;
-          endsOn: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -156,12 +148,7 @@ export function registerSisRoutes(
     async (request) =>
       service.createStudent(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          operationId: string;
-          personId: string;
-          studentNumber: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -191,11 +178,7 @@ export function registerSisRoutes(
       },
     },
     async (request) => {
-      const query = request.query as {
-        operationId: string;
-        limit?: number;
-        cursor?: string;
-      };
+      const query = request.query;
       return service.students(
         bearerCredential(request.headers.authorization),
         query.operationId,
@@ -245,15 +228,7 @@ export function registerSisRoutes(
     async (request) =>
       service.placeStudent(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          studentRecordId: string;
-          enrollmentId: string;
-          academicYearId: string;
-          gradeLevel: string;
-          validFrom: string;
-          validTo?: string | null;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -300,14 +275,7 @@ export function registerSisRoutes(
     async (request) =>
       service.recordAttendance(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          enrollmentId: string;
-          attendanceDate: string;
-          state: string;
-          priorAttendanceId?: string | null;
-          presenceIds: string[];
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -335,11 +303,7 @@ export function registerSisRoutes(
       },
     },
     async (request) => {
-      const query = request.query as {
-        operationId: string;
-        limit?: number;
-        cursor?: string;
-      };
+      const query = request.query;
       return service.attendance(
         bearerCredential(request.headers.authorization),
         query.operationId,
@@ -376,13 +340,7 @@ export function registerSisRoutes(
     async (request) =>
       service.adoptGrade(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          studentRecordId: string;
-          outcomeId: string;
-          termId?: string | null;
-          priorGradeId?: string | null;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -410,12 +368,7 @@ export function registerSisRoutes(
     async (request) =>
       service.awardCredit(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          officialGradeId: string;
-          credits: string;
-          subject: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -446,12 +399,7 @@ export function registerSisRoutes(
     async (request) =>
       service.issueTranscript(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          studentRecordId: string;
-          operationId: string;
-          priorIssuanceId?: string | null;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -481,12 +429,8 @@ export function registerSisRoutes(
     async (request) =>
       service.classPeriodPolicies(
         bearerCredential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
-        request.query as {
-          operationId: string;
-          limit?: number;
-          cursor?: string;
-        },
+        request.params.classId,
+        request.query,
       ),
   );
   app.post(
@@ -539,10 +483,8 @@ export function registerSisRoutes(
     async (request) =>
       service.configureClassPeriodPolicy(
         bearerCredential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
-        request.body as Parameters<
-          typeof service.configureClassPeriodPolicy
-        >[2],
+        request.params.classId,
+        request.body,
       ),
   );
   app.get(
@@ -559,11 +501,7 @@ export function registerSisRoutes(
     async (request) =>
       service.listReportCardPeriods(
         bearerCredential(request.headers.authorization),
-        request.query as {
-          operationId: string;
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
       ),
   );
   app.post(
@@ -614,7 +552,7 @@ export function registerSisRoutes(
     async (request) =>
       service.createReportCardPeriod(
         bearerCredential(request.headers.authorization),
-        request.body as Parameters<typeof service.createReportCardPeriod>[1],
+        request.body,
       ),
   );
   app.get(
@@ -635,12 +573,8 @@ export function registerSisRoutes(
     async (request) =>
       service.listReportCardCheckpoints(
         bearerCredential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
-        request.query as {
-          operationId: string;
-          limit?: number;
-          cursor?: string;
-        },
+        request.params.classId,
+        request.query,
       ),
   );
   app.post(
@@ -682,10 +616,8 @@ export function registerSisRoutes(
     async (request) =>
       service.createReportCardCheckpoint(
         bearerCredential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
-        request.body as Parameters<
-          typeof service.createReportCardCheckpoint
-        >[2],
+        request.params.classId,
+        request.body,
       ),
   );
 
@@ -721,12 +653,8 @@ export function registerSisRoutes(
     async (request) =>
       service.reportCardPeriodPreview(
         bearerCredential(request.headers.authorization),
-        request.params as { classId: string; checkpointId: string },
-        request.query as {
-          operationId: string;
-          limit?: number;
-          cursor?: string;
-        },
+        request.params,
+        request.query,
       ),
   );
 
@@ -777,8 +705,8 @@ export function registerSisRoutes(
     async (request) =>
       service.publishReportCardPeriod(
         bearerCredential(request.headers.authorization),
-        request.params as { classId: string; checkpointId: string },
-        request.body as Parameters<typeof service.publishReportCardPeriod>[2],
+        request.params,
+        request.body,
       ),
   );
 
@@ -807,11 +735,7 @@ export function registerSisRoutes(
       },
     },
     async (request) => {
-      const query = request.query as {
-        operationId: string;
-        limit?: number;
-        cursor?: string;
-      };
+      const query = request.query;
       return service.reportCardGrades(
         bearerCredential(request.headers.authorization),
         query.operationId,
@@ -844,11 +768,7 @@ export function registerSisRoutes(
       },
     },
     async (request) => {
-      const query = request.query as {
-        operationId: string;
-        limit?: number;
-        cursor?: string;
-      };
+      const query = request.query;
       return service.transcripts(
         bearerCredential(request.headers.authorization),
         query.operationId,
@@ -881,10 +801,7 @@ export function registerSisRoutes(
       },
     },
     async (request) => {
-      const query = request.query as {
-        studentRecordId: string;
-        requirementId: string;
-      };
+      const query = request.query;
       return service.eligibility(
         bearerCredential(request.headers.authorization),
         query.studentRecordId,
@@ -929,13 +846,7 @@ export function registerSisRoutes(
     async (request) =>
       service.decideGraduation(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          studentRecordId: string;
-          requirementId: string;
-          decision: 'approved' | 'denied' | 'deferred';
-          priorDecisionId?: string | null;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -978,14 +889,7 @@ export function registerSisRoutes(
     async (request) =>
       service.recordCustody(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          operationId: string;
-          personId: string;
-          reason: string;
-          validFrom: string;
-          validTo?: string | null;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -1023,13 +927,7 @@ export function registerSisRoutes(
     async (request) =>
       service.recordHealthVisit(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          operationId: string;
-          personId: string;
-          occurredAt: string;
-          details: Record<string, unknown>;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -1060,12 +958,7 @@ export function registerSisRoutes(
     async (request) =>
       service.createSupportPlan(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          operationId: string;
-          personId: string;
-          goals: Record<string, unknown>;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -1096,12 +989,7 @@ export function registerSisRoutes(
     async (request) =>
       service.openSafeguardingCase(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          operationId: string;
-          personId: string;
-          details: Record<string, unknown>;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -1131,11 +1019,7 @@ export function registerSisRoutes(
     async (request) =>
       service.recordPickup(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          presenceId: string;
-          collectorId: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -1165,7 +1049,7 @@ export function registerSisRoutes(
     },
     async (request, reply) => {
       reply.header('Cache-Control', 'private, no-store');
-      const query = request.query as { operationId: string; personId: string };
+      const query = request.query;
       return service.restrictedRecords(
         bearerCredential(request.headers.authorization),
         query.operationId,

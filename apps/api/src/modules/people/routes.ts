@@ -10,7 +10,8 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
-import { createPeopleService, type ChildInput } from './service.js';
+import { createPeopleService } from './service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const tags = ['People'];
 const security = [{ bearerAuth: [] }];
@@ -232,17 +233,11 @@ const contactParams = {
   properties: { contactId: uuidSchema },
 } as const;
 
-type ContactBody = {
-  name: string;
-  email?: string | null;
-  phone?: string | null;
-  organization?: string | null;
-  notes?: string | null;
-};
-
-type SharingParams = { classId: string; personId: string };
-
-export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
+export function registerPeopleRoutes(
+  server: FastifyInstance,
+  database: Database,
+) {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createPeopleService(database);
   const credential = (request: FastifyRequest) =>
     bearerCredential(request.headers.authorization);
@@ -277,7 +272,7 @@ export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
     (request) => service.myPeopleDestinations(credential(request)),
   );
 
-  app.get<{ Querystring: { query: string; limit?: number } }>(
+  app.get(
     '/api/v1/platform/accounts',
     {
       schema: {
@@ -313,7 +308,7 @@ export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
     (request) => service.myContacts(credential(request)),
   );
 
-  app.put<{ Params: { contactId: string }; Body: ContactBody }>(
+  app.put(
     '/api/v1/me/contacts/:contactId',
     {
       schema: {
@@ -335,7 +330,7 @@ export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
       ),
   );
 
-  app.delete<{ Params: { contactId: string } }>(
+  app.delete(
     '/api/v1/me/contacts/:contactId',
     {
       schema: {
@@ -373,7 +368,7 @@ export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
     (request) => service.myContactSharing(credential(request)),
   );
 
-  app.put<{ Params: SharingParams }>(
+  app.put(
     '/api/v1/me/contact-sharing/:classId/:personId',
     {
       schema: {
@@ -395,7 +390,7 @@ export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
       ),
   );
 
-  app.delete<{ Params: SharingParams }>(
+  app.delete(
     '/api/v1/me/contact-sharing/:classId/:personId',
     {
       schema: {
@@ -417,7 +412,7 @@ export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
       ),
   );
 
-  app.get<{ Params: { classId: string } }>(
+  app.get(
     '/api/v1/classes/:classId/my-birth-date-requirement',
     {
       schema: {
@@ -436,7 +431,7 @@ export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
     (request) =>
       service.birthDateRequired(credential(request), request.params.classId),
   );
-  app.put<{ Body: { birthDate: string } }>(
+  app.put(
     '/api/v1/me/birth-date',
     {
       schema: {
@@ -466,7 +461,7 @@ export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
     personId: uuidSchema,
     authorityId: uuidSchema,
   });
-  app.put<{ Params: { declarationId: string }; Body: ChildInput }>(
+  app.put(
     '/api/v1/me/children/:declarationId',
     {
       schema: {
@@ -493,10 +488,7 @@ export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
       ),
   );
 
-  app.get<{
-    Params: { organizationId: string };
-    Querystring: { limit?: number; cursor?: string };
-  }>(
+  app.get(
     '/api/v1/organizations/:organizationId/guardian-declarations',
     {
       schema: {
@@ -549,10 +541,7 @@ export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
       ),
   );
 
-  app.post<{
-    Params: { organizationId: string; declarationId: string };
-    Body: { authorityId: string; scope: Record<string, unknown> };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/guardian-declarations/:declarationId/confirmation',
     {
       preValidation: (request, _reply, done) => {

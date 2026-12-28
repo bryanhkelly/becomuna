@@ -11,11 +11,12 @@ Status: **implemented and verified on a disposable database, on `claude/tender-w
 - **Joining** (`0227-program-joining-and-my-sites.sql`): a live program page lists each running offering that is open to anyone, with who runs it and the sites that deliver it. **Join** opens the offering. Someone without an account creates one and comes back to it.
 - **Birth date**: every program made in Program Setup checks ages, and an adult who created their own account had no way to give a birth date, so registration refused them. They now give it once, on the registration page, when a program needs it. A school receives it only with an application or enrollment and never has its own record replaced. Only an adult gives their own.
 - **My sites**: a person's sites come from the programs they applied to or joined, for the sites that deliver them, not from every site of whoever runs them. Each is enrolled, waiting, on record or past. Following is separate, private and grants nothing.
+- **Which sites deliver a program**: the schema had a place for this, but nothing ever wrote it. Staff of an organization with several sites now say where a program runs when they offer it (`siteIds` on `deployOffering`). With one site, that site counts without being chosen. Programs offered before this have no recorded site, so in an organization with several sites they still show as "on record" at each.
 - **API**: `getMyBirthDateRequirement`, `setMyBirthDate`; `offerings` on the public program page; `relationship` on `listMyRelatedSites`.
 
 ## Verification
 
-- `account-joining.test.ts` runs the API as `becomuna_api_runtime`: a personal account has no role and is not a family; the same account joins classes of two unrelated organizations; neither reads the other's enrollment; the birth date is required, refused for a minor, reaches only the schools joined, and cannot be changed once a school holds it; following changes nothing; a leader of one church joins another's class for themself but cannot enroll someone else.
+- `account-joining.test.ts` runs the API as `becomuna_api_runtime`: a personal account has no role and is not a family; the same account joins classes of two unrelated organizations; neither reads the other's enrollment; the birth date is required, refused for a minor, reaches only the schools joined, and cannot be changed once a school holds it; following changes nothing; a leader of one church joins another's class for themself but cannot enroll someone else. Every program, class, site and role in it is created through the API.
 - `program-configuration.test.ts` covers the offerings on the public page.
 - A production web build against a local API: open the public page, join, create an account, return to the offering, give a birth date, register, and see the learner pages and the site.
 
@@ -28,6 +29,7 @@ Status: **implemented and verified on a disposable database, on `claude/tender-w
 
 ## Remaining work
 
+- Let staff record or change the sites of a program that is already offered.
 - Allocate and register `0227` after `0226`. The API reads its new columns, so it must reach primary before the API release.
 - The handoff names `0225` for this package. On this branch `0225` is admission records. The product owner allocates the numbers.
 

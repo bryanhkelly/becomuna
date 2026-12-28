@@ -240816,6 +240816,16 @@
                     "minLength": 1,
                     "maxLength": 64
                   },
+                  "siteIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "description": "The sites that deliver it. An operation with one site may omit them."
+                  },
                   "idempotencyKey": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9._:-]{8,128}$"
@@ -255183,7 +255193,59 @@
                   },
                   "units": {
                     "type": "array",
-                    "minItems": 1
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "title",
+                        "lessons"
+                      ],
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "lessons": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "title",
+                              "activities"
+                            ],
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "activities": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "title",
+                                    "kind"
+                                  ],
+                                  "properties": {
+                                    "title": {
+                                      "type": "string"
+                                    },
+                                    "kind": {
+                                      "type": "string"
+                                    },
+                                    "assetId": {
+                                      "type": "string",
+                                      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
                   },
                   "idempotencyKey": {
                     "type": "string",
@@ -289714,6 +289776,12 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
+                  "required": [
+                    "periodStart",
+                    "periodEndExclusive",
+                    "currency",
+                    "items"
+                  ],
                   "properties": {
                     "periodStart": {
                       "type": "string",
@@ -289731,6 +289799,16 @@
                       "items": {
                         "type": "object",
                         "additionalProperties": false,
+                        "required": [
+                          "metricCode",
+                          "metricVersionId",
+                          "unit",
+                          "population",
+                          "observationId",
+                          "value",
+                          "state",
+                          "capturedAt"
+                        ],
                         "properties": {
                           "metricCode": {
                             "type": "string"
@@ -289793,26 +289871,10 @@
                               }
                             ]
                           }
-                        },
-                        "required": [
-                          "metricCode",
-                          "metricVersionId",
-                          "unit",
-                          "population",
-                          "observationId",
-                          "value",
-                          "state",
-                          "capturedAt"
-                        ]
+                        }
                       }
                     }
-                  },
-                  "required": [
-                    "periodStart",
-                    "periodEndExclusive",
-                    "currency",
-                    "items"
-                  ]
+                  }
                 }
               }
             }
@@ -290180,6 +290242,17 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
+                  "required": [
+                    "observationId",
+                    "metricVersionId",
+                    "scopeId",
+                    "periodStart",
+                    "periodEndExclusive",
+                    "capturedAt",
+                    "reviewId",
+                    "reviewState",
+                    "disclosureState"
+                  ],
                   "properties": {
                     "observationId": {
                       "type": "string",
@@ -290237,18 +290310,7 @@
                         "withheld"
                       ]
                     }
-                  },
-                  "required": [
-                    "observationId",
-                    "metricVersionId",
-                    "scopeId",
-                    "periodStart",
-                    "periodEndExclusive",
-                    "capturedAt",
-                    "reviewId",
-                    "reviewState",
-                    "disclosureState"
-                  ]
+                  }
                 }
               }
             }
@@ -290607,12 +290669,27 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
                   "properties": {
                     "items": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "additionalProperties": false,
+                        "required": [
+                          "metricVersionId",
+                          "metricCode",
+                          "revision",
+                          "domain",
+                          "unit",
+                          "grain",
+                          "aggregation",
+                          "population",
+                          "timeBasis",
+                          "historyKind"
+                        ],
                         "properties": {
                           "metricVersionId": {
                             "type": "string",
@@ -290645,25 +290722,10 @@
                           "historyKind": {
                             "type": "string"
                           }
-                        },
-                        "required": [
-                          "metricVersionId",
-                          "metricCode",
-                          "revision",
-                          "domain",
-                          "unit",
-                          "grain",
-                          "aggregation",
-                          "population",
-                          "timeBasis",
-                          "historyKind"
-                        ]
+                        }
                       }
                     }
-                  },
-                  "required": [
-                    "items"
-                  ]
+                  }
                 }
               }
             }
@@ -291051,12 +291113,20 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ],
                   "properties": {
                     "items": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "additionalProperties": false,
+                        "required": [
+                          "grantId",
+                          "scopeId"
+                        ],
                         "properties": {
                           "grantId": {
                             "type": "string",
@@ -291066,11 +291136,7 @@
                             "type": "string",
                             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
                           }
-                        },
-                        "required": [
-                          "grantId",
-                          "scopeId"
-                        ]
+                        }
                       }
                     },
                     "nextCursor": {
@@ -291084,11 +291150,7 @@
                         }
                       ]
                     }
-                  },
-                  "required": [
-                    "items",
-                    "nextCursor"
-                  ]
+                  }
                 }
               }
             }
@@ -291403,6 +291465,16 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
+                "required": [
+                  "scopeId",
+                  "metricVersionId",
+                  "start",
+                  "end",
+                  "grantIds",
+                  "currency",
+                  "predecessorId",
+                  "filters"
+                ],
                 "properties": {
                   "scopeId": {
                     "anyOf": [
@@ -291496,17 +291568,7 @@
                       }
                     }
                   }
-                },
-                "required": [
-                  "scopeId",
-                  "metricVersionId",
-                  "start",
-                  "end",
-                  "grantIds",
-                  "currency",
-                  "predecessorId",
-                  "filters"
-                ]
+                }
               }
             }
           }
@@ -291562,15 +291624,15 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
+                  "required": [
+                    "observationId"
+                  ],
                   "properties": {
                     "observationId": {
                       "type": "string",
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
                     }
-                  },
-                  "required": [
-                    "observationId"
-                  ]
+                  }
                 }
               }
             }
@@ -291885,6 +291947,15 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
+                "required": [
+                  "observationId",
+                  "scopeId",
+                  "state",
+                  "coveredThrough",
+                  "evidenceVersionId",
+                  "evidenceDigest",
+                  "predecessorId"
+                ],
                 "properties": {
                   "observationId": {
                     "type": "string",
@@ -291925,16 +291996,7 @@
                       }
                     ]
                   }
-                },
-                "required": [
-                  "observationId",
-                  "scopeId",
-                  "state",
-                  "coveredThrough",
-                  "evidenceVersionId",
-                  "evidenceDigest",
-                  "predecessorId"
-                ]
+                }
               }
             }
           }
@@ -291990,15 +292052,15 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
+                  "required": [
+                    "proposalId"
+                  ],
                   "properties": {
                     "proposalId": {
                       "type": "string",
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
                     }
-                  },
-                  "required": [
-                    "proposalId"
-                  ]
+                  }
                 }
               }
             }
@@ -292313,6 +292375,9 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
+                "required": [
+                  "decision"
+                ],
                 "properties": {
                   "decision": {
                     "type": "string",
@@ -292321,10 +292386,7 @@
                       "rejected"
                     ]
                   }
-                },
-                "required": [
-                  "decision"
-                ]
+                }
               }
             }
           }
@@ -292389,6 +292451,11 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
+                  "required": [
+                    "proposalId",
+                    "decision",
+                    "attestationId"
+                  ],
                   "properties": {
                     "proposalId": {
                       "type": "string",
@@ -292412,12 +292479,7 @@
                         }
                       ]
                     }
-                  },
-                  "required": [
-                    "proposalId",
-                    "decision",
-                    "attestationId"
-                  ]
+                  }
                 }
               }
             }
@@ -292732,15 +292794,15 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
+                "required": [
+                  "observationId"
+                ],
                 "properties": {
                   "observationId": {
                     "type": "string",
                     "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
                   }
-                },
-                "required": [
-                  "observationId"
-                ]
+                }
               }
             }
           }
@@ -292796,15 +292858,15 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
+                  "required": [
+                    "reviewId"
+                  ],
                   "properties": {
                     "reviewId": {
                       "type": "string",
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
                     }
-                  },
-                  "required": [
-                    "reviewId"
-                  ]
+                  }
                 }
               }
             }
@@ -293119,6 +293181,9 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
+                "required": [
+                  "decision"
+                ],
                 "properties": {
                   "decision": {
                     "type": "string",
@@ -293127,10 +293192,7 @@
                       "rejected"
                     ]
                   }
-                },
-                "required": [
-                  "decision"
-                ]
+                }
               }
             }
           }
@@ -293195,6 +293257,10 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
+                  "required": [
+                    "reviewId",
+                    "decision"
+                  ],
                   "properties": {
                     "reviewId": {
                       "type": "string",
@@ -293207,11 +293273,7 @@
                         "rejected"
                       ]
                     }
-                  },
-                  "required": [
-                    "reviewId",
-                    "decision"
-                  ]
+                  }
                 }
               }
             }
@@ -293579,6 +293641,10 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
+                  "required": [
+                    "reviewId",
+                    "state"
+                  ],
                   "properties": {
                     "reviewId": {
                       "type": "string",
@@ -293590,11 +293656,7 @@
                         "revoked"
                       ]
                     }
-                  },
-                  "required": [
-                    "reviewId",
-                    "state"
-                  ]
+                  }
                 }
               }
             }
@@ -293962,6 +294024,10 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
+                  "required": [
+                    "reviewId",
+                    "state"
+                  ],
                   "properties": {
                     "reviewId": {
                       "type": "string",
@@ -293981,11 +294047,7 @@
                         "approved_internal_only"
                       ]
                     }
-                  },
-                  "required": [
-                    "reviewId",
-                    "state"
-                  ]
+                  }
                 }
               }
             }

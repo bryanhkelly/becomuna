@@ -29,7 +29,8 @@ import {
   workspaceCalendarProjection,
   workspaceProjection,
 } from './contracts.js';
-import { createWorkspaceService, type AppointmentRelation } from './service.js';
+import { createWorkspaceService } from './service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const guestTokenParams = {
   type: 'object',
@@ -63,9 +64,10 @@ const appointmentRelation = {
 } as const;
 
 export function registerWorkspaceRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createWorkspaceService(database);
   app.get(
     '/api/v1/me/participation',
@@ -86,7 +88,7 @@ export function registerWorkspaceRoutes(
     async (request) =>
       service.personalParticipation(
         bearerCredential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
   app.get(
@@ -109,7 +111,7 @@ export function registerWorkspaceRoutes(
       reply.header('cache-control', 'private, no-store');
       return service.personalEvents(
         bearerCredential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -138,7 +140,7 @@ export function registerWorkspaceRoutes(
       reply.header('cache-control', 'private, no-store');
       return service.personalCalendarEvent(
         bearerCredential(request.headers.authorization),
-        (request.params as { eventId: string }).eventId,
+        request.params.eventId,
       );
     },
   );
@@ -194,16 +196,8 @@ export function registerWorkspaceRoutes(
     async (request) =>
       service.createPersonalCalendarEvent(
         bearerCredential(request.headers.authorization),
-        (request.params as { eventId: string }).eventId,
-        request.body as {
-          operationId?: string;
-          relatedTo?: AppointmentRelation | null;
-          title: string;
-          startsAt: string;
-          endsAt: string;
-          timezone: string;
-          inviteePersonIds: string[];
-        },
+        request.params.eventId,
+        request.body,
       ),
   );
   app.get(
@@ -233,7 +227,7 @@ export function registerWorkspaceRoutes(
       reply.header('cache-control', 'private, no-store');
       return service.personalCalendarRelations(
         bearerCredential(request.headers.authorization),
-        request.query as { query?: string },
+        request.query,
       );
     },
   );
@@ -301,7 +295,7 @@ export function registerWorkspaceRoutes(
     async (request) =>
       service.searchPersonalCalendarInvitees(
         bearerCredential(request.headers.authorization),
-        request.query as { operationId?: string; query: string },
+        request.query,
       ),
   );
   app.post(
@@ -336,14 +330,8 @@ export function registerWorkspaceRoutes(
     async (request) =>
       service.changePersonalCalendarEvent(
         bearerCredential(request.headers.authorization),
-        (request.params as { eventId: string }).eventId,
-        request.body as {
-          expectedStartsAt: string;
-          expectedEndsAt: string;
-          title: string;
-          startsAt: string;
-          endsAt: string;
-        },
+        request.params.eventId,
+        request.body,
       ),
   );
   app.post(
@@ -367,8 +355,8 @@ export function registerWorkspaceRoutes(
     async (request) =>
       service.invitePersonalCalendarEventPerson(
         bearerCredential(request.headers.authorization),
-        (request.params as { eventId: string }).eventId,
-        (request.body as { personId: string }).personId,
+        request.params.eventId,
+        request.body.personId,
       ),
   );
   app.post(
@@ -391,8 +379,8 @@ export function registerWorkspaceRoutes(
     async (request) =>
       service.removePersonalCalendarEventInvitee(
         bearerCredential(request.headers.authorization),
-        (request.params as { eventId: string; personId: string }).eventId,
-        (request.params as { eventId: string; personId: string }).personId,
+        request.params.eventId,
+        request.params.personId,
       ),
   );
   app.get(
@@ -412,7 +400,7 @@ export function registerWorkspaceRoutes(
     async (request) =>
       service.calendarGuests(
         bearerCredential(request.headers.authorization),
-        (request.params as { eventId: string }).eventId,
+        request.params.eventId,
       ),
   );
   app.post(
@@ -445,8 +433,8 @@ export function registerWorkspaceRoutes(
     async (request) =>
       service.inviteCalendarGuest(
         bearerCredential(request.headers.authorization),
-        (request.params as { eventId: string }).eventId,
-        (request.body as { email: string }).email,
+        request.params.eventId,
+        request.body.email,
       ),
   );
   app.delete(
@@ -467,7 +455,7 @@ export function registerWorkspaceRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { eventId: string; guestId: string };
+      const params = request.params;
       return service.removeCalendarGuest(
         bearerCredential(request.headers.authorization),
         params.eventId,
@@ -493,9 +481,7 @@ export function registerWorkspaceRoutes(
     },
     async (request, reply) => {
       reply.header('cache-control', 'private, no-store');
-      return service.guestInvitation(
-        (request.params as { token: string }).token,
-      );
+      return service.guestInvitation(request.params.token);
     },
   );
   app.put(
@@ -529,9 +515,8 @@ export function registerWorkspaceRoutes(
     async (request, reply) => {
       reply.header('cache-control', 'private, no-store');
       return service.answerGuestInvitation(
-        (request.params as { token: string }).token,
-        (request.body as { response: 'accepted' | 'declined' | 'tentative' })
-          .response,
+        request.params.token,
+        request.body.response,
       );
     },
   );
@@ -549,7 +534,7 @@ export function registerWorkspaceRoutes(
     async (request) =>
       service.cancelPersonalCalendarEvent(
         bearerCredential(request.headers.authorization),
-        (request.params as { eventId: string }).eventId,
+        request.params.eventId,
       ),
   );
   app.put(
@@ -589,9 +574,8 @@ export function registerWorkspaceRoutes(
     async (request) =>
       service.respondPersonalCalendarInvitation(
         bearerCredential(request.headers.authorization),
-        (request.params as { eventId: string }).eventId,
-        (request.body as { response: 'accepted' | 'declined' | 'tentative' })
-          .response,
+        request.params.eventId,
+        request.body.response,
       ),
   );
   app.get(
@@ -622,12 +606,7 @@ export function registerWorkspaceRoutes(
       reply.header('cache-control', 'private, no-store');
       return service.personalCalendar(
         bearerCredential(request.headers.authorization),
-        request.query as {
-          startsAt: string;
-          endsAt: string;
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
       );
     },
   );
@@ -635,7 +614,7 @@ export function registerWorkspaceRoutes(
     400: errorSchema,
     401: errorSchema,
     403: errorSchema,
-  };
+  } as const;
   app.get(
     '/api/v1/me/calendar/feed',
     {
@@ -720,9 +699,7 @@ export function registerWorkspaceRoutes(
       },
     },
     async (request, reply) => {
-      const body = await service.calendarFeed(
-        (request.params as { token: string }).token,
-      );
+      const body = await service.calendarFeed(request.params.token);
       reply
         .header('cache-control', 'private, max-age=300')
         .header('referrer-policy', 'no-referrer')
@@ -751,10 +728,10 @@ export function registerWorkspaceRoutes(
       },
     },
     async (request) => {
-      const query = request.query as { operationId?: string };
+      const query = request.query;
       return service.workspace(
         bearerCredential(request.headers.authorization),
-        query.operationId,
+        query.operationId ?? undefined,
       );
     },
   );
@@ -834,19 +811,8 @@ export function registerWorkspaceRoutes(
     async (request) =>
       service.createPersonalCalendarSeries(
         bearerCredential(request.headers.authorization),
-        (request.params as { seriesId: string }).seriesId,
-        request.body as {
-          operationId?: string;
-          relatedTo?: AppointmentRelation | null;
-          title: string;
-          startsAt: string;
-          endsAt: string;
-          timezone: string;
-          inviteePersonIds: string[];
-          frequency: 'daily' | 'weekly' | 'monthly';
-          interval: number;
-          count: number;
-        },
+        request.params.seriesId,
+        request.body,
       ),
   );
   app.get(
@@ -871,7 +837,7 @@ export function registerWorkspaceRoutes(
       reply.header('cache-control', 'private, no-store');
       return service.personalCalendarEventSeries(
         bearerCredential(request.headers.authorization),
-        (request.params as { eventId: string }).eventId,
+        request.params.eventId,
       );
     },
   );
@@ -909,8 +875,8 @@ export function registerWorkspaceRoutes(
     async (request) =>
       service.changePersonalCalendarSeriesFrom(
         bearerCredential(request.headers.authorization),
-        (request.params as { eventId: string }).eventId,
-        request.body as { title: string; startsAt: string; endsAt: string },
+        request.params.eventId,
+        request.body,
       ),
   );
   app.post(
@@ -935,7 +901,7 @@ export function registerWorkspaceRoutes(
     async (request) =>
       service.cancelPersonalCalendarSeriesFrom(
         bearerCredential(request.headers.authorization),
-        (request.params as { eventId: string }).eventId,
+        request.params.eventId,
       ),
   );
   app.get(
@@ -974,12 +940,7 @@ export function registerWorkspaceRoutes(
       reply.header('cache-control', 'private, no-store');
       return service.personalCalendarBusy(
         bearerCredential(request.headers.authorization),
-        request.query as {
-          operationId: string;
-          personIds: string;
-          startsAt: string;
-          endsAt: string;
-        },
+        request.query,
       );
     },
   );
@@ -1004,7 +965,7 @@ export function registerWorkspaceRoutes(
       reply.header('cache-control', 'private, no-store');
       return service.calendarEventLink(
         bearerCredential(request.headers.authorization),
-        (request.params as { eventId: string }).eventId,
+        request.params.eventId,
       );
     },
   );
@@ -1043,8 +1004,8 @@ export function registerWorkspaceRoutes(
     async (request) =>
       service.setCalendarEventLink(
         bearerCredential(request.headers.authorization),
-        (request.params as { eventId: string }).eventId,
-        request.body as { url: string | null },
+        request.params.eventId,
+        request.body,
       ),
   );
   app.get(
@@ -1077,13 +1038,7 @@ export function registerWorkspaceRoutes(
       reply.header('cache-control', 'private, no-store');
       return service.workspaceCalendar(
         bearerCredential(request.headers.authorization),
-        request.query as {
-          operationId: string;
-          startsAt: string;
-          endsAt: string;
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
       );
     },
   );

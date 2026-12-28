@@ -1516,6 +1516,15 @@ type SiteProfile = ProfileChange['expected'] & {
 
 export type SiteDelivery = 'in_person' | 'hybrid' | 'online';
 
+export interface PostalAddress {
+  line1: string;
+  line2?: string;
+  city: string;
+  region?: string;
+  postalCode?: string;
+  country: string;
+}
+
 /** The setup details Launch Studio's form sections and site settings save. */
 export interface SetupDetailsChange {
   id: string;
@@ -1527,9 +1536,9 @@ export interface SetupDetailsChange {
   };
   delivery: SiteDelivery;
   /** Required in person and hybrid; optional online, where it is not a learning location. */
-  address: Record<string, string> | null;
+  address: PostalAddress | null;
   /** Required online; in person and hybrid, null means the physical address. */
-  mailingAddress: Record<string, string> | null;
+  mailingAddress: PostalAddress | null;
   description: string | null;
   communityServed: string | null;
   contactEmail: string | null;

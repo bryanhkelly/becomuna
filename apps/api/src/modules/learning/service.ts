@@ -1176,7 +1176,7 @@ export function createLearningService(database: Database) {
       body: {
         title: string;
         instructions: string;
-        dueAt?: string;
+        dueAt?: string | null;
         idempotencyKey: string;
       },
     ) {
@@ -1242,7 +1242,7 @@ export function createLearningService(database: Database) {
         expectedRevision: number;
         title: string;
         instructions: string;
-        dueAt?: string;
+        dueAt?: string | null;
       },
     ) {
       return withCommandAttributionBoundary(

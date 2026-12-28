@@ -23,6 +23,7 @@ import {
 } from '../../foundation/http.js';
 import { registerStudyGroupCollaborationRoutes } from './collaboration-routes.js';
 import { registerStudyGroupProposalRoutes } from './proposal-routes.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 // Registration intentionally gated on the canonical study-group migration.
 // This module does not access group tables or create an alternate API.
@@ -327,9 +328,10 @@ export function createStudyGroupService(database: Database) {
 }
 
 export function registerStudyGroupRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createStudyGroupService(database);
   app.get(
     '/api/v1/classes/:classId/study-groups',
@@ -346,8 +348,8 @@ export function registerStudyGroupRoutes(
     async (request) =>
       service.list(
         bearerCredential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
-        request.query as Page,
+        request.params.classId,
+        request.query,
       ),
   );
   app.post(
@@ -368,8 +370,8 @@ export function registerStudyGroupRoutes(
     async (request) =>
       service.create(
         bearerCredential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
-        request.body as Create,
+        request.params.classId,
+        request.body,
       ),
   );
   app.post(
@@ -388,15 +390,12 @@ export function registerStudyGroupRoutes(
       },
     },
     async (request) => {
-      const { classId, groupId } = request.params as {
-        classId: string;
-        groupId: string;
-      };
+      const { classId, groupId } = request.params;
       return service.close(
         bearerCredential(request.headers.authorization),
         classId,
         groupId,
-        request.body as Close,
+        request.body,
       );
     },
   );
@@ -415,8 +414,8 @@ export function registerStudyGroupRoutes(
     async (request) =>
       service.invitations(
         bearerCredential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
-        request.query as Page,
+        request.params.classId,
+        request.query,
       ),
   );
   app.get(
@@ -432,15 +431,12 @@ export function registerStudyGroupRoutes(
       },
     },
     async (request) => {
-      const { classId, groupId } = request.params as {
-        classId: string;
-        groupId: string;
-      };
+      const { classId, groupId } = request.params;
       return service.memberships(
         bearerCredential(request.headers.authorization),
         classId,
         groupId,
-        request.query as Page,
+        request.query,
       );
     },
   );
@@ -470,15 +466,12 @@ export function registerStudyGroupRoutes(
       },
     },
     async (request) => {
-      const { classId, groupId } = request.params as {
-        classId: string;
-        groupId: string;
-      };
+      const { classId, groupId } = request.params;
       return service.membershipAction(
         bearerCredential(request.headers.authorization),
         classId,
         groupId,
-        request.body as MembershipCommand,
+        request.body,
       );
     },
   );

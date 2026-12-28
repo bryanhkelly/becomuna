@@ -1,4 +1,5 @@
 import type { paths } from '@becomuna/sdk';
+import { readableCode } from './person-record.js';
 
 type Json<P extends keyof paths> = paths[P] extends {
   get: {
@@ -60,7 +61,11 @@ export function listingStage(
           tone: 'attention',
           canWithdraw: true,
         };
-  return { ...base, label: readable(listing.agreementState), tone: 'neutral' };
+  return {
+    ...base,
+    label: readableCode(listing.agreementState),
+    tone: 'neutral',
+  };
 }
 
 export type ShareDecision = 'accepted' | 'rejected' | 'withdrawn';
@@ -158,11 +163,6 @@ export function payableStage(
         ? at('Pending · ready to approve', 'attention', 'approve')
         : at('Pending · awaiting distributor approval', 'info', null);
     default:
-      return at(readable(payable.state), 'neutral', null);
+      return at(readableCode(payable.state), 'neutral', null);
   }
-}
-
-function readable(code: string) {
-  const text = code.replaceAll('_', ' ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }

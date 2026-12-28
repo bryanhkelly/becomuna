@@ -4,9 +4,9 @@ import {
   withOrganizationLevelPrincipal,
 } from '../../foundation/context.js';
 import { ApiError } from '../../foundation/errors.js';
-import { deterministicId } from '../../foundation/identity.js';
 import { instant } from '../../foundation/http.js';
 import * as repository from './repository.js';
+import { idFor } from './command-id.js';
 
 export type ProgramAudienceInput = {
   audience: 'minors' | 'adults' | 'both';
@@ -176,10 +176,6 @@ type StoredSettings = {
   };
   updatedAt: string;
 };
-
-function idFor(kind: string, key: string, ...parts: string[]): string {
-  return deterministicId([kind, key, ...parts]);
-}
 
 function invalid(message: string): never {
   throw new ApiError(422, 'invalid_precondition', message);

@@ -105340,6 +105340,8 @@ export interface operations {
                     name: string;
                     startsAt: string;
                     endsAt: string;
+                    /** @description The sites that deliver it. An operation with one site may omit them. */
+                    siteIds?: string[];
                     idempotencyKey: string;
                 };
             };
@@ -110769,7 +110771,17 @@ export interface operations {
                     title: string;
                     code: string;
                     revision: number;
-                    units: unknown[];
+                    units: {
+                        title: string;
+                        lessons: {
+                            title: string;
+                            activities: {
+                                title: string;
+                                kind: string;
+                                assetId?: string;
+                            }[];
+                        }[];
+                    }[];
                     idempotencyKey: string;
                 };
             };

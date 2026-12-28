@@ -1131,7 +1131,7 @@ export function createSchoolOperationsService(database: Database) {
         siteId: string;
         purpose: 'enrollment' | 'family_contact' | 'staff_contact';
         decision: 'granted' | 'revoked';
-        shareId?: string;
+        shareId?: string | null;
         idempotencyKey: string;
       },
     ) {

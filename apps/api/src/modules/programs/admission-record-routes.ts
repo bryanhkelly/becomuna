@@ -17,6 +17,7 @@ import {
   bearerCredential,
   deterministicId,
 } from '../../foundation/identity.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 /**
  * The record behind an application: its answers and signature, an applicant
@@ -80,7 +81,7 @@ const answerSchemas = Object.fromEntries(
     name,
     { type: 'string', maxLength: answers[name], nullable: true },
   ]),
-);
+) as Record<Answer, { type: 'string'; maxLength: number; nullable: true }>;
 
 export function createAdmissionRecordService(database: Database) {
   /** One command that answers with a single row. */
@@ -297,13 +298,14 @@ export function createAdmissionRecordService(database: Database) {
 }
 
 export function registerAdmissionRecordRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createAdmissionRecordService(database);
   const details = '/api/v1/applications/:applicationId/details';
 
-  app.get<{ Params: { applicationId: string } }>(
+  app.get(
     details,
     {
       schema: {
@@ -335,7 +337,7 @@ export function registerAdmissionRecordRoutes(
       ),
   );
 
-  app.put<{ Params: { applicationId: string }; Body: DetailsBody }>(
+  app.put(
     details,
     {
       schema: {
@@ -368,10 +370,7 @@ export function registerAdmissionRecordRoutes(
       ),
   );
 
-  app.post<{
-    Params: { operationId: string };
-    Body: Parameters<typeof service.enterApplicant>[2];
-  }>(
+  app.post(
     '/api/v1/operations/:operationId/applicants',
     {
       schema: {
@@ -406,7 +405,7 @@ export function registerAdmissionRecordRoutes(
       ),
   );
 
-  app.get<{ Params: { enrollmentId: string } }>(
+  app.get(
     '/api/v1/enrollments/:enrollmentId/exit',
     {
       schema: {
@@ -437,10 +436,7 @@ export function registerAdmissionRecordRoutes(
       ),
   );
 
-  app.post<{
-    Params: { enrollmentId: string };
-    Body: Parameters<typeof service.endEnrollment>[2];
-  }>(
+  app.post(
     '/api/v1/enrollments/:enrollmentId/exit',
     {
       schema: {

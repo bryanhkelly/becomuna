@@ -10,6 +10,7 @@ import {
   errorSchema,
   idempotencyKeySchema,
   uuidSchema,
+  recordSchemaOf as record,
 } from '../../foundation/http.js';
 import {
   bearerCredential,
@@ -26,6 +27,7 @@ import {
 } from '../../foundation/recording-storage.js';
 import type { NativeLiveKitBinding } from './native-livekit-account.js';
 import * as repository from './repository.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const downloadSeconds = 300;
 
@@ -315,12 +317,6 @@ export function createMeetingRecordingService(
   };
 }
 
-const record = (properties: Record<string, unknown>) => ({
-  type: 'object',
-  additionalProperties: false,
-  required: Object.keys(properties),
-  properties,
-});
 const security = [{ bearerAuth: [] }];
 const tags = ['Resources'];
 const errors = {
@@ -331,18 +327,18 @@ const errors = {
   409: errorSchema,
   422: errorSchema,
   503: errorSchema,
-};
+} as const;
 const recordingState = {
   type: 'string',
   enum: ['starting', 'recording', 'stopping', 'available', 'failed', 'expired'],
-};
+} as const;
 const recordingMode = {
   type: 'string',
   enum: ['room', 'host'],
   description: 'The whole meeting, or only its host.',
-};
-const nullableInteger = { type: ['integer', 'null'], minimum: 0 };
-const nullableTime = { type: ['string', 'null'], format: 'date-time' };
+} as const;
+const nullableInteger = { type: ['integer', 'null'], minimum: 0 } as const;
+const nullableTime = { type: ['string', 'null'], format: 'date-time' } as const;
 const recordingSchema = record({
   recordingId: uuidSchema,
   state: recordingState,
@@ -360,7 +356,7 @@ const recordingSchema = record({
 /** Recording routes for one kind of meeting, under its video path; all
  * registered, answering 503 where recording is not configured. */
 function registerRecordingRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   service: ReturnType<typeof createMeetingRecordingService>,
   options: {
     base: string;
@@ -368,12 +364,17 @@ function registerRecordingRoutes(
     prefix: 'Event' | 'Appointment' | 'ClassSession';
   },
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const { base, param, prefix } = options;
-  const subject = record({ [param]: uuidSchema });
-  type Params = Record<string, string>;
-  const id = (params: Params) => params[param]!;
+  // The path names one of the two; the schema below requires it.
+  const subject = record({ [param]: uuidSchema } as Record<
+    'eventId' | 'occurrenceId',
+    typeof uuidSchema
+  >);
+  const id = (params: Record<'eventId' | 'occurrenceId', string>) =>
+    params[param];
 
-  app.get<{ Params: Params }>(
+  app.get(
     `${base}/recording`,
     {
       schema: {
@@ -406,10 +407,7 @@ function registerRecordingRoutes(
     },
   );
 
-  app.post<{
-    Params: Params;
-    Body: { idempotencyKey: string; mode: repository.RecordingMode };
-  }>(
+  app.post(
     `${base}/recording`,
     {
       schema: {
@@ -436,7 +434,7 @@ function registerRecordingRoutes(
       ),
   );
 
-  app.post<{ Params: Params }>(
+  app.post(
     `${base}/recording/stop`,
     {
       schema: {
@@ -457,7 +455,7 @@ function registerRecordingRoutes(
       ),
   );
 
-  app.get<{ Params: Params }>(
+  app.get(
     `${base}/recordings`,
     {
       schema: {
@@ -480,14 +478,14 @@ function registerRecordingRoutes(
     },
   );
 
-  app.post<{ Params: Params }>(
+  app.post(
     `${base}/recordings/:recordingId/download`,
     {
       schema: {
         operationId: `download${prefix}VideoRecording`,
         tags,
         security,
-        params: record({ [param]: uuidSchema, recordingId: uuidSchema }),
+        params: record({ ...subject.properties, recordingId: uuidSchema }),
         response: {
           200: record({
             url: { type: 'string' },
@@ -503,7 +501,7 @@ function registerRecordingRoutes(
       return service.download(
         bearerCredential(request.headers.authorization),
         id(request.params),
-        request.params['recordingId']!,
+        request.params.recordingId,
       );
     },
   );
@@ -512,10 +510,11 @@ function registerRecordingRoutes(
 /** Recording routes for organization events, appointments and Class
  * Sessions. */
 export function registerMeetingRecordingRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   binding: NativeLiveKitBinding | undefined,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   registerRecordingRoutes(
     app,
     createMeetingRecordingService(

@@ -9,6 +9,7 @@ import {
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import { createInstructionService } from './service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const siteRoster = collectionSchemaOf(
   recordSchemaOf({
@@ -50,9 +51,10 @@ const history = collectionSchemaOf(
 
 /** Register from registerInstructionRoutes only after migration promotion. */
 export function registerSessionAttendanceReadRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createInstructionService(database);
   app.get(
     '/api/v1/class-sessions/:occurrenceId/attendance-verification',
@@ -80,7 +82,7 @@ export function registerSessionAttendanceReadRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.attendanceVerificationContext(
         bearerCredential(request.headers.authorization),
-        (request.params as { occurrenceId: string }).occurrenceId,
+        request.params.occurrenceId,
       );
     },
   );
@@ -113,8 +115,8 @@ export function registerSessionAttendanceReadRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.siteSessionAttendanceRoster(
         bearerCredential(request.headers.authorization),
-        request.params as { operationId: string; siteId: string },
-        request.query as { date: string; limit?: number; cursor?: string },
+        request.params,
+        request.query,
       );
     },
   );
@@ -140,8 +142,8 @@ export function registerSessionAttendanceReadRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.sessionAttendanceHistory(
         bearerCredential(request.headers.authorization),
-        (request.params as { occurrenceId: string }).occurrenceId,
-        request.query as { limit?: number; cursor?: string },
+        request.params.occurrenceId,
+        request.query,
       );
     },
   );

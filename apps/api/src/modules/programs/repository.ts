@@ -349,6 +349,28 @@ export function publishOffering(
   );
 }
 
+export function recordDeliverySites(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    operationId: string;
+    deploymentId: string;
+    siteIds: readonly string[];
+  },
+) {
+  return sql.query(
+    'SELECT becomuna_auth.record_delivery_sites($1,$2,$3,$4,$5)',
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.deploymentId,
+      input.siteIds,
+    ],
+  );
+}
+
 export function deployOffering(
   sql: Sql,
   input: Command & {

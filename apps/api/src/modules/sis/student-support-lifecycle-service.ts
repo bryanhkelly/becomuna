@@ -10,12 +10,8 @@ import {
   requireMutationResult,
 } from '../../foundation/errors.js';
 import { pageInput, pageOf } from '../../foundation/http.js';
-import { deterministicId } from '../../foundation/identity.js';
 import * as repository from './repository.js';
-
-function commandId(actorId: string, kind: string, key: string): string {
-  return deterministicId(['ws05-sis', kind, actorId, key]);
-}
+import { commandId } from './command-id.js';
 
 export interface SubmitReferralInput {
   operationId: string;
@@ -29,7 +25,7 @@ export interface ReferralTransitionInput {
   operationId: string;
   expectedState: string;
   nextState: string;
-  supportPlanId?: string;
+  supportPlanId?: string | null;
   idempotencyKey: string;
 }
 

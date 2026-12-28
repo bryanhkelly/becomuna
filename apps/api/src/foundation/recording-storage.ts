@@ -1,4 +1,5 @@
-import { createHash, createHmac } from 'node:crypto';
+import { createHash } from 'node:crypto';
+import { encode, hmac } from './request-signing.js';
 
 /**
  * Where meeting recordings are stored: the recordings folder of one
@@ -58,17 +59,6 @@ export function loadRecordingStorageConfiguration(
     throw new Error('Recording storage configuration is incomplete or invalid');
   }
   return { accountId, bucket, accessKeyId, secretAccessKey };
-}
-
-function encode(value: string): string {
-  return encodeURIComponent(value).replace(
-    /[!'()*]/g,
-    (character) => '%' + character.charCodeAt(0).toString(16).toUpperCase(),
-  );
-}
-
-function hmac(key: string | Buffer, value: string): Buffer {
-  return createHmac('sha256', key).update(value).digest();
 }
 
 export function createRecordingStorage(

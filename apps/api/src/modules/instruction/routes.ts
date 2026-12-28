@@ -9,6 +9,7 @@ import {
 import { createInstructionService } from './service.js';
 import { registerSessionAttendanceReadRoutes } from './attendance-history-routes.js';
 import type { Database } from '../../foundation/database.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const classroomStateSchema = {
   type: 'object',
@@ -547,9 +548,10 @@ const facilitatedSessionCollection = {
 } as const;
 
 export function registerInstructionRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   registerSessionAttendanceReadRoutes(app, database);
   const service = createInstructionService(database);
   app.post(
@@ -605,20 +607,11 @@ export function registerInstructionRoutes(
       },
     },
     async (request) => {
-      const path = request.params as {
-        organizationId: string;
-        operationId: string;
-      };
+      const path = request.params;
       return service.placeOperationStaff(
         bearerCredential(request.headers.authorization),
         path,
-        request.body as {
-          assignmentId: string;
-          personId: string;
-          role: string;
-          validFrom: string;
-          validTo?: string | null;
-        },
+        request.body,
       );
     },
   );
@@ -664,15 +657,11 @@ export function registerInstructionRoutes(
       },
     },
     async (request) => {
-      const path = request.params as {
-        organizationId: string;
-        operationId: string;
-        assignmentId: string;
-      };
+      const path = request.params;
       return service.endOperationStaff(
         bearerCredential(request.headers.authorization),
         path,
-        request.body as { validTo: string },
+        request.body,
       );
     },
   );
@@ -696,7 +685,7 @@ export function registerInstructionRoutes(
     async (request) =>
       service.teaching(
         bearerCredential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
   app.get(
@@ -717,7 +706,7 @@ export function registerInstructionRoutes(
     async (request) =>
       service.learning(
         bearerCredential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
   app.get(
@@ -743,11 +732,11 @@ export function registerInstructionRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classId: string };
+      const params = request.params;
       return service.roster(
         bearerCredential(request.headers.authorization),
         params.classId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -774,11 +763,11 @@ export function registerInstructionRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classId: string };
+      const params = request.params;
       return service.schedule(
         bearerCredential(request.headers.authorization),
         params.classId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -818,17 +807,11 @@ export function registerInstructionRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { participantId: string };
+      const params = request.params;
       return service.recordAttendance(
         bearerCredential(request.headers.authorization),
         params.participantId,
-        request.body as {
-          revisionId: string;
-          expectedHead?: string | null;
-          state: string;
-          runId?: string | null;
-          explanation?: string | null;
-        },
+        request.body,
       );
     },
   );
@@ -856,7 +839,7 @@ export function registerInstructionRoutes(
       },
     },
     async (request) => {
-      const { occurrenceId } = request.params as { occurrenceId: string };
+      const { occurrenceId } = request.params;
       return service.sessionSupervision(
         bearerCredential(request.headers.authorization),
         occurrenceId,
@@ -888,11 +871,11 @@ export function registerInstructionRoutes(
       },
     },
     async (request) => {
-      const { blockId } = request.params as { blockId: string };
+      const { blockId } = request.params;
       return service.supervisionBlockStaff(
         bearerCredential(request.headers.authorization),
         blockId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -921,11 +904,11 @@ export function registerInstructionRoutes(
       },
     },
     async (request) => {
-      const { blockId } = request.params as { blockId: string };
+      const { blockId } = request.params;
       return service.supervisionStaffCandidates(
         bearerCredential(request.headers.authorization),
         blockId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -954,11 +937,11 @@ export function registerInstructionRoutes(
       },
     },
     async (request) => {
-      const { blockId } = request.params as { blockId: string };
+      const { blockId } = request.params;
       return service.supervisionBlockPresenceRoster(
         bearerCredential(request.headers.authorization),
         blockId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -1000,11 +983,11 @@ export function registerInstructionRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { blockId: string };
+      const params = request.params;
       return service.recordPresence(
         bearerCredential(request.headers.authorization),
         params.blockId,
-        request.body as { enrollmentId: string; presenceId: string },
+        request.body,
         false,
       );
     },
@@ -1045,11 +1028,11 @@ export function registerInstructionRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { blockId: string };
+      const params = request.params;
       return service.recordPresence(
         bearerCredential(request.headers.authorization),
         params.blockId,
-        request.body as { enrollmentId: string; presenceId: string },
+        request.body,
         true,
       );
     },
@@ -1073,7 +1056,7 @@ export function registerInstructionRoutes(
     async (request) =>
       service.supervision(
         bearerCredential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
   registerInstructionDeliveryRoutes(app, database);
@@ -1081,9 +1064,10 @@ export function registerInstructionRoutes(
 
 /** WS-00 registers this only after the scoped forward migration is accepted. */
 export function registerInstructionDeliveryRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createInstructionService(database);
   app.post(
     '/api/v1/class-sessions/:occurrenceId/open',
@@ -1124,8 +1108,8 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { occurrenceId } = request.params as { occurrenceId: string };
-      const body = request.body as { runId: string };
+      const { occurrenceId } = request.params;
+      const body = request.body;
       return service.openDelivery(
         bearerCredential(request.headers.authorization),
         occurrenceId,
@@ -1175,12 +1159,8 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { occurrenceId } = request.params as { occurrenceId: string };
-      const body = request.body as {
-        runId: string;
-        eventId: string;
-        requestId: string;
-      };
+      const { occurrenceId } = request.params;
+      const body = request.body;
       return service.finishDelivery(
         bearerCredential(request.headers.authorization),
         occurrenceId,
@@ -1243,15 +1223,8 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { blockId } = request.params as { blockId: string };
-      const body = request.body as {
-        outgoingId: string;
-        incomingId: string;
-        newPrimaryId: string;
-        eventId: string;
-        requestId: string;
-        reason: string;
-      };
+      const { blockId } = request.params;
+      const body = request.body;
       return service.acceptHandoff(
         bearerCredential(request.headers.authorization),
         blockId,
@@ -1312,17 +1285,11 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { classId } = request.params as { classId: string };
+      const { classId } = request.params;
       return service.assignClassStaff(
         bearerCredential(request.headers.authorization),
         classId,
-        request.body as {
-          personId: string;
-          assignmentId: string;
-          role: string;
-          validFrom: string;
-          validTo?: string | null;
-        },
+        request.body,
       );
     },
   );
@@ -1382,18 +1349,11 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { classId } = request.params as { classId: string };
+      const { classId } = request.params;
       return service.scheduleOccurrence(
         bearerCredential(request.headers.authorization),
         classId,
-        request.body as {
-          occurrenceId: string;
-          eventId: string;
-          calendarId: string;
-          title: string;
-          startsAt: string;
-          endsAt: string;
-        },
+        request.body,
       );
     },
   );
@@ -1442,11 +1402,11 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { occurrenceId } = request.params as { occurrenceId: string };
+      const { occurrenceId } = request.params;
       return service.reserveRoom(
         bearerCredential(request.headers.authorization),
         occurrenceId,
-        request.body as { spaceId: string; reservationId: string },
+        request.body,
       );
     },
   );
@@ -1495,16 +1455,11 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { occurrenceId } = request.params as { occurrenceId: string };
+      const { occurrenceId } = request.params;
       return service.changeOccurrence(
         bearerCredential(request.headers.authorization),
         occurrenceId,
-        request.body as {
-          expectedStart: string;
-          expectedEnd: string;
-          startsAt: string;
-          endsAt: string;
-        },
+        request.body,
         false,
       );
     },
@@ -1553,11 +1508,11 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { occurrenceId } = request.params as { occurrenceId: string };
+      const { occurrenceId } = request.params;
       return service.changeOccurrence(
         bearerCredential(request.headers.authorization),
         occurrenceId,
-        request.body as { expectedStart: string; expectedEnd: string },
+        request.body,
         true,
       );
     },
@@ -1604,7 +1559,7 @@ export function registerInstructionDeliveryRoutes(
     async (request) =>
       service.createSupervisionBlock(
         bearerCredential(request.headers.authorization),
-        request.body as { blockId: string; eventId: string; spaceId: string },
+        request.body,
       ),
   );
 
@@ -1657,16 +1612,11 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { blockId } = request.params as { blockId: string };
+      const { blockId } = request.params;
       return service.assignSupervisionStaff(
         bearerCredential(request.headers.authorization),
         blockId,
-        request.body as {
-          assignmentId: string;
-          personId: string;
-          supervisionStaffId: string;
-          role: string;
-        },
+        request.body,
       );
     },
   );
@@ -1716,17 +1666,11 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { supervisionStaffId } = request.params as {
-        supervisionStaffId: string;
-      };
+      const { supervisionStaffId } = request.params;
       return service.recordSupervisionDuty(
         bearerCredential(request.headers.authorization),
         supervisionStaffId,
-        request.body as {
-          eventId: string;
-          requestId: string;
-          action: string;
-        },
+        request.body,
       );
     },
   );
@@ -1774,17 +1718,11 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { runId } = request.params as { runId: string };
+      const { runId } = request.params;
       return service.releaseActivity(
         bearerCredential(request.headers.authorization),
         runId,
-        request.body as {
-          releaseId: string;
-          sessionActivityId?: string | null;
-          eventId: string;
-          requestId: string;
-          prompt: unknown;
-        },
+        request.body,
       );
     },
   );
@@ -1842,17 +1780,11 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { releaseId } = request.params as { releaseId: string };
+      const { releaseId } = request.params;
       return service.recordActivityResponse(
         bearerCredential(request.headers.authorization),
         releaseId,
-        request.body as {
-          participantId: string;
-          responseId: string;
-          submissionId: string;
-          response: unknown;
-          assisted: boolean;
-        },
+        request.body,
       );
     },
   );
@@ -1905,15 +1837,12 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        runId: string;
-        participantId: string;
-      };
+      const params = request.params;
       return service.recordParticipation(
         bearerCredential(request.headers.authorization),
         params.runId,
         params.participantId,
-        request.body as { evidenceId: string; kind: string },
+        request.body,
       );
     },
   );
@@ -1965,17 +1894,11 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { siteId } = request.params as { siteId: string };
+      const { siteId } = request.params;
       return service.registerDevice(
         bearerCredential(request.headers.authorization),
         siteId,
-        request.body as {
-          deviceId: string;
-          deviceKey: string;
-          label: string;
-          category: string;
-          managed: boolean;
-        },
+        request.body,
       );
     },
   );
@@ -1985,7 +1908,7 @@ export function registerInstructionDeliveryRoutes(
     additionalProperties: false,
     required: ['siteId'],
     properties: { siteId: uuidSchema },
-  };
+  } as const;
   const deviceErrors = {
     400: errorSchema,
     401: errorSchema,
@@ -1994,15 +1917,15 @@ export function registerInstructionDeliveryRoutes(
     409: errorSchema,
     422: errorSchema,
     503: errorSchema,
-  };
+  } as const;
   const deviceState = {
     type: 'string',
     enum: ['active', 'suspended', 'retired'],
-  };
+  } as const;
   const nullableInstant = {
     type: ['string', 'null'],
     format: 'date-time',
-  };
+  } as const;
 
   app.get(
     '/api/v1/sites/:siteId/devices',
@@ -2053,7 +1976,7 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { siteId } = request.params as { siteId: string };
+      const { siteId } = request.params;
       return service.listSiteDevices(
         bearerCredential(request.headers.authorization),
         siteId,
@@ -2096,15 +2019,12 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { siteId, deviceId } = request.params as {
-        siteId: string;
-        deviceId: string;
-      };
+      const { siteId, deviceId } = request.params;
       return service.setSiteDeviceState(
         bearerCredential(request.headers.authorization),
         siteId,
         deviceId,
-        (request.body as { state: 'active' | 'suspended' | 'retired' }).state,
+        request.body.state,
       );
     },
   );
@@ -2132,7 +2052,7 @@ export function registerInstructionDeliveryRoutes(
       approvedBy: uuidSchema,
       validFrom: { type: 'string', format: 'date-time' },
     },
-  };
+  } as const;
 
   app.get(
     '/api/v1/sites/:siteId/device-policy',
@@ -2157,7 +2077,7 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { siteId } = request.params as { siteId: string };
+      const { siteId } = request.params;
       return service.readSiteDevicePolicy(
         bearerCredential(request.headers.authorization),
         siteId,
@@ -2215,18 +2135,11 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { siteId } = request.params as { siteId: string };
+      const { siteId } = request.params;
       return service.setSiteDevicePolicy(
         bearerCredential(request.headers.authorization),
         siteId,
-        request.body as {
-          policyId: string;
-          expectedRevision: number;
-          sharedDeviceRequired: boolean;
-          managedAssessmentsRequired: boolean;
-          idleTimeoutMinutes: number;
-          allowedCategories: string[];
-        },
+        request.body,
       );
     },
   );
@@ -2277,11 +2190,11 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { runId } = request.params as { runId: string };
+      const { runId } = request.params;
       return service.setPairing(
         bearerCredential(request.headers.authorization),
         runId,
-        request.body as { pairingToken: string; ttlSeconds?: number },
+        request.body,
       );
     },
   );
@@ -2342,18 +2255,11 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { runId } = request.params as { runId: string };
+      const { runId } = request.params;
       return service.pairDevice(
         bearerCredential(request.headers.authorization),
         runId,
-        request.body as {
-          participantId: string;
-          connectionId: string;
-          clientId: string;
-          deviceId: string;
-          deviceKey: string;
-          pairingToken: string;
-        },
+        request.body,
       );
     },
   );
@@ -2390,7 +2296,7 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { connectionId } = request.params as { connectionId: string };
+      const { connectionId } = request.params;
       return service.disconnectDevice(
         bearerCredential(request.headers.authorization),
         connectionId,
@@ -2447,7 +2353,7 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { presenceId } = request.params as { presenceId: string };
+      const { presenceId } = request.params;
       return service.presenceReleaseCollectors(
         bearerCredential(request.headers.authorization),
         presenceId,
@@ -2500,15 +2406,11 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { presenceId } = request.params as { presenceId: string };
+      const { presenceId } = request.params;
       return service.checkoutPresence(
         bearerCredential(request.headers.authorization),
         presenceId,
-        request.body as {
-          collectorId: string;
-          authorizationId: string;
-          eventId: string;
-        },
+        request.body,
       );
     },
   );
@@ -2537,11 +2439,11 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { occurrenceId } = request.params as { occurrenceId: string };
+      const { occurrenceId } = request.params;
       return service.participants(
         bearerCredential(request.headers.authorization),
         occurrenceId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -2569,7 +2471,7 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { occurrenceId } = request.params as { occurrenceId: string };
+      const { occurrenceId } = request.params;
       return service.sessionActivityPlan(
         bearerCredential(request.headers.authorization),
         occurrenceId,
@@ -2615,8 +2517,8 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { occurrenceId } = request.params as { occurrenceId: string };
-      const body = request.body as { activityIds: string[] };
+      const { occurrenceId } = request.params;
+      const body = request.body;
       return service.setSessionActivityPlan(
         bearerCredential(request.headers.authorization),
         occurrenceId,
@@ -2650,7 +2552,7 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { occurrenceId } = request.params as { occurrenceId: string };
+      const { occurrenceId } = request.params;
       return service.syncSessionActivityPlan(
         bearerCredential(request.headers.authorization),
         occurrenceId,
@@ -2677,7 +2579,7 @@ export function registerInstructionDeliveryRoutes(
     async (request) =>
       service.facilitatedSessions(
         bearerCredential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
 
@@ -2707,7 +2609,7 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request, reply) => {
-      const { runId } = request.params as { runId: string };
+      const { runId } = request.params;
       reply.header('Cache-Control', 'private, no-store');
       return service.classroomState(
         bearerCredential(request.headers.authorization),
@@ -2716,7 +2618,7 @@ export function registerInstructionDeliveryRoutes(
     },
   );
 
-  app.post<{ Params: { runId: string } }>(
+  app.post(
     '/api/v1/class-runs/:runId/presentation/read',
     {
       schema: {
@@ -2749,7 +2651,7 @@ export function registerInstructionDeliveryRoutes(
     async (request, reply) => {
       const { runId } = request.params;
       reply.header('Cache-Control', 'no-store');
-      const body = request.body as { pairingToken: string };
+      const body = request.body;
       return service.classroomPresentationState(runId, body.pairingToken);
     },
   );
@@ -2810,18 +2712,11 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { runId } = request.params as { runId: string };
+      const { runId } = request.params;
       return service.pairPersonalDevice(
         bearerCredential(request.headers.authorization),
         runId,
-        request.body as {
-          participantId: string;
-          connectionId: string;
-          clientId: string;
-          siteId: string;
-          category: string;
-          pairingToken: string;
-        },
+        request.body,
       );
     },
   );
@@ -2863,11 +2758,11 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { releaseId } = request.params as { releaseId: string };
+      const { releaseId } = request.params;
       return service.closeActivity(
         bearerCredential(request.headers.authorization),
         releaseId,
-        request.body as { eventId: string; requestId: string },
+        request.body,
       );
     },
   );
@@ -2921,17 +2816,11 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { runId } = request.params as { runId: string };
+      const { runId } = request.params;
       return service.controlClassroomMedia(
         bearerCredential(request.headers.authorization),
         runId,
-        request.body as {
-          assetId: string;
-          command: 'play' | 'pause' | 'seek';
-          positionSeconds: number;
-          eventId: string;
-          requestId: string;
-        },
+        request.body,
       );
     },
   );
@@ -2967,7 +2856,7 @@ export function registerInstructionDeliveryRoutes(
       },
     },
     async (request) => {
-      const { connectionId } = request.params as { connectionId: string };
+      const { connectionId } = request.params;
       return service.heartbeatDevice(
         bearerCredential(request.headers.authorization),
         connectionId,

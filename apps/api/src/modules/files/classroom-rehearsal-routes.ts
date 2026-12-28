@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { errorSchema, uuidSchema } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import type { createFileUploadService } from './service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const security = [{ bearerAuth: [] }] as const;
 const errors = {
@@ -16,10 +17,11 @@ const errors = {
 
 /** Authorized rehearsal media for scheduled sessions before a live run opens. */
 export function registerClassroomRehearsalRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   service: ReturnType<typeof createFileUploadService>,
 ): void {
-  app.get<{ Params: { occurrenceId: string } }>(
+  const app = server.withTypeProvider<SchemaTypes>();
+  app.get(
     '/api/v1/class-sessions/:occurrenceId/rehearsal/media',
     {
       schema: {
@@ -67,7 +69,7 @@ export function registerClassroomRehearsalRoutes(
     },
   );
 
-  app.post<{ Params: { occurrenceId: string; assetId: string } }>(
+  app.post(
     '/api/v1/class-sessions/:occurrenceId/rehearsal/media/:assetId/download',
     {
       schema: {

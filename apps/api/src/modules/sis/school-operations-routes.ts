@@ -9,6 +9,7 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { createSchoolOperationsService } from './school-operations-service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const commandErrors = {
   400: errorSchema,
@@ -36,9 +37,10 @@ const instant = { type: 'string', format: 'date-time' } as const;
 const nullableInstant = { ...instant, nullable: true } as const;
 
 export function registerSchoolOperationsRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createSchoolOperationsService(database);
 
   app.get(
@@ -71,7 +73,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.listFieldTrips(
         bearerCredential(request.headers.authorization),
-        (request.query as { operationId: string }).operationId,
+        request.query.operationId,
       ),
   );
 
@@ -153,7 +155,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.getFieldTrip(
         bearerCredential(request.headers.authorization),
-        (request.params as { tripId: string }).tripId,
+        request.params.tripId,
       ),
   );
 
@@ -200,16 +202,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.proposeFieldTrip(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          operationId: string;
-          title: string;
-          destination: string;
-          startsAt: string;
-          endsAt: string;
-          permissionText: string;
-          permissionVersion: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -239,7 +232,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.authorizeFieldTrip(
         bearerCredential(request.headers.authorization),
-        (request.params as { tripId: string }).tripId,
+        request.params.tripId,
       ),
   );
 
@@ -274,8 +267,8 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.inviteFieldTripParticipant(
         bearerCredential(request.headers.authorization),
-        (request.params as { tripId: string }).tripId,
-        request.body as { enrollmentId: string; idempotencyKey: string },
+        request.params.tripId,
+        request.body,
       ),
   );
 
@@ -312,8 +305,8 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.decideFieldTripPermission(
         bearerCredential(request.headers.authorization),
-        (request.params as { participantId: string }).participantId,
-        (request.body as { decision: 'granted' | 'denied' }).decision,
+        request.params.participantId,
+        request.body.decision,
       ),
   );
 
@@ -351,11 +344,8 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.recordFieldTripAttendance(
         bearerCredential(request.headers.authorization),
-        (request.params as { participantId: string }).participantId,
-        request.body as {
-          state: 'present' | 'absent' | 'excused';
-          idempotencyKey: string;
-        },
+        request.params.participantId,
+        request.body,
       ),
   );
 
@@ -385,7 +375,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.completeFieldTrip(
         bearerCredential(request.headers.authorization),
-        (request.params as { tripId: string }).tripId,
+        request.params.tripId,
       ),
   );
 
@@ -418,7 +408,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.listCourseChangeClasses(
         bearerCredential(request.headers.authorization),
-        (request.query as { learnerId: string }).learnerId,
+        request.query.learnerId,
       ),
   );
 
@@ -451,7 +441,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.listFieldTripCandidates(
         bearerCredential(request.headers.authorization),
-        (request.params as { tripId: string }).tripId,
+        request.params.tripId,
       ),
   );
 
@@ -487,7 +477,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.listReleasableRecords(
         bearerCredential(request.headers.authorization),
-        (request.query as { operationId: string }).operationId,
+        request.query.operationId,
       ),
   );
 
@@ -516,7 +506,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.listDiplomaCandidates(
         bearerCredential(request.headers.authorization),
-        (request.query as { operationId: string }).operationId,
+        request.query.operationId,
       ),
   );
 
@@ -549,7 +539,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.listEnrichmentSeasons(
         bearerCredential(request.headers.authorization),
-        (request.query as { operationId?: string }).operationId ?? null,
+        request.query.operationId ?? null,
       ),
   );
 
@@ -584,13 +574,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.requestCourseChange(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          learnerId: string;
-          kind: 'add' | 'drop' | 'withdraw';
-          classId: string;
-          classEnrollmentId?: string | null;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -608,7 +592,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.listCourseChanges(
         bearerCredential(request.headers.authorization),
-        (request.query as { operationId: string }).operationId,
+        request.query.operationId,
         false,
       ),
   );
@@ -652,8 +636,8 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.decideGuardianCourseChange(
         bearerCredential(request.headers.authorization),
-        (request.params as { requestId: string }).requestId,
-        (request.body as { decision: 'approved' | 'declined' }).decision,
+        request.params.requestId,
+        request.body.decision,
       ),
   );
 
@@ -691,13 +675,8 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.decideCourseChange(
         bearerCredential(request.headers.authorization),
-        (request.params as { requestId: string }).requestId,
-        request.body as {
-          decision: 'approved' | 'declined';
-          reason?: string | null;
-          creditMode?: 'credit' | 'noncredit' | 'audit';
-          idempotencyKey: string;
-        },
+        request.params.requestId,
+        request.body,
       ),
   );
 
@@ -737,14 +716,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.requestRecordsTransfer(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          operationId?: string | null;
-          learnerId: string;
-          destinationName: string;
-          destinationEmail?: string | null;
-          lastDay?: string | null;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -762,7 +734,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.listRecordsTransfers(
         bearerCredential(request.headers.authorization),
-        (request.query as { operationId: string }).operationId,
+        request.query.operationId,
         false,
       ),
   );
@@ -815,12 +787,8 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.completeRecordsTransfer(
         bearerCredential(request.headers.authorization),
-        (request.params as { requestId: string }).requestId,
-        request.body as {
-          transcriptId: string;
-          deliveryMethod: string;
-          receipt: string;
-        },
+        request.params.requestId,
+        request.body,
       ),
   );
 
@@ -854,7 +822,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.listCredentialReleases(
         bearerCredential(request.headers.authorization),
-        (request.query as { operationId: string }).operationId,
+        request.query.operationId,
       ),
   );
 
@@ -927,13 +895,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.authorizeCredentialRelease(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          issuanceId: string;
-          recipientId: string;
-          purpose: 'transfer' | 'learner' | 'guardian';
-          expiresAt: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -958,7 +920,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.revokeCredentialRelease(
         bearerCredential(request.headers.authorization),
-        (request.params as { releaseId: string }).releaseId,
+        request.params.releaseId,
       ),
   );
 
@@ -987,7 +949,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.openCredentialRelease(
         bearerCredential(request.headers.authorization),
-        (request.params as { releaseId: string }).releaseId,
+        request.params.releaseId,
       ),
   );
 
@@ -1016,7 +978,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.listCredentialReleaseAccess(
         bearerCredential(request.headers.authorization),
-        (request.params as { releaseId: string }).releaseId,
+        request.params.releaseId,
       ),
   );
 
@@ -1050,12 +1012,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.submitHealthUpdate(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          operationId?: string | null;
-          learnerId: string;
-          details: Record<string, unknown>;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -1073,7 +1030,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.listHealthUpdates(
         bearerCredential(request.headers.authorization),
-        (request.query as { operationId: string }).operationId,
+        request.query.operationId,
         false,
       ),
   );
@@ -1130,11 +1087,8 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.decideHealthUpdate(
         bearerCredential(request.headers.authorization),
-        (request.params as { updateId: string }).updateId,
-        request.body as {
-          decision: 'accepted' | 'returned';
-          note?: string | null;
-        },
+        request.params.updateId,
+        request.body,
       ),
   );
 
@@ -1165,7 +1119,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.listDiplomas(
         bearerCredential(request.headers.authorization),
-        (request.query as { operationId: string }).operationId,
+        request.query.operationId,
       ),
   );
 
@@ -1198,11 +1152,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.issueDiploma(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          studentRecordId: string;
-          decisionId: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -1233,7 +1183,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.listAcademicYears(
         bearerCredential(request.headers.authorization),
-        (request.query as { operationId: string }).operationId,
+        request.query.operationId,
       ),
   );
 
@@ -1275,15 +1225,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.createSchoolGradingPeriod(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          operationId: string;
-          termId: string;
-          code: string;
-          title: string;
-          startsOn: string;
-          endsOn: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -1313,7 +1255,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.activateAcademicYear(
         bearerCredential(request.headers.authorization),
-        (request.params as { yearId: string }).yearId,
+        request.params.yearId,
       ),
   );
 
@@ -1351,8 +1293,8 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.revokeDiploma(
         bearerCredential(request.headers.authorization),
-        (request.params as { issuanceId: string }).issuanceId,
-        request.body as { reason: string; idempotencyKey: string },
+        request.params.issuanceId,
+        request.body,
       ),
   );
 
@@ -1382,7 +1324,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.listWebsiteInquiries(
         bearerCredential(request.headers.authorization),
-        (request.query as { operationId: string }).operationId,
+        request.query.operationId,
       ),
   );
 
@@ -1418,9 +1360,7 @@ export function registerSchoolOperationsRoutes(
       },
     },
     async (request) =>
-      service.listPublicWebsiteInquiryForms(
-        (request.params as { hostname: string }).hostname,
-      ),
+      service.listPublicWebsiteInquiryForms(request.params.hostname),
   );
 
   app.post(
@@ -1468,17 +1408,7 @@ export function registerSchoolOperationsRoutes(
       },
     },
     async (request) =>
-      service.submitPublicWebsiteInquiry(
-        (request.params as { hostname: string }).hostname,
-        request.body as {
-          formId: string;
-          versionId: string;
-          name: string;
-          email: string;
-          message: string;
-          idempotencyKey: string;
-        },
-      ),
+      service.submitPublicWebsiteInquiry(request.params.hostname, request.body),
   );
 
   app.get(
@@ -1518,9 +1448,7 @@ export function registerSchoolOperationsRoutes(
       },
     },
     async (request) =>
-      service.listPublicEnrichmentSeasons(
-        (request.params as { hostname: string }).hostname,
-      ),
+      service.listPublicEnrichmentSeasons(request.params.hostname),
   );
 
   app.get(
@@ -1616,8 +1544,8 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.setMyFavoriteSite(
         bearerCredential(request.headers.authorization),
-        (request.params as { siteId: string }).siteId,
-        (request.body as { favorite: boolean }).favorite,
+        request.params.siteId,
+        request.body.favorite,
       ),
   );
 
@@ -1685,13 +1613,7 @@ export function registerSchoolOperationsRoutes(
     async (request) =>
       service.decideMySiteContactShare(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          siteId: string;
-          purpose: 'enrollment' | 'family_contact' | 'staff_contact';
-          decision: 'granted' | 'revoked';
-          shareId?: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 }

@@ -15,12 +15,8 @@ import {
   workspaceSchema,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
-import type { EmailProof, EmailPurpose } from './email-challenge.js';
-import type {
-  AccountSignupRequest,
-  IdentityService,
-  SiteSignupRequest,
-} from './service.js';
+import type { IdentityService } from './service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const sessionSchema = {
   type: 'object',
@@ -125,9 +121,10 @@ function selectedOrganization(request: FastifyRequest): string | undefined {
 }
 
 export function registerIdentityRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   service: IdentityService,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   registerProfessionalProfileRoutes(app, service);
   const email = { type: 'string', format: 'email', maxLength: 254 } as const;
   const proof = {
@@ -140,7 +137,7 @@ export function registerIdentityRoutes(
     401: errorSchema,
     429: errorSchema,
     503: errorSchema,
-  };
+  } as const;
   app.post(
     '/api/v1/auth/email-codes',
     {
@@ -168,10 +165,7 @@ export function registerIdentityRoutes(
       },
     },
     async (request, reply) => {
-      const { email, purpose } = request.body as {
-        email: string;
-        purpose: EmailPurpose;
-      };
+      const { email, purpose } = request.body;
       return reply
         .header('Cache-Control', 'no-store')
         .status(202)
@@ -199,7 +193,7 @@ export function registerIdentityRoutes(
         .status(201)
         .send(
           await service.signInByEmail(
-            request.body as EmailProof,
+            request.body,
             request.ip,
             deviceMarker(request),
           ),
@@ -267,12 +261,7 @@ export function registerIdentityRoutes(
       reply
         .header('Cache-Control', 'no-store')
         .status(202)
-        .send(
-          await service.requestSiteSignup(
-            request.body as SiteSignupRequest,
-            request.ip,
-          ),
-        ),
+        .send(await service.requestSiteSignup(request.body, request.ip)),
   );
   app.post(
     '/api/v1/site-signups/:challengeId/completion',
@@ -322,12 +311,8 @@ export function registerIdentityRoutes(
       },
     },
     async (request, reply) => {
-      const { challengeId } = request.params as { challengeId: string };
-      const body = request.body as {
-        email: string;
-        code: string;
-        accessCode: string;
-      };
+      const { challengeId } = request.params;
+      const body = request.body;
       return reply
         .header('Cache-Control', 'no-store')
         .status(201)
@@ -340,7 +325,7 @@ export function registerIdentityRoutes(
         );
     },
   );
-  app.post<{ Body: AccountSignupRequest }>(
+  app.post(
     '/api/v1/account-signups',
     {
       schema: {
@@ -377,10 +362,7 @@ export function registerIdentityRoutes(
         .status(202)
         .send(await service.requestAccountSignup(request.body, request.ip)),
   );
-  app.post<{
-    Params: { challengeId: string };
-    Body: { email: string; code: string; accessCode: string };
-  }>(
+  app.post(
     '/api/v1/account-signups/:challengeId/completion',
     {
       schema: {
@@ -448,12 +430,7 @@ export function registerIdentityRoutes(
     async (request, reply) =>
       reply
         .header('Cache-Control', 'no-store')
-        .send(
-          await service.resetPassword(
-            request.body as EmailProof & { accessCode: string },
-            request.ip,
-          ),
-        ),
+        .send(await service.resetPassword(request.body, request.ip)),
   );
 
   app.post(
@@ -488,8 +465,7 @@ export function registerIdentityRoutes(
       },
     },
     async (request, reply) => {
-      const body = request.body as
-        { idToken: string } | { email: string; accessCode: string };
+      const body = request.body;
       const result = await service.authenticate(
         body,
         request.ip,
@@ -532,7 +508,7 @@ export function registerIdentityRoutes(
         .status(201)
         .send(
           await service.completeTwoStepSignIn(
-            request.body as EmailProof,
+            request.body,
             request.ip,
             selectedOrganization(request),
             deviceMarker(request),
@@ -566,11 +542,7 @@ export function registerIdentityRoutes(
       },
     },
     async (request, reply) => {
-      const body = request.body as {
-        email: string;
-        invitationCode: string;
-        accessCode: string;
-      };
+      const body = request.body;
       return reply
         .status(201)
         .send(
@@ -627,8 +599,7 @@ export function registerIdentityRoutes(
     },
     async (request, reply) => {
       const credential = bearerCredential(request.headers.authorization);
-      const body = request.body as
-        { accessCode: string } | { challengeId: string; code: string };
+      const body = request.body;
       return reply
         .header('Cache-Control', 'no-store')
         .send(
@@ -755,7 +726,7 @@ export function registerIdentityRoutes(
       },
     },
     async (request) => {
-      const body = request.body as { grantId: string };
+      const body = request.body;
       return service.select(
         bearerCredential(request.headers.authorization),
         body.grantId,
@@ -817,7 +788,7 @@ export function registerIdentityRoutes(
     async (request) =>
       service.dependents(
         bearerCredential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
 
@@ -851,7 +822,7 @@ export function registerIdentityRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { authorityId: string };
+      const params = request.params;
       return service.revokeGuardian(
         bearerCredential(request.headers.authorization),
         params.authorityId,
@@ -862,9 +833,10 @@ export function registerIdentityRoutes(
 
 /** Register with the owning Identity module when the SDK contract is generated. */
 export function registerProfessionalProfileRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   service: IdentityService,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const tags = ['Identity'];
   const security = [{ bearerAuth: [] }];
   const errors = {
@@ -874,7 +846,7 @@ export function registerProfessionalProfileRoutes(
     404: errorSchema,
     409: errorSchema,
     422: errorSchema,
-  };
+  } as const;
   const fields = {
     displayName: { type: 'string', minLength: 1, maxLength: 200 },
     title: { type: 'string', minLength: 1, maxLength: 200 },
@@ -884,7 +856,7 @@ export function registerProfessionalProfileRoutes(
       maxItems: 20,
       items: { type: 'string', minLength: 1, maxLength: 100 },
     },
-  };
+  } as const;
   const receipt = recordSchemaOf({
     id: uuidSchema,
     revision: { type: 'integer', minimum: 1 },
@@ -918,9 +890,7 @@ export function registerProfessionalProfileRoutes(
     },
   );
 
-  app.post<{
-    Body: Parameters<IdentityService['saveProfessionalProfile']>[1];
-  }>(
+  app.post(
     base + '/versions',
     {
       schema: {
@@ -942,9 +912,7 @@ export function registerProfessionalProfileRoutes(
       ),
   );
 
-  app.post<{
-    Body: Parameters<IdentityService['grantProfessionalProfilePublication']>[1];
-  }>(
+  app.post(
     base + '/publication-grants',
     {
       preValidation: (request, _reply, done) => {
@@ -978,10 +946,7 @@ export function registerProfessionalProfileRoutes(
       ),
   );
 
-  app.post<{
-    Params: { consentId: string };
-    Body: { idempotencyKey: string };
-  }>(
+  app.post(
     base + '/publication-grants/:consentId/revocation',
     {
       schema: {

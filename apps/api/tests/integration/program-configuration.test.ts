@@ -1308,34 +1308,51 @@ void test(
       assert.equal(shown.data?.settings.pricing.priceModel, 'free');
       // Someone reading the page joins where registration is open to anyone.
       assert.deepEqual(shown.data?.offerings, []);
-      const joinable = randomUUID();
-      const siteId = randomUUID();
-      psql(
-        database,
-        `INSERT INTO deployments(id,operation_id,offering_version_id,name,state)
-           SELECT x.id, '${outsider.site.operationId}', ov.id, 'Across town', 'active'
-             FROM offering_versions ov,
-                  (VALUES ('${joinable}'::uuid), (gen_random_uuid())) x(id)
-            WHERE ov.offering_id='${published.data?.offeringId}';
-         INSERT INTO sites(id,owner_id,name,kind,status,timezone)
-           VALUES('${siteId}','${outsider.site.organizationId}','North Hall','physical','active','America/New_York');
-         INSERT INTO deployment_sites(id,deployment_id,site_id)
-           VALUES(gen_random_uuid(),'${joinable}','${siteId}');
-         INSERT INTO registration_windows(id,deployment_id,opens_at,audience,eligibility,state)
-           SELECT gen_random_uuid(), d.id, now()-interval '1 day',
-                  CASE WHEN d.id='${joinable}' THEN 'open' ELSE 'invited' END, '{}', 'open'
-             FROM deployments d WHERE d.name='Across town';`,
-      );
-      assert.deepEqual((await publicPage()).data?.offerings, [
+      const appointment = randomUUID();
+      const appointed = await client.POST(
+        '/api/v1/organizations/{organizationId}/role-assignments',
         {
-          deploymentId: joinable,
-          organizationName: 'Other Center',
-          siteNames: ['North Hall'],
-          startsAt: null,
-          endsAt: null,
-          registrationClosesAt: null,
+          headers,
+          params: { path: org },
+          body: {
+            assignmentId: appointment,
+            personId: founder.personId,
+            roleCode: 'registrar',
+            scopeKind: 'operation',
+            scopeId: founder.site.operationId,
+          },
         },
-      ]);
+      );
+      assert.equal(
+        appointed.response.status,
+        201,
+        JSON.stringify(appointed.error),
+      );
+      await client.POST('/api/v1/role-assignments/{assignmentId}/acceptance', {
+        headers,
+        params: { path: { assignmentId: appointment } },
+      });
+      const joinable = await client.POST(
+        '/api/v1/classes/{classId}/registration',
+        {
+          headers,
+          params: { path: { classId } },
+          body: {
+            open: true,
+            audience: 'open',
+            idempotencyKey: 'makers-lab-open-01',
+          },
+        },
+      );
+      assert.equal(
+        joinable.response.status,
+        200,
+        JSON.stringify(joinable.error),
+      );
+      const offered = (await publicPage()).data?.offerings;
+      assert.equal(offered?.length, 1);
+      assert.equal(offered?.[0]?.deploymentId, deploymentId);
+      assert.equal(offered?.[0]?.siteNames.length, 1);
       const down = await release('page-state', 'page-down-000001', 3, false);
       assert.equal(down.data?.pageLive, false);
       assert.equal((await publicPage()).response.status, 404);

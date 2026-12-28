@@ -18,12 +18,9 @@ import { localDateTimeInput } from '../lib/personal-calendar.js';
 import { formatDateTime } from '../lib/format.js';
 import { useUnsavedChangesRegistration } from '../lib/unsaved-changes.js';
 import type { paths } from '@becomuna/sdk';
+import { messageOf } from '../lib/error-message.js';
 type StaffAssignment =
   paths['/api/v1/classes/{classId}/staff-assignments']['get']['responses'][200]['content']['application/json']['items'][number];
-
-function messageOf(error: unknown): string | undefined {
-  return error instanceof Error ? error.message : undefined;
-}
 
 export function AssignmentAuthoringPanel({
   classId,

@@ -9,6 +9,7 @@ import {
 } from '../../foundation/http.js';
 import { learningProjections } from './contracts.js';
 import { createLearningService } from './service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const learnerGrantReceipt = {
   type: 'object',
@@ -18,9 +19,10 @@ const learnerGrantReceipt = {
 } as const;
 
 export function registerLearningRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createLearningService(database);
 
   const awardErrors = {
@@ -61,8 +63,8 @@ export function registerLearningRoutes(
     async (request) =>
       service.teacherPeriodCheckpoints(
         bearerCredential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
-        request.query as { limit?: number; cursor?: string },
+        request.params.classId,
+        request.query,
       ),
   );
   app.get(
@@ -81,12 +83,12 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const path = request.params as { classId: string; checkpointId: string };
+      const path = request.params;
       return service.teacherPeriodPreview(
         bearerCredential(request.headers.authorization),
         path.classId,
         path.checkpointId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -129,14 +131,12 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const path = request.params as { classId: string; checkpointId: string };
+      const path = request.params;
       return service.finalizeTeacherPeriodGrades(
         bearerCredential(request.headers.authorization),
         path.classId,
         path.checkpointId,
-        request.body as Parameters<
-          typeof service.finalizeTeacherPeriodGrades
-        >[3],
+        request.body,
       );
     },
   );
@@ -180,19 +180,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { classId } = request.params as { classId: string };
+      const { classId } = request.params;
       return service.awardVersions(
         bearerCredential(request.headers.authorization),
         classId,
-        request.query as {
-          permission:
-            | 'author_learning_credential'
-            | 'approve_learning_credential'
-            | 'issue_learning_credential'
-            | 'revoke_learning_credential';
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
       );
     },
   );
@@ -213,11 +205,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { classId } = request.params as { classId: string };
+      const { classId } = request.params;
       return service.awardEligibleOutcomes(
         bearerCredential(request.headers.authorization),
         classId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -245,16 +237,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { classId } = request.params as { classId: string };
+      const { classId } = request.params;
       return service.awardIssuances(
         bearerCredential(request.headers.authorization),
         classId,
-        request.query as {
-          permission:
-            'issue_learning_credential' | 'revoke_learning_credential';
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
       );
     },
   );
@@ -294,14 +281,8 @@ export function registerLearningRoutes(
       },
     },
     async (request, reply) => {
-      const { classId } = request.params as { classId: string };
-      const body = request.body as {
-        definitionId?: string;
-        revision: number;
-        title: string;
-        kind: 'completion_certificate' | 'digital_badge';
-        idempotencyKey: string;
-      };
+      const { classId } = request.params;
+      const body = request.body;
       const result = await service.createAwardDraft(
         bearerCredential(request.headers.authorization),
         classId,
@@ -342,11 +323,8 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { classId, versionId } = request.params as {
-        classId: string;
-        versionId: string;
-      };
-      const { state } = request.body as { state: 'published' | 'retired' };
+      const { classId, versionId } = request.params;
+      const { state } = request.body;
       return service.transitionAwardVersion(
         bearerCredential(request.headers.authorization),
         classId,
@@ -379,16 +357,11 @@ export function registerLearningRoutes(
       },
     },
     async (request, reply) => {
-      const { classId } = request.params as { classId: string };
+      const { classId } = request.params;
       const result = await service.issueAward(
         bearerCredential(request.headers.authorization),
         classId,
-        request.body as {
-          versionId: string;
-          outcomeId: string;
-          priorIssuanceId?: string | null;
-          idempotencyKey: string;
-        },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -419,11 +392,8 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { classId, issuanceId } = request.params as {
-        classId: string;
-        issuanceId: string;
-      };
-      const { reason } = request.body as { reason: string };
+      const { classId, issuanceId } = request.params;
+      const { reason } = request.body;
       return service.revokeAward(
         bearerCredential(request.headers.authorization),
         classId,
@@ -471,19 +441,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { deploymentId } = request.params as { deploymentId: string };
+      const { deploymentId } = request.params;
       return service.deploymentAwardVersions(
         bearerCredential(request.headers.authorization),
         deploymentId,
-        request.query as {
-          permission:
-            | 'author_learning_credential'
-            | 'approve_learning_credential'
-            | 'issue_learning_credential'
-            | 'revoke_learning_credential';
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
       );
     },
   );
@@ -519,11 +481,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { deploymentId } = request.params as { deploymentId: string };
+      const { deploymentId } = request.params;
       return service.deploymentAwardClasses(
         bearerCredential(request.headers.authorization),
         deploymentId,
-        request.query as Parameters<typeof service.deploymentAwardClasses>[2],
+        request.query,
       );
     },
   );
@@ -548,11 +510,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { deploymentId } = request.params as { deploymentId: string };
+      const { deploymentId } = request.params;
       return service.deploymentAwardEligibleEnrollments(
         bearerCredential(request.headers.authorization),
         deploymentId,
-        request.query as { versionId: string; limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -580,16 +542,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { deploymentId } = request.params as { deploymentId: string };
+      const { deploymentId } = request.params;
       return service.deploymentAwardIssuances(
         bearerCredential(request.headers.authorization),
         deploymentId,
-        request.query as {
-          permission:
-            'issue_learning_credential' | 'revoke_learning_credential';
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
       );
     },
   );
@@ -648,16 +605,8 @@ export function registerLearningRoutes(
       },
     },
     async (request, reply) => {
-      const { deploymentId } = request.params as { deploymentId: string };
-      const body = request.body as {
-        definitionId?: string;
-        requiredClassIds: string[];
-        minimumVerifiedMinutes?: number | null;
-        revision: number;
-        title: string;
-        kind: 'completion_certificate' | 'digital_badge';
-        idempotencyKey: string;
-      };
+      const { deploymentId } = request.params;
+      const body = request.body;
       const result = await service.createDeploymentAwardDraft(
         bearerCredential(request.headers.authorization),
         deploymentId,
@@ -698,11 +647,8 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { deploymentId, versionId } = request.params as {
-        deploymentId: string;
-        versionId: string;
-      };
-      const { state } = request.body as { state: 'published' | 'retired' };
+      const { deploymentId, versionId } = request.params;
+      const { state } = request.body;
       return service.transitionDeploymentAwardVersion(
         bearerCredential(request.headers.authorization),
         deploymentId,
@@ -735,16 +681,11 @@ export function registerLearningRoutes(
       },
     },
     async (request, reply) => {
-      const { deploymentId } = request.params as { deploymentId: string };
+      const { deploymentId } = request.params;
       const result = await service.issueDeploymentAward(
         bearerCredential(request.headers.authorization),
         deploymentId,
-        request.body as {
-          versionId: string;
-          enrollmentId: string;
-          priorIssuanceId?: string | null;
-          idempotencyKey: string;
-        },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -775,11 +716,8 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { deploymentId, issuanceId } = request.params as {
-        deploymentId: string;
-        issuanceId: string;
-      };
-      const { reason } = request.body as { reason: string };
+      const { deploymentId, issuanceId } = request.params;
+      const { reason } = request.body;
       return service.revokeDeploymentAward(
         bearerCredential(request.headers.authorization),
         deploymentId,
@@ -815,12 +753,7 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const query = request.query as {
-        issuerId: string;
-        operationId?: string;
-        limit?: number;
-        cursor?: string;
-      };
+      const query = request.query;
       return service.sourceBackedCredentials(
         bearerCredential(request.headers.authorization),
         query.issuerId,
@@ -884,10 +817,8 @@ export function registerLearningRoutes(
     async (request) =>
       service.grantLearnerGradebookAccess(
         bearerCredential(request.headers.authorization),
-        request.params as { organizationId: string; operationId: string },
-        request.body as Parameters<
-          typeof service.grantLearnerGradebookAccess
-        >[2],
+        request.params,
+        request.body,
       ),
   );
 
@@ -931,12 +862,8 @@ export function registerLearningRoutes(
     async (request) =>
       service.revokeLearnerGradebookAccess(
         bearerCredential(request.headers.authorization),
-        request.params as {
-          organizationId: string;
-          operationId: string;
-          grantId: string;
-        },
-        request.body as { reason: string },
+        request.params,
+        request.body,
       ),
   );
 
@@ -963,8 +890,8 @@ export function registerLearningRoutes(
     async (request) =>
       service.listLearnerCredentialGrants(
         bearerCredential(request.headers.authorization),
-        request.params as { organizationId: string; operationId: string },
-        request.query as { limit?: number; cursor?: string },
+        request.params,
+        request.query,
       ),
   );
 
@@ -1023,10 +950,8 @@ export function registerLearningRoutes(
     async (request) =>
       service.grantLearnerCredentialAccess(
         bearerCredential(request.headers.authorization),
-        request.params as { organizationId: string; operationId: string },
-        request.body as Parameters<
-          typeof service.grantLearnerCredentialAccess
-        >[2],
+        request.params,
+        request.body,
       ),
   );
 
@@ -1070,12 +995,8 @@ export function registerLearningRoutes(
     async (request) =>
       service.revokeLearnerCredentialAccess(
         bearerCredential(request.headers.authorization),
-        request.params as {
-          organizationId: string;
-          operationId: string;
-          grantId: string;
-        },
-        request.body as { reason: string },
+        request.params,
+        request.body,
       ),
   );
 
@@ -1113,16 +1034,11 @@ export function registerLearningRoutes(
       },
     },
     async (request, reply) => {
-      const { classId } = request.params as { classId: string };
+      const { classId } = request.params;
       const result = await service.createAssignment(
         bearerCredential(request.headers.authorization),
         classId,
-        request.body as {
-          title: string;
-          instructions: string;
-          dueAt?: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -1163,16 +1079,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { assignmentId } = request.params as { assignmentId: string };
+      const { assignmentId } = request.params;
       return service.updateAssignment(
         bearerCredential(request.headers.authorization),
         assignmentId,
-        request.body as {
-          expectedRevision: number;
-          title: string;
-          instructions: string;
-          dueAt?: string;
-        },
+        request.body,
       );
     },
   );
@@ -1221,16 +1132,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { assignmentId } = request.params as { assignmentId: string };
+      const { assignmentId } = request.params;
       return service.publishAssignment(
         bearerCredential(request.headers.authorization),
         assignmentId,
-        request.body as {
-          revisionId: string;
-          maxPoints: string;
-          recipientEnrollmentIds?: string[];
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -1257,11 +1163,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { classId } = request.params as { classId: string };
+      const { classId } = request.params;
       return service.curriculum(
         bearerCredential(request.headers.authorization),
         classId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -1287,7 +1193,7 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { classId } = request.params as { classId: string };
+      const { classId } = request.params;
       return service.progress(
         bearerCredential(request.headers.authorization),
         classId,
@@ -1324,15 +1230,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { classId } = request.params as { classId: string };
+      const { classId } = request.params;
       return service.notes(
         bearerCredential(request.headers.authorization),
         classId,
-        request.query as {
-          lessonId?: string;
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
       );
     },
   );
@@ -1374,19 +1276,12 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { enrollmentId, lessonId } = request.params as {
-        enrollmentId: string;
-        lessonId: string;
-      };
+      const { enrollmentId, lessonId } = request.params;
       return service.saveNote(
         bearerCredential(request.headers.authorization),
         enrollmentId,
         lessonId,
-        request.body as {
-          expectedRevision: number;
-          body: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -1414,11 +1309,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classId: string };
+      const params = request.params;
       return service.assignments(
         bearerCredential(request.headers.authorization),
         params.classId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -1461,12 +1356,8 @@ export function registerLearningRoutes(
       },
     },
     async (request, reply) => {
-      const params = request.params as { assignmentId: string };
-      const body = request.body as {
-        response: Record<string, unknown>;
-        uploadIds?: string[];
-        idempotencyKey: string;
-      };
+      const params = request.params;
+      const body = request.body;
       const result = await service.submit(
         bearerCredential(request.headers.authorization),
         params.assignmentId,
@@ -1501,8 +1392,8 @@ export function registerLearningRoutes(
     async (request) =>
       service.mySubmissions(
         bearerCredential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
-        request.query as { limit?: number; cursor?: string },
+        request.params.classId,
+        request.query,
       ),
   );
 
@@ -1531,8 +1422,8 @@ export function registerLearningRoutes(
     async (request) =>
       service.staffAssignments(
         bearerCredential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
-        request.query as { limit?: number; cursor?: string },
+        request.params.classId,
+        request.query,
       ),
   );
 
@@ -1561,8 +1452,8 @@ export function registerLearningRoutes(
     async (request) =>
       service.staffGradebook(
         bearerCredential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
-        request.query as { limit?: number; cursor?: string },
+        request.params.classId,
+        request.query,
       ),
   );
 
@@ -1591,8 +1482,8 @@ export function registerLearningRoutes(
     async (request) =>
       service.staffOutstandingWork(
         bearerCredential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
-        request.query as { limit?: number; cursor?: string },
+        request.params.classId,
+        request.query,
       ),
   );
 
@@ -1630,19 +1521,12 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        classId: string;
-        evaluationId: string;
-      };
+      const params = request.params;
       return service.recordMissingWork(
         bearerCredential(request.headers.authorization),
         params.classId,
         params.evaluationId,
-        request.body as {
-          expectedHead: number;
-          reason?: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -1670,11 +1554,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classId: string };
+      const params = request.params;
       return service.submissions(
         bearerCredential(request.headers.authorization),
         params.classId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -1718,17 +1602,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { submissionId: string };
+      const params = request.params;
       return service.grade(
         bearerCredential(request.headers.authorization),
         params.submissionId,
-        request.body as {
-          points: string;
-          feedback: string;
-          reason?: string;
-          expectedHead: number;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -1755,7 +1633,7 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { revisionId: string };
+      const params = request.params;
       return service.release(
         bearerCredential(request.headers.authorization),
         params.revisionId,
@@ -1786,11 +1664,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classId: string };
+      const params = request.params;
       return service.gradebook(
         bearerCredential(request.headers.authorization),
         params.classId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -1822,7 +1700,7 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { scoringAssignmentId: string };
+      const params = request.params;
       return service.scoreKeyedResponses(
         bearerCredential(request.headers.authorization),
         params.scoringAssignmentId,
@@ -1876,20 +1754,12 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        classId: string;
-        evaluationId: string;
-      };
+      const params = request.params;
       return service.reopenAssignedWork(
         bearerCredential(request.headers.authorization),
         params.classId,
         params.evaluationId,
-        request.body as {
-          submissionId?: string;
-          note: string;
-          submitBy: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -1919,7 +1789,7 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { assignmentId: string };
+      const params = request.params;
       return service.myAssignmentWork(
         bearerCredential(request.headers.authorization),
         params.assignmentId,
@@ -1952,7 +1822,7 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classId: string };
+      const params = request.params;
       return service.missingWorkRule(
         bearerCredential(request.headers.authorization),
         params.classId,
@@ -1995,11 +1865,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classId: string };
+      const params = request.params;
       return service.setMissingWorkRule(
         bearerCredential(request.headers.authorization),
         params.classId,
-        request.body as { active: boolean; afterHours: number },
+        request.body,
       );
     },
   );
@@ -2029,12 +1899,12 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { learnerId: string; classId: string };
+      const params = request.params;
       return service.learnerClassAssignments(
         bearerCredential(request.headers.authorization),
         params.learnerId,
         params.classId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -2061,15 +1931,12 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { learnerId, classId } = request.params as {
-        learnerId: string;
-        classId: string;
-      };
+      const { learnerId, classId } = request.params;
       return service.guardianGradebook(
         bearerCredential(request.headers.authorization),
         learnerId,
         classId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -2112,11 +1979,11 @@ export function registerLearningRoutes(
       },
     },
     async (request, reply) => {
-      const { enrollmentId } = request.params as { enrollmentId: string };
+      const { enrollmentId } = request.params;
       const result = await service.startStudy(
         bearerCredential(request.headers.authorization),
         enrollmentId,
-        request.body as { clientId: string; idempotencyKey: string },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -2158,17 +2025,11 @@ export function registerLearningRoutes(
       },
     },
     async (request, reply) => {
-      const { studyId } = request.params as { studyId: string };
+      const { studyId } = request.params;
       const result = await service.recordStudyActivity(
         bearerCredential(request.headers.authorization),
         studyId,
-        request.body as {
-          activityId: string;
-          eventKey: string;
-          kind: string;
-          occurredAt: string;
-          payload: Record<string, unknown>;
-        },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -2197,7 +2058,7 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { studyId } = request.params as { studyId: string };
+      const { studyId } = request.params;
       return service.endStudy(
         bearerCredential(request.headers.authorization),
         studyId,
@@ -2235,15 +2096,12 @@ export function registerLearningRoutes(
       },
     },
     async (request, reply) => {
-      const { studyId, activityId } = request.params as {
-        studyId: string;
-        activityId: string;
-      };
+      const { studyId, activityId } = request.params;
       const result = await service.completeActivity(
         bearerCredential(request.headers.authorization),
         studyId,
         activityId,
-        request.body as { idempotencyKey: string },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -2289,17 +2147,11 @@ export function registerLearningRoutes(
       },
     },
     async (request, reply) => {
-      const { administrationId } = request.params as {
-        administrationId: string;
-      };
+      const { administrationId } = request.params;
       const result = await service.startAssessment(
         bearerCredential(request.headers.authorization),
         administrationId,
-        request.body as {
-          enrollmentId: string;
-          grantId?: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -2361,17 +2213,11 @@ export function registerLearningRoutes(
       },
     },
     async (request, reply) => {
-      const { bankId } = request.params as { bankId: string };
+      const { bankId } = request.params;
       const result = await service.authorAssessmentItem(
         bearerCredential(request.headers.authorization),
         bankId,
-        request.body as {
-          kind: string;
-          prompt: Record<string, unknown>;
-          maxPoints: string;
-          scoringKey: Record<string, unknown>;
-          idempotencyKey: string;
-        },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -2400,7 +2246,7 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { versionId } = request.params as { versionId: string };
+      const { versionId } = request.params;
       return service.publishAssessmentItem(
         bearerCredential(request.headers.authorization),
         versionId,
@@ -2451,13 +2297,7 @@ export function registerLearningRoutes(
     async (request, reply) => {
       const result = await service.authorAssessmentForm(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          ownerId: string;
-          title: string;
-          configuration: Record<string, unknown>;
-          itemVersionIds: string[];
-          idempotencyKey: string;
-        },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -2486,7 +2326,7 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { versionId } = request.params as { versionId: string };
+      const { versionId } = request.params;
       return service.publishAssessmentForm(
         bearerCredential(request.headers.authorization),
         versionId,
@@ -2539,19 +2379,11 @@ export function registerLearningRoutes(
       },
     },
     async (request, reply) => {
-      const { classId } = request.params as { classId: string };
+      const { classId } = request.params;
       const result = await service.createAssessmentAdministration(
         bearerCredential(request.headers.authorization),
         classId,
-        request.body as {
-          assessmentVersionId: string;
-          opensAt: string;
-          closesAt?: string;
-          purpose: 'formative' | 'assessed';
-          requiresAccessGrant: boolean;
-          requiresResultReview: boolean;
-          idempotencyKey: string;
-        },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -2580,9 +2412,7 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { administrationId } = request.params as {
-        administrationId: string;
-      };
+      const { administrationId } = request.params;
       return service.openAssessmentAdministration(
         bearerCredential(request.headers.authorization),
         administrationId,
@@ -2614,11 +2444,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { classId } = request.params as { classId: string };
+      const { classId } = request.params;
       return service.classRoleCandidates(
         bearerCredential(request.headers.authorization),
         classId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -2664,19 +2494,11 @@ export function registerLearningRoutes(
       },
     },
     async (request, reply) => {
-      const { administrationId } = request.params as {
-        administrationId: string;
-      };
+      const { administrationId } = request.params;
       const result = await service.appointAssessmentScorer(
         bearerCredential(request.headers.authorization),
         administrationId,
-        request.body as {
-          scorerId: string;
-          roleAssignmentId: string;
-          validFrom: string;
-          validTo?: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -2718,19 +2540,11 @@ export function registerLearningRoutes(
       },
     },
     async (request, reply) => {
-      const { administrationId } = request.params as {
-        administrationId: string;
-      };
+      const { administrationId } = request.params;
       const result = await service.grantAssessmentAccess(
         bearerCredential(request.headers.authorization),
         administrationId,
-        request.body as {
-          enrollmentId: string;
-          validFrom: string;
-          validTo: string;
-          evidenceId?: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -2758,13 +2572,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { scoringAssignmentId } = request.params as {
-        scoringAssignmentId: string;
-      };
+      const { scoringAssignmentId } = request.params;
       return service.scoringResponses(
         bearerCredential(request.headers.authorization),
         scoringAssignmentId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -2813,16 +2625,11 @@ export function registerLearningRoutes(
       },
     },
     async (request, reply) => {
-      const { responseId } = request.params as { responseId: string };
+      const { responseId } = request.params;
       const result = await service.scoreAssessmentResponse(
         bearerCredential(request.headers.authorization),
         responseId,
-        request.body as {
-          scoringAssignmentId: string;
-          expectedRevision: number;
-          points: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -2861,11 +2668,11 @@ export function registerLearningRoutes(
       },
     },
     async (request, reply) => {
-      const { attemptId } = request.params as { attemptId: string };
+      const { attemptId } = request.params;
       const result = await service.finalizeAssessment(
         bearerCredential(request.headers.authorization),
         attemptId,
-        request.body as { expectedRevision: number; idempotencyKey: string },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -2910,17 +2717,11 @@ export function registerLearningRoutes(
       },
     },
     async (request, reply) => {
-      const { resultId } = request.params as { resultId: string };
+      const { resultId } = request.params;
       const result = await service.reviewAssessment(
         bearerCredential(request.headers.authorization),
         resultId,
-        request.body as {
-          roleAssignmentId: string;
-          decision: 'accepted' | 'returned' | 'rejected';
-          reason?: string;
-          evidenceId?: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -2961,16 +2762,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { resultId } = request.params as { resultId: string };
+      const { resultId } = request.params;
       return service.adoptAssessment(
         bearerCredential(request.headers.authorization),
         resultId,
-        request.body as {
-          reviewId: string;
-          expectedHead: number;
-          feedback?: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -3035,7 +2831,7 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { classId } = request.params as { classId: string };
+      const { classId } = request.params;
       return service.myOpenAssessments(
         bearerCredential(request.headers.authorization),
         classId,
@@ -3066,11 +2862,11 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { attemptId } = request.params as { attemptId: string };
+      const { attemptId } = request.params;
       return service.assessmentItems(
         bearerCredential(request.headers.authorization),
         attemptId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -3119,19 +2915,12 @@ export function registerLearningRoutes(
       },
     },
     async (request, reply) => {
-      const { attemptId, itemId } = request.params as {
-        attemptId: string;
-        itemId: string;
-      };
+      const { attemptId, itemId } = request.params;
       const result = await service.saveAssessment(
         bearerCredential(request.headers.authorization),
         attemptId,
         itemId,
-        request.body as {
-          expectedRevision: number;
-          response: Record<string, unknown>;
-          idempotencyKey: string;
-        },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -3170,7 +2959,7 @@ export function registerLearningRoutes(
       },
     },
     async (request) => {
-      const { attemptId } = request.params as { attemptId: string };
+      const { attemptId } = request.params;
       return service.submitAssessment(
         bearerCredential(request.headers.authorization),
         attemptId,

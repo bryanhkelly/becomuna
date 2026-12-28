@@ -27,6 +27,7 @@ import {
 } from './private-document.js';
 import type { FileScanner } from './quarantine.js';
 import type { FileStorage } from './storage.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 /** The private documents a family adds to an application, and their review. */
 
@@ -278,15 +279,16 @@ function createApplicationDocumentService(
 }
 
 export function registerApplicationDocumentRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   storage: FileStorage | undefined,
   scanner: FileScanner | undefined,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createApplicationDocumentService(database, storage, scanner);
   const documents = '/api/v1/applications/:applicationId/documents';
 
-  app.get<{ Params: { applicationId: string } }>(
+  app.get(
     documents,
     {
       schema: {
@@ -326,10 +328,7 @@ export function registerApplicationDocumentRoutes(
       ),
   );
 
-  app.post<{
-    Params: { applicationId: string };
-    Body: Parameters<typeof service.reserveDocument>[2];
-  }>(
+  app.post(
     `${documents}/uploads`,
     {
       schema: {
@@ -382,7 +381,7 @@ export function registerApplicationDocumentRoutes(
     },
   );
 
-  app.post<{ Params: { applicationId: string; documentId: string } }>(
+  app.post(
     `${documents}/:documentId/finish`,
     {
       schema: {
@@ -404,7 +403,7 @@ export function registerApplicationDocumentRoutes(
       ),
   );
 
-  app.get<{ Params: { applicationId: string; documentId: string } }>(
+  app.get(
     `${documents}/:documentId/file`,
     {
       schema: {
@@ -433,7 +432,7 @@ export function registerApplicationDocumentRoutes(
     },
   );
 
-  app.post<{ Params: { applicationId: string; documentId: string } }>(
+  app.post(
     `${documents}/:documentId/removal`,
     {
       schema: {
@@ -455,10 +454,7 @@ export function registerApplicationDocumentRoutes(
       ),
   );
 
-  app.put<{
-    Params: { applicationId: string; documentId: string };
-    Body: { state: string; note: string | null };
-  }>(
+  app.put(
     `${documents}/:documentId/review`,
     {
       schema: {

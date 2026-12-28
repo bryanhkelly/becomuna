@@ -1,0 +1,1314 @@
+{
+  "$schema": "Test layer inventory; see TEST-ARCHITECTURE-STANDARD.md",
+  "layers": [
+    "infrastructure_bootstrap",
+    "database_integrity",
+    "database_function",
+    "api_integration",
+    "business_workflow"
+  ],
+  "scenarios": [
+    {
+      "path": "packages/database/schema/seed_synthetic_ecosystem.sql",
+      "layer": "infrastructure_bootstrap",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Permanent synthetic ecosystem for database suites; not an authenticated API journey."
+    },
+    {
+      "path": "packages/database/schema/scenarios/core.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [
+        "academic_issuance.sql",
+        "admission-application-readback-scenario.sql",
+        "assessed_delivery.sql",
+        "attendance-advance-notices-scenario.sql",
+        "attendance-operations-scenario.sql",
+        "attendance-restoration-scenario.sql",
+        "attendance-site-verification-scenario.sql",
+        "authorization.sql",
+        "authorized_commands.sql",
+        "benefit_ledger.sql",
+        "calendar_event_child.sql",
+        "calendar_notifications.sql",
+        "class-completion-award-lifecycle-scenario.sql",
+        "class_age_policy.sql",
+        "class_announcements_and_alerts.sql",
+        "class_completion.sql",
+        "classroom_adult_departure.sql",
+        "commercial_lifecycle.sql",
+        "contextual-messaging-scenario.sql",
+        "cross_domain.sql",
+        "db01_structural_integrity.sql",
+        "delivery_lifecycle.sql",
+        "enrolled_learner_affiliation.sql",
+        "enrolled_learner_guardians.sql",
+        "facilitated_integrity.sql",
+        "file_platform.sql",
+        "grade_release.sql",
+        "indexed-learning-lookup-rehearsal.sql",
+        "instruction_participant_scope.sql",
+        "joint03-acceptance.sql",
+        "knowledge_generation_dispatch.sql",
+        "learner_credential_access.sql",
+        "learner_journey_notifications.sql",
+        "learning_requirement_automation.sql",
+        "notification_channel_policy.sql",
+        "notification_delivery_controls.sql",
+        "notification_digests.sql",
+        "notification_quiet_hours.sql",
+        "notification_web_push.sql",
+        "persona_operations.sql",
+        "personal_calendar_invitees.sql",
+        "program_admission_pricing.sql",
+        "program_calendar.sql",
+        "program_configuration.sql",
+        "program_configuration_cleanup.sql",
+        "program_publication.sql",
+        "program_rules.sql",
+        "registrar-admission-queue-scenario.sql",
+        "report-cards-credential-read-projections-scenario.sql",
+        "report_card_configuration.sql",
+        "reservation_lifecycle.sql",
+        "review_recording_attendance.sql",
+        "room_reservation_exclusion.sql",
+        "session_assessment_reporting.sql",
+        "session_completion.sql",
+        "sessions.sql",
+        "study_groups.sql"
+      ],
+      "note": "Base world for database suites plus enrollment, capacity, allocation and row-visibility invariants."
+    },
+    {
+      "path": "packages/database/schema/scenarios/db01_structural_integrity.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Structural constraints for the DB-01 migration."
+    },
+    {
+      "path": "packages/database/schema/scenarios/db01_field_trip_scope.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Field trip scope constraints; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/sessions.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [
+        "academic_issuance.sql",
+        "assessed_delivery.sql",
+        "authorization.sql",
+        "authorized_commands.sql",
+        "calendar_event_child.sql",
+        "calendar_notifications.sql",
+        "class-completion-award-lifecycle-scenario.sql",
+        "class_age_policy.sql",
+        "classroom_adult_departure.sql",
+        "cross_domain.sql",
+        "delivery_lifecycle.sql",
+        "facilitated_integrity.sql",
+        "grade_release.sql",
+        "instruction_participant_scope.sql",
+        "joint03-acceptance.sql",
+        "learner_credential_access.sql",
+        "persona_operations.sql",
+        "report_card_configuration.sql",
+        "review_recording_attendance.sql",
+        "room_reservation_exclusion.sql",
+        "session_assessment_reporting.sql",
+        "session_completion.sql"
+      ],
+      "note": "Session, activity, attendance, balance and grant-visibility invariants."
+    },
+    {
+      "path": "packages/database/schema/scenarios/calendar_event_child.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Calendar child-event constraints."
+    },
+    {
+      "path": "packages/database/schema/scenarios/session_completion.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": ["authorized_commands.sql"],
+      "note": "Verified learning time and attendance correction invariants."
+    },
+    {
+      "path": "packages/database/schema/scenarios/cross_domain.sql",
+      "layer": "business_workflow",
+      "disposition": "migrate",
+      "dependents": [
+        "academic_issuance.sql",
+        "authorization.sql",
+        "authorized_commands.sql",
+        "benefit_ledger.sql",
+        "facilitated_integrity.sql",
+        "file_platform.sql",
+        "grade_release.sql",
+        "indexed-learning-lookup-rehearsal.sql",
+        "joint03-acceptance.sql",
+        "report-cards-credential-read-projections-scenario.sql"
+      ],
+      "note": "Six lifecycles written as superuser rows. Launch qualification, brand and publication are covered by launch-workflows over HTTP; grading by learning-journeys and REF workflows; conferences by REF-05; transcripts by reference workflows. Professional marketplace and sponsored funding need legitimate API operations first (see missingOperations). Rows referenced by later database tests stay as labelled prerequisites."
+    },
+    {
+      "path": "packages/database/schema/scenarios/session_assessment_reporting.sql",
+      "layer": "business_workflow",
+      "disposition": "migrate",
+      "dependents": [
+        "assessed_delivery.sql",
+        "authorization.sql",
+        "delivery_lifecycle.sql",
+        "facilitated_integrity.sql",
+        "reservation_lifecycle.sql"
+      ],
+      "note": "Delegated and shared-device sessions, formative assessment, reporting and refunds as raw rows. Keep the representation-revocation and gradebook-exclusion negatives in the database layer or prove them over HTTP before removal."
+    },
+    {
+      "path": "packages/database/schema/scenarios/facilitated_integrity.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [
+        "authorization.sql",
+        "authorized_commands.sql",
+        "class_age_policy.sql",
+        "classroom_adult_departure.sql",
+        "delivery_lifecycle.sql",
+        "instruction_participant_scope.sql",
+        "joint03-acceptance.sql",
+        "persona_operations.sql",
+        "report-cards-credential-read-projections-scenario.sql"
+      ],
+      "note": "Cross-class, duplicate run, over-refund, over-allocation and immutability invariants."
+    },
+    {
+      "path": "packages/database/schema/scenarios/reservation_lifecycle.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [
+        "admission-application-readback-scenario.sql",
+        "class_age_policy.sql",
+        "classroom_adult_departure.sql",
+        "delivery_lifecycle.sql",
+        "persona_operations.sql",
+        "program_admission_pricing.sql",
+        "program_calendar.sql",
+        "program_configuration.sql",
+        "program_configuration_cleanup.sql",
+        "program_publication.sql",
+        "program_rules.sql",
+        "registrar-admission-queue-scenario.sql"
+      ],
+      "note": "Final-seat claims under real concurrency and device idle expiry."
+    },
+    {
+      "path": "packages/database/schema/scenarios/room_reservation_exclusion.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": ["calendar_guests.sql"],
+      "note": "Room reservation exclusion constraint."
+    },
+    {
+      "path": "packages/database/schema/scenarios/public_organization_events.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/calendar_lookups.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/calendar_notifications.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/personal_calendar_invitees.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/calendar_guests.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/notification_channel_policy.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/notification_quiet_hours.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/notification_digests.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/notification_delivery_controls.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/authorization.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Exact scope, grant, role and consent authorization; read-only boundary."
+    },
+    {
+      "path": "packages/database/schema/scenarios/authorized_commands.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [
+        "academic_issuance.sql",
+        "assessed_delivery.sql",
+        "class-completion-award-lifecycle-scenario.sql",
+        "class_age_policy.sql",
+        "class_announcements_and_alerts.sql",
+        "classroom_adult_departure.sql",
+        "delivery_lifecycle.sql",
+        "file_platform.sql",
+        "grade_release.sql",
+        "notification_web_push.sql",
+        "persona_operations.sql"
+      ],
+      "note": "Restricted application role executes business commands."
+    },
+    {
+      "path": "packages/database/schema/scenarios/persona_operations.sql",
+      "layer": "business_workflow",
+      "disposition": "migrate",
+      "dependents": [
+        "academic_issuance.sql",
+        "assessed_delivery.sql",
+        "class-completion-award-lifecycle-scenario.sql",
+        "delivery_lifecycle.sql",
+        "registrar-admission-queue-scenario.sql"
+      ],
+      "note": "Guardian conference, registrar transfer and room presence through functions; REF-05, programs-enrollment and instruction-delivery cover these over HTTP. Keep the unrelated-learner, self-transfer and guardian-presence denials until asserted over HTTP. Later database tests depend on its rows."
+    },
+    {
+      "path": "packages/database/schema/candidates/joint03-acceptance.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Guardian commands and current-consent disclosure; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/grade_release.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [
+        "class_age_policy.sql",
+        "class_announcements_and_alerts.sql",
+        "classroom_adult_departure.sql",
+        "delivery_lifecycle.sql",
+        "file_platform.sql",
+        "notification_web_push.sql"
+      ],
+      "note": "grade_submission and release corrections under the application role."
+    },
+    {
+      "path": "packages/database/schema/scenarios/class_announcements_and_alerts.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [
+        "academic_issuance.sql",
+        "attendance-advance-notices-scenario.sql",
+        "attendance-operations-scenario.sql",
+        "attendance-restoration-scenario.sql",
+        "attendance-site-verification-scenario.sql",
+        "class-completion-award-lifecycle-scenario.sql",
+        "class_completion.sql",
+        "commercial_lifecycle.sql",
+        "contextual-messaging-scenario.sql",
+        "enrolled_learner_affiliation.sql",
+        "enrolled_learner_guardians.sql",
+        "knowledge_generation_dispatch.sql",
+        "learner_credential_access.sql",
+        "learner_journey_notifications.sql",
+        "learning_requirement_automation.sql",
+        "report-cards-credential-read-projections-scenario.sql",
+        "report_card_configuration.sql",
+        "review_recording_attendance.sql",
+        "study_groups.sql"
+      ],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/notification_web_push.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/delivery_lifecycle.sql",
+      "layer": "business_workflow",
+      "disposition": "migrate",
+      "dependents": ["class_age_policy.sql", "classroom_adult_departure.sql"],
+      "note": "Facilitated session, handoff and closure; instruction-delivery (WS-03) covers the lifecycle over HTTP. Curriculum and plan are already established through canonical functions."
+    },
+    {
+      "path": "packages/database/schema/scenarios/classroom_adult_departure.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/class_age_policy.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Age eligibility enforced by the class_enrollments trigger on every path."
+    },
+    {
+      "path": "packages/database/schema/scenarios/program_configuration.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Program audience and credit answers enforced by trigger on every enrollment path."
+    },
+    {
+      "path": "packages/database/schema/scenarios/program_configuration_cleanup.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Grade, age-cap and exception rules enforced on every enrollment path."
+    },
+    {
+      "path": "packages/database/schema/scenarios/program_rules.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Configured draft limits and frozen eligibility rules."
+    },
+    {
+      "path": "packages/database/schema/scenarios/program_calendar.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Configured draft calendar consistency and freezing."
+    },
+    {
+      "path": "packages/database/schema/scenarios/program_admission_pricing.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Admission, capacity, price and refund consistency and freezing."
+    },
+    {
+      "path": "packages/database/schema/scenarios/program_publication.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/website_design_catalog.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/site_website_preview_offerings.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/website_site_brand.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [
+        "launch_foundation.sql",
+        "site_story.sql",
+        "site_story_consent.sql"
+      ],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/school_operations.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/site_story_consent.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": ["launch_foundation.sql", "site_story.sql"],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/site_story.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": ["launch_foundation.sql"],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/site_device_administration.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": ["friendly_site_identity.sql"],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/assessed_delivery.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Assessed delivery, response revisions and score evidence."
+    },
+    {
+      "path": "packages/database/schema/scenarios/academic_issuance.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Transcript issuance and correction from adopted grade evidence."
+    },
+    {
+      "path": "packages/database/schema/scenarios/benefit_ledger.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Benefit ledger reservation, release, reversal and immutability arithmetic."
+    },
+    {
+      "path": "packages/database/schema/scenarios/commercial_lifecycle.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Purchase lineage and institutional over-allocation constraint."
+    },
+    {
+      "path": "packages/database/schema/scenarios/file_platform.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "File intents, scanning and transfer commands."
+    },
+    {
+      "path": "packages/database/schema/scenarios/resource_meetings.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": ["resource_grants_meeting_launch.sql"],
+      "note": "Migration 0032 restricted commands. Bootstraps a purpose grant: grant issuance has no API yet (see missingOperations)."
+    },
+    {
+      "path": "packages/database/schema/scenarios/shared_foundation_structure.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Structural acceptance for the shared foundation migration."
+    },
+    {
+      "path": "packages/database/schema/scenarios/resource_grants_meeting_launch.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Resource grant and launch commands."
+    },
+    {
+      "path": "packages/database/schema/candidates/contextual-messaging-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": ["study_groups.sql"],
+      "note": "Private Class correspondence commands; COM-02 covers the workflow over HTTP."
+    },
+    {
+      "path": "packages/database/schema/candidates/student-safeguarding-readiness-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Safeguarding intake and readiness commands; rolls back."
+    },
+    {
+      "path": "packages/database/schema/candidates/student-support-lifecycle-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Student support lifecycle commands; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/friendly_site_identity.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Friendly route identity and authorized resolution."
+    },
+    {
+      "path": "packages/database/schema/candidates/site-profile-settings-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Delegated site profile settings commands; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/managed_go_links.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Managed link commands."
+    },
+    {
+      "path": "packages/database/schema/candidates/public-website-class-actions-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Public website class action resolution; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/instruction_participant_scope.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Participant to single workspace scope resolution."
+    },
+    {
+      "path": "packages/database/schema/scenarios/knowledge_generation_dispatch.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Migration 0066 restricted generation commands."
+    },
+    {
+      "path": "packages/database/schema/scenarios/knowledge_production.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Migration 0067 knowledge production commands."
+    },
+    {
+      "path": "packages/database/schema/scenarios/curriculum_plan_import.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/curriculum_plan_release.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/curriculum_plan_content_kinds.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/organization_event_registration.sql",
+      "layer": "database_function",
+      "disposition": "review",
+      "dependents": [],
+      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+    },
+    {
+      "path": "packages/database/schema/scenarios/ai_job_execution_durability.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Migration 0074 claim, expiry and uncertainty handling."
+    },
+    {
+      "path": "packages/database/schema/scenarios/launch_foundation.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Migration 0068 launch workspace commands."
+    },
+    {
+      "path": "packages/database/schema/scenarios/learner_journey_notifications.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/learning_requirement_automation.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/review_recording_attendance.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/site_launch_approval.sql",
+      "layer": "database_function",
+      "disposition": "review",
+      "dependents": [],
+      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+    },
+    {
+      "path": "packages/database/schema/scenarios/staff_colleagues.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": ["classroom-rehearsal-media-scenario.sql"],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/class_completion.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/site_leader_self_approval.sql",
+      "layer": "database_function",
+      "disposition": "review",
+      "dependents": [],
+      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+    },
+    {
+      "path": "packages/database/schema/scenarios/site_approval_covers_programs.sql",
+      "layer": "database_function",
+      "disposition": "review",
+      "dependents": [],
+      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+    },
+    {
+      "path": "packages/database/schema/scenarios/record_choices.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/private_messages.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/child_conversations.sql",
+      "layer": "database_function",
+      "disposition": "review",
+      "dependents": [],
+      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+    },
+    {
+      "path": "packages/database/schema/scenarios/safety_alerts.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/family_materials.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/family_tutoring.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/enrolled_learner_affiliation.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/enrolled_learner_guardians.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/site_class_enrollments.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/included_website_address.sql",
+      "layer": "database_function",
+      "disposition": "review",
+      "dependents": ["site_owned_domains.sql"],
+      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+    },
+    {
+      "path": "packages/database/schema/scenarios/site_owned_domains.sql",
+      "layer": "database_function",
+      "disposition": "review",
+      "dependents": [],
+      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+    },
+    {
+      "path": "packages/database/schema/closure/indexed-learning-lookup-rehearsal.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Indexed learning lookup projections; rolls back."
+    },
+    {
+      "path": "packages/database/schema/candidates/professional-profile-publication-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Profile publication commands; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/study_groups.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Study group collaboration commands."
+    },
+    {
+      "path": "packages/database/schema/candidates/attendance-restoration-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Attendance authorization and lineage; rolls back."
+    },
+    {
+      "path": "packages/database/schema/candidates/attendance-operations-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Attendance schedule and batch; rolls back."
+    },
+    {
+      "path": "packages/database/schema/candidates/attendance-site-verification-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Exact-site and facilitated verification; rolls back."
+    },
+    {
+      "path": "packages/database/schema/candidates/attendance-advance-notices-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Advance absence notices; rolls back."
+    },
+    {
+      "path": "packages/database/schema/candidates/admission-application-readback-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Admission readback projection; rolls back."
+    },
+    {
+      "path": "packages/database/schema/candidates/registrar-admission-queue-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Registrar admission queue projection; rolls back."
+    },
+    {
+      "path": "packages/database/schema/candidates/report-cards-credential-read-projections-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Report card and credential projections; rolls back."
+    },
+    {
+      "path": "packages/database/schema/candidates/class-completion-award-lifecycle-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Class and deployment awards and private artifacts; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/report_card_configuration.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Report card configuration and teacher checkpoints; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/learner_credential_access.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Learner credential access grants; rolls back."
+    },
+    {
+      "path": "packages/database/schema/candidates/self-role-invitations-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Pending role discovery and acceptance across a committed transaction."
+    },
+    {
+      "path": "packages/database/schema/closure/curriculum-license-fulfillment-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Curriculum license fulfillment candidate commands; rolls back."
+    },
+    {
+      "path": "packages/database/schema/closure/classroom-rehearsal-media-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Migration 0058 classroom rehearsal media eligibility."
+    },
+    {
+      "path": "packages/database/schema/scenarios/appointment_video.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Included by resource_grants_meeting_launch.sql (\\ir); commands under the application role."
+    },
+    {
+      "path": "packages/database/schema/scenarios/native_media_enforcement.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Included by resource_grants_meeting_launch.sql (\\ir); commands under the application role."
+    },
+    {
+      "path": "packages/database/schema/scenarios/native_media_observations.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Included by resource_grants_meeting_launch.sql (\\ir); commands under the application role."
+    },
+    {
+      "path": "packages/database/schema/scenarios/native_media_usage.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Included by resource_grants_meeting_launch.sql (\\ir); commands under the application role."
+    },
+    {
+      "path": "packages/database/schema/scenarios/native_meeting_join.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Included by resource_grants_meeting_launch.sql (\\ir); commands under the application role."
+    },
+    {
+      "path": "packages/database/schema/scenarios/native_meeting_recording.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Included by resource_grants_meeting_launch.sql (\\ir); commands under the application role."
+    },
+    {
+      "path": "packages/database/schema/scenarios/organization_event_meeting_participation.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Included by resource_grants_meeting_launch.sql (\\ir); commands under the application role."
+    },
+    {
+      "path": "packages/database/schema/scenarios/organization_event_video.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Included by resource_grants_meeting_launch.sql (\\ir); commands under the application role."
+    }
+  ],
+  "apiSuites": [
+    {
+      "path": "apps/api/tests/integration/account-joining.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "An adult creates an account and joins classes of two unrelated organizations; state comes from the shared builders."
+    },
+    {
+      "path": "apps/api/tests/integration/admission-records.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "Application details, documents, staff-entered applicants and leaving a program."
+    },
+    {
+      "path": "apps/api/tests/integration/ai-execution-crash-windows.test.ts",
+      "layer": "database_function",
+      "rawWriteBaseline": 2,
+      "ownHarness": false,
+      "note": "Crash windows of the 0074 runtime; writes simulate interrupted executions."
+    },
+    {
+      "path": "apps/api/tests/integration/ai-execution-durable-runtime.test.ts",
+      "layer": "database_function",
+      "rawWriteBaseline": 15,
+      "ownHarness": false,
+      "note": "Durable runtime claims; writes simulate provider outcomes."
+    },
+    {
+      "path": "apps/api/tests/integration/commerce-lifecycle.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 8,
+      "ownHarness": true,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/communications-journeys.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 13,
+      "ownHarness": true,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/family-self-service.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "A family account, a child without an account, and a school confirming the guardian."
+    },
+    {
+      "path": "apps/api/tests/integration/instruction-delivery.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 3,
+      "ownHarness": true,
+      "note": "WS-03 facilitated delivery; storage and scanner are controlled providers."
+    },
+    {
+      "path": "apps/api/tests/integration/integrity-closure.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 3,
+      "ownHarness": true,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/knowledge-generation-dispatch.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 3,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/launch-workflows.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 23,
+      "ownHarness": true,
+      "note": "Roster-consent check inserts a learner consent and an individual access grant: learner-record access grants have no API (see missingOperations)."
+    },
+    {
+      "path": "apps/api/tests/integration/launch-workspace.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 4,
+      "ownHarness": true,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/learning-journeys.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 26,
+      "ownHarness": true,
+      "note": "support/returns-and-keys-journey.ts moves due times into the past, ends a teaching assignment and widens a guardian authority with labelled checkpoints: no operation backdates work."
+    },
+    {
+      "path": "apps/api/tests/integration/organization-journeys.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 9,
+      "ownHarness": true,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/phase02-closure.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 6,
+      "ownHarness": true,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/programs-enrollment.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 6,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/reference-workflows.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 79,
+      "ownHarness": false,
+      "note": "COM-02 still inserts a device connection: online live classes have no join operation (see missingOperations)."
+    },
+    {
+      "path": "apps/api/tests/integration/resend-receipt-http.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/account-security-devices.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 11,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/account-self-service.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 9,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/account-session-administration.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 5,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/commerce-hosted-checkout.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 6,
+      "ownHarness": true,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/curriculum-plan-import.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 2,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/family-materials.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 15,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/family-tutoring.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 19,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/launch-approval.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 1,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/launch-conversation.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 7,
+      "ownHarness": true,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/launch-studio-shared-facts.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/marketplace-sites.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 8,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/my-sites.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 1,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/organization-curriculum.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 6,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/private-messages.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 20,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/product-activity-round-trip.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 5,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/program-configuration.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 15,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/program-record-measures.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 5,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/program-requirement-rehearsal.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/session-activity-recording.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 6,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/session-security.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 10,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/shcu-setup.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 4,
+      "ownHarness": true,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/site-compliance-documents.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 2,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/site-setup-details.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 1,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/site-signup.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/website-template-install.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 8,
+      "ownHarness": false,
+      "note": "Publication review evidence is inserted as rows: document intake has no API yet (see missingOperations)."
+    }
+  ],
+  "seeds": [
+    {
+      "path": "packages/database/schema/fixtures/api_foundation_seed.sql",
+      "rawWriteBaseline": 64
+    },
+    {
+      "path": "apps/api/tests/integration/fixtures/instruction_delivery.sql",
+      "rawWriteBaseline": 20
+    },
+    {
+      "path": "apps/api/tests/integration/fixtures/native_access_candidate.sql",
+      "rawWriteBaseline": 2
+    }
+  ],
+  "missingOperations": [
+    {
+      "capability": "Professional services",
+      "module": "commerce",
+      "need": "Provider qualification, service offering publication and compensation terms. match_professional_engagement fabricates a synthetic qualification, offering and terms, and completion does not derive the earning from the terms.",
+      "blocks": ["cross_domain.sql professional marketplace"]
+    },
+    {
+      "capability": "Sponsored funding",
+      "module": "commerce",
+      "need": "Publish funding program versions and opportunities, decide applications into awards and allocate awards to deployments through the API.",
+      "blocks": ["cross_domain.sql sponsored learning"]
+    },
+    {
+      "capability": "Online live class join",
+      "module": "instruction",
+      "need": "A learner joins an online live session, recording the device connection.",
+      "blocks": ["reference-workflows.test.ts COM-02 device connection"]
+    },
+    {
+      "capability": "Learner-record access grants",
+      "module": "programs",
+      "need": "A learner or guardian records consent and issues a time-bounded, scoped individual access grant (read_learner) to a teacher assignment; revocation ends it. Assess whether /api/v1/enrollment-consents is the owning operation before adding one.",
+      "blocks": ["launch-workflows.test.ts roster consent grant"]
+    },
+    {
+      "capability": "Document intake",
+      "module": "documents",
+      "need": "Upload an evidence file and register a reviewed document version for publication review.",
+      "blocks": ["website-template-install.test.ts publication evidence"]
+    },
+    {
+      "capability": "Purpose-specific resource grants",
+      "module": "resources",
+      "need": "Grant issuance for external resource access.",
+      "blocks": ["resource_meetings.sql bootstrap grant"]
+    }
+  ]
+}
