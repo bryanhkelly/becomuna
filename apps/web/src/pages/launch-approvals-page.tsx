@@ -6,6 +6,7 @@ import {
   type LaunchApprovalWithdrawalDraft,
 } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
+import { iterateCollection } from '@becomuna/sdk';
 import { LaunchApprovalDocuments } from '../components/launch-approval-documents.js';
 import {
   choiceError,
@@ -15,7 +16,11 @@ import {
 } from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
 import { queryView } from '../lib/page-state.js';
-import { useSdkQuery } from '../lib/query.js';
+import {
+  invalidateSdkResource,
+  scopedResourceKey,
+  useSdkQuery,
+} from '../lib/query.js';
 import { launchApprovalStatus } from '../lib/site-launch-approval.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
@@ -48,13 +53,23 @@ function LaunchApprovalQueue() {
   const [filter, setFilter] = useState<LaunchApprovalsFilter>('pending');
   const [selectedId, setSelectedId] = useState<string>();
   const list = useSdkQuery(
-    `${scopeKey}:launch-approvals:${filter}`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/platform/launch-approvals', {
-          signal,
-          params: { query: { state: filter, limit: 200 } },
-        }),
+    scopedResourceKey(scopeKey, 'launch-approvals', [filter]),
+    (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/platform/launch-approvals', {
+              signal,
+              params: {
+                query: {
+                  state: filter,
+                  limit: 100,
+                  ...(cursor ? { cursor } : {}),
+                },
+              },
+            }),
+          ),
+        { signal },
       ),
   );
   const items: LaunchApprovalItem[] = (list.data?.items ?? []).map((item) => ({
@@ -110,7 +125,7 @@ function LaunchApprovalQueue() {
         ),
       );
     },
-    refresh: [list.refetch],
+    refresh: [() => invalidateSdkResource(scopeKey, 'launch-approvals')],
   });
   const withdrawal = useAdministrationForm<LaunchApprovalWithdrawalDraft>({
     initial: { reason: '' },
@@ -130,8 +145,9 @@ function LaunchApprovalQueue() {
         ),
       );
     },
-    refresh: [list.refetch],
+    refresh: [() => invalidateSdkResource(scopeKey, 'launch-approvals')],
   });
+  const listState = queryView(list, 'Loading launch requests.');
   return (
     <LaunchApprovalsView
       frameId="main-content"
@@ -141,7 +157,20 @@ function LaunchApprovalQueue() {
         setFilter(next);
         setSelectedId(undefined);
       }}
-      list={queryView(list, 'Loading launch requests.')}
+      list={
+        listState.kind === 'ready' &&
+        !listState.retained &&
+        list.data?.complete === false
+          ? {
+              kind: 'ready',
+              retained: {
+                kind: 'partial',
+                detail:
+                  'Only part of the queue could be loaded. More requests may exist.',
+              },
+            }
+          : listState
+      }
       onRetry={() => void list.refetch()}
       items={items}
       {...(selectedId ? { selectedId } : {})}

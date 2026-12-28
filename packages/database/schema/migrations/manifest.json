@@ -2405,6 +2405,17 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0237-released-result-status and recorded its artifact checksum",
       "skippedMessage": "skipped 0237-released-result-status; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0238-transaction-admission-integrity",
+      "sql": "0238-transaction-admission-integrity.sql",
+      "modelSha256": "0d7fde75e64f91e944bafbb29deb6e66ee459720c4b046388ef5ce9f3f59dfc1",
+      "schemaSha256": "be8ed86880ee6c28ff1376627b9e2a70ed12623a8247c941f2146ea7d7b8eb23",
+      "artifact": "../forward/0238-transaction-admission-integrity.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0238-transaction-admission-integrity and recorded its artifact checksum",
+      "skippedMessage": "skipped 0238-transaction-admission-integrity; recorded checksum matches the forward artifact"
     }
   ]
 }

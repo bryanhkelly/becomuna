@@ -119,10 +119,29 @@ void test('learning withholds ambiguous multi-unit resume until ordering is avai
   assert.equal(result.items[0]?.resumeActivity, null);
 });
 
-void test('incomplete learning collection never recommends a resume activity', async () => {
+void test('repeated learning cursor stops immediately without recommending a resume activity', async () => {
   const { options, requests } = fixture([
     page([activity('first', 'u1', 1, 1)], 'repeat'),
   ]);
+  const result = await loadMyLearning(options, workspace);
+  assert.equal(result.complete, false);
+  assert.equal(result.items[0]?.activitiesComplete, false);
+  assert.equal(result.items[0]?.resumeActivity, null);
+  assert.deepEqual(
+    requests
+      .map((request) => new URL(request.url))
+      .filter((url) => url.pathname.endsWith('/activities'))
+      .map((url) => url.searchParams.get('cursor')),
+    [null, 'repeat'],
+  );
+});
+
+void test('learning page limit never recommends a resume activity from an incomplete collection', async () => {
+  const { options, requests } = fixture(
+    Array.from({ length: 21 }, (_, i) =>
+      page([activity(`activity-${i}`, 'u1', 1, i + 1)], `cursor-${i}`),
+    ),
+  );
   const result = await loadMyLearning(options, workspace);
   assert.equal(result.complete, false);
   assert.equal(result.items[0]?.activitiesComplete, false);

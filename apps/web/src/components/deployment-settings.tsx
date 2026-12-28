@@ -92,7 +92,7 @@ export function AdmissionLevels({ deploymentId }: { deploymentId: string }) {
   return (
     <Panel
       title="Seats by grade"
-      description="Once a grade is full, no more offers can be made for it. A grade that is not listed has no limit."
+      description="Once a grade is full, no more offers can be made for it. When grades are configured, applicants must select one of them."
     >
       <QueryState
         state={queryView(query, 'Loading seats.')}

@@ -9,7 +9,7 @@ import { MutationNotice } from './mutation-notice.js';
 export function EventTutoring({ eventId }: { eventId: string }) {
   const { client, headers } = useScopedSdk();
   const sessions = useSessionsITutor(true);
-  const mark = useSdkMutation<unknown>();
+  const mark = useSdkMutation<unknown>(eventId);
   const item = sessions.data?.items.find((entry) => entry.eventId === eventId);
   if (!item) return null;
   const over = Date.parse(item.endsAt) < Date.now();
@@ -22,7 +22,11 @@ export function EventTutoring({ eventId }: { eventId: string }) {
         <MutationNotice
           error={mark.error}
           refreshError={mark.refreshError}
-          accepted={undefined}
+          accepted={
+            mark.accepted && item.state === 'planned'
+              ? 'Session marked as held.'
+              : undefined
+          }
         />
         {item.state === 'planned' ? (
           over ? (
@@ -30,7 +34,7 @@ export function EventTutoring({ eventId }: { eventId: string }) {
               <Button
                 type="button"
                 loading={mark.pending}
-                disabled={mark.pending}
+                disabled={mark.pending || mark.accepted}
                 onClick={() =>
                   void mark.execute(
                     async () =>

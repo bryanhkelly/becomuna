@@ -144,6 +144,8 @@ export function credentialStore(initial = ''): CredentialStore {
 export interface Page<T> {
   items: T[];
   nextCursor: string | null;
+  /** Older release compatibility projections may be bounded without a cursor. */
+  truncated?: boolean;
 }
 
 export interface CollectionResult<T> {
@@ -159,16 +161,23 @@ export async function iterateCollection<T>(
   const maxPages = options.maxPages ?? 20;
   const items: T[] = [];
   let cursor: string | null = null;
+  const seen = new Set<string>();
   for (let page = 0; page < maxPages; page += 1) {
     if (options.signal?.aborted) {
       return { items, complete: false, nextCursor: cursor };
     }
     const result = await load(cursor);
     items.push(...result.items);
+    if (result.truncated)
+      return { items, complete: false, nextCursor: result.nextCursor };
     if (!result.nextCursor) {
       return { items, complete: true, nextCursor: null };
     }
     cursor = result.nextCursor;
+    // A stalled/cyclic upstream cursor cannot prove completeness. Stop before
+    // reissuing the same request (and potentially duplicating its records).
+    if (seen.has(cursor)) return { items, complete: false, nextCursor: cursor };
+    seen.add(cursor);
   }
   return { items, complete: false, nextCursor: cursor };
 }

@@ -26,7 +26,7 @@ import { CopyTextButton } from './share-actions.js';
 
 type Outcome = FamilyInvitee &
   (
-    | { state: 'invited'; message: string }
+    | { state: 'invited'; message: string; emailAccepted: boolean }
     | { state: 'known' }
     | { state: 'failed'; reason: string }
   );
@@ -69,7 +69,9 @@ export function InviteFamiliesDrawer({
   const pending = remaining > 0;
   const failed = outcomes.filter((item) => item.state === 'failed');
   const messages = outcomes.flatMap((item) =>
-    item.state === 'invited' ? [`To: ${item.email}\n${item.message}`] : [],
+    item.state === 'invited' && !item.emailAccepted
+      ? [`To: ${item.email}\n${item.message}`]
+      : [],
   );
 
   async function inviteOne(
@@ -118,6 +120,7 @@ export function InviteFamiliesDrawer({
               roleCode: 'guardian',
               scopeKind: 'organization',
               scopeId: organizationId,
+              emailInvitation: true,
             },
           },
         ),
@@ -125,6 +128,7 @@ export function InviteFamiliesDrawer({
       return {
         ...person,
         state: 'invited',
+        emailAccepted: invitation.emailDelivery === 'accepted',
         message: staffInvitationMessage({
           organizationName: name,
           role: 'guardian',
@@ -172,7 +176,7 @@ export function InviteFamiliesDrawer({
   return (
     <Drawer
       title="Invite families"
-      description="Invite many parents or guardians at once. Each gets a private code that you send them."
+      description="Invite many parents or guardians at once. Each gets a private code by email when available. Copy a message if email cannot be submitted."
       open={open}
       pending={pending}
       onClose={onClose}
@@ -186,7 +190,7 @@ export function InviteFamiliesDrawer({
           ) : messages.length ? (
             <Notice tone="attention">
               Copy the messages before you close this: the codes are not shown
-              again. No email has been sent.
+              again. Email acceptance was not confirmed for these invitations.
             </Notice>
           ) : null}
           <RecordList label="Invitations" presentation="plain">
@@ -213,14 +217,16 @@ export function InviteFamiliesDrawer({
                     }
                   >
                     {item.state === 'invited'
-                      ? 'Invited'
+                      ? item.emailAccepted
+                        ? 'Email accepted'
+                        : 'Copy to send'
                       : item.state === 'known'
                         ? 'Not invited'
                         : 'Failed'}
                   </StatusBadge>
                 }
                 actions={
-                  item.state === 'invited' ? (
+                  item.state === 'invited' && !item.emailAccepted ? (
                     <CopyTextButton
                       text={item.message}
                       label="Copy message"

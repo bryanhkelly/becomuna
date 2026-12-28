@@ -71,6 +71,7 @@ class QueryResource<T> {
   private controller: AbortController | undefined;
   private queue = createQueryRefreshQueue();
   private disposed = false;
+  private queuedRefresh: number | undefined;
 
   constructor(
     private readonly key: string,
@@ -159,7 +160,25 @@ class QueryResource<T> {
     if (!load || this.disposed || !isQueryEpochCurrent(this.epoch))
       return Promise.resolve();
     const { id, done } = this.queue.request();
-    this.start(load, id);
+    // Several accepted commands or subscribers may invalidate the same resource
+    // in one turn. Cancel the superseded read immediately; start only one
+    // read for the latest generation after all synchronous invalidations.
+    this.controller?.abort();
+    if (this.queuedRefresh === undefined) {
+      queueMicrotask(() => {
+        const generation = this.queuedRefresh;
+        this.queuedRefresh = undefined;
+        const latest = this.listeners.values().next().value?.load;
+        if (
+          generation !== undefined &&
+          latest &&
+          !this.disposed &&
+          isQueryEpochCurrent(this.epoch)
+        )
+          this.start(latest, generation);
+      });
+    }
+    this.queuedRefresh = id;
     return done;
   };
 
@@ -174,6 +193,7 @@ class QueryResource<T> {
 
   dispose() {
     this.disposed = true;
+    this.queuedRefresh = undefined;
     this.controller?.abort();
     this.queue.cancel();
     this.listeners.clear();
@@ -197,17 +217,46 @@ export function invalidateSdkQuery(key: string): Promise<void> {
   return resources.get(`${cacheEpoch}:${key}`)?.refetch() ?? Promise.resolve();
 }
 
+/** Stable, collision-free identities shared by all pages of an owned resource. */
+export function scopedResourceKey(
+  scope: string,
+  name: string,
+  args: readonly (string | number | boolean | null)[] = [],
+): string {
+  return JSON.stringify(['sdk-resource', scope, name, ...args]);
+}
+
+/** Refresh only mounted variants (including different filters/pages) in this scope. */
+export async function invalidateSdkResource(
+  scope: string,
+  name: string,
+  argsPrefix: readonly (string | number | boolean | null)[] = [],
+): Promise<void> {
+  const base = `${cacheEpoch}:${scopedResourceKey(scope, name, argsPrefix)}`;
+  const variants = `${base.slice(0, -1)},`;
+  await Promise.all(
+    [...resources.entries()]
+      .filter(
+        ([key]) =>
+          !key.endsWith(':disabled') &&
+          (key === base || key.startsWith(variants)),
+      )
+      .map(([, resource]) => resource.refetch()),
+  );
+}
+
 /** A definition binds argument and result types to an owned resource name. */
 export function defineSdkResource<
   TArgs extends readonly (string | number | boolean | null)[],
   TResult,
 >(name: string) {
   const key = (scope: string, args: TArgs) =>
-    JSON.stringify(['sdk-resource', scope, name, ...args]);
+    scopedResourceKey(scope, name, args);
   return {
     key,
     invalidate: (scope: string, args: TArgs) =>
       invalidateSdkQuery(key(scope, args)),
+    invalidateAll: (scope: string) => invalidateSdkResource(scope, name),
     use: (
       scope: string,
       args: TArgs,
