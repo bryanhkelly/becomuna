@@ -38,16 +38,25 @@ export async function runDocumentUpload<R extends Reserved, F>(
   steps: {
     reserve: (sha256: string) => Promise<R>;
     /** Sends the bytes to storage; `putToStorage` from api.ts in the app. */
-    transfer: (target: UploadTarget, file: Blob) => Promise<void>;
+    transfer: (
+      target: UploadTarget,
+      file: Blob,
+      signal?: AbortSignal,
+    ) => Promise<void>;
     finish: (reserved: R) => Promise<F>;
     /** The finish step runs a malware check; default true. */
     scans?: boolean;
+    /** Cancellation stops transfer and further commands; accepted commands remain authoritative. */
+    signal?: AbortSignal;
   },
   onProgress: (progress: DocumentUploadProgress) => void,
 ): Promise<F> {
+  steps.signal?.throwIfAborted();
   onProgress({ kind: 'preparing' });
   const sha256 = await fileSha256(file);
+  steps.signal?.throwIfAborted();
   const reserved = await steps.reserve(sha256);
+  steps.signal?.throwIfAborted();
   if (reserved.state === 'expired' || reserved.state === 'cancelled') {
     throw new Error(
       'This upload is no longer active. Choose the file again to start a new one.',
@@ -56,10 +65,14 @@ export async function runDocumentUpload<R extends Reserved, F>(
   if (reserved.state === 'pending') {
     if (!reserved.upload) throw new Error('Private upload target unavailable.');
     onProgress({ kind: 'uploading' });
-    await steps.transfer(reserved.upload, file);
+    await steps.transfer(reserved.upload, file, steps.signal);
+    steps.signal?.throwIfAborted();
+    onProgress({ kind: 'uploading', progress: 100 });
   }
   if (steps.scans !== false) onProgress({ kind: 'scanning' });
+  steps.signal?.throwIfAborted();
   const finished = await steps.finish(reserved);
+  steps.signal?.throwIfAborted();
   onProgress({ kind: 'complete' });
   return finished;
 }
@@ -93,10 +106,15 @@ export interface DocumentUploadInput {
    */
   scans: boolean;
   /** Sends the bytes to storage; `putToStorage` from api.ts in the app. */
-  transfer: (target: UploadTarget, file: Blob) => Promise<void>;
+  transfer: (
+    target: UploadTarget,
+    file: Blob,
+    signal?: AbortSignal,
+  ) => Promise<void>;
   /** Declared type when the browser's is missing or too loose; defaults to the file's. */
   contentType?: string;
   onProgress?: (progress: DocumentUploadProgress) => void;
+  signal?: AbortSignal;
 }
 
 export interface DocumentUploadResult {
@@ -120,6 +138,7 @@ export function uploadDocument(
     file,
     {
       scans,
+      ...(input.signal ? { signal: input.signal } : {}),
       transfer: input.transfer,
       reserve: async (sha256) => {
         const begun = unwrap(
