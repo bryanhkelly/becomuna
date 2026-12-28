@@ -22,6 +22,10 @@ Transcript issuance requires an enabled institutional capability and adopted off
 
 Adopt official evidence, issue immutable record, read/deliver authorized artifact, correct or supersede with lineage. A credential release is authorized to one recipient for a stated purpose and expiry, then revoked or downloaded with an access record. A diploma remains issued until a registrar revokes it with a reason.
 
+A program keeps official records only after an organization manager turns them on with who reviewed it; turning them on gives registrars the permission to read and issue academic records, and it stays on once records exist. A registrar publishes one list of graduation requirements for each program at a time: credits in a subject, credits in total, or something staff confirm with a note, such as service hours or work at another school. The student, those acting for them and records staff see progress against that list. Approval needs a published list with every requirement met, and keeps the credits it rested on. An empty, draft or retired list never makes a student eligible.
+
+An issued transcript or diploma opens as a PDF made from its permanent record. A replaced transcript is marked; a revoked diploma has no file. Downloading a released copy is recorded like opening it. The API server needs the pinned Chromium to make the files ([runtime configuration](../api/foundation/RUNTIME-CONFIGURATION.md)); without it the download answers 503.
+
 ## Authorization
 
 Issuer and operation grant, record subject, purpose-bound guardian access and restricted artifacts.

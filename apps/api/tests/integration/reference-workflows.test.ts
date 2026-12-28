@@ -3257,39 +3257,166 @@ void test(
           originalSnapshot,
         );
 
-        psql(`INSERT INTO requirements(id,owner_id,code,title)
-             VALUES ('f5000000-0000-4000-8000-000000000111','f1000000-0000-4000-8000-000000000002',
-               'composition-credit','Composition credit');
-             INSERT INTO requirement_versions(id,requirement_id,revision,criteria,state)
-             VALUES ('f5000000-0000-4000-8000-000000000112','f5000000-0000-4000-8000-000000000111',1,'{}','published');
-             INSERT INTO graduation_requirements(id,operation_id,revision,state)
-             VALUES ('f5000000-0000-4000-8000-000000000113','${IDS.fieldsOperation}',1,'published');
-             INSERT INTO graduation_requirement_lines(id,graduation_requirement_id,requirement_version_id,required)
-             VALUES ('f5000000-0000-4000-8000-000000000114','f5000000-0000-4000-8000-000000000113',
-               'f5000000-0000-4000-8000-000000000112',true);
-             INSERT INTO academic_requirement_fulfillments(
-               id,student_record_id,requirement_set_id,requirement_key,credit_award_id,decided_by,decided_at
-             ) VALUES ('f5000000-0000-4000-8000-000000000115','${studentRecordId}',
-               'f5000000-0000-4000-8000-000000000113','composition-credit','${creditAwardId}',
-               '${IDS.owen}',now());`);
-        const eligibility = await client.GET('/api/v1/graduation-eligibility', {
-          params: {
-            query: {
+        // Nothing published: no requirements, and nothing to approve against.
+        const program = { path: { operationId: IDS.fieldsOperation } };
+        const requirementsPath =
+          '/api/v1/operations/{operationId}/graduation-requirements';
+        const progressPath =
+          '/api/v1/operations/{operationId}/academic-students/{studentRecordId}/graduation';
+        const milo = { path: { ...program.path, studentRecordId } };
+        const progress = async () =>
+          (await client.GET(progressPath, { params: milo })).data;
+        assert.deepEqual(await progress(), {
+          requirementSetId: null,
+          requirements: [],
+        });
+        const publish = (
+          requirements: { title: string; subject?: string; credits?: string }[],
+          idempotencyKey: string,
+        ) =>
+          client.POST(requirementsPath, {
+            params: program,
+            body: { requirements, idempotencyKey },
+          });
+        assert.equal(
+          (
+            await publish(
+              [
+                { title: 'Writing', subject: 'Composition', credits: '1' },
+                { title: 'Language', subject: 'composition', credits: '1' },
+              ],
+              'fields-graduation-repeated',
+            )
+          ).response.status,
+          422,
+        );
+        const list = [
+          { title: 'Writing', subject: 'Composition', credits: '1' },
+          { title: 'Total credits', credits: '1' },
+          { title: 'Service hours' },
+        ];
+        const first = await publish(list, 'fields-graduation-0001');
+        assert.equal(first.response.status, 200, JSON.stringify(first.error));
+        assert.deepEqual(
+          (await publish(list, 'fields-graduation-0001')).data,
+          first.data,
+        );
+        const second = await publish(list, 'fields-graduation-0002');
+        assert.equal(second.data?.revision, 2);
+        const requirementSetId = second.data.id;
+        const lists = await client.GET(requirementsPath, { params: program });
+        assert.deepEqual(
+          lists.data?.items.map((item) => [item.revision, item.state]),
+          [
+            [2, 'published'],
+            [1, 'retired'],
+          ],
+        );
+        const started = await progress();
+        assert.deepEqual(
+          started?.requirements.map((item) => [
+            item.title,
+            item.creditsEarned,
+            item.creditsRequired,
+            item.met,
+          ]),
+          [
+            ['Writing', '1', '1', true],
+            ['Total credits', '1', '1', true],
+            ['Service hours', '1', null, false],
+          ],
+        );
+        const eligible = async (requirementId: string) =>
+          (
+            await client.GET('/api/v1/graduation-eligibility', {
+              params: { query: { studentRecordId, requirementId } },
+            })
+          ).data?.['eligible'];
+        const approve = (requirementId: string) =>
+          client.POST('/api/v1/graduation-decisions', {
+            body: {
               studentRecordId,
-              requirementId: 'f5000000-0000-4000-8000-000000000113',
+              requirementId,
+              decision: 'approved',
+              idempotencyKey: 'milo-graduation-approved',
             },
+          });
+        assert.equal(await eligible(requirementSetId), false);
+        assert.equal((await approve(requirementSetId)).response.status, 422);
+
+        const service = started.requirements[2]?.id ?? '';
+        const confirm = (requirementId: string, idempotencyKey: string) =>
+          client.POST(`${progressPath}/confirmations`, {
+            params: milo,
+            body: { requirementId, note: '40 hours recorded', idempotencyKey },
+          });
+        const mistaken = await confirm(service, 'milo-service-0001');
+        assert.equal(mistaken.response.status, 200);
+        assert.equal(
+          (await confirm(service, 'milo-service-again')).response.status,
+          422,
+        );
+        const withdrawn = await client.POST(
+          '/api/v1/graduation-confirmations/{confirmationId}/withdrawal',
+          {
+            params: {
+              path: { confirmationId: mistaken.data?.confirmationId ?? '' },
+            },
+            body: {},
           },
-        });
-        assert.equal(eligibility.response.status, 200);
-        assert.equal(eligibility.data?.['eligible'], true);
-        const graduation = await client.POST('/api/v1/graduation-decisions', {
-          body: {
-            studentRecordId,
-            requirementId: 'f5000000-0000-4000-8000-000000000113',
-            decision: 'approved',
-            idempotencyKey: 'milo-graduation-approved',
-          },
-        });
+        );
+        assert.equal(withdrawn.response.status, 200);
+        assert.equal(await eligible(requirementSetId), false);
+        assert.equal(
+          (await confirm(service, 'milo-service-0002')).response.status,
+          200,
+        );
+        assert.equal(await eligible(requirementSetId), true);
+        // A retired list never makes a student eligible.
+        assert.equal(await eligible(first.data?.id ?? ''), false);
+
+        // The learner reads their own progress and transcript, and cannot confirm.
+        await signIn('learner-b');
+        selectOrganization(IDS.fields);
+        assert.equal((await progress())?.requirements.length, 3);
+        assert.ok(
+          [403, 404].includes(
+            (await confirm(service, 'milo-self-confirm')).response.status,
+          ),
+        );
+        const ownRecords = async () =>
+          (
+            await client.GET(
+              '/api/v1/operations/{operationId}/my-official-records',
+              { params: program },
+            )
+          ).data?.items.map((item) => item.studentRecordId);
+        assert.deepEqual(await ownRecords(), [studentRecordId]);
+        const recordFile = (id: string) =>
+          client.GET('/api/v1/academic-records/{issuanceId}/file', {
+            params: { path: { issuanceId: id } },
+          });
+        const file = await recordFile(issuanceId);
+        assert.equal(file.response.status, 200, JSON.stringify(file.error));
+        assert.equal(file.data?.filename, `transcript-${issuanceId}.pdf`);
+        assert.equal(
+          Buffer.from(file.data.contentBase64, 'base64')
+            .subarray(0, 5)
+            .toString('ascii'),
+          '%PDF-',
+        );
+        await signIn('outsider');
+        assert.deepEqual(await ownRecords(), []);
+        assert.equal((await recordFile(issuanceId)).response.status, 404);
+        assert.ok(
+          [403, 404].includes(
+            (await client.GET(progressPath, { params: milo })).response.status,
+          ),
+        );
+
+        await signIn('teacher-b');
+        selectOrganization(IDS.fields);
+        const graduation = await approve(requirementSetId);
         assert.equal(graduation.response.status, 200);
         assert.deepEqual(graduation.data, {
           graduationDecisionId: field(
@@ -3943,6 +4070,12 @@ void test(
         assert.equal(opened.response.status, 200, JSON.stringify(opened.error));
         assert.equal(opened.data?.kind, 'transcript');
         assert.ok(opened.data?.snapshot['student_number']);
+        const copy = await client.POST(
+          '/api/v1/credential-releases/{releaseId}/file',
+          { ...releasePath, body: {} },
+        );
+        assert.equal(copy.response.status, 200, JSON.stringify(copy.error));
+        assert.equal(copy.data?.contentType, 'application/pdf');
         await inFields('teacher-b');
         const revokedRelease = await client.POST(
           '/api/v1/credential-releases/{releaseId}/revocation',
@@ -3954,6 +4087,7 @@ void test(
           releasePath,
         );
         assert.deepEqual(access.data?.items.map((item) => item.action).sort(), [
+          'downloaded',
           'downloaded',
           'revoked',
         ]);
@@ -4013,6 +4147,18 @@ void test(
           JSON.stringify(diploma.error),
         );
         assert.deepEqual((await issue('ops-diploma-0001')).data, diploma.data);
+        const diplomaId = field(diploma.data ?? {}, 'issuanceId');
+        const diplomaFile = () =>
+          client.GET('/api/v1/academic-records/{issuanceId}/file', {
+            params: { path: { issuanceId: diplomaId } },
+          });
+        const printed = await diplomaFile();
+        assert.equal(
+          printed.response.status,
+          200,
+          JSON.stringify(printed.error),
+        );
+        assert.equal(printed.data?.filename, `diploma-${diplomaId}.pdf`);
         assert.notEqual((await issue('ops-diploma-0002')).response.status, 200);
         const diplomas = await client.GET('/api/v1/diplomas', {
           params: operation,
@@ -4031,6 +4177,19 @@ void test(
           },
         );
         assert.equal(revoke.response.status, 200, JSON.stringify(revoke.error));
+        assert.equal((await diplomaFile()).response.status, 404);
+        await inFields('learner-b');
+        const ownDiplomas = await client.GET(
+          '/api/v1/operations/{operationId}/my-official-records',
+          { params: { path: operation.query } },
+        );
+        assert.deepEqual(
+          ownDiplomas.data?.items[0]?.diplomas.map((item) => [
+            item.id,
+            item.state,
+          ]),
+          [[diplomaId, 'revoked']],
+        );
 
         // Saved sites come from the family's own schools.
         await guardian();

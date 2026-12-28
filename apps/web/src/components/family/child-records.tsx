@@ -30,6 +30,7 @@ import {
 } from '../../lib/learner-records.js';
 import { useSdkQuery } from '../../lib/query.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
+import { LearnerGraduation } from '../graduation.js';
 import { AcademicTranscriptRecord } from '../academic-transcript-record.js';
 import { CollectionState } from '../collection-state.js';
 import { RecordCorrectionRequests } from '../learner-requests.js';
@@ -380,6 +381,20 @@ export function ChildRecords({
         >
           {section !== 'transcripts' ? null : issued ? (
             <Transcripts operationId={operationId} learnerId={learnerId} />
+          ) : (
+            notActing
+          )}
+        </DisclosureSection>
+        <DisclosureSection
+          title="Graduation"
+          description="Progress toward graduating, and any diploma."
+          {...disclosure('graduation')}
+        >
+          {section !== 'graduation' ? null : issued ? (
+            <LearnerGraduation
+              operationId={operationId}
+              learnerId={learnerId}
+            />
           ) : (
             notActing
           )}

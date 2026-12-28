@@ -49,7 +49,7 @@ export const RAW_WRITE_CEILINGS = {
   'apps/api/tests/integration/program-configuration.test.ts': 15,
   'apps/api/tests/integration/program-record-measures.test.ts': 5,
   'apps/api/tests/integration/programs-enrollment.test.ts': 6,
-  'apps/api/tests/integration/reference-workflows.test.ts': 79,
+  'apps/api/tests/integration/reference-workflows.test.ts': 74,
   'apps/api/tests/integration/session-activity-recording.test.ts': 1,
   'apps/api/tests/integration/session-security.test.ts': 10,
   'apps/api/tests/integration/shcu-setup.test.ts': 4,

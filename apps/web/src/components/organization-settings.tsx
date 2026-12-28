@@ -6,6 +6,7 @@ import { formText, OperationForm } from './operation-form.js';
 import { OrganizationNativeMediaPanel } from './organization-native-media-panel.js';
 import { OrganizationSecurityEventsPanel } from './organization-security-events-panel.js';
 import { OrganizationStructureSetting } from './organization-structure-setting.js';
+import { OfficialRecordsSetting } from './official-records-setting.js';
 import { SafetyReportingSetting } from './safety-reporting-setting.js';
 import { SafetyAlertSetting } from './safety-alert-setting.js';
 import { OrganizationSessionPolicyPanel } from './organization-session-policy-panel.js';
@@ -30,6 +31,7 @@ export function OrganizationSettings({
       <OrganizationStructureSetting organizationId={organizationId} />
       <ContactSettings organizationId={organizationId} />
       <OrganizationSessionPolicyPanel organizationId={organizationId} />
+      <OfficialRecordsSetting organizationId={organizationId} />
       <SafetyReportingSetting organizationId={organizationId} />
       <SafetyAlertSetting organizationId={organizationId} />
       <OrganizationSecurityEventsPanel organizationId={organizationId} />

@@ -50578,6 +50578,274 @@
         }
       ]
     },
+    "official_record_reviews": {
+      "domain": "04 SIS and operations",
+      "meaning": "Who reviewed turning official academic records on for a program, and when",
+      "introduced_by_forward": "0239-graduation-and-official-records.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "reviewer_name",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "reviewer_role",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "reviewed_on",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "official_record_reviews_review",
+          "kind": "check",
+          "expression": "NOT enabled OR (reviewer_name IS NOT NULL AND reviewer_role IS NOT NULL AND reviewed_on IS NOT NULL)"
+        },
+        {
+          "name": "official_record_reviews_operation_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "operation_id"
+          ],
+          "target_table": "operations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "official_record_reviews_recorded_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "recorded_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Turning on needs a reviewer, their role and a date; it cannot be turned off once records exist."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "operation_id",
+            "recorded_at"
+          ]
+        },
+        {
+          "columns": [
+            "recorded_by"
+          ]
+        }
+      ],
+      "verbs": "Turn official records on or off",
+      "history": "Append-only; the newest row is current",
+      "security": "No direct table access; written only by governed functions"
+    },
+    "graduation_confirmations": {
+      "domain": "04 SIS and operations",
+      "meaning": "A registrar's confirmation that a student met a graduation requirement credits cannot show",
+      "introduced_by_forward": "0239-graduation-and-official-records.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "student_record_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "requirement_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "confirmed_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "confirmed_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "withdrawn_by",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "withdrawn_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "graduation_confirmations_note",
+          "kind": "check",
+          "expression": "char_length(btrim(note)) BETWEEN 1 AND 500"
+        },
+        {
+          "name": "graduation_confirmations_withdrawal",
+          "kind": "check",
+          "expression": "(withdrawn_by IS NULL) = (withdrawn_at IS NULL)"
+        },
+        {
+          "name": "graduation_confirmations_operation_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "operation_id"
+          ],
+          "target_table": "operations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "graduation_confirmations_student_record_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "student_record_id"
+          ],
+          "target_table": "academic_student_records",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "graduation_confirmations_requirement_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "requirement_id"
+          ],
+          "target_table": "requirements",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "graduation_confirmations_confirmed_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "confirmed_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "graduation_confirmations_withdrawn_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "withdrawn_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "graduation_confirmations_one_current",
+          "kind": "partial_unique",
+          "columns": [
+            "operation_id",
+            "student_record_id",
+            "requirement_id"
+          ],
+          "predicate": "withdrawn_at IS NULL"
+        }
+      ],
+      "constraints": [
+        "One current confirmation per student, program and requirement."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "student_record_id"
+          ]
+        },
+        {
+          "columns": [
+            "requirement_id"
+          ]
+        },
+        {
+          "columns": [
+            "confirmed_by"
+          ]
+        },
+        {
+          "columns": [
+            "withdrawn_by"
+          ]
+        }
+      ],
+      "verbs": "Confirm, withdraw",
+      "history": "Withdrawal keeps the row; each command records an audit event",
+      "security": "No direct table access; written only by governed functions"
+    },
     "communication_thread_marks": {
       "domain": "05 Websites CRM launch",
       "meaning": "One person's private reminder on a conversation: follow up, or keep showing it as unread",

@@ -114,6 +114,26 @@ const familySaleRefusals: readonly (readonly [string, string])[] = [
 ];
 
 /** What staff can act on when a program, admission or lesson change is refused. */
+const officialRecordRefusals = [
+  ['official records are off', 'Turn on official records first.'],
+  [
+    'official records are in use',
+    'Official records already exist here, so this stays on.',
+  ],
+  [
+    'graduation requirement is repeated',
+    'Use each name once, and count each subject once.',
+  ],
+  [
+    'graduation requirements are incomplete',
+    'This student has not met every published requirement.',
+  ],
+  [
+    'requirement is not open for this student',
+    'This requirement is already met or has changed. Refresh and try again.',
+  ],
+] as const;
+
 const programRefusals: readonly (readonly [string, string])[] = [
   [
     'classes of this program meet at a site you left out',
@@ -325,6 +345,7 @@ function translateKnownDatabaseError(error: unknown): ApiError {
     }
     const completionRefusal = [
       ...completionRefusals,
+      ...officialRecordRefusals,
       ...programRefusals,
       ...familySaleRefusals,
     ].find(([text]) => message.includes(text));

@@ -15,6 +15,7 @@ import {
 } from '../lib/learner-record-queries.js';
 import { representedRecords } from '../lib/learner-records.js';
 import { useSession } from '../lib/session.js';
+import { LearnerGraduation, TranscriptFiles } from './graduation.js';
 import { RecordCorrectionRequests } from './learner-requests.js';
 import { CredentialReleaseList } from './credential-release-list.js';
 
@@ -103,6 +104,7 @@ export function LearnerRecordsSection() {
   const learnerId = session?.context.representedPersonId;
   const issuerId = session?.workspace.organizationId;
   const [correcting, setCorrecting] = useState(false);
+  const [graduation, setGraduation] = useState(false);
   return (
     <Stack gap="relaxed">
       <PageSection
@@ -129,6 +131,28 @@ export function LearnerRecordsSection() {
             />
           ) : null}
         </RecordList>
+        {operationId && learnerId ? (
+          <DisclosureSection
+            title="Graduation and files"
+            description="Your progress toward graduating, and transcripts and diplomas to download."
+            headingLevel="h4"
+            open={graduation}
+            onOpenChange={setGraduation}
+          >
+            {graduation ? (
+              <Stack>
+                <TranscriptFiles
+                  operationId={operationId}
+                  learnerId={learnerId}
+                />
+                <LearnerGraduation
+                  operationId={operationId}
+                  learnerId={learnerId}
+                />
+              </Stack>
+            ) : null}
+          </DisclosureSection>
+        ) : null}
         {learnerId ? (
           <DisclosureSection
             title="Corrections"

@@ -120,6 +120,8 @@ PRIVATE_EVIDENCE = {
     # Forward 0227 returned work and automatic missing work: restricted commands only.
     "work_reopenings",
     "admission_level_limits", "learner_requests", "lesson_teacher_guides", "class_missing_work_rules",
+    # Forward 0239 official records and graduation: restricted commands only.
+    "official_record_reviews", "graduation_confirmations",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }
