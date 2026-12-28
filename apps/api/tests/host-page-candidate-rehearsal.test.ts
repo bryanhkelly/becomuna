@@ -138,6 +138,7 @@ void test(
     };
     const statuses: string[] = [];
     const delivery = createHostPageDelivery({
+      resolveMedia: () => Promise.resolve(snapshot.media),
       resolvePublic: () => Promise.resolve(source),
       resolvePreview: () =>
         Promise.resolve({

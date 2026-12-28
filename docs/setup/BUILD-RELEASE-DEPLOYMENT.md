@@ -16,6 +16,8 @@ environments use `npm run doctor`. Keep credentials outside Git.
 - The release manifest records source revision, cleanliness and SHA-256
   digests of the lockfile, contract and emitted assets. CI uploads the
   verified artifact under its revision.
+- `npm run release:bundle` fails when the compressed build exceeds a limit in
+  `scripts/bundle-budget.mjs`: the first download, or what one lazy part adds.
 
 ## Provider settings
 

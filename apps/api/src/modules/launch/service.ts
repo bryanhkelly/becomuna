@@ -199,6 +199,22 @@ export function createLaunchService(
 
   return {
     // Internal only: no raw snapshot or operational row is returned by HTTP.
+    resolveHostPublication(hostname: string) {
+      // Inquiry token checks need only the current authorized publication;
+      // do not render the page or query operational projections.
+      return database.run({ readOnly: true }, async (sql) => {
+        const result = await repository.resolvePublicWebsite(sql, hostname);
+        return result.rows[0]?.publication_id ?? null;
+      });
+    },
+    resolveHostPublicMedia(hostname: string) {
+      return database.run(
+        { readOnly: true },
+        async (sql) =>
+          onePublic((await repository.resolvePublicWebsite(sql, hostname)).rows)
+            .media,
+      );
+    },
     async resolveHostPublicSource(hostname: string) {
       const { row, offerings, events } = await resolvePublishedSource(
         hostname,
@@ -208,7 +224,7 @@ export function createLaunchService(
         visibility: 'published' as const,
         publicationId: row.publication_id,
         snapshot: row,
-        offerings,
+        ...(offerings ? { offerings } : {}),
         events,
       };
     },

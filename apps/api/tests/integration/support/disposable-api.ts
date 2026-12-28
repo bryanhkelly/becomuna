@@ -7,8 +7,10 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
 import {
   createBecomunaClient,
@@ -115,10 +117,75 @@ export function adminRead(database: string, sql: string): string {
   return adminPsql(database, sql).trim();
 }
 
+/** Applies every migration through the canonical runner. */
+function migrate(name: string): void {
+  const admin = adminUrl();
+  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
+    cwd: REPOSITORY,
+    env: {
+      ...process.env,
+      MIGRATION_DATABASE_URL: admin
+        ? databaseUrl(admin, name)
+        : `postgresql:///${name}`,
+      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
+    },
+    stdio: 'inherit',
+  });
+}
+
+/** Identifies the exact runner, manifest, wrappers and artifacts applied. */
+function migrationDigest(): string {
+  const migrations = pathToFileURL(
+    `${REPOSITORY}packages/database/schema/migrations/`,
+  );
+  const manifest = readFileSync(new URL('manifest.json', migrations));
+  const entries = (
+    JSON.parse(manifest.toString('utf8')) as {
+      migrations: { sql: string; artifact: string }[];
+    }
+  ).migrations;
+  const hash = createHash('sha256')
+    .update(readFileSync(`${REPOSITORY}scripts/db-migrate.mjs`))
+    .update(manifest);
+  for (const { sql, artifact } of entries) {
+    hash.update(readFileSync(new URL(sql, migrations)));
+    hash.update(readFileSync(new URL(artifact, migrations)));
+  }
+  return hash.digest('hex').slice(0, 16);
+}
+
 /**
- * Drops, recreates and migrates the database, provisions the runtime role
- * and applies the foundation infrastructure bootstrap. Business state is
- * created through the API, never by additional seed files.
+ * A database holding only the migrations, which each suite copies instead of
+ * replaying them. Any change to a migration names a new template. It takes
+ * its name only once every migration has applied, so a failed or interrupted
+ * run is never copied.
+ */
+function migratedTemplate(): string {
+  const template = `becomuna_test_template_${migrationDigest()}`;
+  const exists = () =>
+    adminRead(
+      'postgres',
+      `SELECT count(*) FROM pg_database WHERE datname = '${template}'`,
+    ) === '1';
+  if (exists()) return template;
+  const building = `becomuna_test_building_${process.pid}`;
+  adminPsql('postgres', `DROP DATABASE IF EXISTS ${building} WITH (FORCE)`);
+  adminPsql('postgres', `CREATE DATABASE ${building}`);
+  migrate(building);
+  try {
+    adminPsql('postgres', `ALTER DATABASE ${building} RENAME TO ${template}`);
+  } catch (error) {
+    // Another process finished the same template first.
+    if (!exists()) throw error;
+    adminPsql('postgres', `DROP DATABASE ${building} WITH (FORCE)`);
+  }
+  return template;
+}
+
+/**
+ * Drops and recreates the database from the migrated template, provisions the
+ * runtime role and applies the foundation infrastructure bootstrap. Business
+ * state is created through the API, never by additional seed files.
  */
 export function resetDisposableDatabase(name: string): DisposableDatabase {
   assertDisposable(name);
@@ -135,18 +202,15 @@ export function resetDisposableDatabase(name: string): DisposableDatabase {
     throw new Error('Remote verification requires an existing runtime URL.');
   }
   adminPsql('postgres', `DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-  adminPsql('postgres', `CREATE DATABASE ${name}`);
-  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
-    cwd: REPOSITORY,
-    env: {
-      ...process.env,
-      MIGRATION_DATABASE_URL: admin
-        ? databaseUrl(admin, name)
-        : `postgresql:///${name}`,
-      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
-    },
-    stdio: 'inherit',
-  });
+  if (suppliedRuntime) {
+    adminPsql('postgres', `CREATE DATABASE ${name}`);
+    migrate(name);
+  } else {
+    adminPsql(
+      'postgres',
+      `CREATE DATABASE ${name} TEMPLATE ${migratedTemplate()}`,
+    );
+  }
   if (suppliedRuntime) {
     adminPsql(name, `GRANT CONNECT ON DATABASE ${name} TO ${RUNTIME_ROLE}`);
   } else {
