@@ -48,6 +48,10 @@ void test('with one of each, a role covers the most it can', () => {
     scopeKind: 'site',
     scopeId: 'site',
   });
+  assert.deepEqual(automaticRoleScope('credential_issuer', simple), {
+    scopeKind: 'operation',
+    scopeId: 'operation',
+  });
   assert.deepEqual(roleScopeChoices('teacher', simple), [
     { value: 'operation', label: 'Whole organization' },
   ]);
@@ -76,6 +80,8 @@ void test('only the levels in use are offered', () => {
   ]);
   // The organization already covers its only operation.
   assert.equal(kinds('registrar', severalSites).includes('operation'), false);
+  // Safety roles never apply to one site.
+  assert.deepEqual(kinds('safeguarding_team', severalSites), ['organization']);
   // With several operations, a teacher's only site is still a real choice.
   assert.ok(kinds('teacher', severalOperations).includes('operation'));
   assert.ok(kinds('teacher', severalOperations).includes('site'));

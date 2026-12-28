@@ -1,13 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { contextHeaders, grantAndAcceptRoles } from './support/builders.js';
-import {
-  adminPsql,
-  disposableRun,
-  startDisposableApi,
-} from './support/disposable-api.js';
+import { disposableRun, startDisposableApi } from './support/disposable-api.js';
 
 const organizationId = 'f1000000-0000-4000-8000-000000000001';
 const siteId = 'f1000000-0000-4000-8000-000000000004';
@@ -24,21 +19,6 @@ void test(
       database: 'becomuna_test_org_structure',
     });
     try {
-      // 0231 and 0232 are candidates until 0230 is registered.
-      for (const candidate of [
-        'event-people-across-scopes.sql',
-        'organization-structure.sql',
-      ])
-        adminPsql(
-          api.database.name,
-          '',
-          fileURLToPath(
-            new URL(
-              `../../../../packages/database/schema/candidates/${candidate}`,
-              import.meta.url,
-            ),
-          ),
-        );
       const { client, signIn } = api;
       const headers = contextHeaders(organizationId);
       const params = { path: { organizationId } };

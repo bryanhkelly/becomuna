@@ -225,7 +225,7 @@
       "layer": "database_function",
       "disposition": "keep",
       "dependents": [],
-      "note": "Candidate 0231; commands under the application role; rolls back. Joins run_scenarios.py when 0231 is registered."
+      "note": "Commands and projections under the application role; rolls back."
     },
     {
       "path": "packages/database/schema/scenarios/calendar_lookups.sql",
@@ -1298,7 +1298,7 @@
       "layer": "business_workflow",
       "rawWriteBaseline": 0,
       "ownHarness": false,
-      "note": "Loads candidates 0231 and 0232 until they are registered."
+      "note": ""
     },
     {
       "path": "apps/api/tests/integration/site-signup.test.ts",

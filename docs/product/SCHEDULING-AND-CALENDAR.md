@@ -20,7 +20,7 @@ Do not double-book physical resources: the database refuses overlapping held or 
 
 ### People of an operation
 
-Invitee search, invitations, meeting hosts and members-only events share one rule for who belongs to an event's operation: someone with a program profile or enrollment there, or a current role on the operation, on a class or delivery within it, on a site linked to it, or on the organization that runs it. A network role does not count. Roles on classes, sites and the organization count once candidate migration `0231-event-people-across-scopes` is on primary.
+Invitee search, invitations, meeting hosts and members-only events share one rule for who belongs to an event's operation: someone with a program profile or enrollment there, or a current role on the operation, on a class or delivery within it, on a site linked to it, or on the organization that runs it. A network role does not count. Roles on classes, sites and the organization count once migration `0231-event-people-across-scopes` is on primary.
 
 ### Outside guests
 
