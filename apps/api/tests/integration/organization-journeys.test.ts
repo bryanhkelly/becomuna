@@ -6121,6 +6121,14 @@ void test(
           rateLimited ||= rejected.response.status === 429;
         }
         assert.equal(rateLimited, true);
+        // One person's mistakes do not lock out others on the same network.
+        const neighbor = await client.POST('/api/v1/auth/sessions', {
+          body: {
+            email: 'neighbor@example.invalid',
+            accessCode: 'deliberately-wrong-code',
+          },
+        });
+        assert.equal(neighbor.response.status, 401);
       });
     } finally {
       await api.close();

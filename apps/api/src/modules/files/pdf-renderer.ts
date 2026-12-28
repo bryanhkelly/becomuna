@@ -21,6 +21,9 @@ export interface PdfDocumentRenderer {
 
 const maximumBytes = 10 * 1024 * 1024;
 const renderTimeoutMs = 30_000;
+// One browser at a time keeps memory bounded; a few more requests wait their
+// turn, and the rest are refused rather than held open.
+const maximumWaiting = 4;
 
 function marginTemplate(text: string, pageNumbers = false): string {
   return (
@@ -42,14 +45,21 @@ export function createPdfDocumentRenderer(
   font?: DocumentFont,
 ): PdfDocumentRenderer {
   const htmlRenderer = createHtmlDocumentRenderer(font);
-  let busy = false;
+  let last: Promise<unknown> = Promise.resolve();
+  let pending = 0;
   return {
     async render(content, designInput) {
       const design = resolveDocumentDesign(designInput);
       const html = htmlRenderer.render(content, design);
-      if (busy) throw new Error('PDF renderer is busy');
-      busy = true;
+      if (pending > maximumWaiting) throw new Error('PDF renderer is busy');
+      pending += 1;
+      const previous = last;
+      let finished = () => {};
+      last = new Promise<void>((resolve) => {
+        finished = resolve;
+      });
       try {
+        await previous;
         const browser = await chromium.launch({
           headless: true,
           timeout: 10_000,
@@ -109,7 +119,8 @@ export function createPdfDocumentRenderer(
           await browser.close();
         }
       } finally {
-        busy = false;
+        pending -= 1;
+        finished();
       }
     },
   };

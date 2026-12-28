@@ -69,3 +69,22 @@ void test('invalid design fails before rendering', async () => {
     ),
   );
 });
+
+void test('renders wait their turn, and a long queue is refused', async () => {
+  const renderer = createPdfDocumentRenderer();
+  const content = {
+    title: 'Queued record',
+    issuer: 'Harbor Learning Center',
+    accentColor: '#123456',
+    sections: [{ heading: 'Evidence', paragraphs: ['Complete.'] }],
+  };
+  const settled = await Promise.allSettled(
+    Array.from({ length: 7 }, () => renderer.render(content)),
+  );
+  assert.deepEqual(
+    settled.map(({ status }) => status),
+    [...Array.from({ length: 5 }, () => 'fulfilled'), 'rejected', 'rejected'],
+  );
+  // The refusals leave the renderer usable.
+  assert.equal((await renderer.render(content)).contentType, 'application/pdf');
+});

@@ -4529,6 +4529,30 @@ void test(
             return true;
           },
         );
+        // Losing the connection between two statements fails that request
+        // alone; the process and the pool carry on.
+        await assert.rejects(
+          readonly.run({ readOnly: true }, async (sql) => {
+            const { rows } = await sql.query<{ pid: number; idle: string }>(
+              `SELECT pg_backend_pid() AS pid,
+                      current_setting('idle_in_transaction_session_timeout') AS idle`,
+            );
+            assert.equal(rows[0]?.idle, '1min');
+            psql(`SELECT pg_terminate_backend(${rows[0]?.pid})`);
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            return sql.query('SELECT 1');
+          }),
+          (error: unknown) => {
+            assert.equal((error as { code?: string }).code, 'unavailable');
+            return true;
+          },
+        );
+        const recovered = await readonly.run({ readOnly: true }, (sql) =>
+          sql.query<{ idle: string }>(
+            `SELECT current_setting('idle_in_transaction_session_timeout') AS idle`,
+          ),
+        );
+        assert.equal(recovered.rows[0]?.idle, '1min');
         await readonly.close();
 
         let insertBlocked = '';

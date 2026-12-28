@@ -24,6 +24,7 @@ import {
   sessionStateHeader,
   failureForLog,
 } from './foundation/errors.js';
+import { createRequestTotals } from './foundation/request-summary.js';
 import {
   clientRefusal,
   protectionHeaders,
@@ -298,7 +299,30 @@ export async function createApp(
     ajv: { customOptions: { removeAdditional: false } },
   });
 
+  // One line every five minutes for a log-based monitor to watch.
+  const requestTotals = createRequestTotals();
+  const reportRequests = () => {
+    const summary = requestTotals.take();
+    if (summary) app.log.info({ summary }, 'Request summary.');
+  };
+  const summaryTimer = setInterval(reportRequests, 5 * 60 * 1000);
+  summaryTimer.unref();
+  app.addHook('onRequest', (_request, _reply, done) => {
+    requestTotals.observeWaiting(database.connections?.().waiting ?? 0);
+    done();
+  });
+  app.addHook('onResponse', (request, reply, done) => {
+    requestTotals.record(
+      `${request.method} ${request.routeOptions.url ?? 'unmatched'}`,
+      reply.statusCode,
+      reply.elapsedTime,
+    );
+    done();
+  });
+
   app.addHook('onClose', async () => {
+    clearInterval(summaryTimer);
+    reportRequests();
     // Codes already promised to someone finish submitting before exit.
     const unsent = await settleAccountEmails();
     if (unsent > 0) {
@@ -635,6 +659,11 @@ export async function createApp(
         {
           name: 'identity',
           state: databaseReady.ok ? 'configured' : 'unavailable',
+        },
+        // Signing in with a password never depends on the external provider.
+        {
+          name: 'external_identity',
+          state: verifier ? 'configured' : 'not_configured',
         },
       ];
       if (!databaseReady.ok) {

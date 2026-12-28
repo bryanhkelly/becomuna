@@ -18,6 +18,11 @@ import {
 } from './synthetic-native-personas.mjs';
 import { programSettingsJourney } from './program-settings-browser-journey.mjs';
 import { seedClassroomConnectBrowser } from './classroom-connect-browser-seed.mjs';
+import {
+  blockingImpacts,
+  checkAccessibility,
+  describeFindings,
+} from './accessibility-check.mjs';
 import { runGradebookJourney } from './gradebook-browser-journey.mjs';
 
 // Reuse the migrated, seeded CI database and the shared native-auth fixtures.
@@ -98,6 +103,7 @@ const opens = (path) => (url) => appPath(url) === path;
 
 const children = [];
 const coverage = [];
+const accessibility = [];
 const adaptations = [];
 function start(args, env, cwd) {
   const child = spawn(process.execPath, args, {
@@ -149,6 +155,10 @@ async function inspect(page, label, width) {
     layout.scrollWidth <= layout.width + 1,
     label + ': horizontal overflow at ' + width,
   );
+  // Collected across the whole run and judged at its end, so one run names
+  // every page that needs work.
+  const { findings } = await checkAccessibility(page, label, width);
+  accessibility.push(...findings);
 }
 
 // Opens the production web app as an already opened synthetic native session.
@@ -7346,6 +7356,14 @@ try {
     for (const context of schoolContexts) await context.close();
   }
   assert.ok(visited.size > 0, 'No authorized navigation destinations tested.');
+  const inaccessible = accessibility.filter(({ impact }) =>
+    blockingImpacts.includes(impact),
+  );
+  assert.equal(
+    inaccessible.length,
+    0,
+    'Accessibility problems:\n' + describeFindings(inaccessible),
+  );
   process.stdout.write(
     `Browser regression passed: ${syntheticNativePersonas.length} personas, ${visited.size} distinct destinations, ${coverage.length} persona-route checks.\n`,
   );
@@ -7357,6 +7375,7 @@ try {
         expectedPersonas: syntheticNativePersonas.length,
         coverage,
         adaptations,
+        accessibility,
       },
       null,
       2,

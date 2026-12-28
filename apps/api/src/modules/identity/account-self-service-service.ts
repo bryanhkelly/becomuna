@@ -7,7 +7,8 @@ import { ApiError, workerRecorded } from '../../foundation/errors.js';
 import { newId } from '../../foundation/identity.js';
 import { instant } from '../../foundation/http.js';
 import {
-  digestRateLimitScope,
+  ACCESS_ATTEMPT_WINDOW_SECONDS,
+  accessAttemptLimits,
   hashAccessCode,
   normalizeAccessEmail,
   verifyAccessCode,
@@ -72,8 +73,6 @@ export interface PersonalInformationUpdate {
   phone?: string | null;
 }
 
-const ATTEMPT_LIMIT = 5;
-const ATTEMPT_WINDOW_SECONDS = 15 * 60;
 /** Upper bound on rows the export reads from each paged projection. */
 const EXPORT_PAGE = 100;
 const EXPORT_PAGES = 50;
@@ -182,20 +181,16 @@ export function createAccountSelfServiceService(
       void deliverSecurityNotice(delivery, notice, to, newId());
   }
 
-  /** As sign-in: five attempts a quarter hour per email and per address. */
+  /** Shares the sign-in limits. */
   async function claimAttempts(email: string, address: string) {
-    const attempts = [newId(), newId()];
-    const scopes = [
-      digestRateLimitScope(`login:email:${email}`),
-      digestRateLimitScope(`login:address:${address}`),
-    ];
+    const claims = accessAttemptLimits('login', email, address).map(
+      (claim) => ({ id: newId(), ...claim }),
+    );
     const allowed = await database.run({ readOnly: false }, async (sql) => {
-      for (let index = 0; index < attempts.length; index += 1) {
+      for (const claim of claims) {
         const claimed = await identity.claimNativeLoginAttempt(sql, {
-          id: attempts[index] ?? '',
-          scope: scopes[index] ?? '',
-          limit: ATTEMPT_LIMIT,
-          windowSeconds: ATTEMPT_WINDOW_SECONDS,
+          ...claim,
+          windowSeconds: ACCESS_ATTEMPT_WINDOW_SECONDS,
         });
         if (!workerRecorded(claimed.rows[0]?.allowed)) return false;
       }
@@ -208,7 +203,7 @@ export function createAccountSelfServiceService(
         'Too many attempts. Try again later.',
       );
     }
-    return attempts;
+    return claims.map(({ id }) => id);
   }
 
   async function releaseAttempts(attempts: readonly string[]) {

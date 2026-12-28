@@ -25,7 +25,8 @@ import {
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import {
   digestInvitationCode,
-  digestRateLimitScope,
+  ACCESS_ATTEMPT_WINDOW_SECONDS,
+  accessAttemptLimits,
   hashAccessCode,
   normalizeAccessEmail,
   verifyAccessCode,
@@ -192,8 +193,6 @@ export interface IdentityService {
 }
 
 const NATIVE_ISSUER = 'urn:becomuna:native';
-const NATIVE_ATTEMPT_LIMIT = 5;
-const NATIVE_ATTEMPT_WINDOW_SECONDS = 15 * 60;
 const NATIVE_SESSION_MILLISECONDS = 8 * 60 * 60 * 1000;
 
 /** Not 401: a rejected confirmation must not end the signed-in session. */
@@ -314,18 +313,14 @@ export function createIdentityService(
     email: string,
     clientAddress: string,
   ) {
-    const attempts = [newId(), newId()];
-    const scopes = [
-      digestRateLimitScope(`${kind}:email:${email}`),
-      digestRateLimitScope(`${kind}:address:${clientAddress}`),
-    ];
+    const claims = accessAttemptLimits(kind, email, clientAddress).map(
+      (claim) => ({ id: newId(), ...claim }),
+    );
     const allowed = await database.run({ readOnly: false }, async (sql) => {
-      for (let index = 0; index < attempts.length; index += 1) {
+      for (const claim of claims) {
         const claimed = await repository.claimNativeLoginAttempt(sql, {
-          id: attempts[index] ?? '',
-          scope: scopes[index] ?? '',
-          limit: NATIVE_ATTEMPT_LIMIT,
-          windowSeconds: NATIVE_ATTEMPT_WINDOW_SECONDS,
+          ...claim,
+          windowSeconds: ACCESS_ATTEMPT_WINDOW_SECONDS,
         });
         if (!workerRecorded(claimed.rows[0]?.allowed)) return false;
       }
@@ -338,7 +333,7 @@ export function createIdentityService(
         'Too many access attempts. Try again later.',
       );
     }
-    return attempts;
+    return claims.map(({ id }) => id);
   }
 
   async function releaseAttempts(attempts: readonly string[]) {

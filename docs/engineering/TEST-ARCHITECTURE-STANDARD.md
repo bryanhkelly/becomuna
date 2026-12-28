@@ -51,6 +51,14 @@ Unit tests of pure modules stay in `apps/api/tests/*.test.ts` and are outside th
 
 Baselines only decrease. Lowering one is part of the change that removes the debt; raising one is not allowed.
 
+### Operation evidence
+
+The integration run records every canonical operation the API answered, from the responses themselves (`scripts/record-operations.mjs`). `scripts/operation-evidence.mjs` then requires one accepted request and one refused request (401, 403 or 404) for each operation. `scripts/operation-evidence-gaps.json` lists the operations still short of that. It only shrinks: a new operation arrives with its tests, and an operation named as now covered is removed from the list. An accepted request shows the operation works for an authorized caller; the suite still has to assert the stored result.
+
+### Accessibility
+
+The browser regression runs axe against WCAG 2.2 A and AA on every page it inspects, at every width, theme and role. Critical, serious and unrated problems fail the run, which names all of them at its end. Moderate and minor ones are recorded in `coverage.json`. Fix the page or, for a component, Brentwood; do not exclude a rule or an element.
+
 ## 5. Moving a scenario
 
 1. Classify it and list what depends on its rows (the inventory records dependents).

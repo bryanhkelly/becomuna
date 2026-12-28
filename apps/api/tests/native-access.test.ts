@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { scryptSync } from 'node:crypto';
 import test from 'node:test';
 import type { Database, Sql } from '../src/foundation/database.js';
 import {
+  accessAttemptLimits,
   digestInvitationCode,
   digestRateLimitScope,
   hashAccessCode,
@@ -15,11 +17,68 @@ void test('native access codes use salted scrypt hashes', async () => {
   const first = await hashAccessCode(accessCode);
   const second = await hashAccessCode(accessCode);
 
-  assert.match(first, /^scrypt\$16384\$8\$1\$/);
+  assert.match(first, /^scrypt\$16384\$8\$5\$/);
   assert.notEqual(first, second);
   assert.equal(await verifyAccessCode(accessCode, first), true);
   assert.equal(await verifyAccessCode('incorrect access code', first), false);
   assert.equal(await verifyAccessCode(accessCode), false);
+});
+
+void test('passwords stored with the earlier setting still sign in', async () => {
+  const accessCode = 'correct horse battery staple';
+  const salt = Buffer.from('an earlier stored salt');
+  const stored = (passes: number) =>
+    [
+      'scrypt',
+      '16384',
+      '8',
+      String(passes),
+      salt.toString('base64url'),
+      scryptSync(accessCode, salt, 64, {
+        N: 16_384,
+        r: 8,
+        p: passes,
+      }).toString('base64url'),
+    ].join('$');
+
+  assert.equal(await verifyAccessCode(accessCode, stored(1)), true);
+  assert.equal(
+    await verifyAccessCode('incorrect access code', stored(1)),
+    false,
+  );
+  // Only the two settings this service has issued are accepted.
+  assert.equal(await verifyAccessCode(accessCode, stored(2)), false);
+});
+
+void test("a stranger or a shared network does not use up a person's sign-in attempts", () => {
+  const limit = (kind: string, email: string, address: string) =>
+    new Map(
+      accessAttemptLimits(kind, email, address).map((claim) => [
+        claim.scope,
+        claim.limit,
+      ]),
+    );
+  const owner = limit('login', 'a@example.invalid', '192.0.2.1');
+  const shared = (other: Map<string, number>) =>
+    [...owner].filter(([scope]) => other.has(scope)).map(([, most]) => most);
+
+  assert.equal(Math.min(...owner.values()), 5);
+  // The same email from elsewhere, then a neighbor on the same network.
+  assert.deepEqual(
+    shared(limit('login', 'a@example.invalid', '192.0.2.2')),
+    [30],
+  );
+  assert.deepEqual(
+    shared(limit('login', 'b@example.invalid', '192.0.2.1')),
+    [50],
+  );
+  // Emailed codes stay at five for each email, wherever they are tried from.
+  assert.deepEqual(
+    accessAttemptLimits('check-code', 'a@example.invalid', '192.0.2.1').map(
+      (claim) => claim.limit,
+    ),
+    [5, 50],
+  );
 });
 
 void test('native access identity values are canonicalized and private', () => {
