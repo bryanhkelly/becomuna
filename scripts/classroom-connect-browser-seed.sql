@@ -527,7 +527,7 @@ VALUES (
 );
 
 -- Duty check-in requires a current eligible staffing decision for each
--- supervision assignment. The browser regression checks both staff in.
+-- supervision assignment. The teacher's is recorded here.
 INSERT INTO requirements(id, owner_id, code, title) VALUES (
   '1000000d-0000-4000-8000-000000000070',
   '10000000-0000-4000-8000-000000000013',
@@ -581,17 +581,30 @@ INSERT INTO staffing_eligibility_decisions(
   now() - interval '1 hour',
   NULL,
   true
-),
-(
-  '1000000d-0000-4000-8000-000000000076',
-  '1000000d-0000-4000-8000-000000000015',
-  '1000000d-0000-4000-8000-000000000071',
+);
+
+-- The backup has what an approval needs: a clearance someone else verified and
+-- a role that checks learners in. A manager approves them on their record in
+-- the browser regression, before they check in for duty.
+SELECT becomuna_auth.ensure_role_permission(ra.role_id, 'write_presence')
+FROM role_assignments ra
+WHERE ra.id = '10000006-0000-4000-8000-000000001004';
+
+INSERT INTO professional_qualifications(
+  id, person_id, organization_id, issuer, kind, title, valid_from, state,
+  recorded_by, verified_by, verified_at
+) VALUES (
+  '1000000d-0000-4000-8000-000000000079',
+  '10000000-0000-4000-8000-000000001004',
+  '10000000-0000-4000-8000-000000000013',
+  'Browser state registry',
+  'clearance',
+  'Browser background check',
+  now() - interval '1 year',
+  'verified',
   '10000000-0000-4000-8000-000000001003',
-  '1000000d-0000-4000-8000-000000000074',
-  'eligible',
-  now() - interval '1 hour',
-  NULL,
-  true
+  '10000000-0000-4000-8000-000000001003',
+  now() - interval '1 day'
 );
 
 INSERT INTO supervision_staff(
