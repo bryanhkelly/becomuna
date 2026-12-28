@@ -2228,6 +2228,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0220-family-tutoring and recorded its artifact checksum",
       "skippedMessage": "skipped 0220-family-tutoring; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0221-replay-and-policy-owner",
+      "sql": "0221-replay-and-policy-owner.sql",
+      "modelSha256": "0e63945b829efc1493fd92f757725d6abd7f9e605209ba9bbb37cb721f520a4d",
+      "schemaSha256": "91953d10900afca209ca705befe4ad22674e3495bcc74fd67b536a60be39ed58",
+      "artifact": "../forward/0221-replay-and-policy-owner.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0221-replay-and-policy-owner and recorded its artifact checksum",
+      "skippedMessage": "skipped 0221-replay-and-policy-owner; recorded checksum matches the forward artifact"
     }
   ]
 }
