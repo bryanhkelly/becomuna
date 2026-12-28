@@ -13,7 +13,7 @@ export type OrganizationSection = (typeof organizationSections)[number];
 export const organizationViews = {
   communications: ['campaigns', 'surveys', 'alerts'],
   finance: ['invoices', 'funding'],
-  settings: ['general', 'classification', 'go-links'],
+  settings: ['general', 'classification', 'grading', 'go-links'],
 } as const;
 export type OrganizationView =
   (typeof organizationViews)[keyof typeof organizationViews][number];

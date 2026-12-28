@@ -2,6 +2,7 @@ import {
   AssessmentScoringPage as AssessmentScoringView,
   Button,
   Notice,
+  RecordFacts,
   Typography,
 } from '@becomuna/brentwood';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -13,17 +14,15 @@ import {
 } from '../components/assessment-result-governance.js';
 import { useDirectoryOrganization } from '../lib/directory-organization.js';
 import { recordPath } from '../lib/record-routes.js';
+import {
+  answerText,
+  assessmentQuestion,
+  scoringKeyFacts,
+  pointsText,
+} from '../lib/assessment-question.js';
 import { requestId, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { recordWindow } from '../lib/window-state.js';
-
-function jsonOf(value: unknown): string {
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return 'This score could not be shown.';
-  }
-}
 
 type ScoreDraft = {
   points: string;
@@ -41,6 +40,8 @@ export function AssessmentScoringPage() {
   const [selected, setSelected] = useState('');
   const [scores, setScores] = useState<Record<string, ScoreDraft>>({});
   const [pendingAttempt, setPendingAttempt] = useState<string>();
+  const [scoringKeys, setScoringKeys] = useState(false);
+  const [keyNotice, setKeyNotice] = useState<string>();
   const [result, setResult] = useState<string>();
   const [error, setError] = useState<string>();
   const responses = useSdkQuery(
@@ -72,7 +73,36 @@ export function AssessmentScoringPage() {
       },
     }));
 
+  async function scoreFromKey() {
+    setScoringKeys(true);
+    setError(undefined);
+    setResult(undefined);
+    try {
+      const { scored, remaining } = unwrap(
+        await client.POST(
+          '/api/v1/assessment-scoring-assignments/{scoringAssignmentId}/key-scores',
+          { headers, params: { path: { scoringAssignmentId } } },
+        ),
+      );
+      setKeyNotice(
+        `${scored} ${scored === 1 ? 'answer' : 'answers'} scored from the key. ${
+          remaining ? `${remaining} left for you to score.` : 'None left.'
+        }`,
+      );
+      await responses.refetch();
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'The answers could not be scored from the key.',
+      );
+    } finally {
+      setScoringKeys(false);
+    }
+  }
+
   async function score(responseId: string) {
+    const current = items.find((item) => item.responseId === responseId);
     const points = scores[responseId]?.points ?? '';
     updateScore(responseId, { pending: true, error: undefined });
     try {
@@ -82,15 +112,16 @@ export function AssessmentScoringPage() {
           params: { path: { responseId } },
           body: {
             scoringAssignmentId,
-            expectedRevision: 0,
+            expectedRevision: current?.scoreRevision ?? 0,
             points: points.trim(),
             idempotencyKey: requestId(),
           },
         }),
       );
       updateScore(responseId, {
-        receipt: `Score ${recorded.scoreId} recorded for ${recorded.points} points at revision ${recorded.revision}.`,
+        receipt: `${pointsText(recorded.points)} recorded.`,
       });
+      await responses.refetch().catch(() => undefined);
     } catch (cause) {
       updateScore(responseId, {
         error:
@@ -115,7 +146,7 @@ export function AssessmentScoringPage() {
         }),
       );
       setResult(
-        `Result ${next.resultId} finalized: ${next.points} / ${next.maxPoints} at revision ${next.revision}.`,
+        `Result ${next.resultId} finalized: ${Number(next.points)} / ${Number(next.maxPoints)} at revision ${next.revision}.`,
       );
       setFinalized((current) => [
         ...current.filter((item) => item.resultId !== next.resultId),
@@ -143,21 +174,31 @@ export function AssessmentScoringPage() {
       title="Scoring assignment"
       context="Score exact response revisions, preserve answer-key secrecy, and finalize only complete accepted attempts."
       actions={
-        <Button asChild variant="secondary">
-          {classId ? (
-            <Link
-              to={recordPath({
-                kind: 'class',
-                classId,
-                view: { as: 'teaching', tab: 'assessments' },
-              })}
-            >
-              Back to Class assessments
-            </Link>
-          ) : (
-            <Link to="/">Back to workspace</Link>
-          )}
-        </Button>
+        <>
+          <Button
+            type="button"
+            onClick={() => void scoreFromKey()}
+            loading={scoringKeys}
+            disabled={scoringKeys || !items.length}
+          >
+            Score choice and number answers
+          </Button>
+          <Button asChild variant="secondary">
+            {classId ? (
+              <Link
+                to={recordPath({
+                  kind: 'class',
+                  classId,
+                  view: { as: 'teaching', tab: 'assessments' },
+                })}
+              >
+                Back to Class assessments
+              </Link>
+            ) : (
+              <Link to="/">Back to workspace</Link>
+            )}
+          </Button>
+        </>
       }
       notices={
         <Notice tone="info">
@@ -170,9 +211,14 @@ export function AssessmentScoringPage() {
       notice={
         <>
           <Notice tone="info">
-            The expected score revision starts at zero. Stale or duplicate
-            corrections remain server decisions.
+            Choice and number answers with a clear key can be scored together.
+            Check the rest yourself; a score you gave is never replaced.
           </Notice>
+          {keyNotice ? (
+            <Notice tone="success" announcement="polite">
+              {keyNotice}
+            </Notice>
+          ) : null}
           <AssessmentResultGovernance
             results={finalized}
             organizationId={organizationId}
@@ -185,14 +231,35 @@ export function AssessmentScoringPage() {
         (data) =>
           data.items.map((item) => {
             const draft = scores[item.responseId];
+            const question = assessmentQuestion({
+              id: item.responseId,
+              position: item.itemPosition,
+              prompt: item.prompt,
+            });
             return {
               id: item.responseId,
               label: `Item ${item.itemPosition}`,
               revision: `Response revision ${item.responseRevision}`,
               learner: `Attempt ${item.attemptId}`,
-              prompt: <pre className="prompt-block">{jsonOf(item.prompt)}</pre>,
+              prompt: (
+                <>
+                  <p>{question.title}</p>
+                  {question.instructions ? (
+                    <p>{question.instructions}</p>
+                  ) : null}
+                  {'options' in question.response ? (
+                    <ul>
+                      {question.response.options.map((option) => (
+                        <li key={option.id}>{option.label}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </>
+              ),
               response: (
-                <pre className="prompt-block">{jsonOf(item.response)}</pre>
+                <p className="prompt-block">
+                  {answerText(question, item.response)}
+                </p>
               ),
               scoringKey: (
                 <>
@@ -200,14 +267,20 @@ export function AssessmentScoringPage() {
                     Visible only in this authenticated scorer assignment. Do not
                     copy it into learner or shared views.
                   </Typography>
-                  <pre className="prompt-block">{jsonOf(item.scoringKey)}</pre>
+                  <RecordFacts
+                    columns={1}
+                    items={scoringKeyFacts(item.scoringKey)}
+                  />
                 </>
               ),
-              status: draft?.receipt
-                ? { label: 'Scored', tone: 'success' as const }
-                : { label: 'Not scored', tone: 'neutral' as const },
+              status:
+                item.points !== null
+                  ? { label: 'Scored', tone: 'success' as const }
+                  : { label: 'Not scored', tone: 'neutral' as const },
               maxPoints: Number(item.maxPoints),
-              points: draft?.points ?? '',
+              points:
+                draft?.points ??
+                (item.points === null ? '' : String(Number(item.points))),
               scoreAllowed: true,
               ...(draft?.pending ? { pending: true } : {}),
               ...(draft?.receipt ? { receipt: draft.receipt } : {}),

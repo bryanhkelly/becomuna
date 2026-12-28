@@ -326,6 +326,82 @@ export function registerIdentityRoutes(
     },
   );
   app.post(
+    '/api/v1/account-signups',
+    {
+      schema: {
+        operationId: 'requestAccountSignup',
+        tags: ['Identity'],
+        description:
+          'Starts creating a personal account for an adult, to take part themself or for their children. A code is emailed only when the address can sign up; the answer is the same either way. Nothing is created until the code is redeemed.',
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['email', 'givenName', 'familyName', 'purpose'],
+          properties: {
+            email,
+            givenName: personName,
+            familyName: personName,
+            purpose: { type: 'string', enum: ['personal', 'family'] },
+          },
+        },
+        response: {
+          202: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['challengeId'],
+            properties: { challengeId: uuidSchema },
+          },
+          ...errors,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .header('Cache-Control', 'no-store')
+        .status(202)
+        .send(await service.requestAccountSignup(request.body, request.ip)),
+  );
+  app.post(
+    '/api/v1/account-signups/:challengeId/completion',
+    {
+      schema: {
+        operationId: 'completeAccountSignup',
+        tags: ['Identity'],
+        description:
+          'Redeems the emailed code: creates the person, their account and private access code, and signs them in. The account belongs to no organization and enrolls nobody.',
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['challengeId'],
+          properties: { challengeId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['email', 'code', 'accessCode'],
+          properties: {
+            email,
+            code: proof.code,
+            accessCode: { type: 'string', minLength: 12, maxLength: 256 },
+          },
+        },
+        response: { 201: sessionSchema, ...errors, 422: errorSchema },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .header('Cache-Control', 'no-store')
+        .status(201)
+        .send(
+          await service.completeAccountSignup(
+            { ...request.body, challengeId: request.params.challengeId },
+            request.ip,
+            deviceMarker(request),
+          ),
+        ),
+  );
+  app.post(
     '/api/v1/auth/password-resets',
     {
       schema: {

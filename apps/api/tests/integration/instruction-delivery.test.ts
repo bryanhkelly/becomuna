@@ -10,6 +10,7 @@ import {
 } from '../../../../packages/sdk/src/index.js';
 import {
   adminPsql,
+  adminRead,
   disposableRun,
   startDisposableApi,
 } from './support/disposable-api.js';
@@ -376,6 +377,14 @@ void test(
         ).response.status,
         422,
       );
+      // A learner in the session cannot plan it.
+      await signIn('learner-a');
+      const learnerPlan = await client.POST(
+        '/api/v1/class-sessions/{occurrenceId}/activity-plan/sync',
+        { params: { path: { occurrenceId } } },
+      );
+      assert.equal(learnerPlan.response.status, 404);
+      await signIn('teacher-a', true);
       const planned = await client.POST(
         '/api/v1/class-sessions/{occurrenceId}/activity-plan/sync',
         { params: { path: { occurrenceId } } },
@@ -663,6 +672,28 @@ void test(
         200,
         JSON.stringify(classroomPlay.error),
       );
+      // A guardian cannot record room presence, even for their own child.
+      await signIn('guardian-a');
+      const guardianCheckIn = await client.POST(
+        '/api/v1/supervision-blocks/{blockId}/presence/check-in',
+        {
+          params: { path: { blockId } },
+          body: {
+            enrollmentId: IDS.enrollment,
+            presenceId: 'f3000000-0000-4000-8000-000000000031',
+          },
+        },
+      );
+      assert.equal(guardianCheckIn.response.status, 404);
+      assert.equal(
+        adminRead(
+          DATABASE,
+          `SELECT count(*) FROM physical_presence
+           WHERE id='f3000000-0000-4000-8000-000000000031'`,
+        ),
+        '0',
+      );
+      await signIn('teacher-a', true);
       const checkedIn = await client.POST(
         '/api/v1/supervision-blocks/{blockId}/presence/check-in',
         {
@@ -797,6 +828,15 @@ void test(
       assert.equal(learnerClassroom.data?.participantId, participantId);
       assert.equal(learnerClassroom.data?.openConnectionCount, null);
       assert.equal(learnerClassroom.data?.activities.length, 0);
+      // A learner in the session cannot open a delivery.
+      const learnerOpen = await client.POST(
+        '/api/v1/class-sessions/{occurrenceId}/open',
+        {
+          params: { path: { occurrenceId } },
+          body: { runId: 'f3000000-0000-4000-8000-000000000029' },
+        },
+      );
+      assert.equal(learnerOpen.response.status, 404);
       const deniedPersonalPairing = await client.POST(
         '/api/v1/class-runs/{runId}/personal-device-connections',
         {
@@ -1497,6 +1537,30 @@ void test(
         assistedBody.responseId,
       );
       await signIn('staff-a', true);
+      // A backup who has not checked in cannot take the room.
+      const uncheckedHandoff = await client.POST(
+        '/api/v1/supervision-blocks/{blockId}/handoff',
+        {
+          params: { path: { blockId } },
+          body: {
+            outgoingId: primaryId,
+            incomingId: backupId,
+            newPrimaryId: 'f3000000-0000-4000-8000-00000000002a',
+            eventId: 'f3000000-0000-4000-8000-00000000002b',
+            requestId: 'f3000000-0000-4000-8000-00000000002c',
+            reason: 'Unchecked backup',
+          },
+        },
+      );
+      assert.equal(uncheckedHandoff.response.status, 422);
+      assert.equal(
+        adminRead(
+          DATABASE,
+          `SELECT count(*) FROM supervision_staff
+           WHERE id='f3000000-0000-4000-8000-00000000002a'`,
+        ),
+        '0',
+      );
       assert.equal(
         (
           await client.POST(
@@ -1529,6 +1593,28 @@ void test(
           })
         ).response.status,
         200,
+      );
+      // The session cannot finish while a learner is still in the room.
+      const finishWithLearner = await client.POST(
+        '/api/v1/class-sessions/{occurrenceId}/finish',
+        {
+          params: { path: { occurrenceId } },
+          body: {
+            runId,
+            eventId: 'f3000000-0000-4000-8000-00000000002d',
+            requestId: 'f3000000-0000-4000-8000-00000000002e',
+          },
+        },
+      );
+      assert.equal(finishWithLearner.response.status, 422);
+      assert.equal(
+        adminRead(
+          DATABASE,
+          `SELECT (SELECT state FROM session_delivery_runs WHERE id='${runId}')
+             || '|' || (SELECT count(*) FROM physical_presence
+               WHERE block_id='${blockId}' AND departed_at IS NULL)`,
+        ),
+        'running|1',
       );
       // A valid collector authorization is not sufficient: the actor must
       // also have the current room supervision authority.
@@ -1769,6 +1855,21 @@ void test(
         ).response.status,
         200,
       );
+      // The primary released by the handoff can no longer finish the session.
+      await signIn('teacher-a', true);
+      const releasedFinish = await client.POST(
+        '/api/v1/class-sessions/{occurrenceId}/finish',
+        {
+          params: { path: { occurrenceId } },
+          body: {
+            runId,
+            eventId: 'f3000000-0000-4000-8000-00000000002f',
+            requestId: 'f3000000-0000-4000-8000-000000000030',
+          },
+        },
+      );
+      assert.equal(releasedFinish.response.status, 404);
+      await signIn('staff-a', true);
       assert.equal(
         (
           await client.POST('/api/v1/class-sessions/{occurrenceId}/finish', {

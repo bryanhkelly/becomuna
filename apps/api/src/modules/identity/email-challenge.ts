@@ -2,7 +2,12 @@ import { createHmac, randomInt } from 'node:crypto';
 import { ApiError } from '../../foundation/errors.js';
 
 export type EmailPurpose =
-  'sign-in' | 'reset' | 'site-signup' | 'two-step' | 'email-change';
+  | 'sign-in'
+  | 'reset'
+  | 'site-signup'
+  | 'account-signup'
+  | 'two-step'
+  | 'email-change';
 export type EmailProof = { email: string; challengeId: string; code: string };
 export type DeliveryLog = {
   info(details: object, message: string): void;
@@ -95,6 +100,11 @@ function codeWording(purpose: EmailPurpose): {
       return {
         action: 'confirm your email and create your Becomuna site',
         subject: 'Your code to create your Becomuna site',
+      };
+    case 'account-signup':
+      return {
+        action: 'confirm your email and create your Becomuna account',
+        subject: 'Your code to create your Becomuna account',
       };
     case 'two-step':
       return {

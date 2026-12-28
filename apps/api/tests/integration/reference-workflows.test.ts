@@ -1858,6 +1858,21 @@ void test(
         assert.equal(guardian?.personId, IDS.ruth);
         assert.equal(restored.data?.representation.personId, IDS.ruth);
 
+        // A guardian cannot book for a learner they do not represent.
+        const unrelated = await client.POST('/api/v1/conference-bookings', {
+          body: {
+            slotId: IDS.slotA,
+            learnerId: IDS.milo,
+            idempotencyKey: 'book-slot-a-unrelated',
+          },
+        });
+        assert.equal(unrelated.response.status, 404);
+        assert.equal(
+          psql(
+            `SELECT count(*) FROM conference_bookings WHERE learner_id = '${IDS.milo}'`,
+          ).trim(),
+          '0',
+        );
         const booked = await client.POST('/api/v1/conference-bookings', {
           body: {
             slotId: IDS.slotA,

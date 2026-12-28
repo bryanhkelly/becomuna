@@ -18,6 +18,8 @@ import { readableCode } from '../lib/person-record.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { AdmissionOfferResponse } from './admission-offer-response.js';
 import { AdmissionReviewItems } from './admission-review-items.js';
+import { ApplicationDetailsPanel } from './application-details.js';
+import { ApplicationDocuments } from './application-documents.js';
 import { ConfirmedCommand } from './command-confirmation.js';
 
 /** One application as its applicant or their representative sees it. */
@@ -67,6 +69,12 @@ export function AdmissionApplicantRecord({
               }),
             },
           ]}
+        />
+        <ApplicationDetailsPanel applicationId={applicationId} />
+        <ApplicationDocuments
+          applicationId={applicationId}
+          applicationState={application.state}
+          staff={false}
         />
         {actions.submitDraft || actions.withdraw ? (
           <ActionFooter>

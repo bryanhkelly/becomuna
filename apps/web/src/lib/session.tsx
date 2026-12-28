@@ -90,6 +90,13 @@ export interface AuthenticationValue {
   ) => Promise<SessionData>;
   /** Emails a code to a person creating a site; returns its challenge id. */
   requestSiteSignup: (input: SiteSignupRequest) => Promise<string>;
+  /** Emails a code to an adult creating a family account. */
+  requestAccountSignup: (input: AccountSignupRequest) => Promise<string>;
+  /** Redeems the code: creates the account and signs in. */
+  completeAccountSignup: (
+    challengeId: string,
+    proof: { email: string; code: string; accessCode: string },
+  ) => Promise<SessionData>;
   /** Redeems the code: creates the account and site, and signs in. */
   completeSiteSignup: (
     challengeId: string,
@@ -99,6 +106,8 @@ export interface AuthenticationValue {
 
 export type SiteSignupRequest =
   paths['/api/v1/site-signups']['post']['requestBody']['content']['application/json'];
+export type AccountSignupRequest =
+  paths['/api/v1/account-signups']['post']['requestBody']['content']['application/json'];
 export type SitePlacement =
   paths['/api/v1/site-signups/{challengeId}/completion']['post']['responses'][201]['content']['application/json']['site'];
 
@@ -565,6 +574,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return unwrap(
           await client.POST('/api/v1/site-signups', { body: input }),
         ).challengeId;
+      },
+      async requestAccountSignup(input) {
+        setError(undefined);
+        return unwrap(
+          await client.POST('/api/v1/account-signups', { body: input }),
+        ).challengeId;
+      },
+      async completeAccountSignup(challengeId, proof) {
+        setError(undefined);
+        return acceptSession(
+          unwrap(
+            await client.POST(
+              '/api/v1/account-signups/{challengeId}/completion',
+              {
+                headers: signInHeaders(),
+                params: { path: { challengeId } },
+                body: proof,
+              },
+            ),
+          ),
+        );
       },
       async completeSiteSignup(challengeId, proof) {
         setError(undefined);

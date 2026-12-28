@@ -15,7 +15,6 @@ import {
 const DATABASE = 'becomuna_test_launch_conversation';
 const ORGANIZATION = 'f1000000-0000-4000-8000-000000000001';
 const OTHER_ORGANIZATION = 'f1000000-0000-4000-8000-000000000002';
-const DOCUMENT_VERSION = 'f5100000-0000-4000-8000-000000000003';
 const scope = {
   organizationId: ORGANIZATION,
   operationId: 'f1000000-0000-4000-8000-000000000006',
@@ -89,19 +88,6 @@ void test(
     const unassisted = await assisted.spawn({ launchAssistant: null });
     const psql = (_database: string, sql: string) =>
       assisted.database.read(sql);
-    // Labelled prerequisite: a reviewed program flyer. Document intake has no
-    // API operation yet (see test-inventory.json).
-    assisted.database.admin(
-      `INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
-         VALUES('f5100000-0000-4000-8000-000000000001','${ORGANIZATION}',
-           'launch/flyer.pdf','application/pdf',repeat('a',64),'owned');
-       INSERT INTO documents(id,owner_id,title,classification)
-         VALUES('f5100000-0000-4000-8000-000000000002','${ORGANIZATION}',
-           'Program flyer','internal');
-       INSERT INTO document_versions(id,document_id,revision,asset_id,digest)
-         VALUES('${DOCUMENT_VERSION}','f5100000-0000-4000-8000-000000000002',1,
-           'f5100000-0000-4000-8000-000000000001',repeat('a',64));`,
-    );
     const signIn = async (
       subject: string,
       organization = ORGANIZATION,

@@ -3,6 +3,7 @@ import {
   recordSchemaOf,
   uuidSchema,
 } from '../../foundation/http.js';
+import { gradingSettingsView } from '../../foundation/grading-settings.js';
 
 const text = { type: 'string' } as const;
 const integer = { type: 'integer' } as const;
@@ -201,6 +202,7 @@ export const sisProjections = {
         type: 'array',
         items: recordSchemaOf({ label: text, minPercent: { type: 'number' } }),
       },
+      settings: { ...gradingSettingsView, nullable: true },
     }),
   ),
   configureClassPeriodPolicy: recordSchemaOf({ bindingId: uuidSchema }),

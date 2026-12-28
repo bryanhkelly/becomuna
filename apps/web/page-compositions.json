@@ -294,6 +294,10 @@
       "status": "canonical",
       "brentwood": "SafeguardingWorkspacePage"
     },
+    "account-start-page.tsx": {
+      "status": "canonical",
+      "brentwood": ["AccountAccessPage", "GuardianDashboardPage"]
+    },
     "site-new-page.tsx": {
       "status": "canonical",
       "brentwood": ["AccountAccessPage", "SiteCreationPage"]

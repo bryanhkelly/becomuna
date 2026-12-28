@@ -1052,6 +1052,7 @@ export interface ClassPeriodPolicyRow extends QueryResultRow {
   valid_to: Date | null;
   method: string | null;
   bands: unknown;
+  settings: Record<string, unknown> | null;
 }
 export interface ClassPeriodPolicyInput {
   operationId: string;
@@ -1059,6 +1060,7 @@ export interface ClassPeriodPolicyInput {
   bands: { label: string; minPercent: number }[];
   validFrom: string;
   validTo: string;
+  settings?: Record<string, unknown>;
   idempotencyKey: string;
 }
 export function classPeriodPolicies(
@@ -1069,7 +1071,7 @@ export function classPeriodPolicies(
   after: string | null,
 ) {
   return sql.query<ClassPeriodPolicyRow>(
-    'SELECT * FROM becomuna_auth.list_class_period_grading_policies($1,$2,$3,$4,$5,$6)',
+    'SELECT * FROM becomuna_auth.class_period_policies_with_settings($1,$2,$3,$4,$5,$6)',
     [scope.sessionId, scope.digest, scope.operationId, classId, limit, after],
   );
 }
@@ -1087,7 +1089,7 @@ export function configureClassPeriodPolicy(
   body: ClassPeriodPolicyInput,
 ) {
   return sql.query<{ id: string }>(
-    'SELECT becomuna_auth.configure_class_period_grading_policy($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13) AS id',
+    'SELECT becomuna_auth.configure_class_period_grading_policy($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14::jsonb) AS id',
     [
       scope.sessionId,
       scope.digest,
@@ -1102,6 +1104,7 @@ export function configureClassPeriodPolicy(
       JSON.stringify(body.bands),
       body.validFrom,
       body.validTo,
+      body.settings ? JSON.stringify(body.settings) : null,
     ],
   );
 }

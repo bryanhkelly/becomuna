@@ -26,6 +26,7 @@ import { useDependents, useFamilyClasses } from '../lib/family-queries.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useState } from 'react';
 import { useSession } from '../lib/session.js';
+import { ChildAssignments } from '../components/family/child-assignments.js';
 import { assignmentNeedsSubmission } from '../lib/work-queues.js';
 import { GradesPanel } from '../components/class-grades-panel.js';
 
@@ -230,8 +231,10 @@ export function FamilyClassGradesPage() {
     <BrentwoodLearnerWorkPage
       frameId="main-content"
       view="grades"
-      title={title ? `Released results in ${title}` : 'Released results'}
-      subtitle={child?.name ?? 'Results your school has released.'}
+      title={title ? `Work and results in ${title}` : 'Work and results'}
+      subtitle={
+        child?.name ?? 'Assignments, and results your school has released.'
+      }
       navigation={
         <p>
           <Link to={familyPath(child?.personId)}>
@@ -254,6 +257,16 @@ export function FamilyClassGradesPage() {
       sections={
         child
           ? [
+              {
+                id: `${classId}:assignments`,
+                title: 'Assignments',
+                content: (
+                  <ChildAssignments
+                    classId={classId}
+                    learnerId={child.personId}
+                  />
+                ),
+              },
               {
                 id: classId,
                 title: 'Class results',

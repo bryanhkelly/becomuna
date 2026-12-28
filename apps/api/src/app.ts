@@ -82,6 +82,8 @@ import { loadDomainProvider } from './modules/launch/domain-configuration.js';
 import type { DomainProvider } from './modules/launch/domain-provider.js';
 import { registerLaunchRoutes } from './modules/launch/routes.js';
 import { registerCurriculumPlanImportRoutes } from './modules/programs/curriculum-plan-import-routes.js';
+import { registerApplicationDocumentRoutes } from './modules/files/application-document-files.js';
+import { registerAdmissionRecordRoutes } from './modules/programs/admission-record-routes.js';
 import { registerProgramsRoutes } from './modules/programs/routes.js';
 import {
   loadResourceAccessKeys,
@@ -652,6 +654,8 @@ export async function createApp(
   const fileScanner = overrides.fileScanner ?? loadFileScanner(fileStorage);
   registerFileUploadRoutes(app, database, fileStorage, fileScanner);
   registerSiteComplianceFileRoutes(app, database, fileStorage, fileScanner);
+  registerAdmissionRecordRoutes(app, database);
+  registerApplicationDocumentRoutes(app, database, fileStorage, fileScanner);
   registerConferenceRoutes(app, database);
   registerPeopleRoutes(app, database);
   registerSisRoutes(app, database);

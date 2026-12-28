@@ -1,5 +1,6 @@
 import { Drawer } from '@becomuna/brentwood';
 import { unwrap } from '../lib/api.js';
+import { useSdkQuery } from '../lib/query.js';
 import { recordPath } from '../lib/record-routes.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formText, OperationForm } from './operation-form.js';
@@ -77,7 +78,24 @@ export function OfferProgramDrawer({
   onClose: () => void;
   refresh: readonly (() => Promise<void>)[];
 }) {
-  const { client, headers, operationId } = useScopedSdk();
+  const { client, headers, operationId, scopeKey, session } = useScopedSdk();
+  const organizationId = session?.workspace.organizationId ?? '';
+  const sites = useSdkQuery(
+    `${scopeKey}:delivery-sites:${organizationId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/organizations/{organizationId}/sites', {
+          headers,
+          signal,
+          params: { path: { organizationId }, query: { limit: 99 } },
+        }),
+      ),
+  );
+  // One site needs no choice: it is where the program runs.
+  const active = (sites.data?.items ?? []).filter(
+    (site) => site.status === 'active',
+  );
+  const choices = active.length > 1 ? active : [];
   return (
     <Drawer
       title="Offer this program"
@@ -120,6 +138,11 @@ export function OfferProgramDrawer({
                   ? 'The end must follow the start.'
                   : undefined,
             },
+            ...choices.map((site) => ({
+              name: `site:${site.id}`,
+              label: `Runs at ${site.name}`,
+              type: 'checkbox' as const,
+            })),
           ]}
           submitLabel="Offer program"
           successLabel="The program is offered."
@@ -133,8 +156,11 @@ export function OfferProgramDrawer({
               label: 'Open it to create classes',
             },
           ]}
-          onSubmit={async (values) =>
-            unwrap(
+          onSubmit={async (values) => {
+            const siteIds = choices
+              .filter((site) => values[`site:${site.id}`] === true)
+              .map((site) => site.id);
+            return unwrap(
               await client.POST('/api/v1/deployments', {
                 headers,
                 body: {
@@ -145,11 +171,12 @@ export function OfferProgramDrawer({
                     formText(values['startsAt']),
                   ).toISOString(),
                   endsAt: new Date(formText(values['endsAt'])).toISOString(),
+                  ...(siteIds.length ? { siteIds } : {}),
                   idempotencyKey: formText(values['idempotencyKey']),
                 },
               }),
-            )
-          }
+            );
+          }}
         />
       ) : null}
     </Drawer>

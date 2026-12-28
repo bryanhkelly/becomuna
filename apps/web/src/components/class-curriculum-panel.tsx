@@ -18,10 +18,8 @@ import {
   listPrivateNotes,
   type CurriculumActivity,
 } from '../lib/learner-data.js';
-import {
-  formatDateTime as dateTime,
-  formatPrompt as promptOf,
-} from '../lib/format.js';
+import { activityDetails } from '../lib/activity-details.js';
+import { formatDateTime as dateTime } from '../lib/format.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { selectCurriculumActivity } from '../lib/learner-rules.js';
@@ -379,6 +377,8 @@ export function CurriculumPanel({
     );
   }
 
+  const details = activityDetails(selected?.configuration);
+
   if (!activities.length && complete && requestedActivityId === null) {
     return (
       <EmptyState
@@ -466,9 +466,25 @@ export function CurriculumPanel({
                   },
                 ]}
               />
-              <pre className="prompt-block">
-                {promptOf(selected.configuration)}
-              </pre>
+              {details.length ? (
+                <RecordFacts
+                  columns={1}
+                  items={details.map((item) => ({
+                    label: item.label,
+                    value: item.href ? (
+                      <a
+                        href={item.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {item.value}
+                      </a>
+                    ) : (
+                      item.value
+                    ),
+                  }))}
+                />
+              ) : null}
               {resourceError ? (
                 <Notice tone="danger">{resourceError}</Notice>
               ) : null}

@@ -8,6 +8,7 @@ import {
 } from '../lib/enrollment-queues.js';
 import { useUrlChoice } from '../lib/url-state.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { GuardianConfirmations } from './guardian-confirmations.js';
 import { ProgramAgeExceptions } from './program-age-exceptions.js';
 import { RegistrarAdmissionQueue } from './registrar-admission-queue.js';
 import {
@@ -58,6 +59,7 @@ export function EnrollmentQueues() {
         <ProgramAgeExceptions />
       </>
     ),
+    guardians: <GuardianConfirmations />,
     'course-changes': (
       <Panel title="Class changes">
         <CourseChangeReviewPanel operationId={operationId} />

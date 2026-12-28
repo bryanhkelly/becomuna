@@ -659,6 +659,14 @@ export function registerProgramsRoutes(
             name: text,
             startsAt: instant,
             endsAt: instant,
+            siteIds: {
+              type: 'array',
+              items: uuidSchema,
+              minItems: 1,
+              maxItems: 50,
+              description:
+                'The sites that deliver it. An operation with one site may omit them.',
+            },
             idempotencyKey: key,
           },
         },

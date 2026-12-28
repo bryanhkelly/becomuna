@@ -915,6 +915,7 @@ export function phoneDestinations(
  * Every other registered route is owned by a destination.
  */
 export const shellOwnedRoutes: readonly string[] = [
+  '/start',
   '/start/family',
   '/start/student',
   '/start/staff',

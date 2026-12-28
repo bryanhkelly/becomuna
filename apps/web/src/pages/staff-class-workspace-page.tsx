@@ -16,6 +16,7 @@ import { unwrap } from '../lib/api.js';
 import { classConnections } from '../lib/class-connections.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 import { useReportLinks } from '../components/reporting-links.js';
+import { ClassGradebook } from '../components/class-gradebook.js';
 import { OutstandingWork } from '../components/outstanding-work.js';
 import { TeacherPeriodGrades } from '../components/teacher-period-grades.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
@@ -36,6 +37,7 @@ import { useState } from 'react';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { confirmLeave } from '../lib/unsaved-changes.js';
+import { gradeNumber } from '../lib/grading.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { recordWindow } from '../lib/window-state.js';
 import { recordPath } from '../lib/record-routes.js';
@@ -591,6 +593,15 @@ export function StaffClassWorkspacePage() {
                             item.releasableGradeRevisionId
                           }
                           submissionId={item.id}
+                          evaluationId={item.evaluationId}
+                          latest={
+                            !(submissions.data?.items ?? []).some(
+                              (other) =>
+                                other.recipientId === item.recipientId &&
+                                (other.submittedAt ?? '') >
+                                  (item.submittedAt ?? ''),
+                            )
+                          }
                           learner={`${item.givenName} ${item.familyName}`}
                           state={item.state}
                           points={item.points}
@@ -617,7 +628,15 @@ export function StaffClassWorkspacePage() {
       {...(canScore
         ? {
             gradeRevisions: {
-              outstanding: <OutstandingWork classId={classId} />,
+              outstanding: (
+                <Stack key={`${scopeKey}:${classId}`}>
+                  <ClassGradebook
+                    classId={classId}
+                    onRecorded={gradebook.refetch}
+                  />
+                  <OutstandingWork classId={classId} />
+                </Stack>
+              ),
               query: gradeSearch,
               onQueryChange: setGradeSearch,
               release:
@@ -633,7 +652,7 @@ export function StaffClassWorkspacePage() {
                     id: item.id,
                     title: item.title,
                     learner: `${item.givenName} ${item.familyName}`,
-                    points: `${item.points ?? 'No points'}${item.maxPoints ? ` / ${item.maxPoints}` : ''}`,
+                    points: `${item.points === null ? 'No points' : gradeNumber(item.points)}${item.maxPoints ? ` / ${gradeNumber(item.maxPoints)}` : ''}`,
                     detail: `${item.releasedAt ? 'Released' : 'Not released'} · ${item.state} · ${item.disposition} · revision ${item.revision}`,
                   })),
                 'Class gradebook could not be loaded.',

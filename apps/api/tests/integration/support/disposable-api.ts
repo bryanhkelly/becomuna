@@ -241,7 +241,7 @@ export async function startIdentityProvider(): Promise<IdentityProvider> {
   };
 }
 
-type AppOptions = NonNullable<Parameters<typeof createApp>[1]>;
+export type AppOptions = NonNullable<Parameters<typeof createApp>[1]>;
 type SessionCreated =
   paths['/api/v1/auth/sessions']['post']['responses'][201]['content']['application/json'];
 

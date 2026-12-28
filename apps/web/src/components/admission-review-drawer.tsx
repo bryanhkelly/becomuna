@@ -10,6 +10,8 @@ import {
   Typography,
 } from '@becomuna/brentwood';
 import { Link } from 'react-router-dom';
+import { unwrap } from '../lib/api.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import type { RegistrarApplication } from '../lib/admission-queries.js';
 import { admissionStatus } from '../lib/admission-workflow.js';
 import { formatDateTime } from '../lib/format.js';
@@ -18,6 +20,9 @@ import { recordPath } from '../lib/record-routes.js';
 import { readableCode } from '../lib/person-record.js';
 import { AdmissionDecisionForm } from './admission-decision-form.js';
 import { AdmissionOfferConditions } from './admission-offer-conditions.js';
+import { ApplicationDetailsPanel } from './application-details.js';
+import { ApplicationDocuments } from './application-documents.js';
+import { ConfirmedCommand } from './command-confirmation.js';
 import { AdmissionReviewItems } from './admission-review-items.js';
 
 /**
@@ -104,6 +109,15 @@ export function AdmissionReviewDrawer({
           Accepting an offer does not enroll the learner in a class. Enroll them
           separately, once consent is given and a seat is open.
         </Notice>
+        {application.state === 'draft' ? (
+          <SubmitForApplicant application={application} refresh={refresh} />
+        ) : null}
+        <ApplicationDetailsPanel applicationId={application.applicationId} />
+        <ApplicationDocuments
+          applicationId={application.applicationId}
+          applicationState={application.state}
+          staff
+        />
         <AdmissionDecisionForm application={application} refresh={refresh} />
         <AdmissionReviewItems
           applicationId={application.applicationId}
@@ -141,5 +155,43 @@ export function AdmissionReviewDrawer({
         ) : null}
       </Stack>
     </Drawer>
+  );
+}
+
+/** A draft the school entered, or completed for a family, is submitted here. */
+function SubmitForApplicant({
+  application,
+  refresh,
+}: {
+  application: RegistrarApplication;
+  refresh: () => Promise<void>;
+}) {
+  const { client, headers } = useScopedSdk();
+  const name = `${application.givenName} ${application.familyName}`;
+  return (
+    <Inline>
+      <ConfirmedCommand
+        label="Submit for the applicant"
+        spec={{
+          title: 'Submit this application?',
+          description: `Submit ${name}’s application for review. The details can no longer be changed.`,
+          confirmLabel: 'Submit application',
+          accepted: 'Application submitted.',
+          run: async () =>
+            unwrap(
+              await client.POST(
+                '/api/v1/applications/{applicationId}/submission',
+                {
+                  headers,
+                  params: {
+                    path: { applicationId: application.applicationId },
+                  },
+                },
+              ),
+            ),
+          refresh: [refresh],
+        }}
+      />
+    </Inline>
   );
 }

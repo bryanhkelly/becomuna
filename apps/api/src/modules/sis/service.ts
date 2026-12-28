@@ -1,3 +1,4 @@
+import { gradingSettingsOf } from '../../foundation/grading-settings.js';
 import {
   requireOperationWorkspace as requireOperation,
   withAttributedPrincipal,
@@ -1097,6 +1098,7 @@ export function createSisService(database: Database) {
                       minPercent: band.minPercent,
                     }))
                 : [],
+              settings: row.settings ? gradingSettingsOf(row.settings) : null,
             })),
             nextCursor: page.nextCursor,
           };

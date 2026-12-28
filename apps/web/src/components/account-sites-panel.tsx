@@ -12,6 +12,42 @@ const purposes = {
 } as const;
 type Purpose = keyof typeof purposes;
 
+const relationships = {
+  current: 'Enrolled',
+  pending: 'Applied or waiting for a place',
+  on_record: 'The school has a record of you or your child',
+  past: 'Past',
+} as const;
+
+function FollowSite({
+  item,
+  following,
+  refresh,
+}: {
+  item: { siteId: string; siteName: string };
+  following: boolean;
+  refresh: () => Promise<void>;
+}) {
+  const { client, headers } = useScopedSdk();
+  return (
+    <RecordAction
+      label={`${following ? 'Stop following' : 'Follow'} ${item.siteName}`}
+      accepted={following ? 'You no longer follow this site.' : 'Following.'}
+      secondary
+      refresh={[refresh]}
+      run={async () =>
+        unwrap(
+          await client.POST('/api/v1/me/favorite-sites/{siteId}', {
+            headers,
+            params: { path: { siteId: item.siteId } },
+            body: { favorite: !following },
+          }),
+        )
+      }
+    />
+  );
+}
+
 export function AccountSitesPanel() {
   const { client, headers, scopeKey } = useScopedSdk();
   const favorites = useSdkQuery(`${scopeKey}:favorite-sites`, async (signal) =>
@@ -27,6 +63,7 @@ export function AccountSitesPanel() {
   const related = useSdkQuery(`${scopeKey}:related-sites`, async (signal) =>
     unwrap(await client.GET('/api/v1/me/related-sites', { headers, signal })),
   );
+  const followed = new Set(favorites.data?.items.map((item) => item.siteId));
   const siteOptions = [
     ...new Map(
       [...(related.data?.items ?? []), ...(favorites.data?.items ?? [])].map(
@@ -39,50 +76,49 @@ export function AccountSitesPanel() {
   }));
   return (
     <Stack>
-      <OperationForm
-        fields={[
-          {
-            name: 'siteId',
-            label: 'Site',
-            type: 'select',
-            required: true,
-            options: siteOptions,
-          },
-          {
-            name: 'favorite',
-            label: 'Save this site',
-            type: 'select',
-            required: true,
-            options: [
-              { value: 'true', label: 'Save' },
-              { value: 'false', label: 'Remove' },
-            ],
-          },
-        ]}
-        submitLabel="Update saved sites"
-        successLabel="Saved sites updated."
-        refresh={[favorites.refetch]}
-        onSubmit={async (values) =>
-          unwrap(
-            await client.POST('/api/v1/me/favorite-sites/{siteId}', {
-              headers,
-              params: { path: { siteId: formText(values['siteId']).trim() } },
-              body: { favorite: formText(values['favorite']) === 'true' },
-            }),
-          )
-        }
-      />
-      <RecordList
-        query={favorites}
-        items={favorites.data?.items}
-        empty="No saved sites."
-      >
-        {(item) => (
-          <p key={item.siteId}>
-            {item.siteName}, {item.organizationName}
-          </p>
-        )}
-      </RecordList>
+      <section>
+        <h3>Your sites</h3>
+        <RecordList
+          query={related}
+          items={related.data?.items}
+          empty="No sites yet. A site appears here when you apply to or join a program there."
+        >
+          {(item) => (
+            <Stack key={item.siteId}>
+              <p>
+                {item.siteName}, {item.organizationName}:{' '}
+                {relationships[item.relationship]}
+              </p>
+              <FollowSite
+                item={item}
+                following={followed.has(item.siteId)}
+                refresh={favorites.refetch}
+              />
+            </Stack>
+          )}
+        </RecordList>
+      </section>
+      <section>
+        <h3>Sites you follow</h3>
+        <p>
+          Following is private to you. It does not enroll you or share your
+          details with the site.
+        </p>
+        <RecordList
+          query={favorites}
+          items={favorites.data?.items}
+          empty="You do not follow any sites."
+        >
+          {(item) => (
+            <Stack key={item.siteId}>
+              <p>
+                {item.siteName}, {item.organizationName}
+              </p>
+              <FollowSite item={item} following refresh={favorites.refetch} />
+            </Stack>
+          )}
+        </RecordList>
+      </section>
       <OperationForm
         fields={[
           {

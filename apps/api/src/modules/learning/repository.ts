@@ -85,6 +85,8 @@ export interface ScoringResponseRow extends QueryResultRow {
   max_points: string;
   prompt: unknown;
   scoring_key: unknown;
+  score_revision: number;
+  points: string | null;
 }
 
 interface Command {
@@ -463,7 +465,8 @@ export function scoringResponses(
 ) {
   return sql.query<ScoringResponseRow>(
     `SELECT response_id, attempt_id, attempt_item_id, response_revision, response,
-            item_version_id, item_position, max_points::text, prompt, scoring_key
+            item_version_id, item_position, max_points::text, prompt, scoring_key,
+            score_revision, points::text
      FROM becomuna_auth.assessment_scoring_responses($1, $2, $3)`,
     [scoringAssignmentId, limit, after],
   );
@@ -1005,9 +1008,10 @@ export function myOpenAssessments(sql: Sql, classId: string) {
     closes_at: Date | null;
     access_grant_id: string | null;
     class_enrollment_id: string;
+    attempt_id: string | null;
   }>(
     `SELECT administration_id, title, purpose, opens_at, closes_at,
-            access_grant_id, class_enrollment_id
+            access_grant_id, class_enrollment_id, attempt_id
      FROM becomuna_auth.my_open_assessments($1)`,
     [classId],
   );
@@ -1707,4 +1711,107 @@ export function classRoleCandidates(
      FROM becomuna_auth.list_class_role_candidates($1,$2,$3,$4,$5)`,
     [input.sessionId, input.digest, classId, limit, after],
   );
+}
+
+export function scoreKeyedResponses(
+  sql: Sql,
+  input: Command & { scoringAssignmentId: string },
+) {
+  return sql.query<{ scored: number; remaining: number }>(
+    'SELECT scored, remaining FROM becomuna_auth.score_keyed_responses($1, $2, $3)',
+    [input.sessionId, input.digest, input.scoringAssignmentId],
+  );
+}
+
+export function reopenAssignedWork(
+  sql: Sql,
+  input: Command & {
+    classId: string;
+    evaluationId: string;
+    reopeningId: string;
+    submissionId: string | null;
+    note: string;
+    submitBy: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.reopen_assigned_work($1, $2, $3, $4, $5, $6, $7, $8) AS id',
+    [
+      input.sessionId,
+      input.digest,
+      input.classId,
+      input.evaluationId,
+      input.reopeningId,
+      input.submissionId,
+      input.note,
+      input.submitBy,
+    ],
+  );
+}
+
+export function myAssignmentWork(sql: Sql, assignmentId: string) {
+  return sql.query<{
+    submission_id: string;
+    attempt_no: number;
+    state: string;
+    submitted_at: Date | null;
+    response: unknown;
+    return_note: string | null;
+    returned_at: Date | null;
+  }>('SELECT * FROM becomuna_auth.my_assignment_work($1)', [assignmentId]);
+}
+
+export function myAssignmentReopening(sql: Sql, assignmentId: string) {
+  return sql.query<{ note: string; submit_by: Date; open: boolean }>(
+    'SELECT note, submit_by, open FROM becomuna_auth.my_assignment_reopening($1)',
+    [assignmentId],
+  );
+}
+
+export function missingWorkRule(sql: Sql, classId: string) {
+  return sql.query<{
+    active: boolean;
+    after_hours: number;
+    since: Date | null;
+    set_by_name: string | null;
+  }>('SELECT * FROM becomuna_auth.missing_work_rule($1)', [classId]);
+}
+
+export function setMissingWorkRule(
+  sql: Sql,
+  input: Command & { classId: string; active: boolean; afterHours: number },
+) {
+  return sql.query(
+    'SELECT becomuna_auth.set_missing_work_rule($1, $2, $3, $4, $5)',
+    [
+      input.sessionId,
+      input.digest,
+      input.classId,
+      input.active,
+      input.afterHours,
+    ],
+  );
+}
+
+export function learnerClassAssignments(
+  sql: Sql,
+  learnerId: string,
+  classId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<{
+    assignment_id: string;
+    title: string;
+    instructions: string;
+    due_at: Date | null;
+    status: string;
+    submitted_at: Date | null;
+    submit_by: Date | null;
+  }>('SELECT * FROM becomuna_auth.learner_class_assignments($1, $2, $3, $4)', [
+    learnerId,
+    classId,
+    limit,
+    after,
+  ]);
 }

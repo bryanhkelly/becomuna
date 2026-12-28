@@ -14,6 +14,7 @@ import {
   startDisposableApi,
 } from './support/disposable-api.js';
 import { createR2Storage } from '../../src/modules/files/storage.js';
+import { exerciseReturnsAndKeys } from './support/returns-and-keys-journey.js';
 
 const DATABASE = 'becomuna_test_ws04_api';
 const IDS = {
@@ -1017,6 +1018,50 @@ void test(
         { params: { path: { administrationId } } },
       );
       assert.equal(opened.response.status, 200);
+      // Before anyone takes it, the gradebook lists the assessment and a
+      // learner can be excused from it. A later result replaces that.
+      const gradedWork = async () =>
+        (
+          await client.GET('/api/v1/classes/{classId}/gradebook-items', {
+            params: { path: { classId: IDS.classId } },
+          })
+        ).data?.items.filter((row) => row.source === 'assessment');
+      const untaken = await gradedWork();
+      assert.equal(untaken?.length, 1);
+      assert.equal(untaken?.[0]?.id, administrationId);
+      assert.equal(Number(untaken?.[0]?.maxPoints), 10);
+      assert.equal(untaken?.[0]?.recordedCount, 0);
+      const recordAssessment = (
+        disposition: 'excused' | 'missing' | 'scored',
+        points?: string,
+      ) =>
+        client.POST(
+          '/api/v1/classes/{classId}/gradebook-items/{itemId}/results',
+          {
+            params: {
+              path: { classId: IDS.classId, itemId: administrationId },
+            },
+            body: {
+              classEnrollmentId: IDS.enrollmentId,
+              disposition,
+              ...(points ? { points } : {}),
+              reason: 'Away that week',
+              expectedHead: 0,
+              idempotencyKey: `ws04-assessment-${disposition}`,
+            },
+          },
+        );
+      assert.equal(
+        (await recordAssessment('scored', '10')).response.status,
+        422,
+      );
+      assert.equal((await recordAssessment('missing')).response.status, 422);
+      const excusedAssessment = await recordAssessment('excused');
+      assert.equal(
+        excusedAssessment.response.status,
+        200,
+        JSON.stringify(excusedAssessment.error),
+      );
       const appointment = await client.POST(
         '/api/v1/assessment-administrations/{administrationId}/scorers',
         {
@@ -1162,19 +1207,40 @@ void test(
           params: { path: { resultId } },
           body: {
             reviewId,
-            expectedHead: 0,
+            expectedHead: 1,
             feedback: 'Nine of ten points.',
             idempotencyKey: 'ws04-adopt-01',
           },
         },
       );
-      assert.equal(adopted.response.status, 200);
+      assert.equal(adopted.response.status, 200, JSON.stringify(adopted.error));
+      const taken = await gradedWork();
+      assert.equal(taken?.length, 1);
+      assert.equal(taken?.[0]?.id, administrationId);
+      assert.equal(taken?.[0]?.recordedCount, 1);
       const assessmentGradeRevisionId = text(adopted.data ?? {}, 'revisionId');
       const releasedAssessment = await client.POST(
         '/api/v1/grade-revisions/{revisionId}/release',
         { params: { path: { revisionId: assessmentGradeRevisionId } } },
       );
       assert.equal(releasedAssessment.response.status, 200);
+
+      await exerciseReturnsAndKeys({
+        client,
+        teacher: () => signIn('teacher-a', IDS.harbor),
+        learner: () => signIn('learner-a'),
+        guardian: () => signIn('guardian-a'),
+        sql: (statement) => adminPsql(DATABASE, statement).trim(),
+        ids: {
+          classId: IDS.classId,
+          enrollmentId: IDS.enrollmentId,
+          learnerId: IDS.ada,
+          teacherId: IDS.grace,
+          ownerId: IDS.harbor,
+          bankId: 'd4000000-0000-4000-8000-000000000015',
+          roleAssignmentId: 'd4000000-0000-4000-8000-000000000005',
+        },
+      });
 
       const persisted = adminPsql(
         DATABASE,

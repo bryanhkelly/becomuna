@@ -163,7 +163,10 @@ export function submissionTasks(
   return classes
     .flatMap((item) =>
       item.submissions
-        .filter((submission) => submissionNeedsReview(submission) === need)
+        .filter(
+          (submission) =>
+            submissionNeedsReview(submission, item.submissions) === need,
+        )
         .map((submission) => ({ item, submission })),
     )
     .sort((a, b) =>
