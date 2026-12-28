@@ -29,6 +29,7 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { ScopeSelector } from './record-selectors.js';
 import { CopyTextButton, NativeShareButton } from './share-actions.js';
+import { errorProp } from '../lib/error-message.js';
 
 const roleCodes = [
   'teacher',
@@ -490,8 +491,4 @@ function InvitationShared({
       </ActionFooter>
     </Stack>
   );
-}
-
-function errorProp(message: string | undefined) {
-  return message ? { error: message } : {};
 }

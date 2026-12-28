@@ -10,6 +10,7 @@ import { errorSchema, uuidSchema } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import { activityBatchSchema } from './contracts.js';
 import { createProductActivityService } from './service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const errors = {
   400: errorSchema,
@@ -45,9 +46,10 @@ function itemsSchema(item: object) {
 /** Personal activity ingestion and readback (migration 0104). Only governed
  * page and action identifiers in the actor's own self context. */
 export function registerProductActivityRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createProductActivityService(database);
   app.post(
     '/api/v1/me/activity-events',
@@ -117,7 +119,7 @@ export function registerProductActivityRoutes(
     async (request) => {
       return service.listCurrent(
         bearerCredential(request.headers.authorization),
-        (request.query as { limit?: number }).limit,
+        request.query.limit,
       );
     },
   );

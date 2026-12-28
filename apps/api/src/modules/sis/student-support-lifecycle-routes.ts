@@ -9,14 +9,8 @@ import {
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import { sisProjections } from './contracts.js';
-import {
-  createStudentSupportLifecycleService,
-  type ActionTransitionInput,
-  type CreateActionInput,
-  type PlanTransitionInput,
-  type ReferralTransitionInput,
-  type SubmitReferralInput,
-} from './student-support-lifecycle-service.js';
+import { createStudentSupportLifecycleService } from './student-support-lifecycle-service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const errors = {
   400: errorSchema,
@@ -48,9 +42,10 @@ const planStates = {
 } as const;
 
 export function registerStudentSupportLifecycleRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createStudentSupportLifecycleService(database);
 
   app.post(
@@ -76,7 +71,7 @@ export function registerStudentSupportLifecycleRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.submitReferral(
         bearerCredential(request.headers.authorization),
-        request.body as SubmitReferralInput,
+        request.body,
       );
     },
   );
@@ -98,11 +93,7 @@ export function registerStudentSupportLifecycleRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.referrals(
         bearerCredential(request.headers.authorization),
-        request.query as {
-          operationId: string;
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
       );
     },
   );
@@ -129,11 +120,11 @@ export function registerStudentSupportLifecycleRoutes(
     },
     async (request, reply) => {
       reply.header('Cache-Control', 'private, no-store');
-      const params = request.params as { referralId: string };
+      const params = request.params;
       return service.advanceReferral(
         bearerCredential(request.headers.authorization),
         params.referralId,
-        request.body as ReferralTransitionInput,
+        request.body,
       );
     },
   );
@@ -156,11 +147,11 @@ export function registerStudentSupportLifecycleRoutes(
     },
     async (request, reply) => {
       reply.header('Cache-Control', 'private, no-store');
-      const params = request.params as { planId: string };
+      const params = request.params;
       return service.createAction(
         bearerCredential(request.headers.authorization),
         params.planId,
-        request.body as CreateActionInput,
+        request.body,
       );
     },
   );
@@ -181,15 +172,11 @@ export function registerStudentSupportLifecycleRoutes(
     },
     async (request, reply) => {
       reply.header('Cache-Control', 'private, no-store');
-      const params = request.params as { planId: string };
+      const params = request.params;
       return service.actions(
         bearerCredential(request.headers.authorization),
         params.planId,
-        request.query as {
-          operationId: string;
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
       );
     },
   );
@@ -215,12 +202,12 @@ export function registerStudentSupportLifecycleRoutes(
     },
     async (request, reply) => {
       reply.header('Cache-Control', 'private, no-store');
-      const params = request.params as { planId: string; actionId: string };
+      const params = request.params;
       return service.advanceAction(
         bearerCredential(request.headers.authorization),
         params.planId,
         params.actionId,
-        request.body as ActionTransitionInput,
+        request.body,
       );
     },
   );
@@ -246,11 +233,11 @@ export function registerStudentSupportLifecycleRoutes(
     },
     async (request, reply) => {
       reply.header('Cache-Control', 'private, no-store');
-      const params = request.params as { planId: string };
+      const params = request.params;
       return service.advancePlan(
         bearerCredential(request.headers.authorization),
         params.planId,
-        request.body as PlanTransitionInput,
+        request.body,
       );
     },
   );

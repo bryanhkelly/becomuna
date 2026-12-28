@@ -15,6 +15,7 @@ import {
   emptyContactDraft,
   type ContactDraft,
 } from '../lib/my-people-presentation.js';
+import { errorProp } from '../lib/error-message.js';
 
 /**
  * Adds or edits one of the reader's own contacts. The contact is private to
@@ -169,8 +170,4 @@ export function ContactDrawer({
       </form>
     </Drawer>
   );
-}
-
-function errorProp(message: string | undefined) {
-  return message ? { error: message } : {};
 }

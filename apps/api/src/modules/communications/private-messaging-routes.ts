@@ -9,14 +9,8 @@ import {
   recordSchemaOf,
   uuidSchema,
 } from '../../foundation/http.js';
-import {
-  createPrivateMessagingService,
-  type ContactQuery,
-  type DecideReport,
-  type Page,
-  type ReportMessage,
-  type StartThread,
-} from './private-messaging-service.js';
+import { createPrivateMessagingService } from './private-messaging-service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const text = { type: 'string' } as const;
 const bool = { type: 'boolean' } as const;
@@ -36,16 +30,13 @@ const errors = {
   503: errorSchema,
 } as const;
 
-type OrganizationPath = { organizationId: string };
-type ThreadPath = { threadId: string };
-type ChildPath = { learnerId: string };
-
 /** Private conversations between two people of one organization. Reading,
  * replying and read receipts use the shared inbox routes. */
 export function registerPrivateMessagingRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ) {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createPrivateMessagingService(database);
   const organization = '/api/v1/organizations/:organizationId';
   const thread = '/api/v1/me/communication-threads/:threadId';
@@ -86,7 +77,7 @@ export function registerPrivateMessagingRoutes(
     async (request) =>
       service.contacts(
         bearerCredential(request.headers.authorization),
-        request.query as ContactQuery,
+        request.query,
       ),
   );
   app.post(
@@ -111,8 +102,8 @@ export function registerPrivateMessagingRoutes(
     async (request) =>
       service.start(
         bearerCredential(request.headers.authorization),
-        (request.params as OrganizationPath).organizationId,
-        request.body as StartThread,
+        request.params.organizationId,
+        request.body,
       ),
   );
   app.get(
@@ -138,7 +129,7 @@ export function registerPrivateMessagingRoutes(
     async (request) =>
       service.thread(
         bearerCredential(request.headers.authorization),
-        (request.params as ThreadPath).threadId,
+        request.params.threadId,
       ),
   );
   app.put(
@@ -158,8 +149,8 @@ export function registerPrivateMessagingRoutes(
     async (request) =>
       service.block(
         bearerCredential(request.headers.authorization),
-        (request.params as ThreadPath).threadId,
-        (request.body as { blocked: boolean }).blocked,
+        request.params.threadId,
+        request.body.blocked,
       ),
   );
   app.post(
@@ -174,12 +165,12 @@ export function registerPrivateMessagingRoutes(
       },
     },
     async (request) => {
-      const path = request.params as ThreadPath & { messageId: string };
+      const path = request.params;
       return service.report(
         bearerCredential(request.headers.authorization),
         path.threadId,
         path.messageId,
-        request.body as ReportMessage,
+        request.body,
       );
     },
   );
@@ -208,8 +199,8 @@ export function registerPrivateMessagingRoutes(
     async (request) =>
       service.childThreads(
         bearerCredential(request.headers.authorization),
-        (request.params as ChildPath).learnerId,
-        request.query as Page,
+        request.params.learnerId,
+        request.query,
       ),
   );
   app.get(
@@ -234,12 +225,12 @@ export function registerPrivateMessagingRoutes(
       },
     },
     async (request) => {
-      const path = request.params as ChildPath & ThreadPath;
+      const path = request.params;
       return service.childMessages(
         bearerCredential(request.headers.authorization),
         path.learnerId,
         path.threadId,
-        request.query as Page,
+        request.query,
       );
     },
   );
@@ -270,8 +261,8 @@ export function registerPrivateMessagingRoutes(
     async (request) =>
       service.reports(
         bearerCredential(request.headers.authorization),
-        (request.params as OrganizationPath).organizationId,
-        request.query as Page,
+        request.params.organizationId,
+        request.query,
       ),
   );
   app.post(
@@ -289,12 +280,12 @@ export function registerPrivateMessagingRoutes(
       },
     },
     async (request) => {
-      const path = request.params as OrganizationPath & { reportId: string };
+      const path = request.params;
       return service.decide(
         bearerCredential(request.headers.authorization),
         path.organizationId,
         path.reportId,
-        request.body as DecideReport,
+        request.body,
       );
     },
   );

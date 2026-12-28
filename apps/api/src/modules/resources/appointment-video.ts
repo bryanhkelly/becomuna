@@ -6,6 +6,7 @@ import {
   errorSchema,
   idempotencyKeySchema,
   uuidSchema,
+  recordSchemaOf as record,
 } from '../../foundation/http.js';
 import {
   bearerCredential,
@@ -17,6 +18,7 @@ import {
   type NativeLiveKitAccountResolver,
 } from './native-meeting-join.js';
 import * as repository from './repository.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 /**
  * Becomuna-hosted video for a person's appointment (migration 0171). The
@@ -147,12 +149,6 @@ export function createAppointmentVideoService(
   };
 }
 
-const record = (properties: Record<string, object>) => ({
-  type: 'object',
-  additionalProperties: false,
-  required: Object.keys(properties),
-  properties,
-});
 const security = [{ bearerAuth: [] }];
 const tags = ['Resources'];
 const errors = {
@@ -163,7 +159,7 @@ const errors = {
   409: errorSchema,
   422: errorSchema,
   503: errorSchema,
-};
+} as const;
 const appointment = record({ eventId: uuidSchema });
 const changeSchema = record({
   eventId: uuidSchema,
@@ -173,18 +169,19 @@ const changeSchema = record({
 /** Appointment video routes. Every route is registered; without the
  * hosting binding, adding and joining answer 503. */
 export function registerAppointmentVideoRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   binding: NativeLiveKitBinding | undefined,
   resolveAccount: NativeLiveKitAccountResolver | undefined,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createAppointmentVideoService(
     database,
     binding,
     resolveAccount,
   );
 
-  app.get<{ Params: { eventId: string } }>(
+  app.get(
     '/api/v1/me/calendar/appointments/:eventId/video',
     {
       schema: {
@@ -218,7 +215,7 @@ export function registerAppointmentVideoRoutes(
     },
   );
 
-  app.post<{ Params: { eventId: string } }>(
+  app.post(
     '/api/v1/me/calendar/appointments/:eventId/video',
     {
       schema: {
@@ -236,7 +233,7 @@ export function registerAppointmentVideoRoutes(
       ),
   );
 
-  app.post<{ Params: { eventId: string } }>(
+  app.post(
     '/api/v1/me/calendar/appointments/:eventId/video/removal',
     {
       schema: {
@@ -254,10 +251,7 @@ export function registerAppointmentVideoRoutes(
       ),
   );
 
-  app.post<{
-    Params: { eventId: string };
-    Body: { idempotencyKey: string };
-  }>(
+  app.post(
     '/api/v1/me/calendar/appointments/:eventId/video/join',
     {
       schema: {

@@ -9,13 +9,8 @@ import {
   recordSchemaOf,
   uuidSchema,
 } from '../../foundation/http.js';
-import {
-  createInternalMessagingService,
-  type HideMessage,
-  type InboxPage,
-  type Page,
-  type PostMessage,
-} from './internal-messaging-service.js';
+import { createInternalMessagingService } from './internal-messaging-service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const text = { type: 'string' } as const;
 const bool = { type: 'boolean' } as const;
@@ -94,15 +89,13 @@ const errors = {
   503: errorSchema,
 } as const;
 
-type ThreadPath = { threadId: string };
-type MessagePath = ThreadPath & { messageId: string };
-
 /** Common internal inbox, history, reply, read, and moderation operations.
  * Activate with the canonical migration and generated contract. */
 export function registerInternalMessagingRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ) {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createInternalMessagingService(database);
   const prefix = '/api/v1/me/communication-threads';
   app.get(
@@ -118,7 +111,7 @@ export function registerInternalMessagingRoutes(
     async (request) =>
       service.threads(
         bearerCredential(request.headers.authorization),
-        request.query as InboxPage,
+        request.query,
       ),
   );
   app.get(
@@ -133,11 +126,11 @@ export function registerInternalMessagingRoutes(
       },
     },
     async (request) => {
-      const path = request.params as ThreadPath;
+      const path = request.params;
       return service.messages(
         bearerCredential(request.headers.authorization),
         path.threadId,
-        request.query as Page,
+        request.query,
       );
     },
   );
@@ -153,11 +146,11 @@ export function registerInternalMessagingRoutes(
       },
     },
     async (request) => {
-      const path = request.params as ThreadPath;
+      const path = request.params;
       return service.post(
         bearerCredential(request.headers.authorization),
         path.threadId,
-        request.body as PostMessage,
+        request.body,
       );
     },
   );
@@ -172,7 +165,7 @@ export function registerInternalMessagingRoutes(
       },
     },
     async (request) => {
-      const path = request.params as MessagePath;
+      const path = request.params;
       return service.read(
         bearerCredential(request.headers.authorization),
         path.threadId,
@@ -192,12 +185,12 @@ export function registerInternalMessagingRoutes(
       },
     },
     async (request) => {
-      const path = request.params as MessagePath;
+      const path = request.params;
       return service.hide(
         bearerCredential(request.headers.authorization),
         path.threadId,
         path.messageId,
-        request.body as HideMessage,
+        request.body,
       );
     },
   );

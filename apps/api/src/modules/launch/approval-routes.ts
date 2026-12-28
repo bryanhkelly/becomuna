@@ -5,27 +5,16 @@ import {
   errorSchema,
   idempotencyKeySchema,
   uuidSchema,
+  recordSchemaOf as record,
 } from '../../foundation/http.js';
-import type { LaunchScope } from './contracts.js';
-import {
-  createSiteLaunchApprovalService,
-  type SiteLaunchApprovalFilter,
-} from './approval-service.js';
+import { createSiteLaunchApprovalService } from './approval-service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
-const record = (
-  properties: Record<string, object>,
-  optional: readonly string[] = [],
-) => ({
-  type: 'object',
-  additionalProperties: false,
-  required: Object.keys(properties).filter((name) => !optional.includes(name)),
-  properties,
-});
-const text = { type: 'string' };
-const nullableText = { type: 'string', nullable: true };
-const time = { type: 'string', format: 'date-time' };
+const text = { type: 'string' } as const;
+const nullableText = { type: 'string', nullable: true } as const;
+const time = { type: 'string', format: 'date-time' } as const;
 const nullableTime = { ...time, nullable: true };
-const nullableUuid = { ...uuidSchema, nullable: true };
+const nullableUuid = { ...uuidSchema, nullable: true } as const;
 const states = [
   'not_requested',
   'pending',
@@ -73,19 +62,20 @@ const errors = {
   404: errorSchema,
   409: errorSchema,
   422: errorSchema,
-};
+} as const;
 const siteBase =
   '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/launch-approval';
 
 export function registerSiteLaunchApprovalRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ) {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createSiteLaunchApprovalService(database);
   const credential = (request: FastifyRequest) =>
     bearerCredential(request.headers.authorization);
 
-  app.get<{ Params: LaunchScope }>(
+  app.get(
     siteBase,
     {
       schema: {
@@ -105,7 +95,7 @@ export function registerSiteLaunchApprovalRoutes(
     (request) => service.get(credential(request), request.params),
   );
 
-  app.post<{ Params: LaunchScope; Body: { idempotencyKey: string } }>(
+  app.post(
     `${siteBase}/requests`,
     {
       schema: {
@@ -127,9 +117,7 @@ export function registerSiteLaunchApprovalRoutes(
       service.request(credential(request), request.params, request.body),
   );
 
-  app.get<{
-    Querystring: { state?: SiteLaunchApprovalFilter; limit?: number };
-  }>(
+  app.get(
     '/api/v1/platform/launch-approvals',
     {
       schema: {
@@ -162,15 +150,7 @@ export function registerSiteLaunchApprovalRoutes(
       ),
   );
 
-  app.post<{
-    Params: { applicationId: string };
-    Body: {
-      decision: 'approved' | 'denied';
-      note: string | null;
-      validUntil?: string | null;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/platform/launch-approvals/:applicationId/decision',
     {
       schema: {
@@ -200,10 +180,7 @@ export function registerSiteLaunchApprovalRoutes(
       ),
   );
 
-  app.post<{
-    Params: { applicationId: string };
-    Body: { reason: string; idempotencyKey: string };
-  }>(
+  app.post(
     '/api/v1/platform/launch-approvals/:applicationId/withdrawal',
     {
       schema: {
@@ -228,7 +205,7 @@ export function registerSiteLaunchApprovalRoutes(
       ),
   );
 
-  app.get<{ Params: { applicationId: string } }>(
+  app.get(
     '/api/v1/platform/launch-approvals/:applicationId/documents',
     {
       schema: {

@@ -1,8 +1,5 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
-import { readRequestSelection } from '../../foundation/context.js';
-import { ApiError } from '../../foundation/errors.js';
-import { bearerCredential } from '../../foundation/identity.js';
 import {
   assertIdempotencyKey,
   collectionSchemaOf,
@@ -12,20 +9,10 @@ import {
   recordSchemaOf,
   uuidSchema,
 } from '../../foundation/http.js';
-import {
-  createCurriculumCommerceService,
-  type GrantCurriculumDistributionRightBody,
-  type ProposeCurriculumDistributionBody,
-  type SubmitCurriculumPurchaseBody,
-  type FulfillCurriculumPurchaseBody,
-  type PublishOfferingPriceBody,
-  type RetireOfferingPriceBody,
-  type ProposeCurriculumRevenueShareBody,
-  type DecideCurriculumRevenueShareBody,
-  type AccrueCurriculumSupplierPayableBody,
-  type ReviewCurriculumSupplierPayableBody,
-} from './curriculum-service.js';
+import { createCurriculumCommerceService } from './curriculum-service.js';
 import type { PaymentProvider } from './payment-provider.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
+import { organizationCredential } from '../../foundation/organization-credential.js';
 
 const textSchema = { type: 'string' } as const;
 const integerSchema = { type: 'integer' } as const;
@@ -48,7 +35,7 @@ const errors = {
   404: errorSchema,
   409: errorSchema,
   422: errorSchema,
-};
+} as const;
 
 const marketplaceSchema = recordSchemaOf({
   listingId: uuidSchema,
@@ -194,7 +181,7 @@ const shareDecisionProperties = {
   validFrom: nullableInstant,
   validTo: nullableInstant,
   decidedAt: nullableInstant,
-};
+} as const;
 
 const commercialDecisionSchema = recordSchemaOf(shareDecisionProperties);
 const commercialShareSchema = recordSchemaOf({
@@ -208,7 +195,7 @@ const payableProperties = {
   payableId: uuidSchema,
   amount: decimalText,
   state: textSchema,
-};
+} as const;
 
 const payableAccrualSchema = recordSchemaOf({
   ...payableProperties,
@@ -235,41 +222,18 @@ const supplierPayableSchema = recordSchemaOf({
   reconciliationRequired: booleanSchema,
 });
 
-function organizationCredential(
-  request: FastifyRequest,
-  organizationId: string,
-) {
-  const selection = readRequestSelection(request.headers);
-  if (
-    selection.organizationId &&
-    selection.organizationId !== organizationId.toLowerCase()
-  ) {
-    throw new ApiError(404, 'not_found', 'The resource was not found.');
-  }
-  if (selection.operationId || selection.siteId) {
-    throw new ApiError(
-      403,
-      'context_required',
-      'Choose an organization-wide workspace for this action.',
-    );
-  }
-  return bearerCredential(request.headers.authorization);
-}
-
 /**
  * Curriculum purchase list and detail (migration 0131). Reuses the Commerce
  * service and the organization credential boundary.
  */
 function registerCurriculumPurchaseReadbackRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createCurriculumCommerceService(database);
 
-  app.get<{
-    Params: { organizationId: string };
-    Querystring: { limit?: number; cursor?: string };
-  }>(
+  app.get(
     '/api/v1/organizations/:organizationId/curriculum-purchases',
     {
       schema: {
@@ -295,9 +259,7 @@ function registerCurriculumPurchaseReadbackRoutes(
     },
   );
 
-  app.get<{
-    Params: { organizationId: string; orderId: string };
-  }>(
+  app.get(
     '/api/v1/organizations/:organizationId/curriculum-purchases/:orderId',
     {
       schema: {
@@ -328,16 +290,15 @@ function registerCurriculumPurchaseReadbackRoutes(
  * Migration 0071 installs the scoped database commands and runtime grants.
  */
 export function registerCurriculumCommerceRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   paymentProvider?: PaymentProvider,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createCurriculumCommerceService(database, paymentProvider);
   registerCurriculumPurchaseReadbackRoutes(app, database);
 
-  app.post<{
-    Params: { organizationId: string; orderId: string };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/curriculum-purchases/:orderId/checkout',
     {
       schema: {
@@ -376,7 +337,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.get<{ Params: { organizationId: string } }>(
+  app.get(
     '/api/v1/organizations/:organizationId/marketplace-access',
     {
       schema: {
@@ -404,10 +365,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.get<{
-    Params: { organizationId: string };
-    Querystring: { limit?: number; cursor?: string; search?: string };
-  }>(
+  app.get(
     '/api/v1/organizations/:organizationId/curriculum-marketplace',
     {
       schema: {
@@ -438,10 +396,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.get<{
-    Params: { organizationId: string };
-    Querystring: { limit?: number; cursor?: string };
-  }>(
+  app.get(
     '/api/v1/organizations/:organizationId/acquired-curriculum',
     {
       schema: {
@@ -466,10 +421,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.get<{
-    Params: { organizationId: string };
-    Querystring: { limit?: number; cursor?: string };
-  }>(
+  app.get(
     '/api/v1/organizations/:organizationId/curriculum-listings',
     {
       schema: {
@@ -494,10 +446,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.post<{
-    Params: { organizationId: string };
-    Body: GrantCurriculumDistributionRightBody;
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/curriculum-distribution-rights',
     {
       schema: {
@@ -528,9 +477,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.post<{
-    Params: { organizationId: string; grantId: string };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/curriculum-distribution-rights/:grantId/revocation',
     {
       schema: {
@@ -555,10 +502,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.post<{
-    Params: { organizationId: string };
-    Body: ProposeCurriculumDistributionBody;
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/curriculum-listings',
     {
       schema: {
@@ -593,9 +537,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.post<{
-    Params: { organizationId: string; agreementId: string };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/curriculum-listings/:agreementId/acceptance',
     {
       schema: {
@@ -620,9 +562,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.post<{
-    Params: { organizationId: string; agreementId: string };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/curriculum-listings/:agreementId/withdrawal',
     {
       schema: {
@@ -647,10 +587,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.post<{
-    Params: { organizationId: string };
-    Body: SubmitCurriculumPurchaseBody;
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/curriculum-purchases',
     {
       schema: {
@@ -680,10 +617,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.post<{
-    Params: { organizationId: string; orderId: string };
-    Body: FulfillCurriculumPurchaseBody;
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/curriculum-purchases/:orderId/fulfillment',
     {
       schema: {
@@ -714,10 +648,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.post<{
-    Params: { organizationId: string; offeringVersionId: string };
-    Body: PublishOfferingPriceBody;
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/offering-versions/:offeringVersionId/prices',
     {
       schema: {
@@ -753,14 +684,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.post<{
-    Params: {
-      organizationId: string;
-      offeringVersionId: string;
-      priceId: string;
-    };
-    Body: RetireOfferingPriceBody;
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/offering-versions/:offeringVersionId/prices/:priceId/retirement',
     {
       schema: {
@@ -792,10 +716,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.get<{
-    Params: { organizationId: string; offeringVersionId: string };
-    Querystring: { limit?: number; cursor?: string };
-  }>(
+  app.get(
     '/api/v1/organizations/:organizationId/offering-versions/:offeringVersionId/prices',
     {
       schema: {
@@ -822,10 +743,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.post<{
-    Params: { organizationId: string };
-    Body: ProposeCurriculumRevenueShareBody;
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/curriculum-revenue-shares',
     {
       schema: {
@@ -856,10 +774,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.post<{
-    Params: { organizationId: string; agreementId: string };
-    Body: DecideCurriculumRevenueShareBody;
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/curriculum-revenue-shares/:agreementId/decision',
     {
       schema: {
@@ -892,10 +807,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.get<{
-    Params: { organizationId: string };
-    Querystring: { limit?: number; cursor?: string };
-  }>(
+  app.get(
     '/api/v1/organizations/:organizationId/curriculum-revenue-shares',
     {
       schema: {
@@ -919,10 +831,7 @@ export function registerCurriculumCommerceRoutes(
       );
     },
   );
-  app.get<{
-    Params: { organizationId: string };
-    Querystring: { limit?: number; cursor?: string };
-  }>(
+  app.get(
     '/api/v1/organizations/:organizationId/curriculum-supplier-payables',
     {
       schema: {
@@ -947,10 +856,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.post<{
-    Params: { organizationId: string };
-    Body: AccrueCurriculumSupplierPayableBody;
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/curriculum-supplier-payables/accrual',
     {
       schema: {
@@ -978,10 +884,7 @@ export function registerCurriculumCommerceRoutes(
     },
   );
 
-  app.post<{
-    Params: { organizationId: string; payableId: string };
-    Body: ReviewCurriculumSupplierPayableBody;
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/curriculum-supplier-payables/:payableId/review',
     {
       schema: {

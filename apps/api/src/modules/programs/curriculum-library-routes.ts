@@ -1,8 +1,5 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
-import { readRequestSelection } from '../../foundation/context.js';
-import { ApiError } from '../../foundation/errors.js';
-import { bearerCredential } from '../../foundation/identity.js';
 import {
   collectionSchemaOf,
   errorSchema,
@@ -11,6 +8,8 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { createCurriculumLibraryService } from './curriculum-library-service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
+import { organizationCredential } from '../../foundation/organization-credential.js';
 
 const textSchema = { type: 'string' } as const;
 const nullableText = { type: 'string', nullable: true } as const;
@@ -29,7 +28,7 @@ const errors = {
   401: errorSchema,
   403: errorSchema,
   404: errorSchema,
-};
+} as const;
 
 const courseSchema = recordSchemaOf({
   courseId: uuidSchema,
@@ -178,42 +177,18 @@ const curriculumMeasuresSchema = recordSchemaOf({
   },
 });
 
-/** The selected organization must be the named one, organization-wide. */
-function organizationCredential(
-  request: FastifyRequest,
-  organizationId: string,
-) {
-  const selection = readRequestSelection(request.headers);
-  if (
-    selection.organizationId &&
-    selection.organizationId !== organizationId.toLowerCase()
-  ) {
-    throw new ApiError(404, 'not_found', 'The resource was not found.');
-  }
-  if (selection.operationId || selection.siteId) {
-    throw new ApiError(
-      403,
-      'context_required',
-      'Choose an organization-wide workspace for this action.',
-    );
-  }
-  return bearerCredential(request.headers.authorization);
-}
-
 /**
  * The curriculum an organization publishes (migration 0157): the cards of
  * the curriculum screen and the curriculum detail screen.
  */
 export function registerCurriculumLibraryRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createCurriculumLibraryService(database);
 
-  app.get<{
-    Params: { organizationId: string };
-    Querystring: { limit?: number; cursor?: string; search?: string };
-  }>(
+  app.get(
     '/api/v1/organizations/:organizationId/curriculum',
     {
       schema: {
@@ -245,9 +220,7 @@ export function registerCurriculumLibraryRoutes(
     },
   );
 
-  app.get<{
-    Params: { organizationId: string; courseId: string };
-  }>(
+  app.get(
     '/api/v1/organizations/:organizationId/curriculum/:courseId',
     {
       schema: {
@@ -275,9 +248,7 @@ export function registerCurriculumLibraryRoutes(
     },
   );
 
-  app.get<{
-    Params: { organizationId: string; courseId: string };
-  }>(
+  app.get(
     '/api/v1/organizations/:organizationId/curriculum/:courseId/measures',
     {
       schema: {
@@ -305,9 +276,7 @@ export function registerCurriculumLibraryRoutes(
     },
   );
 
-  app.get<{
-    Params: { organizationId: string; programId: string };
-  }>(
+  app.get(
     '/api/v1/organizations/:organizationId/programs/:programId',
     {
       schema: {

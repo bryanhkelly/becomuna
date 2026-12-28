@@ -428,6 +428,21 @@ export function listProposals(
   );
 }
 
+/** Several proposals of one workstream by id, in one round trip. */
+export function readProposals(
+  sql: Sql,
+  scope: LaunchTarget,
+  workstream: string,
+  proposalIds: readonly string[],
+) {
+  return sql.query<ProposalRow>(
+    `SELECT proposal.* FROM unnest($6::uuid[]) AS wanted(id)
+     CROSS JOIN LATERAL becomuna_auth.launch_list_proposals(
+       $1,$2,$3,$4,$5,wanted.id,1,NULL) AS proposal`,
+    [...target(scope), workstream, proposalIds],
+  );
+}
+
 export function transitionWorkstream(
   sql: Sql,
   input: WorkspaceCommand,

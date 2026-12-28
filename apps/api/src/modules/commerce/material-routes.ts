@@ -12,11 +12,9 @@ import {
 import { bearerCredential } from '../../foundation/identity.js';
 import {
   createMaterialService,
-  type Page,
-  type PublishMaterial,
-  type PurchaseMaterial,
   type MaterialStorage,
 } from './material-service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 export const text = { type: 'string' } as const;
 export const bool = { type: 'boolean' } as const;
@@ -41,15 +39,13 @@ export const errors = {
   503: errorSchema,
 } as const;
 
-type OrganizationPath = { organizationId: string };
-type MaterialPath = { materialId: string };
-
 /** Downloadable files that organizations sell to learners and families. */
 export function registerMaterialRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   storage: MaterialStorage | undefined,
 ) {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createMaterialService(database, storage);
   const organization = '/api/v1/organizations/:organizationId';
   const organizationParams = recordSchemaOf({ organizationId: uuidSchema });
@@ -83,8 +79,8 @@ export function registerMaterialRoutes(
     async (request) =>
       service.forOrganization(
         bearerCredential(request.headers.authorization),
-        (request.params as OrganizationPath).organizationId,
-        request.query as Page,
+        request.params.organizationId,
+        request.query,
       ),
   );
   app.post(
@@ -111,11 +107,11 @@ export function registerMaterialRoutes(
       },
     },
     async (request) => {
-      const body = request.body as PublishMaterial;
+      const body = request.body;
       assertIdempotencyKey(request, body.idempotencyKey);
       return service.publish(
         bearerCredential(request.headers.authorization),
-        (request.params as OrganizationPath).organizationId,
+        request.params.organizationId,
         body,
       );
     },
@@ -140,7 +136,7 @@ export function registerMaterialRoutes(
       },
     },
     async (request) => {
-      const path = request.params as OrganizationPath & MaterialPath;
+      const path = request.params;
       return service.withdraw(
         bearerCredential(request.headers.authorization),
         path.organizationId,
@@ -173,7 +169,7 @@ export function registerMaterialRoutes(
     async (request) =>
       service.sales(
         bearerCredential(request.headers.authorization),
-        (request.params as OrganizationPath).organizationId,
+        request.params.organizationId,
       ),
   );
   app.get(
@@ -210,7 +206,7 @@ export function registerMaterialRoutes(
     async (request) =>
       service.forSale(
         bearerCredential(request.headers.authorization),
-        request.query as Page,
+        request.query,
       ),
   );
   app.post(
@@ -246,11 +242,11 @@ export function registerMaterialRoutes(
       },
     },
     async (request) => {
-      const body = request.body as PurchaseMaterial;
+      const body = request.body;
       assertIdempotencyKey(request, body.idempotencyKey);
       return service.purchase(
         bearerCredential(request.headers.authorization),
-        (request.params as MaterialPath).materialId,
+        request.params.materialId,
         body,
       );
     },
@@ -281,7 +277,7 @@ export function registerMaterialRoutes(
     async (request) =>
       service.mine(
         bearerCredential(request.headers.authorization),
-        request.query as Page,
+        request.query,
       ),
   );
   app.post(
@@ -305,7 +301,7 @@ export function registerMaterialRoutes(
       reply.header('Cache-Control', 'no-store');
       return service.download(
         bearerCredential(request.headers.authorization),
-        (request.params as { entitlementId: string }).entitlementId,
+        request.params.entitlementId,
       );
     },
   );

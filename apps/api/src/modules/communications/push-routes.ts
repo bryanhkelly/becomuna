@@ -17,6 +17,7 @@ import {
   bearerCredential,
   deterministicId,
 } from '../../foundation/identity.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const errors = {
   400: errorSchema,
@@ -51,13 +52,6 @@ const subscriptionsSchema = recordSchemaOf({
   },
 });
 
-interface SaveInput {
-  endpoint: string;
-  keys: { p256dh: string; auth: string };
-  userAgent?: string;
-  idempotencyKey: string;
-}
-
 function noStore(
   _request: FastifyRequest,
   reply: FastifyReply,
@@ -73,10 +67,11 @@ function noStore(
  * choices per category use the channel choices with channel `push`.
  */
 export function registerPushRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   publicKey: string | null,
 ) {
+  const app = server.withTypeProvider<SchemaTypes>();
   const path = '/api/v1/me/push-subscriptions';
 
   app.get(
@@ -166,7 +161,7 @@ export function registerPushRoutes(
           'Push notifications are not available.',
         );
       }
-      const body = request.body as SaveInput;
+      const body = request.body;
       if (!isBrowserPushEndpoint(body.endpoint)) {
         throw new ApiError(
           400,
@@ -238,11 +233,7 @@ export function registerPushRoutes(
         async (sql, principal) => {
           const removed = await sql.query<{ removed: boolean }>(
             'SELECT becomuna_auth.remove_my_push_subscription($1,$2,$3) AS removed',
-            [
-              principal.sessionId,
-              principal.digest,
-              (request.body as { endpoint: string }).endpoint,
-            ],
+            [principal.sessionId, principal.digest, request.body.endpoint],
           );
           return { removed: removed.rows[0]?.removed === true };
         },

@@ -16,6 +16,7 @@ import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { InviteePicker, type Invitee } from './invitee-picker.js';
 import { formText } from './operation-form.js';
 import { RelationPicker } from './relation-picker.js';
+import { wholeBetween } from '../lib/whole-number.js';
 
 const repeatChoices = [
   { value: 'none', label: 'Does not repeat' },
@@ -23,11 +24,6 @@ const repeatChoices = [
   { value: 'weekly', label: 'Weekly' },
   { value: 'monthly', label: 'Monthly' },
 ] as const;
-
-function wholeBetween(value: unknown, min: number, max: number) {
-  const number = Number(value);
-  return Number.isInteger(number) && number >= min && number <= max;
-}
 
 const fields: OperationField<
   'title' | 'start' | 'end' | 'repeat' | 'interval' | 'count'

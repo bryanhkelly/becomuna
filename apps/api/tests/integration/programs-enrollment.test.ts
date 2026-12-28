@@ -1353,6 +1353,28 @@ void test(
         ),
         '0',
       );
+      const lesson = { title: 'Lesson', activities: [] };
+      for (const unit of [
+        { title: 'No lessons' },
+        { title: 'Lesson is text', lessons: ['Read'] },
+        {
+          title: 'No kind',
+          lessons: [{ ...lesson, activities: [{ title: 'A' }] }],
+        },
+        { title: 'Unknown', lessons: [lesson], extra: true },
+      ]) {
+        const malformed = await client.POST('/api/v1/curriculum/drafts', {
+          body: {
+            operationId: HARBOR,
+            title: 'Malformed curriculum',
+            code: 'AI-MALFORMED',
+            revision: 1,
+            units: [unit] as never,
+            idempotencyKey: 'ws02-curriculum-malformed',
+          },
+        });
+        assert.equal(malformed.response.status, 400, unit.title);
+      }
       const bare = await client.POST('/api/v1/curriculum/drafts', {
         body: {
           operationId: HARBOR,

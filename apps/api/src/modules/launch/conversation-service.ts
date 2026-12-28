@@ -79,14 +79,17 @@ async function conversationView(
     HISTORY,
   );
   const proposals = new Map<string, ReturnType<typeof proposalView>>();
-  for (const id of new Set(rows.flatMap((row) => row.proposal_id ?? []))) {
-    const [row] = (
-      await repository.listProposals(sql, scope, scope.workstream, id, {
-        limit: 1,
-        after: null,
-      })
-    ).rows;
-    if (row) proposals.set(id, proposalView(row));
+  const proposalIds = [
+    ...new Set(rows.flatMap((row) => row.proposal_id ?? [])),
+  ];
+  if (proposalIds.length > 0) {
+    const found = await repository.readProposals(
+      sql,
+      scope,
+      scope.workstream,
+      proposalIds,
+    );
+    for (const row of found.rows) proposals.set(row.id, proposalView(row));
   }
   return {
     section: sectionView(scope.workstream),

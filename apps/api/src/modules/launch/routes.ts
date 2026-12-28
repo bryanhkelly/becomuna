@@ -8,19 +8,15 @@ import {
   idempotencyKeySchema as key,
   pageQuerySchema,
   uuidSchema,
+  recordSchemaOf as record,
 } from '../../foundation/http.js';
-import type {
-  LaunchScope,
-  LaunchTarget,
-  RequirementInput,
-  SiteMediaInput,
-  SiteMediaSigner,
-} from './contracts.js';
+import type { SiteMediaSigner } from './contracts.js';
 import type { LaunchConversationAssistant } from './conversation-service.js';
 import type { DomainProvider } from './domain-provider.js';
 import { createLaunchService } from './service.js';
 import { registerLaunchWorkspaceRoutes } from './workspace-routes.js';
 import { registerSiteLaunchApprovalRoutes } from './approval-routes.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const scope = {
   organizationId: uuidSchema,
@@ -31,14 +27,8 @@ const launchScope = {
   ...scope,
   launchId: uuidSchema,
 } as const;
-const record = (properties: Record<string, object>) => ({
-  type: 'object',
-  additionalProperties: false,
-  required: Object.keys(properties),
-  properties,
-});
-const title = { type: 'string', minLength: 1, maxLength: 200 };
-const nullableUuid = { ...uuidSchema, nullable: true };
+const title = { type: 'string', minLength: 1, maxLength: 200 } as const;
+const nullableUuid = { ...uuidSchema, nullable: true } as const;
 const uuidArray = {
   type: 'array',
   maxItems: 50,
@@ -53,7 +43,7 @@ const mediaSchema = {
     uploadId: uuidSchema,
     purpose: { type: 'string', pattern: '^[a-z][a-z0-9_-]{0,63}$' },
   }),
-};
+} as const;
 const deliveredMediaSchema = {
   type: 'array',
   items: record({
@@ -65,7 +55,7 @@ const deliveredMediaSchema = {
     url: { type: 'string' },
     expiresInSeconds: { type: 'integer', minimum: 1, maximum: 60 },
   }),
-};
+} as const;
 const launch = record({ id: uuidSchema, state: { type: 'string' } });
 const task = record({
   id: uuidSchema,
@@ -84,7 +74,7 @@ const errors = {
   404: errorSchema,
   409: errorSchema,
   422: errorSchema,
-};
+} as const;
 
 const websiteDomainFields = {
   id: uuidSchema,
@@ -94,16 +84,17 @@ const websiteDomainFields = {
     enum: ['pending', 'verified', 'active', 'disabled'],
   },
   verifiedAt: { type: 'string', format: 'date-time', nullable: true },
-};
+} as const;
 
 export function registerLaunchRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   signMedia?: SiteMediaSigner,
   publicAppOrigin?: string,
   assistant?: LaunchConversationAssistant | null,
   domains?: DomainProvider,
 ) {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createLaunchService(
     database,
     signMedia,
@@ -114,7 +105,7 @@ export function registerLaunchRoutes(
   registerManagedGoLinkRoutes(app, service);
   registerLaunchWorkspaceRoutes(app, database, assistant);
   registerSiteLaunchApprovalRoutes(app, database);
-  app.post<{ Params: LaunchScope; Body: { idempotencyKey: string } }>(
+  app.post(
     base,
     {
       schema: {
@@ -133,10 +124,7 @@ export function registerLaunchRoutes(
         request.body.idempotencyKey,
       ),
   );
-  app.post<{
-    Params: LaunchScope & { launchId: string };
-    Body: { title: string; idempotencyKey: string };
-  }>(
+  app.post(
     base + '/:launchId/tasks',
     {
       schema: {
@@ -156,10 +144,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{
-    Params: LaunchScope & { launchId: string; taskId: string };
-    Body: { prerequisiteId: string; idempotencyKey: string };
-  }>(
+  app.post(
     base + '/:launchId/tasks/:taskId/dependencies',
     {
       schema: {
@@ -187,7 +172,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{ Params: LaunchScope & { launchId: string; taskId: string } }>(
+  app.post(
     base + '/:launchId/tasks/:taskId/completion',
     {
       schema: {
@@ -206,10 +191,7 @@ export function registerLaunchRoutes(
         request.params.taskId,
       ),
   );
-  app.put<{
-    Params: LaunchScope & { launchId: string; taskId: string };
-    Body: { assigneeId: string | null; expectedAssigneeId: string | null };
-  }>(
+  app.put(
     base + '/:launchId/tasks/:taskId/assignee',
     {
       schema: {
@@ -241,10 +223,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{
-    Params: { organizationId: string };
-    Body: RequirementInput;
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/requirements',
     {
       schema: {
@@ -276,14 +255,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{
-    Params: LaunchScope & { versionId: string };
-    Body: {
-      state: 'pending' | 'satisfied' | 'unsatisfied' | 'waived' | 'expired';
-      documentVersionIds: string[];
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/requirements/:versionId/evaluations',
     {
       schema: {
@@ -324,7 +296,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.get<{ Params: LaunchScope & { launchId: string } }>(
+  app.get(
     base + '/:launchId/readiness',
     {
       schema: {
@@ -352,10 +324,7 @@ export function registerLaunchRoutes(
         request.params.launchId,
       ),
   );
-  app.get<{
-    Params: LaunchScope & { versionId: string };
-    Querystring: { limit?: number; cursor?: string };
-  }>(
+  app.get(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/requirements/:versionId/evaluations',
     {
       schema: {
@@ -391,10 +360,7 @@ export function registerLaunchRoutes(
         request.query,
       ),
   );
-  app.get<{
-    Params: LaunchScope & { launchId: string };
-    Querystring: { limit?: number; cursor?: string };
-  }>(
+  app.get(
     base + '/:launchId/tasks',
     {
       schema: {
@@ -420,10 +386,7 @@ export function registerLaunchRoutes(
         request.query,
       ),
   );
-  app.get<{
-    Params: LaunchScope & { launchId: string };
-    Querystring: { limit?: number; cursor?: string };
-  }>(
+  app.get(
     base + '/:launchId/task-history',
     {
       schema: {
@@ -459,7 +422,7 @@ export function registerLaunchRoutes(
         request.query,
       ),
   );
-  app.get<{ Params: LaunchScope & { launchId: string } }>(
+  app.get(
     base + '/:launchId/overview',
     {
       schema: {
@@ -501,16 +464,7 @@ export function registerLaunchRoutes(
         request.params.launchId,
       ),
   );
-  app.post<{
-    Params: LaunchScope;
-    Body: {
-      name: string;
-      tokens: Record<string, unknown>;
-      parentVersionId: string | null;
-      media?: SiteMediaInput[];
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/brands',
     {
       schema: {
@@ -556,7 +510,7 @@ export function registerLaunchRoutes(
     story: { type: 'string', maxLength: 2000, nullable: true },
     updatedAt: { type: 'string', format: 'date-time', nullable: true },
   });
-  app.get<{ Params: LaunchScope }>(
+  app.get(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/site-story',
     {
       schema: {
@@ -573,7 +527,7 @@ export function registerLaunchRoutes(
         request.params,
       ),
   );
-  app.put<{ Params: LaunchScope; Body: { story: string | null } }>(
+  app.put(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/site-story',
     {
       schema: {
@@ -594,7 +548,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.get<{ Params: LaunchScope }>(
+  app.get(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/site-story-consent',
     {
       schema: {
@@ -611,10 +565,7 @@ export function registerLaunchRoutes(
         request.params,
       ),
   );
-  app.post<{
-    Params: LaunchScope;
-    Body: { granted: boolean; idempotencyKey: string };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/site-story-consent',
     {
       schema: {
@@ -633,14 +584,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{
-    Params: LaunchScope;
-    Body: {
-      templateVersionId: string;
-      brandTokens: Record<string, unknown>;
-      content: Record<string, unknown>;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/website-draft-renderings',
     {
       schema: {
@@ -670,10 +614,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.get<{
-    Params: LaunchScope;
-    Querystring: { limit?: number; cursor?: string };
-  }>(
+  app.get(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites',
     {
       schema: {
@@ -716,10 +657,7 @@ export function registerLaunchRoutes(
         request.query,
       ),
   );
-  app.get<{
-    Params: LaunchScope & { websiteId: string };
-    Querystring: { limit?: number; cursor?: string };
-  }>(
+  app.get(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/revisions',
     {
       schema: {
@@ -758,10 +696,7 @@ export function registerLaunchRoutes(
         request.query,
       ),
   );
-  app.get<{
-    Params: LaunchScope & { websiteId: string };
-    Querystring: { limit?: number; cursor?: string };
-  }>(
+  app.get(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/publications',
     {
       schema: {
@@ -803,21 +738,7 @@ export function registerLaunchRoutes(
         request.query,
       ),
   );
-  app.post<{
-    Params: LaunchScope & { websiteId: string };
-    Body: {
-      kind:
-        | 'inquiry'
-        | 'interest'
-        | 'registration'
-        | 'application'
-        | 'contact'
-        | 'other';
-      configuration: Record<string, unknown>;
-      consentText: string;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/forms',
     {
       schema: {
@@ -860,15 +781,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{
-    Params: { formId: string; versionId: string };
-    Body: {
-      prospectId: string;
-      consentId: string;
-      response: Record<string, unknown>;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/public/website-forms/:formId/versions/:versionId/submissions',
     {
       schema: {
@@ -898,18 +811,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{
-    Params: { organizationId: string };
-    Body: {
-      manifestSha256: string;
-      sourceRevision: string;
-      packs: Array<{
-        code: string;
-        displayName: string;
-        contract: Record<string, unknown>;
-      }>;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/website-template-releases',
     {
       schema: {
@@ -989,10 +891,7 @@ export function registerLaunchRoutes(
         bearerCredential(request.headers.authorization),
       ),
   );
-  app.post<{
-    Params: LaunchScope;
-    Body: { name: string; idempotencyKey: string };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites',
     {
       schema: {
@@ -1018,16 +917,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{
-    Params: LaunchScope & { websiteId: string };
-    Body: {
-      templateVersionId: string;
-      brandVersionId: string;
-      content: Record<string, unknown>;
-      media?: SiteMediaInput[];
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/revisions',
     {
       schema: {
@@ -1068,15 +958,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{
-    Params: LaunchTarget & { websiteId: string };
-    Body: {
-      templateVersionId: string;
-      brandVersionId: string;
-      briefRevision: number;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId/websites/:websiteId/revisions/from-brief',
     {
       schema: {
@@ -1108,10 +990,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{
-    Params: LaunchScope & { websiteId: string; revisionId: string };
-    Body: { expiresAt: string; idempotencyKey: string };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/revisions/:revisionId/preview-grants',
     {
       schema: {
@@ -1146,9 +1025,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.delete<{
-    Params: LaunchScope & { websiteId: string; grantId: string };
-  }>(
+  app.delete(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/preview-grants/:grantId',
     {
       schema: {
@@ -1177,10 +1054,7 @@ export function registerLaunchRoutes(
         request.params.grantId,
       ),
   );
-  app.post<{
-    Params: LaunchScope & { websiteId: string; revisionId: string };
-    Body: { evidenceId: string | null; idempotencyKey: string };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/revisions/:revisionId/approval',
     {
       schema: {
@@ -1212,10 +1086,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{
-    Params: LaunchScope & { websiteId: string; revisionId: string };
-    Body: { idempotencyKey: string };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/revisions/:revisionId/publication',
     {
       schema: {
@@ -1247,7 +1118,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.delete<{ Params: LaunchScope & { websiteId: string } }>(
+  app.delete(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/publication',
     {
       schema: {
@@ -1271,7 +1142,7 @@ export function registerLaunchRoutes(
         request.params.websiteId,
       ),
   );
-  app.get<{ Params: LaunchScope & { websiteId: string } }>(
+  app.get(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/address',
     {
       schema: {
@@ -1298,7 +1169,7 @@ export function registerLaunchRoutes(
         request.params.websiteId,
       ),
   );
-  app.get<{ Params: LaunchScope & { websiteId: string } }>(
+  app.get(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/domains',
     {
       schema: {
@@ -1322,10 +1193,7 @@ export function registerLaunchRoutes(
         request.params.websiteId,
       ),
   );
-  app.post<{
-    Params: LaunchScope & { websiteId: string };
-    Body: { hostname: string; idempotencyKey: string };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/domains',
     {
       schema: {
@@ -1358,15 +1226,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{
-    Params: LaunchScope & { websiteId: string };
-    Body: {
-      code: string;
-      destination: string;
-      expiresAt: string | null;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/go-links',
     {
       schema: {
@@ -1403,9 +1263,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.delete<{
-    Params: LaunchScope & { websiteId: string; linkId: string };
-  }>(
+  app.delete(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/go-links/:linkId',
     {
       schema: {
@@ -1464,7 +1322,7 @@ export function registerLaunchRoutes(
       return service.resolveWebsitePreview(value);
     },
   );
-  app.get<{ Params: { hostname: string } }>(
+  app.get(
     '/api/v1/public/websites/:hostname',
     {
       schema: {
@@ -1496,7 +1354,7 @@ export function registerLaunchRoutes(
       return service.resolvePublicWebsite(request.params.hostname);
     },
   );
-  app.get<{ Params: { hostname: string } }>(
+  app.get(
     '/api/v1/public/websites/:hostname/offerings',
     {
       schema: {
@@ -1576,7 +1434,7 @@ export function registerLaunchRoutes(
     timezone: { type: 'string' },
     siteName: { type: ['string', 'null'] },
   });
-  app.get<{ Params: { hostname: string } }>(
+  app.get(
     '/api/v1/public/websites/:hostname/events',
     {
       schema: {
@@ -1603,7 +1461,7 @@ export function registerLaunchRoutes(
       return service.publicWebsiteEvents(request.params.hostname);
     },
   );
-  app.get<{ Params: { hostname: string; eventId: string } }>(
+  app.get(
     '/api/v1/public/websites/:hostname/events/:eventId',
     {
       schema: {
@@ -1628,7 +1486,7 @@ export function registerLaunchRoutes(
       );
     },
   );
-  app.get<{ Params: { code: string } }>(
+  app.get(
     '/api/v1/go/:code',
     {
       schema: {
@@ -1650,17 +1508,7 @@ export function registerLaunchRoutes(
     },
     (request) => service.resolveGoLink(request.params.code),
   );
-  app.post<{
-    Params: LaunchScope;
-    Body: {
-      code: string;
-      title: string;
-      purpose: 'base' | 'program_fit';
-      surveyVersionId: string | null;
-      requirementVersionIds: string[];
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/qualifications',
     {
       schema: {
@@ -1694,16 +1542,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{
-    Params: LaunchScope;
-    Body: {
-      versionId: string;
-      responseId: string | null;
-      deploymentId: string | null;
-      previousApplicationId: string | null;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/qualification-applications',
     {
       schema: {
@@ -1735,7 +1574,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{ Params: LaunchScope & { applicationId: string } }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/qualification-applications/:applicationId/submission',
     {
       schema: {
@@ -1760,14 +1599,7 @@ export function registerLaunchRoutes(
         request.params.applicationId,
       ),
   );
-  app.post<{
-    Params: LaunchScope & { applicationId: string };
-    Body: {
-      requirementId: string;
-      dueAt: string | null;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/qualification-applications/:applicationId/evidence-requests',
     {
       schema: {
@@ -1798,14 +1630,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{
-    Params: LaunchScope & { requestId: string };
-    Body: {
-      evaluationId: string | null;
-      documentVersionId: string | null;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/qualification-evidence-requests/:requestId/evidence',
     {
       schema: {
@@ -1832,18 +1657,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{
-    Params: LaunchScope & { applicationId: string };
-    Body: {
-      decision: 'approved' | 'conditional' | 'denied' | 'revoked';
-      conditions: Record<string, unknown>;
-      conditionRequirementIds: string[];
-      validTo: string | null;
-      evidenceIds: string[];
-      supersedesId: string | null;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/qualification-applications/:applicationId/decision',
     {
       schema: {
@@ -1885,17 +1699,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{
-    Params: LaunchScope;
-    Body: {
-      jurisdictionId: string | null;
-      kind: 'institutional' | 'regulatory' | 'facility' | 'program' | 'other';
-      deploymentId: string | null;
-      qualificationDecisionId: string;
-      validTo: string | null;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/operating-authorizations',
     {
       schema: {
@@ -1941,15 +1745,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{
-    Params: LaunchScope;
-    Body: {
-      brandVersionId: string;
-      title: string;
-      content: Record<string, unknown>;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/launch-packages',
     {
       schema: {
@@ -1981,15 +1777,7 @@ export function registerLaunchRoutes(
         request.body,
       ),
   );
-  app.post<{
-    Params: LaunchScope;
-    Body: {
-      eventId: string;
-      deploymentId: string | null;
-      title: string;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/interest-events',
     {
       schema: {
@@ -2024,13 +1812,11 @@ export function registerLaunchRoutes(
 
 /** Register from the owning Launch module after canonical SDK generation. */
 export function registerReleasedProfessionalProfileRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   service: ReturnType<typeof createLaunchService>,
 ) {
-  app.get<{
-    Params: LaunchScope & { websiteId: string };
-    Querystring: { limit?: number; cursor?: string };
-  }>(
+  const app = server.withTypeProvider<SchemaTypes>();
+  app.get(
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/professional-profiles',
     {
       schema: {
@@ -2077,29 +1863,19 @@ export function registerReleasedProfessionalProfileRoutes(
 
 /** Organization-managed Go Links to Sites and Classes (migration 0063). */
 export function registerManagedGoLinkRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   service: ReturnType<typeof createLaunchService>,
 ) {
-  const organization = { organizationId: uuidSchema };
-  const link = { ...organization, linkId: uuidSchema };
-  const code = { type: 'string', pattern: '^[A-Za-z0-9_-]{6,80}$' };
-  const instant = { type: 'string', format: 'date-time' };
+  const app = server.withTypeProvider<SchemaTypes>();
+  const organization = { organizationId: uuidSchema } as const;
+  const link = { ...organization, linkId: uuidSchema } as const;
+  const code = { type: 'string', pattern: '^[A-Za-z0-9_-]{6,80}$' } as const;
+  const instant = { type: 'string', format: 'date-time' } as const;
   const nullableInstant = { ...instant, nullable: true };
-  const state = { type: 'string' };
+  const state = { type: 'string' } as const;
   const path = '/api/v1/organizations/:organizationId/go-links';
 
-  app.post<{
-    Params: { organizationId: string };
-    Body: {
-      code: string;
-      title: string;
-      siteId: string | null;
-      classId: string | null;
-      startsAt: string;
-      expiresAt: string | null;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     path,
     {
       schema: {
@@ -2127,10 +1903,7 @@ export function registerManagedGoLinkRoutes(
       ),
   );
 
-  app.get<{
-    Params: { organizationId: string };
-    Querystring: { limit?: number; cursor?: string; search?: string };
-  }>(
+  app.get(
     path,
     {
       schema: {
@@ -2172,10 +1945,7 @@ export function registerManagedGoLinkRoutes(
       ),
   );
 
-  app.post<{
-    Params: { organizationId: string; linkId: string };
-    Body: { action: 'pause' | 'resume' | 'revoke' };
-  }>(
+  app.post(
     path + '/:linkId/transitions',
     {
       schema: {
@@ -2198,7 +1968,7 @@ export function registerManagedGoLinkRoutes(
       ),
   );
 
-  app.get<{ Params: { code: string } }>(
+  app.get(
     '/api/v1/go/:code/destination',
     {
       schema: {

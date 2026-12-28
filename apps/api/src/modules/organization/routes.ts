@@ -19,13 +19,8 @@ import {
 import {
   createOrganizationEventService,
   createOrganizationService,
-  type OrganizationEventCommand,
-  type OrganizationEventReschedule,
-  type OrganizationEventRevision,
-  type ComplianceDocumentChange,
-  type ProfileChange,
-  type SetupDetailsChange,
 } from './service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const text = { type: 'string' } as const;
 const nullableText = { ...text, nullable: true } as const;
@@ -867,15 +862,18 @@ function credential(request: FastifyRequest): string {
   return bearerCredential(request.headers.authorization);
 }
 
-function organizationId(request: FastifyRequest): string {
-  return (request.params as { organizationId: string }).organizationId;
+function organizationId(request: {
+  params: { organizationId: string };
+}): string {
+  return request.params.organizationId;
 }
 
 export function registerOrganizationRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   verifier: IdentityVerifier | undefined,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createOrganizationService(database, verifier);
 
   app.get(
@@ -893,10 +891,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) =>
-      service.listOrganizations(
-        credential(request),
-        request.query as { limit?: number; cursor?: string },
-      ),
+      service.listOrganizations(credential(request), request.query),
   );
 
   app.post(
@@ -923,11 +918,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request, reply) => {
-      const body = request.body as {
-        id: string;
-        name: string;
-        legalName?: string;
-      };
+      const body = request.body;
       assertIdempotencyKey(request, body.id);
       return reply
         .status(201)
@@ -1001,11 +992,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request, reply) => {
-      const body = request.body as {
-        id: string;
-        email: string;
-        timezone: string;
-      };
+      const body = request.body;
       assertIdempotencyKey(request, body.id);
       return reply.send(
         await service.updateOrganizationSettings(
@@ -1043,7 +1030,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request, reply) => {
-      const body = request.body as { id: string; name: string; kind: string };
+      const body = request.body;
       assertIdempotencyKey(request, body.id);
       return reply
         .status(201)
@@ -1075,7 +1062,7 @@ export function registerOrganizationRoutes(
         credential(request),
         organizationId(request),
         selectedOrganization(request),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
 
@@ -1148,15 +1135,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request, reply) => {
-      const body = request.body as {
-        organizationId: string;
-        operationId: string;
-        siteId: string;
-        siteName: string;
-        organizationName?: string;
-        timezone: string;
-        siteKind: 'physical' | 'virtual';
-      };
+      const body = request.body;
       assertIdempotencyKey(request, body.siteId);
       return reply
         .status(201)
@@ -1191,13 +1170,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request, reply) => {
-      const body = request.body as {
-        id: string;
-        operationId: string;
-        name: string;
-        kind: string;
-        timezone: string;
-      };
+      const body = request.body;
       assertIdempotencyKey(request, body.id);
       return reply
         .status(201)
@@ -1229,7 +1202,7 @@ export function registerOrganizationRoutes(
         credential(request),
         organizationId(request),
         selectedOrganization(request),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
 
@@ -1248,7 +1221,7 @@ export function registerOrganizationRoutes(
       service.getSite(
         credential(request),
         organizationId(request),
-        (request.params as { siteId: string }).siteId,
+        request.params.siteId,
         selectedOrganization(request),
       ),
   );
@@ -1260,7 +1233,7 @@ export function registerOrganizationRoutes(
     name: text,
     timezone: text,
     status: text,
-  };
+  } as const;
   const profile = recordSchemaOf({
     ...expectedProfile,
     organizationName: text,
@@ -1298,7 +1271,7 @@ export function registerOrganizationRoutes(
       service.getSiteProfile(
         credential(request),
         organizationId(request),
-        (request.params as { siteId: string }).siteId,
+        request.params.siteId,
         selectedOrganization(request),
       ),
   );
@@ -1320,12 +1293,12 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const body = request.body as ProfileChange;
+      const body = request.body;
       assertIdempotencyKey(request, body.id);
       return service.updateSiteProfile(
         credential(request),
         organizationId(request),
-        (request.params as { siteId: string }).siteId,
+        request.params.siteId,
         selectedOrganization(request),
         body,
       );
@@ -1334,11 +1307,8 @@ export function registerOrganizationRoutes(
 
   // Launch Studio's form sections and site settings save the same site
   // facts through this one command.
-  const addressPart = (maxLength: number) => ({
-    type: 'string',
-    minLength: 1,
-    maxLength,
-  });
+  const addressPart = (maxLength: number) =>
+    ({ type: 'string', minLength: 1, maxLength }) as const;
   const postalAddress = {
     type: 'object',
     nullable: true,
@@ -1352,12 +1322,13 @@ export function registerOrganizationRoutes(
       postalCode: addressPart(20),
       country: { type: 'string', pattern: '^[A-Z]{2}$' },
     },
-  };
-  const optionalText = (maxLength: number) => ({
-    type: 'string',
-    maxLength,
-    nullable: true,
-  });
+  } as const;
+  const optionalText = (maxLength: number) =>
+    ({
+      type: 'string',
+      maxLength,
+      nullable: true,
+    }) as const;
   app.post(
     '/api/v1/organizations/:organizationId/sites/:siteId/setup-details',
     {
@@ -1387,12 +1358,12 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const body = request.body as SetupDetailsChange;
+      const body = request.body;
       assertIdempotencyKey(request, body.id);
       return service.updateSiteSetupDetails(
         credential(request),
         organizationId(request),
-        (request.params as { siteId: string }).siteId,
+        request.params.siteId,
         selectedOrganization(request),
         body,
       );
@@ -1404,7 +1375,7 @@ export function registerOrganizationRoutes(
     type: 'string',
     format: 'date',
     nullable: true,
-  };
+  } as const;
   // As the files module's site document upload returns it.
   const complianceDocumentFile = recordSchemaOf({
     uploadId: uuidSchema,
@@ -1481,7 +1452,7 @@ export function registerOrganizationRoutes(
       service.listSiteComplianceDocuments(
         credential(request),
         organizationId(request),
-        (request.params as { siteId: string }).siteId,
+        request.params.siteId,
         selectedOrganization(request),
       ),
   );
@@ -1509,14 +1480,14 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { siteId: string; documentId: string };
+      const params = request.params;
       return service.recordSiteComplianceDocument(
         credential(request),
         organizationId(request),
         params.siteId,
         params.documentId,
         selectedOrganization(request),
-        request.body as ComplianceDocumentChange,
+        request.body,
       );
     },
   );
@@ -1538,14 +1509,14 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { siteId: string; documentId: string };
+      const params = request.params;
       return service.archiveSiteComplianceDocument(
         credential(request),
         organizationId(request),
         params.siteId,
         params.documentId,
         selectedOrganization(request),
-        (request.body as { expectedRevision: number }).expectedRevision,
+        request.body.expectedRevision,
       );
     },
   );
@@ -1575,10 +1546,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) =>
-      service.listPendingRoles(
-        credential(request),
-        request.query as { limit?: number; cursor?: string },
-      ),
+      service.listPendingRoles(credential(request), request.query),
   );
 
   app.post(
@@ -1603,16 +1571,12 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const body = request.body as {
-        id: string;
-        expectedRevision: number;
-        action: 'close' | 'reopen';
-      };
+      const body = request.body;
       assertIdempotencyKey(request, body.id);
       return service.transitionSite(
         credential(request),
         organizationId(request),
-        (request.params as { siteId: string }).siteId,
+        request.params.siteId,
         selectedOrganization(request),
         body,
       );
@@ -1636,7 +1600,7 @@ export function registerOrganizationRoutes(
         credential(request),
         organizationId(request),
         selectedOrganization(request),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
 
@@ -1667,13 +1631,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request, reply) => {
-      const body = request.body as {
-        id: string;
-        siteId: string;
-        name: string;
-        kind: string;
-        capacity?: number;
-      };
+      const body = request.body;
       assertIdempotencyKey(request, body.id);
       return reply
         .status(201)
@@ -1708,7 +1666,7 @@ export function registerOrganizationRoutes(
         credential(request),
         organizationId(request),
         selectedOrganization(request),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
 
@@ -1760,19 +1718,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request, reply) => {
-      const body = request.body as {
-        assignmentId: string;
-        personId: string;
-        accountId: string;
-        grantId: string;
-        contactId: string;
-        givenName: string;
-        familyName: string;
-        email: string;
-        roleCode: string;
-        scopeKind: string;
-        scopeId: string;
-      };
+      const body = request.body;
       assertIdempotencyKey(request, body.assignmentId);
       return reply
         .status(201)
@@ -1816,16 +1762,13 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        invitationId: string;
-      };
+      const params = request.params;
       return service.withdrawInvitation(
         credential(request),
         params.organizationId,
         selectedOrganization(request),
         params.invitationId,
-        request.body as { assignmentId: string },
+        request.body,
       );
     },
   );
@@ -1855,11 +1798,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request, reply) => {
-      const body = request.body as {
-        id: string;
-        personId: string;
-        idToken: string;
-      };
+      const body = request.body;
       assertIdempotencyKey(request, body.id);
       return reply
         .status(201)
@@ -1894,7 +1833,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { assignmentId: string };
+      const params = request.params;
       return service.acceptRole(credential(request), params.assignmentId);
     },
   );
@@ -1919,7 +1858,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { assignmentId: string };
+      const params = request.params;
       return service.revokeRole(
         credential(request),
         params.assignmentId,
@@ -1964,13 +1903,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request, reply) => {
-      const body = request.body as {
-        assignmentId: string;
-        personId: string;
-        roleCode: string;
-        scopeKind: string;
-        scopeId: string;
-      };
+      const body = request.body;
       assertIdempotencyKey(request, body.assignmentId);
       return reply
         .status(201)
@@ -2011,12 +1944,7 @@ export function registerOrganizationRoutes(
         credential(request),
         organizationId(request),
         selectedOrganization(request),
-        request.query as {
-          limit?: number;
-          cursor?: string;
-          roleCode?: string;
-          name?: string;
-        },
+        request.query,
       ),
   );
 
@@ -2051,14 +1979,7 @@ export function registerOrganizationRoutes(
         credential(request),
         organizationId(request),
         selectedOrganization(request),
-        request.query as {
-          limit?: number;
-          cursor?: string;
-          roleCode?: string;
-          name?: string;
-          siteId?: string;
-          state?: 'active' | 'pending' | 'former';
-        },
+        request.query,
       ),
   );
 
@@ -2095,7 +2016,7 @@ export function registerOrganizationRoutes(
         credential(request),
         organizationId(request),
         selectedOrganization(request),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
 
@@ -2130,17 +2051,7 @@ export function registerOrganizationRoutes(
         credential(request),
         organizationId(request),
         selectedOrganization(request),
-        request.query as {
-          limit?: number;
-          cursor?: string;
-          roleCode?: string;
-          name?: string;
-          siteId?: string;
-          state?: 'active' | 'pending' | 'former';
-          tagId?: string;
-          listId?: string;
-          favorites?: boolean;
-        },
+        request.query,
       ),
   );
 
@@ -2184,7 +2095,7 @@ export function registerOrganizationRoutes(
         credential(request),
         organizationId(request),
         selectedOrganization(request),
-        request.query as { includeArchived?: boolean },
+        request.query,
       ),
   );
 
@@ -2215,20 +2126,13 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        tagId: string;
-      };
+      const params = request.params;
       return service.updateTag(
         credential(request),
         params.organizationId,
         params.tagId,
         selectedOrganization(request),
-        request.body as {
-          label: string;
-          audience: 'staff' | 'admin';
-          archived: boolean;
-        },
+        request.body,
       );
     },
   );
@@ -2254,11 +2158,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        personId: string;
-        tagId: string;
-      };
+      const params = request.params;
       return service.setPersonTag(
         credential(request),
         params.organizationId,
@@ -2291,11 +2191,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        personId: string;
-        tagId: string;
-      };
+      const params = request.params;
       return service.setPersonTag(
         credential(request),
         params.organizationId,
@@ -2324,10 +2220,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        personId: string;
-      };
+      const params = request.params;
       return service.setPersonFavorite(
         credential(request),
         params.organizationId,
@@ -2355,10 +2248,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        personId: string;
-      };
+      const params = request.params;
       return service.setPersonFavorite(
         credential(request),
         params.organizationId,
@@ -2411,17 +2301,14 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        listId: string;
-      };
+      const params = request.params;
       assertIdempotencyKey(request, params.listId);
       return service.savePersonList(
         credential(request),
         params.organizationId,
         params.listId,
         selectedOrganization(request),
-        request.body as { name: string },
+        request.body,
       );
     },
   );
@@ -2443,10 +2330,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        listId: string;
-      };
+      const params = request.params;
       return service.archivePersonList(
         credential(request),
         params.organizationId,
@@ -2477,11 +2361,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        listId: string;
-        personId: string;
-      };
+      const params = request.params;
       return service.setPersonListMember(
         credential(request),
         params.organizationId,
@@ -2514,11 +2394,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        listId: string;
-        personId: string;
-      };
+      const params = request.params;
       return service.setPersonListMember(
         credential(request),
         params.organizationId,
@@ -2547,10 +2423,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        personId: string;
-      };
+      const params = request.params;
       return service.person(
         credential(request),
         params.organizationId,
@@ -2616,10 +2489,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        personId: string;
-      };
+      const params = request.params;
       return service.personNotificationDeliveries(
         credential(request),
         params.organizationId,
@@ -2660,16 +2530,13 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        personId: string;
-      };
+      const params = request.params;
       return service.personSchedule(
         credential(request),
         params.organizationId,
         params.personId,
         selectedOrganization(request),
-        request.query as { start: string; end: string },
+        request.query,
       );
     },
   );
@@ -2686,10 +2553,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        personId: string;
-      };
+      const params = request.params;
       return service.personDetails(
         credential(request),
         params.organizationId,
@@ -2724,16 +2588,13 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        assignmentId: string;
-      };
+      const params = request.params;
       return service.setRoleEnd(
         credential(request),
         params.organizationId,
         params.assignmentId,
         selectedOrganization(request),
-        (request.body as { validTo: string | null }).validTo,
+        request.body.validTo,
       );
     },
   );
@@ -2758,16 +2619,13 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        personId: string;
-      };
+      const params = request.params;
       return service.offboardPerson(
         credential(request),
         params.organizationId,
         params.personId,
         selectedOrganization(request),
-        (request.body as { reason: string }).reason,
+        request.body.reason,
       );
     },
   );
@@ -2807,11 +2665,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        personId: string;
-        qualificationId: string;
-      };
+      const params = request.params;
       assertIdempotencyKey(request, params.qualificationId);
       return service.recordQualification(
         credential(request),
@@ -2819,15 +2673,7 @@ export function registerOrganizationRoutes(
         params.personId,
         params.qualificationId,
         selectedOrganization(request),
-        request.body as {
-          kind: string;
-          title: string;
-          issuer: string;
-          identifier?: string | null;
-          validFrom: string;
-          validTo?: string | null;
-          verified: boolean;
-        },
+        request.body,
       );
     },
   );
@@ -2861,19 +2707,13 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        qualificationId: string;
-      };
+      const params = request.params;
       return service.decideQualification(
         credential(request),
         params.organizationId,
         params.qualificationId,
         selectedOrganization(request),
-        request.body as {
-          decision: 'verify' | 'revoke';
-          reason?: string | null;
-        },
+        request.body,
       );
     },
   );
@@ -2911,7 +2751,7 @@ export function registerOrganizationRoutes(
         credential(request),
         organizationId(request),
         selectedOrganization(request),
-        (request.query as { withinDays?: number }).withinDays ?? 60,
+        request.query.withinDays ?? 60,
       ),
   );
 
@@ -2939,7 +2779,7 @@ export function registerOrganizationRoutes(
         credential(request),
         organizationId(request),
         selectedOrganization(request),
-        (request.query as { email: string }).email,
+        request.query.email,
       ),
   );
 
@@ -2960,7 +2800,7 @@ export function registerOrganizationRoutes(
         credential(request),
         organizationId(request),
         selectedOrganization(request),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
 
@@ -2988,7 +2828,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request, reply) => {
-      const body = request.body as { id: string; name: string };
+      const body = request.body;
       assertIdempotencyKey(request, body.id);
       return reply
         .status(201)
@@ -3038,13 +2878,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request, reply) => {
-      const body = request.body as {
-        id: string;
-        typeCode: string;
-        sourceOrganizationId: string;
-        targetKind: string;
-        targetId: string;
-      };
+      const body = request.body;
       assertIdempotencyKey(request, body.id);
       return reply
         .status(201)
@@ -3078,7 +2912,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { relationshipId: string };
+      const params = request.params;
       return service.acceptAffiliation(
         credential(request),
         params.relationshipId,
@@ -3106,7 +2940,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { relationshipId: string };
+      const params = request.params;
       return service.revokeAffiliation(
         credential(request),
         params.relationshipId,
@@ -3131,7 +2965,7 @@ export function registerOrganizationRoutes(
         credential(request),
         organizationId(request),
         selectedOrganization(request),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
 
@@ -3159,7 +2993,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request, reply) => {
-      const body = request.body as { id: string; label: string };
+      const body = request.body;
       assertIdempotencyKey(request, body.id);
       return reply
         .status(201)
@@ -3203,12 +3037,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request, reply) => {
-      const body = request.body as {
-        id: string;
-        tagId: string;
-        kind: string;
-        entityId: string;
-      };
+      const body = request.body;
       assertIdempotencyKey(request, body.id);
       return reply
         .status(201)
@@ -3243,10 +3072,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        entityTagId: string;
-      };
+      const params = request.params;
       return service.removeTag(
         credential(request),
         params.organizationId,
@@ -3308,13 +3134,7 @@ export function registerOrganizationRoutes(
         credential(request),
         organizationId(request),
         selectedOrganization(request),
-        request.query as {
-          kind: string;
-          relatedId?: string;
-          search?: string;
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
       ),
   );
 
@@ -3346,7 +3166,7 @@ export function registerOrganizationRoutes(
         credential(request),
         organizationId(request),
         selectedOrganization(request),
-        request.query as { limit?: number; cursor?: string; tagId?: string },
+        request.query,
       ),
   );
 
@@ -3378,12 +3198,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const body = request.body as {
-        id: string;
-        channel: string;
-        purpose: string;
-        state: string;
-      };
+      const body = request.body;
       assertIdempotencyKey(request, body.id);
       return service.setChannelChoice(credential(request), body);
     },
@@ -3401,10 +3216,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) =>
-      service.listChannelChoices(
-        credential(request),
-        request.query as { limit?: number; cursor?: string },
-      ),
+      service.listChannelChoices(credential(request), request.query),
   );
 
   app.get(
@@ -3427,10 +3239,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        personId: string;
-      };
+      const params = request.params;
       return service.account(
         credential(request),
         params.organizationId,
@@ -3460,10 +3269,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        personId: string;
-      };
+      const params = request.params;
       return service.suspendAccess(
         credential(request),
         params.organizationId,
@@ -3502,10 +3308,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        personId: string;
-      };
+      const params = request.params;
       return service.signOutPerson(
         credential(request),
         params.organizationId,
@@ -3533,8 +3336,8 @@ export function registerOrganizationRoutes(
     async (request) =>
       service.securityEvents(
         credential(request),
-        (request.params as { organizationId: string }).organizationId,
-        request.query as { limit?: number; cursor?: string },
+        request.params.organizationId,
+        request.query,
         selectedOrganization(request),
       ),
   );
@@ -3553,7 +3356,7 @@ export function registerOrganizationRoutes(
     async (request) =>
       service.sessionPolicy(
         credential(request),
-        (request.params as { organizationId: string }).organizationId,
+        request.params.organizationId,
         selectedOrganization(request),
       ),
   );
@@ -3584,9 +3387,8 @@ export function registerOrganizationRoutes(
     async (request) =>
       service.setSessionPolicy(
         credential(request),
-        (request.params as { organizationId: string }).organizationId,
-        (request.body as { idleTimeoutMinutes: number | null })
-          .idleTimeoutMinutes,
+        request.params.organizationId,
+        request.body.idleTimeoutMinutes,
         selectedOrganization(request),
       ),
   );
@@ -3611,10 +3413,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        personId: string;
-      };
+      const params = request.params;
       return service.restoreAccess(
         credential(request),
         params.organizationId,
@@ -3652,8 +3451,8 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { personId: string };
-      const body = request.body as { status: 'active' | 'disabled' };
+      const params = request.params;
+      const body = request.body;
       return service.setGlobalAccountStatus(
         credential(request),
         params.personId,
@@ -3666,7 +3465,7 @@ export function registerOrganizationRoutes(
     '/api/v1/organizations/:organizationId/guardian-authorities',
     {
       preValidation: (request, _reply, done) => {
-        const body = request.body as { scope?: unknown } | undefined;
+        const body = request.body;
         assertGuardianAuthorityScope(body?.scope);
         done();
       },
@@ -3693,12 +3492,7 @@ export function registerOrganizationRoutes(
       },
     },
     async (request, reply) => {
-      const body = request.body as {
-        authorityId: string;
-        guardianId: string;
-        dependentId: string;
-        scope: Record<string, unknown>;
-      };
+      const body = request.body;
       assertIdempotencyKey(request, body.authorityId);
       return reply
         .status(201)
@@ -3748,17 +3542,8 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        operationId: string;
-        profileId: string;
-      };
-      const body = request.body as {
-        personId: string;
-        displayName: string;
-        birthDate?: string;
-        localIdentifier?: string;
-      };
+      const params = request.params;
+      const body = request.body;
       assertIdempotencyKey(request, params.profileId);
       return service.upsertProfile(
         credential(request),
@@ -3792,16 +3577,13 @@ export function registerOrganizationRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        operationId: string;
-      };
+      const params = request.params;
       return service.listProfiles(
         credential(request),
         params.organizationId,
         params.operationId,
         selectedOrganization(request),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -3809,9 +3591,10 @@ export function registerOrganizationRoutes(
 
 /** Friendly organization and Site route identity (migration 0062). */
 export function registerFriendlySiteIdentityRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createOrganizationService(database, undefined);
   const slug = {
     type: 'string',
@@ -3823,13 +3606,10 @@ export function registerFriendlySiteIdentityRoutes(
   const identityFields = {
     organizationId: uuidSchema,
     siteId: uuidSchema,
-  };
+  } as const;
   const identityRecord = recordSchemaOf({ ...identityFields, ...slugFields });
 
-  app.post<{
-    Params: { organizationId: string; siteId: string };
-    Body: { organizationSlug: string; siteSlug: string };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/sites/:siteId/route-identity',
     {
       schema: {
@@ -3850,9 +3630,7 @@ export function registerFriendlySiteIdentityRoutes(
       ),
   );
 
-  app.get<{
-    Params: { organizationSlug: string; siteSlug: string };
-  }>(
+  app.get(
     '/api/v1/site-route-identities/:organizationSlug/:siteSlug',
     {
       schema: {
@@ -3956,14 +3734,15 @@ const revisionCommand = {
 
 /** Organizer commands and reads for organization events in the selected workspace. */
 export function registerOrganizationEventRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createOrganizationEventService(database);
   const credential = (request: FastifyRequest) =>
     bearerCredential(request.headers.authorization);
-  const eventId = (request: FastifyRequest) =>
-    (request.params as { eventId: string }).eventId;
+  const eventId = (request: { params: { eventId: string } }) =>
+    request.params.eventId;
 
   app.get(
     '/api/v1/organization-events',
@@ -3986,15 +3765,7 @@ export function registerOrganizationEventRoutes(
         },
       },
     },
-    async (request) =>
-      service.list(
-        credential(request),
-        request.query as {
-          operationId: string;
-          limit?: number;
-          cursor?: string;
-        },
-      ),
+    async (request) => service.list(credential(request), request.query),
   );
 
   app.get(
@@ -4055,16 +3826,7 @@ export function registerOrganizationEventRoutes(
         },
       },
     },
-    async (request) =>
-      service.rooms(
-        credential(request),
-        request.query as {
-          operationId: string;
-          startsAt: string;
-          endsAt: string;
-          eventId?: string;
-        },
-      ),
+    async (request) => service.rooms(credential(request), request.query),
   );
 
   app.get(
@@ -4112,10 +3874,7 @@ export function registerOrganizationEventRoutes(
       },
     },
     async (request) =>
-      service.inviteeCandidates(
-        credential(request),
-        request.query as { operationId: string; query: string; limit?: number },
-      ),
+      service.inviteeCandidates(credential(request), request.query),
   );
 
   app.get(
@@ -4178,7 +3937,7 @@ export function registerOrganizationEventRoutes(
       return service.create(
         credential(request),
         eventId(request),
-        request.body as OrganizationEventCommand,
+        request.body,
       );
     },
   );
@@ -4241,17 +4000,9 @@ export function registerOrganizationEventRoutes(
       },
     },
     async (request) => {
-      const seriesId = (request.params as { seriesId: string }).seriesId;
+      const seriesId = request.params.seriesId;
       assertIdempotencyKey(request, seriesId);
-      return service.createSeries(
-        credential(request),
-        seriesId,
-        request.body as OrganizationEventCommand & {
-          frequency: 'daily' | 'weekly' | 'monthly';
-          interval: number;
-          count: number;
-        },
-      );
+      return service.createSeries(credential(request), seriesId, request.body);
     },
   );
 
@@ -4320,12 +4071,7 @@ export function registerOrganizationEventRoutes(
       service.changeSeriesFrom(
         credential(request),
         eventId(request),
-        request.body as {
-          title: string;
-          description?: string | null;
-          startsAt: string;
-          endsAt: string;
-        },
+        request.body,
       ),
   );
 
@@ -4352,11 +4098,7 @@ export function registerOrganizationEventRoutes(
       },
     },
     async (request) =>
-      service.revise(
-        credential(request),
-        eventId(request),
-        request.body as OrganizationEventRevision,
-      ),
+      service.revise(credential(request), eventId(request), request.body),
   );
 
   app.post(
@@ -4389,11 +4131,7 @@ export function registerOrganizationEventRoutes(
       },
     },
     async (request) =>
-      service.reschedule(
-        credential(request),
-        eventId(request),
-        request.body as OrganizationEventReschedule,
-      ),
+      service.reschedule(credential(request), eventId(request), request.body),
   );
 
   app.post(
@@ -4413,7 +4151,7 @@ export function registerOrganizationEventRoutes(
         credential(request),
         eventId(request),
         'publish',
-        request.body as { expectedRevision: number },
+        request.body,
       ),
   );
 
@@ -4434,7 +4172,7 @@ export function registerOrganizationEventRoutes(
         credential(request),
         eventId(request),
         'cancel',
-        request.body as { expectedRevision: number },
+        request.body,
       ),
   );
 
@@ -4476,8 +4214,6 @@ export function registerOrganizationEventRoutes(
     required: ['eventId', 'personId'],
     properties: { eventId: uuidSchema, personId: uuidSchema },
   } as const;
-  const inviteeTarget = (request: { params: unknown }) =>
-    request.params as { eventId: string; personId: string };
 
   app.get(
     '/api/v1/organization-events/:eventId/invitees',
@@ -4508,7 +4244,7 @@ export function registerOrganizationEventRoutes(
           'False when the organizer who created the event hosts by default.',
       },
     },
-  };
+  } as const;
 
   app.get(
     '/api/v1/organization-events/:eventId/meeting-host',
@@ -4550,7 +4286,7 @@ export function registerOrganizationEventRoutes(
       service.setMeetingHost(
         credential(request),
         eventId(request),
-        (request.body as { personId: string }).personId,
+        request.body.personId,
       ),
   );
 
@@ -4568,7 +4304,7 @@ export function registerOrganizationEventRoutes(
       },
     },
     async (request) => {
-      const target = inviteeTarget(request);
+      const target = request.params;
       return service.changeInvitee(
         credential(request),
         target.eventId,
@@ -4674,7 +4410,7 @@ export function registerOrganizationEventRoutes(
       },
     },
     async (request) => {
-      const target = inviteeTarget(request);
+      const target = request.params;
       return service.changeInvitee(
         credential(request),
         target.eventId,

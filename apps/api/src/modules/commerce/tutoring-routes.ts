@@ -19,13 +19,8 @@ import {
   text,
   timestamp,
 } from './material-routes.js';
-import type { Page, PurchaseMaterial } from './material-service.js';
-import {
-  createTutoringService,
-  type AssignTutor,
-  type PublishTutoring,
-  type ScheduleSession,
-} from './tutoring-service.js';
+import { createTutoringService } from './tutoring-service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const count = { type: 'integer', minimum: 0 } as const;
 const size = {
@@ -39,20 +34,12 @@ const sessionState = {
 const listOf = (item: Record<string, object>) =>
   recordSchemaOf({ items: { type: 'array', items: recordSchemaOf(item) } });
 
-type Path = Record<
-  | 'organizationId'
-  | 'packageId'
-  | 'entitlementId'
-  | 'operationId'
-  | 'sessionId',
-  string
->;
-
 /** Tutoring sold as a number of sessions: selling, buying, arranging and holding it. */
 export function registerTutoringRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ) {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createTutoringService(database);
   app.get(
     '/api/v1/organizations/:organizationId/tutoring',
@@ -82,8 +69,8 @@ export function registerTutoringRoutes(
     async (request) => {
       return service.forOrganization(
         bearerCredential(request.headers.authorization),
-        (request.params as Path).organizationId,
-        request.query as Page,
+        request.params.organizationId,
+        request.query,
       );
     },
   );
@@ -107,11 +94,11 @@ export function registerTutoringRoutes(
       },
     },
     async (request) => {
-      const body = request.body as PublishTutoring;
+      const body = request.body;
       assertIdempotencyKey(request, body.idempotencyKey);
       return service.publish(
         bearerCredential(request.headers.authorization),
-        (request.params as Path).organizationId,
+        request.params.organizationId,
         body,
       );
     },
@@ -138,8 +125,8 @@ export function registerTutoringRoutes(
     async (request) => {
       return service.withdraw(
         bearerCredential(request.headers.authorization),
-        (request.params as Path).organizationId,
-        (request.params as Path).packageId,
+        request.params.organizationId,
+        request.params.packageId,
       );
     },
   );
@@ -164,7 +151,7 @@ export function registerTutoringRoutes(
     async (request) => {
       return service.sales(
         bearerCredential(request.headers.authorization),
-        (request.params as Path).organizationId,
+        request.params.organizationId,
       );
     },
   );
@@ -200,7 +187,7 @@ export function registerTutoringRoutes(
     async (request) => {
       return service.forSale(
         bearerCredential(request.headers.authorization),
-        request.query as Page,
+        request.query,
       );
     },
   );
@@ -237,11 +224,11 @@ export function registerTutoringRoutes(
       },
     },
     async (request) => {
-      const body = request.body as PurchaseMaterial;
+      const body = request.body;
       assertIdempotencyKey(request, body.idempotencyKey);
       return service.purchase(
         bearerCredential(request.headers.authorization),
-        (request.params as Path).packageId,
+        request.params.packageId,
         body,
       );
     },
@@ -274,7 +261,7 @@ export function registerTutoringRoutes(
     async (request) => {
       return service.mine(
         bearerCredential(request.headers.authorization),
-        request.query as Page,
+        request.query,
       );
     },
   );
@@ -304,7 +291,7 @@ export function registerTutoringRoutes(
     async (request) => {
       return service.iTutor(
         bearerCredential(request.headers.authorization),
-        request.query as Page,
+        request.query,
       );
     },
   );
@@ -345,8 +332,8 @@ export function registerTutoringRoutes(
     async (request) => {
       return service.toArrange(
         bearerCredential(request.headers.authorization),
-        (request.params as Path).operationId,
-        request.query as Page,
+        request.params.operationId,
+        request.query,
       );
     },
   );
@@ -366,7 +353,7 @@ export function registerTutoringRoutes(
     async (request) => {
       return service.tutors(
         bearerCredential(request.headers.authorization),
-        (request.params as Path).entitlementId,
+        request.params.entitlementId,
       );
     },
   );
@@ -392,11 +379,11 @@ export function registerTutoringRoutes(
       },
     },
     async (request) => {
-      const body = request.body as AssignTutor;
+      const body = request.body;
       assertIdempotencyKey(request, body.idempotencyKey);
       return service.assign(
         bearerCredential(request.headers.authorization),
-        (request.params as Path).entitlementId,
+        request.params.entitlementId,
         body,
       );
     },
@@ -423,11 +410,11 @@ export function registerTutoringRoutes(
       },
     },
     async (request) => {
-      const body = request.body as ScheduleSession;
+      const body = request.body;
       assertIdempotencyKey(request, body.idempotencyKey);
       return service.schedule(
         bearerCredential(request.headers.authorization),
-        (request.params as Path).entitlementId,
+        request.params.entitlementId,
         body,
       );
     },
@@ -445,7 +432,7 @@ export function registerTutoringRoutes(
     async (request) => {
       return service.cancel(
         bearerCredential(request.headers.authorization),
-        (request.params as Path).sessionId,
+        request.params.sessionId,
       );
     },
   );
@@ -465,7 +452,7 @@ export function registerTutoringRoutes(
     async (request) => {
       return service.hold(
         bearerCredential(request.headers.authorization),
-        (request.params as Path).sessionId,
+        request.params.sessionId,
       );
     },
   );
