@@ -47,7 +47,7 @@ Unit tests of pure modules stay in `apps/api/tests/*.test.ts` and are outside th
 - an API integration suite performs more raw business writes than its recorded baseline, or a new suite performs any;
 - any suite defines its own database reset or identity provider;
 - `api_foundation_seed.sql` grows beyond its recorded statement count;
-- product or test code imports an ORM or query builder (`drizzle-orm`, `prisma`, `@prisma/client`, `typeorm`, `sequelize`, `knex`, `kysely`, `mikro-orm`).
+- product or test code imports an ORM or query builder (`drizzle-orm`, `prisma`, `@prisma/client`, `typeorm`, `sequelize`, `knex`, `kysely`, `mikro-orm`). The [Drizzle assessment](DRIZZLE-ASSESSMENT.md) records why.
 
 Baselines only decrease. Lowering one is part of the change that removes the debt; raising one is not allowed.
 

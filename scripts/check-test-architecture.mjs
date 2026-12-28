@@ -21,7 +21,6 @@ export const SQL_WORKFLOW_DEBT = new Set([]);
 export const RAW_WRITE_CEILINGS = {
   'apps/api/tests/integration/account-security-devices.test.ts': 11,
   'apps/api/tests/integration/account-self-service.test.ts': 9,
-  'apps/api/tests/integration/account-session-administration.test.ts': 5,
   'apps/api/tests/integration/ai-execution-crash-windows.test.ts': 2,
   'apps/api/tests/integration/ai-execution-durable-runtime.test.ts': 15,
   'apps/api/tests/integration/commerce-hosted-checkout.test.ts': 6,
@@ -46,12 +45,12 @@ export const RAW_WRITE_CEILINGS = {
   'apps/api/tests/integration/organization-journeys.test.ts': 9,
   'apps/api/tests/integration/phase02-closure.test.ts': 6,
   'apps/api/tests/integration/private-messages.test.ts': 20,
-  'apps/api/tests/integration/product-activity-round-trip.test.ts': 5,
+  'apps/api/tests/integration/product-activity-round-trip.test.ts': 1,
   'apps/api/tests/integration/program-configuration.test.ts': 15,
   'apps/api/tests/integration/program-record-measures.test.ts': 5,
   'apps/api/tests/integration/programs-enrollment.test.ts': 6,
   'apps/api/tests/integration/reference-workflows.test.ts': 79,
-  'apps/api/tests/integration/session-activity-recording.test.ts': 6,
+  'apps/api/tests/integration/session-activity-recording.test.ts': 1,
   'apps/api/tests/integration/session-security.test.ts': 10,
   'apps/api/tests/integration/shcu-setup.test.ts': 4,
   'apps/api/tests/integration/site-compliance-documents.test.ts': 2,
@@ -62,31 +61,7 @@ export const RAW_WRITE_CEILINGS = {
 
 // Suites that still create their own database instead of using
 // support/disposable-api.ts. Entries only leave; no additions.
-export const OWN_HARNESS_DEBT = new Set([
-  'apps/api/tests/integration/account-security-devices.test.ts',
-  'apps/api/tests/integration/account-self-service.test.ts',
-  'apps/api/tests/integration/account-session-administration.test.ts',
-  'apps/api/tests/integration/ai-execution-crash-windows.test.ts',
-  'apps/api/tests/integration/ai-execution-durable-runtime.test.ts',
-  'apps/api/tests/integration/curriculum-plan-import.test.ts',
-  'apps/api/tests/integration/family-materials.test.ts',
-  'apps/api/tests/integration/family-tutoring.test.ts',
-  'apps/api/tests/integration/knowledge-generation-dispatch.test.ts',
-  'apps/api/tests/integration/launch-approval.test.ts',
-  'apps/api/tests/integration/launch-studio-shared-facts.test.ts',
-  'apps/api/tests/integration/marketplace-sites.test.ts',
-  'apps/api/tests/integration/my-sites.test.ts',
-  'apps/api/tests/integration/organization-curriculum.test.ts',
-  'apps/api/tests/integration/private-messages.test.ts',
-  'apps/api/tests/integration/product-activity-round-trip.test.ts',
-  'apps/api/tests/integration/program-configuration.test.ts',
-  'apps/api/tests/integration/program-record-measures.test.ts',
-  'apps/api/tests/integration/session-activity-recording.test.ts',
-  'apps/api/tests/integration/session-security.test.ts',
-  'apps/api/tests/integration/site-compliance-documents.test.ts',
-  'apps/api/tests/integration/site-setup-details.test.ts',
-  'apps/api/tests/integration/site-signup.test.ts',
-]);
+export const OWN_HARNESS_DEBT = new Set([]);
 
 export const FORBIDDEN_DATA_ACCESS = [
   'drizzle-orm',

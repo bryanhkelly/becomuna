@@ -6,9 +6,10 @@
  * created through the generated SDK, using the builders beside this file.
  */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
 import {
   createBecomunaClient,
@@ -70,30 +71,64 @@ function databaseUrl(base: string, database: string): string {
   return url.toString();
 }
 
-/** Runs SQL (or a file) as the disposable database's administrator. */
+const execFileAsync = promisify(execFile);
+
+function adminCommand(
+  database: string,
+  sql: string,
+  file?: string,
+  variables: Readonly<Record<string, string>> = {},
+): [string, string[]] {
+  if (database !== 'postgres') {
+    assertDisposable(database);
+  }
+  const prefix = [
+    '-v',
+    'ON_ERROR_STOP=1',
+    '-X',
+    ...Object.entries(variables).flatMap(([name, value]) => [
+      '-v',
+      `${name}=${value}`,
+    ]),
+  ];
+  const command = file ? ['-f', file] : ['-At', '-c', sql];
+  const admin = adminUrl();
+  return admin
+    ? ['psql', [...prefix, '-d', databaseUrl(admin, database), ...command]]
+    : [
+        'sudo',
+        ['-u', 'postgres', 'psql', ...prefix, '-d', database, ...command],
+      ];
+}
+
+/**
+ * Runs SQL (or a file) as the disposable database's administrator. Variables
+ * are passed to psql, for bootstrap files that read them.
+ */
 export function adminPsql(
   database: string,
   sql: string,
   file?: string,
+  variables?: Readonly<Record<string, string>>,
 ): string {
-  if (database !== 'postgres') {
-    assertDisposable(database);
-  }
-  const prefix = ['-v', 'ON_ERROR_STOP=1', '-X'];
-  const command = file ? ['-f', file] : ['-At', '-c', sql];
-  const admin = adminUrl();
-  const output = admin
-    ? execFileSync(
-        'psql',
-        [...prefix, '-d', databaseUrl(admin, database), ...command],
-        { encoding: 'utf8' },
-      )
-    : execFileSync(
-        'sudo',
-        ['-u', 'postgres', 'psql', ...prefix, '-d', database, ...command],
-        { encoding: 'utf8' },
-      );
-  return output.replaceAll('\r\n', '\n');
+  const [program, args] = adminCommand(database, sql, file, variables);
+  return execFileSync(program, args, { encoding: 'utf8' }).replaceAll(
+    '\r\n',
+    '\n',
+  );
+}
+
+/**
+ * Runs administrator SQL without blocking the event loop, so a test can
+ * issue restricted commands concurrently to prove they contend atomically.
+ */
+export async function adminPsqlAsync(
+  database: string,
+  sql: string,
+): Promise<string> {
+  const [program, args] = adminCommand(database, sql);
+  const { stdout } = await execFileAsync(program, args, { encoding: 'utf8' });
+  return stdout.replaceAll('\r\n', '\n');
 }
 
 export interface DisposableDatabase {
