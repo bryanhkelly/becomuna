@@ -292,6 +292,69 @@ void test(
         { ...thread, body: { body: 'Red clay', idempotencyKey: randomUUID() } },
       );
       assert.equal(reply.response.status, 200, JSON.stringify(reply.error));
+      // The inbox says who and what, and each reader's marks are their own.
+      const readInbox = async () => {
+        const read = await client.GET('/api/v1/me/communication-threads', {
+          headers,
+          params: { query: { limit: 50 } },
+        });
+        return read.data?.items.find((item) => item.threadId === threadId);
+      };
+      const mark = (body: { followUp?: boolean; unread?: boolean }) =>
+        client.PUT('/api/v1/me/communication-threads/{threadId}/mark', {
+          ...thread,
+          body,
+        });
+      const markRead = () =>
+        client.POST('/api/v1/me/communication-threads/{threadId}/read', thread);
+      as(learner);
+      const waiting = await readInbox();
+      assert.equal(waiting?.peerId, teacherId);
+      assert.equal(waiting?.peerName, 'Theo Lovelace');
+      assert.equal(waiting?.messageCount, 2);
+      assert.equal(waiting?.unreadCount, 1);
+      assert.equal(waiting?.firstMessage?.body, 'Hello');
+      assert.equal(waiting?.lastMessage?.body, 'Red clay');
+      assert.equal(waiting?.ownMessage?.body, 'Hello');
+      assert.equal((await markRead()).response.status, 200);
+      assert.equal((await readInbox())?.unreadCount, 0);
+      assert.equal(
+        (await mark({ followUp: true, unread: true })).response.status,
+        200,
+      );
+      const marked = await readInbox();
+      assert.deepEqual([marked?.followUp, marked?.markedUnread], [true, true]);
+      assert.equal((await markRead()).response.status, 200);
+      const opened = await readInbox();
+      assert.deepEqual([opened?.followUp, opened?.markedUnread], [true, false]);
+      const learnerClasses = await client.GET('/api/v1/me/message-classes', {
+        headers,
+      });
+      assert.deepEqual(
+        learnerClasses.data?.items.map((item) => [
+          item.classId,
+          item.title,
+          item.teaches,
+        ]),
+        [[classId, 'Clay', false]],
+      );
+      // Someone outside the conversation cannot mark it, or learn it exists.
+      as(admin1);
+      assert.equal((await mark({ followUp: true })).response.status, 404);
+      assert.equal((await markRead()).response.status, 404);
+      as(teacher);
+      assert.equal((await readInbox())?.followUp, false);
+      assert.deepEqual(
+        (
+          await client.GET('/api/v1/me/message-classes', { headers })
+        ).data?.items.map((item) => [item.classId, item.teaches]),
+        [[classId, true]],
+      );
+      const announcementList = await client.GET(
+        '/api/v1/me/class-announcements',
+        { headers, params: { query: { limit: 50 } } },
+      );
+      assert.deepEqual(announcementList.data?.items, []);
       const block = (blocked: boolean) =>
         client.PUT('/api/v1/me/communication-threads/{threadId}/block', {
           ...thread,
