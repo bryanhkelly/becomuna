@@ -16,6 +16,8 @@ import {
   type PersonDetails,
   type PersonRecord,
 } from '../../lib/person-record.js';
+import { onlyScopeId } from '../../lib/organization-structure.js';
+import { useOrganizationStructure } from '../../lib/use-organization-structure.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from '../operation-form.js';
 import { RecordLinks } from '../person-record-links.js';
@@ -72,6 +74,8 @@ export function PersonTeachingTab({
     [organizationId],
   );
   const name = `${record.givenName} ${record.familyName}`;
+  const structure = useOrganizationStructure(organizationId).data;
+  const onlyOperation = onlyScopeId('operation', structure);
   return (
     <>
       <Panel
@@ -138,7 +142,7 @@ export function PersonTeachingTab({
       </Panel>
       <Panel
         title="Program placements"
-        description="A placement lets a person work in a program operation. Class authority comes from the class assignment."
+        description="A placement lets a person work here as staff. Class authority comes from the class assignment."
       >
         <RecordList
           label={`Program placements for ${name}`}
@@ -201,21 +205,31 @@ export function PersonTeachingTab({
       {record.canManage ? (
         <div className="operations-grid">
           <Panel
-            title="Place in a program operation"
-            description={`Place ${name} before assigning a class in that operation.`}
+            title={
+              onlyOperation ? 'Place as staff' : 'Place in a program operation'
+            }
+            description={
+              onlyOperation
+                ? `Place ${name} before assigning a class.`
+                : `Place ${name} before assigning a class in that operation.`
+            }
           >
             <OperationForm
               draftKey={`place:${personId}`}
               fields={[
-                recordField(
-                  {
-                    name: 'operationId',
-                    label: 'Program operation',
-                    required: true,
-                  },
-                  organizationId,
-                  'operation',
-                ),
+                ...(onlyOperation
+                  ? []
+                  : [
+                      recordField(
+                        {
+                          name: 'operationId',
+                          label: 'Program operation',
+                          required: true,
+                        },
+                        organizationId,
+                        'operation',
+                      ),
+                    ]),
                 {
                   name: 'role',
                   label: 'Staff role',
@@ -245,7 +259,8 @@ export function PersonTeachingTab({
                       params: {
                         path: {
                           organizationId,
-                          operationId: formText(values['operationId']),
+                          operationId:
+                            onlyOperation || formText(values['operationId']),
                         },
                       },
                       body: {

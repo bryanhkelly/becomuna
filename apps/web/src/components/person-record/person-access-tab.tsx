@@ -9,6 +9,11 @@ import { useMemo } from 'react';
 import { unwrap } from '../../lib/api.js';
 import { formatDate } from '../../lib/format.js';
 import {
+  automaticRoleScope,
+  onlyScopeId,
+} from '../../lib/organization-structure.js';
+import { useOrganizationStructure } from '../../lib/use-organization-structure.js';
+import {
   readableCode,
   stateTone,
   type PersonDetails,
@@ -134,6 +139,12 @@ export function PersonAccessTab({
     [organizationId],
   );
   const name = `${record.givenName} ${record.familyName}`;
+  const structure = useOrganizationStructure(organizationId).data;
+  const onlyOperation = onlyScopeId('operation', structure);
+  // One site and one operation: every role has only one place to apply.
+  const simple = assignableRoles.every((role) =>
+    automaticRoleScope(role, structure),
+  );
   return (
     <>
       <Panel
@@ -277,15 +288,19 @@ export function PersonAccessTab({
           {record.canManage ? (
             <OperationForm
               fields={[
-                recordField(
-                  {
-                    name: 'operationId',
-                    label: 'Program operation',
-                    required: true,
-                  },
-                  organizationId,
-                  'operation',
-                ),
+                ...(onlyOperation
+                  ? []
+                  : [
+                      recordField(
+                        {
+                          name: 'operationId',
+                          label: 'Program operation',
+                          required: true,
+                        },
+                        organizationId,
+                        'operation',
+                      ),
+                    ]),
                 ...profileFields({
                   displayName: name,
                   localIdentifier: '',
@@ -306,7 +321,8 @@ export function PersonAccessTab({
                       params: {
                         path: {
                           organizationId,
-                          operationId: formText(values['operationId']),
+                          operationId:
+                            onlyOperation || formText(values['operationId']),
                           profileId,
                         },
                       },
@@ -336,24 +352,28 @@ export function PersonAccessTab({
                 })),
                 required: true,
               },
-              {
-                name: 'scopeKind',
-                label: 'Applies to',
-                type: 'select',
-                options: [...scopeKinds],
-                initialValue: 'organization',
-                required: true,
-              },
-              scopeField(
-                {
-                  name: 'scopeId',
-                  label: 'Assigned organization, site or class',
-                  initialValue: organizationId,
-                  required: true,
-                },
-                organizationId,
-                'scopeKind',
-              ),
+              ...(simple
+                ? []
+                : [
+                    {
+                      name: 'scopeKind',
+                      label: 'Applies to',
+                      type: 'select' as const,
+                      options: [...scopeKinds],
+                      initialValue: 'organization',
+                      required: true,
+                    },
+                    scopeField(
+                      {
+                        name: 'scopeId',
+                        label: 'Assigned organization, site or class',
+                        initialValue: organizationId,
+                        required: true,
+                      },
+                      organizationId,
+                      'scopeKind',
+                    ),
+                  ]),
             ]}
             draftKey={`assign-role:${personId}`}
             submitLabel="Assign role"
@@ -361,6 +381,11 @@ export function PersonAccessTab({
             refresh={[refresh]}
             onSubmit={async (values) => {
               const assignmentId = formText(values['idempotencyKey']);
+              const roleCode = formText(values['roleCode']) as AssignableRole;
+              const place = automaticRoleScope(roleCode, structure) ?? {
+                scopeKind: formText(values['scopeKind']) as ScopeKind,
+                scopeId: formText(values['scopeId']),
+              };
               return unwrap(
                 await client.POST(
                   '/api/v1/organizations/{organizationId}/role-assignments',
@@ -370,9 +395,8 @@ export function PersonAccessTab({
                     body: {
                       assignmentId,
                       personId,
-                      roleCode: formText(values['roleCode']) as AssignableRole,
-                      scopeKind: formText(values['scopeKind']) as ScopeKind,
-                      scopeId: formText(values['scopeId']),
+                      roleCode,
+                      ...place,
                     },
                   },
                 ),

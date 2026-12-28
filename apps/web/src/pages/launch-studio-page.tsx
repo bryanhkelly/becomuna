@@ -24,6 +24,9 @@ import {
   setupStatus,
   withLaunchReturn,
 } from '../lib/launch-setup.js';
+import { structureSummary } from '../lib/organization-structure.js';
+import { useOrganizationStructure } from '../lib/use-organization-structure.js';
+import { organizationSectionPath } from '../lib/organization-sections.js';
 import { organizationPeopleHref } from '../lib/my-people-presentation.js';
 
 const launchPath =
@@ -119,6 +122,7 @@ function turns(conversation: Conversation): LaunchStudioTurn[] {
  * part of setup is done. Site details are the same form as site settings.
  */
 const formSections = [
+  { id: 'structure', title: 'Locations and programs' },
   { id: 'site_details', title: 'Site details' },
   { id: 'site_address', title: 'Site address' },
   { id: 'website_brand', title: 'Website and brand' },
@@ -189,6 +193,7 @@ function LaunchStudio({ target }: { target: Target }) {
       canRequest: managesOrganization && !selection.siteScoped,
     },
   );
+  const structure = useOrganizationStructure(target.organizationId);
   const [search, setSearch] = useSearchParams();
   const headers = { 'x-becomuna-organization': target.organizationId };
   const key = JSON.stringify([scopeKey, 'launch-studio', target]);
@@ -368,9 +373,12 @@ function LaunchStudio({ target }: { target: Target }) {
   };
 
   if (mode === 'forms') {
-    // Only an organization administrator can save the site's address.
-    const sections = formSections.filter(
-      (item) => item.id !== 'site_address' || managesOrganization,
+    // Only an organization administrator can save the site's address, and only
+    // one for the whole organization can say how it is arranged.
+    const sections = formSections.filter((item) =>
+      item.id === 'structure'
+        ? managesOrganization && !selection.siteScoped
+        : item.id !== 'site_address' || managesOrganization,
     );
     const formCurrent =
       sections.find((item) => item.id === requested)?.id ?? 'site_details';
@@ -378,7 +386,9 @@ function LaunchStudio({ target }: { target: Target }) {
     const address = setup.profile.data && siteAddressNames(setup.profile.data);
     const studioHref = `${overviewHref}/studio?mode=forms&section=${formCurrent}`;
     const back = (href: string) => withLaunchReturn(href, studioHref);
+    const structureAnswers = structure.data;
     const done: Record<(typeof formSections)[number]['id'], boolean> = {
+      structure: Boolean(structureAnswers?.answeredAt),
       site_details: status?.siteDetails.done ?? false,
       site_address: address?.saved ?? false,
       website_brand: status?.website.done ?? false,
@@ -387,6 +397,26 @@ function LaunchStudio({ target }: { target: Target }) {
       readiness: workspace.data?.readiness.operate.ready ?? false,
     };
     const destinations = {
+      structure: {
+        purpose: 'Tell us how you will run, so we can leave out the rest.',
+        description:
+          'Two questions: whether you will teach at more than one location, and whether you will run separate programs with their own staff and records. If not, Becomuna stays simple. You can change your answers later.',
+        action: {
+          label: structureAnswers?.answeredAt
+            ? 'Change your answers'
+            : 'Answer two questions',
+          href: back(
+            organizationSectionPath(
+              target.organizationId,
+              'settings',
+              'general',
+            ),
+          ),
+        },
+        ...(structureAnswers
+          ? { summary: structureSummary(structureAnswers) }
+          : {}),
+      },
       site_address: {
         purpose: "Choose a short, readable address for your site's pages.",
         description: address?.saved

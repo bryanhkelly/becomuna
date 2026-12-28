@@ -221,6 +221,13 @@
       "note": "Commands and projections under the application role; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/event_people_across_scopes.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Candidate 0231; commands under the application role; rolls back. Joins run_scenarios.py when 0231 is registered."
+    },
+    {
       "path": "packages/database/schema/scenarios/calendar_lookups.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1257,6 +1264,13 @@
       "rawWriteBaseline": 1,
       "ownHarness": true,
       "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/organization-structure.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "Loads candidates 0231 and 0232 until they are registered."
     },
     {
       "path": "apps/api/tests/integration/site-signup.test.ts",

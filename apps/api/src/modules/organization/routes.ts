@@ -309,6 +309,32 @@ const sessionPolicySchema = {
   },
 } as const;
 
+/** Which levels the organization uses; screens leave out the others. */
+const structureSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'organizationId',
+    'multipleSites',
+    'multipleOperations',
+    'siteCount',
+    'operationCount',
+    'onlySiteId',
+    'onlyOperationId',
+    'answeredAt',
+  ],
+  properties: {
+    organizationId: uuidSchema,
+    multipleSites: { type: 'boolean' },
+    multipleOperations: { type: 'boolean' },
+    siteCount: { type: 'integer', minimum: 0 },
+    operationCount: { type: 'integer', minimum: 0 },
+    onlySiteId: nullableUuid,
+    onlyOperationId: nullableUuid,
+    answeredAt: { type: ['string', 'null'] },
+  },
+} as const;
+
 const securityEventPerson = {
   type: ['object', 'null'],
   additionalProperties: false,
@@ -3389,6 +3415,58 @@ export function registerOrganizationRoutes(
         credential(request),
         request.params.organizationId,
         request.body.idleTimeoutMinutes,
+        selectedOrganization(request),
+      ),
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/structure',
+    {
+      schema: {
+        operationId: 'getOrganizationStructure',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        description:
+          'Whether the organization uses several sites or several operations, for anyone taking part in it. A level counts as used while more than one is open, whatever was answered. The only site and the only operation are named when there is exactly one.',
+        params: organizationParams,
+        response: { 200: structureSchema, ...readErrors },
+      },
+    },
+    async (request) =>
+      service.structure(
+        credential(request),
+        request.params.organizationId,
+        selectedOrganization(request),
+      ),
+  );
+
+  app.put(
+    '/api/v1/organizations/:organizationId/structure',
+    {
+      schema: {
+        operationId: 'setOrganizationStructure',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        description:
+          'An organization administrator says whether it uses several sites and several operations. A level cannot be turned off while more than one is open.',
+        params: organizationParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['multipleSites', 'multipleOperations'],
+          properties: {
+            multipleSites: { type: 'boolean' },
+            multipleOperations: { type: 'boolean' },
+          },
+        },
+        response: { 200: structureSchema, ...writeErrors },
+      },
+    },
+    async (request) =>
+      service.setStructure(
+        credential(request),
+        request.params.organizationId,
+        request.body,
         selectedOrganization(request),
       ),
   );

@@ -509,7 +509,7 @@ export function OrganizationEventPage() {
             </Panel>
             <Panel
               title="Room"
-              description="Rooms at sites serving this operation that are free for the event's current times."
+              description="Rooms that are free for the event's current times."
             >
               {rooms.error instanceof Error ? (
                 <Notice tone="attention">{rooms.error.message}</Notice>
@@ -804,7 +804,7 @@ export function OrganizationEventPage() {
                             operationId={event.operationId}
                             value={host.data}
                             disabled={hostChange.pending}
-                            description="The host runs the online meeting like an organizer and is who a host-only recording records. Search people in this operation by name."
+                            description="The host runs the online meeting like an organizer and is who a host-only recording records. Search people who take part by name."
                             onChange={(next) => {
                               if (
                                 !eventId ||

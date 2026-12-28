@@ -254,6 +254,20 @@ function translateKnownDatabaseError(error: unknown): ApiError {
         operatingAuthorizationRefusal,
       );
     }
+    if (message.includes('organization has several sites')) {
+      return new ApiError(
+        422,
+        'invalid_precondition',
+        'You have more than one site open. Close the others first.',
+      );
+    }
+    if (message.includes('organization has several operations')) {
+      return new ApiError(
+        422,
+        'invalid_precondition',
+        'You have more than one operation open. Close the others first.',
+      );
+    }
     const guestRefusal = guestRefusals.find(([text]) => message.includes(text));
     if (guestRefusal) {
       return new ApiError(422, 'invalid_precondition', guestRefusal[1]);
