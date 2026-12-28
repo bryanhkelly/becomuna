@@ -31,7 +31,8 @@ Status: **implemented and checked on disposable databases. `0234-program-sites-a
 - The database scenarios passed, with a new one for a site where a class meets, and a fresh and an upgraded catalog matched. Both ran while the migration was registered under a temporary number in a copy.
 - The owner stopped the full integration run: at least 22 tests of one of its three groups had passed and no test had failed.
 - Primary (Neon project `bitter-shadow-86164679`) received it as one guarded statement: the runner's lock, `0233` as the last ledger row with its checksums, the artifact's SHA-256, then the artifact and its ledger row together. The same statement was rehearsed on a disposable database at `0233`. A read showed 234 rows, model `107b1301ae2ca1b857295c428c73f3b323ffbd61fb61c2a8cb3c010622d87a32`, schema `a663e5baa33607611167c2bdd12c0177486e2a42a836f8248201fdfec76f6636`, and no access to the new tables for `becomuna_app`.
-- **Not run:** the new browser journey, the reporting upgrade check, and both CI jobs. Nobody has opened the new pages in a browser.
+- On `cdf403ff`, `browser-regression` failed in the new journey: it chose an option by a name the page does not use. Running it locally found a second wrong name in the test and one fault in the page, which offered **Copy all messages** before every invitation was done. With both corrected, the full browser regression passed locally on the production build: 10 personas and 193 persona-route checks, covering corrections, sites, seats by grade and family invitations.
+- **Not run:** the reporting upgrade check, and browser checks of grade review, lesson writing, lesson guides, the application checklist and captions.
 
 ## Remaining work
 
