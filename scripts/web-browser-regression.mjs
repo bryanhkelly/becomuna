@@ -5967,9 +5967,7 @@ try {
       .click();
     await conversation(teacherPage).click();
     // A name opens the person, who leads to the class they share.
-    await staffMain
-      .getByRole('textbox', { name: /^Write a reply/ })
-      .waitFor();
+    await staffMain.getByRole('textbox', { name: /^Write a reply/ }).waitFor();
     await staffMain
       .getByRole('button', { name: /Ada Learner/ })
       .last()
