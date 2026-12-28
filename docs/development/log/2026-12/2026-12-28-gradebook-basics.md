@@ -37,7 +37,7 @@ Applied to primary `becomuna_v1` at 2026-12-28 06:23 UTC in one transaction that
 - The registrar's form and list and the assessment controls were not driven in a browser; the database scenario and API suites cover their rules.
 - The guardian's view shares the learner's component and database rule, but was not tested as a guardian.
 - The canonical browser regression passed on `ebc2b389`, but has no gradebook journey yet. `verify` stopped there on the formatting of an unrelated file, since corrected on main, so its later steps did not run. The product owner directed merging without waiting for the full checks.
-- Confirm the API release that carries this. Other limits are in the work specification.
+- The API release that carries this was confirmed live at 2026-12-28 06:41 UTC. Other limits are in the work specification.
 
 ## References
 

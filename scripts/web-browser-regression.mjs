@@ -17,6 +17,7 @@ import {
   syntheticNativePersonas,
 } from './synthetic-native-personas.mjs';
 import { seedClassroomConnectBrowser } from './classroom-connect-browser-seed.mjs';
+import { runGradebookJourney } from './gradebook-browser-journey.mjs';
 
 // Reuse the migrated, seeded CI database and the shared native-auth fixtures.
 // Never run against a deployment or a shared database.
@@ -7065,6 +7066,17 @@ try {
     );
     visited.add('/organizations/:organizationId');
     process.stdout.write('Organization record browser journeys passed.\n');
+
+    await runGradebookJourney({
+      database: owner.toString(),
+      webUrl,
+      evidence,
+      openPage: openSchoolPage,
+      assertWorkspace,
+      inspect,
+      coverage,
+      visited,
+    });
   } finally {
     for (const context of schoolContexts) await context.close();
   }

@@ -464,6 +464,17 @@ export function registerGradebookRoutes(
             startsAt: instant,
             endsAt: instant,
             settings: gradingSettingsSchema,
+            recordMissing: {
+              type: 'object',
+              additionalProperties: false,
+              description:
+                'Also turn automatic recording of missing assignments on or off, in the same change.',
+              required: ['active', 'afterHours'],
+              properties: {
+                active: { type: 'boolean' },
+                afterHours: { type: 'integer', minimum: 0, maximum: 336 },
+              },
+            },
             idempotencyKey: idempotency,
           },
         },

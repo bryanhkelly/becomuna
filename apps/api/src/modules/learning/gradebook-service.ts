@@ -450,6 +450,7 @@ export function createGradebookService(database: Database) {
         startsAt: string;
         endsAt: string;
         settings?: GradingSettings;
+        recordMissing?: { active: boolean; afterHours: number };
         idempotencyKey: string;
       },
     ) {
@@ -482,6 +483,17 @@ export function createGradebookService(database: Database) {
             body.settings ? JSON.stringify(body.settings) : null,
           ],
         );
+        if (body.recordMissing)
+          await sql.query(
+            'SELECT becomuna_auth.set_missing_work_rule($1, $2, $3, $4, $5)',
+            [
+              principal.sessionId,
+              principal.digest,
+              classId,
+              body.recordMissing.active,
+              body.recordMissing.afterHours,
+            ],
+          );
         return { checkpointId: requireVisibleResult(result.rows).id };
       });
     },
