@@ -226,6 +226,15 @@ type StoredRelease = {
   pageChangedAt: string | null;
 };
 
+type PublicOffering = {
+  deploymentId: string;
+  organizationName: string;
+  siteNames: string[];
+  startsAt: string | null;
+  endsAt: string | null;
+  registrationClosesAt: string | null;
+};
+
 function projectRelease(release: StoredRelease) {
   return {
     ...release,
@@ -1268,8 +1277,15 @@ export function createProgramConfigurationService(database: Database) {
       // The public settings carry no review; the response schema keeps only
       // the published facts.
       const settings = page['settings'] as StoredSettings;
+      const offerings = (page['offerings'] ?? []) as PublicOffering[];
       return {
         ...page,
+        offerings: offerings.map((offering) => ({
+          ...offering,
+          startsAt: instant(offering.startsAt),
+          endsAt: instant(offering.endsAt),
+          registrationClosesAt: instant(offering.registrationClosesAt),
+        })),
         settings: projectSettings({
           ...settings,
           review: {

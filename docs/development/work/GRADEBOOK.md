@@ -21,13 +21,13 @@ Status, dependencies and coordination live in [STATE.json](../STATE.json). Follo
 
 ## Migration
 
-The candidate is `packages/database/schema/candidates/gradebook-basics.sql`, with its scenario and model addition beside it. Its id is `0225-gradebook-basics`, allocated in [PRIMARY-MIGRATION-SEQUENCE](../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md). It is not registered in the manifest yet. When 0223 and 0224 are registered, add the wrapper, manifest entry, model addition and compiled schema, and classify the scenario in the test inventory.
+`0229-gradebook-basics`, registered in the manifest and allocated in [PRIMARY-MIGRATION-SEQUENCE](../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md). It held 0225 until the product owner put the family, admission, learning and joining work first.
 
-It must be applied before the API that uses it is released: the existing period policy command calls a new overload. It is therefore not release-first. The former signature stays, so the API already running keeps working. Applying it to primary needs separate owner authorization.
+It must be applied before the API that uses it is released: the existing period policy command calls a new overload. It is therefore not release-first. The former signature stays, so the API already running keeps working.
 
 ## Remaining
 
-- Register the migration, then pass `verify` and `browser-regression` on the merged revision.
+- Pass `verify` and `browser-regression` on the integration revision.
 - Add the gradebook journey to the canonical browser regression.
 - An assessment with grouped questions has no known total before its first result. Until then a learner can be excused, but it otherwise blocks a final grade.
-- The allocation entry names one table and one column. When registering, also name the wider `evaluation_revisions_assessed_bundle` check.
+- A class can record missing work automatically (0227) and also has a rule for how missing work counts. They work together, but a teacher sets them in two places.

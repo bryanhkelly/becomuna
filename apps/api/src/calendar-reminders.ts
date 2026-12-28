@@ -31,6 +31,11 @@ async function run() {
         'SELECT becomuna_auth.issue_assignment_due_reminders($1) AS issued',
         [calendarReminderBatch],
       );
+      // Unsubmitted work a teacher chose to have recorded as missing (0227).
+      const missing = await sql.query<{ issued: number }>(
+        'SELECT becomuna_auth.record_due_missing_work($1) AS issued',
+        [calendarReminderBatch],
+      );
       // Site compliance document reminders run in the same pass (0157).
       const compliance = await sql.query<{ issued: number }>(
         'SELECT becomuna_auth.issue_site_compliance_reminders($1) AS issued',
@@ -39,6 +44,7 @@ async function run() {
       return (
         (result.rows[0]?.issued ?? 0) +
         (due.rows[0]?.issued ?? 0) +
+        (missing.rows[0]?.issued ?? 0) +
         (compliance.rows[0]?.issued ?? 0)
       );
     });

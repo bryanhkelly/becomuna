@@ -5,14 +5,19 @@ import {
   Panel,
   RecordList,
   RecordRow,
-  Textarea,
-  Field,
+  QuestionResponseField,
 } from '@becomuna/brentwood';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import type { paths } from '@becomuna/sdk';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { formatDateTime, formatPrompt as promptOf } from '../lib/format.js';
+import {
+  answerEmpty,
+  answerValue,
+  assessmentQuestion,
+  type AnswerValue,
+} from '../lib/assessment-question.js';
+import { formatDateTime } from '../lib/format.js';
 import { purposeLabels } from '../lib/assessment-labels.js';
 import { useSdkQuery } from '../lib/query.js';
 import { CollectionState } from './collection-state.js';
@@ -23,6 +28,14 @@ type OpenAssessment =
   paths['/api/v1/classes/{classId}/my-assessments']['get']['responses'][200]['content']['application/json']['items'][number];
 type AssessmentItem =
   paths['/api/v1/assessment-attempts/{attemptId}/items']['get']['responses'][200]['content']['application/json']['items'][number];
+function questionOf(item: AssessmentItem) {
+  return assessmentQuestion({
+    id: item.itemId,
+    position: item.position,
+    prompt: item.prompt,
+    maxPoints: item.maxPoints,
+  });
+}
 export function AssessmentPanel({
   classId,
   enrollmentId,
@@ -54,30 +67,36 @@ export function AssessmentPanel({
   );
   const [attemptId, setAttemptId] = useState('');
   const [items, setItems] = useState<AssessmentItem[]>([]);
-  const [responses, setResponses] = useState<Record<string, string>>({});
+  const [responses, setResponses] = useState<Record<string, AnswerValue>>({});
   const [pending, setPending] = useState<string>();
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [submitOpen, setSubmitOpen] = useState(false);
 
-  async function start({ administrationId, accessGrantId }: OpenAssessment) {
+  async function start({
+    administrationId,
+    accessGrantId,
+    attemptId: started,
+  }: OpenAssessment) {
     setPending(administrationId);
     setError(undefined);
     try {
-      const attempt = unwrap(
-        await client.POST(
-          '/api/v1/assessment-administrations/{administrationId}/attempts',
-          {
-            headers,
-            params: { path: { administrationId } },
-            body: {
-              enrollmentId,
-              ...(accessGrantId ? { grantId: accessGrantId } : {}),
-              idempotencyKey: requestId(),
-            },
-          },
-        ),
-      );
+      const attempt = started
+        ? { attemptId: started }
+        : unwrap(
+            await client.POST(
+              '/api/v1/assessment-administrations/{administrationId}/attempts',
+              {
+                headers,
+                params: { path: { administrationId } },
+                body: {
+                  enrollmentId,
+                  ...(accessGrantId ? { grantId: accessGrantId } : {}),
+                  idempotencyKey: requestId(),
+                },
+              },
+            ),
+          );
       const next = unwrap(
         await client.GET('/api/v1/assessment-attempts/{attemptId}/items', {
           headers,
@@ -93,11 +112,13 @@ export function AssessmentPanel({
         Object.fromEntries(
           next.items.map((item) => [
             item.itemId,
-            item.response == null ? '' : promptOf(item.response),
+            answerValue(questionOf(item), item.response),
           ]),
         ),
       );
-      setNotice('Assessment started.');
+      setNotice(
+        started ? 'Your saved answers are shown below.' : 'Assessment started.',
+      );
     } catch (cause) {
       setError(messageOf(cause, 'The assessment could not be started.'));
     } finally {
@@ -105,17 +126,17 @@ export function AssessmentPanel({
     }
   }
 
-  async function save(item: AssessmentItem) {
+  const answerOf = (item: AssessmentItem) =>
+    responses[item.itemId] ?? answerValue(questionOf(item), item.response);
+  const unsaved = (item: AssessmentItem) =>
+    JSON.stringify(answerOf(item)) !==
+    JSON.stringify(answerValue(questionOf(item), item.response));
+
+  async function save(item: AssessmentItem): Promise<boolean> {
     setPending(item.itemId);
     setError(undefined);
     try {
-      const raw = responses[item.itemId] || '';
-      let response: Record<string, unknown>;
-      try {
-        response = JSON.parse(raw) as Record<string, unknown>;
-      } catch {
-        response = { value: raw };
-      }
+      const response = { value: answerOf(item) };
       unwrap(
         await client.POST(
           '/api/v1/assessment-attempts/{attemptId}/items/{itemId}/responses',
@@ -141,17 +162,32 @@ export function AssessmentPanel({
             : candidate,
         ),
       );
-      setNotice(`Response saved for item ${item.position}.`);
+      setNotice(`Answer ${item.position} saved.`);
+      return true;
     } catch (cause) {
       setError(
-        messageOf(cause, 'The response was not saved. Your draft is retained.'),
+        messageOf(
+          cause,
+          `Answer ${item.position} was not saved. It is still on this page.`,
+        ),
       );
+      return false;
     } finally {
       setPending(undefined);
     }
   }
 
   async function submit() {
+    // Answers still on the page are part of the work being submitted, and a
+    // question left blank is recorded as blank.
+    for (const item of items.filter(
+      (candidate) => unsaved(candidate) || candidate.responseRevision === 0,
+    )) {
+      if (!(await save(item))) {
+        setSubmitOpen(false);
+        return;
+      }
+    }
     setPending('submit');
     setError(undefined);
     try {
@@ -163,8 +199,12 @@ export function AssessmentPanel({
       );
       setSubmitOpen(false);
       setNotice(
-        'The assessment was submitted. A score is not inferred from the submission receipt.',
+        'Your assessment was submitted. Your teacher releases the result when it is scored.',
       );
+      setAttemptId('');
+      setItems([]);
+      setResponses({});
+      await open.refetch().catch(() => undefined);
     } catch (cause) {
       setError(messageOf(cause, 'The assessment could not be submitted.'));
     } finally {
@@ -209,9 +249,9 @@ export function AssessmentPanel({
                     onClick={() => void start(item)}
                     loading={pending === item.administrationId}
                     disabled={Boolean(pending)}
-                    aria-label={`Start ${item.title}`}
+                    aria-label={`${item.attemptId ? 'Continue' : 'Start'} ${item.title}`}
                   >
-                    Start
+                    {item.attemptId ? 'Continue' : 'Start'}
                   </Button>
                 }
               />
@@ -222,38 +262,43 @@ export function AssessmentPanel({
         <div className="page-stack">
           {items.map((item) => (
             <article className="activity-item" key={item.itemId}>
-              <h3>Item {item.position}</h3>
-              <pre className="prompt-block">{promptOf(item.prompt)}</pre>
-              <Field label="Response">
-                <Textarea
-                  value={responses[item.itemId] || ''}
-                  onChange={(event) =>
-                    setResponses((current) => ({
-                      ...current,
-                      [item.itemId]: event.target.value,
-                    }))
-                  }
-                />
-              </Field>
+              <QuestionResponseField
+                question={questionOf(item)}
+                value={answerOf(item)}
+                onValueChange={(value) =>
+                  setResponses((current) => ({
+                    ...current,
+                    [item.itemId]: value as AnswerValue,
+                  }))
+                }
+              />
               <div className="action-row">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => void save(item)}
                   loading={pending === item.itemId}
+                  disabled={
+                    Boolean(pending) ||
+                    !unsaved(item) ||
+                    (item.responseRevision === 0 && answerEmpty(answerOf(item)))
+                  }
+                  aria-label={`Save answer ${item.position}`}
                 >
-                  Save response
+                  Save answer
                 </Button>
               </div>
             </article>
           ))}
-          <Button
-            type="button"
-            onClick={() => setSubmitOpen(true)}
-            disabled={!items.length}
-          >
-            Submit assessment
-          </Button>
+          <div className="action-row">
+            <Button
+              type="button"
+              onClick={() => setSubmitOpen(true)}
+              disabled={!items.length || Boolean(pending)}
+            >
+              Submit assessment
+            </Button>
+          </div>
         </div>
       )}
       {notice ? <Notice tone="success">{notice}</Notice> : null}
@@ -265,9 +310,13 @@ export function AssessmentPanel({
       <ActionDialog
         open={submitOpen}
         title="Submit assessment?"
-        description="A receipt means we have your work. It does not mean it has been scored."
+        description={
+          items.some((item) => answerEmpty(answerOf(item)))
+            ? 'Some questions have no answer. You cannot change your answers after submitting.'
+            : 'You cannot change your answers after submitting.'
+        }
         confirmLabel="Submit assessment"
-        pending={pending === 'submit'}
+        pending={Boolean(pending)}
         pendingLabel="Submitting"
         onConfirm={() => void submit()}
         onClose={() => setSubmitOpen(false)}

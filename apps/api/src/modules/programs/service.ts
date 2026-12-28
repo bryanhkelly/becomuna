@@ -936,6 +936,7 @@ export function createProgramsService(database: Database) {
         name: string;
         startsAt: string;
         endsAt: string;
+        siteIds?: string[];
         idempotencyKey: string;
       },
     ) {
@@ -963,6 +964,14 @@ export function createProgramsService(database: Database) {
               endsAt: parseInstant(body.endsAt, 'endsAt'),
             }),
           );
+          if (body.siteIds)
+            await repository.recordDeliverySites(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              operationId: body.operationId,
+              deploymentId: String(deployed['deployment_id']),
+              siteIds: body.siteIds,
+            });
           return {
             deploymentId: deployed['deployment_id'],
             state: deployed['deployment_state'],

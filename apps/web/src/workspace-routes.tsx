@@ -116,6 +116,8 @@ import {
   FieldTripsPage,
   SchoolYearSetupPage,
   FamilyHomePage,
+  AccountStartPage,
+  FamilyStartPage,
   LearnerHomePage,
   LearningCourseChangesPage,
   RegistrarHomePage,
@@ -708,8 +710,12 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     element: <Navigate to="/attendance?day=today" replace />,
   },
   {
+    path: '/start',
+    element: <AccountStartPage />,
+  },
+  {
     path: '/start/family',
-    element: <Navigate to="/family" replace />,
+    element: <FamilyStartPage />,
   },
   {
     path: '/start/student',

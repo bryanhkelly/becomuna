@@ -300,6 +300,13 @@ BEGIN
  INSERT INTO assessment_attempts(id,administration_id,class_enrollment_id,attempt_no,state,started_at,class_id,purpose,requires_access_grant)
  VALUES(gen_random_uuid(),'6b000000-0000-4000-8000-000000000206','00000000-0000-4000-8000-000000000012',1,'started',now()-interval '3 days','00000000-0000-4000-8000-000000000010','assessed',false);
  IF becomuna_auth.assessment_is_missing('6b000000-0000-4000-8000-000000000206','00000000-0000-4000-8000-000000000012',0) THEN RAISE EXCEPTION 'started attempt counted as missing'; END IF;
+ -- Work a teacher reopened is not missing until the new time has passed.
+ IF NOT becomuna_auth.assigned_work_is_missing('6b000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000012',now()-interval '3 days',0) THEN RAISE EXCEPTION 'overdue work is not missing'; END IF;
+ INSERT INTO work_reopenings(id,created_at,recipient_id,reopened_by,note,submit_by)
+ VALUES('6b000000-0000-4000-8000-000000000207',now()-interval '1 day','6b000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-00000000000b','More time',now()+interval '1 day');
+ IF becomuna_auth.assigned_work_is_missing('6b000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000012',now()-interval '3 days',0) THEN RAISE EXCEPTION 'reopened work counted as missing'; END IF;
+ UPDATE work_reopenings SET submit_by=now()-interval '1 hour' WHERE id='6b000000-0000-4000-8000-000000000207';
+ IF NOT becomuna_auth.assigned_work_is_missing('6b000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000012',now()-interval '3 days',0) THEN RAISE EXCEPTION 'work not handed in after the new time is not missing'; END IF;
 END $$;
 ROLLBACK;
 \echo 'gradebook basics passed (rolled back)'

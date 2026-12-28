@@ -1306,6 +1306,53 @@ void test(
         'Young makers design, build and test robots together.',
       );
       assert.equal(shown.data?.settings.pricing.priceModel, 'free');
+      // Someone reading the page joins where registration is open to anyone.
+      assert.deepEqual(shown.data?.offerings, []);
+      const appointment = randomUUID();
+      const appointed = await client.POST(
+        '/api/v1/organizations/{organizationId}/role-assignments',
+        {
+          headers,
+          params: { path: org },
+          body: {
+            assignmentId: appointment,
+            personId: founder.personId,
+            roleCode: 'registrar',
+            scopeKind: 'operation',
+            scopeId: founder.site.operationId,
+          },
+        },
+      );
+      assert.equal(
+        appointed.response.status,
+        201,
+        JSON.stringify(appointed.error),
+      );
+      await client.POST('/api/v1/role-assignments/{assignmentId}/acceptance', {
+        headers,
+        params: { path: { assignmentId: appointment } },
+      });
+      const joinable = await client.POST(
+        '/api/v1/classes/{classId}/registration',
+        {
+          headers,
+          params: { path: { classId } },
+          body: {
+            open: true,
+            audience: 'open',
+            idempotencyKey: 'makers-lab-open-01',
+          },
+        },
+      );
+      assert.equal(
+        joinable.response.status,
+        200,
+        JSON.stringify(joinable.error),
+      );
+      const offered = (await publicPage()).data?.offerings;
+      assert.equal(offered?.length, 1);
+      assert.equal(offered?.[0]?.deploymentId, deploymentId);
+      assert.equal(offered?.[0]?.siteNames.length, 1);
       const down = await release('page-state', 'page-down-000001', 3, false);
       assert.equal(down.data?.pageLive, false);
       assert.equal((await publicPage()).response.status, 404);

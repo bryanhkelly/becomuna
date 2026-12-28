@@ -41,3 +41,13 @@ export function registrationActions(input: {
     claim: input.ready && Boolean(input.reservationId),
   };
 }
+
+/** Whether a `YYYY-MM-DD` birth date belongs to someone 18 or older today. */
+export function isAdultBirthDate(value: string, today = new Date()): boolean {
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day || year <= 1900) return false;
+  return (
+    new Date(year + 18, month - 1, day).getTime() <=
+    new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
+  );
+}

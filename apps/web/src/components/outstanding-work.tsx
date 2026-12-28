@@ -7,7 +7,9 @@ import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { CollectionState } from './collection-state.js';
+import { MissingWorkRule } from './missing-work-rule.js';
 import { MutationNotice } from './mutation-notice.js';
+import { ReopenWork } from './reopen-work.js';
 
 /**
  * Past-due assigned work with nothing submitted. Recording it as missing
@@ -117,10 +119,17 @@ export function OutstandingWork({ classId }: { classId: string }) {
                   Record missing
                 </Button>
               )}
+              <ReopenWork
+                classId={classId}
+                evaluationId={item.evaluationId}
+                learner={`${item.givenName} ${item.familyName}`}
+                refresh={outstanding.refetch}
+              />
             </li>
           ))}
         </ul>
       </CollectionState>
+      <MissingWorkRule classId={classId} refresh={outstanding.refetch} />
     </Panel>
   );
 }

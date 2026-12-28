@@ -48915,10 +48915,993 @@
       "security": "No direct table access",
       "introduced_by_forward": "0224-child-safety-workflows.sql"
     },
+    "account_signups": {
+      "domain": "01 Foundation",
+      "meaning": "A pending or redeemed request by an adult to create an account, for themself or their children, verified by a one-time email code",
+      "introduced_by_forward": "0225-family-self-service.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "given_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "family_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "token_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "failed_attempts",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "consumed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "account_signups_email_check",
+          "kind": "check",
+          "expression": "email = lower(btrim(email)) AND length(email) BETWEEN 3 AND 254"
+        },
+        {
+          "name": "account_signups_given_name_check",
+          "kind": "check",
+          "expression": "given_name = btrim(given_name) AND length(given_name) BETWEEN 1 AND 80"
+        },
+        {
+          "name": "account_signups_family_name_check",
+          "kind": "check",
+          "expression": "family_name = btrim(family_name) AND length(family_name) BETWEEN 1 AND 80"
+        },
+        {
+          "name": "account_signups_purpose_check",
+          "kind": "check",
+          "expression": "purpose IN ('personal', 'family')"
+        },
+        {
+          "name": "account_signups_token_digest_check",
+          "kind": "check",
+          "expression": "token_digest ~ '^[0-9a-f]{64}$'"
+        },
+        {
+          "name": "account_signups_failed_attempts_check",
+          "kind": "check",
+          "expression": "failed_attempts BETWEEN 0 AND 5"
+        },
+        {
+          "name": "account_signups_outcome_check",
+          "kind": "check",
+          "expression": "consumed_at IS NULL OR revoked_at IS NULL"
+        },
+        {
+          "name": "account_signups_consumed_check",
+          "kind": "check",
+          "expression": "(consumed_at IS NULL) = (account_id IS NULL) AND (consumed_at IS NULL) = (person_id IS NULL)"
+        },
+        {
+          "name": "account_signups_account_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "account_id"
+          ],
+          "target_table": "accounts",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "account_signups_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Stores only an HMAC of the emailed code, never the code.",
+        "Nothing is created until the code is redeemed.",
+        "A request for an email that already has an account is not recorded."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "email"
+          ]
+        },
+        {
+          "columns": [
+            "expires_at"
+          ]
+        },
+        {
+          "columns": [
+            "person_id"
+          ]
+        }
+      ],
+      "verbs": "Request a code, redeem it once to create the person and account",
+      "history": "Rows are kept as the record of how an account was created; superseded requests are revoked",
+      "security": "No direct table access; written only by governed functions"
+    },
+    "guardian_declarations": {
+      "domain": "01 Foundation",
+      "meaning": "A child an adult added without an account, vouched for by that adult until a school confirms the relationship",
+      "introduced_by_forward": "0225-family-self-service.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "guardian_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "dependent_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "authority_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "relationship",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "birth_date",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "confirmed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "confirmed_by",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "confirmed_organization_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "confirmed_authority_id",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "dependent_id"
+        ],
+        [
+          "authority_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "guardian_declarations_parties_check",
+          "kind": "check",
+          "expression": "guardian_id <> dependent_id"
+        },
+        {
+          "name": "guardian_declarations_relationship_check",
+          "kind": "check",
+          "expression": "relationship IN ('parent', 'legal_guardian', 'foster_parent', 'grandparent', 'other')"
+        },
+        {
+          "name": "guardian_declarations_confirmation_check",
+          "kind": "check",
+          "expression": "(confirmed_at IS NULL) = (confirmed_by IS NULL) AND (confirmed_at IS NULL) = (confirmed_organization_id IS NULL) AND (confirmed_at IS NULL) = (confirmed_authority_id IS NULL) AND confirmed_by IS DISTINCT FROM guardian_id"
+        },
+        {
+          "name": "guardian_declarations_guardian_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "guardian_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "guardian_declarations_dependent_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "dependent_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "guardian_declarations_authority_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "authority_id"
+          ],
+          "target_table": "guardian_authorities",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "guardian_declarations_confirmed_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "confirmed_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "guardian_declarations_confirmed_organization_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "confirmed_organization_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "guardian_declarations_confirmed_authority_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "confirmed_authority_id"
+          ],
+          "target_table": "guardian_authorities",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Always names a person created by the declaration, never an existing one.",
+        "The self-declared authority covers enrollment only; confirmation replaces it.",
+        "The guardian cannot confirm their own declaration."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "guardian_id"
+          ]
+        }
+      ],
+      "verbs": "Add a child, confirm the relationship",
+      "history": "The declaration and its confirmation are kept; authorities are revoked, never rewritten",
+      "security": "No direct table access; written only by governed functions"
+    },
+    "application_details": {
+      "domain": "03 LMS and participation",
+      "meaning": "The answers given with an application and the signature that covers them",
+      "introduced_by_forward": "0226-admission-records.sql",
+      "columns": [
+        {
+          "name": "application_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "year_level",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "previous_school",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "home_address",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "contact_phone",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "emergency_name",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "emergency_phone",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "message",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "signed_name",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "signed_statement",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "signed_by",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "signed_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "application_details_revision_check",
+          "kind": "check",
+          "expression": "revision >= 1"
+        },
+        {
+          "name": "application_details_lengths",
+          "kind": "check",
+          "expression": "length(year_level) <= 80 AND length(previous_school) <= 200 AND length(home_address) <= 500 AND length(contact_phone) <= 40 AND length(emergency_name) <= 160 AND length(emergency_phone) <= 40 AND length(message) <= 4000 AND length(signed_name) <= 160 AND length(signed_statement) <= 1000"
+        },
+        {
+          "name": "application_details_signature_check",
+          "kind": "check",
+          "expression": "num_nonnulls(signed_name, signed_statement, signed_by, signed_at) IN (0, 4)"
+        },
+        {
+          "name": "application_details_application_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "application_id"
+          ],
+          "target_table": "applications",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "application_details_updated_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "updated_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "application_details_signed_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "signed_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Editable only while the application is a draft.",
+        "Any change removes the earlier signature.",
+        "Only the applicant or their enrollment guardian signs."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Save answers, sign",
+      "history": "The current answers with a revision number",
+      "security": "No direct table access; written only by governed functions"
+    },
+    "application_documents": {
+      "domain": "03 LMS and participation",
+      "meaning": "A scanned document supporting an application, with the school's review",
+      "introduced_by_forward": "0226-admission-records.sql",
+      "columns": [
+        {
+          "name": "upload_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "application_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "file_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "scan_provider",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "scan_reference",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "scanned_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "removed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "review_state",
+          "type": "text",
+          "nullable": false,
+          "default": "'pending'"
+        },
+        {
+          "name": "review_note",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "reviewed_by",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "reviewed_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "application_documents_kind_check",
+          "kind": "check",
+          "expression": "kind IN ('proof_of_age', 'proof_of_address', 'guardianship', 'prior_records', 'other')"
+        },
+        {
+          "name": "application_documents_scan_check",
+          "kind": "check",
+          "expression": "num_nonnulls(scan_provider, scan_reference, scanned_at) IN (0, 3)"
+        },
+        {
+          "name": "application_documents_review_check",
+          "kind": "check",
+          "expression": "review_state IN ('pending', 'accepted', 'rejected') AND (review_state = 'pending') = (reviewed_at IS NULL) AND (reviewed_at IS NULL) = (reviewed_by IS NULL) AND (review_state <> 'rejected' OR review_note IS NOT NULL)"
+        },
+        {
+          "name": "application_documents_note_check",
+          "kind": "check",
+          "expression": "length(review_note) <= 2000"
+        },
+        {
+          "name": "application_documents_upload_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "upload_id"
+          ],
+          "target_table": "file_upload_intents",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "application_documents_application_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "application_id"
+          ],
+          "target_table": "applications",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "application_documents_reviewed_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "reviewed_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Never becomes a shared asset.",
+        "Listed only after the stored bytes are verified and cleared by the scanner.",
+        "Staff cannot review documents of someone they represent."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "application_id"
+          ]
+        }
+      ],
+      "verbs": "Add, remove, accept, reject",
+      "history": "Removed documents are kept with the time of removal",
+      "security": "No direct table access; written only by governed functions"
+    },
+    "enrollment_exits": {
+      "domain": "03 LMS and participation",
+      "meaning": "Why and how a program enrollment ended before completion",
+      "introduced_by_forward": "0226-admission-records.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "destination",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "classes_ended",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "enrollment_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "enrollment_exits_kind_check",
+          "kind": "check",
+          "expression": "kind IN ('withdrawn', 'transferred')"
+        },
+        {
+          "name": "enrollment_exits_destination_check",
+          "kind": "check",
+          "expression": "(kind = 'transferred') = (destination IS NOT NULL)"
+        },
+        {
+          "name": "enrollment_exits_lengths",
+          "kind": "check",
+          "expression": "length(reason) BETWEEN 1 AND 2000 AND length(destination) <= 200"
+        },
+        {
+          "name": "enrollment_exits_enrollment_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "enrollment_id"
+          ],
+          "target_table": "enrollments",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "enrollment_exits_recorded_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "recorded_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "One exit for each enrollment.",
+        "A transfer names its destination."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Record a withdrawal or transfer",
+      "history": "Append only",
+      "security": "No direct table access; written only by governed functions"
+    },
+    "work_reopenings": {
+      "domain": "03 LMS and participation",
+      "meaning": "A teacher lets one learner submit an assignment again, with a note and a last time",
+      "introduced_by_forward": "0227-teaching-and-learning.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "recipient_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "submission_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "reopened_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "submit_by",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "work_reopenings_note_check",
+          "kind": "check",
+          "expression": "length(btrim(note)) BETWEEN 1 AND 2000"
+        },
+        {
+          "name": "work_reopenings_period_check",
+          "kind": "check",
+          "expression": "submit_by > created_at"
+        },
+        {
+          "name": "work_reopenings_recipient_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "recipient_id"
+          ],
+          "target_table": "assignment_recipients",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "work_reopenings_submission_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "submission_id"
+          ],
+          "target_table": "submissions",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "work_reopenings_reopened_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "reopened_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "recipient_id",
+            "created_at"
+          ]
+        },
+        {
+          "columns": [
+            "submission_id"
+          ]
+        },
+        {
+          "columns": [
+            "reopened_by"
+          ]
+        }
+      ],
+      "verbs": "Reopen, read",
+      "history": "Each reopening is kept",
+      "security": "No direct table access; written only by governed functions"
+    },
+    "class_missing_work_rules": {
+      "domain": "03 LMS and participation",
+      "meaning": "A class teacher chose to have unsubmitted work recorded as missing after its due time",
+      "introduced_by_forward": "0227-teaching-and-learning.sql",
+      "columns": [
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "set_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "since",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "after_hours",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "class_missing_work_rules_hours_check",
+          "kind": "check",
+          "expression": "after_hours BETWEEN 0 AND 336"
+        },
+        {
+          "name": "class_missing_work_rules_class_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "class_id"
+          ],
+          "target_table": "classes",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "class_missing_work_rules_set_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "set_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "set_by"
+          ]
+        }
+      ],
+      "verbs": "Set, read",
+      "history": "The current choice",
+      "security": "No direct table access; written only by governed functions"
+    },
+    "declared_birth_dates": {
+      "domain": "01 Foundation",
+      "meaning": "The birth date an adult gave for themself, passed to a school when they apply or register there",
+      "introduced_by_forward": "0228-program-joining-and-my-sites.sql",
+      "columns": [
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "birth_date",
+          "type": "date",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "declared_birth_dates_range_check",
+          "kind": "check",
+          "expression": "birth_date > DATE '1900-01-01'"
+        },
+        {
+          "name": "declared_birth_dates_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Only an adult's date is accepted, given by that adult.",
+        "A school receives it only from an application or enrollment and never has its own record replaced."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Give, correct until a school holds it",
+      "history": "The current date; a school keeps its own copy",
+      "security": "No direct table access; written only by governed functions"
+    },
     "gradebook_default_revisions": {
       "domain": "03 LMS and participation",
       "meaning": "Grading settings an organization gives new class policies, overall or for one program, and whether classes may differ",
-      "introduced_by_forward": "0225-gradebook-basics.sql",
+      "introduced_by_forward": "0229-gradebook-basics.sql",
       "columns": [
         {
           "name": "id",

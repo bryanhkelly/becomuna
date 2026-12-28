@@ -2273,14 +2273,54 @@
       "skippedMessage": "skipped 0224-child-safety-workflows; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0225-gradebook-basics",
-      "sql": "0225-gradebook-basics.sql",
-      "modelSha256": "0d98cdea7da047f0df400c248e30d2334f53b095cc484f724f12a8608d2cc2f6",
-      "schemaSha256": "947af3f6a55a9daa47ef2157aad138defd25cbd48750e6a1f68dbfea99cf8f3f",
-      "artifact": "../forward/0225-gradebook-basics.sql",
+      "version": "0225-family-self-service",
+      "sql": "0225-family-self-service.sql",
+      "modelSha256": "58c3672e82ea0c8b13e4021fff7adeaac2d2be7f9910096b9629270aa6e80a51",
+      "schemaSha256": "78b13c2563118c6b702865ff39f5528f26de2653847f94d1abbdca0882b25194",
+      "artifact": "../forward/0225-family-self-service.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0225-gradebook-basics and recorded its artifact checksum",
-      "skippedMessage": "skipped 0225-gradebook-basics; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0225-family-self-service and recorded its artifact checksum",
+      "skippedMessage": "skipped 0225-family-self-service; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0226-admission-records",
+      "sql": "0226-admission-records.sql",
+      "modelSha256": "58c3672e82ea0c8b13e4021fff7adeaac2d2be7f9910096b9629270aa6e80a51",
+      "schemaSha256": "51a5ce7d45f2c9694d3ac29ad3a4bc48832087723917908efb92428de79dd629",
+      "artifact": "../forward/0226-admission-records.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0226-admission-records and recorded its artifact checksum",
+      "skippedMessage": "skipped 0226-admission-records; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0227-teaching-and-learning",
+      "sql": "0227-teaching-and-learning.sql",
+      "modelSha256": "58c3672e82ea0c8b13e4021fff7adeaac2d2be7f9910096b9629270aa6e80a51",
+      "schemaSha256": "7c6674ebc4a2463b46fc0cd929495677dda184bca90587496e98292de29ccef1",
+      "artifact": "../forward/0227-teaching-and-learning.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0227-teaching-and-learning and recorded its artifact checksum",
+      "skippedMessage": "skipped 0227-teaching-and-learning; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0228-program-joining-and-my-sites",
+      "sql": "0228-program-joining-and-my-sites.sql",
+      "modelSha256": "58c3672e82ea0c8b13e4021fff7adeaac2d2be7f9910096b9629270aa6e80a51",
+      "schemaSha256": "2e955bcc1c25c74f1aec9c9c218d8634b15923e4a3ecb3e656f21b7109e51c72",
+      "artifact": "../forward/0228-program-joining-and-my-sites.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0228-program-joining-and-my-sites and recorded its artifact checksum",
+      "skippedMessage": "skipped 0228-program-joining-and-my-sites; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0229-gradebook-basics",
+      "sql": "0229-gradebook-basics.sql",
+      "modelSha256": "d1cd0d101498033fc4faca418571ae4fb56f3c2e7d24e8f6c4e50312d83d87a3",
+      "schemaSha256": "005d50382f6b51d9d7879e8f2ea1baaabb1986a89050b5a3628aa505ddb2fe7e",
+      "artifact": "../forward/0229-gradebook-basics.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0229-gradebook-basics and recorded its artifact checksum",
+      "skippedMessage": "skipped 0229-gradebook-basics; recorded checksum matches the forward artifact"
     }
   ]
 }

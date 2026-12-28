@@ -387,9 +387,14 @@ export const activityRoutePolicies = {
     policy: 'redirect',
     pageId: 'redirect.surface',
   },
+  // An account starts here, signed in or not; the visit is not recorded.
+  '/start': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
   '/start/family': {
-    policy: 'redirect',
-    pageId: 'redirect.surface',
+    policy: 'restricted',
+    pageId: 'restricted.surface',
   },
   '/start/student': {
     policy: 'redirect',

@@ -70,6 +70,14 @@ export type NotificationSubject =
       dueAt: string;
     }
   | {
+      type: 'work_reopened';
+      assignmentId: string;
+      classId: string;
+      /** Work the learner sent came back; otherwise late work is accepted. */
+      returned: boolean;
+      submitBy: string;
+    }
+  | {
       type: 'site_compliance';
       stage: 'expiring' | 'expired';
       organizationId: string;
@@ -393,6 +401,12 @@ export const notificationTypes: Readonly<
   assignment_due: {
     kind: 'reminder',
     producerKey: { field: 'source', value: 'assignment_due' },
+    category: 'Learning',
+    messageClass: 'action_required',
+  },
+  work_reopened: {
+    kind: 'academic',
+    producerKey: { field: 'source', value: 'work_reopened' },
     category: 'Learning',
     messageClass: 'action_required',
   },
@@ -776,6 +790,20 @@ export function classifyNotification(notification: {
     const dueAt = text(payload['dueAt']);
     return assignmentId && classId && dueAt
       ? { type: 'assignment_due', assignmentId, classId, dueAt }
+      : undefined;
+  }
+  if (kind === 'academic' && source === 'work_reopened') {
+    const assignmentId = text(payload['assignmentId']);
+    const classId = text(payload['classId']);
+    const submitBy = text(payload['submitBy']);
+    return assignmentId && classId && submitBy
+      ? {
+          type: 'work_reopened',
+          assignmentId,
+          classId,
+          returned: payload['returned'] === true,
+          submitBy,
+        }
       : undefined;
   }
   if (kind === 'reminder' && source === 'site_compliance') {
@@ -1265,6 +1293,8 @@ export function notificationTitle(subject: NotificationSubject): string {
       return `Upcoming ${calendarSubjectNames[subject.context].toLowerCase()}`;
     case 'assignment_due':
       return 'Assignment due tomorrow';
+    case 'work_reopened':
+      return 'Your teacher reopened an assignment';
     case 'launch_approval':
       return subject.stage === 'ending'
         ? 'Launch approval ending soon'

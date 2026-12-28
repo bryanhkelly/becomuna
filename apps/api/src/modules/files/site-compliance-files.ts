@@ -1,8 +1,9 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { withCommandAttributionBoundary } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
-import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
+import { requireVisibleResult } from '../../foundation/errors.js';
 import {
+  assertOrganization,
   errorSchema,
   idempotencyKeySchema,
   recordSchemaOf,
@@ -13,8 +14,17 @@ import {
   bearerCredential,
   deterministicId,
 } from '../../foundation/identity.js';
-import { requireCleanObject, type FileScanner } from './quarantine.js';
-import type { FileStorage, StoredObject } from './storage.js';
+import {
+  clearUpload,
+  privateDocumentMaxBytes,
+  privateDocumentTypes,
+  requireStorage,
+  storedObject,
+  uploadReceipt,
+  type PrivateDocumentRow,
+} from './private-document.js';
+import type { FileScanner } from './quarantine.js';
+import type { FileStorage } from './storage.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 /**
@@ -24,13 +34,8 @@ import type { SchemaTypes } from '../../foundation/schema-types.js';
  * clears them. A copy never becomes a shared asset.
  */
 
-export const complianceDocumentFileTypes = [
-  'application/pdf',
-  'image/png',
-  'image/jpeg',
-  'image/webp',
-] as const;
-export const complianceDocumentFileMaxBytes = 26_214_400;
+export const complianceDocumentFileTypes = privateDocumentTypes;
+export const complianceDocumentFileMaxBytes = privateDocumentMaxBytes;
 
 export const complianceDocumentFile = recordSchemaOf({
   uploadId: uuidSchema,
@@ -43,14 +48,7 @@ export const complianceDocumentFile = recordSchemaOf({
   },
 });
 
-interface UploadRow {
-  upload_id: string;
-  organization_id: string;
-  content_type: string;
-  byte_size: number;
-  sha256: string;
-  state: 'pending' | 'verified' | 'cancelled';
-  expires_at: Date;
+interface UploadRow extends PrivateDocumentRow {
   file_name: string;
   scanned_at: Date | null;
 }
@@ -78,41 +76,11 @@ const siteParams = recordSchemaOf({
   siteId: uuidSchema,
 });
 
-function storedObject(row: {
-  organization_id: string;
-  upload_id: string;
-  content_type: string;
-  byte_size: number;
-  sha256: string;
-}): StoredObject {
-  return {
-    organizationId: row.organization_id,
-    assetId: row.upload_id,
-    contentType: row.content_type,
-    size: row.byte_size,
-    sha256: row.sha256,
-  };
-}
-
-function assertOrganization(request: FastifyRequest, organizationId: string) {
-  const header = selectedOrganization(request);
-  if (header && header !== organizationId) {
-    throw new ApiError(404, 'not_found', 'The resource was not found.');
-  }
-}
-
 export function createSiteComplianceFileService(
   database: Database,
   storage: FileStorage | undefined,
   scanner: FileScanner | undefined,
 ) {
-  function requireStorage(): FileStorage {
-    if (!storage) {
-      throw new ApiError(503, 'unavailable', 'Private storage is unavailable.');
-    }
-    return storage;
-  }
-
   /** Reads one stored document the caller may see and signs a one-minute link. */
   async function signed(
     credential: string,
@@ -120,7 +88,7 @@ export function createSiteComplianceFileService(
     values: string[],
     organizationId?: string,
   ) {
-    const provider = requireStorage();
+    const provider = requireStorage(storage);
     const row = await withCommandAttributionBoundary(
       database,
       credential,
@@ -167,7 +135,7 @@ export function createSiteComplianceFileService(
       siteId: string,
       body: ReserveBody,
     ) {
-      const provider = requireStorage();
+      const provider = requireStorage(storage);
       const row = await withCommandAttributionBoundary(
         database,
         credential,
@@ -202,20 +170,9 @@ export function createSiteComplianceFileService(
         },
         organizationId,
       );
-      const remaining = Math.floor(
-        (row.expires_at.getTime() - Date.now()) / 1000,
-      );
-      return {
-        uploadId: row.upload_id,
-        state: row.state === 'pending' && remaining < 1 ? 'expired' : row.state,
-        upload:
-          row.state === 'pending' && remaining >= 1
-            ? provider.createUpload(storedObject(row), Math.min(180, remaining))
-            : null,
-      };
+      return uploadReceipt(provider, row);
     },
 
-    // The scanner must be configured; the client never supplies a scan receipt.
     async finish(
       credential: string,
       organizationId: string,
@@ -229,41 +186,7 @@ export function createSiteComplianceFileService(
         uploadId,
       );
       if (!row.scanned_at) {
-        if (
-          row.state === 'cancelled' ||
-          (row.state === 'pending' && row.expires_at.getTime() <= Date.now())
-        ) {
-          throw new ApiError(
-            422,
-            'invalid_precondition',
-            'The upload has expired.',
-          );
-        }
-        if (!scanner) {
-          throw new ApiError(
-            503,
-            'unavailable',
-            'File scanning is unavailable.',
-          );
-        }
-        const provider = requireStorage();
-        const object = storedObject(row);
-        try {
-          await provider.verifyUpload(object);
-        } catch {
-          throw new ApiError(
-            422,
-            'invalid_precondition',
-            'The uploaded file could not be verified.',
-          );
-        }
-        const decision = await requireCleanObject(scanner, object).catch(() => {
-          throw new ApiError(
-            422,
-            'invalid_precondition',
-            'The file did not pass the malware check.',
-          );
-        });
+        const decision = await clearUpload(storage, scanner, row);
         return withCommandAttributionBoundary(
           database,
           credential,
@@ -392,7 +315,7 @@ export function registerSiteComplianceFileRoutes(
     async (request, reply) => {
       reply.header('Cache-Control', 'no-store');
       const params = request.params;
-      assertOrganization(request, params.organizationId);
+      assertOrganization(selectedOrganization(request), params.organizationId);
       return service.reserve(
         bearerCredential(request.headers.authorization),
         params.organizationId,
@@ -419,7 +342,7 @@ export function registerSiteComplianceFileRoutes(
     },
     async (request) => {
       const params = request.params;
-      assertOrganization(request, params.organizationId);
+      assertOrganization(selectedOrganization(request), params.organizationId);
       return service.finish(
         bearerCredential(request.headers.authorization),
         params.organizationId,
@@ -450,7 +373,7 @@ export function registerSiteComplianceFileRoutes(
     async (request, reply) => {
       reply.header('Cache-Control', 'no-store');
       const params = request.params;
-      assertOrganization(request, params.organizationId);
+      assertOrganization(selectedOrganization(request), params.organizationId);
       return service.download(
         bearerCredential(request.headers.authorization),
         params.organizationId,

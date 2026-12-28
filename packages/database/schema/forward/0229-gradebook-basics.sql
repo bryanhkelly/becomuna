@@ -388,7 +388,8 @@ BEGIN
   RETURN head+1;
 END $$;
 
--- Past its due time and grace, with nothing submitted.
+-- Past its due time and grace, with nothing submitted, and not reopened for the
+-- learner until a time still ahead.
 CREATE FUNCTION becomuna_auth.assigned_work_is_missing(
   p_revision uuid, p_enrollment uuid, p_due timestamptz, p_grace integer
 ) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
@@ -398,6 +399,10 @@ SET search_path=pg_catalog,public,pg_temp AS $$
       SELECT 1 FROM public.assignment_recipients r JOIN public.submissions s ON s.recipient_id=r.id
       WHERE r.assignment_revision_id=p_revision AND r.class_enrollment_id=p_enrollment
         AND s.state IN ('submitted','reviewed','returned'))
+    AND NOT EXISTS (
+      SELECT 1 FROM public.assignment_recipients r
+      WHERE r.assignment_revision_id=p_revision AND r.class_enrollment_id=p_enrollment
+        AND becomuna_auth.open_reopening(r.id) IS NOT NULL)
 $$;
 
 -- As the function without settings, which keeps working for the running API.

@@ -1,6 +1,7 @@
 import { useAddressName } from '../lib/use-address-name.js';
 import { useCanonicalAddress } from '../lib/use-canonical-address.js';
 import {
+  Button,
   EmptyState,
   Notice,
   PageFrame,
@@ -9,7 +10,7 @@ import {
   RecordFacts,
 } from '@becomuna/brentwood';
 import { decodeUuidPathParam } from '@becomuna/sdk';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { publicApi, unwrap } from '../lib/api.js';
 import { formatDate } from '../lib/format.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -145,6 +146,47 @@ export function PublicProgramPage() {
                   ? 'Registration is open.'
                   : 'Registration is not open.'}
               </Notice>
+              {program.offerings.map((offering) => (
+                <section key={offering.deploymentId}>
+                  <h2>{offering.organizationName}</h2>
+                  <RecordFacts
+                    items={[
+                      ...(offering.siteNames.length
+                        ? [
+                            {
+                              label: 'Location',
+                              value: offering.siteNames.join(', '),
+                            },
+                          ]
+                        : []),
+                      ...(offering.startsAt
+                        ? [
+                            {
+                              label: 'Starts',
+                              value: formatDate(offering.startsAt),
+                            },
+                          ]
+                        : []),
+                      ...(offering.registrationClosesAt
+                        ? [
+                            {
+                              label: 'Registration closes',
+                              value: formatDate(offering.registrationClosesAt),
+                            },
+                          ]
+                        : []),
+                    ]}
+                  />
+                  <Button asChild>
+                    <Link
+                      to={`/discover/${offering.deploymentId}`}
+                      aria-label={`Join at ${offering.organizationName}`}
+                    >
+                      Join
+                    </Link>
+                  </Button>
+                </section>
+              ))}
               {page?.summary ? <p>{page.summary}</p> : null}
               {page && page.highlights.length > 0 ? (
                 <ul>

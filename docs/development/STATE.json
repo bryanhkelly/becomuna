@@ -345,7 +345,7 @@
       "dependsOn": [],
       "pullRequests": [],
       "spec": "work/GRADEBOOK.md",
-      "note": "Slice 1 is implemented and tested on claude/peaceful-bohr-fcyvkr. Its migration is 0225-gradebook-basics, a candidate that waits for 0223 and 0224 to be registered; the branch cannot merge before its migration is registered. Later slices of the intake brief are not started.",
+      "note": "Slice 1 is implemented and tested on claude/peaceful-bohr-fcyvkr. Its migration is registered as 0229-gradebook-basics, after 0225 to 0228, and goes to primary before its API release. Later slices of the intake brief are not started.",
       "evidence": "log/2026-12/2026-12-28-gradebook-basics.md"
     }
   ],
