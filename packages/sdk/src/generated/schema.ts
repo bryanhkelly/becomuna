@@ -51022,6 +51022,8 @@ export interface operations {
                             maxPoints: string | null;
                             revisionId: string;
                             points: string | null;
+                            /** @enum {string} */
+                            disposition: "scored" | "missing" | "excused" | "ungraded" | "feedback_only";
                             feedback: string | null;
                             /** Format: date-time */
                             releasedAt: string | null;
@@ -51787,6 +51789,8 @@ export interface operations {
                             maxPoints: string | null;
                             revisionId: string;
                             points: string | null;
+                            /** @enum {string} */
+                            disposition: "scored" | "missing" | "excused" | "ungraded" | "feedback_only";
                             feedback: string | null;
                             /** Format: date-time */
                             releasedAt: string | null;

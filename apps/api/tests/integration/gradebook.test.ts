@@ -465,6 +465,23 @@ void test(
             assert.equal(final.data?.finalLabel, 'Pass');
             assert.equal(Number(final.data?.finalPercentage), 80);
             assert.ok(final.data?.finalizedAt);
+            const own = await client.GET(
+              '/api/v1/classes/{classId}/gradebook',
+              classPath,
+            );
+            const family = await client.GET(
+              '/api/v1/learners/{learnerId}/classes/{classId}/gradebook',
+              learnerPath,
+            );
+            for (const read of [own, family]) {
+              const talk = read.data?.items.find(
+                (item) => item.itemId === talkId,
+              );
+              assert.equal(talk?.disposition, 'excused');
+              assert.equal(talk?.points, null);
+              // The teacher's reason is not the family's to read.
+              assert.ok(!JSON.stringify(read.data).includes('emergency'));
+            }
           } else {
             const staff = await client.GET(
               '/api/v1/classes/{classId}/current-grades',

@@ -99723,6 +99723,7 @@
                           "maxPoints",
                           "revisionId",
                           "points",
+                          "disposition",
                           "feedback",
                           "releasedAt"
                         ],
@@ -99752,6 +99753,16 @@
                             "type": [
                               "string",
                               "null"
+                            ]
+                          },
+                          "disposition": {
+                            "type": "string",
+                            "enum": [
+                              "scored",
+                              "missing",
+                              "excused",
+                              "ungraded",
+                              "feedback_only"
                             ]
                           },
                           "feedback": {
@@ -101766,6 +101777,7 @@
                           "maxPoints",
                           "revisionId",
                           "points",
+                          "disposition",
                           "feedback",
                           "releasedAt"
                         ],
@@ -101795,6 +101807,16 @@
                             "type": [
                               "string",
                               "null"
+                            ]
+                          },
+                          "disposition": {
+                            "type": "string",
+                            "enum": [
+                              "scored",
+                              "missing",
+                              "excused",
+                              "ungraded",
+                              "feedback_only"
                             ]
                           },
                           "feedback": {

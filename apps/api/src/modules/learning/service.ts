@@ -52,6 +52,7 @@ function releasedGradeItem(row: repository.GradebookRow) {
     maxPoints: row.max_points === null ? null : numericText(row.max_points),
     revisionId: row.revision_id,
     points: row.points === null ? null : numericText(row.points),
+    disposition: row.disposition,
     feedback: row.feedback,
     releasedAt: instant(row.released_at),
   };
