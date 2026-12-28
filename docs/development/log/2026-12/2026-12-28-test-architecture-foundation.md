@@ -10,7 +10,7 @@ There is one shared harness, `apps/api/tests/integration/support/disposable-api.
 
 `npm run architecture:check` runs `scripts/check-test-architecture.mjs`. It fails on unclassified scenarios or suites, new SQL business workflows, raw writes above or below a file's recorded ceiling, a new suite-local harness, an ORM or query builder, or product code branching on a test environment. Ceilings only decrease.
 
-All 40 API integration suites now use the shared harness, and the checker has no exemption list. The last twelve moved without new fixtures, environment variables or harness copies. Four of them used a stub identity verifier and now sign in through the harness identity provider. The harness grew only what those suites needed:
+The twelve suites first listed as debt now use the shared harness. They moved without new fixtures, environment variables or harness copies. Four of them used a stub identity verifier and now sign in through the harness identity provider. The harness grew only what those suites needed:
 
 - `app` may be a callback, so a suite can build a worker on the disposable database.
 - `spawn()` starts a second app on the same database and identity.
@@ -21,12 +21,15 @@ All 40 API integration suites now use the shared harness, and the checker has no
 
 Each suite's business rows that have no API operation yet stay where they were, marked as labelled prerequisites. Their raw-write ceilings are unchanged. The two remaining fixture files are applied as recorded debt.
 
+Correction: the first detection rule missed suites that create their own database inline, usually by loading `schema.sql` directly. The checker now treats any suite that runs `CREATE DATABASE` as owning its harness. That reveals 23 more suites, now listed in `OWN_HARNESS_DEBT`. Entries can only leave the list, so no new suite can copy the pattern.
+
 ## Verification
 
 `programs-enrollment`, `reference-workflows` and `website-template-install` pass against disposable PostgreSQL 18 (30 tests, 0 failures). The checker passes on the repository, and its tests cover each failure rule. Canonical CI and independent review remain outstanding.
 
 ## Remaining work
 
+- Move the 23 suites in `OWN_HARNESS_DEBT` onto the shared harness.
 - Review the seven lifecycle scenarios against their API suites; move the four SQL business workflows to SDK workflows, keeping their negatives.
 - Implement the recorded missing operations in their owning modules, then remove the matching raw writes and lower their ceilings.
 - Assess Drizzle separately against the existing data-access architecture.
