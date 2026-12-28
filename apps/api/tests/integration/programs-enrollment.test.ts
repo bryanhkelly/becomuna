@@ -1,33 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createServer } from 'node:http';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
-import {
-  becomunaError,
-  createBecomunaClient,
-  credentialStore,
-} from '../../../../packages/sdk/src/index.js';
-import { createApp } from '../../src/app.js';
-import { loadConfig } from '../../src/config.js';
+import { becomunaError } from '../../../../packages/sdk/src/index.js';
 import { createR2Storage } from '../../src/modules/files/storage.js';
+import { disposableRun, startDisposableApi } from './support/disposable-api.js';
 
 const DATABASE = 'becomuna_test_ws02';
-const ISSUER = 'https://identity.test.becomuna.local';
-const AUDIENCE = 'becomuna-api';
-const PASSWORD = 'foundation-test';
-const suppliedRuntimeUrl = process.env['BECOMUNA_RUNTIME_URL'];
-const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
-const runtimeUrl = suppliedRuntimeUrl
-  ? (() => {
-      const url = new URL(suppliedRuntimeUrl);
-      url.pathname = `/${DATABASE}`;
-      return url.toString();
-    })()
-  : `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/${DATABASE}`;
-
 const FIELDS_ORG = 'f1000000-0000-4000-8000-000000000002';
 const HARBOR = 'f1000000-0000-4000-8000-000000000006';
 const FIELDS = 'f1000000-0000-4000-8000-000000000007';
@@ -44,124 +22,6 @@ const MILO = 'f1000000-0000-4000-8000-000000000023';
 const WRITING = 'f1000000-0000-4000-8000-000000000030';
 const ADA_WRITING = 'f1000000-0000-4000-8000-000000000035';
 const FIELDS_CLASS = 'f1000000-0000-4000-8000-000000000032';
-
-function assertDisposable(name: string): void {
-  if (
-    name === 'becomuna_v1' ||
-    name === 'becomuna_dev' ||
-    name === 'becomuna_integration' ||
-    !name.startsWith('becomuna_test_')
-  ) {
-    throw new Error(`Refusing to use database ${name}.`);
-  }
-  if (process.env['BECOMUNA_DISPOSABLE'] !== '1') {
-    throw new Error('BECOMUNA_DISPOSABLE=1 is required.');
-  }
-}
-
-function psql(database: string, sql: string): string {
-  if (database !== 'postgres') {
-    assertDisposable(database);
-  }
-  const prefix = ['-v', 'ON_ERROR_STOP=1', '-X', '-At', '-c', sql];
-  if (process.env['BECOMUNA_ADMIN_URL']) {
-    const url = new URL(process.env['BECOMUNA_ADMIN_URL']);
-    url.pathname = `/${database}`;
-    return execFileSync('psql', ['-d', url.toString(), ...prefix], {
-      encoding: 'utf8',
-    }).replaceAll('\r\n', '\n');
-  }
-  return execFileSync(
-    'sudo',
-    ['-u', 'postgres', 'psql', '-d', database, ...prefix],
-    { encoding: 'utf8' },
-  ).replaceAll('\r\n', '\n');
-}
-
-function resetDatabase(): void {
-  assertDisposable(DATABASE);
-  if (suppliedRuntimeUrl && !adminUrl) {
-    throw new Error('An explicit admin URL is required with a runtime URL.');
-  }
-  if (
-    adminUrl &&
-    !['localhost', '127.0.0.1', '[::1]'].includes(new URL(adminUrl).hostname) &&
-    !suppliedRuntimeUrl
-  ) {
-    throw new Error('Remote verification requires an existing runtime URL.');
-  }
-  psql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
-  psql('postgres', `CREATE DATABASE ${DATABASE}`);
-  const migrationUrl = process.env['BECOMUNA_ADMIN_URL']
-    ? new URL(process.env['BECOMUNA_ADMIN_URL'])
-    : new URL(`postgresql:///${DATABASE}`);
-  migrationUrl.pathname = `/${DATABASE}`;
-  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
-    cwd: fileURLToPath(new URL('../../../../', import.meta.url)),
-    env: {
-      ...process.env,
-      MIGRATION_DATABASE_URL: migrationUrl.toString(),
-      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
-    },
-    stdio: 'inherit',
-  });
-  if (suppliedRuntimeUrl) {
-    psql(
-      DATABASE,
-      `GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime`,
-    );
-  } else {
-    psql(
-      DATABASE,
-      `DO $$ BEGIN
-         CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
-           NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-       EXCEPTION WHEN duplicate_object THEN
-         ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
-       END $$;
-       GRANT becomuna_app TO becomuna_api_runtime;
-       GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`,
-    );
-  }
-  const seed = fileURLToPath(
-    new URL(
-      '../../../../packages/database/schema/fixtures/api_foundation_seed.sql',
-      import.meta.url,
-    ),
-  );
-  execFileSync(
-    process.env['BECOMUNA_ADMIN_URL'] ? 'psql' : 'sudo',
-    process.env['BECOMUNA_ADMIN_URL']
-      ? [
-          '-v',
-          'ON_ERROR_STOP=1',
-          '-d',
-          (() => {
-            const url = new URL(process.env['BECOMUNA_ADMIN_URL'] ?? '');
-            url.pathname = `/${DATABASE}`;
-            return url.toString();
-          })(),
-          '-f',
-          seed,
-        ]
-      : [
-          '-u',
-          'postgres',
-          'psql',
-          '-v',
-          'ON_ERROR_STOP=1',
-          '-d',
-          DATABASE,
-          '-f',
-          seed,
-        ],
-    { encoding: 'utf8' },
-  );
-}
-
-function read(sql: string): string {
-  return psql(DATABASE, sql).trim();
-}
 
 function prop(value: unknown, key: string): string | number | boolean | null {
   if (!value || typeof value !== 'object') {
@@ -189,51 +49,10 @@ function text(
   throw new Error(`Expected ${key} on ${JSON.stringify(data)}`);
 }
 
-if (
-  process.env['CI'] === 'true' &&
-  process.env['BECOMUNA_DISPOSABLE'] !== '1'
-) {
-  throw new Error('CI must run the disposable API integration suite.');
-}
-
 void test(
   'WS-02 programs, curriculum, deployment, and enrollment journeys',
-  {
-    skip:
-      process.env['BECOMUNA_DISPOSABLE'] === '1'
-        ? false
-        : 'disposable database not requested',
-  },
+  disposableRun,
   async () => {
-    resetDatabase();
-    const { publicKey, privateKey } = await generateKeyPair('RS256', {
-      extractable: true,
-    });
-    const jwk = await exportJWK(publicKey);
-    const published: JWK = {
-      ...jwk,
-      alg: 'RS256',
-      use: 'sig',
-      kid: 'foundation-test',
-    };
-    const jwks = createServer((request, response) => {
-      if (request.url === '/jwks') {
-        response.setHeader('content-type', 'application/json');
-        response.end(JSON.stringify({ keys: [published] }));
-        return;
-      }
-      response.statusCode = 404;
-      response.end();
-    });
-    const jwksPort = await new Promise<number>((resolve) => {
-      jwks.listen(0, '127.0.0.1', () => {
-        const address = jwks.address();
-        if (!address || typeof address === 'string') {
-          throw new Error('JWKS did not bind.');
-        }
-        resolve(address.port);
-      });
-    });
     const curriculumBytes = Buffer.from('PLAT-03 curriculum workshop guide');
     const curriculumDigest = createHash('sha256')
       .update(curriculumBytes)
@@ -256,20 +75,9 @@ void test(
           }),
         ),
     );
-    const app = await createApp(
-      loadConfig({
-        NODE_ENV: 'test',
-        HOST: '127.0.0.1',
-        PORT: '3000',
-        LOG_LEVEL: 'fatal',
-        DATABASE_URL: runtimeUrl,
-        DATABASE_NAME: DATABASE,
-        DB_POOL_MAX: '4',
-        OIDC_ISSUER: ISSUER,
-        OIDC_AUDIENCE: AUDIENCE,
-        OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
-      }),
-      {
+    const api = await startDisposableApi({
+      database: DATABASE,
+      app: {
         fileStorage,
         fileScanner: {
           scan: (object) =>
@@ -281,32 +89,9 @@ void test(
             }),
         },
       },
-    );
-    await app.listen({ host: '127.0.0.1', port: 0 });
-    const bound = app.server.address();
-    if (!bound || typeof bound === 'string') {
-      throw new Error('API did not bind a TCP port.');
-    }
-    const credentials = credentialStore();
-    const client = createBecomunaClient({
-      baseUrl: `http://127.0.0.1:${bound.port}`,
-      accessToken: credentials.accessToken,
     });
-    const sign = (subject: string) =>
-      new SignJWT({ sub: subject })
-        .setProtectedHeader({ alg: 'RS256', kid: 'foundation-test' })
-        .setIssuer(ISSUER)
-        .setAudience(AUDIENCE)
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
-    const signIn = async (subject: string) => {
-      const created = await client.POST('/api/v1/auth/sessions', {
-        body: { idToken: await sign(subject) },
-      });
-      assert.equal(created.response.status, 201);
-      credentials.replace(created.data?.credential ?? '');
-    };
+    const { client, signIn } = api;
+    const read = api.database.read;
     const starts = new Date(Date.now() - 60 * 60 * 1000).toISOString();
     const ends = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -1857,10 +1642,7 @@ void test(
         'available',
       );
     } finally {
-      await app.close();
-      await new Promise<void>((resolve, reject) => {
-        jwks.close((error) => (error ? reject(error) : resolve()));
-      });
+      await api.close();
     }
   },
 );

@@ -1,0 +1,316 @@
+/**
+ * The one disposable harness for API integration suites
+ * (docs/engineering/TEST-ARCHITECTURE-STANDARD.md). It owns infrastructure
+ * only: the disposable database, migrations, runtime role, infrastructure
+ * seed, a synthetic OIDC provider and the running API. Business state is
+ * created through the generated SDK, using the builders beside this file.
+ */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createServer, type Server } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
+import {
+  createBecomunaClient,
+  credentialStore,
+  type paths,
+} from '../../../../../packages/sdk/src/index.js';
+import { createApp } from '../../../src/app.js';
+import { loadConfig } from '../../../src/config.js';
+
+export const ISSUER = 'https://identity.test.becomuna.local';
+export const AUDIENCE = 'becomuna-api';
+const KEY_ID = 'foundation-test';
+const PASSWORD = 'foundation-test';
+const RUNTIME_ROLE = 'becomuna_api_runtime';
+const REPOSITORY = fileURLToPath(new URL('../../../../../', import.meta.url));
+const FORBIDDEN = new Set([
+  'becomuna_v1',
+  'becomuna_dev',
+  'becomuna_integration',
+]);
+
+/** Infrastructure seed every API suite starts from. */
+export const FOUNDATION_SEED =
+  'packages/database/schema/fixtures/api_foundation_seed.sql';
+
+/** Skip option for suites that need a disposable database. */
+export const disposableRun = {
+  skip:
+    process.env['BECOMUNA_DISPOSABLE'] === '1'
+      ? false
+      : 'disposable database not requested',
+};
+
+if (
+  process.env['CI'] === 'true' &&
+  process.env['BECOMUNA_DISPOSABLE'] !== '1'
+) {
+  throw new Error('CI must run the disposable API integration suite.');
+}
+
+export function assertDisposable(name: string): void {
+  if (FORBIDDEN.has(name) || !name.startsWith('becomuna_test_')) {
+    throw new Error(`Refusing to use database ${name}.`);
+  }
+  if (process.env['BECOMUNA_DISPOSABLE'] !== '1') {
+    throw new Error('BECOMUNA_DISPOSABLE=1 is required.');
+  }
+}
+
+function adminUrl(): string | undefined {
+  return process.env['BECOMUNA_ADMIN_URL'];
+}
+
+function databaseUrl(base: string, database: string): string {
+  const url = new URL(base);
+  url.pathname = `/${database}`;
+  return url.toString();
+}
+
+/** Runs SQL (or a file) as the disposable database's administrator. */
+export function adminPsql(
+  database: string,
+  sql: string,
+  file?: string,
+): string {
+  if (database !== 'postgres') {
+    assertDisposable(database);
+  }
+  const prefix = ['-v', 'ON_ERROR_STOP=1', '-X'];
+  const command = file ? ['-f', file] : ['-At', '-c', sql];
+  const admin = adminUrl();
+  const output = admin
+    ? execFileSync(
+        'psql',
+        [...prefix, '-d', databaseUrl(admin, database), ...command],
+        { encoding: 'utf8' },
+      )
+    : execFileSync(
+        'sudo',
+        ['-u', 'postgres', 'psql', ...prefix, '-d', database, ...command],
+        { encoding: 'utf8' },
+      );
+  return output.replaceAll('\r\n', '\n');
+}
+
+export interface DisposableDatabase {
+  readonly name: string;
+  readonly runtimeUrl: string;
+  /** Independent readback; returns trimmed psql output. */
+  read: (sql: string) => string;
+  /** Administrative SQL: infrastructure bootstrap only. */
+  admin: (sql: string) => string;
+}
+
+/**
+ * Drops, recreates and migrates the database, provisions the runtime role
+ * and applies infrastructure seeds (repository-relative paths, in order).
+ */
+export function resetDisposableDatabase(
+  name: string,
+  seeds: readonly string[] = [FOUNDATION_SEED],
+): DisposableDatabase {
+  assertDisposable(name);
+  const admin = adminUrl();
+  const suppliedRuntime = process.env['BECOMUNA_RUNTIME_URL'];
+  if (suppliedRuntime && !admin) {
+    throw new Error('An explicit admin URL is required with a runtime URL.');
+  }
+  if (
+    admin &&
+    !['localhost', '127.0.0.1', '[::1]'].includes(new URL(admin).hostname) &&
+    !suppliedRuntime
+  ) {
+    throw new Error('Remote verification requires an existing runtime URL.');
+  }
+  adminPsql('postgres', `DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+  adminPsql('postgres', `CREATE DATABASE ${name}`);
+  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
+    cwd: REPOSITORY,
+    env: {
+      ...process.env,
+      MIGRATION_DATABASE_URL: admin
+        ? databaseUrl(admin, name)
+        : `postgresql:///${name}`,
+      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
+    },
+    stdio: 'inherit',
+  });
+  if (suppliedRuntime) {
+    adminPsql(name, `GRANT CONNECT ON DATABASE ${name} TO ${RUNTIME_ROLE}`);
+  } else {
+    adminPsql(
+      name,
+      `DO $$ BEGIN
+         CREATE ROLE ${RUNTIME_ROLE} LOGIN PASSWORD '${PASSWORD}'
+           NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+       EXCEPTION WHEN duplicate_object THEN
+         ALTER ROLE ${RUNTIME_ROLE} PASSWORD '${PASSWORD}';
+       END $$;
+       GRANT becomuna_app TO ${RUNTIME_ROLE};
+       GRANT CONNECT ON DATABASE ${name} TO ${RUNTIME_ROLE};`,
+    );
+  }
+  for (const seed of seeds) {
+    adminPsql(name, '', `${REPOSITORY}${seed}`);
+  }
+  return {
+    name,
+    runtimeUrl: suppliedRuntime
+      ? databaseUrl(suppliedRuntime, name)
+      : `postgresql://${RUNTIME_ROLE}:${PASSWORD}@127.0.0.1:5432/${name}`,
+    read: (sql) => adminPsql(name, sql).trim(),
+    admin: (sql) => adminPsql(name, sql),
+  };
+}
+
+export async function listen(server: Server): Promise<number> {
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve());
+  });
+  const address = server.address();
+  if (!address || typeof address === 'string') {
+    throw new Error('Test server did not bind a TCP port.');
+  }
+  return address.port;
+}
+
+export interface IdentityProvider {
+  readonly jwksUri: string;
+  /** Signs a synthetic OIDC ID token for a seeded subject. */
+  sign: (subject: string, audience?: string) => Promise<string>;
+  close: () => Promise<void>;
+}
+
+/** A synthetic OIDC issuer publishing one RS256 key over JWKS. */
+export async function startIdentityProvider(): Promise<IdentityProvider> {
+  const { publicKey, privateKey } = await generateKeyPair('RS256', {
+    extractable: true,
+  });
+  const published: JWK = {
+    ...(await exportJWK(publicKey)),
+    alg: 'RS256',
+    use: 'sig',
+    kid: KEY_ID,
+  };
+  const server = createServer((request, response) => {
+    if (request.url === '/jwks') {
+      response.setHeader('content-type', 'application/json');
+      response.end(JSON.stringify({ keys: [published] }));
+      return;
+    }
+    response.statusCode = 404;
+    response.end();
+  });
+  const port = await listen(server);
+  return {
+    jwksUri: `http://127.0.0.1:${port}/jwks`,
+    sign: (subject, audience = AUDIENCE) =>
+      new SignJWT({ sub: subject })
+        .setProtectedHeader({ alg: 'RS256', kid: KEY_ID })
+        .setIssuer(ISSUER)
+        .setAudience(audience)
+        .setIssuedAt()
+        .setExpirationTime('1h')
+        .sign(privateKey),
+    close: () =>
+      new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      }),
+  };
+}
+
+type AppOptions = NonNullable<Parameters<typeof createApp>[1]>;
+type SessionCreated =
+  paths['/api/v1/auth/sessions']['post']['responses'][201]['content']['application/json'];
+
+export interface DisposableApi {
+  readonly database: DisposableDatabase;
+  readonly identity: IdentityProvider;
+  /** The running Fastify instance, for raw-transport assertions via inject. */
+  readonly app: Awaited<ReturnType<typeof createApp>>;
+  readonly baseUrl: string;
+  readonly client: ReturnType<typeof createBecomunaClient>;
+  readonly credentials: ReturnType<typeof credentialStore>;
+  /** Starts an authenticated session for a seeded subject. */
+  signIn: (subject: string) => Promise<SessionCreated>;
+  /** Default organization header for subsequent requests; undefined clears it. */
+  selectOrganization: (organizationId: string | undefined) => void;
+  close: () => Promise<void>;
+}
+
+/**
+ * Resets the database, starts the identity provider and the API, and
+ * returns an SDK client that signs in through the canonical auth endpoint.
+ */
+export async function startDisposableApi(options: {
+  database: string;
+  seeds?: readonly string[];
+  poolMax?: number;
+  app?: AppOptions;
+}): Promise<DisposableApi> {
+  const database = resetDisposableDatabase(options.database, options.seeds);
+  const identity = await startIdentityProvider();
+  const app = await createApp(
+    loadConfig({
+      NODE_ENV: 'test',
+      HOST: '127.0.0.1',
+      PORT: '3000',
+      LOG_LEVEL: 'fatal',
+      DATABASE_URL: database.runtimeUrl,
+      DATABASE_NAME: database.name,
+      DB_POOL_MAX: String(options.poolMax ?? 4),
+      OIDC_ISSUER: ISSUER,
+      OIDC_AUDIENCE: AUDIENCE,
+      OIDC_JWKS_URI: identity.jwksUri,
+    }),
+    options.app,
+  );
+  await app.listen({ host: '127.0.0.1', port: 0 });
+  const bound = app.server.address();
+  if (!bound || typeof bound === 'string') {
+    throw new Error('API did not bind a TCP port.');
+  }
+  const baseUrl = `http://127.0.0.1:${bound.port}`;
+  const credentials = credentialStore();
+  const client = createBecomunaClient({
+    baseUrl,
+    accessToken: credentials.accessToken,
+  });
+  let organization: string | undefined;
+  client.use({
+    onRequest({ request }) {
+      if (organization && !request.headers.has('x-becomuna-organization')) {
+        request.headers.set('x-becomuna-organization', organization);
+      }
+      return request;
+    },
+  });
+  return {
+    database,
+    identity,
+    app,
+    baseUrl,
+    client,
+    credentials,
+    async signIn(subject) {
+      organization = undefined;
+      const created = await client.POST('/api/v1/auth/sessions', {
+        body: { idToken: await identity.sign(subject) },
+      });
+      assert.equal(created.response.status, 201, JSON.stringify(created.error));
+      const credential = created.data?.credential ?? '';
+      assert.notEqual(credential, '');
+      credentials.replace(credential);
+      return { ...created.data, credential } as SessionCreated;
+    },
+    selectOrganization(organizationId) {
+      organization = organizationId;
+    },
+    async close() {
+      await app.close();
+      await identity.close();
+    },
+  };
+}

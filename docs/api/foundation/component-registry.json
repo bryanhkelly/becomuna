@@ -169,7 +169,10 @@
       "public_contracts": ["correlation id and authorization redaction"],
       "dependency_ids": ["CORE-04", "AUTH-01"],
       "consumers": ["packages/sdk/src/index.ts"],
-      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": [
+        "apps/api/tests/integration/reference-workflows.test.ts",
+        "apps/api/tests/integration/support/disposable-api.ts"
+      ],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local",
       "promoted_from_tier": null,
@@ -214,7 +217,10 @@
       ],
       "dependency_ids": ["CORE-01"],
       "consumers": ["apps/api/src/modules/identity/service.ts"],
-      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": [
+        "apps/api/tests/integration/reference-workflows.test.ts",
+        "apps/api/tests/integration/support/disposable-api.ts"
+      ],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "test-issuer",
       "promoted_from_tier": null,
@@ -279,7 +285,10 @@
         "apps/api/src/modules/sis/service.ts",
         "apps/api/src/modules/workspaces/service.ts"
       ],
-      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": [
+        "apps/api/tests/integration/reference-workflows.test.ts",
+        "apps/api/tests/integration/support/disposable-api.ts"
+      ],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -1012,7 +1021,7 @@
       "verification_mode": "disposable-postgres-and-controlled-provider",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "Verified assignment, submission, institutional evidence, curriculum, brand, website and public/preview consumers through authenticated HTTP/SDK, plus bounded maintenance using dedicated authority and controlled storage responses. Primary migrations 0023–0024, live R2/scanner, worker runtime provisioning, retention/legal-hold policy and further consumer cutovers remain outstanding.",
+      "limitations": "Verified assignment, submission, institutional evidence, curriculum, brand, website and public/preview consumers through authenticated HTTP/SDK, plus bounded maintenance using dedicated authority and controlled storage responses. Primary migrations 0023\u20130024, live R2/scanner, worker runtime provisioning, retention/legal-hold policy and further consumer cutovers remain outstanding.",
       "evidence": {
         "contains": "PLAT-03 authenticated SDK attachment journey with persisted readback."
       },
@@ -1120,7 +1129,10 @@
       "public_contracts": ["Harbor and Open Fields in one database"],
       "dependency_ids": ["DATA-01"],
       "consumers": ["apps/api/tests/integration/reference-workflows.test.ts"],
-      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": [
+        "apps/api/tests/integration/reference-workflows.test.ts",
+        "apps/api/tests/integration/support/disposable-api.ts"
+      ],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -1160,7 +1172,10 @@
       "public_contracts": ["generated client against a listening host"],
       "dependency_ids": ["CORE-07", "TEST-02"],
       "consumers": ["apps/api/tests/integration/reference-workflows.test.ts"],
-      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": [
+        "apps/api/tests/integration/reference-workflows.test.ts",
+        "apps/api/tests/integration/support/disposable-api.ts"
+      ],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local",
       "promoted_from_tier": null,
@@ -1264,7 +1279,10 @@
       ],
       "dependency_ids": ["TEST-01"],
       "consumers": ["apps/api/tests/integration/reference-workflows.test.ts"],
-      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": [
+        "apps/api/tests/integration/reference-workflows.test.ts",
+        "apps/api/tests/integration/support/disposable-api.ts"
+      ],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
