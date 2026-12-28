@@ -77,30 +77,50 @@ export function createSafetyAlertService(database: Database) {
       list(credential, query, query.operationId),
     places(credential: string) {
       return withActor(database, credential, true, async (sql, principal) => {
-        const actor = [principal.sessionId, principal.digest];
-        const places = await sql.query<{
+        // One round trip for every place and the people who can be told there.
+        const result = await sql.query<{
           operation_id: string;
           organization_name: string;
-        }>('SELECT * FROM becomuna_auth.safety_alert_places($1,$2)', actor);
-        const items = [];
-        for (const place of places.rows) {
-          const people = await sql.query<{
-            person_id: string;
-            display_name: string;
-            reads_alerts: boolean;
-          }>('SELECT * FROM becomuna_auth.safety_alert_people($1,$2,$3)', [
-            ...actor,
-            place.operation_id,
-          ]);
-          items.push({
-            operationId: place.operation_id,
-            organizationName: place.organization_name,
-            people: people.rows.map((row) => ({
+          person_id: string | null;
+          display_name: string | null;
+          reads_alerts: boolean | null;
+        }>(
+          `SELECT place.operation_id, place.organization_name,
+             person.person_id, person.display_name, person.reads_alerts
+           FROM becomuna_auth.safety_alert_places($1,$2) WITH ORDINALITY
+             AS place(operation_id, organization_name, position)
+           LEFT JOIN LATERAL becomuna_auth.safety_alert_people(
+             $1,$2,place.operation_id) WITH ORDINALITY
+             AS person(person_id, display_name, reads_alerts, position) ON true
+           ORDER BY place.position, person.position`,
+          [principal.sessionId, principal.digest],
+        );
+        const items: {
+          operationId: string;
+          organizationName: string;
+          people: {
+            personId: string;
+            displayName: string | null;
+            readsAlerts: boolean | null;
+          }[];
+        }[] = [];
+        for (const row of result.rows) {
+          let place = items.at(-1);
+          if (place?.operationId !== row.operation_id) {
+            place = {
+              operationId: row.operation_id,
+              organizationName: row.organization_name,
+              people: [],
+            };
+            items.push(place);
+          }
+          if (row.person_id !== null) {
+            place.people.push({
               personId: row.person_id,
               displayName: row.display_name,
               readsAlerts: row.reads_alerts,
-            })),
-          });
+            });
+          }
         }
         return { items };
       });

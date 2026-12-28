@@ -9,13 +9,15 @@ import {
 import { bearerCredential } from '../../foundation/identity.js';
 import { programResponses } from './contracts.js';
 import { createProgramsService } from './service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 // Activate from registerProgramsRoutes only with the coordinated migration
 // and regenerated canonical OpenAPI/SDK. No alternate endpoint or raw SQL.
 export function registerAdmissionReadRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createProgramsService(database);
   const security = [{ bearerAuth: [] }];
   app.get(
@@ -41,7 +43,7 @@ export function registerAdmissionReadRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { applicationId: string };
+      const params = request.params;
       return service.admissionApplication(
         bearerCredential(request.headers.authorization),
         params.applicationId,
@@ -72,15 +74,12 @@ export function registerAdmissionReadRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        deploymentId: string;
-        personId: string;
-      };
+      const params = request.params;
       return service.admissionApplications(
         bearerCredential(request.headers.authorization),
         params.deploymentId,
         params.personId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -122,15 +121,11 @@ export function registerAdmissionReadRoutes(
           'Choose the operation workspace to review deployment-level applications.',
         );
       }
-      const params = request.params as { operationId: string };
+      const params = request.params;
       return service.registrarAdmissionQueue(
         credential,
         params.operationId,
-        request.query as {
-          deploymentId?: string;
-          limit?: number;
-          cursor?: string;
-        },
+        request.query,
       );
     },
   );
@@ -160,8 +155,8 @@ export function registerAdmissionReadRoutes(
     async (request) =>
       service.staffClassEnrollments(
         bearerCredential(request.headers.authorization),
-        (request.params as { organizationId: string }).organizationId,
-        request.query as { limit?: number; cursor?: string },
+        request.params.organizationId,
+        request.query,
       ),
   );
   app.get(
@@ -182,7 +177,7 @@ export function registerAdmissionReadRoutes(
     async (request) =>
       service.myAdmissionApplications(
         bearerCredential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
   app.get(
@@ -216,10 +211,7 @@ export function registerAdmissionReadRoutes(
           'Choose the operation workspace to review deployment-level applications.',
         );
       }
-      const params = request.params as {
-        operationId: string;
-        applicationId: string;
-      };
+      const params = request.params;
       return service.registrarAdmissionApplication(
         credential,
         params.operationId,
@@ -245,7 +237,7 @@ export function registerAdmissionReadRoutes(
     async (request) =>
       service.myProgramEnrollments(
         bearerCredential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
   app.get(
@@ -270,11 +262,11 @@ export function registerAdmissionReadRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { enrollmentId: string };
+      const params = request.params;
       return service.enrollmentRequirements(
         bearerCredential(request.headers.authorization),
         params.enrollmentId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -299,7 +291,7 @@ export function registerAdmissionReadRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { enrollmentId: string };
+      const params = request.params;
       return service.enrollmentOutcomeOptions(
         bearerCredential(request.headers.authorization),
         params.enrollmentId,

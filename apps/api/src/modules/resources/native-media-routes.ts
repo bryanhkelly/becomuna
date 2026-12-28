@@ -1,6 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
-import { errorSchema, uuidSchema } from '../../foundation/http.js';
+import {
+  errorSchema,
+  uuidSchema,
+  recordSchemaOf as record,
+} from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import type { NativeLiveKitBinding } from './native-livekit-account.js';
 import { nativeLiveKitAccountResolver } from './native-livekit-account.js';
@@ -9,13 +13,8 @@ import { createNativeMediaService } from './native-media-service.js';
 import { registerOrganizationEventVideoRoutes } from './organization-event-video.js';
 import { registerAppointmentVideoRoutes } from './appointment-video.js';
 import { registerMeetingRecordingRoutes } from './meeting-recording.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
-const record = (properties: Record<string, object>) => ({
-  type: 'object',
-  additionalProperties: false,
-  required: Object.keys(properties),
-  properties,
-});
 const security = [{ bearerAuth: [] }];
 const tags = ['Resources'];
 const errors = {
@@ -26,7 +25,7 @@ const errors = {
   409: errorSchema,
   422: errorSchema,
   503: errorSchema,
-};
+} as const;
 const occurrence = record({ occurrenceId: uuidSchema });
 const organization = record({ organizationId: uuidSchema });
 
@@ -64,10 +63,11 @@ const usageSchema = record({
  * registered; without the hosting binding they answer 503 or report the
  * organization as not configured. */
 export function registerNativeMediaRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   binding: NativeLiveKitBinding | undefined,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createNativeMediaService(database, binding);
   const resolveAccount = binding
     ? nativeLiveKitAccountResolver(binding)
@@ -77,7 +77,7 @@ export function registerNativeMediaRoutes(
   registerAppointmentVideoRoutes(app, database, binding, resolveAccount);
   registerMeetingRecordingRoutes(app, database, binding);
 
-  app.get<{ Params: { occurrenceId: string } }>(
+  app.get(
     '/api/v1/class-sessions/:occurrenceId/meeting',
     {
       schema: {
@@ -97,7 +97,7 @@ export function registerNativeMediaRoutes(
     },
   );
 
-  app.post<{ Params: { occurrenceId: string } }>(
+  app.post(
     '/api/v1/class-sessions/:occurrenceId/native-media',
     {
       schema: {
@@ -115,7 +115,7 @@ export function registerNativeMediaRoutes(
       ),
   );
 
-  app.post<{ Params: { occurrenceId: string } }>(
+  app.post(
     '/api/v1/class-sessions/:occurrenceId/native-media/detach',
     {
       schema: {
@@ -133,7 +133,7 @@ export function registerNativeMediaRoutes(
       ),
   );
 
-  app.get<{ Params: { organizationId: string } }>(
+  app.get(
     '/api/v1/organizations/:organizationId/native-media',
     {
       schema: {
@@ -151,7 +151,7 @@ export function registerNativeMediaRoutes(
       ),
   );
 
-  app.put<{ Params: { organizationId: string } }>(
+  app.put(
     '/api/v1/organizations/:organizationId/native-media',
     {
       schema: {
@@ -169,7 +169,7 @@ export function registerNativeMediaRoutes(
       ),
   );
 
-  app.post<{ Params: { organizationId: string } }>(
+  app.post(
     '/api/v1/organizations/:organizationId/native-media/revoke',
     {
       schema: {
@@ -187,7 +187,7 @@ export function registerNativeMediaRoutes(
       ),
   );
 
-  app.get<{ Params: { organizationId: string } }>(
+  app.get(
     '/api/v1/organizations/:organizationId/native-media/usage',
     {
       schema: {
@@ -207,10 +207,7 @@ export function registerNativeMediaRoutes(
     },
   );
 
-  app.put<{
-    Params: { organizationId: string };
-    Body: { monthlyParticipantMinutes: number | null; revision: number };
-  }>(
+  app.put(
     '/api/v1/organizations/:organizationId/native-media/usage',
     {
       schema: {

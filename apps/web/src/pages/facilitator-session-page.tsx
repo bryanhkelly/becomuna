@@ -39,10 +39,7 @@ import {
   classRecordLink,
   institutionalScopeLink,
 } from '../lib/person-record-links.js';
-
-function messageOf(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
+import { messageOf } from '../lib/error-message.js';
 
 const attendanceStates = [
   'present',

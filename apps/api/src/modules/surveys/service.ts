@@ -188,7 +188,7 @@ export function createSurveyService(database: Database) {
         scopeId: string;
         mode: 'identified' | 'anonymous' | 'confidential';
         startsAt: string;
-        endsAt: string | null;
+        endsAt?: string | null;
         minCellSize: number;
       },
     ) {
@@ -201,6 +201,7 @@ export function createSurveyService(database: Database) {
             owner,
             campaignId: body.id,
             ...body,
+            endsAt: body.endsAt ?? null,
           });
           const row = surveyReceipt(
             result,

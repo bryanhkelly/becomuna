@@ -7,11 +7,8 @@ import {
   recordSchemaOf,
   uuidSchema,
 } from '../../foundation/http.js';
-import {
-  createAnnouncementService,
-  type AlertInput,
-  type AnnouncementInput,
-} from './announcement-service.js';
+import { createAnnouncementService } from './announcement-service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const text = { type: 'string' } as const;
 const nullableText = { type: ['string', 'null'] } as const;
@@ -78,9 +75,10 @@ const alertBody = {
 
 /** Class announcements and urgent school-family alerts. */
 export function registerAnnouncementRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ) {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createAnnouncementService(database);
 
   app.get(
@@ -110,8 +108,8 @@ export function registerAnnouncementRoutes(
     async (request) =>
       service.classAnnouncements(
         bearerCredential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
-        request.query as { limit?: number; before?: string },
+        request.params.classId,
+        request.query,
       ),
   );
 
@@ -132,8 +130,8 @@ export function registerAnnouncementRoutes(
     async (request) =>
       service.postClassAnnouncement(
         bearerCredential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
-        request.body as AnnouncementInput,
+        request.params.classId,
+        request.body,
       ),
   );
 
@@ -156,7 +154,7 @@ export function registerAnnouncementRoutes(
     async (request) =>
       service.withdrawClassAnnouncement(
         bearerCredential(request.headers.authorization),
-        (request.params as { announcementId: string }).announcementId,
+        request.params.announcementId,
       ),
   );
 
@@ -181,7 +179,7 @@ export function registerAnnouncementRoutes(
     async (request) =>
       service.organizationAlerts(
         bearerCredential(request.headers.authorization),
-        (request.params as { organizationId: string }).organizationId,
+        request.params.organizationId,
       ),
   );
 
@@ -202,8 +200,8 @@ export function registerAnnouncementRoutes(
     async (request) =>
       service.sendOrganizationAlert(
         bearerCredential(request.headers.authorization),
-        (request.params as { organizationId: string }).organizationId,
-        request.body as AlertInput,
+        request.params.organizationId,
+        request.body,
       ),
   );
 
@@ -227,7 +225,7 @@ export function registerAnnouncementRoutes(
     async (request) =>
       service.organizationAlert(
         bearerCredential(request.headers.authorization),
-        (request.params as { alertId: string }).alertId,
+        request.params.alertId,
       ),
   );
 }

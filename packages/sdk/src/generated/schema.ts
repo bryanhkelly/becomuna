@@ -106848,7 +106848,17 @@ export interface operations {
                     title: string;
                     code: string;
                     revision: number;
-                    units: unknown[];
+                    units: {
+                        title: string;
+                        lessons: {
+                            title: string;
+                            activities: {
+                                title: string;
+                                kind: string;
+                                assetId?: string;
+                            }[];
+                        }[];
+                    }[];
                     idempotencyKey: string;
                 };
             };

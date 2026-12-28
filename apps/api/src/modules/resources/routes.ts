@@ -6,17 +6,13 @@ import {
   idempotencyKeySchema,
   pageQuerySchema,
   uuidSchema,
+  recordSchemaOf as record,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import type { ResourceAccessKeys } from '../../foundation/resource-access.js';
 import { createResourceService } from './service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
-const record = (properties: Record<string, object>) => ({
-  type: 'object',
-  additionalProperties: false,
-  required: Object.keys(properties),
-  properties,
-});
 const base = '/api/v1/organizations/:organizationId';
 const security = [{ bearerAuth: [] }];
 const tags = ['Resources'];
@@ -28,32 +24,20 @@ const errors = {
   409: errorSchema,
   422: errorSchema,
   503: errorSchema,
-};
-const organization = { organizationId: uuidSchema };
-const resource = { ...organization, resourceId: uuidSchema };
-const event = { ...organization, eventId: uuidSchema };
-
-interface OrganizationParams {
-  organizationId: string;
-}
-interface ResourceParams extends OrganizationParams {
-  resourceId: string;
-}
-interface EventParams extends OrganizationParams {
-  eventId: string;
-}
+} as const;
+const organization = { organizationId: uuidSchema } as const;
+const resource = { ...organization, resourceId: uuidSchema } as const;
+const event = { ...organization, eventId: uuidSchema } as const;
 
 export function registerResourceRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   accessKeys?: ResourceAccessKeys,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createResourceService(database, accessKeys);
 
-  app.post<{
-    Params: OrganizationParams;
-    Body: { url: string; idempotencyKey: string };
-  }>(
+  app.post(
     base + '/external-resources',
     {
       schema: {
@@ -79,7 +63,7 @@ export function registerResourceRoutes(
       ),
   );
 
-  app.get<{ Params: ResourceParams }>(
+  app.get(
     base + '/external-resources/:resourceId',
     {
       schema: {
@@ -110,10 +94,7 @@ export function registerResourceRoutes(
       ),
   );
 
-  app.post<{
-    Params: ResourceParams;
-    Body: { idempotencyKey: string };
-  }>(
+  app.post(
     base + '/external-resources/:resourceId/virtual-meetings',
     {
       schema: {
@@ -137,15 +118,7 @@ export function registerResourceRoutes(
       ),
   );
 
-  app.post<{
-    Params: EventParams;
-    Body: {
-      meetingId: string;
-      versionId: string;
-      grantId: string | null;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     base + '/calendar-events/:eventId/virtual-meetings',
     {
       schema: {
@@ -181,22 +154,16 @@ export function registerResourceRoutes(
 
 /** Register together with the allocated grant migration and regenerated SDK. */
 export function registerResourceGrantRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createResourceService(database);
-  const grant = { ...resource, grantId: uuidSchema };
+  const grant = { ...resource, grantId: uuidSchema } as const;
   const receipt = record({ grantId: uuidSchema, resourceId: uuidSchema });
-  const instant = { type: 'string', format: 'date-time' };
+  const instant = { type: 'string', format: 'date-time' } as const;
 
-  app.get<{
-    Params: OrganizationParams;
-    Querystring: {
-      direction: 'issued' | 'received';
-      limit?: number;
-      cursor?: string;
-    };
-  }>(
+  app.get(
     base + '/external-resource-grants',
     {
       schema: {
@@ -246,16 +213,7 @@ export function registerResourceGrantRoutes(
       ),
   );
 
-  app.post<{
-    Params: ResourceParams;
-    Body: {
-      granteeId: string;
-      purpose: 'instruction' | 'meeting' | 'website' | 'distribution';
-      validFrom: string;
-      validTo: string | null;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     base + '/external-resources/:resourceId/grants',
     {
       schema: {
@@ -285,7 +243,7 @@ export function registerResourceGrantRoutes(
       ),
   );
 
-  app.post<{ Params: ResourceParams & { grantId: string } }>(
+  app.post(
     base + '/external-resources/:resourceId/grants/:grantId/revoke',
     {
       schema: {
@@ -308,12 +266,13 @@ export function registerResourceGrantRoutes(
 
 /** Enable only with the allocated launch command and regenerated SDK. */
 export function registerClassSessionMeetingLaunchRoute(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   accessKeys?: ResourceAccessKeys,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createResourceService(database, accessKeys);
-  app.post<{ Params: { occurrenceId: string } }>(
+  app.post(
     '/api/v1/class-sessions/:occurrenceId/meeting-launch',
     {
       schema: {

@@ -16,10 +16,7 @@ import {
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { OperationForm } from './operation-form.js';
 import { ReportingCoverageProposal } from './reporting-coverage-forms.js';
-
-function errorOf(value: unknown) {
-  return value instanceof Error ? value.message : undefined;
-}
+import { messageOf } from '../lib/error-message.js';
 
 /** One observation's governance: status, review lifecycle and coverage. */
 export function ReportingObservationReview({
@@ -72,7 +69,7 @@ export function ReportingObservationReview({
   return (
     <QueryState
       loading={query.loading ? 'Loading observation status.' : undefined}
-      error={errorOf(query.error)}
+      error={messageOf(query.error)}
       onRetry={() => void query.refetch()}
     >
       {observation ? (

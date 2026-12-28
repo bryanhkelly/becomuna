@@ -94,6 +94,7 @@ import {
   MeetingHostPicker,
   type MeetingHost,
 } from '../components/meeting-host-picker.js';
+import { wholeBetween } from '../lib/whole-number.js';
 
 /** The calendars a person can show or hide, in the order the sidebar lists them. */
 const sourceCatalog = [
@@ -163,11 +164,6 @@ const emptyEventDraft: OrganizationEventDraft = {
   interval: '1',
   count: '6',
 };
-
-function wholeBetween(value: unknown, min: number, max: number) {
-  const number = Number(value);
-  return Number.isInteger(number) && number >= min && number <= max;
-}
 
 const eventFields: readonly OperationField[] = [
   { name: 'title', label: 'Title', required: true },

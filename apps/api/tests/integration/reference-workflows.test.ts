@@ -1,44 +1,37 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { createServer, type Server } from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
+import { SignJWT } from 'jose';
 import {
   attachExternalMeetingToEvent,
   becomunaError,
   createBecomunaClient,
-  credentialStore,
   loadGuardianWorkspace,
   exportClassCalendar,
   iterateCollection,
 } from '../../../../packages/sdk/src/index.js';
-import { createApp } from '../../src/app.js';
-import { loadConfig } from '../../src/config.js';
 import { createDatabase } from '../../src/foundation/database.js';
 import {
   createNativeMediaEnforcementRepository,
   runNativeMediaEnforcementPass,
 } from '../../src/modules/resources/native-media-enforcement.js';
 import { createNativeMediaReceiptRepository } from '../../src/modules/resources/native-media-receipts.js';
+import {
+  ISSUER,
+  RUNTIME_PASSWORD,
+  disposableRun,
+  startDisposableApi,
+} from './support/disposable-api.js';
+import {
+  grantAndAcceptRoles,
+  publishCurriculum,
+  scheduleSession,
+} from './support/builders.js';
 
 const DATABASE = 'becomuna_test_api';
-const ISSUER = 'https://identity.test.becomuna.local';
-const AUDIENCE = 'becomuna-api';
-const PASSWORD = 'foundation-test';
 const LIVEKIT_SECRET = 'synthetic-livekit-secret-0123456789abcdef';
 const WEB_PUSH_PUBLIC_KEY = 'B' + 'Q'.repeat(86);
 const LIVEKIT_CONNECTION = 'f3200000-0000-4000-8000-000000000299';
-const suppliedRuntimeUrl = process.env['BECOMUNA_RUNTIME_URL'];
-const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
-const runtimeUrl = suppliedRuntimeUrl
-  ? (() => {
-      const url = new URL(suppliedRuntimeUrl);
-      url.pathname = `/${DATABASE}`;
-      return url.toString();
-    })()
-  : `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/${DATABASE}`;
 const IDS = {
   harbor: 'f1000000-0000-4000-8000-000000000001',
   fields: 'f1000000-0000-4000-8000-000000000002',
@@ -73,110 +66,6 @@ const IDS = {
   otherInvoice: 'f1000000-0000-4000-8000-000000000069',
 } as const;
 
-const forbidden = new Set([
-  'becomuna_v1',
-  'becomuna_dev',
-  'becomuna_integration',
-]);
-
-function assertDisposable(name: string): void {
-  if (forbidden.has(name) || !name.startsWith('becomuna_test_')) {
-    throw new Error(`Refusing to use database ${name}.`);
-  }
-  if (process.env['BECOMUNA_DISPOSABLE'] !== '1') {
-    throw new Error('BECOMUNA_DISPOSABLE=1 is required.');
-  }
-}
-
-function psql(database: string, sql: string, file?: string): string {
-  if (database !== 'postgres') {
-    assertDisposable(database);
-  }
-  const command = file ? ['-f', file] : ['-At', '-c', sql];
-  const prefix = ['-v', 'ON_ERROR_STOP=1', '-X'];
-  if (process.env['BECOMUNA_ADMIN_URL']) {
-    const url = new URL(process.env['BECOMUNA_ADMIN_URL']);
-    url.pathname = `/${database}`;
-    return execFileSync('psql', [...prefix, '-d', url.toString(), ...command], {
-      encoding: 'utf8',
-    }).replaceAll('\r\n', '\n');
-  }
-  return execFileSync(
-    'sudo',
-    ['-u', 'postgres', 'psql', ...prefix, '-d', database, ...command],
-    {
-      encoding: 'utf8',
-    },
-  ).replaceAll('\r\n', '\n');
-}
-
-function resetDatabase(): void {
-  assertDisposable(DATABASE);
-  if (suppliedRuntimeUrl && !adminUrl) {
-    throw new Error('An explicit admin URL is required with a runtime URL.');
-  }
-  if (
-    adminUrl &&
-    !['localhost', '127.0.0.1', '[::1]'].includes(new URL(adminUrl).hostname) &&
-    !suppliedRuntimeUrl
-  ) {
-    throw new Error('Remote verification requires an existing runtime URL.');
-  }
-  psql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
-  psql('postgres', `CREATE DATABASE ${DATABASE}`);
-  const seed = fileURLToPath(
-    new URL(
-      '../../../../packages/database/schema/fixtures/api_foundation_seed.sql',
-      import.meta.url,
-    ),
-  );
-  const migrationUrl = process.env['BECOMUNA_ADMIN_URL']
-    ? new URL(process.env['BECOMUNA_ADMIN_URL'])
-    : new URL(`postgresql:///${DATABASE}`);
-  if (process.env['BECOMUNA_ADMIN_URL']) {
-    migrationUrl.pathname = `/${DATABASE}`;
-  }
-  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
-    cwd: fileURLToPath(new URL('../../../../', import.meta.url)),
-    env: {
-      ...process.env,
-      MIGRATION_DATABASE_URL: migrationUrl.toString(),
-      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
-    },
-    stdio: 'inherit',
-  });
-  if (suppliedRuntimeUrl) {
-    psql(
-      DATABASE,
-      `GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime`,
-    );
-  } else {
-    psql(
-      DATABASE,
-      `DO $$ BEGIN
-         CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
-           NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-       EXCEPTION WHEN duplicate_object THEN
-         ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
-       END $$;
-       GRANT becomuna_app TO becomuna_api_runtime;
-       GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`,
-    );
-  }
-  psql(DATABASE, '', seed);
-}
-
-async function listen(server: Server): Promise<number> {
-  await new Promise<void>((resolve) => {
-    server.listen(0, '127.0.0.1', () => resolve());
-  });
-  const address = server.address();
-  if (!address || typeof address === 'string') {
-    throw new Error('Test server did not bind a TCP port.');
-  }
-  return address.port;
-}
-
 function field(row: { [key: string]: unknown }, key: string): string {
   const value = row[key];
   if (typeof value === 'string' || typeof value === 'number') {
@@ -193,163 +82,77 @@ function nullable(row: { [key: string]: unknown }, key: string): string | null {
   return field(row, key);
 }
 
-if (
-  process.env['CI'] === 'true' &&
-  process.env['BECOMUNA_DISPOSABLE'] !== '1'
-) {
-  throw new Error('CI must run the disposable API integration suite.');
-}
-
 void test(
   'reference workflows through the generated SDK and an independent database read',
-  {
-    skip:
-      process.env['BECOMUNA_DISPOSABLE'] === '1'
-        ? false
-        : 'disposable database not requested',
-  },
+  disposableRun,
   async () => {
-    resetDatabase();
-    const { publicKey, privateKey } = await generateKeyPair('RS256', {
-      extractable: true,
-    });
-    const jwk = await exportJWK(publicKey);
-    const published: JWK = {
-      ...jwk,
-      alg: 'RS256',
-      use: 'sig',
-      kid: 'foundation-test',
-    };
-    const jwks = createServer((request, response) => {
-      if (request.url === '/jwks') {
-        response.setHeader('content-type', 'application/json');
-        response.end(JSON.stringify({ keys: [published] }));
-        return;
-      }
-      response.statusCode = 404;
-      response.end();
-    });
-    const jwksPort = await listen(jwks);
     const resourceAccessKeys = {
       keyId: 'fixture-key',
       encryptionKey: Buffer.alloc(32, 1),
       fingerprintKey: Buffer.alloc(32, 2),
     };
-    const database = createDatabase({
-      connectionString: runtimeUrl,
-      runtimeRole: 'becomuna_api_runtime',
-      appRole: 'becomuna_app',
-      databaseName: DATABASE,
+    const media: { worker?: ReturnType<typeof createDatabase> } = {};
+    const api = await startDisposableApi({
+      database: DATABASE,
       poolMax: 2,
-      allowOidcReadiness: true,
-    });
-    // The restricted LiveKit receipt worker has its own login.
-    psql(
-      DATABASE,
-      `DO $$ BEGIN
-         CREATE ROLE becomuna_realtime_worker_runtime LOGIN PASSWORD '${PASSWORD}'
-           NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-       EXCEPTION WHEN duplicate_object THEN
-         ALTER ROLE becomuna_realtime_worker_runtime PASSWORD '${PASSWORD}';
-       END $$;
-       GRANT becomuna_realtime_worker TO becomuna_realtime_worker_runtime;
-       GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_realtime_worker_runtime;`,
-    );
-    const mediaWorkerUrl = new URL(runtimeUrl);
-    mediaWorkerUrl.username = 'becomuna_realtime_worker_runtime';
-    mediaWorkerUrl.password = PASSWORD;
-    const mediaWorker = createDatabase({
-      connectionString: mediaWorkerUrl.toString(),
-      runtimeRole: 'becomuna_realtime_worker_runtime',
-      appRole: 'becomuna_realtime_worker',
-      databaseName: DATABASE,
-      poolMax: 1,
-    });
-    const app = await createApp(
-      loadConfig({
-        NODE_ENV: 'test',
-        HOST: '127.0.0.1',
-        PORT: '3000',
-        LOG_LEVEL: 'fatal',
-        DATABASE_URL: runtimeUrl,
-        DATABASE_NAME: DATABASE,
-        DB_POOL_MAX: '2',
-        OIDC_ISSUER: ISSUER,
-        OIDC_AUDIENCE: AUDIENCE,
-        OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
-      }),
-      {
-        database,
-        resourceAccessKeys,
-        webPushPublicKey: WEB_PUSH_PUBLIC_KEY,
-        nativeLiveKitBinding: {
-          ownerOrganizationId: IDS.fields,
-          providerConnectionId: LIVEKIT_CONNECTION,
-          configuration: {
-            serverUrl: 'wss://media.test.invalid/',
-            apiKey: 'synthetic-livekit-key',
-            apiSecret: LIVEKIT_SECRET,
-          },
-        },
-        nativeMediaWebhookTarget: {
-          account: {
+      app: (disposable) => {
+        // The restricted LiveKit receipt worker has its own login.
+        disposable.admin(
+          `DO $$ BEGIN
+             CREATE ROLE becomuna_realtime_worker_runtime LOGIN PASSWORD '${RUNTIME_PASSWORD}'
+               NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+           EXCEPTION WHEN duplicate_object THEN
+             ALTER ROLE becomuna_realtime_worker_runtime PASSWORD '${RUNTIME_PASSWORD}';
+           END $$;
+           GRANT becomuna_realtime_worker TO becomuna_realtime_worker_runtime;
+           GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_realtime_worker_runtime;`,
+        );
+        const mediaWorkerUrl = new URL(disposable.runtimeUrl);
+        mediaWorkerUrl.username = 'becomuna_realtime_worker_runtime';
+        mediaWorkerUrl.password = RUNTIME_PASSWORD;
+        const worker = createDatabase({
+          connectionString: mediaWorkerUrl.toString(),
+          runtimeRole: 'becomuna_realtime_worker_runtime',
+          appRole: 'becomuna_realtime_worker',
+          databaseName: DATABASE,
+          poolMax: 1,
+        });
+        media.worker = worker;
+        return {
+          resourceAccessKeys,
+          webPushPublicKey: WEB_PUSH_PUBLIC_KEY,
+          nativeLiveKitBinding: {
             ownerOrganizationId: IDS.fields,
             providerConnectionId: LIVEKIT_CONNECTION,
-            signingKey: {
+            configuration: {
+              serverUrl: 'wss://media.test.invalid/',
               apiKey: 'synthetic-livekit-key',
               apiSecret: LIVEKIT_SECRET,
             },
           },
-          repository: createNativeMediaReceiptRepository(mediaWorker),
-          close: () => mediaWorker.close(),
-        },
-      },
-    );
-    await app.listen({ host: '127.0.0.1', port: 0 });
-    const bound = app.server.address();
-    if (!bound || typeof bound === 'string') {
-      throw new Error('API did not bind a TCP port.');
-    }
-    const apiPort = bound.port;
-    const credentials = credentialStore();
-    let workspaceOrganization: string | undefined;
-    const sdkOptions = {
-      baseUrl: `http://127.0.0.1:${apiPort}`,
-      accessToken: credentials.accessToken,
-    };
-    const client = createBecomunaClient(sdkOptions);
-    client.use({
-      onRequest({ request }) {
-        if (
-          workspaceOrganization &&
-          !request.headers.has('x-becomuna-organization')
-        ) {
-          request.headers.set('x-becomuna-organization', workspaceOrganization);
-        }
-        return request;
+          nativeMediaWebhookTarget: {
+            account: {
+              ownerOrganizationId: IDS.fields,
+              providerConnectionId: LIVEKIT_CONNECTION,
+              signingKey: {
+                apiKey: 'synthetic-livekit-key',
+                apiSecret: LIVEKIT_SECRET,
+              },
+            },
+            repository: createNativeMediaReceiptRepository(worker),
+            close: () => worker.close(),
+          },
+        };
       },
     });
-
-    const sign = async (subject: string, audience = AUDIENCE) =>
-      new SignJWT({ sub: subject })
-        .setProtectedHeader({ alg: 'RS256', kid: 'foundation-test' })
-        .setIssuer(ISSUER)
-        .setAudience(audience)
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
-
-    const signIn = async (subject: string) => {
-      workspaceOrganization = undefined;
-      const created = await client.POST('/api/v1/auth/sessions', {
-        body: { idToken: await sign(subject) },
-      });
-      assert.equal(created.response.status, 201, JSON.stringify(created.error));
-      const credential = created.data?.credential;
-      assert.equal(typeof credential, 'string');
-      credentials.replace(credential ?? '');
-      return created.data;
-    };
+    const { app, baseUrl, client, credentials, signIn } = api;
+    const sign = api.identity.sign;
+    const psql = api.database.admin;
+    const selectOrganization = api.selectOrganization;
+    const sdkOptions = { baseUrl, accessToken: credentials.accessToken };
+    const runtimeUrl = api.database.runtimeUrl;
+    const mediaWorker = media.worker;
+    assert.ok(mediaWorker);
 
     try {
       await test('SG-01 authenticated study group lifecycle through generated SDK', async () => {
@@ -361,14 +164,11 @@ void test(
         };
         const cls = { headers, params: { path: { classId } } };
         // Synthetic adult evidence; do not infer permission from enrollment.
-        psql(
-          DATABASE,
-          `INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date)
+        psql(`INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date)
            VALUES(gen_random_uuid(),'${IDS.ada}','${IDS.harborOperation}','Ada','2000-01-01')
            ON CONFLICT(person_id,operation_id) DO UPDATE SET birth_date=excluded.birth_date;
            SELECT becomuna_auth.ensure_role_permission(
-             'f1000000-0000-4000-8000-000000000073','manage_delivery');`,
-        );
+             'f1000000-0000-4000-8000-000000000073','manage_delivery');`);
         await signIn('learner-a');
         const proposed = await client.POST(
           '/api/v1/classes/{classId}/study-group-creation-requests',
@@ -556,7 +356,6 @@ void test(
         assert.equal(hidden.response.status, 200, JSON.stringify(hidden.error));
         assert.equal(
           psql(
-            DATABASE,
             `SELECT count(*) FROM communication_messages m JOIN communication_threads t ON t.id=m.thread_id WHERE m.id='${postId}' AND t.study_group_id='${groupId}' AND m.hidden_at IS NOT NULL`,
           ).trim(),
           '1',
@@ -590,14 +389,12 @@ void test(
         assert.ok([403, 404].includes(cross.response.status));
         assert.equal(
           psql(
-            DATABASE,
             `SELECT count(*) FROM study_group_creation_requests WHERE id='${requestId}' AND state='approved' AND group_id='${groupId}'`,
           ).trim(),
           '1',
         );
         assert.equal(
           psql(
-            DATABASE,
             // Posts persist as canonical communication messages (migration 0056).
             `SELECT count(*) FROM communication_messages WHERE id='${postId}' AND hidden_at IS NOT NULL`,
           ).trim(),
@@ -605,14 +402,12 @@ void test(
         );
         assert.equal(
           psql(
-            DATABASE,
             `SELECT count(*) FROM calendar_events WHERE id='${occurrence.eventId}' AND state='cancelled'`,
           ).trim(),
           '1',
         );
         assert.equal(
           psql(
-            DATABASE,
             `SELECT count(*) FROM study_group_members WHERE group_id='${groupId}' AND state='active'`,
           ).trim(),
           '1',
@@ -725,7 +520,6 @@ void test(
         assert.ok([403, 404].includes(denied.response.status));
         assert.equal(
           psql(
-            DATABASE,
             `SELECT count(*) FROM communication_messages WHERE thread_id='${threadId}'`,
           ).trim(),
           '2',
@@ -745,55 +539,33 @@ void test(
         };
         // Catalog and delivery authority for the teacher, granted by the
         // organization administrator and accepted through the API.
-        const grants = [
-          {
-            assignmentId: 'f1000000-0000-4000-8000-0000000000e7',
-            roleCode: 'registrar' as const,
-            scopeKind: 'operation' as const,
-            scopeId: IDS.harborOperation,
-          },
-          {
-            assignmentId: 'f1000000-0000-4000-8000-0000000000ea',
-            roleCode: 'teacher' as const,
-            scopeKind: 'operation' as const,
-            scopeId: IDS.harborOperation,
-          },
-        ];
-        await signIn('staff-a');
-        for (const grant of grants) {
-          const granted = await client.POST(
-            '/api/v1/organizations/{organizationId}/role-assignments',
+        await grantAndAcceptRoles(api, {
+          organizationId: IDS.harbor,
+          operationId: IDS.harborOperation,
+          grantor: 'staff-a',
+          grantee: 'teacher-a',
+          personId: IDS.grace,
+          grants: [
             {
-              headers,
-              params: { path: { organizationId: IDS.harbor } },
-              body: {
-                ...grant,
-                personId: 'f1000000-0000-4000-8000-000000000021',
-              },
+              assignmentId: 'f1000000-0000-4000-8000-0000000000e7',
+              roleCode: 'registrar',
+              scopeKind: 'operation',
+              scopeId: IDS.harborOperation,
             },
-          );
-          assert.equal(
-            granted.response.status,
-            201,
-            JSON.stringify(granted.error),
-          );
-        }
-        await signIn('teacher-a');
-        for (const grant of grants) {
-          const accepted = await client.POST(
-            '/api/v1/role-assignments/{assignmentId}/acceptance',
-            { headers, params: { path: { assignmentId: grant.assignmentId } } },
-          );
-          assert.equal(
-            accepted.response.status,
-            200,
-            JSON.stringify(accepted.error),
-          );
-        }
-        const draft = await client.POST('/api/v1/curriculum/drafts', {
-          headers,
-          body: {
-            operationId: IDS.harborOperation,
+            {
+              assignmentId: 'f1000000-0000-4000-8000-0000000000ea',
+              roleCode: 'teacher',
+              scopeKind: 'operation',
+              scopeId: IDS.harborOperation,
+            },
+          ],
+        });
+        await publishCurriculum(api, {
+          organizationId: IDS.harbor,
+          operationId: IDS.harborOperation,
+          key: 'com-02-curriculum',
+          adoptForClassId: classId,
+          draft: {
             title: 'COM-02 live discussion',
             code: 'COM02-CHAT',
             revision: 1,
@@ -810,85 +582,22 @@ void test(
                 ],
               },
             ],
-            idempotencyKey: 'com-02-curriculum-draft',
           },
         });
-        assert.equal(draft.response.status, 200, JSON.stringify(draft.error));
-        const courseVersionId = draft.data?.courseVersionId;
-        assert.ok(courseVersionId);
-        const reviewed = await client.POST('/api/v1/curriculum/reviews', {
-          headers,
-          body: {
-            operationId: IDS.harborOperation,
-            courseVersionId,
-            decision: 'approved',
-            idempotencyKey: 'com-02-curriculum-review',
+        const session = await scheduleSession(api, {
+          organizationId: IDS.harbor,
+          operationId: IDS.harborOperation,
+          classId,
+          session: {
+            occurrenceId,
+            eventId,
+            calendarId: IDS.harborCalendar,
+            title: 'Live chat session',
+            startsAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+            endsAt: new Date(Date.now() + 30 * 60_000).toISOString(),
           },
         });
-        assert.equal(
-          reviewed.response.status,
-          200,
-          JSON.stringify(reviewed.error),
-        );
-        const published = await client.POST('/api/v1/curriculum/publications', {
-          headers,
-          body: {
-            operationId: IDS.harborOperation,
-            courseVersionId,
-            idempotencyKey: 'com-02-curriculum-publish',
-          },
-        });
-        assert.equal(
-          published.response.status,
-          200,
-          JSON.stringify(published.error),
-        );
-        const adopted = await client.POST(
-          '/api/v1/classes/{classId}/curriculum-adoptions',
-          {
-            headers,
-            params: { path: { classId } },
-            body: {
-              courseVersionId,
-              idempotencyKey: 'com-02-curriculum-adopt',
-            },
-          },
-        );
-        assert.equal(
-          adopted.response.status,
-          200,
-          JSON.stringify(adopted.error),
-        );
-        const scheduled = await client.POST(
-          '/api/v1/classes/{classId}/sessions',
-          {
-            headers,
-            params: { path: { classId } },
-            body: {
-              occurrenceId,
-              eventId,
-              calendarId: IDS.harborCalendar,
-              title: 'Live chat session',
-              startsAt: new Date(Date.now() - 5 * 60_000).toISOString(),
-              endsAt: new Date(Date.now() + 30 * 60_000).toISOString(),
-            },
-          },
-        );
-        assert.equal(
-          scheduled.response.status,
-          200,
-          JSON.stringify(scheduled.error),
-        );
-        const planned = await client.POST(
-          '/api/v1/class-sessions/{occurrenceId}/activity-plan/sync',
-          { headers, params: { path: { occurrenceId } } },
-        );
-        assert.equal(
-          planned.response.status,
-          200,
-          JSON.stringify(planned.error),
-        );
-        assert.equal(planned.data?.items.length, 1);
+        assert.equal(session.planItems, 1);
         const opened = await client.POST(
           '/api/v1/class-sessions/{occurrenceId}/open',
           {
@@ -940,13 +649,10 @@ void test(
         assert.equal(unjoined.data?.items.length, 0);
         // Synthetic joined-device evidence; device pairing has its own
         // canonical delivery acceptance, not a second chat identity.
-        psql(
-          DATABASE,
-          `INSERT INTO session_device_connections(id,run_id,participant_id,client_id,connected_at)
+        psql(`INSERT INTO session_device_connections(id,run_id,participant_id,client_id,connected_at)
            SELECT gen_random_uuid(),'${runId}',sp.id,gen_random_uuid(),clock_timestamp()
            FROM session_participants sp JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
-           WHERE sp.session_id='${occurrenceId}' AND ce.person_id='${learnerId}';`,
-        );
+           WHERE sp.session_id='${occurrenceId}' AND ce.person_id='${learnerId}';`);
         const joined = await client.GET(
           '/api/v1/me/communication-threads',
           inboxRequest,
@@ -1012,22 +718,16 @@ void test(
         assert.equal(closed.data?.items[0]?.state, 'closed');
         assert.equal(closed.data?.items[0]?.canPost, false);
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM communication_messages m
+          psql(`SELECT count(*) FROM communication_messages m
              JOIN communication_threads t ON t.id=m.thread_id
              JOIN session_delivery_runs r ON r.id=t.session_run_id
              WHERE t.id='${threadId}' AND r.id='${runId}'
-               AND r.state='ended' AND t.state='closed'`,
-          ).trim(),
+               AND r.state='ended' AND t.state='closed'`).trim(),
           '2',
         );
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM communication_read_states
-             WHERE message_id='${promptId}' AND person_id='${learnerId}'`,
-          ).trim(),
+          psql(`SELECT count(*) FROM communication_read_states
+             WHERE message_id='${promptId}' AND person_id='${learnerId}'`).trim(),
           '1',
         );
       });
@@ -1058,9 +758,7 @@ void test(
           });
         const unavailable = await submit();
         assert.equal(unavailable.statusCode, 422);
-        psql(
-          DATABASE,
-          `INSERT INTO operation_capabilities(id,operation_id,capability_id,capability_code,enabled)
+        psql(`INSERT INTO operation_capabilities(id,operation_id,capability_id,capability_code,enabled)
              SELECT 'f5000000-0000-4000-8000-000000000201','${IDS.fieldsOperation}',id,code,true
              FROM capabilities WHERE code='safeguarding_intake';
            INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
@@ -1068,8 +766,7 @@ void test(
              FROM role_assignments ra JOIN roles role ON role.id=ra.role_id
              JOIN entity_refs ref ON ref.id=ra.scope_id
              WHERE ra.person_id='${IDS.owen}' AND role.code='registrar'
-               AND ref.kind='operation' AND ref.operation_id='${IDS.fieldsOperation}' LIMIT 1;`,
-        );
+               AND ref.kind='operation' AND ref.operation_id='${IDS.fieldsOperation}' LIMIT 1;`);
         const first = await submit();
         assert.equal(first.statusCode, 200, first.body);
         const receipt = first.json<{
@@ -1188,30 +885,21 @@ void test(
           assert.equal(transition.json<{ state: string }>().state, nextState);
         }
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT c.state||'|'||count(e.id)::text
+          psql(`SELECT c.state||'|'||count(e.id)::text
              FROM safeguarding_cases c
              JOIN safeguarding_reports r ON r.case_id=c.id
              JOIN safeguarding_events e ON e.case_id=c.id
              WHERE r.id='${receipt.reportId}' AND c.id='${caseId}'
-             GROUP BY c.state`,
-          ).trim(),
+             GROUP BY c.state`).trim(),
           'closed|4',
         );
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM safeguarding_case_access
-             WHERE case_id='${caseId}' AND person_id='${IDS.milo}'`,
-          ).trim(),
+          psql(`SELECT count(*) FROM safeguarding_case_access
+             WHERE case_id='${caseId}' AND person_id='${IDS.milo}'`).trim(),
           '0',
         );
-        psql(
-          DATABASE,
-          `UPDATE operation_capabilities SET enabled=false WHERE id='f5000000-0000-4000-8000-000000000201';
-           UPDATE role_assignments SET revoked_at=now() WHERE id='f5000000-0000-4000-8000-000000000202';`,
-        );
+        psql(`UPDATE operation_capabilities SET enabled=false WHERE id='f5000000-0000-4000-8000-000000000201';
+           UPDATE role_assignments SET revoked_at=now() WHERE id='f5000000-0000-4000-8000-000000000202';`);
       });
       let submissionId = '';
       let evaluationId = '';
@@ -1248,7 +936,6 @@ void test(
         assert.equal(disabled.response.status, 403);
 
         const sessionsBefore = psql(
-          DATABASE,
           'SELECT count(*) FROM auth_sessions',
         ).trim();
         const invalidScope = await client.POST('/api/v1/auth/sessions', {
@@ -1261,7 +948,7 @@ void test(
           'invalid_request',
         );
         assert.equal(
-          psql(DATABASE, 'SELECT count(*) FROM auth_sessions').trim(),
+          psql('SELECT count(*) FROM auth_sessions').trim(),
           sessionsBefore,
         );
 
@@ -1313,7 +1000,6 @@ void test(
         assert.equal(partial.complete, false);
         assert.equal(typeof partial.nextCursor, 'string');
         const creditModes = psql(
-          DATABASE,
           `SELECT credit_mode FROM class_enrollments WHERE person_id = '${IDS.ada}' ORDER BY class_id`,
         ).trim();
         assert.equal(creditModes, 'noncredit\nnoncredit');
@@ -1346,7 +1032,7 @@ void test(
         assert.equal(otherClass.response.status, 404);
 
         const calendarOptions = {
-          baseUrl: `http://127.0.0.1:${apiPort}`,
+          baseUrl,
           accessToken: credentials.accessToken,
         };
         const calendar = await exportClassCalendar(calendarOptions, {
@@ -1416,7 +1102,6 @@ void test(
         assert.equal(conflict.response.status, 409);
         assert.equal(becomunaError(conflict.error)?.code, 'conflict');
         const stored = psql(
-          DATABASE,
           `SELECT count(*) FROM submissions WHERE id = '${submissionId}' AND state = 'submitted'`,
         ).trim();
         assert.equal(stored, '1');
@@ -1471,7 +1156,6 @@ void test(
         assert.equal(upper.response.status, 200);
         assert.equal(upper.data?.workspace.organizationId, IDS.harbor);
         const sessionsBeforeScope = psql(
-          DATABASE,
           'SELECT count(*) FROM auth_sessions',
         ).trim();
         const rejectedScope = await client.POST('/api/v1/auth/sessions', {
@@ -1483,7 +1167,7 @@ void test(
         });
         assert.equal(rejectedScope.response.status, 404);
         assert.equal(
-          psql(DATABASE, 'SELECT count(*) FROM auth_sessions').trim(),
+          psql('SELECT count(*) FROM auth_sessions').trim(),
           sessionsBeforeScope,
         );
         const unresolved = await client.GET('/api/v1/auth/sessions/current');
@@ -1502,19 +1186,13 @@ void test(
           },
         });
         assert.equal(wrongSite.response.status, 404);
-        psql(
-          DATABASE,
-          `UPDATE role_assignments SET valid_to = now() - interval '1 minute'
-           WHERE id = 'f1000000-0000-4000-8000-00000000008c'`,
-        );
+        psql(`UPDATE role_assignments SET valid_to = now() - interval '1 minute'
+           WHERE id = 'f1000000-0000-4000-8000-00000000008c'`);
         const revoked = await client.GET('/api/v1/auth/sessions/current');
         assert.equal(revoked.data?.workspace.state, 'resolved');
         assert.equal(revoked.data?.workspace.organizationId, IDS.harbor);
-        psql(
-          DATABASE,
-          `UPDATE role_assignments SET valid_to = NULL
-           WHERE id = 'f1000000-0000-4000-8000-00000000008c'`,
-        );
+        psql(`UPDATE role_assignments SET valid_to = NULL
+           WHERE id = 'f1000000-0000-4000-8000-00000000008c'`);
         const restoredScope = await client.GET('/api/v1/auth/sessions/current');
         assert.equal(restoredScope.data?.workspace.state, 'selection_required');
         const blockedTeaching = await client.GET('/api/v1/teaching-classes');
@@ -1541,7 +1219,7 @@ void test(
           },
         );
         assert.equal(otherRoster.response.status, 404);
-        workspaceOrganization = IDS.harbor;
+        selectOrganization(IDS.harbor);
         const harborWorkspace = await client.GET(
           '/api/v1/auth/sessions/current',
           {
@@ -1690,7 +1368,6 @@ void test(
         );
         assert.equal(gradedAgain.response.status, 200);
         const gradeRows = psql(
-          DATABASE,
           `SELECT count(*) FROM evaluation_revisions WHERE id = '${gradeRevision}' AND points = 18.5 AND released_at IS NULL`,
         ).trim();
         assert.equal(gradeRows, '1');
@@ -1738,7 +1415,7 @@ void test(
         );
         assert.equal(released.response.status, 200);
         assert.equal(field(released.data ?? {}, 'state'), 'released');
-        workspaceOrganization = IDS.harbor;
+        selectOrganization(IDS.harbor);
         const review = await client.GET(
           '/api/v1/classes/{classId}/submissions',
           { params: { path: { classId: IDS.writing } } },
@@ -1760,7 +1437,6 @@ void test(
         assert.equal(gradebook.response.status, 200);
         assert.equal(gradebook.data?.items.length, 1);
         const releasedPoints = psql(
-          DATABASE,
           `SELECT points::text FROM evaluation_revisions WHERE id = '${gradeRevision}'`,
         ).trim();
         assert.equal(
@@ -1768,17 +1444,14 @@ void test(
           releasedPoints,
         );
         assert.equal(Number(releasedPoints), 18.5);
-        const awards = psql(
-          DATABASE,
-          'SELECT count(*) FROM credit_awards',
-        ).trim();
+        const awards = psql('SELECT count(*) FROM credit_awards').trim();
         assert.equal(awards, '0');
         assert.equal(evaluationId.length > 0, true);
       });
 
       await test('REF-04b missing work for past-due assignment work', async () => {
         await signIn('teacher-a');
-        workspaceOrganization = IDS.harbor;
+        selectOrganization(IDS.harbor);
         // A published assignment already past due, with nothing submitted.
         const missingIds = {
           assignment: 'f1350000-0000-4000-8000-000000000001',
@@ -1787,9 +1460,7 @@ void test(
           item: 'f1350000-0000-4000-8000-000000000004',
           evaluation: 'f1350000-0000-4000-8000-000000000005',
         };
-        psql(
-          DATABASE,
-          `WITH ce AS (
+        psql(`WITH ce AS (
              SELECT id FROM class_enrollments
              WHERE class_id='${IDS.writing}' AND person_id='${IDS.ada}' AND state='active'
              LIMIT 1),
@@ -1803,8 +1474,7 @@ void test(
            rc AS (INSERT INTO assignment_recipients(id,assignment_revision_id,class_enrollment_id)
              SELECT '${missingIds.recipient}','${missingIds.revision}',ce.id FROM ce)
            INSERT INTO evaluations(id,item_id,administration_key,class_enrollment_id,class_id)
-           SELECT '${missingIds.evaluation}','${missingIds.item}','none',ce.id,'${IDS.writing}' FROM ce`,
-        );
+           SELECT '${missingIds.evaluation}','${missingIds.item}','none',ce.id,'${IDS.writing}' FROM ce`);
         const outstanding = await client.GET(
           '/api/v1/classes/{classId}/outstanding-work',
           { params: { path: { classId: IDS.writing } } },
@@ -1853,23 +1523,17 @@ void test(
           assert.equal(recorded.data?.disposition, 'missing');
         }
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) || '|' || bool_and(released_at IS NOT NULL)
+          psql(`SELECT count(*) || '|' || bool_and(released_at IS NOT NULL)
                FROM evaluation_revisions
-              WHERE evaluation_id='${missingIds.evaluation}' AND disposition='missing'`,
-          ).trim(),
+              WHERE evaluation_id='${missingIds.evaluation}' AND disposition='missing'`).trim(),
           '1|true',
         );
         // The grade producer notified Ada that work is missing.
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM notifications
+          psql(`SELECT count(*) FROM notifications
               WHERE person_id='${IDS.ada}' AND kind='academic'
                 AND payload->>'event'='missing'
-                AND payload->>'evaluationId'='${missingIds.evaluation}'`,
-          ).trim(),
+                AND payload->>'evaluationId'='${missingIds.evaluation}'`).trim(),
           '1',
         );
         const readback = await client.GET(
@@ -1899,7 +1563,7 @@ void test(
 
       await test('REF-04c class announcements and organization alerts', async () => {
         await signIn('teacher-a');
-        workspaceOrganization = IDS.harbor;
+        selectOrganization(IDS.harbor);
         const announcementBody = {
           title: 'Field trip on Friday',
           body: 'Bring a packed lunch.',
@@ -1931,12 +1595,9 @@ void test(
         );
         assert.equal(conflicting.response.status, 409);
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM notifications
+          psql(`SELECT count(*) FROM notifications
               WHERE person_id='${IDS.ada}' AND kind='announcement'
-                AND payload->>'announcementId'='${announcementId}'`,
-          ).trim(),
+                AND payload->>'announcementId'='${announcementId}'`).trim(),
           '1',
         );
         await signIn('learner-a');
@@ -1960,11 +1621,8 @@ void test(
         );
         assert.equal(learnerPost.response.status, 404);
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM class_announcements
-              WHERE class_id='${IDS.writing}'`,
-          ).trim(),
+          psql(`SELECT count(*) FROM class_announcements
+              WHERE class_id='${IDS.writing}'`).trim(),
           '1',
         );
         await signIn('outsider');
@@ -1974,24 +1632,21 @@ void test(
         );
         assert.equal(hidden.response.status, 404);
         await signIn('teacher-a');
-        workspaceOrganization = IDS.harbor;
+        selectOrganization(IDS.harbor);
         const withdrawn = await client.POST(
           '/api/v1/class-announcements/{announcementId}/withdraw',
           { params: { path: { announcementId: announcementId ?? '' } } },
         );
         assert.equal(withdrawn.response.status, 200);
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM notifications
+          psql(`SELECT count(*) FROM notifications
               WHERE payload->>'announcementId'='${announcementId}'
-                AND state <> 'archived'`,
-          ).trim(),
+                AND state <> 'archived'`).trim(),
           '0',
         );
 
         await signIn('teacher-a');
-        workspaceOrganization = IDS.harbor;
+        selectOrganization(IDS.harbor);
         const teacherAlert = await client.POST(
           '/api/v1/organizations/{organizationId}/alerts',
           {
@@ -2005,11 +1660,11 @@ void test(
         );
         assert.equal(teacherAlert.response.status, 404);
         assert.equal(
-          psql(DATABASE, 'SELECT count(*) FROM organization_alerts').trim(),
+          psql('SELECT count(*) FROM organization_alerts').trim(),
           '0',
         );
         await signIn('staff-a');
-        workspaceOrganization = IDS.harbor;
+        selectOrganization(IDS.harbor);
         const sent = await client.POST(
           '/api/v1/organizations/{organizationId}/alerts',
           {
@@ -2024,15 +1679,12 @@ void test(
         assert.equal(sent.response.status, 200, JSON.stringify(sent.error));
         const alertId = sent.data?.alertId ?? '';
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT a.recipient_count = count(n.id) AND count(n.id) > 0
+          psql(`SELECT a.recipient_count = count(n.id) AND count(n.id) > 0
                FROM organization_alerts a
                JOIN notifications n
                  ON n.kind='safety' AND n.payload->>'alertId'=a.id::text
               WHERE a.id='${alertId}'
-              GROUP BY a.recipient_count`,
-          ).trim(),
+              GROUP BY a.recipient_count`).trim(),
           't',
         );
         const listed = await client.GET(
@@ -2080,11 +1732,8 @@ void test(
           [endpoint],
         );
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM notification_push_subscriptions
-              WHERE person_id='${IDS.ada}' AND revoked_at IS NULL`,
-          ).trim(),
+          psql(`SELECT count(*) FROM notification_push_subscriptions
+              WHERE person_id='${IDS.ada}' AND revoked_at IS NULL`).trim(),
           '1',
         );
         // Another person cannot see the subscription or remove it.
@@ -2099,7 +1748,7 @@ void test(
         assert.equal(notRemoved.data?.removed, false);
         // An urgent alert is queued as a push for the subscribed learner.
         await signIn('staff-a');
-        workspaceOrganization = IDS.harbor;
+        selectOrganization(IDS.harbor);
         const sent = await client.POST(
           '/api/v1/organizations/{organizationId}/alerts',
           {
@@ -2113,13 +1762,10 @@ void test(
         );
         assert.equal(sent.response.status, 200, JSON.stringify(sent.error));
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM notification_deliveries d
+          psql(`SELECT count(*) FROM notification_deliveries d
               JOIN notifications n ON n.id=d.notification_id
               WHERE n.person_id='${IDS.ada}' AND d.channel='push'
-                AND n.payload->>'alertId'='${sent.data?.alertId ?? ''}'`,
-          ).trim(),
+                AND n.payload->>'alertId'='${sent.data?.alertId ?? ''}'`).trim(),
           '1',
         );
         await signIn('learner-a');
@@ -2134,11 +1780,8 @@ void test(
         );
         assert.equal(again.data?.removed, false);
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM notification_push_subscriptions
-              WHERE person_id='${IDS.ada}' AND revoked_at IS NULL`,
-          ).trim(),
+          psql(`SELECT count(*) FROM notification_push_subscriptions
+              WHERE person_id='${IDS.ada}' AND revoked_at IS NULL`).trim(),
           '0',
         );
       });
@@ -2251,7 +1894,6 @@ void test(
         const statuses = raced.map((result) => result.response.status).sort();
         assert.deepEqual(statuses, [201, 409]);
         const preserved = psql(
-          DATABASE,
           `SELECT count(*) FROM conference_bookings WHERE slot_id = '${IDS.slotB}' AND state = 'booked'`,
         ).trim();
         assert.equal(preserved, '1');
@@ -2310,7 +1952,6 @@ void test(
         );
         assert.equal(failedReplacement.response.status, 409);
         const preservedReplacement = psql(
-          DATABASE,
           `SELECT state FROM conference_bookings WHERE id = '${replacementId}'`,
         ).trim();
         assert.equal(preservedReplacement, 'booked');
@@ -2320,26 +1961,22 @@ void test(
         );
         assert.equal(cancelled.response.status, 200);
         const cancelledState = psql(
-          DATABASE,
           `SELECT state FROM conference_bookings WHERE id = '${replacementId}'`,
         ).trim();
         assert.equal(cancelledState, 'cancelled');
-        const bookingEvents = psql(
-          DATABASE,
-          `SELECT count(*) FROM domain_events
+        const bookingEvents = psql(`SELECT count(*) FROM domain_events
            WHERE aggregate_type = 'conference_booking'
              AND aggregate_id IN ('${bookingId}', '${replacementId}')
              AND event_kind IN (
                'conference.booking.created',
                'conference.booking.cancelled'
-             )`,
-        ).trim();
+             )`).trim();
         assert.equal(Number(bookingEvents) >= 2, true);
       });
 
       await test('API-E2E-06 teacher conference lifecycle and restricted follow-up', async () => {
         await signIn('teacher-a');
-        workspaceOrganization = IDS.harbor;
+        selectOrganization(IDS.harbor);
         const created = await client.POST('/api/v1/conference-series', {
           body: {
             operationId: IDS.harborOperation,
@@ -2481,16 +2118,13 @@ void test(
           currentBooking,
         );
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM conference_bookings
-              WHERE id='${bookingId}' AND learner_id='${IDS.ada}'`,
-          ).trim(),
+          psql(`SELECT count(*) FROM conference_bookings
+              WHERE id='${bookingId}' AND learner_id='${IDS.ada}'`).trim(),
           '1',
         );
 
         await signIn('teacher-a');
-        workspaceOrganization = IDS.harbor;
+        selectOrganization(IDS.harbor);
         const prepared = await client.POST(
           '/api/v1/conference-bookings/{bookingId}/preparation',
           {
@@ -2602,13 +2236,10 @@ void test(
         assert.equal(notification.kind, 'reminder');
         assert.equal(notification.state, 'unread');
         const notificationId = notification.id;
-        const producerEventId = psql(
-          DATABASE,
-          `SELECT id FROM domain_events
+        const producerEventId = psql(`SELECT id FROM domain_events
             WHERE aggregate_id='${bookingId}'
               AND aggregate_type='conference_booking'
-              AND event_kind='conference.booking.created'`,
-        ).trim();
+              AND event_kind='conference.booking.created'`).trim();
         assert.ok(producerEventId);
         assert.deepEqual(notification.payload, {
           source: 'conference_booking',
@@ -2617,13 +2248,10 @@ void test(
           eventKind: 'conference.booking.created',
         });
         const persistedNotification: unknown = JSON.parse(
-          psql(
-            DATABASE,
-            `SELECT jsonb_build_object(
+          psql(`SELECT jsonb_build_object(
                'personId', person_id, 'kind', kind,
                'state', state, 'payload', payload
-             ) FROM notifications WHERE id='${notificationId}'`,
-          ),
+             ) FROM notifications WHERE id='${notificationId}'`),
         );
         assert.deepEqual(persistedNotification, {
           personId: IDS.ruth,
@@ -2666,7 +2294,6 @@ void test(
         }
         assert.equal(
           psql(
-            DATABASE,
             `SELECT state FROM notifications WHERE id='${notificationId}'`,
           ).trim(),
           'unread',
@@ -2679,11 +2306,8 @@ void test(
         assert.equal(
           unreadBefore.data?.unread,
           Number(
-            psql(
-              DATABASE,
-              `SELECT count(*) FROM notifications
-                WHERE person_id='${IDS.ruth}' AND state='unread'`,
-            ).trim(),
+            psql(`SELECT count(*) FROM notifications
+                WHERE person_id='${IDS.ruth}' AND state='unread'`).trim(),
           ),
         );
         const unreadFeed = await client.GET('/api/v1/me/notifications', {
@@ -2737,11 +2361,8 @@ void test(
           ),
         );
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM notifications
-              WHERE id='${notificationId}' AND state='read'`,
-          ).trim(),
+          psql(`SELECT count(*) FROM notifications
+              WHERE id='${notificationId}' AND state='read'`).trim(),
           '1',
         );
         const unreadAgain = await client.POST(
@@ -2761,7 +2382,6 @@ void test(
         assert.ok((readAll.data?.read ?? 0) >= 1);
         assert.equal(
           psql(
-            DATABASE,
             `SELECT state FROM notifications WHERE id='${notificationId}'`,
           ).trim(),
           'read',
@@ -2784,7 +2404,6 @@ void test(
         assert.equal(readAfterDismiss.response.status, 404);
         assert.equal(
           psql(
-            DATABASE,
             `SELECT state FROM notifications WHERE id='${notificationId}'`,
           ).trim(),
           'archived',
@@ -2816,11 +2435,8 @@ void test(
         assert.equal(quiet.data?.quietHours?.endsAt, '07:00');
         assert.equal(quiet.data?.quietHours?.timeZone, 'America/Chicago');
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT to_char(starts_at,'HH24:MI')||'|'||to_char(ends_at,'HH24:MI')||'|'||time_zone
-               FROM notification_quiet_hours WHERE person_id='${IDS.ruth}'`,
-          ).trim(),
+          psql(`SELECT to_char(starts_at,'HH24:MI')||'|'||to_char(ends_at,'HH24:MI')||'|'||time_zone
+               FROM notification_quiet_hours WHERE person_id='${IDS.ruth}'`).trim(),
           '21:30|07:00|America/Chicago',
         );
         const quietRead = await client.GET(
@@ -2841,7 +2457,6 @@ void test(
         assert.equal(cleared.data?.quietHours, null);
         assert.equal(
           psql(
-            DATABASE,
             `SELECT count(*) FROM notification_quiet_hours WHERE person_id='${IDS.ruth}'`,
           ).trim(),
           '0',
@@ -2885,11 +2500,8 @@ void test(
           },
         );
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT cadence||'|'||to_char(send_at,'HH24:MI')||'|'||weekday||'|'||time_zone
-               FROM notification_digest_schedules WHERE person_id='${IDS.ruth}'`,
-          ).trim(),
+          psql(`SELECT cadence||'|'||to_char(send_at,'HH24:MI')||'|'||weekday||'|'||time_zone
+               FROM notification_digest_schedules WHERE person_id='${IDS.ruth}'`).trim(),
           'weekly|17:30|5|Europe/London',
         );
         const daily = await client.PUT('/api/v1/me/notification-digest', {
@@ -2911,40 +2523,32 @@ void test(
         assert.equal(digestCleared.data?.digest, null);
         assert.equal(
           psql(
-            DATABASE,
             `SELECT count(*) FROM notification_digest_schedules WHERE person_id='${IDS.ruth}'`,
           ).trim(),
           '0',
         );
-        const persisted = psql(
-          DATABASE,
-          `SELECT b.state, count(DISTINCT n.id), max(de.event_kind),
+        const persisted =
+          psql(`SELECT b.state, count(DISTINCT n.id), max(de.event_kind),
                    count(DISTINCT intent.id)
              FROM conference_bookings b
              LEFT JOIN conference_notes n ON n.booking_id=b.id
              LEFT JOIN domain_events de ON de.aggregate_id=b.id
            LEFT JOIN notifications intent ON intent.payload->>'bookingId'=b.id::text
              WHERE b.id='${bookingId}'
-             GROUP BY b.state`,
-        ).trim();
+             GROUP BY b.state`).trim();
         assert.match(
           persisted,
           /^completed\|2\|conference\.booking\.created\|1$/,
         );
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM support_actions
-             WHERE action='Review next writing steps' AND state='pending'`,
-          ).trim(),
+          psql(`SELECT count(*) FROM support_actions
+             WHERE action='Review next writing steps' AND state='pending'`).trim(),
           '1',
         );
       });
 
       await test('API-E2E-07 and 15 formal SIS, restricted records and workspaces', async () => {
-        psql(
-          DATABASE,
-          `INSERT INTO capabilities(id,code,name) VALUES
+        psql(`INSERT INTO capabilities(id,code,name) VALUES
                ('f5000000-0000-4000-8000-000000000101','institutional_academic_record','Academic records')
              ON CONFLICT (code) DO NOTHING;
              INSERT INTO operation_capabilities(id,operation_id,capability_id,capability_code,enabled)
@@ -2986,11 +2590,10 @@ void test(
              INSERT INTO physical_presence(id,block_id,enrollment_id,person_id,recorded_by,arrived_at)
              VALUES ('f5000000-0000-4000-8000-00000000010b','f5000000-0000-4000-8000-00000000010a',
                '${IDS.fieldsEnrollment}','${IDS.milo}','${IDS.sam}',now()-interval '45 minutes')
-             ON CONFLICT DO NOTHING;`,
-        );
+             ON CONFLICT DO NOTHING;`);
 
         await signIn('teacher-b');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const year = await client.POST('/api/v1/academic-years', {
           body: {
             operationId: IDS.fieldsOperation,
@@ -3050,18 +2653,16 @@ void test(
 
         // Evidence belongs to the physical site's local day, not the
         // database session's date or the calendar's time zone.
-        const [attendanceDate, otherDate] = psql(
-          DATABASE,
-          `SELECT (p.arrived_at AT TIME ZONE site.timezone)::date,
+        const [attendanceDate, otherDate] =
+          psql(`SELECT (p.arrived_at AT TIME ZONE site.timezone)::date,
                   (p.arrived_at AT TIME ZONE site.timezone)::date - 1
            FROM physical_presence p
            JOIN supervision_blocks sb ON sb.id=p.block_id
            JOIN spaces sp ON sp.id=sb.space_id
            JOIN sites site ON site.id=sp.site_id
-           WHERE p.id='f5000000-0000-4000-8000-00000000010b'`,
-        )
-          .trim()
-          .split('|');
+           WHERE p.id='f5000000-0000-4000-8000-00000000010b'`)
+            .trim()
+            .split('|');
         assert.ok(attendanceDate);
         assert.ok(otherDate);
         const mismatchedAttendance = await client.POST(
@@ -3078,12 +2679,9 @@ void test(
         );
         assert.equal(mismatchedAttendance.response.status, 422);
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM daily_attendance
+          psql(`SELECT count(*) FROM daily_attendance
              WHERE enrollment_id='${IDS.fieldsEnrollment}'
-               AND attendance_date='${otherDate}'`,
-          ).trim(),
+               AND attendance_date='${otherDate}'`).trim(),
           '0',
         );
         const attendance = await client.POST('/api/v1/daily-attendance', {
@@ -3156,16 +2754,13 @@ void test(
         });
         assert.equal(staleCorrection.response.status, 422);
         const attendanceRows: unknown = JSON.parse(
-          psql(
-            DATABASE,
-            `SELECT json_agg(json_build_object(
+          psql(`SELECT json_agg(json_build_object(
                 'id', id, 'state', state, 'isCurrent', is_current,
                 'supersedesId', supersedes_id
               ) ORDER BY is_current)
               FROM daily_attendance
               WHERE enrollment_id='${IDS.fieldsEnrollment}'
-                AND attendance_date='${attendanceDate}'`,
-          ),
+                AND attendance_date='${attendanceDate}'`),
         );
         assert.deepEqual(attendanceRows, [
           {
@@ -3227,11 +2822,9 @@ void test(
           supersedesId: null,
         });
 
-        const originalSnapshot = psql(
-          DATABASE,
-          `SELECT snapshot::text FROM academic_record_issuances
-             WHERE id='${issuanceId}'`,
-        ).trim();
+        const originalSnapshot =
+          psql(`SELECT snapshot::text FROM academic_record_issuances
+             WHERE id='${issuanceId}'`).trim();
         const replay = await client.POST('/api/v1/academic-transcripts', {
           body: {
             studentRecordId,
@@ -3242,9 +2835,7 @@ void test(
         assert.equal(replay.response.status, 200);
         assert.deepEqual(replay.data, transcript.data);
 
-        psql(
-          DATABASE,
-          `UPDATE class_outcomes SET is_current=false
+        psql(`UPDATE class_outcomes SET is_current=false
                WHERE id='f5000000-0000-4000-8000-000000000106';
            INSERT INTO class_outcomes(
                id,class_enrollment_id,kind,result,policy_version_id,actor_id,
@@ -3254,8 +2845,7 @@ void test(
                'grade','{"grade":"A-"}','f5000000-0000-4000-8000-000000000104',
                '${IDS.owen}',now(),'f5000000-0000-4000-8000-000000000106',true,
                'f5000000-0000-4000-8000-000000000105','${IDS.fieldsClass}'
-             );`,
-        );
+             );`);
         const correctedGrade = await client.POST(
           '/api/v1/official-academic-grades',
           {
@@ -3316,17 +2906,12 @@ void test(
           [400, 409, 422].includes(staleTranscriptCorrection.response.status),
         );
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT snapshot::text FROM academic_record_issuances
-               WHERE id='${issuanceId}'`,
-          ).trim(),
+          psql(`SELECT snapshot::text FROM academic_record_issuances
+               WHERE id='${issuanceId}'`).trim(),
           originalSnapshot,
         );
 
-        psql(
-          DATABASE,
-          `INSERT INTO requirements(id,owner_id,code,title)
+        psql(`INSERT INTO requirements(id,owner_id,code,title)
              VALUES ('f5000000-0000-4000-8000-000000000111','f1000000-0000-4000-8000-000000000002',
                'composition-credit','Composition credit');
              INSERT INTO requirement_versions(id,requirement_id,revision,criteria,state)
@@ -3340,8 +2925,7 @@ void test(
                id,student_record_id,requirement_set_id,requirement_key,credit_award_id,decided_by,decided_at
              ) VALUES ('f5000000-0000-4000-8000-000000000115','${studentRecordId}',
                'f5000000-0000-4000-8000-000000000113','composition-credit','${creditAwardId}',
-               '${IDS.owen}',now());`,
-        );
+               '${IDS.owen}',now());`);
         const eligibility = await client.GET('/api/v1/graduation-eligibility', {
           params: {
             query: {
@@ -3399,19 +2983,13 @@ void test(
         const supportId = field(support.data ?? {}, 'supportPlanId');
         assert.deepEqual(
           JSON.parse(
-            psql(
-              DATABASE,
-              `SELECT details FROM health_visits WHERE id='${healthId}'`,
-            ),
+            psql(`SELECT details FROM health_visits WHERE id='${healthId}'`),
           ),
           healthDetails,
         );
         assert.deepEqual(
           JSON.parse(
-            psql(
-              DATABASE,
-              `SELECT goals FROM support_plans WHERE id='${supportId}'`,
-            ),
+            psql(`SELECT goals FROM support_plans WHERE id='${supportId}'`),
           ),
           goals,
         );
@@ -3456,7 +3034,6 @@ void test(
         assert.deepEqual(
           JSON.parse(
             psql(
-              DATABASE,
               `SELECT details FROM safeguarding_cases WHERE id='${safeguardingId}'`,
             ),
           ),
@@ -3478,7 +3055,7 @@ void test(
         });
 
         await signIn('teacher-a');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const deniedSensitiveRead = await client.GET(
           '/api/v1/restricted-student-records',
           {
@@ -3497,7 +3074,7 @@ void test(
         });
 
         await signIn('teacher-b');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const query = { operationId: IDS.fieldsOperation };
         const students = await client.GET('/api/v1/academic-students', {
           params: { query },
@@ -3525,11 +3102,9 @@ void test(
         assert.equal(issued.studentRecordId, studentRecordId);
         assert.equal(issued.learnerId, IDS.milo);
         assert.equal(issued.supersedesId, issuanceId);
-        const persistedSnapshot = psql(
-          DATABASE,
-          `SELECT snapshot::text FROM academic_record_issuances
-             WHERE id='${correctedIssuanceId}'`,
-        ).trim();
+        const persistedSnapshot =
+          psql(`SELECT snapshot::text FROM academic_record_issuances
+             WHERE id='${correctedIssuanceId}'`).trim();
         assert.deepEqual(issued.snapshot, JSON.parse(persistedSnapshot));
         assert.equal(issued.snapshot.student_number, 'FIELDS-2026-0001');
         assert.equal(issued.snapshot.grades.length, 1);
@@ -3544,19 +3119,13 @@ void test(
         assert.equal(identity.operation_id, IDS.fieldsOperation);
         assert.equal(
           identity.student_name,
-          psql(
-            DATABASE,
-            `SELECT concat_ws(' ',given_name,family_name)
-               FROM persons WHERE id='${IDS.milo}'`,
-          ).trim(),
+          psql(`SELECT concat_ws(' ',given_name,family_name)
+               FROM persons WHERE id='${IDS.milo}'`).trim(),
         );
         assert.equal(
           identity.issuer_name,
-          psql(
-            DATABASE,
-            `SELECT coalesce(legal_name,name) FROM organizations
-               WHERE id='${IDS.fields}'`,
-          ).trim(),
+          psql(`SELECT coalesce(legal_name,name) FROM organizations
+               WHERE id='${IDS.fields}'`).trim(),
         );
         const coursework = issued.snapshot.grades[0]?.metadata;
         assert.ok(coursework);
@@ -3566,7 +3135,6 @@ void test(
         assert.equal(
           coursework.class_title,
           psql(
-            DATABASE,
             `SELECT title FROM classes WHERE id='${IDS.fieldsClass}'`,
           ).trim(),
         );
@@ -3582,22 +3150,16 @@ void test(
         assert.ok(original);
         assert.deepEqual(original.snapshot, JSON.parse(originalSnapshot));
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT grade_id FROM academic_record_grade_pins
-               WHERE issuance_id='${correctedIssuanceId}'`,
-          ).trim(),
+          psql(`SELECT grade_id FROM academic_record_grade_pins
+               WHERE issuance_id='${correctedIssuanceId}'`).trim(),
           field(correctedGrade.data ?? {}, 'officialGradeId'),
         );
 
-        const formalRead = psql(
-          DATABASE,
-          `SELECT
+        const formalRead = psql(`SELECT
               (SELECT count(*) FROM academic_record_issuances WHERE student_record_id='${studentRecordId}') AS issuances,
               (SELECT count(*) FROM official_academic_grades WHERE student_record_id='${studentRecordId}') AS grades,
               (SELECT count(*) FROM daily_attendance WHERE enrollment_id='${IDS.fieldsEnrollment}') AS attendance,
-              (SELECT count(*) FROM credit_awards WHERE student_record_id='${studentRecordId}') AS credits`,
-        ).trim();
+              (SELECT count(*) FROM credit_awards WHERE student_record_id='${studentRecordId}') AS credits`).trim();
         assert.equal(formalRead, '2|2|2|1');
 
         await signIn('learner-b');
@@ -3605,20 +3167,18 @@ void test(
         assert.equal(learnerWorkspace.response.status, 200);
         assert.equal(Boolean(learnerWorkspace.data?.sections), true);
         await signIn('teacher-a');
-        workspaceOrganization = IDS.harbor;
+        selectOrganization(IDS.harbor);
         const teacherWorkspace = await client.GET('/api/v1/workspaces/me');
         assert.equal(teacherWorkspace.response.status, 200);
         await signIn('guardian-a');
         const guardianWorkspace = await client.GET('/api/v1/workspaces/me');
         assert.equal(guardianWorkspace.response.status, 200);
         await signIn('teacher-b');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const registrarWorkspace = await client.GET('/api/v1/workspaces/me');
         assert.equal(registrarWorkspace.response.status, 200);
 
-        psql(
-          DATABASE,
-          `INSERT INTO staff_assignments(
+        psql(`INSERT INTO staff_assignments(
                id,operation_id,person_id,role,valid_from,valid_to
              ) VALUES (
                'f5000000-0000-4000-8000-000000000120','${IDS.fieldsOperation}','${IDS.sam}',
@@ -3646,10 +3206,9 @@ void test(
                ('f5000000-0000-4000-8000-000000000123','${IDS.ruth}','announcement',
                 '{"title":"First","position":1,"effectiveFrom":"2020-01-01T00:00:00Z"}','unread'),
                ('f5000000-0000-4000-8000-000000000124','${IDS.ruth}','announcement',
-                '{"title":"Future","position":0,"effectiveFrom":"2099-01-01T00:00:00Z"}','unread');`,
-        );
+                '{"title":"Future","position":0,"effectiveFrom":"2099-01-01T00:00:00Z"}','unread');`);
         await signIn('staff-a');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const pickup = await client.POST('/api/v1/pickup-decisions', {
           body: {
             presenceId: 'f5000000-0000-4000-8000-00000000010b',
@@ -3677,9 +3236,7 @@ void test(
         const chess = 'f5000000-0000-4000-8000-000000000201';
         const algebra = 'f5000000-0000-4000-8000-000000000205';
         const closed = 'f5000000-0000-4000-8000-000000000206';
-        psql(
-          DATABASE,
-          `INSERT INTO classes(id,deployment_id,title,state,delivery_mode)
+        psql(`INSERT INTO classes(id,deployment_id,title,state,delivery_mode)
              VALUES ('${chess}','${IDS.fieldsDeployment}','Chess','active','onsite'),
                ('${algebra}','${IDS.fieldsDeployment}','Algebra','active','onsite'),
                ('${closed}','${IDS.fieldsDeployment}','Closed studio','active','onsite');
@@ -3691,11 +3248,10 @@ void test(
            INSERT INTO guardian_authorities(
              id,guardian_id,dependent_id,scope,verified_by,valid_from
            ) VALUES ('f5000000-0000-4000-8000-000000000202','${IDS.ruth}','${IDS.milo}',
-             '{"enrollment":true}','${IDS.owen}',now()-interval '1 day');`,
-        );
+             '{"enrollment":true}','${IDS.owen}',now()-interval '1 day');`);
         const inFields = async (subject: string) => {
           await signIn(subject);
-          workspaceOrganization = IDS.fields;
+          selectOrganization(IDS.fields);
         };
         const guardian = async () => {
           await signIn('guardian-a');
@@ -3857,11 +3413,8 @@ void test(
         );
         assert.equal((await decide()).response.status, 200);
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT string_agg(state||':'||credit_mode, ',') FROM class_enrollments
-               WHERE class_id='${chess}' AND person_id='${IDS.milo}'`,
-          ).trim(),
+          psql(`SELECT string_agg(state||':'||credit_mode, ',') FROM class_enrollments
+               WHERE class_id='${chess}' AND person_id='${IDS.milo}'`).trim(),
           'active:audit',
         );
 
@@ -3898,9 +3451,7 @@ void test(
             },
           });
         refused(await creditDecision(), 422);
-        psql(
-          DATABASE,
-          `UPDATE offering_versions SET configuration='{"creditEligible":true}'
+        psql(`UPDATE offering_versions SET configuration='{"creditEligible":true}'
              WHERE id=(SELECT offering_version_id FROM deployments WHERE id='${IDS.fieldsDeployment}');
            INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name)
              VALUES ('f5000000-0000-4000-8000-000000000210','${IDS.milo}','${IDS.fieldsOperation}','Milo Learner')
@@ -3911,8 +3462,7 @@ void test(
              VALUES ('f5000000-0000-4000-8000-000000000208','f5000000-0000-4000-8000-000000000207',
                '${IDS.owen}','admit','Synthetic admission',now());
            INSERT INTO admission_offers(id,decision_id,state)
-             VALUES ('f5000000-0000-4000-8000-000000000209','f5000000-0000-4000-8000-000000000208','accepted');`,
-        );
+             VALUES ('f5000000-0000-4000-8000-000000000209','f5000000-0000-4000-8000-000000000208','accepted');`);
         const credited = await creditDecision();
         assert.equal(
           credited.response.status,
@@ -3947,12 +3497,9 @@ void test(
           JSON.stringify(dropped.error),
         );
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT string_agg(c.title||':'||ce.state, ',' ORDER BY c.title)
+          psql(`SELECT string_agg(c.title||':'||ce.state, ',' ORDER BY c.title)
                FROM class_enrollments ce JOIN classes c ON c.id=ce.class_id
-               WHERE ce.person_id='${IDS.milo}' AND ce.class_id IN ('${chess}','${algebra}')`,
-          ).trim(),
+               WHERE ce.person_id='${IDS.milo}' AND ce.class_id IN ('${chess}','${algebra}')`).trim(),
           'Algebra:active,Chess:withdrawn',
         );
 
@@ -3987,7 +3534,6 @@ void test(
         assert.equal(transcripts.length, 1);
         const currentTranscript = transcripts[0]?.id ?? '';
         const supersededTranscript = psql(
-          DATABASE,
           `SELECT supersedes_id FROM academic_record_issuances WHERE id='${currentTranscript}'`,
         ).trim();
         const handoff = (transcriptId: string) =>
@@ -4149,11 +3695,8 @@ void test(
         );
 
         // A guardian whose authority ended loses every one of these reads.
-        psql(
-          DATABASE,
-          `UPDATE guardian_authorities SET revoked_at=now()
-             WHERE id='f5000000-0000-4000-8000-000000000202'`,
-        );
+        psql(`UPDATE guardian_authorities SET revoked_at=now()
+             WHERE id='f5000000-0000-4000-8000-000000000202'`);
         refused(
           await client.GET('/api/v1/course-change-classes', {
             params: { query: { learnerId: IDS.milo } },
@@ -4161,12 +3704,9 @@ void test(
         );
         refused(await update('After revocation', 'ops-health-0002'));
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+          psql(`SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
                WHERE n.nspname='becomuna_auth'
-                 AND has_function_privilege('public', p.oid, 'EXECUTE')`,
-          ).trim(),
+                 AND has_function_privilege('public', p.oid, 'EXECUTE')`).trim(),
           '0',
         );
       });
@@ -4176,9 +3716,7 @@ void test(
         const formId = 'f5000000-0000-4000-8000-000000000301';
         const versionId = 'f5000000-0000-4000-8000-000000000302';
         const websiteId = 'f5000000-0000-4000-8000-000000000303';
-        psql(
-          DATABASE,
-          `INSERT INTO website_templates(id,code,name)
+        psql(`INSERT INTO website_templates(id,code,name)
              VALUES ('f5000000-0000-4000-8000-000000000304','ops-inquiry','Inquiry');
            INSERT INTO website_template_versions(id,template_id,revision,contract,state)
              VALUES ('f5000000-0000-4000-8000-000000000305','f5000000-0000-4000-8000-000000000304',1,'{}','published');
@@ -4194,11 +3732,10 @@ void test(
              VALUES ('${versionId}','${formId}',1,'{}','published','We reply by email.');
            INSERT INTO website_revisions(id,website_id,revision,template_version_id,brand_version_id,content,state)
              VALUES ('f5000000-0000-4000-8000-000000000309','${websiteId}',1,
-               'f5000000-0000-4000-8000-000000000305','f5000000-0000-4000-8000-000000000307','{}','published');`,
-        );
+               'f5000000-0000-4000-8000-000000000305','f5000000-0000-4000-8000-000000000307','{}','published');`);
         // No credential at all: this is what a website visitor sends.
         const visitor = createBecomunaClient({
-          baseUrl: `http://127.0.0.1:${apiPort}`,
+          baseUrl,
         });
         const site = { params: { path: { hostname } } };
         const forms = () =>
@@ -4228,14 +3765,11 @@ void test(
         const unpublishedSeasons = await seasons();
         assert.deepEqual(unpublishedSeasons.data?.items, []);
 
-        psql(
-          DATABASE,
-          `INSERT INTO website_publications(id,website_id,website_revision_id,published_by,published_at)
+        psql(`INSERT INTO website_publications(id,website_id,website_revision_id,published_by,published_at)
              VALUES ('f5000000-0000-4000-8000-00000000030a','${websiteId}',
                'f5000000-0000-4000-8000-000000000309','${IDS.owen}',now());
            -- This site has no launch approval, so publishing closed its domain.
-           UPDATE website_domains SET state='active' WHERE website_id='${websiteId}';`,
-        );
+           UPDATE website_domains SET state='active' WHERE website_id='${websiteId}';`);
         const publishedForms = await forms();
         assert.equal(publishedForms.data?.items[0]?.formId, formId);
         assert.equal(
@@ -4257,7 +3791,7 @@ void test(
         });
         assert.equal(hidden.response.status, 404);
         await signIn('teacher-b');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const received = await client.GET('/api/v1/website-inquiries', {
           params: { query: { operationId: IDS.fieldsOperation } },
         });
@@ -4269,7 +3803,7 @@ void test(
 
       await test('SCHOOL-OPS-03 a school year needs terms and grading periods', async () => {
         await signIn('teacher-b');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const year = await client.POST('/api/v1/academic-years', {
           body: {
             operationId: IDS.fieldsOperation,
@@ -4333,9 +3867,8 @@ void test(
         });
         assert.equal(detail.response.status, 200);
         const detailBody = detail.data ?? {};
-        const sqlMoney = psql(
-          DATABASE,
-          `SELECT total::text, allocated::text, outstanding::text
+        const sqlMoney =
+          psql(`SELECT total::text, allocated::text, outstanding::text
          FROM (
            SELECT COALESCE(sum(v.line_amount), 0) AS total,
                   COALESCE(sum(v.allocated), 0) AS allocated,
@@ -4343,10 +3876,9 @@ void test(
            FROM invoice_lines l
            CROSS JOIN LATERAL invoice_line_balance(l.id) v
            WHERE l.invoice_id = '${IDS.invoice}' AND l.invoice_state <> 'void'
-         ) balances`,
-        )
-          .trim()
-          .split('|');
+         ) balances`)
+            .trim()
+            .split('|');
         assert.deepEqual(
           [
             field(detailBody, 'total'),
@@ -4406,7 +3938,7 @@ void test(
         );
 
         await signIn('staff-a');
-        workspaceOrganization = IDS.harbor;
+        selectOrganization(IDS.harbor);
         const staffView = await client.GET(
           '/api/v1/organizations/{organizationId}/invoices',
           {
@@ -4496,13 +4028,10 @@ void test(
 
         let insertBlocked = '';
         try {
-          psql(
-            DATABASE,
-            `BEGIN; SET LOCAL ROLE becomuna_app;
+          psql(`BEGIN; SET LOCAL ROLE becomuna_app;
            INSERT INTO persons (id, given_name, family_name, status)
            VALUES ('f1000000-0000-4000-8000-0000000000ee', 'No', 'Write', 'active');
-           COMMIT;`,
-          );
+           COMMIT;`);
         } catch (error) {
           insertBlocked = error instanceof Error ? error.message : '';
         }
@@ -4522,7 +4051,7 @@ void test(
           idempotencyKey: 'resource-reference-01',
         };
         await signIn('staff-a');
-        workspaceOrganization = IDS.harbor;
+        selectOrganization(IDS.harbor);
         const registered = await client.POST(
           '/api/v1/organizations/{organizationId}/external-resources',
           { params: { path }, body },
@@ -4596,26 +4125,20 @@ void test(
         assert.equal(attached.response.status, 200);
         assert.ok(attached.data?.associationId);
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM event_virtual_meetings
+          psql(`SELECT count(*) FROM event_virtual_meetings
               WHERE event_id='${eventId}' AND meeting_id='${meetingId}'
-                AND resource_version_id='${versionId}'`,
-          ).trim(),
+                AND resource_version_id='${versionId}'`).trim(),
           '1',
         );
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM external_resource_versions
+          psql(`SELECT count(*) FROM external_resource_versions
               WHERE resource_id='${resourceId}' AND access_envelope LIKE 'v1.%'
                 AND access_fingerprint IS NOT NULL
-                AND access_envelope NOT LIKE '%synthetic-secret%'`,
-          ).trim(),
+                AND access_envelope NOT LIKE '%synthetic-secret%'`).trim(),
           '1',
         );
         await signIn('outsider');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const foreign = await client.GET(
           '/api/v1/organizations/{organizationId}/external-resources/{resourceId}',
           { params: { path: resourcePath } },
@@ -4631,15 +4154,12 @@ void test(
         // Shared SDK uses the same commands and verifies the persisted
         // resource, meeting, association and idempotent replay.
         await signIn('staff-a');
-        workspaceOrganization = IDS.harbor;
+        selectOrganization(IDS.harbor);
         const managedEventId = 'f3200000-0000-4000-8000-000000000315';
-        psql(
-          DATABASE,
-          `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+        psql(`INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
              VALUES ('${managedEventId}','${IDS.harborCalendar}',
                'Managed external meeting','meeting',now()+interval '20 minutes',
-               now()+interval '80 minutes','scheduled');`,
-        );
+               now()+interval '80 minutes','scheduled');`);
         const managedInput = {
           organizationId: IDS.harbor,
           eventId: managedEventId,
@@ -4656,31 +4176,25 @@ void test(
           managedReceipt,
         );
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM event_virtual_meetings
+          psql(`SELECT count(*) FROM event_virtual_meetings
              WHERE id='${managedReceipt.associationId}'
                AND event_id='${managedEventId}'
                AND meeting_id='${managedReceipt.meetingId}'
-               AND resource_version_id='${managedReceipt.versionId}'`,
-          ).trim(),
+               AND resource_version_id='${managedReceipt.versionId}'`).trim(),
           '1',
         );
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM external_resource_versions
+          psql(`SELECT count(*) FROM external_resource_versions
              WHERE id='${managedReceipt.versionId}'
                AND access_envelope IS NOT NULL
                AND access_fingerprint IS NOT NULL
-               AND access_envelope NOT LIKE '%other-synthetic-secret%'`,
-          ).trim(),
+               AND access_envelope NOT LIKE '%other-synthetic-secret%'`).trim(),
           '1',
         );
 
         // National owner distributes one meeting to another operation.
         await signIn('staff-a');
-        workspaceOrganization = IDS.harbor;
+        selectOrganization(IDS.harbor);
         const grantBody = {
           granteeId: IDS.fields,
           purpose: 'meeting' as const,
@@ -4705,7 +4219,7 @@ void test(
         assert.equal(issuedAgain.response.status, 200);
         assert.deepEqual(issuedAgain.data, grant);
         await signIn('outsider');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const discoveryParams = {
           path: { organizationId: IDS.fields },
           query: { direction: 'received' as const },
@@ -4728,16 +4242,13 @@ void test(
         // Arrange a live local occurrence using existing Class enrollment.
         const localEvent = 'f3200000-0000-4000-8000-000000000101';
         const occurrenceId = 'f3200000-0000-4000-8000-000000000102';
-        psql(
-          DATABASE,
-          `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+        psql(`INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
              VALUES ('${localEvent}','f1000000-0000-4000-8000-000000000041',
                'Shared meeting','instruction',now()-interval '1 minute',
                now()+interval '1 hour','scheduled');
            INSERT INTO class_sessions(id,class_id,delivery_mode,event_id,state)
              VALUES ('${occurrenceId}','${IDS.fieldsClass}','online_live',
-               '${localEvent}','scheduled');`,
-        );
+               '${localEvent}','scheduled');`);
         const localAssociation = await client.POST(
           '/api/v1/organizations/{organizationId}/calendar-events/{eventId}/virtual-meetings',
           {
@@ -4782,7 +4293,7 @@ void test(
         });
 
         await signIn('staff-a');
-        workspaceOrganization = IDS.harbor;
+        selectOrganization(IDS.harbor);
         const revoked = await client.POST(
           '/api/v1/organizations/{organizationId}/external-resources/{resourceId}/grants/{grantId}/revoke',
           {
@@ -4798,7 +4309,7 @@ void test(
         });
         assert.equal(denied.response.status, 404);
         await signIn('outsider');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const hidden = await client.GET(
           '/api/v1/organizations/{organizationId}/external-resource-grants',
           { params: discoveryParams },
@@ -4806,36 +4317,27 @@ void test(
         assert.equal(hidden.response.status, 200);
         assert.deepEqual(hidden.data, { items: [], nextCursor: null });
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM audit_events
+          psql(`SELECT count(*) FROM audit_events
                WHERE action='meeting.launch.authorized'
-                 AND object_id='${occurrenceId}' AND actor_id='${IDS.milo}'`,
-          ).trim(),
+                 AND object_id='${occurrenceId}' AND actor_id='${IDS.milo}'`).trim(),
           '1',
         );
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM external_resource_grants
-               WHERE id='${grant.grantId}' AND revoked_at IS NOT NULL`,
-          ).trim(),
+          psql(`SELECT count(*) FROM external_resource_grants
+               WHERE id='${grant.grantId}' AND revoked_at IS NOT NULL`).trim(),
           '1',
         );
       });
       await test('REF-07N native online video through the generated SDK', async () => {
         const nativeEvent = 'f3200000-0000-4000-8000-000000000201';
         const nativeOccurrence = 'f3200000-0000-4000-8000-000000000202';
-        psql(
-          DATABASE,
-          `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+        psql(`INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
              VALUES ('${nativeEvent}','f1000000-0000-4000-8000-000000000041',
                'Native video','instruction',now()-interval '1 minute',
                now()+interval '1 hour','scheduled');
            INSERT INTO class_sessions(id,class_id,delivery_mode,event_id,state)
              VALUES ('${nativeOccurrence}','${IDS.fieldsClass}','online_live',
-               '${nativeEvent}','scheduled');`,
-        );
+               '${nativeEvent}','scheduled');`);
         const session = {
           params: { path: { occurrenceId: nativeOccurrence } },
         };
@@ -4861,7 +4363,7 @@ void test(
 
         // The teacher cannot provision until the organization activates.
         await signIn('teacher-b');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const teacherBefore = await client.GET(
           '/api/v1/class-sessions/{occurrenceId}/meeting',
           session,
@@ -4880,7 +4382,7 @@ void test(
         );
 
         await signIn('outsider');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const inactive = await client.GET(accountPath, account);
         assert.equal(inactive.response.status, 200);
         assert.equal(inactive.data?.configured, true);
@@ -4894,7 +4396,7 @@ void test(
         );
 
         await signIn('teacher-b');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const provisioned = await client.POST(
           '/api/v1/class-sessions/{occurrenceId}/native-media',
           session,
@@ -4937,31 +4439,23 @@ void test(
         assert.equal(joined.data?.serverUrl, 'wss://media.test.invalid/');
         assert.equal(typeof joined.data?.participantToken, 'string');
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM native_meeting_connections
-               WHERE revoked_at IS NULL AND participation='participant'`,
-          ).trim() !== '0',
+          psql(`SELECT count(*) FROM native_meeting_connections
+               WHERE revoked_at IS NULL AND participation='participant'`).trim() !==
+            '0',
           true,
         );
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM audit_events a
-               WHERE a::text LIKE '%${joined.data?.participantToken ?? 'none'}%'`,
-          ).trim(),
+          psql(`SELECT count(*) FROM audit_events a
+               WHERE a::text LIKE '%${joined.data?.participantToken ?? 'none'}%'`).trim(),
           '0',
         );
         // The signed LiveKit callback records a provider observation through
         // the restricted worker; a tampered body is refused.
-        const [identity, roomName] = psql(
-          DATABASE,
-          `SELECT mc.provider_identity,
+        const [identity, roomName] = psql(`SELECT mc.provider_identity,
                   becomuna_auth.native_media_room_name('${IDS.fields}', mc.room_instance_id)
              FROM native_meeting_connections mc
             WHERE mc.revoked_at IS NULL
-            ORDER BY mc.authorized_at DESC LIMIT 1`,
-        )
+            ORDER BY mc.authorized_at DESC LIMIT 1`)
           .trim()
           .split('|');
         const receiptBody = Buffer.from(
@@ -5002,11 +4496,8 @@ void test(
         const receipt = await callback(receiptBody);
         assert.equal(receipt.status, 204);
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM native_media_observations
-               WHERE provider_event_id='EV_ref_participant_joined'`,
-          ).trim(),
+          psql(`SELECT count(*) FROM native_media_observations
+               WHERE provider_event_id='EV_ref_participant_joined'`).trim(),
           '1',
         );
         assert.equal(
@@ -5021,7 +4512,7 @@ void test(
 
         // Detach closes the room; the learner can no longer join.
         await signIn('teacher-b');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const detached = await client.POST(
           '/api/v1/class-sessions/{occurrenceId}/native-media/detach',
           session,
@@ -5039,7 +4530,7 @@ void test(
         );
 
         await signIn('outsider');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const revoked = await client.POST(
           '/api/v1/organizations/{organizationId}/native-media/revoke',
           account,
@@ -5047,19 +4538,14 @@ void test(
         assert.equal(revoked.response.status, 200);
         assert.equal(revoked.data?.state, 'revoked');
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM native_meeting_connections
-               WHERE revoked_at IS NULL`,
-          ).trim(),
+          psql(`SELECT count(*) FROM native_meeting_connections
+               WHERE revoked_at IS NULL`).trim(),
           '0',
         );
       });
       await test('REF-07E organization event video through the generated SDK', async () => {
         const videoEvent = 'f3200000-0000-4000-8000-000000000211';
-        psql(
-          DATABASE,
-          `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+        psql(`INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
              VALUES ('${videoEvent}','f1000000-0000-4000-8000-000000000041',
                'Fields town hall','community_event',now()-interval '1 minute',
                now()+interval '1 hour','scheduled');
@@ -5068,8 +4554,7 @@ void test(
                'community','invited','published',1);
            INSERT INTO calendar_participants(id,event_id,person_id,role,response_state)
              VALUES ('f3200000-0000-4000-8000-000000000212','${videoEvent}',
-               '${IDS.milo}','invitee','invited');`,
-        );
+               '${IDS.milo}','invitee','invited');`);
         const event = { params: { path: { eventId: videoEvent } } };
         const videoPath = '/api/v1/me/calendar/events/{eventId}/video';
         const account = {
@@ -5082,7 +4567,7 @@ void test(
 
         // The organization reactivates its account; an organizer adds video.
         await signIn('outsider');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         assert.equal(
           (
             await client.PUT(
@@ -5124,11 +4609,8 @@ void test(
         assert.equal(joined.data?.serverUrl, 'wss://media.test.invalid/');
         assert.equal(typeof joined.data?.participantToken, 'string');
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM audit_events a
-               WHERE a::text LIKE '%${joined.data?.participantToken ?? 'none'}%'`,
-          ).trim(),
+          psql(`SELECT count(*) FROM audit_events a
+               WHERE a::text LIKE '%${joined.data?.participantToken ?? 'none'}%'`).trim(),
           '0',
         );
         assert.equal(
@@ -5144,7 +4626,7 @@ void test(
         // The organizer presents, then removes the video, which ends every
         // connection; the invitee can no longer join.
         await signIn('outsider');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const presenter = await client.POST(
           '/api/v1/me/calendar/events/{eventId}/video/join',
           { ...event, body: { idempotencyKey: 'event-video-organizer-01' } },
@@ -5177,11 +4659,8 @@ void test(
           404,
         );
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM native_meeting_connections
-               WHERE revoked_at IS NULL`,
-          ).trim(),
+          psql(`SELECT count(*) FROM native_meeting_connections
+               WHERE revoked_at IS NULL`).trim(),
           '0',
         );
 
@@ -5204,32 +4683,25 @@ void test(
           },
           100,
         );
-        const eventRoom = psql(
-          DATABASE,
-          `SELECT mr.provider_room_name FROM native_meeting_room_instances mr
+        const eventRoom =
+          psql(`SELECT mr.provider_room_name FROM native_meeting_room_instances mr
              JOIN event_virtual_meetings evm ON evm.id=mr.association_id
-            WHERE evm.event_id='${videoEvent}'`,
-        ).trim();
+            WHERE evm.event_id='${videoEvent}'`).trim();
         assert.match(eventRoom, /^bc-room-[a-f0-9]{64}$/);
         assert.ok(providerCalls.includes(`delete ${eventRoom}`));
         assert.equal(enforcement.failed, 0);
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM native_media_enforcements e
+          psql(`SELECT count(*) FROM native_media_enforcements e
                JOIN native_meeting_room_instances mr ON mr.id=e.room_instance_id
               WHERE mr.provider_room_name='${eventRoom}'
-                AND e.action='close_room' AND e.completed_at IS NOT NULL`,
-          ).trim(),
+                AND e.action='close_room' AND e.completed_at IS NOT NULL`).trim(),
           '1',
         );
 
         // Organizer controls (0169): a waiting room, a speaker, removal,
         // muting, who joined and attendance, on a second event.
         const panel = 'f3200000-0000-4000-8000-000000000213';
-        psql(
-          DATABASE,
-          `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+        psql(`INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
              VALUES ('${panel}','f1000000-0000-4000-8000-000000000041',
                'Fields panel','community_event',now()-interval '1 minute',
                now()+interval '1 hour','scheduled');
@@ -5241,14 +4713,13 @@ void test(
              VALUES ('f3200000-0000-4000-8000-000000000215','${IDS.fields}','${IDS.milo}','new');
            INSERT INTO interest_event_registrations(id,event_id,prospect_id,state)
              VALUES ('f3200000-0000-4000-8000-000000000216','${panel}',
-               'f3200000-0000-4000-8000-000000000215','registered');`,
-        );
+               'f3200000-0000-4000-8000-000000000215','registered');`);
         const panelEvent = { params: { path: { eventId: panel } } };
         const panelPerson = {
           params: { path: { eventId: panel, personId: IDS.milo } },
         };
         await signIn('outsider');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         assert.equal(
           (await client.POST(videoPath, panelEvent)).response.status,
           200,
@@ -5289,7 +4760,7 @@ void test(
         );
 
         await signIn('outsider');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const listed = await client.GET(
           '/api/v1/me/calendar/events/{eventId}/video/participants',
           panelEvent,
@@ -5310,7 +4781,7 @@ void test(
         assert.equal(spoke.data?.participation, 'presenter');
 
         await signIn('outsider');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const removed = await client.POST(
           '/api/v1/me/calendar/events/{eventId}/video/participants/{personId}/decision',
           { ...panelPerson, body: { state: 'removed', presenter: false } },
@@ -5349,28 +4820,20 @@ void test(
           'removed',
         );
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT state FROM interest_event_registrations
-               WHERE id='f3200000-0000-4000-8000-000000000216'`,
-          ).trim(),
+          psql(`SELECT state FROM interest_event_registrations
+               WHERE id='f3200000-0000-4000-8000-000000000216'`).trim(),
           'attended',
         );
 
         // REF-08 lists this person's own event registrations.
-        psql(
-          DATABASE,
-          `DELETE FROM interest_event_registrations
+        psql(`DELETE FROM interest_event_registrations
              WHERE id='f3200000-0000-4000-8000-000000000216';
-           DELETE FROM prospects WHERE id='f3200000-0000-4000-8000-000000000215';`,
-        );
+           DELETE FROM prospects WHERE id='f3200000-0000-4000-8000-000000000215';`);
 
         // Usage (0170): five minutes of provider-observed time, then a cap
         // the organization has reached refuses a new join; clearing it lets
         // the organizer in again.
-        psql(
-          DATABASE,
-          `INSERT INTO native_media_observations(id,room_instance_id,provider_connection_id,
+        psql(`INSERT INTO native_media_observations(id,room_instance_id,provider_connection_id,
              connection_id,provider_event_id,event_kind,provider_room_sid,
              provider_participant_sid,occurred_at,payload_digest,signal_hash)
            SELECT gen_random_uuid(),mc.room_instance_id,mr.provider_connection_id,mc.id,
@@ -5379,10 +4842,9 @@ void test(
              FROM native_meeting_connections mc
              JOIN native_meeting_room_instances mr ON mr.id=mc.room_instance_id
             WHERE mr.owner_id='${IDS.fields}'
-            ORDER BY mc.authorized_at LIMIT 1;`,
-        );
+            ORDER BY mc.authorized_at LIMIT 1;`);
         await signIn('outsider');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         const usagePath =
           '/api/v1/organizations/{organizationId}/native-media/usage';
         const usage = await client.GET(usagePath, account);
@@ -5427,9 +4889,7 @@ void test(
         // calendar adds video, sees it marked in their calendar list and
         // presents; someone it does not involve cannot see it.
         const appointmentId = 'f3200000-0000-4000-8000-000000000221';
-        psql(
-          DATABASE,
-          `INSERT INTO calendars(id,operation_id,name,timezone,owner_person_id)
+        psql(`INSERT INTO calendars(id,operation_id,name,timezone,owner_person_id)
              VALUES ('f3200000-0000-4000-8000-000000000220','${IDS.fieldsOperation}',
                'Milo','UTC','${IDS.milo}')
              ON CONFLICT DO NOTHING;
@@ -5440,8 +4900,7 @@ void test(
               WHERE c.operation_id='${IDS.fieldsOperation}' AND c.owner_person_id='${IDS.milo}';
            INSERT INTO calendar_participants(id,event_id,person_id,role,response_state,responded_at)
              VALUES ('f3200000-0000-4000-8000-000000000222','${appointmentId}',
-               '${IDS.milo}','organizer','accepted',now());`,
-        );
+               '${IDS.milo}','organizer','accepted',now());`);
         const appointment = { params: { path: { eventId: appointmentId } } };
         const appointmentPath =
           '/api/v1/me/calendar/appointments/{eventId}/video';
@@ -5541,7 +5000,7 @@ void test(
 
         // Leave the account revoked, as REF-07N does.
         await signIn('outsider');
-        workspaceOrganization = IDS.fields;
+        selectOrganization(IDS.fields);
         assert.equal(
           (
             await client.POST(
@@ -5555,9 +5014,7 @@ void test(
       await test('REF-08 personal event history crosses organizers but not people', async () => {
         const prefix = 'f8100000-0000-4000-8000-';
         const id = (n: number) => prefix + String(n).padStart(12, '0');
-        psql(
-          DATABASE,
-          `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state) VALUES
+        psql(`INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state) VALUES
              ('${id(1)}','${IDS.harborCalendar}','Harbor seminar','community_event',now()-interval '2 days',now()-interval '2 days'+interval '1 hour','completed'),
              ('${id(2)}','f1000000-0000-4000-8000-000000000041','Fields webinar','community_event',now()+interval '2 days',now()+interval '2 days 1 hour','scheduled');
            INSERT INTO interest_events(id,event_id,title) VALUES
@@ -5570,8 +5027,7 @@ void test(
            INSERT INTO interest_event_registrations(id,event_id,prospect_id,state) VALUES
              ('${id(8)}','${id(3)}','${id(5)}','attended'),
              ('${id(9)}','${id(4)}','${id(6)}','registered'),
-             ('${id(10)}','${id(4)}','${id(7)}','no_show');`,
-        );
+             ('${id(10)}','${id(4)}','${id(7)}','no_show');`);
         await signIn('learner-a');
         const first = await client.GET('/api/v1/me/events', {
           params: { query: { limit: 1 } },
@@ -5596,13 +5052,10 @@ void test(
         assert.equal(second.data?.items[0]?.registrationState, 'registered');
         assert.equal(second.data?.nextCursor, null);
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM interest_event_registrations r
+          psql(`SELECT count(*) FROM interest_event_registrations r
                JOIN prospects p ON p.id=r.prospect_id
                WHERE p.person_id='${IDS.ada}'
-                 AND r.id IN ('${id(8)}','${id(9)}')`,
-          ).trim(),
+                 AND r.id IN ('${id(8)}','${id(9)}')`).trim(),
           '2',
         );
         const range = {
@@ -5675,7 +5128,7 @@ void test(
           selection: Record<string, string> = {},
           payload?: object,
         ) {
-          return fetch('http://127.0.0.1:' + apiPort + url, {
+          return fetch(baseUrl + url, {
             method,
             headers: {
               authorization: 'Bearer ' + credential,
@@ -5773,20 +5226,14 @@ void test(
         );
         assert.equal(privateRoute.status, 404);
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT o.route_slug || '/' || s.route_slug
+          psql(`SELECT o.route_slug || '/' || s.route_slug
                FROM organizations o JOIN sites s ON s.owner_id=o.id
-               WHERE o.id='${IDS.harbor}' AND s.id='${siteId}'`,
-          ).trim(),
+               WHERE o.id='${IDS.harbor}' AND s.id='${siteId}'`).trim(),
           'harbor-network/main-hall',
         );
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM audit_events
-               WHERE action='route.site.claimed' AND object_id='${siteId}'`,
-          ).trim(),
+          psql(`SELECT count(*) FROM audit_events
+               WHERE action='route.site.claimed' AND object_id='${siteId}'`).trim(),
           '1',
         );
       });
@@ -5798,7 +5245,6 @@ void test(
         const path = '/api/v1/organizations/' + org + '/go-links';
         const code = 'fixture-http-managed-site';
         const destinationPath = '/api/v1/go/' + code + '/destination';
-        const baseUrl = 'http://127.0.0.1:' + apiPort;
         const payload = {
           code,
           title: 'Harbor Hall link',
@@ -5896,28 +5342,19 @@ void test(
         );
         assert.equal(denied.status, 422);
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM website_go_links
+          psql(`SELECT count(*) FROM website_go_links
                WHERE id='${result.id}' AND state='disabled'
-                 AND revoked_at IS NOT NULL AND site_id='${siteId}'`,
-          ).trim(),
+                 AND revoked_at IS NOT NULL AND site_id='${siteId}'`).trim(),
           '1',
         );
         assert.equal(
-          psql(
-            DATABASE,
-            `SELECT count(*) FROM audit_events
-               WHERE object_id='${result.id}' AND action='go_link.created'`,
-          ).trim(),
+          psql(`SELECT count(*) FROM audit_events
+               WHERE object_id='${result.id}' AND action='go_link.created'`).trim(),
           '1',
         );
       });
     } finally {
-      await app.close();
-      await new Promise<void>((resolve, reject) => {
-        jwks.close((error) => (error ? reject(error) : resolve()));
-      });
+      await api.close();
     }
   },
 );

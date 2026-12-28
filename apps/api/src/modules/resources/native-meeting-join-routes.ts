@@ -4,31 +4,24 @@ import {
   errorSchema,
   idempotencyKeySchema,
   uuidSchema,
+  recordSchemaOf as record,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import {
   createNativeMeetingJoinService,
   type NativeLiveKitAccountResolver,
 } from './native-meeting-join.js';
-
-const record = (properties: Record<string, object>) => ({
-  type: 'object',
-  additionalProperties: false,
-  required: Object.keys(properties),
-  properties,
-});
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 /** Short-lived, no-store participant credential for an authorized join. */
 export function registerClassSessionNativeMediaJoinRoute(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   resolveAccount: NativeLiveKitAccountResolver | undefined,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createNativeMeetingJoinService(database, resolveAccount);
-  app.post<{
-    Params: { occurrenceId: string };
-    Body: { idempotencyKey: string };
-  }>(
+  app.post(
     '/api/v1/class-sessions/:occurrenceId/native-media-join',
     {
       schema: {

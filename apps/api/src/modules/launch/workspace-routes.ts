@@ -7,6 +7,7 @@ import {
   idempotencyKeySchema,
   pageQuerySchema,
   uuidSchema,
+  recordSchemaOf as record,
 } from '../../foundation/http.js';
 import {
   basisValues,
@@ -14,51 +15,32 @@ import {
   findingKinds,
   workstreamKeys,
   workstreamStates,
-  type BriefChanges,
-  type WorkstreamState,
 } from './workspace-contracts.js';
-import type { LaunchScope, LaunchTarget } from './contracts.js';
 import {
   createLaunchConversationService,
   type LaunchConversationAssistant,
 } from './conversation-service.js';
-import {
-  createLaunchWorkspaceService,
-  type InputBody,
-  type PageQuery,
-  type StreamTarget,
-} from './workspace-service.js';
+import { createLaunchWorkspaceService } from './workspace-service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
-const record = (
-  properties: Record<string, object>,
-  optional: readonly string[] = [],
-) => ({
-  type: 'object',
-  additionalProperties: false,
-  required: Object.keys(properties).filter((name) => !optional.includes(name)),
-  properties,
-});
-const words = (maxLength: number) => ({
-  type: 'string',
-  pattern: '\\S',
-  maxLength,
-});
-const choice = (values: readonly string[]) => ({
-  type: 'string',
-  enum: [...values],
-});
-const nullable = (schema: object) => ({ ...schema, nullable: true });
-const list = (items: object, maxItems?: number) => ({
-  type: 'array',
-  items,
-  ...(maxItems === undefined ? {} : { maxItems }),
-});
-const text = { type: 'string' };
-const flag = { type: 'boolean' };
-const count = { type: 'integer', minimum: 0 };
-const time = { type: 'string', format: 'date-time' };
-const revision = { type: 'integer', minimum: 0, maximum: 2147483646 };
-const path = { type: 'string', maxLength: 122 };
+const words = (maxLength: number) =>
+  ({ type: 'string', pattern: '\\S', maxLength }) as const;
+const choice = <const T extends string>(values: readonly T[]) =>
+  ({ type: 'string', enum: [...values] }) as const;
+const nullable = <const T extends object>(schema: T) =>
+  ({ ...schema, nullable: true }) as const;
+const list = <const T extends object>(items: T, maxItems?: number) =>
+  ({
+    type: 'array',
+    items,
+    ...(maxItems === undefined ? {} : { maxItems }),
+  }) as const;
+const text = { type: 'string' } as const;
+const flag = { type: 'boolean' } as const;
+const count = { type: 'integer', minimum: 0 } as const;
+const time = { type: 'string', format: 'date-time' } as const;
+const revision = { type: 'integer', minimum: 0, maximum: 2147483646 } as const;
+const path = { type: 'string', maxLength: 122 } as const;
 
 const evidence = list(
   record({ inputId: uuidSchema, start: revision, end: revision }, [
@@ -82,7 +64,7 @@ const briefField = {
   description:
     'known carries value and basis; unknown carries only an optional note; conflicted carries 2 to 5 alternatives. Evidence offsets count Unicode characters.',
 };
-const fields = { type: 'object', additionalProperties: briefField };
+const fields = { type: 'object', additionalProperties: briefField } as const;
 const changes = record({
   set: { ...fields, maxProperties: 60 },
   clear: { ...list(path, 60), uniqueItems: true },
@@ -196,7 +178,7 @@ const outputProperties = {
   kind: choice(['website_revision', 'course_version', 'document_version']),
   outputId: uuidSchema,
   briefRevision: revision,
-};
+} as const;
 const output = record(outputProperties);
 const outputRecord = record({
   ...outputProperties,
@@ -209,8 +191,11 @@ const launchParams = {
   operationId: uuidSchema,
   siteId: uuidSchema,
   launchId: uuidSchema,
-};
-const streamParams = { ...launchParams, workstream: choice(workstreamKeys) };
+} as const;
+const streamParams = {
+  ...launchParams,
+  workstream: choice(workstreamKeys),
+} as const;
 const errors = Object.fromEntries(
   [400, 401, 403, 404, 409, 422].map((status) => [status, errorSchema]),
 );
@@ -218,13 +203,17 @@ const launch =
   '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId';
 const workstream = `${launch}/workstreams/:workstream`;
 
-const route = (
+const route = <
+  const P extends Record<string, object>,
+  const E extends { body?: object; querystring?: object } = object,
+>(
   operationId: string,
-  params: Record<string, object>,
+  params: P,
   response: object,
-  extra: { body?: object; querystring?: object; statuses?: number[] } = {},
+  extra?: E & { statuses?: number[] },
 ) => {
-  const { statuses = [], ...rest } = extra;
+  const { statuses = [], ...rest } =
+    extra ?? ({} as E & { statuses?: number[] });
   return {
     schema: {
       operationId,
@@ -240,7 +229,7 @@ const route = (
     },
   };
 };
-const page = { querystring: pageQuerySchema };
+const page = { querystring: pageQuerySchema } as const;
 const credential = (request: FastifyRequest) =>
   bearerCredential(request.headers.authorization);
 
@@ -272,16 +261,17 @@ const conversation = record({
 });
 
 export function registerLaunchWorkspaceRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   assistant?: LaunchConversationAssistant | null,
 ) {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createLaunchWorkspaceService(database);
   const conversations = createLaunchConversationService(database, assistant);
   const site =
     '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId';
 
-  app.get<{ Params: LaunchScope }>(
+  app.get(
     `${site}/launches/current`,
     route(
       'getCurrentSiteLaunch',
@@ -294,7 +284,7 @@ export function registerLaunchWorkspaceRoutes(
     ),
     (request) => conversations.current(credential(request), request.params),
   );
-  app.get<{ Params: LaunchTarget }>(
+  app.get(
     `${launch}/studio`,
     route(
       'getLaunchStudio',
@@ -303,16 +293,13 @@ export function registerLaunchWorkspaceRoutes(
     ),
     (request) => conversations.sections(credential(request), request.params),
   );
-  app.get<{ Params: StreamTarget }>(
+  app.get(
     `${workstream}/conversation`,
     route('getLaunchConversation', streamParams, conversation),
     (request) =>
       conversations.conversation(credential(request), request.params),
   );
-  app.post<{
-    Params: StreamTarget;
-    Body: { body: string; idempotencyKey: string };
-  }>(
+  app.post(
     `${workstream}/conversation/messages`,
     route('postLaunchConversationMessage', streamParams, conversation, {
       body: record({
@@ -325,17 +312,17 @@ export function registerLaunchWorkspaceRoutes(
       conversations.post(credential(request), request.params, request.body),
   );
 
-  app.post<{ Params: LaunchTarget }>(
+  app.post(
     `${launch}/workspace`,
     route('openLaunchWorkspace', launchParams, workspace),
     (request) => service.open(credential(request), request.params),
   );
-  app.get<{ Params: LaunchTarget }>(
+  app.get(
     `${launch}/workspace`,
     route('getLaunchWorkspace', launchParams, workspace),
     (request) => service.workspace(credential(request), request.params),
   );
-  app.get<{ Params: LaunchTarget }>(
+  app.get(
     `${launch}/setup-progress`,
     route(
       'getLaunchSetupProgress',
@@ -355,7 +342,7 @@ export function registerLaunchWorkspaceRoutes(
     (request) => service.progress(credential(request), request.params),
   );
 
-  app.post<{ Params: LaunchTarget; Body: InputBody }>(
+  app.post(
     `${launch}/inputs`,
     route('appendLaunchInput', launchParams, input, {
       body: record(
@@ -392,13 +379,13 @@ export function registerLaunchWorkspaceRoutes(
     (request) =>
       service.appendInput(credential(request), request.params, request.body),
   );
-  app.get<{ Params: LaunchTarget; Querystring: PageQuery }>(
+  app.get(
     `${launch}/inputs`,
     route('listLaunchInputs', launchParams, collectionSchemaOf(input), page),
     (request) =>
       service.listInputs(credential(request), request.params, request.query),
   );
-  app.get<{ Params: LaunchTarget & { inputId: string } }>(
+  app.get(
     `${launch}/inputs/:inputId`,
     route('getLaunchInput', { ...launchParams, inputId: uuidSchema }, input),
     (request) =>
@@ -408,10 +395,7 @@ export function registerLaunchWorkspaceRoutes(
         request.params.inputId,
       ),
   );
-  app.post<{
-    Params: LaunchTarget & { inputId: string };
-    Body: { reason: string };
-  }>(
+  app.post(
     `${launch}/inputs/:inputId/redaction`,
     route(
       'redactLaunchInput',
@@ -428,19 +412,12 @@ export function registerLaunchWorkspaceRoutes(
       ),
   );
 
-  app.get<{ Params: StreamTarget }>(
+  app.get(
     workstream,
     route('getLaunchWorkstream', streamParams, stream),
     (request) => service.workstream(credential(request), request.params),
   );
-  app.post<{
-    Params: StreamTarget;
-    Body: {
-      state: WorkstreamState;
-      blocker?: string;
-      expectedRevision: number;
-    };
-  }>(
+  app.post(
     `${workstream}/transitions`,
     route('transitionLaunchWorkstream', streamParams, stream, {
       body: record(
@@ -456,14 +433,7 @@ export function registerLaunchWorkspaceRoutes(
       service.transition(credential(request), request.params, request.body),
   );
 
-  app.post<{
-    Params: StreamTarget;
-    Body: {
-      changes: BriefChanges;
-      expectedRevision: number;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     `${workstream}/brief-revisions`,
     route('reviseLaunchBrief', streamParams, stream, {
       body: record({
@@ -475,7 +445,7 @@ export function registerLaunchWorkspaceRoutes(
     (request) =>
       service.reviseBrief(credential(request), request.params, request.body),
   );
-  app.get<{ Params: StreamTarget; Querystring: PageQuery }>(
+  app.get(
     `${workstream}/brief-revisions`,
     route(
       'listLaunchBriefRevisions',
@@ -490,7 +460,7 @@ export function registerLaunchWorkspaceRoutes(
         request.query,
       ),
   );
-  app.get<{ Params: StreamTarget & { revision: number } }>(
+  app.get(
     `${workstream}/brief-revisions/:revision`,
     route(
       'getLaunchBriefRevision',
@@ -505,10 +475,7 @@ export function registerLaunchWorkspaceRoutes(
       ),
   );
 
-  app.post<{
-    Params: StreamTarget;
-    Body: { paths: string[]; expectedRevision: number; idempotencyKey: string };
-  }>(
+  app.post(
     `${workstream}/decisions`,
     route('approveLaunchDecisions', streamParams, stream, {
       body: record({
@@ -524,7 +491,7 @@ export function registerLaunchWorkspaceRoutes(
         request.body,
       ),
   );
-  app.get<{ Params: StreamTarget; Querystring: PageQuery }>(
+  app.get(
     `${workstream}/decisions`,
     route(
       'listLaunchDecisions',
@@ -535,10 +502,7 @@ export function registerLaunchWorkspaceRoutes(
     (request) =>
       service.listDecisions(credential(request), request.params, request.query),
   );
-  app.post<{
-    Params: StreamTarget & { decisionId: string };
-    Body: { reason: string; expectedRevision: number };
-  }>(
+  app.post(
     `${workstream}/decisions/:decisionId/reconsideration`,
     route(
       'reconsiderLaunchDecision',
@@ -555,14 +519,7 @@ export function registerLaunchWorkspaceRoutes(
       ),
   );
 
-  app.post<{
-    Params: StreamTarget;
-    Body: {
-      changes: BriefChanges;
-      baseBriefRevision: number;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     `${workstream}/proposals`,
     route('submitLaunchProposal', streamParams, proposal, {
       body: record({
@@ -574,7 +531,7 @@ export function registerLaunchWorkspaceRoutes(
     (request) =>
       service.submitProposal(credential(request), request.params, request.body),
   );
-  app.get<{ Params: StreamTarget; Querystring: PageQuery }>(
+  app.get(
     `${workstream}/proposals`,
     route(
       'listLaunchProposals',
@@ -585,14 +542,7 @@ export function registerLaunchWorkspaceRoutes(
     (request) =>
       service.listProposals(credential(request), request.params, request.query),
   );
-  app.post<{
-    Params: StreamTarget & { proposalId: string };
-    Body: {
-      decision: 'applied' | 'rejected';
-      note?: string;
-      expectedRevision: number;
-    };
-  }>(
+  app.post(
     `${workstream}/proposals/:proposalId/decision`,
     route(
       'decideLaunchProposal',
@@ -618,15 +568,7 @@ export function registerLaunchWorkspaceRoutes(
       ),
   );
 
-  app.post<{
-    Params: StreamTarget;
-    Body: {
-      kind: string;
-      outputId: string;
-      briefRevision: number;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     `${workstream}/outputs`,
     route('linkLaunchOutput', streamParams, output, {
       body: record({
@@ -639,7 +581,7 @@ export function registerLaunchWorkspaceRoutes(
     (request) =>
       service.linkOutput(credential(request), request.params, request.body),
   );
-  app.get<{ Params: StreamTarget; Querystring: PageQuery }>(
+  app.get(
     `${workstream}/outputs`,
     route(
       'listLaunchOutputs',

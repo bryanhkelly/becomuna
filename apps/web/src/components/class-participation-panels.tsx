@@ -18,10 +18,7 @@ import { unwrap } from '../lib/api.js';
 
 import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
-function messageOf(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
-
+import { messageOf } from '../lib/error-message.js';
 export function SchedulePanel({
   sessions,
   complete = true,

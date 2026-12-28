@@ -9,13 +9,8 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
-import {
-  createSafetyAlertService,
-  type AlertSetting,
-  type Page,
-  type ReplyAlert,
-  type SendAlert,
-} from './safety-alert-service.js';
+import { createSafetyAlertService } from './safety-alert-service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const text = { type: 'string' } as const;
 const bool = { type: 'boolean' } as const;
@@ -49,16 +44,17 @@ function credential(request: FastifyRequest, reply: FastifyReply) {
 }
 
 export function registerSafetyAlertRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createSafetyAlertService(database);
   const reportParams = recordSchemaOf({ reportId: uuidSchema });
   const organizationParams = recordSchemaOf({ organizationId: uuidSchema });
-  const reportOf = (request: FastifyRequest) =>
-    (request.params as { reportId: string }).reportId;
-  const organizationOf = (request: FastifyRequest) =>
-    (request.params as { organizationId: string }).organizationId;
+  const reportOf = (request: { params: { reportId: string } }) =>
+    request.params.reportId;
+  const organizationOf = (request: { params: { organizationId: string } }) =>
+    request.params.organizationId;
   app.get(
     '/api/v1/me/safety-alert-places',
     {
@@ -100,7 +96,7 @@ export function registerSafetyAlertRoutes(
       },
     },
     async (request, reply) =>
-      service.mine(credential(request, reply), request.query as Page),
+      service.mine(credential(request, reply), request.query),
   );
   app.get(
     '/api/v1/safety-alerts',
@@ -120,10 +116,7 @@ export function registerSafetyAlertRoutes(
       },
     },
     async (request, reply) =>
-      service.team(
-        credential(request, reply),
-        request.query as Page & { operationId: string },
-      ),
+      service.team(credential(request, reply), request.query),
   );
   app.post(
     '/api/v1/safety-alerts',
@@ -146,7 +139,7 @@ export function registerSafetyAlertRoutes(
       },
     },
     async (request, reply) =>
-      service.send(credential(request, reply), request.body as SendAlert),
+      service.send(credential(request, reply), request.body),
   );
   app.get(
     '/api/v1/safety-alerts/:reportId/messages',
@@ -191,7 +184,7 @@ export function registerSafetyAlertRoutes(
       service.reply(
         credential(request, reply),
         reportOf(request),
-        request.body as ReplyAlert,
+        request.body,
       ),
   );
   app.get(
@@ -242,7 +235,7 @@ export function registerSafetyAlertRoutes(
       service.set(
         credential(request, reply),
         organizationOf(request),
-        request.body as AlertSetting,
+        request.body,
       ),
   );
 }

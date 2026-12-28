@@ -1,10 +1,6 @@
 import type { FastifyInstance } from 'fastify';
-import type { Database, Sql } from '../../foundation/database.js';
-import {
-  withAttributedPrincipal,
-  type Principal,
-} from '../../foundation/context.js';
-import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
+import type { Database } from '../../foundation/database.js';
+import { type Principal } from '../../foundation/context.js';
 import {
   bearerCredential,
   deterministicId,
@@ -20,6 +16,8 @@ import {
   recordSchemaOf,
   uuidSchema,
 } from '../../foundation/http.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
+import { command, withActor } from './commands.js';
 
 type GroupPath = { classId: string; groupId: string };
 type OccurrencePath = GroupPath & { occurrenceId: string };
@@ -144,15 +142,6 @@ const errors = {
 // All subject, membership, class, workspace and guardian policy decisions are
 // enforced again by restricted SQL commands. Guardian consent must not pretend
 // that the guardian is the learner or require a learner class assignment.
-function withActor<T>(
-  database: Database,
-  credential: string,
-  readOnly: boolean,
-  work: (sql: Sql, principal: Principal) => Promise<T>,
-) {
-  return withAttributedPrincipal(database, credential, readOnly, work);
-}
-
 function args(principal: Principal, path: GroupPath) {
   return [
     principal.sessionId,
@@ -175,22 +164,6 @@ function eventId(
     path.groupId,
     key,
   ]);
-}
-
-async function command(
-  sql: Sql,
-  statement: string,
-  values: readonly unknown[],
-  expectedId: string,
-) {
-  const result = await sql.query<{ id: string }>(statement, values);
-  return requireMutationReceipt(result.rows[0]?.id, expectedId, {
-    failure: new ApiError(
-      503,
-      'unavailable',
-      'Study group receipt unavailable.',
-    ),
-  });
 }
 
 export function createStudyGroupCollaborationService(database: Database) {
@@ -432,9 +405,10 @@ export function createStudyGroupCollaborationService(database: Database) {
 // Registered through the Study Groups module once the canonical migration and
 // generated SDK are accepted. No alternate server or direct table access.
 export function registerStudyGroupCollaborationRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createStudyGroupCollaborationService(database);
   const prefix = '/api/v1/classes/:classId/study-groups/:groupId';
   const shared = {
@@ -455,8 +429,8 @@ export function registerStudyGroupCollaborationRoutes(
     async (request) =>
       service.sessions(
         bearerCredential(request.headers.authorization),
-        request.params as GroupPath,
-        request.query as Page,
+        request.params,
+        request.query,
       ),
   );
   app.post(
@@ -494,8 +468,8 @@ export function registerStudyGroupCollaborationRoutes(
     async (request) =>
       service.schedule(
         bearerCredential(request.headers.authorization),
-        request.params as GroupPath,
-        request.body as Schedule,
+        request.params,
+        request.body,
       ),
   );
   app.post(
@@ -530,8 +504,8 @@ export function registerStudyGroupCollaborationRoutes(
     async (request) =>
       service.changeSession(
         bearerCredential(request.headers.authorization),
-        request.params as OccurrencePath,
-        request.body as SessionChange,
+        request.params,
+        request.body,
       ),
   );
   app.get(
@@ -548,8 +522,8 @@ export function registerStudyGroupCollaborationRoutes(
     async (request) =>
       service.posts(
         bearerCredential(request.headers.authorization),
-        request.params as GroupPath,
-        request.query as Page,
+        request.params,
+        request.query,
       ),
   );
   app.post(
@@ -569,8 +543,8 @@ export function registerStudyGroupCollaborationRoutes(
     async (request) =>
       service.post(
         bearerCredential(request.headers.authorization),
-        request.params as GroupPath,
-        request.body as Post,
+        request.params,
+        request.body,
       ),
   );
   app.post(
@@ -590,8 +564,8 @@ export function registerStudyGroupCollaborationRoutes(
     async (request) =>
       service.hide(
         bearerCredential(request.headers.authorization),
-        request.params as PostPath,
-        request.body as Hide,
+        request.params,
+        request.body,
       ),
   );
   app.get(
@@ -608,8 +582,8 @@ export function registerStudyGroupCollaborationRoutes(
     async (request) =>
       service.attendance(
         bearerCredential(request.headers.authorization),
-        request.params as OccurrencePath,
-        request.query as Page,
+        request.params,
+        request.query,
       ),
   );
   app.post(
@@ -641,8 +615,8 @@ export function registerStudyGroupCollaborationRoutes(
     async (request) =>
       service.recordAttendance(
         bearerCredential(request.headers.authorization),
-        request.params as OccurrencePath,
-        request.body as Attendance,
+        request.params,
+        request.body,
       ),
   );
   app.post(
@@ -662,8 +636,8 @@ export function registerStudyGroupCollaborationRoutes(
     async (request) =>
       service.bindPolicy(
         bearerCredential(request.headers.authorization),
-        request.params as GroupPath,
-        request.body as PolicyBinding,
+        request.params,
+        request.body,
       ),
   );
   app.post(
@@ -696,8 +670,8 @@ export function registerStudyGroupCollaborationRoutes(
     async (request) =>
       service.consent(
         bearerCredential(request.headers.authorization),
-        request.params as GroupPath,
-        request.body as GuardianConsent,
+        request.params,
+        request.body,
       ),
   );
 }

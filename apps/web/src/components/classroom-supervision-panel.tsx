@@ -19,6 +19,7 @@ import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { MutationNotice } from './mutation-notice.js';
 import { SupervisionDutyActions } from './supervision-duty-actions.js';
 import { SupervisionLearnerPresence } from './supervision-learner-presence.js';
+import { messageOf } from '../lib/error-message.js';
 
 type SupervisionRole = 'primary' | 'backup' | 'additional';
 
@@ -33,10 +34,6 @@ function dutyLabel(state: string | null): string {
   if (state === 'check_out') return 'Off duty';
   if (state === 'handoff') return 'Handed off';
   return 'Not checked in';
-}
-
-function messageOf(error: unknown): string | undefined {
-  return error instanceof Error ? error.message : undefined;
 }
 
 /** The session's room, block and whether supervision is required. Shared by

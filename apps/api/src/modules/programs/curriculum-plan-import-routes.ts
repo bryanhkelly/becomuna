@@ -11,6 +11,7 @@ import {
 import { bearerCredential } from '../../foundation/identity.js';
 import { createCurriculumCommandService } from './curriculum-command-service.js';
 import type { CurriculumContentVerifier } from './curriculum-managed-import.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const text = { type: 'string' } as const;
 const count = { type: 'integer', minimum: 0 } as const;
@@ -23,13 +24,13 @@ const readErrors = {
   401: errorSchema,
   403: errorSchema,
   404: errorSchema,
-};
+} as const;
 const writeErrors = {
   ...readErrors,
   409: errorSchema,
   422: errorSchema,
   503: errorSchema,
-};
+} as const;
 
 const summarySchema = recordSchemaOf({
   importId: uuidSchema,
@@ -150,13 +151,14 @@ function organizationWideCredential(request: FastifyRequest) {
 }
 
 export function registerCurriculumPlanImportRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   files: CurriculumContentVerifier,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createCurriculumCommandService(database, files);
 
-  app.get<{ Querystring: { operationId: string } }>(
+  app.get(
     '/api/v1/curriculum/plan-imports',
     {
       schema: {
@@ -179,9 +181,7 @@ export function registerCurriculumPlanImportRoutes(
     },
   );
 
-  app.post<{
-    Body: { operationId: string; uploadId: string; rightsGrantId: string };
-  }>(
+  app.post(
     '/api/v1/curriculum/plan-imports',
     {
       schema: {
@@ -202,10 +202,7 @@ export function registerCurriculumPlanImportRoutes(
       service.scaffold(organizationWideCredential(request), request.body),
   );
 
-  app.get<{
-    Params: { importId: string };
-    Querystring: { operationId: string };
-  }>(
+  app.get(
     '/api/v1/curriculum/plan-imports/:importId',
     {
       schema: {
@@ -229,10 +226,7 @@ export function registerCurriculumPlanImportRoutes(
     },
   );
 
-  app.post<{
-    Params: { importId: string };
-    Body: { operationId: string; uploadId: string; rightsGrantId: string };
-  }>(
+  app.post(
     '/api/v1/curriculum/plan-imports/:importId/content-batches',
     {
       schema: {
@@ -261,15 +255,7 @@ export function registerCurriculumPlanImportRoutes(
       }),
   );
 
-  app.post<{
-    Params: { importId: string; courseVersionId: string };
-    Body: {
-      operationId: string;
-      decision: string;
-      contentDigest: string;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/curriculum/plan-imports/:importId/courses/:courseVersionId/reviews',
     {
       schema: {

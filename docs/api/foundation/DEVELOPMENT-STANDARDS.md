@@ -15,9 +15,11 @@ These rules apply to every later API change.
 - Money and points cross the API as decimal strings.
 - Collections return `{ items, nextCursor }`. The cursor is the ordering key of the projection, not a display id.
 - Errors return `{ code, message, correlationId, details? }`. Missing authentication is 401 `unauthenticated`. A known denial is 403 `forbidden`. An invisible resource is 404 `not_found`. A stale head is 409 `conflict_revision`.
+- Take request types from the route schema: register on `server.withTypeProvider<SchemaTypes>()` and keep schemas literal (`as const` or `recordSchemaOf`). Do not cast `request.body`, `request.params` or `request.query`; lint refuses it.
 - Generate the OpenAPI document and SDK. Do not hand-edit `openapi.json` or `packages/sdk/src/generated/schema.ts`.
 - Do not import Brentwood from the API or SDK.
 - Tests that mutate a database require `BECOMUNA_DISPOSABLE=1` and a `becomuna_test_` name. They refuse `becomuna_v1`, `becomuna_dev`, and `becomuna_integration`.
+- Test layers, where test state comes from, the shared disposable harness and SDK builders, and the ban on a parallel ORM follow the [test architecture standard](../../engineering/TEST-ARCHITECTURE-STANDARD.md), enforced by `npm run architecture:check`.
 
 - For legitimate non-session operations use the explicit access-policy registry contract in `API-CONVENTIONS.md`. Preserve bearer authentication by default and run `foundation:accept` with its access-policy regression tests. No generic public bypass.
 

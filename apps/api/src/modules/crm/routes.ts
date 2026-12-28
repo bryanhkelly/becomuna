@@ -8,6 +8,7 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { createCrmService } from './service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const errors = {
   400: errorSchema,
@@ -54,9 +55,10 @@ const prospectSchema = {
 } as const;
 
 export function registerCrmRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createCrmService(database);
 
   app.get(
@@ -77,8 +79,8 @@ export function registerCrmRoutes(
     async (request) =>
       service.listProspects(
         bearerCredential(request.headers.authorization),
-        (request.params as { organizationId: string }).organizationId,
-        request.query as { limit?: number; cursor?: string },
+        request.params.organizationId,
+        request.query,
       ),
   );
 
@@ -118,13 +120,8 @@ export function registerCrmRoutes(
     async (request, reply) => {
       const result = await service.createProspect(
         bearerCredential(request.headers.authorization),
-        (request.params as { organizationId: string }).organizationId,
-        request.body as {
-          id: string;
-          personId: string;
-          contactKind: 'email';
-          contactValue: string;
-        },
+        request.params.organizationId,
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -164,8 +161,8 @@ export function registerCrmRoutes(
     async (request, reply) => {
       const result = await service.createList(
         bearerCredential(request.headers.authorization),
-        (request.params as { organizationId: string }).organizationId,
-        request.body as { id: string; name: string },
+        request.params.organizationId,
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -200,15 +197,12 @@ export function registerCrmRoutes(
       },
     },
     async (request, reply) => {
-      const params = request.params as {
-        organizationId: string;
-        listId: string;
-      };
+      const params = request.params;
       const result = await service.addListMember(
         bearerCredential(request.headers.authorization),
         params.organizationId,
         params.listId,
-        request.body as { id: string; prospectId: string },
+        request.body,
       );
       return reply.status(201).send(result);
     },

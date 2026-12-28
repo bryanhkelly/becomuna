@@ -1,9 +1,4 @@
-import type {
-  FastifyInstance,
-  FastifyReply,
-  FastifyRequest,
-  HookHandlerDoneFunction,
-} from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import {
   errorSchema,
@@ -12,11 +7,9 @@ import {
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import type { ChallengeDelivery } from './email-challenge.js';
-import {
-  createAccountSelfServiceService,
-  type PersonalInformationUpdate,
-  type PreferencesUpdate,
-} from './account-self-service-service.js';
+import { createAccountSelfServiceService } from './account-self-service-service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
+import { noStore } from './no-store.js';
 
 const tags = ['Identity'];
 const security = [{ bearerAuth: [] }];
@@ -30,15 +23,6 @@ const errors = {
   500: errorSchema,
   503: errorSchema,
 } as const;
-
-function noStore(
-  _request: FastifyRequest,
-  reply: FastifyReply,
-  done: HookHandlerDoneFunction,
-) {
-  reply.header('Cache-Control', 'no-store');
-  done();
-}
 
 const nullableString = { type: 'string', nullable: true } as const;
 const instantSchema = { type: 'string' } as const;
@@ -285,10 +269,11 @@ const exportSchema = recordSchemaOf({
  * `context_required`. Sensitive changes answer 403 `confirmation_required`
  * until the session is confirmed (`confirmCurrentSession`). */
 export function registerAccountSelfServiceRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   delivery: ChallengeDelivery | undefined,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createAccountSelfServiceService(database, delivery);
   const credential = (request: FastifyRequest) =>
     bearerCredential(request.headers.authorization);
@@ -307,7 +292,7 @@ export function registerAccountSelfServiceRoutes(
     (request) => service.personalInformation(credential(request)),
   );
 
-  app.put<{ Body: PersonalInformationUpdate }>(
+  app.put(
     '/api/v1/me/personal-information',
     {
       onRequest: noStore,
@@ -342,7 +327,7 @@ export function registerAccountSelfServiceRoutes(
       service.updatePersonalInformation(credential(request), request.body),
   );
 
-  app.post<{ Body: { email: string } }>(
+  app.post(
     '/api/v1/me/email-change',
     {
       onRequest: noStore,
@@ -374,7 +359,7 @@ export function registerAccountSelfServiceRoutes(
         ),
   );
 
-  app.post<{ Body: { emailChangeId: string; code: string } }>(
+  app.post(
     '/api/v1/me/email-change/confirmation',
     {
       onRequest: noStore,
@@ -396,13 +381,7 @@ export function registerAccountSelfServiceRoutes(
       ),
   );
 
-  app.post<{
-    Body: {
-      currentPassword?: string;
-      newPassword: string;
-      signOutOtherSessions?: boolean;
-    };
-  }>(
+  app.post(
     '/api/v1/me/password',
     {
       onRequest: noStore,
@@ -449,7 +428,7 @@ export function registerAccountSelfServiceRoutes(
     (request) => service.twoStepVerification(credential(request)),
   );
 
-  app.put<{ Body: { enabled: boolean } }>(
+  app.put(
     '/api/v1/me/two-step-verification',
     {
       onRequest: noStore,
@@ -483,7 +462,7 @@ export function registerAccountSelfServiceRoutes(
     (request) => service.preferences(credential(request)),
   );
 
-  app.put<{ Body: PreferencesUpdate }>(
+  app.put(
     '/api/v1/me/preferences',
     {
       onRequest: noStore,
@@ -575,7 +554,7 @@ export function registerAccountSelfServiceRoutes(
     (request) => service.launchStudioMode(credential(request)),
   );
 
-  app.put<{ Body: { mode: 'forms' | 'assistant' } }>(
+  app.put(
     '/api/v1/me/launch-studio-mode',
     {
       onRequest: noStore,

@@ -1,14 +1,7 @@
 import type { FastifyInstance } from 'fastify';
-import type { Database, Sql } from '../../foundation/database.js';
-import {
-  withAttributedPrincipal,
-  type Principal,
-} from '../../foundation/context.js';
-import {
-  ApiError,
-  requireMutationReceipt,
-  requireVisibleResult,
-} from '../../foundation/errors.js';
+import type { Database } from '../../foundation/database.js';
+import { type Principal } from '../../foundation/context.js';
+import { requireVisibleResult } from '../../foundation/errors.js';
 import {
   bearerCredential,
   deterministicId,
@@ -23,6 +16,8 @@ import {
   recordSchemaOf,
   uuidSchema,
 } from '../../foundation/http.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
+import { command, withActor } from './commands.js';
 
 type GroupKind =
   | 'study_circle'
@@ -172,33 +167,8 @@ const errors = {
   503: errorSchema,
 } as const;
 
-function withActor<T>(
-  database: Database,
-  credential: string,
-  readOnly: boolean,
-  work: (sql: Sql, principal: Principal) => Promise<T>,
-) {
-  return withAttributedPrincipal(database, credential, readOnly, work);
-}
-
 function args(principal: Principal, classId: string) {
   return [principal.sessionId, principal.digest, classId] as const;
-}
-
-async function command(
-  sql: Sql,
-  statement: string,
-  values: readonly unknown[],
-  expectedId: string,
-) {
-  const result = await sql.query<{ id: string }>(statement, values);
-  return requireMutationReceipt(result.rows[0]?.id, expectedId, {
-    failure: new ApiError(
-      503,
-      'unavailable',
-      'Study group receipt unavailable.',
-    ),
-  });
 }
 
 export function createStudyGroupProposalService(database: Database) {
@@ -389,9 +359,10 @@ export function createStudyGroupProposalService(database: Database) {
 }
 
 export function registerStudyGroupProposalRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createStudyGroupProposalService(database);
   const prefix = '/api/v1/classes/:classId';
   const shared = { tags: ['Learning'], security: [{ bearerAuth: [] }] };
@@ -409,8 +380,8 @@ export function registerStudyGroupProposalRoutes(
     async (request) =>
       service.list(
         bearerCredential(request.headers.authorization),
-        (request.params as ClassPath).classId,
-        request.query as Page,
+        request.params.classId,
+        request.query,
       ),
   );
   app.post(
@@ -427,8 +398,8 @@ export function registerStudyGroupProposalRoutes(
     async (request) =>
       service.request(
         bearerCredential(request.headers.authorization),
-        (request.params as ClassPath).classId,
-        request.body as Proposal,
+        request.params.classId,
+        request.body,
       ),
   );
   app.post(
@@ -455,8 +426,8 @@ export function registerStudyGroupProposalRoutes(
     async (request) =>
       service.decide(
         bearerCredential(request.headers.authorization),
-        request.params as RequestPath,
-        request.body as Decision,
+        request.params,
+        request.body,
       ),
   );
   app.get(
@@ -472,7 +443,7 @@ export function registerStudyGroupProposalRoutes(
     async (request) =>
       service.detail(
         bearerCredential(request.headers.authorization),
-        request.params as GroupPath,
+        request.params,
       ),
   );
   app.put(
@@ -492,8 +463,8 @@ export function registerStudyGroupProposalRoutes(
     async (request) =>
       service.update(
         bearerCredential(request.headers.authorization),
-        request.params as GroupPath,
-        request.body as Update,
+        request.params,
+        request.body,
       ),
   );
   app.get(
@@ -510,8 +481,8 @@ export function registerStudyGroupProposalRoutes(
     async (request) =>
       service.calendars(
         bearerCredential(request.headers.authorization),
-        (request.params as ClassPath).classId,
-        request.query as Page,
+        request.params.classId,
+        request.query,
       ),
   );
   app.get(
@@ -528,8 +499,8 @@ export function registerStudyGroupProposalRoutes(
     async (request) =>
       service.guardianConsents(
         bearerCredential(request.headers.authorization),
-        (request.params as ClassPath).classId,
-        request.query as Page,
+        request.params.classId,
+        request.query,
       ),
   );
 }

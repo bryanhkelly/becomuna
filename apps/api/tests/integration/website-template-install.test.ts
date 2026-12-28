@@ -1,17 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SignJWT } from 'jose';
-import {
-  createBecomunaClient,
-  credentialStore,
-} from '../../../../packages/sdk/src/index.js';
 import { siteReleaseInstallPayload } from '../../../../packages/website-renderer/site-release.mjs';
 import {
-  psql,
-  resetDisposableDatabase,
-  seedPublicationEvidence,
-  startDisposableOidcApi,
-} from './support/disposable-launch-harness.js';
+  adminPsql,
+  disposableRun,
+  startDisposableApi,
+} from './support/disposable-api.js';
 
 // Platform template installation (0107) and publication of every pack in the
 // pinned composition release through the canonical public routes.
@@ -26,10 +20,6 @@ const IDS = {
 } as const;
 const INSTALL =
   '/api/v1/organizations/{organizationId}/website-template-releases' as const;
-const disposable =
-  process.env['BECOMUNA_DISPOSABLE'] === '1'
-    ? false
-    : 'disposable database not requested';
 
 const website = {
   format: 'website-templates-website/v1',
@@ -96,8 +86,29 @@ const brandTokens = {
   colors: { ink: '#1f2933', canvas: '#ffffff', accent: '#0b6e4f' },
 };
 
+function psql(sql: string): string {
+  return adminPsql(DATABASE, sql).trim();
+}
+
 function scalar(sql: string): string {
-  return psql(DATABASE, sql);
+  return psql(sql);
+}
+
+// Labelled prerequisite: a reviewed evidence document for publication
+// review. Document intake has no API yet (see test-inventory.json).
+function seedPublicationEvidence(
+  organizationId: string,
+  documentVersionId: string,
+): string {
+  return `INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
+     VALUES('f5100000-0000-4000-8000-000000000001','${organizationId}',
+       'launch/review.pdf','application/pdf',repeat('a',64),'owned');
+   INSERT INTO documents(id,owner_id,title,classification)
+     VALUES('f5100000-0000-4000-8000-000000000002','${organizationId}',
+       'Publication review','internal');
+   INSERT INTO document_versions(id,document_id,revision,asset_id,digest)
+     VALUES('${documentVersionId}','f5100000-0000-4000-8000-000000000002',1,
+       'f5100000-0000-4000-8000-000000000001',repeat('a',64));`;
 }
 
 function field(row: unknown, key: string): string {
@@ -109,36 +120,11 @@ function field(row: unknown, key: string): string {
 }
 
 async function session() {
-  const runtimeUrl = resetDisposableDatabase(DATABASE);
-  const api = await startDisposableOidcApi(
-    DATABASE,
-    runtimeUrl,
-    'template-install',
-  );
-  const credentials = credentialStore();
-  const client = createBecomunaClient({
-    baseUrl: api.baseUrl,
-    accessToken: credentials.accessToken,
-  });
+  const api = await startDisposableApi({ database: DATABASE });
   const signIn = async (subject: string) => {
-    const idToken = await new SignJWT({ sub: subject })
-      .setProtectedHeader({ alg: 'RS256', kid: 'template-install' })
-      .setIssuer(api.issuer)
-      .setAudience(api.audience)
-      .setIssuedAt()
-      .setExpirationTime('1h')
-      .sign(api.privateKey);
-    const created = await client.POST('/api/v1/auth/sessions', {
-      body: { idToken },
-    });
-    assert.equal(created.response.status, 201, subject);
-    credentials.replace(field(created.data, 'credential'));
+    await api.signIn(subject);
   };
-  const close = async () => {
-    await api.app.close();
-    await new Promise<void>((resolve) => api.jwks.close(() => resolve()));
-  };
-  return { client, signIn, close };
+  return { client: api.client, signIn, close: api.close };
 }
 
 const headers = { 'X-Becomuna-Organization': IDS.organization };
@@ -146,7 +132,7 @@ const params = { path: { organizationId: IDS.organization } };
 
 void test(
   'the pinned designs ship with the release; install replays, tamper and trust',
-  { skip: disposable },
+  disposableRun,
   async () => {
     const { client, signIn, close } = await session();
     try {
@@ -303,7 +289,7 @@ void test(
 
 void test(
   'a renderer upgrade installs a new revision and retires the old one',
-  { skip: disposable },
+  disposableRun,
   async () => {
     const { client, signIn, close } = await session();
     try {
@@ -314,15 +300,12 @@ void test(
       // Simulate a classic pack installed under an earlier renderer: same
       // pack file, different renderer identity and version id.
       const stale = 'f5100000-0000-4000-8000-0000000000a1';
-      psql(
-        DATABASE,
-        `UPDATE website_template_versions v
+      psql(`UPDATE website_template_versions v
          SET id = '${stale}',
              contract = jsonb_set(v.contract, '{renderer,adapterSha256}',
                to_jsonb(repeat('0', 64)))
          FROM website_templates t
-         WHERE t.id = v.template_id AND t.code = 'classic' AND v.state = 'published'`,
-      );
+         WHERE t.id = v.template_id AND t.code = 'classic' AND v.state = 'published'`);
       const upgraded = await client.POST(INSTALL, { params, headers, body });
       assert.equal(
         upgraded.response.status,
@@ -368,16 +351,13 @@ void test(
 
 void test(
   'organization manager without the platform permission cannot install',
-  { skip: disposable },
+  disposableRun,
   async () => {
     const { client, signIn, close } = await session();
     try {
-      psql(
-        DATABASE,
-        `DELETE FROM role_assignments
+      psql(`DELETE FROM role_assignments
          WHERE person_id = '${IDS.staff}'
-           AND role_id = (SELECT id FROM roles WHERE code = 'platform_operator')`,
-      );
+           AND role_id = (SELECT id FROM roles WHERE code = 'platform_operator')`);
       await signIn('staff-a');
       const before = scalar('SELECT count(*) FROM website_template_versions');
       const denied = await client.POST(INSTALL, {
@@ -409,20 +389,17 @@ void test(
 
 void test(
   'every installed pack previews, publishes and serves publicly',
-  { skip: disposable },
+  disposableRun,
   async () => {
     const { client, signIn, close } = await session();
     try {
-      psql(DATABASE, seedPublicationEvidence(IDS.organization, IDS.evidence));
+      psql(seedPublicationEvidence(IDS.organization, IDS.evidence));
       // An independent reviewer, as in the launch journey.
-      psql(
-        DATABASE,
-        `INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+      psql(`INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
          VALUES('f5100000-0000-4000-8000-000000000099','${IDS.teacher}',
            'f1000000-0000-4000-8000-0000000000e6',
            'f1000000-0000-4000-8000-0000000000e1',now())
-         ON CONFLICT DO NOTHING`,
-      );
+         ON CONFLICT DO NOTHING`);
       await signIn('staff-a');
       const body = siteReleaseInstallPayload();
       const installed = await client.POST(INSTALL, { params, headers, body });
@@ -578,7 +555,7 @@ void test(
         brandTokens,
         content: { website },
       };
-      const before = psql(DATABASE, 'SELECT count(*) FROM website_revisions');
+      const before = psql('SELECT count(*) FROM website_revisions');
       const drawn = await client.POST(DRAFT, {
         params: { path },
         headers,
@@ -592,11 +569,8 @@ void test(
       // Unpublished preview shows the same open offering a visitor will see,
       // without a hostname and without PUBLIC_APP_ORIGIN.
       const windowId = 'f5100000-0000-4000-8000-0000000000aa';
-      psql(
-        DATABASE,
-        `INSERT INTO registration_windows(id,deployment_id,opens_at,closes_at,audience,eligibility,state)
-         VALUES('${windowId}','f1000000-0000-4000-8000-000000000010',now()-interval '1 day',now()+interval '9 days','open','{}','open')`,
-      );
+      psql(`INSERT INTO registration_windows(id,deployment_id,opens_at,closes_at,audience,eligibility,state)
+         VALUES('${windowId}','f1000000-0000-4000-8000-000000000010',now()-interval '1 day',now()+interval '9 days','open','{}','open')`);
       const boundWebsite = {
         ...website,
         pages: website.pages.map((page) =>
@@ -621,10 +595,7 @@ void test(
         /id="site-page-offering-f1000000-0000-4000-8000-000000000010"[^>]*data-wt-intent="detail"/;
       assert.match(liveDraft.data?.html ?? '', classPage);
       assert.doesNotMatch(drawn.data?.html ?? '', classPage);
-      assert.equal(
-        psql(DATABASE, 'SELECT count(*) FROM website_revisions'),
-        before,
-      );
+      assert.equal(psql('SELECT count(*) FROM website_revisions'), before);
       const boundRevision = await client.POST(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions',
         {
@@ -674,7 +645,7 @@ void test(
       );
       assert.match(boundHtml, /Harbor offering/);
       assert.match(boundHtml, classPage);
-      psql(DATABASE, `DELETE FROM registration_windows WHERE id='${windowId}'`);
+      psql(`DELETE FROM registration_windows WHERE id='${windowId}'`);
       const invalid = await client.POST(DRAFT, {
         params: { path },
         headers,
@@ -797,11 +768,8 @@ void test(
       await signIn('staff-a');
 
       // Controlled domain-verification fixture, not a live DNS assertion.
-      psql(
-        DATABASE,
-        `UPDATE website_domains SET state='active',verified_at=now()
-         WHERE hostname LIKE '%.templates.example.test'`,
-      );
+      psql(`UPDATE website_domains SET state='active',verified_at=now()
+         WHERE hostname LIKE '%.templates.example.test'`);
       const digests = new Set<string>();
       for (const item of published) {
         const pack = body.packs.find((entry) => entry.code === item.code)!;

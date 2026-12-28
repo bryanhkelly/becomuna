@@ -20,10 +20,7 @@ import { deterministicId } from '../../foundation/identity.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import * as repository from './repository.js';
 import { projectRestrictedRecords } from './restricted-records.js';
-
-function commandId(actorId: string, kind: string, key: string): string {
-  return deterministicId(['ws05-sis', kind, actorId, key]);
-}
+import { commandId } from './command-id.js';
 
 export function createSisService(database: Database) {
   return {

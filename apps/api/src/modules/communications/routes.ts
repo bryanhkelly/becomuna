@@ -12,10 +12,8 @@ import {
   pageQuerySchema,
   uuidSchema,
 } from '../../foundation/http.js';
-import {
-  createCommunicationsService,
-  type DigestScheduleInput,
-} from './service.js';
+import { createCommunicationsService } from './service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const notificationSchema = {
   type: 'object',
@@ -214,9 +212,10 @@ function noStore(
 }
 
 export function registerCommunicationsRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createCommunicationsService(database);
   app.get(
     '/api/v1/me/notifications',
@@ -233,11 +232,7 @@ export function registerCommunicationsRoutes(
     async (request) =>
       service.list(
         bearerCredential(request.headers.authorization),
-        request.query as {
-          limit?: number;
-          cursor?: string;
-          state?: 'unread';
-        },
+        request.query,
       ),
   );
 
@@ -271,7 +266,7 @@ export function registerCommunicationsRoutes(
     async (request) =>
       service.markRead(
         bearerCredential(request.headers.authorization),
-        (request.params as { notificationId: string }).notificationId,
+        request.params.notificationId,
       ),
   );
 
@@ -294,7 +289,7 @@ export function registerCommunicationsRoutes(
       async (request) =>
         service.setState(
           bearerCredential(request.headers.authorization),
-          (request.params as { notificationId: string }).notificationId,
+          request.params.notificationId,
           state,
         ),
     );
@@ -372,7 +367,7 @@ export function registerCommunicationsRoutes(
     async (request) =>
       service.setQuietHours(
         bearerCredential(request.headers.authorization),
-        request.body as { startsAt: string; endsAt: string; timeZone: string },
+        request.body,
       ),
   );
   app.delete(
@@ -433,7 +428,7 @@ export function registerCommunicationsRoutes(
     async (request) =>
       service.setDigestSchedule(
         bearerCredential(request.headers.authorization),
-        request.body as DigestScheduleInput,
+        request.body,
       ),
   );
   app.delete(
@@ -457,7 +452,8 @@ export function registerCommunicationsRoutes(
   // providers send one-click unsubscribe (RFC 8058) as a form POST with the
   // body "List-Unsubscribe=One-Click", so form bodies are accepted and ignored
   // here only; elsewhere the API stays JSON.
-  app.register((scope, _options, done) => {
+  app.register((publicRoutes, _options, done) => {
+    const scope = publicRoutes.withTypeProvider<SchemaTypes>();
     for (const type of [
       'application/x-www-form-urlencoded',
       'multipart/form-data',
@@ -492,8 +488,7 @@ export function registerCommunicationsRoutes(
           },
         },
       },
-      async (request) =>
-        service.unsubscribe((request.params as { token: string }).token),
+      async (request) => service.unsubscribe(request.params.token),
     );
 
     scope.post(
@@ -533,9 +528,7 @@ export function registerCommunicationsRoutes(
         },
       },
       async (request) =>
-        service.unsubscribeNotificationEmail(
-          (request.params as { token: string }).token,
-        ),
+        service.unsubscribeNotificationEmail(request.params.token),
     );
 
     scope.post(
@@ -557,9 +550,7 @@ export function registerCommunicationsRoutes(
         },
       },
       async (request, reply) => {
-        await service.stopEventInvitationEmail(
-          (request.params as { token: string }).token,
-        );
+        await service.stopEventInvitationEmail(request.params.token);
         return reply.status(204).send();
       },
     );
@@ -581,8 +572,8 @@ export function registerCommunicationsRoutes(
     async (request) =>
       service.listCampaigns(
         bearerCredential(request.headers.authorization),
-        (request.params as { organizationId: string }).organizationId,
-        request.query as { limit?: number; cursor?: string },
+        request.params.organizationId,
+        request.query,
       ),
   );
 
@@ -598,10 +589,7 @@ export function registerCommunicationsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        campaignId: string;
-      };
+      const params = request.params;
       return service.getCampaign(
         bearerCredential(request.headers.authorization),
         params.organizationId,
@@ -632,14 +620,10 @@ export function registerCommunicationsRoutes(
       },
     },
     async (request, reply) => {
-      const body = request.body as {
-        id: string;
-        senderId: string;
-        title: string;
-      };
+      const body = request.body;
       const result = await service.createCampaign(
         bearerCredential(request.headers.authorization),
-        (request.params as { organizationId: string }).organizationId,
+        request.params.organizationId,
         body,
       );
       return reply.status(201).send(result);
@@ -664,20 +648,12 @@ export function registerCommunicationsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        campaignId: string;
-      };
+      const params = request.params;
       return service.appendCampaignMessage(
         bearerCredential(request.headers.authorization),
         params.organizationId,
         params.campaignId,
-        request.body as {
-          id: string;
-          revision: number;
-          subject: string;
-          bodyText: string;
-        },
+        request.body,
       );
     },
   );
@@ -694,10 +670,7 @@ export function registerCommunicationsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        campaignId: string;
-      };
+      const params = request.params;
       return service.readCampaignMessage(
         bearerCredential(request.headers.authorization),
         params.organizationId,
@@ -727,15 +700,12 @@ export function registerCommunicationsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        campaignId: string;
-      };
+      const params = request.params;
       return service.scheduleCampaign(
         bearerCredential(request.headers.authorization),
         params.organizationId,
         params.campaignId,
-        request.body as { listId: string; scheduledAt: string },
+        request.body,
       );
     },
   );
@@ -752,10 +722,7 @@ export function registerCommunicationsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        campaignId: string;
-      };
+      const params = request.params;
       return service.cancelCampaign(
         bearerCredential(request.headers.authorization),
         params.organizationId,
@@ -785,15 +752,12 @@ export function registerCommunicationsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        campaignId: string;
-      };
+      const params = request.params;
       return service.prepareDelivery(
         bearerCredential(request.headers.authorization),
         params.organizationId,
         params.campaignId,
-        request.body as { recipientId: string; deliveryId: string },
+        request.body,
       );
     },
   );

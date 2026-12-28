@@ -3,10 +3,11 @@ import {
   withAttributedPrincipal as withActor,
   type Principal,
 } from '../../foundation/context.js';
-import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
+import { ApiError } from '../../foundation/errors.js';
 import { instant, pageInput, pageOf } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 import * as repository from './private-messaging-repository.js';
+import { receipt } from './message-receipt.js';
 
 export type Page = { limit?: number; cursor?: string };
 export type ContactQuery = Page & { search?: string; personId?: string };
@@ -21,13 +22,6 @@ export type DecideReport = { remove: boolean; reason: string };
 
 function scoped(principal: Principal, id: string) {
   return [principal.sessionId, principal.digest, id] as const;
-}
-
-function receipt(rows: { id: string }[], expected: string) {
-  requireMutationReceipt(rows[0]?.id, expected, {
-    exact: true,
-    failure: new ApiError(503, 'unavailable', 'Message receipt unavailable.'),
-  });
 }
 
 /** Private conversations between two people of one organization, and the

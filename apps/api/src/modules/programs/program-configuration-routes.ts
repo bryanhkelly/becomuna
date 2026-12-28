@@ -10,16 +10,9 @@ import {
   recordSchemaOf,
   uuidSchema,
 } from '../../foundation/http.js';
-import {
-  createProgramConfigurationService,
-  type ProgramAdmissionInput,
-  type ProgramAudienceInput,
-  type ProgramCalendarInput,
-  type ProgramCredentialInput,
-  type ProgramPageInput,
-  type ProgramPricingInput,
-  type ProgramRulesInput,
-} from './program-configuration-service.js';
+import { createProgramConfigurationService } from './program-configuration-service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
+import { organizationCredential } from '../../foundation/organization-credential.js';
 
 const text = { type: 'string' } as const;
 const shortText = { type: 'string', maxLength: 200, nullable: true } as const;
@@ -249,13 +242,16 @@ const calendarFields = {
   onsiteSupervised: { type: 'boolean' },
   siteId: uuidSchema,
 } as const;
-const nullableOf = <T extends { type: string; enum?: readonly unknown[] }>(
+const nullableOf = <
+  const T extends { type: string; enum?: readonly unknown[] },
+>(
   schema: T,
-) => ({
-  ...schema,
-  ...(schema.enum ? { enum: [...schema.enum, null] } : {}),
-  nullable: true,
-});
+) =>
+  ({
+    ...schema,
+    ...(schema.enum ? { enum: [...schema.enum, null] } : {}),
+    nullable: true,
+  }) as T & { nullable: true };
 const calendarOutput = recordSchemaOf({
   ...calendarFields,
   startsOn: date,
@@ -727,28 +723,6 @@ function pathOrganizationCredential(
   return bearerCredential(request.headers.authorization);
 }
 
-/** The selected organization must be the named one, organization-wide. */
-function organizationCredential(
-  request: FastifyRequest,
-  organizationId: string,
-) {
-  const selection = readRequestSelection(request.headers);
-  if (
-    selection.organizationId &&
-    selection.organizationId !== organizationId.toLowerCase()
-  ) {
-    throw new ApiError(404, 'not_found', 'The resource was not found.');
-  }
-  if (selection.operationId || selection.siteId) {
-    throw new ApiError(
-      403,
-      'context_required',
-      'Choose an organization-wide workspace for this action.',
-    );
-  }
-  return bearerCredential(request.headers.authorization);
-}
-
 /**
  * Program configuration (migrations 0160 and 0162): what Program Studio
  * offers and saves, credential issuers and age exceptions. Program authoring needs manage_organization or write_catalog in
@@ -756,13 +730,14 @@ function organizationCredential(
  * program version is a draft; locked blueprint fields refuse other values.
  */
 export function registerProgramConfigurationRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createProgramConfigurationService(database);
   const security = [{ bearerAuth: [] }];
 
-  app.get<{ Params: { organizationId: string } }>(
+  app.get(
     '/api/v1/organizations/:organizationId/program-configuration-options',
     {
       schema: {
@@ -786,7 +761,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.get<{ Params: { organizationId: string } }>(
+  app.get(
     '/api/v1/organizations/:organizationId/program-blueprints',
     {
       schema: {
@@ -810,16 +785,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.post<{
-    Params: { organizationId: string };
-    Body: {
-      blueprintVersionId: string | null;
-      title: string;
-      description: string;
-      audience: ProgramAudienceInput;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/configured-programs',
     {
       schema: {
@@ -850,7 +816,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.get<{ Params: { organizationId: string; programId: string } }>(
+  app.get(
     '/api/v1/organizations/:organizationId/programs/:programId/configuration',
     {
       schema: {
@@ -878,14 +844,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.put<{
-    Params: { organizationId: string; programVersionId: string };
-    Body: {
-      expectedRevision: number;
-      audience: ProgramAudienceInput;
-      idempotencyKey: string;
-    };
-  }>(
+  app.put(
     '/api/v1/organizations/:organizationId/program-versions/:programVersionId/audience',
     {
       schema: {
@@ -918,7 +877,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.get<{ Params: { organizationId: string } }>(
+  app.get(
     '/api/v1/organizations/:organizationId/program-issuers',
     {
       schema: {
@@ -943,10 +902,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.get<{
-    Params: { organizationId: string };
-    Querystring: { classId?: string; state?: string };
-  }>(
+  app.get(
     '/api/v1/organizations/:organizationId/program-age-exceptions',
     {
       schema: {
@@ -979,15 +935,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.post<{
-    Params: { organizationId: string };
-    Body: {
-      classId: string;
-      personId: string;
-      reason: string;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/program-age-exceptions',
     {
       schema: {
@@ -1021,15 +969,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.post<{
-    Params: { organizationId: string; exceptionId: string };
-    Body: {
-      expectedRevision: number;
-      decision: 'approve' | 'decline' | 'revoke';
-      note: string | null;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/program-age-exceptions/:exceptionId/decision',
     {
       schema: {
@@ -1063,16 +1003,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.put<{
-    Params: { organizationId: string; programVersionId: string };
-    Body: {
-      expectedRevision: number;
-      isCredit: boolean;
-      isCertificate: boolean;
-      credentials: ProgramCredentialInput[];
-      idempotencyKey: string;
-    };
-  }>(
+  app.put(
     '/api/v1/organizations/:organizationId/program-versions/:programVersionId/outcomes',
     {
       schema: {
@@ -1106,13 +1037,7 @@ export function registerProgramConfigurationRoutes(
       );
     },
   );
-  app.put<{
-    Params: { organizationId: string; programVersionId: string };
-    Body: ProgramRulesInput & {
-      expectedRevision: number;
-      idempotencyKey: string;
-    };
-  }>(
+  app.put(
     '/api/v1/organizations/:organizationId/program-versions/:programVersionId/rules',
     {
       schema: {
@@ -1147,7 +1072,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.get<{ Params: { organizationId: string } }>(
+  app.get(
     '/api/v1/organizations/:organizationId/program-calendar-choices',
     {
       schema: {
@@ -1172,13 +1097,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.put<{
-    Params: { organizationId: string; programVersionId: string };
-    Body: ProgramCalendarInput & {
-      expectedRevision: number;
-      idempotencyKey: string;
-    };
-  }>(
+  app.put(
     '/api/v1/organizations/:organizationId/program-versions/:programVersionId/calendar',
     {
       schema: {
@@ -1217,13 +1136,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.put<{
-    Params: { organizationId: string; programVersionId: string };
-    Body: ProgramAdmissionInput & {
-      expectedRevision: number;
-      idempotencyKey: string;
-    };
-  }>(
+  app.put(
     '/api/v1/organizations/:organizationId/program-versions/:programVersionId/admission',
     {
       schema: {
@@ -1257,13 +1170,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.put<{
-    Params: { organizationId: string; programVersionId: string };
-    Body: ProgramPricingInput & {
-      expectedRevision: number;
-      idempotencyKey: string;
-    };
-  }>(
+  app.put(
     '/api/v1/organizations/:organizationId/program-versions/:programVersionId/pricing',
     {
       schema: {
@@ -1301,13 +1208,7 @@ export function registerProgramConfigurationRoutes(
     programVersionId: uuidSchema,
   });
 
-  app.put<{
-    Params: { organizationId: string; programVersionId: string };
-    Body: ProgramPageInput & {
-      expectedRevision: number;
-      idempotencyKey: string;
-    };
-  }>(
+  app.put(
     '/api/v1/organizations/:organizationId/program-versions/:programVersionId/page',
     {
       schema: {
@@ -1337,7 +1238,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.get<{ Params: { organizationId: string; programVersionId: string } }>(
+  app.get(
     '/api/v1/organizations/:organizationId/program-versions/:programVersionId/review',
     {
       schema: {
@@ -1361,14 +1262,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.put<{
-    Params: { organizationId: string; programVersionId: string };
-    Body: {
-      expectedRevision: number;
-      jurisdictionId: string | null;
-      idempotencyKey: string;
-    };
-  }>(
+  app.put(
     '/api/v1/organizations/:organizationId/program-versions/:programVersionId/review',
     {
       schema: {
@@ -1401,10 +1295,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.post<{
-    Params: { organizationId: string; programVersionId: string };
-    Body: { expectedRevision: number; idempotencyKey: string };
-  }>(
+  app.post(
     '/api/v1/organizations/:organizationId/program-versions/:programVersionId/publication',
     {
       schema: {
@@ -1433,10 +1324,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.put<{
-    Params: { organizationId: string; programVersionId: string };
-    Body: { expectedRevision: number; open: boolean; idempotencyKey: string };
-  }>(
+  app.put(
     '/api/v1/organizations/:organizationId/program-versions/:programVersionId/registration',
     {
       schema: {
@@ -1471,10 +1359,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.put<{
-    Params: { organizationId: string; programVersionId: string };
-    Body: { expectedRevision: number; live: boolean; idempotencyKey: string };
-  }>(
+  app.put(
     '/api/v1/organizations/:organizationId/program-versions/:programVersionId/page-state',
     {
       schema: {
@@ -1509,7 +1394,7 @@ export function registerProgramConfigurationRoutes(
     },
   );
 
-  app.get<{ Params: { programId: string } }>(
+  app.get(
     '/api/v1/public/programs/:programId',
     {
       schema: {

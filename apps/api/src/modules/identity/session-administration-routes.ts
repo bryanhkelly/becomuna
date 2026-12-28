@@ -1,9 +1,4 @@
-import type {
-  FastifyInstance,
-  FastifyRequest,
-  FastifyReply,
-  HookHandlerDoneFunction,
-} from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import {
   collectionSchemaOf,
@@ -13,6 +8,8 @@ import {
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import { createSessionAdministrationService } from './session-administration-service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
+import { noStore } from './no-store.js';
 
 const errors = {
   400: errorSchema,
@@ -23,15 +20,6 @@ const errors = {
   500: errorSchema,
   503: errorSchema,
 } as const;
-
-function noStore(
-  _request: FastifyRequest,
-  reply: FastifyReply,
-  done: HookHandlerDoneFunction,
-) {
-  reply.header('Cache-Control', 'no-store');
-  done();
-}
 
 const idleStateSchema = {
   type: 'object',
@@ -47,9 +35,10 @@ const idleStateSchema = {
 /** Registered on the session-management branch ahead of migration
  * allocation: the routes need the account-session administration SQL. */
 export function registerSessionAdministrationRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ) {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createSessionAdministrationService(database);
   app.get(
     '/api/v1/auth/sessions',
@@ -92,7 +81,7 @@ export function registerSessionAdministrationRoutes(
     (request) =>
       service.list(
         bearerCredential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
   app.get(
@@ -144,8 +133,8 @@ export function registerSessionAdministrationRoutes(
     (request) =>
       service.sessionActivity(
         bearerCredential(request.headers.authorization),
-        (request.params as { sessionId: string }).sessionId,
-        (request.query as { limit?: number }).limit ?? 10,
+        request.params.sessionId,
+        request.query.limit ?? 10,
       ),
   );
   app.get(
@@ -198,7 +187,7 @@ export function registerSessionAdministrationRoutes(
     (request) =>
       service.revokeAllOther(bearerCredential(request.headers.authorization)),
   );
-  app.delete<{ Params: { sessionId: string } }>(
+  app.delete(
     '/api/v1/auth/sessions/:sessionId',
     {
       onRequest: noStore,
@@ -282,7 +271,7 @@ export function registerSessionAdministrationRoutes(
     (request) =>
       service.devices(bearerCredential(request.headers.authorization)),
   );
-  app.patch<{ Params: { deviceId: string }; Body: { label: string | null } }>(
+  app.patch(
     '/api/v1/auth/devices/:deviceId',
     {
       onRequest: noStore,
@@ -320,7 +309,7 @@ export function registerSessionAdministrationRoutes(
         request.body.label,
       ),
   );
-  app.delete<{ Params: { deviceId: string } }>(
+  app.delete(
     '/api/v1/auth/devices/:deviceId',
     {
       onRequest: noStore,
@@ -338,7 +327,7 @@ export function registerSessionAdministrationRoutes(
         request.params.deviceId,
       ),
   );
-  app.post<{ Params: { sessionId: string } }>(
+  app.post(
     '/api/v1/auth/sessions/:sessionId/report-unrecognized',
     {
       onRequest: noStore,
