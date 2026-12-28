@@ -151,7 +151,93 @@ export function createLaunchService(
     }));
   }
 
+  // A host page is assembled from several governed reads. A single snapshot
+  // prevents a re-publication from mixing an old revision with another
+  // revision's current operational data.
+  function resolvePreviewSource(token: string) {
+    const digest = digestCredential(token);
+    return database.run(
+      { readOnly: true, isolation: 'serializable' },
+      async (sql) => {
+        const row = onePublic(
+          (await repository.resolveWebsitePreview(sql, digest)).rows,
+        );
+        const offerings = offeringsInput(
+          await repository.previewWebsiteTimeZone(sql, digest),
+          (await repository.previewWebsiteOfferings(sql, digest, 48)).rows,
+        );
+        return { row, offerings };
+      },
+    );
+  }
+
+  function resolvePublishedSource(hostname: string, includeEvents = false) {
+    return database.run(
+      { readOnly: true, isolation: 'serializable' },
+      async (sql) => {
+        const row = onePublic(
+          (await repository.resolvePublicWebsite(sql, hostname)).rows,
+        );
+        const offerings = publicAppOrigin
+          ? {
+              appOrigin: publicAppOrigin,
+              timeZone: await repository.publicWebsiteTimeZone(sql, hostname),
+              response: {
+                items: (
+                  await repository.publicWebsiteOfferings(sql, hostname, 48)
+                ).rows.map(publicOffering),
+              },
+            }
+          : undefined;
+        const events = includeEvents
+          ? (await repository.publicWebsiteEvents(sql, hostname, 48)).rows
+          : [];
+        return { row, offerings, events };
+      },
+    );
+  }
+
   return {
+    // Internal only: no raw snapshot or operational row is returned by HTTP.
+    resolveHostPublication(hostname: string) {
+      // Inquiry token checks need only the current authorized publication;
+      // do not render the page or query operational projections.
+      return database.run({ readOnly: true }, async (sql) => {
+        const result = await repository.resolvePublicWebsite(sql, hostname);
+        return result.rows[0]?.publication_id ?? null;
+      });
+    },
+    resolveHostPublicMedia(hostname: string) {
+      return database.run(
+        { readOnly: true },
+        async (sql) =>
+          onePublic((await repository.resolvePublicWebsite(sql, hostname)).rows)
+            .media,
+      );
+    },
+    async resolveHostPublicSource(hostname: string) {
+      const { row, offerings, events } = await resolvePublishedSource(
+        hostname,
+        true,
+      );
+      return {
+        visibility: 'published' as const,
+        publicationId: row.publication_id,
+        snapshot: row,
+        ...(offerings ? { offerings } : {}),
+        events,
+      };
+    },
+    async resolveHostPreviewSource(token: string) {
+      const { row, offerings } = await resolvePreviewSource(token);
+      return {
+        visibility: 'preview' as const,
+        expiresAt: row.expires_at,
+        snapshot: row,
+        offerings,
+        events: [],
+      };
+    },
     createLaunch(
       credential: string,
       scope: LaunchScope,
@@ -1530,20 +1616,7 @@ export function createLaunchService(
       );
     },
     async resolveWebsitePreview(token: string) {
-      const digest = digestCredential(token);
-      const { row, offerings } = await database.run(
-        { readOnly: true },
-        async (sql) => {
-          const row = onePublic(
-            (await repository.resolveWebsitePreview(sql, digest)).rows,
-          );
-          const offerings = offeringsInput(
-            await repository.previewWebsiteTimeZone(sql, digest),
-            (await repository.previewWebsiteOfferings(sql, digest, 48)).rows,
-          );
-          return { row, offerings };
-        },
-      );
+      const { row, offerings } = await resolvePreviewSource(token);
       const media = deliverMedia(row.media, row.expires_at);
       return {
         grantId: row.grant_id,
@@ -1560,28 +1633,7 @@ export function createLaunchService(
       };
     },
     async resolvePublicWebsite(hostname: string) {
-      const { row, offerings } = await database.run(
-        { readOnly: true },
-        async (sql) => {
-          const row = onePublic(
-            (await repository.resolvePublicWebsite(sql, hostname)).rows,
-          );
-          // Live offerings are delivery data for pages bound to them; they
-          // never enter the immutable published snapshot.
-          const offerings = publicAppOrigin
-            ? {
-                appOrigin: publicAppOrigin,
-                timeZone: await repository.publicWebsiteTimeZone(sql, hostname),
-                response: {
-                  items: (
-                    await repository.publicWebsiteOfferings(sql, hostname, 48)
-                  ).rows.map(publicOffering),
-                },
-              }
-            : undefined;
-          return { row, offerings };
-        },
-      );
+      const { row, offerings } = await resolvePublishedSource(hostname);
       const media = deliverMedia(row.media);
       return {
         websiteId: row.website_id,
