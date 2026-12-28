@@ -60,6 +60,7 @@ function setup() {
     offerings: { appOrigin: origin, response: { items: [] } },
   };
   const delivery = createHostPageDelivery({
+    resolveMedia: () => Promise.resolve(snapshot.media),
     resolvePublic: (address) => {
       assert.equal(address, hostname);
       reads++;

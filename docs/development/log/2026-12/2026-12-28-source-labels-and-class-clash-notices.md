@@ -14,6 +14,8 @@ On disposable databases, stacked on 0235: `reference-workflows.test.ts` (REF-05c
 
 The product owner directed merging and applying without the full checks. The checks on main cover the rest.
 
+Merged as `9c0a1e43` without waiting for the full checks and applied to primary at 2026-12-28 10:41 UTC, both as the product owner directed. Eleven function bodies, three triggers and the privileges were read back and match.
+
 ## Remaining work
 
 - The notice stays open when the conference, rather than the class, is cancelled.

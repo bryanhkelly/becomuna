@@ -11,12 +11,17 @@ import {
   Typography,
 } from '@becomuna/brentwood';
 import { useEffect, useRef } from 'react';
-import { Track, type Participant } from 'livekit-client';
+// Types only: the client itself loads when someone joins a room.
+import type { Participant, Track } from 'livekit-client';
 import {
   mediaControlsFor,
   useNativeMediaRoom,
   type RequestNativeMediaCredential,
 } from '../lib/use-native-media-room.js';
+
+const isKind = (kind: `${Track.Kind}`, expected: 'audio' | 'video') =>
+  kind === expected;
+const isScreen = (source: `${Track.Source}`) => source === 'screen_share';
 
 function MediaTrack({
   track,
@@ -37,7 +42,7 @@ function MediaTrack({
     };
   }, [track]);
   // Never attach local microphone/audio publications.
-  if (track.kind === Track.Kind.Audio) {
+  if (isKind(track.kind, 'audio')) {
     return local ? null : (
       <audio
         ref={(node) => {
@@ -76,8 +81,8 @@ function ParticipantTile({
   const publications = [...participant.trackPublications.values()].filter(
     (publication) => publication.track && !publication.isMuted,
   );
-  const video = publications.filter(
-    (publication) => publication.kind === Track.Kind.Video,
+  const video = publications.filter((publication) =>
+    isKind(publication.kind, 'video'),
   );
   return (
     <Surface tone="subtle" padding="standard">
@@ -92,9 +97,7 @@ function ParticipantTile({
                   local={local}
                   label={
                     name +
-                    (publication.source === Track.Source.ScreenShare
-                      ? ' screen'
-                      : ' camera')
+                    (isScreen(publication.source) ? ' screen' : ' camera')
                   }
                 />
               ),
@@ -109,7 +112,7 @@ function ParticipantTile({
         )}
         {!local &&
           publications
-            .filter((publication) => publication.kind === Track.Kind.Audio)
+            .filter((publication) => isKind(publication.kind, 'audio'))
             .map(
               (publication) =>
                 publication.track && (

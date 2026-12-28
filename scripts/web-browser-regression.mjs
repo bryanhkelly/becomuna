@@ -605,11 +605,42 @@ try {
       );
       await page.getByLabel('Password', { exact: true }).fill(accessCode);
     }
+    // The session is checked again after sign-in. Hold that answer: the open
+    // workspace, and a menu opened meanwhile, must stay.
+    const sessionCheck = '**/api/v1/auth/sessions/current';
+    let release = () => {};
+    const held = new Promise((resolve) => {
+      release = resolve;
+    });
+    await page.route(sessionCheck, async (route) => {
+      await held;
+      await route.continue();
+    });
+    const checked = page.waitForResponse(sessionCheck);
     await page
       .locator('form')
       .getByRole('button', { name: 'Sign in', exact: true })
       .click();
     await assertWorkspace(page);
+    await accountMenuTrigger(page).click();
+    const accountMenu = page.getByRole('menu', { name: 'Account menu' });
+    await accountMenu.waitFor();
+    release();
+    await checked;
+    await page.unroute(sessionCheck);
+    await page.waitForLoadState('networkidle');
+    assert.ok(
+      await accountMenu.isVisible(),
+      'A menu opened during the session check stays open',
+    );
+    assert.ok(
+      await accountMenu.evaluate((menu) =>
+        menu.contains(globalThis.document.activeElement),
+      ),
+      'The page finishing its load leaves the focus in the open menu',
+    );
+    await page.keyboard.press('Escape');
+    await accountMenu.waitFor({ state: 'hidden' });
 
     // Role invitations are reachable by the actor, not only administrators.
     await openRoleInvitations(page);
