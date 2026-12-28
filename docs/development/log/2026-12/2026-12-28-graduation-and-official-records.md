@@ -2,7 +2,7 @@
 
 Date: 2026-12-28. Product-owner directed: "Continue and finish all of the work. Do it in main", after transcript and diploma files and graduation requirements were listed as awaiting that direction. Capability `CAP-005`.
 
-Status: **implemented and checked on disposable databases. `0239-graduation-and-official-records` is not on primary. It is release-first and follows `0238`.**
+Status: **implemented and checked on disposable databases. `0239-graduation-and-official-records` was applied to primary at 2026-12-28 22:49 UTC, after API release `ec127885`, as the product owner directed ("yes, apply 0239 once 0238 is in").**
 
 ## Meaningful changes
 
@@ -30,7 +30,6 @@ Status: **implemented and checked on disposable databases. `0239-graduation-and-
 
 ## Remaining work
 
-- Apply `0239` to primary after `0238` and after the API release, with the owner's authorization.
 - Confirm a download on the deployed API.
 
 ## References
