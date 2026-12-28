@@ -10,7 +10,7 @@ Date: 2026-12-27 UTC. Cycle 6 of [WS-PRODUCT-COHESION](../../work/PRODUCT-COHESI
 - **Subscriptions cannot be started.** The command and its route are gone, because nothing bills them, and program setup no longer offers that price. Cancelling one stays.
 - **Funding is shown.** An award counts money, sessions, classes or credits, chosen from a list. Learners see what is left in Purchases & receipts, and guardians there and on the child's page in My Family. Checkout does not take it yet.
 - **Repaired:** approving a site whose website was already published left its web address closed. No production site was affected.
-- Brentwood `d33499f3` extends the launch approval pages for this, and is the new pin.
+- Brentwood `d33499f3` extends the launch approval pages for this, and is the new pin. It is on Brentwood main, with the product owner's permission.
 
 ## Verification
 
@@ -20,7 +20,6 @@ Date: 2026-12-27 UTC. Cycle 6 of [WS-PRODUCT-COHESION](../../work/PRODUCT-COHESI
 
 ## Remaining work
 
-- Brentwood `d33499f3` is not on Brentwood main. Merge it before this.
 - `0222-approval-dates-and-funding` is release-first and follows `0221-replay-and-policy-owner`. Not applied to primary.
 - An address closes by date at the next regular reminder pass, not at midnight.
 - Programs carry no site. In an operation with several sites, new programs and classes stay open while any of them is approved. No production operation has several sites.

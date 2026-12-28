@@ -6738,10 +6738,24 @@ try {
     );
     await approver.goto(webUrl + '/platform/launch-approvals');
     await assertWorkspace(approver);
+    // An earlier journey renamed the site.
+    const approvalSite = execFileSync(
+      'psql',
+      [
+        '-d',
+        owner.toString(),
+        '-X',
+        '-A',
+        '-t',
+        '-c',
+        "SELECT name FROM sites WHERE id = '10000000-0000-4000-8000-000000002001'",
+      ],
+      { encoding: 'utf8' },
+    ).trim();
     const requested = approver.getByRole('group', {
-      name: 'Selected request: Harbor Hall',
+      name: `Selected request: ${approvalSite}`,
     });
-    await approver.getByRole('button', { name: /Harbor Hall/ }).click();
+    await approver.getByRole('button', { name: approvalSite }).click();
     await requested.getByText(/^Recommended for this site/).waitFor();
     await requested.getByText('Approve', { exact: true }).click();
     await requested
@@ -6764,7 +6778,7 @@ try {
     await leaderPage.reload();
     await leaderPage.getByText(/the approval ends soon/).waitFor();
     await approver.getByText('Approved', { exact: true }).first().click();
-    await approver.getByRole('button', { name: /Harbor Hall/ }).click();
+    await approver.getByRole('button', { name: approvalSite }).click();
     await requested
       .getByRole('textbox', { name: /^Reason/ })
       .fill('The fire inspection failed.');
