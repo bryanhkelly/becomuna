@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
+import { gradingSettingsSchema } from '../../foundation/grading-settings.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import {
   errorSchema,
@@ -459,6 +460,7 @@ export function registerSisRoutes(
             name: { type: 'string', minLength: 1, maxLength: 200 },
             validFrom: { type: 'string', format: 'date-time' },
             validTo: { type: 'string', format: 'date-time' },
+            settings: gradingSettingsSchema,
             idempotencyKey: idempotency,
             bands: {
               type: 'array',

@@ -746,6 +746,13 @@
       "note": "Commands and projections under the application role; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/gradebook_basics.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/child_safety_workflows.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1051,7 +1058,7 @@
     {
       "path": "apps/api/tests/integration/launch-workspace.test.ts",
       "layer": "api_integration",
-      "rawWriteBaseline": 4,
+      "rawWriteBaseline": 1,
       "ownHarness": false,
       "note": ""
     },
@@ -1126,6 +1133,13 @@
       "note": ""
     },
     {
+      "path": "apps/api/tests/integration/gradebook.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
       "path": "apps/api/tests/integration/commerce-hosted-checkout.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 6,
@@ -1163,7 +1177,7 @@
     {
       "path": "apps/api/tests/integration/launch-conversation.test.ts",
       "layer": "api_integration",
-      "rawWriteBaseline": 7,
+      "rawWriteBaseline": 4,
       "ownHarness": false,
       "note": ""
     },
@@ -1282,9 +1296,9 @@
     {
       "path": "apps/api/tests/integration/website-template-install.test.ts",
       "layer": "business_workflow",
-      "rawWriteBaseline": 8,
+      "rawWriteBaseline": 4,
       "ownHarness": false,
-      "note": "Publication review evidence is inserted as rows: document intake has no API yet (see missingOperations)."
+      "note": "Publication evidence is uploaded and registered through the files module, and the reviewer role is granted through the API. Remaining writes: a role revocation, a registration window and a domain marked verified in place of the external provider."
     }
   ],
   "seeds": [
@@ -1331,12 +1345,6 @@
       "module": "sis",
       "need": "Assign the safeguarding permissions through a role an administrator can grant, and turn on safeguarding_intake for an operation, so a report can be filed and received.",
       "blocks": ["child-safety.test.ts overdue report notices"]
-    },
-    {
-      "capability": "Document intake",
-      "module": "documents",
-      "need": "Upload an evidence file and register a reviewed document version for publication review.",
-      "blocks": ["website-template-install.test.ts publication evidence"]
     },
     {
       "capability": "Purpose-specific resource grants",

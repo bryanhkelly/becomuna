@@ -12,6 +12,7 @@ import {
 } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ProgramGradingDefaults } from '../components/organization-grading-defaults.js';
 import { CompletionPolicyPublisher } from '../components/completion-policy-publisher.js';
 import {
   AddOfferingDrawer,
@@ -139,6 +140,7 @@ export function ProgramRecordPage() {
       'learners',
       'intelligence',
       'completion',
+      'grading',
     ],
     'overview',
   );
@@ -324,7 +326,7 @@ export function ProgramRecordPage() {
         state={state}
         selectedTab={
           (tab === 'learners' && !program?.learners) ||
-          (tab === 'completion' && !publishesPolicies)
+          ((tab === 'completion' || tab === 'grading') && !publishesPolicies)
             ? 'overview'
             : tab
         }
@@ -348,6 +350,16 @@ export function ProgramRecordPage() {
                       {...(program.classes[0]
                         ? { classId: program.classes[0].classId }
                         : {})}
+                    />
+                  ),
+                },
+                {
+                  id: 'grading',
+                  label: 'Grading',
+                  content: (
+                    <ProgramGradingDefaults
+                      organizationId={organizationId}
+                      programId={programId}
                     />
                   ),
                 },
