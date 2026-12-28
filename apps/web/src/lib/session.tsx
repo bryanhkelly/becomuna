@@ -162,18 +162,50 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [context],
   );
 
+  const loadContexts = useCallback(
+    async (organizationId: string, credential: string) => {
+      const scoped = {
+        ...context,
+        accessToken: credential,
+        organizationId,
+        operationId: '',
+      };
+      // The session is valid without its list of other contexts.
+      const resolved = await createApi(scoped)
+        .GET('/api/v1/auth/contexts', { headers: apiHeaders(scoped) })
+        .catch(() => undefined);
+      return resolved?.data?.items ?? [];
+    },
+    [context],
+  );
+
+  // The credential acceptSession just loaded a workspace for. Its first
+  // refresh keeps the workspace on screen: replacing it with the restoring
+  // page would close open menus and discard anything already typed.
+  const acceptedCredential = useRef('');
+  // Counts session changes, so a read that started before the person signed
+  // out or switched cannot bring the earlier session back.
+  const sessionChange = useRef(0);
+
   const acceptSession = useCallback(
     async (next: SessionData) => {
       if (!next.credential) {
         throw new Error('The session was not issued an API credential.');
       }
       const organizationId = next.workspace.organizationId || '';
-      const availableOperations = await loadOperations(next, next.credential);
+      const [availableOperations, availableContexts] = await Promise.all([
+        loadOperations(next, next.credential),
+        loadContexts(organizationId, next.credential),
+      ]);
       const operationId =
         next.workspace.operationId ||
         (availableOperations.length === 1
           ? (availableOperations[0]?.id ?? '')
           : '');
+      if (next.credential !== context.accessToken) {
+        acceptedCredential.current = next.credential;
+      }
+      sessionChange.current += 1;
       update({
         accessToken: next.credential,
         organizationId,
@@ -181,10 +213,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       });
       clearQueryCache();
       setOperations(availableOperations);
+      setContexts(availableContexts);
       setSession(next);
       return next;
     },
-    [loadOperations, update],
+    [context.accessToken, loadContexts, loadOperations, update],
   );
 
   const reload = useCallback(async () => {
@@ -195,7 +228,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setRestoring(false);
       return;
     }
-    setRestoring(true);
+    const accepted = acceptedCredential.current === context.accessToken;
+    acceptedCredential.current = '';
+    if (!accepted) setRestoring(true);
+    const change = ++sessionChange.current;
+    const superseded = () => sessionChange.current !== change;
     setRestoreFailed(false);
     setError(undefined);
     let status: number | undefined;
@@ -209,6 +246,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         next,
         context.accessToken,
       );
+      if (superseded()) return;
       const operationId =
         next.workspace.operationId ||
         (availableOperations.length === 1
@@ -223,8 +261,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const resolved = await client
         .GET('/api/v1/auth/contexts', { headers })
         .catch(() => undefined);
+      if (superseded()) return;
       setContexts(resolved?.data?.items ?? []);
     } catch (cause) {
+      if (superseded()) return;
       if (!sessionRefused(status)) {
         setRestoreFailed(true);
         return;
@@ -252,6 +292,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // server already ended it or its expiry has passed.
   const endLocally = useCallback(
     (reason: SessionEndReason = 'ended') => {
+      sessionChange.current += 1;
       clearAllRecentDestinations();
       clearDeferredRoleAcceptance();
       clearQueryCache();
@@ -473,6 +514,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         ),
       );
     } finally {
+      sessionChange.current += 1;
       clearAllRecentDestinations();
       clearDeferredRoleAcceptance();
       clearQueryCache();

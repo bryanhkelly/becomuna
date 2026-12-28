@@ -28,7 +28,7 @@ Unit tests of pure modules stay in `apps/api/tests/*.test.ts` and are outside th
 
 - No test-only routes, services or database functions, and no `NODE_ENV` branches in product code that change behavior for tests. A command that fabricates prerequisites it should require (for example a synthetic qualification inside a production function) is a defect to fix in its module.
 - No parallel ORM, query builder or persistence layer for tests or product code. Tests use the SDK; product code uses the module repository over the shared `Sql` interface.
-- One disposable harness. Suites use `support/disposable-api.ts` for database reset, migration, runtime role, seed, identity provider and application startup. Suites do not copy it.
+- One disposable harness. Suites use `support/disposable-api.ts` for database reset, migration, runtime role, seed, identity provider and application startup. Suites do not copy it. It applies the migrations once, to a template named for their exact content, and gives each suite its own copy.
 - No new seed files or fixture SQL. The harness applies only `api_foundation_seed.sql`; anything else a test needs is created through the API, or is a recorded missing operation.
 - No new environment variables for tests. Suites use the existing `BECOMUNA_DISPOSABLE`, `BECOMUNA_ADMIN_URL` and `BECOMUNA_RUNTIME_URL` through the harness and do not read their own.
 - No parallel harnesses, runners or test-only copies of product modules. Extend `support/disposable-api.ts` or `support/builders.ts` instead.
