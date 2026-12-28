@@ -1,33 +1,21 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
-import { createServer, type Server } from 'node:http';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
+import { fileURLToPath } from 'node:url';
 import {
   becomunaError,
   createBecomunaClient,
-  credentialStore,
   connectClassroomDevice,
   loadClassroomConnect,
 } from '../../../../packages/sdk/src/index.js';
-import { createApp } from '../../src/app.js';
-import { loadConfig } from '../../src/config.js';
+import {
+  adminPsql,
+  disposableRun,
+  startDisposableApi,
+} from './support/disposable-api.js';
 import { createR2Storage } from '../../src/modules/files/storage.js';
 
 const DATABASE = 'becomuna_test_ws03_http';
-const ISSUER = 'https://identity.test.becomuna.local';
-const AUDIENCE = 'becomuna-api';
-const suppliedRuntimeUrl = process.env['BECOMUNA_RUNTIME_URL'];
-const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
-const runtimeUrl = suppliedRuntimeUrl
-  ? (() => {
-      const url = new URL(suppliedRuntimeUrl);
-      url.pathname = `/${DATABASE}`;
-      return url.toString();
-    })()
-  : `postgresql://becomuna_api_runtime:foundation-test@127.0.0.1:5432/${DATABASE}`;
 
 const IDS = {
   organization: 'f1000000-0000-4000-8000-000000000001',
@@ -50,122 +38,10 @@ const IDS = {
   pickupAuthorization: 'f2000000-0000-4000-8000-000000000090',
 } as const;
 
-const forbidden = new Set([
-  'becomuna_v1',
-  'becomuna_dev',
-  'becomuna_integration',
-]);
-
-function assertDisposable(name: string): void {
-  if (forbidden.has(name) || !name.startsWith('becomuna_test_')) {
-    throw new Error(`Refusing to use database ${name}.`);
-  }
-  if (process.env['BECOMUNA_DISPOSABLE'] !== '1') {
-    throw new Error('BECOMUNA_DISPOSABLE=1 is required.');
-  }
-}
-
-function psql(database: string, sql: string, file?: string): string {
-  if (database !== 'postgres') assertDisposable(database);
-  const target =
-    database === 'postgres' && !adminUrl
-      ? 'postgres'
-      : (() => {
-          const url = new URL(adminUrl ?? `postgresql:///${database}`);
-          url.pathname = `/${database}`;
-          return url.toString();
-        })();
-  const command = file ? ['-f', file] : ['-At', '-c', sql];
-  return execFileSync(
-    'psql',
-    ['-X', '-v', 'ON_ERROR_STOP=1', '-d', target, ...command],
-    { encoding: 'utf8' },
-  );
-}
-
-function resetDatabase(): void {
-  assertDisposable(DATABASE);
-  if (suppliedRuntimeUrl && !adminUrl) {
-    throw new Error('An explicit admin URL is required with a runtime URL.');
-  }
-  psql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
-  psql('postgres', `CREATE DATABASE ${DATABASE}`);
-  const seed = fileURLToPath(
-    new URL(
-      '../../../../packages/database/schema/fixtures/api_foundation_seed.sql',
-      import.meta.url,
-    ),
-  );
-  const fixture = fileURLToPath(
-    new URL('./fixtures/instruction_delivery.sql', import.meta.url),
-  );
-  const migrationUrl = new URL(adminUrl ?? `postgresql:///${DATABASE}`);
-  migrationUrl.pathname = `/${DATABASE}`;
-  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
-    cwd: fileURLToPath(new URL('../../../../', import.meta.url)),
-    env: {
-      ...process.env,
-      MIGRATION_DATABASE_URL: migrationUrl.toString(),
-      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
-    },
-    stdio: 'inherit',
-  });
-  psql(
-    DATABASE,
-    `DO $$ BEGIN
-       CREATE ROLE becomuna_api_runtime LOGIN PASSWORD 'foundation-test'
-         NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-     EXCEPTION WHEN duplicate_object THEN
-       ALTER ROLE becomuna_api_runtime PASSWORD 'foundation-test';
-     END $$;
-     GRANT becomuna_app TO becomuna_api_runtime;
-     GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`,
-  );
-  psql(DATABASE, '', seed);
-  psql(DATABASE, '', fixture);
-}
-
-async function listen(server: Server): Promise<number> {
-  await new Promise<void>((resolve) => {
-    server.listen(0, '127.0.0.1', () => resolve());
-  });
-  const address = server.address();
-  if (!address || typeof address === 'string') {
-    throw new Error('Test server did not bind a TCP port.');
-  }
-  return address.port;
-}
-
 void test(
   'WS-03 instruction, scheduling and facilitation through the generated SDK',
-  {
-    skip:
-      process.env['BECOMUNA_DISPOSABLE'] === '1'
-        ? false
-        : 'disposable database not requested',
-  },
+  disposableRun,
   async () => {
-    resetDatabase();
-    const { publicKey, privateKey } = await generateKeyPair('RS256', {
-      extractable: true,
-    });
-    const jwk = await exportJWK(publicKey);
-    const published: JWK = {
-      ...jwk,
-      alg: 'RS256',
-      use: 'sig',
-      kid: 'ws03-test',
-    };
-    const jwks = createServer((request, response) => {
-      if (request.url === '/jwks') {
-        response.setHeader('content-type', 'application/json');
-        response.end(JSON.stringify({ keys: [published] }));
-        return;
-      }
-      response.statusCode = 404;
-      response.end();
-    });
-    const jwksPort = await listen(jwks);
     // Controlled private-storage provider for the classroom video upload.
     const classroomVideoBytes = Buffer.alloc(128);
     const fileStorage = createR2Storage(
@@ -186,20 +62,10 @@ void test(
           }),
         ),
     );
-    const app = await createApp(
-      loadConfig({
-        NODE_ENV: 'test',
-        HOST: '127.0.0.1',
-        PORT: '3000',
-        LOG_LEVEL: 'fatal',
-        DATABASE_URL: runtimeUrl,
-        DATABASE_NAME: DATABASE,
-        DB_POOL_MAX: '3',
-        OIDC_ISSUER: ISSUER,
-        OIDC_AUDIENCE: AUDIENCE,
-        OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
-      }),
-      {
+    const api = await startDisposableApi({
+      database: DATABASE,
+      poolMax: 3,
+      app: {
         fileStorage,
         fileScanner: {
           scan: (object) =>
@@ -211,48 +77,25 @@ void test(
             }),
         },
       },
-    );
-    await app.listen({ host: '127.0.0.1', port: 0 });
-    const bound = app.server.address();
-    if (!bound || typeof bound === 'string') {
-      throw new Error('API did not bind a TCP port.');
-    }
-    const credentials = credentialStore();
-    let workspaceOrganization: string | undefined;
-    const sdkOptions = {
-      baseUrl: `http://127.0.0.1:${bound.port}`,
-      accessToken: credentials.accessToken,
-    };
-    const client = createBecomunaClient(sdkOptions);
-    client.use({
-      onRequest({ request }) {
-        if (
-          workspaceOrganization &&
-          !request.headers.has('x-becomuna-organization')
-        ) {
-          request.headers.set('x-becomuna-organization', workspaceOrganization);
-        }
-        return request;
-      },
     });
-    const sign = (subject: string) =>
-      new SignJWT({ sub: subject })
-        .setProtectedHeader({ alg: 'RS256', kid: 'ws03-test' })
-        .setIssuer(ISSUER)
-        .setAudience(AUDIENCE)
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
+    const { client } = api;
+    const credentials = api.credentials;
     const signIn = async (subject: string, workspace = false) => {
-      workspaceOrganization = undefined;
-      const result = await client.POST('/api/v1/auth/sessions', {
-        body: { idToken: await sign(subject) },
-      });
-      assert.equal(result.response.status, 201);
-      assert.equal(typeof result.data?.credential, 'string');
-      credentials.replace(result.data?.credential ?? '');
-      if (workspace) workspaceOrganization = IDS.organization;
+      await api.signIn(subject);
+      api.selectOrganization(workspace ? IDS.organization : undefined);
     };
+    const sdkOptions = {
+      baseUrl: api.baseUrl,
+      accessToken: api.credentials.accessToken,
+    };
+    // Labelled prerequisites with no API operation yet (test-inventory.json).
+    adminPsql(
+      DATABASE,
+      '',
+      fileURLToPath(
+        new URL('./fixtures/instruction_delivery.sql', import.meta.url),
+      ),
+    );
 
     try {
       const occurrenceId = 'f3000000-0000-4000-8000-000000000001';
@@ -1068,7 +911,7 @@ void test(
         `wrong pairing code returned ${wrongCodePairing.response.status}`,
       );
       assert.equal(
-        psql(
+        adminPsql(
           DATABASE,
           `SELECT count(*) FROM session_device_connections
             WHERE id IN ('f3000000-0000-4000-8000-0000000000e1',
@@ -1122,7 +965,7 @@ void test(
       );
       assert.equal(connectedClassroom.data?.activities[0]?.responseCount, null);
       assert.equal(
-        psql(
+        adminPsql(
           DATABASE,
           `SELECT count(*) FROM session_device_connections
             WHERE id='f3000000-0000-4000-8000-000000000017'`,
@@ -1243,7 +1086,7 @@ void test(
       assert.deepEqual(personalReplay.data, personal.data);
       assert.equal(personalReplay.response.status, 200);
       assert.equal(
-        psql(
+        adminPsql(
           DATABASE,
           `SELECT count(*) FROM session_device_connections
             WHERE id='${personalBody.connectionId}'
@@ -1262,7 +1105,7 @@ void test(
         personalBody.connectionId,
       );
       assert.equal(
-        psql(
+        adminPsql(
           DATABASE,
           `SELECT count(*) FROM session_device_connections
             WHERE id='${personalBody.connectionId}' AND last_contact_at IS NOT NULL`,
@@ -1474,7 +1317,7 @@ void test(
       assert.equal(badPairing.response.status, 404);
       await signIn('teacher-a', true);
       assert.equal(
-        psql(
+        adminPsql(
           DATABASE,
           `SELECT count(*) FROM session_activity_responses WHERE release_id='${pollId}'`,
         ).trim(),
@@ -1535,7 +1378,7 @@ void test(
       assert.equal(staffDisconnectReplay.response.status, 200);
       assert.deepEqual(staffDisconnectReplay.data, staffDisconnect.data);
       assert.equal(
-        psql(
+        adminPsql(
           DATABASE,
           `SELECT count(*) FROM session_device_connections
            WHERE id='${reconnectBody.connectionId}' AND disconnected_at IS NOT NULL`,
@@ -1617,7 +1460,7 @@ void test(
       assert.equal(assistedReplay.response.status, 200);
       assert.deepEqual(assistedReplay.data, assisted.data);
       assert.equal(
-        psql(
+        adminPsql(
           DATABASE,
           `SELECT count(*) FROM session_activity_responses
            WHERE id='${assistedBody.responseId}'
@@ -1758,7 +1601,7 @@ void test(
       );
       assert.equal(revokedPickup.response.status, 404);
       assert.equal(
-        psql(
+        adminPsql(
           DATABASE,
           `SELECT revoked_at IS NOT NULL FROM guardian_authorities
            WHERE id='${revokedAuthorityId}'`,
@@ -1767,7 +1610,7 @@ void test(
       );
       // Rejected requests may not release the learner or create a receipt.
       assert.equal(
-        psql(
+        adminPsql(
           DATABASE,
           `SELECT
              (SELECT count(*) FROM physical_presence
@@ -1800,7 +1643,7 @@ void test(
         [[IDS.pickupAuthorization, IDS.collector]],
       );
       const holdId = 'f2000000-0000-4000-8000-000000000093';
-      psql(
+      adminPsql(
         DATABASE,
         `INSERT INTO custody_holds(id,dependent_id,recorded_by,reason,valid_from)
          SELECT '${holdId}',person_id,'${IDS.teacher}','Court order',now()-interval '1 minute'
@@ -1809,7 +1652,7 @@ void test(
       const heldCollectors = await readCollectors();
       assert.equal(heldCollectors.response.status, 200);
       assert.deepEqual(heldCollectors.data?.items, []);
-      psql(DATABASE, `DELETE FROM custody_holds WHERE id='${holdId}'`);
+      adminPsql(DATABASE, `DELETE FROM custody_holds WHERE id='${holdId}'`);
       await signIn('outsider');
       const outsiderCollectors = await readCollectors();
       assert.equal(outsiderCollectors.response.status, 404);
@@ -1872,7 +1715,7 @@ void test(
       );
       assert.equal(changedPickupReplay.response.status, 409);
       assert.equal(
-        psql(
+        adminPsql(
           DATABASE,
           `SELECT count(*) FROM pickup_events
            WHERE presence_id='f3000000-0000-4000-8000-000000000011'`,
@@ -1940,7 +1783,7 @@ void test(
         200,
       );
 
-      const chain = psql(
+      const chain = adminPsql(
         DATABASE,
         `SELECT
            (SELECT state FROM class_sessions WHERE id='${occurrenceId}') || '|' ||
@@ -1951,7 +1794,7 @@ void test(
            (SELECT decision FROM pickup_events WHERE presence_id='f3000000-0000-4000-8000-000000000011')`,
       ).trim();
       assert.equal(chain, 'completed|ended|0|0|late|released');
-      const activityEvidence = psql(
+      const activityEvidence = adminPsql(
         DATABASE,
         `SELECT jsonb_build_object(
            'prompt', (SELECT prompt FROM session_activity_releases WHERE id='${releaseId}'),
@@ -1971,7 +1814,7 @@ void test(
         assisted: false,
       });
       assert.equal(
-        psql(
+        adminPsql(
           DATABASE,
           `SELECT count(*) FROM session_delivery_runs WHERE id='${runId}'
              AND pairing_digest IS NULL AND pairing_expires_at IS NULL`,
@@ -2009,7 +1852,7 @@ void test(
       assert.deepEqual(historical.data?.connections, []);
       assert.equal(historical.data?.pairingExpiresAt, null);
       assert.equal(historical.data?.playback, null);
-      const historicalCounts = psql(
+      const historicalCounts = adminPsql(
         DATABASE,
         `SELECT jsonb_build_object(
           'releases', count(DISTINCT rel.id),
@@ -2225,97 +2068,31 @@ void test(
         422,
       );
     } finally {
-      await app.close();
-      await new Promise<void>((resolve, reject) => {
-        jwks.close((error) => (error ? reject(error) : resolve()));
-      });
+      await api.close();
     }
   },
 );
 
 void test(
   'checkOutRoomPresence records onsite departure over HTTP',
-  {
-    skip:
-      process.env['BECOMUNA_DISPOSABLE'] === '1'
-        ? false
-        : 'disposable database not requested',
-  },
+  disposableRun,
   async () => {
-    resetDatabase();
-    const { publicKey, privateKey } = await generateKeyPair('RS256', {
-      extractable: true,
+    const api = await startDisposableApi({
+      database: DATABASE,
     });
-    const jwk = await exportJWK(publicKey);
-    const published: JWK = {
-      ...jwk,
-      alg: 'RS256',
-      use: 'sig',
-      kid: 'ws03-presence-checkout',
-    };
-    const jwks = createServer((request, response) => {
-      if (request.url === '/jwks') {
-        response.setHeader('content-type', 'application/json');
-        response.end(JSON.stringify({ keys: [published] }));
-        return;
-      }
-      response.statusCode = 404;
-      response.end();
-    });
-    const jwksPort = await listen(jwks);
-    const app = await createApp(
-      loadConfig({
-        NODE_ENV: 'test',
-        HOST: '127.0.0.1',
-        PORT: '3000',
-        LOG_LEVEL: 'fatal',
-        DATABASE_URL: runtimeUrl,
-        DATABASE_NAME: DATABASE,
-        DB_POOL_MAX: '3',
-        OIDC_ISSUER: ISSUER,
-        OIDC_AUDIENCE: AUDIENCE,
-        OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
-      }),
-    );
-    await app.listen({ host: '127.0.0.1', port: 0 });
-    const bound = app.server.address();
-    if (!bound || typeof bound === 'string') {
-      throw new Error('API did not bind a TCP port.');
-    }
-    const credentials = credentialStore();
-    let workspaceOrganization: string | undefined;
-    const client = createBecomunaClient({
-      baseUrl: `http://127.0.0.1:${bound.port}`,
-      accessToken: credentials.accessToken,
-    });
-    client.use({
-      onRequest({ request }) {
-        if (
-          workspaceOrganization &&
-          !request.headers.has('x-becomuna-organization')
-        ) {
-          request.headers.set('x-becomuna-organization', workspaceOrganization);
-        }
-        return request;
-      },
-    });
-    const sign = (subject: string) =>
-      new SignJWT({ sub: subject })
-        .setProtectedHeader({ alg: 'RS256', kid: 'ws03-presence-checkout' })
-        .setIssuer(ISSUER)
-        .setAudience(AUDIENCE)
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
+    const { client } = api;
     const signIn = async (subject: string, workspace = false) => {
-      workspaceOrganization = undefined;
-      const result = await client.POST('/api/v1/auth/sessions', {
-        body: { idToken: await sign(subject) },
-      });
-      assert.equal(result.response.status, 201);
-      credentials.replace(result.data?.credential ?? '');
-      if (workspace) workspaceOrganization = IDS.organization;
+      await api.signIn(subject);
+      api.selectOrganization(workspace ? IDS.organization : undefined);
     };
+    // Labelled prerequisites with no API operation yet (test-inventory.json).
+    adminPsql(
+      DATABASE,
+      '',
+      fileURLToPath(
+        new URL('./fixtures/instruction_delivery.sql', import.meta.url),
+      ),
+    );
 
     const occurrenceId = 'f4000000-0000-4000-8000-000000000007';
     const eventId = 'f4000000-0000-4000-8000-000000000002';
@@ -2506,14 +2283,14 @@ void test(
       );
       assert.equal(refusedCheckOut.response.status, 422);
       assert.equal(
-        psql(
+        adminPsql(
           DATABASE,
           `SELECT departed_at IS NULL FROM physical_presence WHERE id='${presenceId}'`,
         ).trim(),
         't',
       );
       const setBirthDate = (yearsAgo: number, extraDays: number) =>
-        psql(
+        adminPsql(
           DATABASE,
           `INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date)
            SELECT gen_random_uuid(),'${IDS.learner}','${IDS.operation}','Learner',
@@ -2621,7 +2398,7 @@ void test(
         JSON.stringify(adultPresent.error),
       );
       assert.equal(
-        psql(
+        adminPsql(
           DATABASE,
           `SELECT (SELECT departed_at IS NULL FROM physical_presence WHERE id='${returnId}')
              || '|' || (SELECT released_at IS NOT NULL FROM supervision_staff WHERE id='${primaryId}')
@@ -2673,10 +2450,7 @@ void test(
         `roster leaked: ${deniedRoster.response.status}`,
       );
     } finally {
-      await app.close();
-      await new Promise<void>((resolve, reject) => {
-        jwks.close((error) => (error ? reject(error) : resolve()));
-      });
+      await api.close();
     }
   },
 );

@@ -1,31 +1,18 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import {
   createBecomunaClient,
   credentialStore,
 } from '../../../../packages/sdk/src/index.js';
-import { createApp } from '../../src/app.js';
+import { disposableRun, startDisposableApi } from './support/disposable-api.js';
 import { createLaunchConversationAssistant } from '../../src/launch-conversation-assistant.js';
 import {
   AiProviderError,
   type AiProvider,
   type AiRequest,
 } from '../../src/modules/ai/provider.js';
-import type { LaunchConversationAssistant } from '../../src/modules/launch/conversation-service.js';
-import { loadConfig } from '../../src/config.js';
 
 const DATABASE = 'becomuna_test_launch_conversation';
-const ISSUER = 'https://identity.test.becomuna.local';
-const AUDIENCE = 'becomuna-api';
-const PASSWORD = 'foundation-test';
-const enabled = process.env['BECOMUNA_DISPOSABLE'] === '1';
-const suppliedRuntimeUrl = process.env['BECOMUNA_RUNTIME_URL'];
-const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
 const ORGANIZATION = 'f1000000-0000-4000-8000-000000000001';
 const OTHER_ORGANIZATION = 'f1000000-0000-4000-8000-000000000002';
 const DOCUMENT_VERSION = 'f5100000-0000-4000-8000-000000000003';
@@ -39,92 +26,6 @@ const sites =
 const launches = `${sites}/launches` as const;
 const launch = `${launches}/{launchId}` as const;
 const stream = `${launch}/workstreams/{workstream}` as const;
-
-function psql(database: string, sql: string, file?: string): string {
-  const command = [
-    '-v',
-    'ON_ERROR_STOP=1',
-    '-X',
-    '-q',
-    ...(file ? ['-f', file] : ['-At', '-c', sql]),
-  ];
-  if (adminUrl) {
-    const url = new URL(adminUrl);
-    url.pathname = `/${database}`;
-    return execFileSync('psql', [...command, '-d', url.toString()], {
-      encoding: 'utf8',
-    }).trim();
-  }
-  return execFileSync(
-    'sudo',
-    ['-u', 'postgres', 'psql', ...command, '-d', database],
-    { encoding: 'utf8' },
-  ).trim();
-}
-
-const root = new URL('../../../../', import.meta.url);
-
-function resetDatabase(): string {
-  psql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
-  psql('postgres', `CREATE DATABASE ${DATABASE}`);
-  const migrationUrl = new URL(adminUrl ?? 'postgresql:///');
-  migrationUrl.pathname = `/${DATABASE}`;
-  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
-    cwd: fileURLToPath(root),
-    env: {
-      ...process.env,
-      MIGRATION_DATABASE_URL: adminUrl
-        ? migrationUrl.toString()
-        : `postgresql:///${DATABASE}`,
-      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
-    },
-    stdio: 'ignore',
-  });
-  if (!suppliedRuntimeUrl) {
-    psql(
-      DATABASE,
-      `DO $$ BEGIN
-         CREATE ROLE becomuna_api_runtime LOGIN
-           NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-       EXCEPTION WHEN duplicate_object THEN NULL;
-       END $$;
-       ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
-       GRANT becomuna_app TO becomuna_api_runtime;`,
-    );
-  }
-  psql(
-    DATABASE,
-    `GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime`,
-  );
-  psql(
-    DATABASE,
-    '',
-    fileURLToPath(
-      new URL(
-        'packages/database/schema/fixtures/api_foundation_seed.sql',
-        root,
-      ),
-    ),
-  );
-  psql(
-    DATABASE,
-    `INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
-       VALUES('f5100000-0000-4000-8000-000000000001','${ORGANIZATION}',
-         'launch/flyer.pdf','application/pdf',repeat('a',64),'owned');
-     INSERT INTO documents(id,owner_id,title,classification)
-       VALUES('f5100000-0000-4000-8000-000000000002','${ORGANIZATION}',
-         'Program flyer','internal');
-     INSERT INTO document_versions(id,document_id,revision,asset_id,digest)
-       VALUES('${DOCUMENT_VERSION}','f5100000-0000-4000-8000-000000000002',1,
-         'f5100000-0000-4000-8000-000000000001',repeat('a',64));`,
-  );
-  const runtime = new URL(
-    suppliedRuntimeUrl ??
-      `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/`,
-  );
-  runtime.pathname = `/${DATABASE}`;
-  return runtime.toString();
-}
 
 type Script = (request: AiRequest, digest: string) => string;
 
@@ -173,52 +74,34 @@ const reply = (
 
 void test(
   'launch studio conversation: assistant proposals, retries, limits and isolation',
-  { skip: enabled ? false : 'disposable database not requested' },
+  disposableRun,
   async () => {
-    const runtimeUrl = resetDatabase();
-    const { publicKey, privateKey } = await generateKeyPair('RS256', {
-      extractable: true,
-    });
-    const published = {
-      ...(await exportJWK(publicKey)),
-      alg: 'RS256',
-      use: 'sig',
-      kid: 'launch-test',
-    };
-    const jwks = createServer((_request, response) => {
-      response.setHeader('content-type', 'application/json');
-      response.end(JSON.stringify({ keys: [published] }));
-    });
-    await new Promise<void>((resolve) => {
-      jwks.listen(0, '127.0.0.1', resolve);
-    });
     const fixture = scriptedProvider();
-    const startApi = async (
-      launchAssistant: LaunchConversationAssistant | null,
-    ) => {
-      const app = await createApp(
-        loadConfig({
-          NODE_ENV: 'test',
-          HOST: '127.0.0.1',
-          PORT: '3000',
-          LOG_LEVEL: 'error',
-          DATABASE_URL: runtimeUrl,
-          DATABASE_NAME: DATABASE,
-          DB_POOL_MAX: '4',
-          OIDC_ISSUER: ISSUER,
-          OIDC_AUDIENCE: AUDIENCE,
-          OIDC_JWKS_URI: `http://127.0.0.1:${(jwks.address() as AddressInfo).port}/jwks`,
-        }),
-        { launchAssistant },
-      );
-      await app.listen({ host: '127.0.0.1', port: 0 });
-      const { port } = app.server.address() as AddressInfo;
-      return { app, baseUrl: `http://127.0.0.1:${port}` };
-    };
-    const assisted = await startApi(
-      createLaunchConversationAssistant(fixture.provider, 'fixture-model'),
+    const assisted = await startDisposableApi({
+      database: DATABASE,
+      app: {
+        launchAssistant: createLaunchConversationAssistant(
+          fixture.provider,
+          'fixture-model',
+        ),
+      },
+    });
+    const unassisted = await assisted.spawn({ launchAssistant: null });
+    const psql = (_database: string, sql: string) =>
+      assisted.database.read(sql);
+    // Labelled prerequisite: a reviewed program flyer. Document intake has no
+    // API operation yet (see test-inventory.json).
+    assisted.database.admin(
+      `INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
+         VALUES('f5100000-0000-4000-8000-000000000001','${ORGANIZATION}',
+           'launch/flyer.pdf','application/pdf',repeat('a',64),'owned');
+       INSERT INTO documents(id,owner_id,title,classification)
+         VALUES('f5100000-0000-4000-8000-000000000002','${ORGANIZATION}',
+           'Program flyer','internal');
+       INSERT INTO document_versions(id,document_id,revision,asset_id,digest)
+         VALUES('${DOCUMENT_VERSION}','f5100000-0000-4000-8000-000000000002',1,
+           'f5100000-0000-4000-8000-000000000001',repeat('a',64));`,
     );
-    const unassisted = await startApi(null);
     const signIn = async (
       subject: string,
       organization = ORGANIZATION,
@@ -229,13 +112,7 @@ void test(
         baseUrl,
         accessToken: credentials.accessToken,
       });
-      const idToken = await new SignJWT({ sub: subject })
-        .setProtectedHeader({ alg: 'RS256', kid: 'launch-test' })
-        .setIssuer(ISSUER)
-        .setAudience(AUDIENCE)
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
+      const idToken = await assisted.identity.sign(subject);
       const created = await client.POST('/api/v1/auth/sessions', {
         body: { idToken },
       });
@@ -512,11 +389,8 @@ void test(
         'f',
       );
     } finally {
-      await assisted.app.close();
-      await unassisted.app.close();
-      await new Promise<void>((resolve) => {
-        jwks.close(() => resolve());
-      });
+      await unassisted.close();
+      await assisted.close();
     }
   },
 );
