@@ -29,3 +29,13 @@ A room needs a primary and a backup supervisor who are each approved for it. Not
 - An organization whose only manager also supervises rooms needs a second manager to approve them.
 - People are approved before a session starts: an approval given after it began does not cover it.
 - Site leaders cannot approve.
+
+## Remaining work
+
+- Allocate and register the migration after 0233, apply it to primary, then merge and release.
+- Add a browser journey, and have the classroom fixture approve its supervisors through the product.
+
+## References
+
+- [Classroom Connect](../../../product/CLASSROOM-CONNECT.md)
+- [Primary migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
