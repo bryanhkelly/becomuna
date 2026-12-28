@@ -23,8 +23,9 @@ The candidate was registered in a scratch copy as `0223-child-safety-workflows` 
 
 - Fresh installation, historical upgrade and the compiled catalog match, and every existing scenario passes.
 - `candidates/child-safety-workflows-scenario.sql`, under the restricted role: who may add, stop, list, ask and approve, including another guardian, a former guardian, a guardian without custody, the child, staff, an administrator and another organization; repeats and changed repeats; a hold that has not started; each stage of an overdue report, a guardian who also manages, and a team with nobody left.
-- `child-safety.test.ts`, through the API and SDK. `reference-workflows`, `instruction-delivery`, `communications-journeys`, `organization-journeys` and `private-messages` pass on the same schema.
+- `child-safety.test.ts`, through the API and SDK with the shared harness and no direct writes. It does not cover overdue notices, because no caller can file a report or make one hours old; the SQL scenario does. `reference-workflows`, `instruction-delivery`, `communications-journeys`, `organization-journeys` and `private-messages` pass on the same schema.
 - The production web build against the API: a guardian adds an adult and themself, a hold appears, one person asks to lift it, another approves at 390 pixels, and the guardian stops the adult.
+- The browser regression passes: 10 personas, 188 persona-route checks.
 
 On this branch, before registration, two tests fail because they need the migration: `child-safety.test.ts` and the SDK's `email titles and purposes in SQL match the SDK vocabulary`. The integration tests that read release collectors or run the email pass need it too.
 
