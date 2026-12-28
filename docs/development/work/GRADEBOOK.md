@@ -9,7 +9,8 @@ Status, dependencies and coordination live in [STATE.json](../STATE.json). Follo
 - A teacher gives noncredit learners a class result without the institutional academic record capability. It never becomes an official grade.
 - A teacher scores many learners and pieces of work in one grid, saved together or not at all.
 - An assessment is in the gradebook before its first result. A teacher can excuse a learner from it or mark it missing; a score still comes only from the accepted result. A closed assessment nobody started follows the missing-work rule.
-- A registrar sees the rules each period policy was given.
+- A teacher sets when work is missing, whether it is recorded automatically and how it counts on one screen, with one number of days and one save.
+- A registrar finds any class of the organization, publishes its period policy and sees the rules each policy was given.
 - Staff see each learner's current grade. A learner, or a guardian with gradebook access, sees it from released work only.
 
 ## Acceptance
@@ -28,6 +29,5 @@ It must be applied before the API that uses it is released: the existing period 
 ## Remaining
 
 - Pass `verify` and `browser-regression` on the integration revision.
-- Add the gradebook journey to the canonical browser regression.
-- An assessment with grouped questions has no known total before its first result. Until then a learner can be excused, but it otherwise blocks a final grade.
-- A class can record missing work automatically (0227) and also has a rule for how missing work counts. They work together, but a teacher sets them in two places.
+- A released entry tells a family whether it has a score, not that it is excused or missing; the page shows counts instead. Naming the outcome on each entry needs the released gradebook read to return it, which is a database change.
+- An assessment with grouped questions would have no known total before its first result. None can exist yet: no command creates one and starting one is refused. Settle its total with the feature that adds them.

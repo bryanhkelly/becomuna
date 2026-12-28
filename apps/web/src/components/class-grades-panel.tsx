@@ -48,6 +48,9 @@ function LearnerCurrentGrade({
               ? `${data.finalLabel}${data.finalPercentage ? ` (${gradeNumber(data.finalPercentage)}%)` : ''}`
               : 'Not final yet',
           },
+          { label: 'Graded', value: data.scoredCount },
+          { label: 'Missing', value: data.missingCount },
+          { label: 'Excused', value: data.excusedCount },
         ]}
       />
     </Panel>

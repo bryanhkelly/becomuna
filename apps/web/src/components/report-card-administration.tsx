@@ -12,6 +12,7 @@ import {
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
 import { OperationForm, formText } from './operation-form.js';
+import { ScopeSelector } from './record-selectors.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -575,10 +576,10 @@ function ClassCheckpoints({
 
 export function ReportCardAdministration({
   operationId,
-  classes,
+  organizationId,
 }: {
   operationId: string;
-  classes: { id: string; title: string }[];
+  organizationId: string;
 }) {
   const { context } = useApiContext();
   const { headers, scopeKey, session } = useSession();
@@ -712,20 +713,17 @@ export function ReportCardAdministration({
           onSuccess={() => periods.refetch()}
         />
         <Field label="Class">
-          <Select
+          <ScopeSelector
+            id="report-card-class"
+            disabled={false}
             value={classId}
-            onChange={(event) => setClassId(event.target.value)}
-          >
-            <option value="">Choose Class</option>
-            {classes.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.title}
-              </option>
-            ))}
-          </Select>
+            onChange={setClassId}
+            organizationId={organizationId}
+            scopeKind="class"
+          />
         </Field>
       </Panel>
-      {classId && classes.some((row) => row.id === classId) ? (
+      {classId ? (
         <ClassCheckpoints
           key={classId}
           operationId={operationId}

@@ -84704,6 +84704,25 @@
                       }
                     }
                   },
+                  "recordMissing": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "Also turn automatic recording of missing assignments on or off, in the same change.",
+                    "required": [
+                      "active",
+                      "afterHours"
+                    ],
+                    "properties": {
+                      "active": {
+                        "type": "boolean"
+                      },
+                      "afterHours": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 336
+                      }
+                    }
+                  },
                   "idempotencyKey": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9._:-]{8,128}$"

@@ -2353,6 +2353,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0232-organization-structure and recorded its artifact checksum",
       "skippedMessage": "skipped 0232-organization-structure; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0233-conference-organizer-class-time",
+      "sql": "0233-conference-organizer-class-time.sql",
+      "modelSha256": "eb7da9d79efcbaeb15b7297a68546d84e5ae3f86b3a42848de34c3348e782993",
+      "schemaSha256": "cc616941311d11d53d1ec90e9234a4c1cd1d2acf4c34ac8456527070e53e9bb5",
+      "artifact": "../forward/0233-conference-organizer-class-time.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0233-conference-organizer-class-time and recorded its artifact checksum",
+      "skippedMessage": "skipped 0233-conference-organizer-class-time; recorded checksum matches the forward artifact"
     }
   ]
 }
