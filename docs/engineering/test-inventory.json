@@ -636,9 +636,9 @@
     {
       "path": "packages/database/schema/scenarios/organization_event_registration.sql",
       "layer": "database_function",
-      "disposition": "review",
+      "disposition": "keep",
       "dependents": [],
-      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+      "note": "Reviewed: registration refusals for invited, draft, outsider and other-tenant events, idempotent repeat and an unexposed helper. organization-journeys.test.ts drives registration over HTTP."
     },
     {
       "path": "packages/database/schema/scenarios/ai_job_execution_durability.sql",
@@ -678,9 +678,9 @@
     {
       "path": "packages/database/schema/scenarios/site_launch_approval.sql",
       "layer": "database_function",
-      "disposition": "review",
+      "disposition": "keep",
       "dependents": [],
-      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+      "note": "Reviewed: permission refusals per actor, replay conflicts, check constraints, refused direct table writes and date-driven expiry through the reminder pass. launch-approval.test.ts proves the lifecycle over HTTP; the database layer keeps these."
     },
     {
       "path": "packages/database/schema/scenarios/staff_colleagues.sql",
@@ -699,16 +699,16 @@
     {
       "path": "packages/database/schema/scenarios/site_leader_self_approval.sql",
       "layer": "database_function",
-      "disposition": "review",
+      "disposition": "keep",
       "dependents": [],
-      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+      "note": "Reviewed: self-approval matrix by role for websites, class and program awards, recorded approvers and an unexposed helper. Database-only authority rules."
     },
     {
       "path": "packages/database/schema/scenarios/site_approval_covers_programs.sql",
       "layer": "database_function",
-      "disposition": "review",
+      "disposition": "keep",
       "dependents": [],
-      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+      "note": "Reviewed: authorization scope (operation-wide versus one program), cross-tenant refusal and a superseded approval stopping new programs and classes."
     },
     {
       "path": "packages/database/schema/scenarios/record_choices.sql",
@@ -727,9 +727,9 @@
     {
       "path": "packages/database/schema/scenarios/child_conversations.sql",
       "layer": "database_function",
-      "disposition": "review",
+      "disposition": "keep",
       "dependents": [],
-      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+      "note": "Reviewed: guardian read-access matrix (who, which child, which conversation, age and authority changes) and refusal of every write. Database-only visibility rules."
     },
     {
       "path": "packages/database/schema/scenarios/safety_alerts.sql",
@@ -783,16 +783,16 @@
     {
       "path": "packages/database/schema/scenarios/included_website_address.sql",
       "layer": "database_function",
-      "disposition": "review",
+      "disposition": "keep",
       "dependents": ["site_owned_domains.sql"],
-      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+      "note": "Reviewed: address state derived from publication and approval, including suspension and restoration, cross-tenant reads and unexposed internal functions."
     },
     {
       "path": "packages/database/schema/scenarios/site_owned_domains.sql",
       "layer": "database_function",
-      "disposition": "review",
+      "disposition": "keep",
       "dependents": [],
-      "note": "Command authorization, but also narrates a multi-step lifecycle with few negatives: compare with the API suites and keep only what the database layer must prove."
+      "note": "Reviewed: domain state machine against provider checks and approval, one row per hostname, and tenant and site scoping."
     },
     {
       "path": "packages/database/schema/closure/indexed-learning-lookup-rehearsal.sql",
