@@ -261,6 +261,16 @@ void test(
       as(admin1);
       assert.equal((await mark({ followUp: true })).response.status, 404);
       assert.equal((await markRead()).response.status, 404);
+      // Nobody reads classes or announcements signed out.
+      credentials.replace('');
+      const signedOut = await Promise.all([
+        client.GET('/api/v1/me/message-classes', { headers }),
+        client.GET('/api/v1/me/class-announcements', { headers }),
+      ]);
+      assert.deepEqual(
+        signedOut.map((result) => result.response.status),
+        [401, 401],
+      );
       as(teacher);
       assert.equal((await readInbox())?.followUp, false);
       assert.deepEqual(
