@@ -105370,11 +105370,14 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.instruction_classroom_captions(uuid, uui
 -- 1. Approval --------------------------------------------------------------
 -- An approval rests on a stored document or a verified professional record.
 ALTER TABLE public.staffing_eligibility_decisions ALTER COLUMN evidence_id DROP NOT NULL;
-ALTER TABLE public.staffing_eligibility_decisions ADD COLUMN qualification_id uuid;
+ALTER TABLE public.staffing_eligibility_decisions ADD COLUMN IF NOT EXISTS qualification_id uuid;
+ALTER TABLE public.staffing_eligibility_decisions
+  DROP CONSTRAINT IF EXISTS staffing_eligibility_decisions_qualification_id_fkey,
+  DROP CONSTRAINT IF EXISTS staffing_eligibility_decisions_basis;
 ALTER TABLE public.staffing_eligibility_decisions
   ADD CONSTRAINT staffing_eligibility_decisions_qualification_id_fkey FOREIGN KEY (qualification_id) REFERENCES public.professional_qualifications(id),
   ADD CONSTRAINT staffing_eligibility_decisions_basis CHECK (evidence_id IS NOT NULL OR qualification_id IS NOT NULL);
-CREATE INDEX ix_staffing_eligibility_decisions_qualification_id ON public.staffing_eligibility_decisions (qualification_id);
+CREATE INDEX IF NOT EXISTS ix_staffing_eligibility_decisions_qualification_id ON public.staffing_eligibility_decisions (qualification_id);
 
 -- The clearances a person's approval can rest on: verified by someone else for
 -- this organization, and valid now.

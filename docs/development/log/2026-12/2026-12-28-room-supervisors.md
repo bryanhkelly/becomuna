@@ -22,6 +22,7 @@ A room needs a primary and a backup supervisor who are each approved for it. Not
 - `scenarios/room_supervisors.sql` passes on a disposable database migrated to 0235, under the restricted role: blockers, who may approve, unusable clearances, exact and changed repeats, handover by the backup, withdrawal on and off duty, revoked clearances, another organization and direct access.
 - `room-supervisors.test.ts` passes over HTTP, creating its state through the API.
 - `room-supervision.test.ts` covers the wording of each state.
+- The first registration did not load as a fresh compiled schema, because the compiled model already creates the new column. Another session found it before anything was applied. The artifact now adds the column, constraints and index only where they are missing, and a database migrated from 0234 and one built from `schema.sql` have the same functions, constraints and indexes.
 - Not run, as the product owner directed: the full suites and the browser regression. No browser journey covers the new section yet, and the classroom browser fixture still inserts its approvals by SQL.
 
 ## Limitations

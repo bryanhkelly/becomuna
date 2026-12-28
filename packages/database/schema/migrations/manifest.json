@@ -2379,7 +2379,7 @@
       "version": "0235-room-supervisors",
       "sql": "0235-room-supervisors.sql",
       "modelSha256": "15bfab627b7e2e183dd669d16c839af4b28d39b1794402cdc3ffbb87833cd64e",
-      "schemaSha256": "cb7e816e02b7d955af4b236a9b0b8c7d572554f73e396894e0a96cc9b69608d0",
+      "schemaSha256": "5d9ea76800a3de492e4b4409c8a6866b526a093d99e1f5e438daebfdf7a54558",
       "artifact": "../forward/0235-room-supervisors.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0235-room-supervisors and recorded its artifact checksum",
