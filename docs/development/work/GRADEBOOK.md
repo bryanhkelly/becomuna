@@ -29,5 +29,5 @@ It must be applied before the API that uses it is released: the existing period 
 ## Remaining
 
 - Pass `verify` and `browser-regression` on the integration revision.
-- A released entry tells a family whether it has a score, not that it is excused or missing; the page shows counts instead. Naming the outcome on each entry needs the released gradebook read to return it, which is a database change.
+- A released entry says Excused or Missing in place of a score. Late work that only the grading rule treats as missing is in a family's Missing count but not listed until it is recorded.
 - An assessment with grouped questions would have no known total before its first result. None can exist yet: no command creates one and starting one is refused. Settle its total with the feature that adds them.

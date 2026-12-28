@@ -28,6 +28,7 @@ export function notificationDestination(
 ): string {
   switch (subject.type) {
     case 'conference_booking':
+    case 'conference_class_clash':
       return '/conferences';
     case 'assignment_due':
       return '/learning/assignments';
@@ -182,6 +183,8 @@ function notificationBody(subject: NotificationSubject | undefined): string {
   switch (subject?.type) {
     case 'conference_booking':
       return 'Your conference booking is recorded.';
+    case 'conference_class_clash':
+      return `You now have a class during your conference on ${calendarStart(subject.startsAt)}. Move or cancel the conference.`;
     case 'calendar_change': {
       const what = calendarSubject(subject);
       if (subject.change === 'invited') {
@@ -331,6 +334,7 @@ function notificationBody(subject: NotificationSubject | undefined): string {
 function actionLabel(subject: NotificationSubject): string {
   switch (subject.type) {
     case 'conference_booking':
+    case 'conference_class_clash':
       return 'View conferences';
     case 'assignment_due':
       return 'View assignments';

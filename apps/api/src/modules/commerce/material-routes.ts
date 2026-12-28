@@ -11,6 +11,10 @@ import {
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import {
+  projectionPageProperties,
+  projectionPageQuerySchema,
+} from '../../foundation/projection-page.js';
+import {
   createMaterialService,
   type MaterialStorage,
 } from './material-service.js';
@@ -150,9 +154,11 @@ export function registerMaterialRoutes(
       schema: {
         ...shared,
         operationId: 'listOrganizationMaterialSales',
+        querystring: projectionPageQuerySchema,
         params: organizationParams,
         response: {
           200: recordSchemaOf({
+            ...projectionPageProperties,
             items: {
               type: 'array',
               items: recordSchemaOf({
@@ -170,6 +176,7 @@ export function registerMaterialRoutes(
       service.sales(
         bearerCredential(request.headers.authorization),
         request.params.organizationId,
+        request.query,
       ),
   );
   app.get(

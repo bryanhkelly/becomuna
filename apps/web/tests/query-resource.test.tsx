@@ -5,6 +5,7 @@ import {
   clearQueryCache,
   defineSdkResource,
   invalidateSdkQuery,
+  invalidateSdkResource,
   useSdkQuery,
 } from '../src/lib/query.js';
 import { useSdkMutation } from '../src/lib/use-sdk-mutation.js';
@@ -150,4 +151,34 @@ void test('unknown failures drop data and typed resource invalidation stays scop
   });
   assert.equal(first.result.current.data, undefined);
   assert.equal(second.result.current.data, 1);
+});
+
+void test('resource-prefix invalidation coalesces same-turn refreshes and preserves other scoped records', async () => {
+  const resource = defineSdkResource<[string, string], number>('finance');
+  let count = 0;
+  const read = () => Promise.resolve(++count);
+  const first = renderHook(() =>
+    resource.use('actor-a', ['org-one', 'sales'], read),
+  );
+  const related = renderHook(() =>
+    resource.use('actor-a', ['org-one', 'payouts'], read),
+  );
+  const unrelated = renderHook(() =>
+    resource.use('actor-a', ['org-two', 'sales'], read),
+  );
+  await waitFor(() => {
+    assert.equal(first.result.current.data, 1);
+    assert.equal(related.result.current.data, 2);
+    assert.equal(unrelated.result.current.data, 3);
+  });
+  await act(async () => {
+    await Promise.all([
+      invalidateSdkResource('actor-a', 'finance', ['org-one']),
+      first.result.current.refetch(),
+    ]);
+  });
+  assert.equal(count, 5);
+  assert.equal(first.result.current.data, 4);
+  assert.equal(related.result.current.data, 5);
+  assert.equal(unrelated.result.current.data, 3);
 });

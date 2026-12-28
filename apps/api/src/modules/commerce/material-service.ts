@@ -11,6 +11,7 @@ import {
 import { instant, pageInput, pageOf } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 import * as repository from './material-repository.js';
+import { financePage } from './finance-page-repository.js';
 
 export type Page = { limit?: number; cursor?: string };
 export type PublishMaterial = {
@@ -120,16 +121,21 @@ export function createMaterialService(
         );
       });
     },
-    sales(credential: string, organizationId: string) {
-      return withActor(database, credential, true, async (sql) => ({
-        items: (await repository.sales(sql, organizationId, 200)).rows.map(
+    sales(credential: string, organizationId: string, query: Page = {}) {
+      return withActor(database, credential, true, async (sql) =>
+        financePage(
+          sql,
+          query,
+          organizationId,
+          'materials',
+          async () => (await repository.sales(sql, organizationId, 200)).rows,
           (row) => ({
             orderId: row.order_id,
             title: row.title,
             firstDownloadedAt: instant(row.first_downloaded_at),
           }),
         ),
-      }));
+      );
     },
     forSale(credential: string, query: Page) {
       return withActor(database, credential, true, async (sql, principal) => {
@@ -221,19 +227,14 @@ export function createMaterialService(
           'Private storage is unavailable.',
         );
       }
-      const row = await withActor(
-        database,
-        credential,
-        false,
-        async (sql, principal) =>
-          requireVisibleResult(
-            (await repository.download(sql, scoped(principal, entitlementId)))
-              .rows,
-          ),
-      );
-      return {
-        assetId: row.asset_id,
-        url: storage.createDownload(
+      return withActor(database, credential, false, async (sql, principal) => {
+        const row = requireVisibleResult(
+          (await repository.download(sql, scoped(principal, entitlementId)))
+            .rows,
+        );
+        // Signing is synchronous. Complete it before committing the recorded
+        // issuance so a signer failure rolls back the download record.
+        const url = storage.createDownload(
           {
             organizationId: row.organization_id,
             assetId: row.asset_id,
@@ -242,9 +243,9 @@ export function createMaterialService(
             sha256: row.sha256,
           },
           60,
-        ),
-        expiresInSeconds: 60,
-      };
+        );
+        return { assetId: row.asset_id, url, expiresInSeconds: 60 };
+      });
     },
   };
 }

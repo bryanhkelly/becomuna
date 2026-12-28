@@ -37,6 +37,7 @@ interface ContentRow {
   activity_kind: string;
   instructions: string | null;
   editable: boolean;
+  revision?: string;
 }
 
 export function registerLessonContentRoutes(
@@ -65,6 +66,7 @@ export function registerLessonContentRoutes(
                 unitTitle: { type: 'string' },
                 title: { type: 'string' },
                 teacherGuide: nullableText,
+                revision: nullableText,
                 activities: {
                   type: 'array',
                   items: recordSchemaOf({
@@ -86,11 +88,19 @@ export function registerLessonContentRoutes(
         database,
         bearerCredential(request.headers.authorization),
         true,
-        (sql) =>
-          sql.query<ContentRow>(
-            'SELECT * FROM becomuna_auth.course_lesson_content($1)',
+        async (sql) => {
+          const checked = (
+            await sql.query<{ available: boolean }>(
+              "SELECT to_regprocedure('becomuna_auth.course_lesson_content_with_revision(uuid)') IS NOT NULL AS available",
+            )
+          ).rows[0]?.available;
+          return sql.query<ContentRow>(
+            checked
+              ? 'SELECT * FROM becomuna_auth.course_lesson_content_with_revision($1)'
+              : 'SELECT * FROM becomuna_auth.course_lesson_content($1)',
             [request.params.courseVersionId],
-          ),
+          );
+        },
       );
       if (!rows.length)
         throw new ApiError(404, 'not_found', 'The resource was not found.');
@@ -101,6 +111,7 @@ export function registerLessonContentRoutes(
           unitTitle: string;
           title: string;
           teacherGuide: string | null;
+          revision: string | null;
           activities: {
             activityId: string;
             title: string;
@@ -115,6 +126,7 @@ export function registerLessonContentRoutes(
           unitTitle: row.unit_title,
           title: row.lesson_title,
           teacherGuide: row.teacher_guide,
+          revision: row.revision ?? null,
           activities: [],
         };
         lessons.set(row.lesson_id, lesson);
@@ -145,6 +157,11 @@ export function registerLessonContentRoutes(
         params: recordSchemaOf({ lessonId: uuidSchema }),
         body: recordSchemaOf({
           teacherGuide: longText,
+          expectedRevision: {
+            type: 'string',
+            nullable: true,
+            pattern: '^[a-f0-9]{32}$',
+          },
           activities: {
             type: 'array',
             maxItems: 200,
@@ -159,23 +176,32 @@ export function registerLessonContentRoutes(
     },
     async (request) => {
       const { lessonId } = request.params;
-      const { teacherGuide, activities } = request.body;
+      const { teacherGuide, activities, expectedRevision } = request.body;
       await withCommandAttributionBoundary(
         database,
         bearerCredential(request.headers.authorization),
         false,
-        (sql, principal) =>
-          sql.query(
-            'SELECT becomuna_auth.write_lesson_content($1,$2,$3,$4,$5,$6)',
-            [
-              principal.sessionId,
-              principal.digest,
-              lessonId,
-              teacherGuide,
-              activities.map((item) => item.activityId),
-              activities.map((item) => item.instructions),
-            ],
-          ),
+        async (sql, principal) => {
+          const checked = (
+            await sql.query<{ available: boolean }>(
+              "SELECT to_regprocedure('becomuna_auth.write_lesson_content_checked(uuid,text,uuid,text,uuid[],text[],text)') IS NOT NULL AS available",
+            )
+          ).rows[0]?.available;
+          const args = [
+            principal.sessionId,
+            principal.digest,
+            lessonId,
+            teacherGuide,
+            activities.map((item) => item.activityId),
+            activities.map((item) => item.instructions),
+          ];
+          return sql.query(
+            checked
+              ? 'SELECT becomuna_auth.write_lesson_content_checked($1,$2,$3,$4,$5,$6,$7)'
+              : 'SELECT becomuna_auth.write_lesson_content($1,$2,$3,$4,$5,$6)',
+            checked ? [...args, expectedRevision] : args,
+          );
+        },
       );
       return { lessonId };
     },

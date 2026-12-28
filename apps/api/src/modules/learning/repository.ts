@@ -39,6 +39,7 @@ export interface GradebookRow extends QueryResultRow {
   max_points: string | null;
   revision_id: string;
   points: string | null;
+  disposition: string;
   feedback: string | null;
   released_at: Date;
 }
@@ -242,8 +243,8 @@ export function gradebook(
 ) {
   return sql.query<GradebookRow>(
     `SELECT evaluation_id AS id, item_id, title, max_points::text, revision_id, points::text,
-            feedback, released_at
-     FROM becomuna_auth.my_gradebook($1, $2, $3)`,
+            disposition, feedback, released_at
+     FROM becomuna_auth.released_gradebook(becomuna_auth.actor(), $1, $2, $3)`,
     [classId, limit, after],
   );
 }
@@ -257,8 +258,8 @@ export function guardianGradebook(
 ) {
   return sql.query<GradebookRow>(
     `SELECT evaluation_id AS id, item_id, title, max_points::text, revision_id, points::text,
-            feedback, released_at
-     FROM becomuna_auth.authorized_class_gradebook($1, $2, $3, $4)`,
+            disposition, feedback, released_at
+     FROM becomuna_auth.released_gradebook($1, $2, $3, $4)`,
     [learnerId, classId, limit, after],
   );
 }

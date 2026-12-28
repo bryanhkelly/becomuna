@@ -2,7 +2,11 @@ import { iterateCollection } from '@becomuna/sdk';
 import type { paths } from '@becomuna/sdk';
 import { unwrap } from './api.js';
 import { formatDateTime } from './format.js';
-import { useOptionalSdkQuery, useSdkQuery } from './query.js';
+import {
+  scopedResourceKey,
+  useOptionalSdkQuery,
+  useSdkQuery,
+} from './query.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
 
 type Items<P extends keyof paths> = paths[P] extends {
@@ -66,7 +70,7 @@ const page = (cursor?: string | null) => ({
 /** Tutoring on sale to this person. */
 export function useTutoring() {
   const { client, headers, scopeKey } = useScopedSdk();
-  return useSdkQuery(`${scopeKey}:tutoring`, (signal) =>
+  return useSdkQuery(scopedResourceKey(scopeKey, 'tutoring'), (signal) =>
     iterateCollection(
       async (cursor) =>
         unwrap(
@@ -84,7 +88,7 @@ export function useTutoring() {
 /** Tutoring this person has, or bought for a child. */
 export function useMyTutoring() {
   const { client, headers, scopeKey } = useScopedSdk();
-  return useSdkQuery(`${scopeKey}:my-tutoring`, (signal) =>
+  return useSdkQuery(scopedResourceKey(scopeKey, 'my-tutoring'), (signal) =>
     iterateCollection(
       async (cursor) =>
         unwrap(
@@ -175,19 +179,26 @@ export function useOrganizationTutoring(
 export function useTutoringSales(organizationId: string) {
   const { client, scopeKey } = useScopedSdk();
   return useSdkQuery(
-    `${scopeKey}:tutoring-sales:${organizationId}`,
-    async (signal) =>
-      new Map(
-        unwrap(
-          await client.GET(
-            '/api/v1/organizations/{organizationId}/tutoring-sales',
-            {
-              headers: { 'x-becomuna-organization': organizationId },
-              signal,
-              params: { path: { organizationId } },
-            },
+    scopedResourceKey(scopeKey, 'tutoring-sales', [organizationId]),
+    async (signal) => {
+      const result = await iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/tutoring-sales',
+              {
+                headers: { 'x-becomuna-organization': organizationId },
+                signal,
+                params: { path: { organizationId }, query: page(cursor) },
+              },
+            ),
           ),
-        ).items.map((item) => [item.orderId, item]),
-      ),
+        { signal },
+      );
+      return {
+        items: new Map(result.items.map((item) => [item.orderId, item])),
+        complete: result.complete,
+      };
+    },
   );
 }

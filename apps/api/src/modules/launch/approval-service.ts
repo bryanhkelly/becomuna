@@ -5,6 +5,10 @@ import {
 } from '../../foundation/context.js';
 import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
+import {
+  projectionPage,
+  type ProjectionPageQuery,
+} from '../../foundation/projection-page.js';
 import type { LaunchScope } from './contracts.js';
 import { requireLaunchScope } from './service.js';
 
@@ -129,21 +133,53 @@ export function createSiteLaunchApprovalService(database: Database) {
     },
 
     /** The approval queue, for launch approvers. */
-    list(credential: string, state: SiteLaunchApprovalFilter, limit?: number) {
+    list(
+      credential: string,
+      state: SiteLaunchApprovalFilter,
+      query: ProjectionPageQuery = {},
+    ) {
       return withCommandAttributionBoundary(
         database,
         credential,
         true,
-        async (sql) => {
-          const result = await sql.query<{ items: unknown }>(
-            'SELECT becomuna_auth.list_site_launch_approvals($1,$2) AS items',
-            [state, limit ?? 50],
-          );
-          const items = result.rows[0]?.items;
-          return {
-            items: Array.isArray(items) ? (items as SiteLaunchApproval[]) : [],
-          };
-        },
+        (sql, principal) =>
+          projectionPage<
+            { item: SiteLaunchApproval; cursor_at?: string | null },
+            SiteLaunchApproval
+          >(
+            sql,
+            query,
+            `launch-approvals:${principal.actorPersonId}:${state}`,
+            ['time', 'id'],
+            'becomuna_auth.list_site_launch_approvals_page(text,integer,timestamptz,uuid)',
+            async (limit, after) =>
+              (
+                await sql.query<{
+                  item: SiteLaunchApproval;
+                  cursor_at: string | null;
+                }>(
+                  `SELECT f.item, to_char((f.item->>'requestedAt')::timestamptz AT TIME ZONE 'UTC',
+                    'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
+                   FROM jsonb_array_elements(becomuna_auth.list_site_launch_approvals_page($1,$2,$3,$4))
+                      WITH ORDINALITY AS f(item, position)
+                   ORDER BY f.position`,
+                  [state, limit, ...after],
+                )
+              ).rows,
+            async () => {
+              const result = await sql.query<{ items: unknown }>(
+                'SELECT becomuna_auth.list_site_launch_approvals($1,$2) AS items',
+                [state, 200],
+              );
+              const items = Array.isArray(result.rows[0]?.items)
+                ? (result.rows[0].items as SiteLaunchApproval[])
+                : [];
+              return items.map((item) => ({ item }));
+            },
+            (row) => [row.cursor_at ?? null, row.item.siteId],
+            (row) => row.item,
+            50,
+          ),
       );
     },
 

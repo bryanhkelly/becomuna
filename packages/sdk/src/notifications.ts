@@ -41,6 +41,12 @@ const waitingStages = ['overdue', 'unattended'] as const;
 export type NotificationSubject =
   | { type: 'conference_booking'; bookingId: string }
   | {
+      /** A class the organizer staffs overlaps a conference they have booked. */
+      type: 'conference_class_clash';
+      slotId: string;
+      startsAt: string;
+    }
+  | {
       type: 'calendar_change';
       change: 'rescheduled' | 'cancelled' | 'invited';
       context: CalendarNotificationContext;
@@ -385,6 +391,12 @@ export const notificationTypes: Readonly<
     producerKey: { field: 'source', value: 'conference_booking' },
     category: 'Schedule',
     messageClass: 'transactional',
+  },
+  conference_class_clash: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'conference.class.clash' },
+    category: 'Schedule',
+    messageClass: 'action_required',
   },
   calendar_change: {
     kind: 'workflow',
@@ -855,6 +867,13 @@ export function classifyNotification(notification: {
     const bookingId = text(payload['bookingId']);
     return bookingId ? { type: 'conference_booking', bookingId } : undefined;
   }
+  if (kind === 'workflow' && event === 'conference.class.clash') {
+    const slotId = text(payload['slotId']);
+    const startsAt = text(payload['startsAt']);
+    return slotId && startsAt
+      ? { type: 'conference_class_clash', slotId, startsAt }
+      : undefined;
+  }
   if (
     (kind === 'workflow' && event === 'calendar.event.changed') ||
     (kind === 'reminder' && source === 'calendar_reminder')
@@ -1286,6 +1305,8 @@ export function notificationTitle(subject: NotificationSubject): string {
   switch (subject.type) {
     case 'conference_booking':
       return 'Conference booked';
+    case 'conference_class_clash':
+      return 'Class clashes with your conference';
     case 'calendar_change':
       if (subject.change === 'invited') return 'Event invitation';
       return `${calendarSubjectNames[subject.context]} ${subject.change}`;

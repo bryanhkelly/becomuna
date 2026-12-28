@@ -2236,6 +2236,35 @@ void test(
           201,
           'a cancelled class no longer blocks',
         );
+
+        // The teacher hears about a class placed over a booked conference.
+        const clashes = async () => {
+          const feed = await client.GET('/api/v1/me/notifications', {
+            params: { query: { limit: 99 } },
+          });
+          assert.equal(feed.response.status, 200, JSON.stringify(feed.error));
+          return (feed.data?.items ?? []).filter(
+            (item) =>
+              item.state !== 'archived' &&
+              item.payload['event'] === 'conference.class.clash',
+          ).length;
+        };
+        await signIn('teacher-a');
+        selectOrganization(IDS.harbor);
+        assert.equal(await clashes(), 0);
+        await schedule(140, 200, 'Class after the conference');
+        assert.equal(await clashes(), 0, 'back to back is not a clash');
+        const over = await schedule(115, 130, 'Class over the conference');
+        assert.equal(await clashes(), 1);
+        const cleared = await client.POST(
+          '/api/v1/class-sessions/{occurrenceId}/cancel',
+          {
+            params: { path: { occurrenceId: over.occurrenceId } },
+            body: { expectedStart: at(115), expectedEnd: at(130) },
+          },
+        );
+        assert.equal(cleared.response.status, 200);
+        assert.equal(await clashes(), 0, 'the notice goes with the class');
       });
 
       await test('API-E2E-06 teacher conference lifecycle and restricted follow-up', async () => {

@@ -24,6 +24,7 @@ import {
 } from '../lib/learner-records.js';
 import { familyPath } from '../lib/family.js';
 import { isPersonalContext } from '../lib/personal-context.js';
+import { releasedGradeValue } from '../lib/learner-rules.js';
 import { useSdkQuery } from '../lib/query.js';
 import {
   primaryReportingDomains,
@@ -346,7 +347,7 @@ function SourceReport({
                 id: row.id,
                 title: row.title,
                 state: 'Released',
-                detail: `${row.points ?? 'Not scored'} / ${row.maxPoints ?? 'Not specified'} · ${timestamp(row.releasedAt)}${row.feedback ? ' · ' + row.feedback : ''}`,
+                detail: `${releasedGradeValue(row.points, row.disposition)} / ${row.maxPoints ?? 'Not specified'} · ${timestamp(row.releasedAt)}${row.feedback ? ' · ' + row.feedback : ''}`,
               })),
           };
         }

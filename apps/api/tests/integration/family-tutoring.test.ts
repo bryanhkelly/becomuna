@@ -361,6 +361,16 @@ void test(
       assert.equal((await held()).response.status, 422);
       psql(
         database,
+        `UPDATE calendar_events SET starts_at=now()-interval '15 minutes',ends_at=now()+interval '30 minutes'
+         WHERE id=(SELECT event_id FROM tutoring_sessions WHERE id='${sessionId}')`,
+      );
+      assert.equal(
+        (await held()).response.status,
+        422,
+        'a session cannot be marked held while it is still in progress',
+      );
+      psql(
+        database,
         `UPDATE calendar_events SET starts_at=now()-interval '2 hours',ends_at=now()-interval '75 minutes'
          WHERE id=(SELECT event_id FROM tutoring_sessions WHERE id='${sessionId}')`,
       );

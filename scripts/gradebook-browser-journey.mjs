@@ -216,6 +216,13 @@ export async function runGradebookJourney({
     (await standing.innerText()).replace(/\s+/g, ' '),
     /45 of 60 .*Graded 1 Missing 1 Excused 1/i,
   );
+  // The excused item says so, in place of a score.
+  await guardian
+    .getByRole('main')
+    .locator('dd')
+    .getByText('Excused', { exact: true })
+    .first()
+    .waitFor();
   assert.equal(await guardian.getByText('Ada Learner').count(), 0);
   await capture(guardian, 'guardian', 'gradebook-guardian');
 
