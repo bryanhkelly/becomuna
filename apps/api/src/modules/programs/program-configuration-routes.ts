@@ -1411,6 +1411,19 @@ export function registerProgramConfigurationRoutes(
             title: text,
             organizationName: text,
             registrationOpen: { type: 'boolean' },
+            offerings: {
+              type: 'array',
+              description:
+                'Where the program can be joined now: offerings whose registration is open to anyone.',
+              items: recordSchemaOf({
+                deploymentId: uuidSchema,
+                organizationName: text,
+                siteNames: { type: 'array', items: text },
+                startsAt: { ...instantSchema, nullable: true },
+                endsAt: { ...instantSchema, nullable: true },
+                registrationClosesAt: { ...instantSchema, nullable: true },
+              }),
+            },
             settings: {
               type: 'object',
               additionalProperties: false,

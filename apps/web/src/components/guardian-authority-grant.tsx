@@ -1,38 +1,17 @@
 import { Notice, Panel } from '@becomuna/brentwood';
-import { iterateCollection, type paths } from '@becomuna/sdk';
+import { iterateCollection } from '@becomuna/sdk';
 import { useMemo } from 'react';
 import { unwrap } from '../lib/api.js';
+import { scopeLabels, type GuardianScope } from '../lib/guardian-scopes.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from './operation-form.js';
-
-type GuardianScope = NonNullable<
-  paths['/api/v1/organizations/{organizationId}/guardian-authorities']['post']['requestBody']
->['content']['application/json']['scope'];
-
-type GuardianScopeKey = keyof GuardianScope;
 
 type DirectoryPerson = {
   personId: string;
   givenName: string;
   familyName: string;
 };
-
-/** Plain-language labels for every guardian authority scope the API accepts. */
-const scopeLabels: readonly { key: GuardianScopeKey; label: string }[] = [
-  { key: 'enrollment', label: 'Enrollment' },
-  { key: 'attendance', label: 'Attendance' },
-  { key: 'learning', label: 'Learning progress' },
-  { key: 'instruction', label: 'Instruction and coursework' },
-  { key: 'gradebook', label: 'Grades' },
-  { key: 'academic_records', label: 'Report cards and academic records' },
-  { key: 'credentials', label: 'Credentials' },
-  { key: 'conference', label: 'Conferences' },
-  { key: 'support', label: 'Learning support' },
-  { key: 'health', label: 'Health' },
-  { key: 'purchase', label: 'Purchases' },
-  { key: 'custody', label: 'Custody' },
-];
 
 function personOptions(people: readonly DirectoryPerson[]) {
   return people

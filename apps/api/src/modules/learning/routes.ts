@@ -1673,6 +1673,242 @@ export function registerLearningRoutes(
     },
   );
 
+  app.post(
+    '/api/v1/assessment-scoring-assignments/:scoringAssignmentId/key-scores',
+    {
+      schema: {
+        operationId: 'scoreKeyedResponses',
+        tags: ['Learning'],
+        description:
+          'Scores every submitted choice and number answer that has a clear key and no score, as the appointed scorer. A score a person gave is never replaced.',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['scoringAssignmentId'],
+          properties: { scoringAssignmentId: uuidSchema },
+        },
+
+        response: {
+          200: learningProjections.scoreKeyedResponses,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params;
+      return service.scoreKeyedResponses(
+        bearerCredential(request.headers.authorization),
+        params.scoringAssignmentId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/classes/:classId/evaluations/:evaluationId/reopenings',
+    {
+      schema: {
+        operationId: 'reopenAssignedWork',
+        tags: ['Learning'],
+        description:
+          'Lets one learner submit again until a time the teacher sets: work returned for revision, or, without a submission, work accepted late. The learner is notified.',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId', 'evaluationId'],
+          properties: { classId: uuidSchema, evaluationId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['note', 'submitBy', 'idempotencyKey'],
+          properties: {
+            submissionId: {
+              ...uuidSchema,
+              description:
+                'The latest submission being returned; omit when nothing was submitted.',
+            },
+            note: {
+              type: 'string',
+              minLength: 1,
+              maxLength: 2000,
+              pattern: '\\S',
+            },
+            submitBy: { type: 'string', format: 'date-time' },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          200: learningProjections.reopenAssignedWork,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params;
+      return service.reopenAssignedWork(
+        bearerCredential(request.headers.authorization),
+        params.classId,
+        params.evaluationId,
+        request.body,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/assignments/:assignmentId/my-work',
+    {
+      schema: {
+        operationId: 'getMyAssignmentWork',
+        tags: ['Learning'],
+        description:
+          'The caller’s own submissions for one assignment with what they wrote, what the teacher said when returning them, and whether another can be sent.',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['assignmentId'],
+          properties: { assignmentId: uuidSchema },
+        },
+
+        response: {
+          200: learningProjections.myAssignmentWork,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params;
+      return service.myAssignmentWork(
+        bearerCredential(request.headers.authorization),
+        params.assignmentId,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/classes/:classId/missing-work-rule',
+    {
+      schema: {
+        operationId: 'getMissingWorkRule',
+        tags: ['Learning'],
+        description:
+          'Whether unsubmitted work in this Class is recorded as missing on its own.',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId'],
+          properties: { classId: uuidSchema },
+        },
+
+        response: {
+          200: learningProjections.missingWorkRule,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params;
+      return service.missingWorkRule(
+        bearerCredential(request.headers.authorization),
+        params.classId,
+      );
+    },
+  );
+
+  app.put(
+    '/api/v1/classes/:classId/missing-work-rule',
+    {
+      schema: {
+        operationId: 'setMissingWorkRule',
+        tags: ['Learning'],
+        description:
+          'Turns automatic missing work on or off for a Class. It covers work due after it is turned on and is recorded in the name of the teacher who set it.',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId'],
+          properties: { classId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['active', 'afterHours'],
+          properties: {
+            active: { type: 'boolean' },
+            afterHours: { type: 'integer', minimum: 0, maximum: 336 },
+          },
+        },
+        response: {
+          200: learningProjections.missingWorkRule,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params;
+      return service.setMissingWorkRule(
+        bearerCredential(request.headers.authorization),
+        params.classId,
+        request.body,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/learners/:learnerId/classes/:classId/assignments',
+    {
+      schema: {
+        operationId: 'listLearnerClassAssignments',
+        tags: ['Learning'],
+        description:
+          'What was assigned to a learner in one Class and whether it was submitted, for a guardian who may read the learner’s grades. Never what the learner wrote.',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['learnerId', 'classId'],
+          properties: { learnerId: uuidSchema, classId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: learningProjections.learnerClassAssignments,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params;
+      return service.learnerClassAssignments(
+        bearerCredential(request.headers.authorization),
+        params.learnerId,
+        params.classId,
+        request.query,
+      );
+    },
+  );
+
   app.get(
     '/api/v1/learners/:learnerId/classes/:classId/gradebook',
     {
@@ -2567,6 +2803,7 @@ export function registerLearningRoutes(
                     'closesAt',
                     'accessGrantId',
                     'classEnrollmentId',
+                    'attemptId',
                   ],
                   properties: {
                     administrationId: uuidSchema,
@@ -2579,6 +2816,8 @@ export function registerLearningRoutes(
                     closesAt: { type: ['string', 'null'], format: 'date-time' },
                     accessGrantId: { ...uuidSchema, type: ['string', 'null'] },
                     classEnrollmentId: uuidSchema,
+                    /** The attempt already started, to go on with. */
+                    attemptId: { ...uuidSchema, type: ['string', 'null'] },
                   },
                 },
               },

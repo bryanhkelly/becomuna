@@ -229,6 +229,11 @@ export const learningProjections = {
       maxPoints: text,
       prompt: {},
       scoringKey: {},
+      scoreRevision: {
+        type: 'integer',
+        description: 'The current score revision; 0 when not scored.',
+      },
+      points: nullableText,
     }),
   ),
   createClassAssignment: recordSchemaOf({
@@ -286,6 +291,62 @@ export const learningProjections = {
     state: { type: 'string', enum: ['released'] },
     expectedHead: integer,
   }),
+  scoreKeyedResponses: recordSchemaOf({
+    scored: integer,
+    remaining: {
+      type: 'integer',
+      description:
+        'Answers without a clear key or value; a person scores them.',
+    },
+  }),
+  reopenAssignedWork: recordSchemaOf({
+    reopeningId: uuidSchema,
+    evaluationId: uuidSchema,
+    submissionId: nullableUuid,
+    submitBy: { type: 'string', format: 'date-time' },
+  }),
+  myAssignmentWork: recordSchemaOf({
+    items: {
+      type: 'array',
+      items: recordSchemaOf({
+        submissionId: uuidSchema,
+        attempt: integer,
+        state: text,
+        submittedAt: nullableInstant,
+        text: nullableText,
+        returnNote: nullableText,
+        returnedAt: nullableInstant,
+      }),
+    },
+    reopening: {
+      ...recordSchemaOf({
+        note: text,
+        submitBy: { type: 'string', format: 'date-time' },
+        open: { type: 'boolean' },
+      }),
+      nullable: true,
+    },
+  }),
+  missingWorkRule: recordSchemaOf({
+    active: { type: 'boolean' },
+    afterHours: integer,
+    since: nullableInstant,
+    setByName: nullableText,
+  }),
+  learnerClassAssignments: collectionSchemaOf(
+    recordSchemaOf({
+      assignmentId: uuidSchema,
+      title: text,
+      instructions: text,
+      dueAt: nullableInstant,
+      status: {
+        type: 'string',
+        enum: ['not_submitted', 'past_due', 'submitted', 'returned'],
+      },
+      submittedAt: nullableInstant,
+      submitBy: nullableInstant,
+    }),
+  ),
   staffOutstandingWork: collectionSchemaOf(
     recordSchemaOf({
       evaluationId: uuidSchema,

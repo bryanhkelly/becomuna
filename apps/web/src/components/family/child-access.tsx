@@ -31,7 +31,7 @@ export function ChildAccess({
   authorities: readonly GuardianAuthority[];
   refresh: readonly (() => Promise<void>)[];
 }) {
-  const { client, organizationHeaders } = useScopedSdk();
+  const { client, session, organizationHeaders } = useScopedSdk();
   const confirmation = useCommandConfirmation();
   return (
     <DashboardPanel title="Your access">
@@ -41,15 +41,23 @@ export function ChildAccess({
         empty="No relationship details to show."
       >
         {authorities.map((item) => {
-          const state = states[authorityState(item)];
+          // Added by the guardian themselves; no school has confirmed it.
+          const unconfirmed =
+            authorityState(item) === 'active' &&
+            item.verifiedBy === session?.actor.personId;
+          const state = unconfirmed
+            ? ({ label: 'Waiting for the school', tone: 'attention' } as const)
+            : states[authorityState(item)];
           return (
             <RecordRow
               key={item.authorityId}
               title={authorityPurposes(item.scope)}
               detail={
-                item.validTo
-                  ? `Until ${formatDate(item.validTo)}`
-                  : 'No end date'
+                unconfirmed
+                  ? 'You added this child. Their school can confirm you as their guardian after you apply or register, and then adds more access.'
+                  : item.validTo
+                    ? `Until ${formatDate(item.validTo)}`
+                    : 'No end date'
               }
               status={
                 <StatusBadge tone={state.tone}>{state.label}</StatusBadge>

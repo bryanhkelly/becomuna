@@ -189,7 +189,11 @@ export function PersonRecordPage() {
               refresh={refresh}
             />
           ) : id === 'learning' && enrollment ? (
-            <PersonProgramEnrollment record={data} enrollmentId={enrollment} />
+            <PersonProgramEnrollment
+              record={data}
+              enrollmentId={enrollment}
+              refresh={refresh}
+            />
           ) : id === 'learning' ? (
             <PersonLearningTab
               record={data}

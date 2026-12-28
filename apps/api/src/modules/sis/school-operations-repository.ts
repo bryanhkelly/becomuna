@@ -936,8 +936,9 @@ export function listMyRelatedSites(sql: Sql) {
     site_id: string;
     site_name: string;
     organization_name: string;
+    relationship: string;
   }>(
-    `SELECT site_id, site_name, organization_name
+    `SELECT site_id, site_name, organization_name, relationship
      FROM becomuna_auth.list_my_related_sites()`,
   );
 }

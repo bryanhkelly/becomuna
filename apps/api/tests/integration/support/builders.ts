@@ -7,8 +7,9 @@
  * docs/engineering/TEST-ARCHITECTURE-STANDARD.md.
  */
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import type { paths } from '../../../../../packages/sdk/src/index.js';
-import type { DisposableApi } from './disposable-api.js';
+import type { AppOptions, DisposableApi } from './disposable-api.js';
 
 type Api = Pick<DisposableApi, 'client' | 'signIn'>;
 type Body<P extends keyof paths, M extends 'post'> = paths[P][M] extends {
@@ -189,4 +190,160 @@ export async function scheduleSession(
   );
   ok('activity plan sync', planned, 200);
   return { occurrenceId, planItems: planned.data?.items.length ?? 0 };
+}
+
+/** Midnight UTC some days from today, the same for a repeated request. */
+function day(offset: number): string {
+  const date = new Date();
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString();
+}
+
+/**
+ * Offers a new program at an operation, as whoever holds catalog authority
+ * there. It takes up one of the operation's program authorizations.
+ */
+export async function offerProgram(
+  api: Pick<Api, 'client'>,
+  input: {
+    operationId: string;
+    title: string;
+    key: string;
+    /** Named only where the operation runs several sites. */
+    siteIds?: string[];
+  },
+): Promise<{ offeringVersionId: string; deploymentId: string }> {
+  const published = await api.client.POST('/api/v1/offerings/publications', {
+    body: {
+      operationId: input.operationId,
+      programTitle: input.title,
+      offeringTitle: input.title,
+      description: `${input.title}, for tests.`,
+      revision: 1,
+      creditEligible: false,
+      idempotencyKey: `${input.key}-publish`,
+    },
+  });
+  ok('offering publication', published, 200);
+  const offeringVersionId = published.data?.offeringVersionId;
+  assert.ok(offeringVersionId, 'publication returned no offering version');
+  const deployed = await api.client.POST('/api/v1/deployments', {
+    body: {
+      operationId: input.operationId,
+      offeringVersionId,
+      name: input.title,
+      startsAt: day(-1),
+      endsAt: day(60),
+      ...(input.siteIds ? { siteIds: input.siteIds } : {}),
+      idempotencyKey: `${input.key}-deploy`,
+    },
+  });
+  ok('deployment', deployed, 200);
+  const deploymentId = deployed.data?.deploymentId;
+  assert.ok(deploymentId, 'deployment returned no id');
+  return { offeringVersionId, deploymentId };
+}
+
+/** Creates a self-paced class and opens its registration to anyone. */
+export async function openClass(
+  api: Pick<Api, 'client'>,
+  input: {
+    deploymentId: string;
+    title: string;
+    key: string;
+    capacity?: number;
+  },
+): Promise<{ classId: string }> {
+  const placed = await api.client.POST('/api/v1/classes', {
+    body: {
+      deploymentId: input.deploymentId,
+      title: input.title,
+      deliveryMode: 'self_paced',
+      sessionCount: 0,
+      startsAt: day(0),
+      endsAt: day(30),
+      ...(input.capacity ? { capacity: input.capacity } : {}),
+      idempotencyKey: `${input.key}-class`,
+    },
+  });
+  ok('class placement', placed, 200);
+  const classId = placed.data?.classId;
+  assert.ok(classId, 'class placement returned no id');
+  const opened = await api.client.POST(
+    '/api/v1/classes/{classId}/registration',
+    {
+      params: { path: { classId } },
+      body: {
+        open: true,
+        audience: 'open',
+        idempotencyKey: `${input.key}-registration`,
+      },
+    },
+  );
+  ok('class registration', opened, 200);
+  return { classId };
+}
+
+/** Delivers account email to memory, so a test can redeem its code. */
+export function accountMailbox(): {
+  options: Pick<AppOptions, 'accountEmail'>;
+  codes: ReadonlyMap<string, string>;
+  /** The code sent for a challenge, once delivery has settled. */
+  codeFor: (challengeId: string) => Promise<string>;
+} {
+  const codes = new Map<string, string>();
+  return {
+    codes,
+    options: {
+      accountEmail: {
+        from: 'access@example.test',
+        key: randomUUID(),
+        provider: {
+          send(message) {
+            const code = message.text.match(/\b[0-9]{8}\b/)?.[0];
+            if (code) codes.set(message.deliveryId, code);
+            return Promise.resolve({ state: 'accepted' });
+          },
+        },
+      },
+    },
+    async codeFor(challengeId) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return codes.get(challengeId) ?? '';
+    },
+  };
+}
+
+/** Creates an account from its emailed code. It belongs to no organization. */
+export async function createAccount(
+  api: Pick<DisposableApi, 'client' | 'credentials'>,
+  mailbox: ReturnType<typeof accountMailbox>,
+  input: {
+    email: string;
+    purpose: 'personal' | 'family';
+    givenName: string;
+    familyName: string;
+  },
+) {
+  api.credentials.replace('');
+  const sent = await api.client.POST('/api/v1/account-signups', {
+    body: input,
+  });
+  ok('account signup', sent, 202);
+  const challengeId = sent.data?.challengeId ?? '';
+  const created = await api.client.POST(
+    '/api/v1/account-signups/{challengeId}/completion',
+    {
+      params: { path: { challengeId } },
+      body: {
+        email: input.email,
+        code: await mailbox.codeFor(challengeId),
+        accessCode: 'Fixture-Access-2026!',
+      },
+    },
+  );
+  ok('account completion', created, 201);
+  assert.ok(created.data);
+  return created.data;
 }

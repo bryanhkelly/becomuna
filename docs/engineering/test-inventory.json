@@ -965,6 +965,20 @@
   ],
   "apiSuites": [
     {
+      "path": "apps/api/tests/integration/account-joining.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "An adult creates an account and joins classes of two unrelated organizations; state comes from the shared builders."
+    },
+    {
+      "path": "apps/api/tests/integration/admission-records.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "Application details, documents, staff-entered applicants and leaving a program."
+    },
+    {
       "path": "apps/api/tests/integration/ai-execution-crash-windows.test.ts",
       "layer": "database_function",
       "rawWriteBaseline": 2,
@@ -991,6 +1005,13 @@
       "rawWriteBaseline": 13,
       "ownHarness": false,
       "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/family-self-service.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "A family account, a child without an account, and a school confirming the guardian."
     },
     {
       "path": "apps/api/tests/integration/instruction-delivery.test.ts",
@@ -1032,7 +1053,7 @@
       "layer": "business_workflow",
       "rawWriteBaseline": 26,
       "ownHarness": false,
-      "note": ""
+      "note": "support/returns-and-keys-journey.ts moves due times into the past, ends a teaching assignment and widens a guardian authority with labelled checkpoints: no operation backdates work."
     },
     {
       "path": "apps/api/tests/integration/organization-journeys.test.ts",

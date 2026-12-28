@@ -18,7 +18,12 @@ import {
   createInvitationCode,
   digestInvitationCode,
 } from '../../foundation/native-access.js';
-import { instant, pageInput, pageOf } from '../../foundation/http.js';
+import {
+  assertOrganization,
+  instant,
+  pageInput,
+  pageOf,
+} from '../../foundation/http.js';
 import * as repository from './repository.js';
 
 function validateOrganizationEventTimes(
@@ -51,15 +56,6 @@ function validateOrganizationEventTimes(
       'Choose a start that is still ahead.',
       { fields: { start: ['Choose a start that is still ahead.'] } },
     );
-  }
-}
-
-function assertOrganization(
-  header: string | undefined,
-  organizationId: string,
-) {
-  if (header && header !== organizationId) {
-    throw new ApiError(404, 'not_found', 'The resource was not found.');
   }
 }
 

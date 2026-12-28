@@ -41,22 +41,17 @@ export function AdmissionApplicantWorkspace({
     accepted: false,
     pending: false,
   });
-  const start =
-    (path: '/api/v1/application-drafts' | '/api/v1/applications') => async () =>
-      unwrap(
-        await client.POST(path, {
-          headers,
-          body: {
-            deploymentId,
-            personId,
-            idempotencyKey: applicationKey(
-              deploymentId,
-              personId,
-              applications,
-            ),
-          },
-        }),
-      );
+  const start = async () =>
+    unwrap(
+      await client.POST('/api/v1/application-drafts', {
+        headers,
+        body: {
+          deploymentId,
+          personId,
+          idempotencyKey: applicationKey(deploymentId, personId, applications),
+        },
+      }),
+    );
   return (
     <Stack gap="relaxed">
       <QueryState
@@ -88,7 +83,7 @@ export function AdmissionApplicantWorkspace({
           {applications.length === 0 ? (
             <Panel
               title="Start an application"
-              description="Save a draft to finish later, or submit now. A submitted application is not an admission offer or a Class enrollment."
+              description="Fill in the details, add documents, then submit. You can stop and return at any time. A submitted application is not an admission offer or a Class enrollment."
             >
               {!submissionOpen ? (
                 <Notice tone="info">
@@ -97,27 +92,15 @@ export function AdmissionApplicantWorkspace({
               ) : null}
               <Inline>
                 <ConfirmedCommand
-                  label="Save draft"
-                  disabled={!canStart}
-                  spec={{
-                    title: 'Save draft application?',
-                    description: `Start a draft application for ${applicantName} to ${opportunity}. The school does not review it until you submit it.`,
-                    confirmLabel: 'Save draft',
-                    accepted: 'Draft application saved.',
-                    run: start('/api/v1/application-drafts'),
-                    refresh: [history.refetch],
-                  }}
-                />
-                <ConfirmedCommand
-                  label="Submit application"
+                  label="Start application"
                   variant="default"
                   disabled={!canStart}
                   spec={{
-                    title: 'Submit application?',
-                    description: `Submit the application for ${applicantName} to ${opportunity} for the school’s review.`,
-                    confirmLabel: 'Submit application',
-                    accepted: 'Application submitted.',
-                    run: start('/api/v1/applications'),
+                    title: 'Start application?',
+                    description: `Start an application for ${applicantName} to ${opportunity}. You add the details and documents next. The school does not review it until you submit it.`,
+                    confirmLabel: 'Start application',
+                    accepted: 'Application started.',
+                    run: start,
                     refresh: [history.refetch],
                   }}
                 />

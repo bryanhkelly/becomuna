@@ -1,7 +1,13 @@
 import { withCommandAttributionBoundary } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
-import { ApiError } from '../../foundation/errors.js';
-import { instant } from '../../foundation/http.js';
+import { ApiError, requireSingleMutationRow } from '../../foundation/errors.js';
+import {
+  assertOrganization,
+  instant,
+  pageInput,
+  pageOf,
+} from '../../foundation/http.js';
+import { newId } from '../../foundation/identity.js';
 import * as repository from './repository.js';
 
 function contactOf(row: repository.ContactRow) {
@@ -39,6 +45,8 @@ type Circle = {
  * class, a study group or guardianship connects them to, and the choice to
  * share contact details with a class. The database derives every circle
  * from the signed-in person's own records. */
+export type ChildInput = repository.ChildInput;
+
 export function createPeopleService(database: Database) {
   return {
     myPeople(credential: string) {
@@ -225,6 +233,144 @@ export function createPeopleService(database: Database) {
             contactId,
           });
           return { contactId, deleted: result.rows[0]?.deleted ?? false };
+        },
+      );
+    },
+
+    birthDateRequired(credential: string, classId: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => ({
+          required:
+            (await repository.birthDateRequired(sql, classId)).rows[0]
+              ?.required ?? false,
+        }),
+      );
+    },
+
+    setMyBirthDate(credential: string, birthDate: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => ({
+          birthDate: requireSingleMutationRow(
+            (
+              await repository.setBirthDate(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                birthDate,
+              })
+            ).rows,
+          ).birth_date,
+        }),
+      );
+    },
+
+    addMyChild(
+      credential: string,
+      declarationId: string,
+      input: repository.ChildInput,
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const row = requireSingleMutationRow(
+            (
+              await repository.declareChild(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                declarationId,
+                personId: newId(),
+                authorityId: newId(),
+                ...input,
+              })
+            ).rows,
+          );
+          return {
+            declarationId: row.declaration_id,
+            personId: row.person_id,
+            authorityId: row.authority_id,
+          };
+        },
+      );
+    },
+
+    guardianDeclarations(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+      query: { limit?: number; cursor?: string },
+    ) {
+      assertOrganization(header, organizationId);
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const result = await repository.guardianDeclarations(
+            sql,
+            organizationId,
+            fetchLimit,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.declaration_id);
+          return {
+            items: page.items.map((row) => ({
+              declarationId: row.declaration_id,
+              declaredAt: instant(row.declared_at),
+              relationship: row.relationship,
+              guardianId: row.guardian_id,
+              guardianGivenName: row.guardian_given_name,
+              guardianFamilyName: row.guardian_family_name,
+              guardianEmail: row.guardian_email,
+              learnerId: row.learner_id,
+              learnerGivenName: row.learner_given_name,
+              learnerFamilyName: row.learner_family_name,
+              birthDate: row.birth_date,
+              canGrantAll: row.can_grant_all,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
+    confirmGuardian(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+      declarationId: string,
+      input: { authorityId: string; scope: Record<string, unknown> },
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const row = requireSingleMutationRow(
+            (
+              await repository.confirmGuardianDeclaration(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                organizationId,
+                declarationId,
+                ...input,
+              })
+            ).rows,
+          );
+          return {
+            declarationId: row.declaration_id,
+            authorityId: row.authority_id,
+            scope: row.scope,
+            confirmedAt: instant(row.confirmed_at),
+          };
         },
       );
     },

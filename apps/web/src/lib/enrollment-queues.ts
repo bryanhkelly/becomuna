@@ -1,6 +1,7 @@
 export const enrollmentQueues = [
   'inquiries',
   'applications',
+  'guardians',
   'course-changes',
   'health',
 ] as const;
@@ -10,6 +11,7 @@ export const enrollmentQueueLabels: Readonly<Record<EnrollmentQueue, string>> =
   {
     inquiries: 'Inquiries',
     applications: 'Applications',
+    guardians: 'Guardians',
     'course-changes': 'Class changes',
     health: 'Health updates',
   };

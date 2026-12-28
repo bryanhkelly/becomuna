@@ -10,9 +10,11 @@ import {
   Notice,
 } from '@becomuna/brentwood';
 import { ClassRegistrationPage } from '@becomuna/brentwood/pages';
-import type { paths } from '@becomuna/sdk';
+import { hasWorkspaceExperience, type paths } from '@becomuna/sdk';
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { dateField } from '../components/school-operations.js';
+import { OperationForm, formText } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
 import { loadRegistration } from '../lib/learner-data.js';
 import { queryFailure } from '../lib/collection-view.js';
@@ -20,7 +22,10 @@ import { familyPath } from '../lib/family.js';
 import { commandState, queryView } from '../lib/page-state.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
-import { registrationActions } from '../lib/registration-state.js';
+import {
+  isAdultBirthDate,
+  registrationActions,
+} from '../lib/registration-state.js';
 import { useSession } from '../lib/session.js';
 import { useEnrollmentApplicants } from '../lib/use-enrollment-applicants.js';
 import { formatDateTime } from '../lib/format.js';
@@ -66,6 +71,7 @@ export function RegistrationPage() {
 
 function RegistrationJourney({ classId }: { classId: string }) {
   const { client, context, session, headers, scopeKey } = useScopedSdk();
+  const { reload } = useSession();
   const registration = useSdkQuery(
     `${scopeKey}:registration:${classId}`,
     (signal) => loadRegistration({ api: context, client }, classId, signal),
@@ -90,6 +96,19 @@ function RegistrationJourney({ classId }: { classId: string }) {
       );
     },
   );
+  const birthDate = useSdkQuery(
+    `${scopeKey}:birth-date:${classId}:${String(!selectedPerson)}`,
+    async (signal) =>
+      selectedPerson
+        ? { required: false }
+        : unwrap(
+            await client.GET(
+              '/api/v1/classes/{classId}/my-birth-date-requirement',
+              { headers, signal, params: { path: { classId } } },
+            ),
+          ),
+  );
+  const needsBirthDate = birthDate.data?.required === true;
   const [creditMode, setCreditMode] = useState<CreditMode>('noncredit');
   const [acknowledged, setAcknowledged] = useState('');
   const [pending, setPending] = useState<string>();
@@ -141,6 +160,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
     ready:
       ready &&
       consentReady &&
+      !needsBirthDate &&
       !activePlacement &&
       !pendingPlacement &&
       !liveEntry &&
@@ -176,7 +196,16 @@ function RegistrationJourney({ classId }: { classId: string }) {
           setAcknowledged('');
           readback.setData(undefined);
         },
-        refresh: [readback.refetch, registration.refetch],
+        refresh: [
+          readback.refetch,
+          registration.refetch,
+          // A first enrollment adds the learner pages to the session.
+          ...((action === 'enroll' || action === 'claim') &&
+          !selectedPerson &&
+          !hasWorkspaceExperience(session?.workspace, 'learner')
+            ? [reload]
+            : []),
+        ],
       });
     } finally {
       inFlight.current = false;
@@ -315,7 +344,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
   const summary = registration.data;
   useAddressName(classId, summary?.title);
 
-  const participant = canRepresent ? (
+  const attending = canRepresent ? (
     <div className="form-stack">
       <Field label="Learner">
         <Select
@@ -351,6 +380,37 @@ function RegistrationJourney({ classId }: { classId: string }) {
     </div>
   ) : (
     <p>Myself</p>
+  );
+  const participant = (
+    <>
+      {attending}
+      {needsBirthDate ? (
+        <OperationForm
+          compact
+          fields={[
+            {
+              ...dateField('birthDate', 'Your birth date', true),
+              description:
+                'This program checks ages. The organization running it sees your birth date when you register.',
+              validate: (value) =>
+                isAdultBirthDate(formText(value))
+                  ? undefined
+                  : 'You must be 18 or older. If you are younger, ask a parent, guardian or your school to register you.',
+            },
+          ]}
+          submitLabel="Save birth date"
+          refresh={[birthDate.refetch]}
+          onSubmit={async (values) =>
+            unwrap(
+              await client.PUT('/api/v1/me/birth-date', {
+                headers,
+                body: { birthDate: formText(values.birthDate) },
+              }),
+            )
+          }
+        />
+      ) : null}
+    </>
   );
 
   const consent = !data ? undefined : policy ? (

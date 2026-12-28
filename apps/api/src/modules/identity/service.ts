@@ -66,6 +66,14 @@ export type SiteSignupRequest = {
   siteKind: 'physical' | 'virtual';
 };
 
+export type AccountSignupRequest = {
+  email: string;
+  givenName: string;
+  familyName: string;
+  /** Why they came: to take part themself, or for their children. */
+  purpose: 'personal' | 'family';
+};
+
 export interface IdentityService {
   requestEmailCode(
     email: string,
@@ -86,6 +94,15 @@ export interface IdentityService {
     address: string,
   ): Promise<{ challengeId: string }>;
   completeSiteSignup(
+    input: EmailProof & { accessCode: string },
+    address: string,
+    deviceMarker?: string,
+  ): Promise<Record<string, unknown>>;
+  requestAccountSignup(
+    input: AccountSignupRequest,
+    address: string,
+  ): Promise<{ challengeId: string }>;
+  completeAccountSignup(
     input: EmailProof & { accessCode: string },
     address: string,
     deviceMarker?: string,
@@ -279,6 +296,7 @@ export function createIdentityService(
           grantId: row.grant_id,
           grantKind: 'self',
           purpose: null,
+          participation: await repository.actorParticipation(sql),
         },
         projected,
       ),
@@ -286,7 +304,13 @@ export function createIdentityService(
   }
 
   async function claimAttempts(
-    kind: 'login' | 'registration' | 'send-code' | 'check-code' | 'site-signup',
+    kind:
+      | 'login'
+      | 'registration'
+      | 'send-code'
+      | 'check-code'
+      | 'site-signup'
+      | 'account-signup',
     email: string,
     clientAddress: string,
   ) {
@@ -337,6 +361,18 @@ export function createIdentityService(
     }
   }
 
+  async function newAccessCodeHash(accessCode: string) {
+    try {
+      return await hashAccessCode(accessCode);
+    } catch {
+      throw new ApiError(
+        400,
+        'invalid_request',
+        'Use 12–256 characters without leading or trailing spaces.',
+      );
+    }
+  }
+
   async function verifyEmailCode<T>(
     input: EmailProof,
     address: string,
@@ -351,17 +387,7 @@ export function createIdentityService(
       email,
     });
     let hash: string | null = null;
-    if (newCode !== undefined) {
-      try {
-        hash = await hashAccessCode(newCode);
-      } catch {
-        throw new ApiError(
-          400,
-          'invalid_request',
-          'Use 12–256 characters without leading or trailing spaces.',
-        );
-      }
-    }
+    if (newCode !== undefined) hash = await newAccessCodeHash(newCode);
     const outcome = await database.run({ readOnly: false }, async (sql) => {
       if (
         !(await repository.consumeEmailChallenge(
@@ -462,16 +488,7 @@ export function createIdentityService(
       const { key } = requireDelivery(delivery);
       const email = normalizedEmail(input.email);
       const attempts = await claimAttempts('check-code', email, address);
-      let credentialHash: string;
-      try {
-        credentialHash = await hashAccessCode(input.accessCode);
-      } catch {
-        throw new ApiError(
-          400,
-          'invalid_request',
-          'Use 12–256 characters without leading or trailing spaces.',
-        );
-      }
+      const credentialHash = await newAccessCodeHash(input.accessCode);
       const mac = challengeMac(key, 'site-signup', { ...input, email });
       const outcome = await database.run({ readOnly: false }, async (sql) => {
         const created = (
@@ -519,6 +536,69 @@ export function createIdentityService(
         );
       await releaseAttempts(attempts);
       return outcome;
+    },
+    async requestAccountSignup(input, address) {
+      const sender = requireDelivery(delivery);
+      const email = normalizedEmail(input.email);
+      await claimAttempts('account-signup', email, address);
+      const proof = { email, challengeId: newId(), code: createCode() };
+      const issued = await database.run({ readOnly: false }, (sql) =>
+        repository.requestAccountSignup(sql, {
+          id: proof.challengeId,
+          email,
+          givenName: input.givenName,
+          familyName: input.familyName,
+          purpose: input.purpose,
+          tokenDigest: challengeMac(sender.key, 'account-signup', proof),
+        }),
+      );
+      // As for a site: the answer never reveals that an account exists.
+      if (issued) void deliverCode(sender, 'account-signup', proof);
+      return { challengeId: proof.challengeId };
+    },
+    async completeAccountSignup(input, address, deviceMarker) {
+      const { key } = requireDelivery(delivery);
+      const email = normalizedEmail(input.email);
+      const attempts = await claimAttempts('check-code', email, address);
+      const credentialHash = await newAccessCodeHash(input.accessCode);
+      const tokenDigest = challengeMac(key, 'account-signup', {
+        ...input,
+        email,
+      });
+      const session = await database.run({ readOnly: false }, async (sql) => {
+        const created = (
+          await repository.completeAccountSignup(sql, {
+            id: input.challengeId,
+            email,
+            tokenDigest,
+            personId: newId(),
+            accountId: newId(),
+            grantId: newId(),
+            contactId: newId(),
+            credentialId: newId(),
+            identityId: newId(),
+            credentialHash,
+          })
+        ).rows[0];
+        if (!created) return null;
+        return openSessionOnSql(sql, {
+          issuer: created.issuer,
+          subject: created.subject,
+          expiresAt: new Date(Date.now() + NATIVE_SESSION_MILLISECONDS),
+          authenticationMethod: 'password',
+          verifiedHash: credentialHash,
+          deviceMarker,
+        });
+      });
+      // A rejected code is counted before it is reported.
+      if (session === null)
+        throw new ApiError(
+          401,
+          'unauthenticated',
+          'This code is invalid or expired. Request a new code.',
+        );
+      await releaseAttempts(attempts);
+      return session;
     },
     async authenticate(
       credentials,
@@ -702,7 +782,8 @@ export function createIdentityService(
         database,
         credential,
         true,
-        (_sql, principal) => Promise.resolve(sessionView(principal)),
+        async (sql, principal) =>
+          sessionView(principal, await repository.actorParticipation(sql)),
         organizationId,
       );
     },
@@ -769,6 +850,7 @@ export function createIdentityService(
                 grantId: row.grant_id,
                 grantKind: row.grant_kind,
                 purpose: row.purpose,
+                participation: await repository.actorParticipation(sql),
               },
               projectWorkspace(workspaces.rows, organizationId),
             ),
@@ -1069,9 +1151,13 @@ interface SessionFacts {
   grantId: string;
   grantKind: string;
   purpose: string | null;
+  participation: repository.Participation;
 }
 
-function sessionView(principal: Principal): Record<string, unknown> {
+function sessionView(
+  principal: Principal,
+  participation: repository.Participation,
+): Record<string, unknown> {
   return sessionBody(
     {
       accountId: principal.accountId,
@@ -1087,6 +1173,7 @@ function sessionView(principal: Principal): Record<string, unknown> {
       grantId: principal.grantId,
       grantKind: principal.grantKind,
       purpose: principal.purpose,
+      participation,
     },
     {
       workspace: principal.workspace,
@@ -1109,7 +1196,19 @@ function sessionBody(
     siteName: projected.workspace.siteName,
     siteScoped: projected.workspace.siteScoped,
     roles: projected.workspace.roles,
-    capabilities: projected.workspace.capabilities,
+    // A guardian is offered the family pages, and someone who enrolled
+    // themself the learner pages, in every workspace and without one: both
+    // belong to the person, not to a school role. This changes what the
+    // session describes; commands check the principal, which is unchanged.
+    capabilities: [
+      ...new Set([
+        ...projected.workspace.capabilities,
+        ...(facts.participation.family ? ['guardian_relationship'] : []),
+        ...(facts.participation.learner && facts.grantKind === 'self'
+          ? ['read_learner']
+          : []),
+      ]),
+    ],
     operationIds: projected.workspace.operationIds,
   };
   return {

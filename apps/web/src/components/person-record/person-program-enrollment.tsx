@@ -25,6 +25,10 @@ import { recordPath } from '../../lib/record-routes.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { RecordLinks } from '../person-record-links.js';
 import { AssignmentActions } from '../program-requirements/assignment-actions.js';
+import {
+  EndEnrollment,
+  EnrollmentExit,
+} from '../program-requirements/end-enrollment.js';
 import { EnrollmentHistoryPanel } from '../program-requirements/enrollment-history-panel.js';
 import { EnrollmentRequirementCommands } from '../program-requirements/enrollment-requirement-commands.js';
 import { EnrollmentRequirementsPanel } from '../program-requirements/enrollment-requirements-panel.js';
@@ -38,9 +42,11 @@ import { EnrollmentRequirementsPanel } from '../program-requirements/enrollment-
 export function PersonProgramEnrollment({
   record,
   enrollmentId,
+  refresh,
 }: {
   record: PersonRecord;
   enrollmentId: string;
+  refresh: () => Promise<void>;
 }) {
   const { session } = useScopedSdk();
   const { organizationId, personId } = record;
@@ -139,6 +145,21 @@ export function PersonProgramEnrollment({
             ]}
           />
         </Panel>
+        {manages ? (
+          ['pending', 'active'].includes(enrollment.state) ? (
+            <EndEnrollment
+              enrollmentId={enrollmentId}
+              learner={learner}
+              programName={programName}
+              refresh={refresh}
+            />
+          ) : (
+            <EnrollmentExit
+              enrollmentId={enrollmentId}
+              ended={['withdrawn', 'transferred'].includes(enrollment.state)}
+            />
+          )
+        ) : null}
         {outcomes.error ? (
           <Notice tone="attention">
             Class outcomes could not be read, so no outcome can be chosen to

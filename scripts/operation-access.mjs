@@ -12,6 +12,12 @@ const bootstrap = new Map([
     'completeSiteSignup',
     ['post', '/api/v1/site-signups/{challengeId}/completion'],
   ],
+  // Account sign-up: likewise, the emailed code is the proof.
+  ['requestAccountSignup', ['post', '/api/v1/account-signups']],
+  [
+    'completeAccountSignup',
+    ['post', '/api/v1/account-signups/{challengeId}/completion'],
+  ],
   // Two-step sign-in: the password was verified; the emailed code is the proof.
   ['createTwoStepSession', ['post', '/api/v1/auth/two-step-sessions']],
 ]);
