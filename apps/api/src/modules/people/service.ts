@@ -45,6 +45,8 @@ type Circle = {
  * class, a study group or guardianship connects them to, and the choice to
  * share contact details with a class. The database derives every circle
  * from the signed-in person's own records. */
+export type ChildInput = repository.ChildInput;
+
 export function createPeopleService(database: Database) {
   return {
     myPeople(credential: string) {

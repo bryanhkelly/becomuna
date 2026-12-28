@@ -18,6 +18,8 @@ Offering and curriculum publication, deployment, native Class placement, admissi
 
 Publication is not deployment or open registration. Credit requires eligible school operation, admission and profile; noncredit uses the same Class and enrollment mechanisms. Paid enrollment requires valid entitlement. Capacity and consent are enforced by restricted commands.
 
+An application carries its answers, a typed signature and private documents. Answers change only while it is a draft, any change removes the signature, and only the applicant or their guardian signs. Enrollment staff review each document, may start a draft for someone without an account, and end an enrollment once, as withdrawn or transferred: that ends its class places and offers the seats to the waitlist. An unsigned application can still be submitted and is shown as not signed.
+
 A learner, or a guardian with enrollment authority, may record a program requirement as met only by citing a current class outcome of that learner that meets it (the same course or competency match the automatic reconciliation applies); waiving or cancelling a requirement stays a registrar decision. Requesting information keeps an application's submission time, and cancelling its last open request returns it to review. Applicants, registrars, learners and guardians are notified of submissions, decisions, offer responses and changes, information requests and requirement changes (migration 0173).
 
 ## Lifecycle

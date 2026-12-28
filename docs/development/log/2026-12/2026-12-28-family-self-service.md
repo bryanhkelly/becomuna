@@ -24,3 +24,10 @@ Status: **implemented and verified on a disposable database, on `claude/tender-w
 
 - Allocate and register the migration. It must reach primary **before** the API release, because every session read calls `actor_is_family()`. Until it is registered, integration suites that build their database from the manifest fail on this branch.
 - A child a school already has on record still needs the school to add the guardian. There is no merge of two records of one child.
+
+## References
+
+- [Schema](../../../../packages/database/schema/forward/0224-family-self-service.sql)
+- [Integration test](../../../../apps/api/tests/integration/family-self-service.test.ts)
+- [Family start page](../../../../apps/web/src/pages/family-start-page.tsx)
+- [Guardian confirmations](../../../../apps/web/src/components/guardian-confirmations.tsx)

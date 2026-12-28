@@ -10,8 +10,7 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
-import type { ChildInput } from './repository.js';
-import { createPeopleService } from './service.js';
+import { createPeopleService, type ChildInput } from './service.js';
 
 const tags = ['People'];
 const security = [{ bearerAuth: [] }];

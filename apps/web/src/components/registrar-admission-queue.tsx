@@ -18,6 +18,7 @@ import {
 } from '../lib/admission-queries.js';
 import { codeLabel, formatDateTime } from '../lib/format.js';
 import { LearnerName } from './learner-name.js';
+import { EnterApplicant } from './enter-applicant.js';
 import { AdmissionReviewDrawer } from './admission-review-drawer.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -210,6 +211,15 @@ function AdmissionQueue({
             <EmptyState title="No admission applications" kind="records" />
           }
         />
+        {review ? (
+          <EnterApplicant
+            operationId={operationId}
+            onEntered={async (applicationId) => {
+              await query.refetch();
+              select(applicationId);
+            }}
+          />
+        ) : null}
         {review ? (
           (selectedKey || byApplicant) &&
           !selected &&

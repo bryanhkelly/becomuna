@@ -49095,6 +49095,404 @@
       "verbs": "Add a child, confirm the relationship",
       "history": "The declaration and its confirmation are kept; authorities are revoked, never rewritten",
       "security": "No direct table access; written only by governed functions"
+    },
+    "application_details": {
+      "domain": "03 LMS and participation",
+      "meaning": "The answers given with an application and the signature that covers them",
+      "introduced_by_forward": "0225-admission-records.sql",
+      "columns": [
+        {
+          "name": "application_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "year_level",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "previous_school",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "home_address",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "contact_phone",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "emergency_name",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "emergency_phone",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "message",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "signed_name",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "signed_statement",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "signed_by",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "signed_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "application_details_revision_check",
+          "kind": "check",
+          "expression": "revision >= 1"
+        },
+        {
+          "name": "application_details_lengths",
+          "kind": "check",
+          "expression": "length(year_level) <= 80 AND length(previous_school) <= 200 AND length(home_address) <= 500 AND length(contact_phone) <= 40 AND length(emergency_name) <= 160 AND length(emergency_phone) <= 40 AND length(message) <= 4000 AND length(signed_name) <= 160 AND length(signed_statement) <= 1000"
+        },
+        {
+          "name": "application_details_signature_check",
+          "kind": "check",
+          "expression": "num_nonnulls(signed_name, signed_statement, signed_by, signed_at) IN (0, 4)"
+        },
+        {
+          "name": "application_details_application_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "application_id"
+          ],
+          "target_table": "applications",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "application_details_updated_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "updated_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "application_details_signed_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "signed_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Editable only while the application is a draft.",
+        "Any change removes the earlier signature.",
+        "Only the applicant or their enrollment guardian signs."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Save answers, sign",
+      "history": "The current answers with a revision number",
+      "security": "No direct table access; written only by governed functions"
+    },
+    "application_documents": {
+      "domain": "03 LMS and participation",
+      "meaning": "A scanned document supporting an application, with the school's review",
+      "introduced_by_forward": "0225-admission-records.sql",
+      "columns": [
+        {
+          "name": "upload_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "application_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "file_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "scan_provider",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "scan_reference",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "scanned_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "removed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "review_state",
+          "type": "text",
+          "nullable": false,
+          "default": "'pending'"
+        },
+        {
+          "name": "review_note",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "reviewed_by",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "reviewed_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "application_documents_kind_check",
+          "kind": "check",
+          "expression": "kind IN ('proof_of_age', 'proof_of_address', 'guardianship', 'prior_records', 'other')"
+        },
+        {
+          "name": "application_documents_scan_check",
+          "kind": "check",
+          "expression": "num_nonnulls(scan_provider, scan_reference, scanned_at) IN (0, 3)"
+        },
+        {
+          "name": "application_documents_review_check",
+          "kind": "check",
+          "expression": "review_state IN ('pending', 'accepted', 'rejected') AND (review_state = 'pending') = (reviewed_at IS NULL) AND (reviewed_at IS NULL) = (reviewed_by IS NULL) AND (review_state <> 'rejected' OR review_note IS NOT NULL)"
+        },
+        {
+          "name": "application_documents_note_check",
+          "kind": "check",
+          "expression": "length(review_note) <= 2000"
+        },
+        {
+          "name": "application_documents_upload_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "upload_id"
+          ],
+          "target_table": "file_upload_intents",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "application_documents_application_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "application_id"
+          ],
+          "target_table": "applications",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "application_documents_reviewed_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "reviewed_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Never becomes a shared asset.",
+        "Listed only after the stored bytes are verified and cleared by the scanner.",
+        "Staff cannot review documents of someone they represent."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "application_id"
+          ]
+        }
+      ],
+      "verbs": "Add, remove, accept, reject",
+      "history": "Removed documents are kept with the time of removal",
+      "security": "No direct table access; written only by governed functions"
+    },
+    "enrollment_exits": {
+      "domain": "03 LMS and participation",
+      "meaning": "Why and how a program enrollment ended before completion",
+      "introduced_by_forward": "0225-admission-records.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "destination",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "classes_ended",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "enrollment_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "enrollment_exits_kind_check",
+          "kind": "check",
+          "expression": "kind IN ('withdrawn', 'transferred')"
+        },
+        {
+          "name": "enrollment_exits_destination_check",
+          "kind": "check",
+          "expression": "(kind = 'transferred') = (destination IS NOT NULL)"
+        },
+        {
+          "name": "enrollment_exits_lengths",
+          "kind": "check",
+          "expression": "length(reason) BETWEEN 1 AND 2000 AND length(destination) <= 200"
+        },
+        {
+          "name": "enrollment_exits_enrollment_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "enrollment_id"
+          ],
+          "target_table": "enrollments",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "enrollment_exits_recorded_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "recorded_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "One exit for each enrollment.",
+        "A transfer names its destination."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Record a withdrawal or transfer",
+      "history": "Append only",
+      "security": "No direct table access; written only by governed functions"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
