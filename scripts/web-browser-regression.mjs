@@ -5966,11 +5966,9 @@ try {
       webUrl +
         `/organizations/${harborOrganization}/people/10000000-0000-4000-8000-000000001009?section=access`,
     );
-    const roleForm = managerPage
-      .locator('form')
-      .filter({
-        has: managerPage.getByRole('button', { name: 'Assign role' }),
-      });
+    const roleForm = managerPage.locator('form').filter({
+      has: managerPage.getByRole('button', { name: 'Assign role' }),
+    });
     await roleForm.getByLabel(/^Role/).selectOption('safeguarding_team');
     await roleForm.getByRole('button', { name: 'Assign role' }).click();
     await managerPage.getByText('Role assigned.').waitFor();
