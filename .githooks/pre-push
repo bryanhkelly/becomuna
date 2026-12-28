@@ -16,6 +16,13 @@ echo "pre-push: checking the database model, migrations and register"
 npm run --silent db:verify
 npm run --silent migrations:check
 
+# The quick checks that most often stop a release after the push.
+echo "pre-push: checking documentation, structure and lint (about a minute)"
+npm run --silent docs:check
+npm run --silent architecture:check
+npm run --silent sdk:prepare >/dev/null
+npm run --silent lint
+
 # The compiled schema must load. It needs a disposable PostgreSQL; without
 # one, CI is the only place it runs.
 if [ "${BECOMUNA_DISPOSABLE:-}" = "1" ] && command -v pg_isready >/dev/null 2>&1 && pg_isready -q; then
