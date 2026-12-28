@@ -2,11 +2,11 @@
 
 Date: 2026-12-28. Product-owner directed: close learning and teaching gaps against CAN OS (`e8a513c`). Capability `CAP-007`.
 
-Status: **implemented and verified on a disposable database, on `claude/tender-wozniak-reks8e`. Not merged, not on primary. The migration number `0226` is provisional and is neither allocated nor registered.**
+Status: **implemented and verified on a disposable database, on `claude/tender-wozniak-reks8e`. Not merged, not on primary. The migration number `0227` is provisional and is neither allocated nor registered.**
 
 ## Meaningful changes
 
-- **Schema** (`packages/database/schema/forward/0226-teaching-and-learning.sql`): `work_reopenings`, `class_missing_work_rules`, and the functions that use them. Neither table is open to the application role.
+- **Schema** (`packages/database/schema/forward/0227-teaching-and-learning.sql`): `work_reopenings`, `class_missing_work_rules`, and the functions that use them. Neither table is open to the application role.
   - A teacher who may grade the learner returns their latest submission with a note, or accepts work that was never sent, until a time they set. Each reopening accepts one submission. The learner is notified.
   - A submission that was already accepted is answered again on retry, even after the due time.
   - Choice and number answers are scored from the key by the appointed scorer. Blanks, unreadable numbers and written answers stay for a person. A second run scores nothing twice.
@@ -27,11 +27,11 @@ Status: **implemented and verified on a disposable database, on `claude/tender-w
 
 ## Remaining work
 
-- Allocate and register `0226` after `0225`. It must reach primary **before** the API release: the reminder pass and the scoring page read what it adds.
+- Allocate and register `0227` after `0226`. It must reach primary **before** the API release: the reminder pass and the scoring page read what it adds.
 
 ## References
 
-- [Schema](../../../../packages/database/schema/forward/0226-teaching-and-learning.sql)
+- [Schema](../../../../packages/database/schema/forward/0227-teaching-and-learning.sql)
 - [Integration test](../../../../apps/api/tests/integration/support/returns-and-keys-journey.ts)
 - [Return and accept late](../../../../apps/web/src/components/reopen-work.tsx)
 - [Missing work](../../../../apps/web/src/components/missing-work-rule.tsx)
