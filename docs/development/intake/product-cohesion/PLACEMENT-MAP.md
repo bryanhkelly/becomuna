@@ -441,9 +441,9 @@ Each joins an existing page. No new page is proposed.
 | ------------------------------------ | ------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | Record class completion              | Roster in the teacher's class         | Built, with a Completion tab on the class record for registrars and administrators. See step 4 |
 | Match and complete a service request | The request, on Professional services | No. The database function behind it must be fixed first; see What learners can buy             |
-| Site qualification and authorization | Approval section of Operations        | Confirm how it relates to today's launch approval                                              |
-| Issue and cancel subscriptions       | Finance section of the organization   | Confirm a real user, then design in Brentwood                                                  |
-| Benefit balances                     | Checkout, and Purchases & receipts    | Confirm a real user, then design in Brentwood                                                  |
+| Site qualification and authorization | Approval section of Operations        | Built as launch approval: last day, withdrawal and documents (cycle 6)                         |
+| Issue and cancel subscriptions       | None                                  | Not built. Nothing bills a subscription, so none can be started (cycle 6)                      |
+| Benefit balances                     | Checkout, and Purchases & receipts    | Shown in Purchases & receipts and My Family (cycle 6). Checkout is not built                   |
 
 ## Where not to copy the demo
 

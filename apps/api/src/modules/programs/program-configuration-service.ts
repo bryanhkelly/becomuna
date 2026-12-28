@@ -141,6 +141,7 @@ type Options = {
     maxAge: number | null;
   }[];
   credentialTypes: CredentialType[];
+  priceModels: { key: string }[];
   unitTypes: string[];
   ageMeasuredOn: string[];
   familyParticipation: string[];
@@ -291,7 +292,14 @@ function projectException(exception: Record<string, unknown>) {
 
 async function readOptions(sql: Sql): Promise<Options> {
   const row = (await repository.programConfigurationOptions(sql)).rows[0];
-  return row?.options as Options;
+  const options = row?.options as Options;
+  // A price each month or year is not offered: nothing bills it.
+  return {
+    ...options,
+    priceModels: options.priceModels.filter(
+      (model) => model.key !== 'subscription',
+    ),
+  };
 }
 
 const present = (value: string | null | undefined) =>
@@ -525,6 +533,9 @@ const pricedModels = ['tuition', 'per_session', 'subscription'];
 
 /** Explain pricing answers the database would refuse, naming the answer. */
 function checkPricing(pricing: ProgramPricingInput) {
+  // Checkout takes one payment; nothing bills each month or year.
+  if (pricing.priceModel === 'subscription')
+    invalid('A price each month or year cannot be collected yet.');
   const priced = pricedModels.includes(pricing.priceModel);
   if (priced && !pricing.amount) invalid('Give the price.');
   if (priced && !(Number(pricing.amount) > 0))
@@ -532,8 +543,6 @@ function checkPricing(pricing: ProgramPricingInput) {
   if (priced && Number(pricing.amount) > 1000000)
     invalid('The price can be at most 1000000.');
   if (priced && !pricing.currency) invalid('Choose the currency.');
-  if (pricing.priceModel === 'subscription' && !pricing.billingInterval)
-    invalid('Say how often a subscription is billed.');
   if (pricing.priceModel !== 'free' && !pricing.refundPolicy)
     invalid('Choose the refund policy.');
   if (pricing.refundPolicy === 'custom' && !present(pricing.refundTerms))

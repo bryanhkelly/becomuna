@@ -2,6 +2,7 @@ import { Panel, RecordList, RecordRow } from '@becomuna/brentwood';
 import { useState, type ReactNode } from 'react';
 import { apiHeaders, unwrap } from '../lib/api.js';
 import { currencyCode, positiveDecimal } from '../lib/finance-input.js';
+import { fundingUnits, type MyFunding } from '../lib/funding.js';
 import type { OperationField } from '../lib/operation-draft.js';
 import { referenceError } from '../lib/organization-sections.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -218,7 +219,7 @@ export function OrganizationFunding({
                         name: 'unit',
                         label: 'Counted in',
                         required: true,
-                        description: 'For example hours or sessions.',
+                        options: fundingUnits,
                       },
                       confirmation,
                     ]}
@@ -245,7 +246,9 @@ export function OrganizationFunding({
                               quantity: positiveDecimal(
                                 formText(values['quantity']),
                               ),
-                              unit: formText(values['unit']).trim(),
+                              unit: formText(
+                                values['unit'],
+                              ) as MyFunding['unit'],
                               idempotencyKey: values.idempotencyKey,
                             },
                           },

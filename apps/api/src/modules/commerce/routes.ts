@@ -1389,6 +1389,59 @@ export function registerCommerceRoutes(
   );
 
   app.get(
+    '/api/v1/me/funding',
+    {
+      schema: {
+        operationId: 'listMyFunding',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        description:
+          'Funding a sponsor gave the reader, or a child the reader has authority over, with what is left of it.',
+        querystring: pageQuerySchema,
+        response: {
+          200: collectionOf({
+            type: 'object',
+            additionalProperties: false,
+            required: [
+              'id',
+              'learnerId',
+              'forName',
+              'sponsorName',
+              'programName',
+              'unit',
+              'currency',
+              'quantity',
+              'remaining',
+              'validTo',
+            ],
+            properties: {
+              id: uuidSchema,
+              learnerId: uuidSchema,
+              forName: { type: 'string', nullable: true },
+              sponsorName: { type: 'string' },
+              programName: { type: 'string', nullable: true },
+              unit: {
+                type: 'string',
+                enum: ['money', 'session', 'class', 'credit'],
+              },
+              currency: { type: 'string', nullable: true },
+              quantity: decimalText,
+              remaining: decimalText,
+              validTo: nullableInstant,
+            },
+          }),
+          401: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.myFunding(
+        bearerCredential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+
+  app.get(
     '/api/v1/invoices',
     {
       schema: {
@@ -1679,7 +1732,10 @@ export function registerCommerceRoutes(
             amount: decimalText,
             learnerId: uuidSchema,
             quantity: decimalText,
-            unit: { type: 'string', minLength: 1, maxLength: 32 },
+            unit: {
+              type: 'string',
+              enum: ['money', 'session', 'class', 'credit'],
+            },
             idempotencyKey: key,
           },
         },
@@ -2021,59 +2077,6 @@ export function registerCommerceRoutes(
           quantity: string;
           amount: string;
           evidenceId?: string | null;
-          idempotencyKey: string;
-        },
-      );
-    },
-  );
-
-  app.post(
-    '/api/v1/subscriptions',
-    {
-      schema: {
-        operationId: 'issueSubscription',
-        tags: ['Commerce'],
-        security: [{ bearerAuth: [] }],
-        body: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['priceId', 'startsAt', 'endsAt', 'idempotencyKey'],
-          properties: {
-            priceId: uuidSchema,
-            startsAt: { type: 'string', format: 'date-time' },
-            endsAt: { type: 'string', format: 'date-time' },
-            idempotencyKey: key,
-          },
-        },
-        response: {
-          200: {
-            type: 'object',
-            additionalProperties: false,
-            required: ['subscriptionId', 'state', 'endsAt'],
-            properties: {
-              subscriptionId: uuidSchema,
-              state: { type: 'string' },
-              endsAt: { type: 'string', format: 'date-time' },
-            },
-          },
-          401: errorSchema,
-          404: errorSchema,
-          409: errorSchema,
-          422: errorSchema,
-        },
-      },
-    },
-    async (request) => {
-      assertIdempotencyKey(
-        request,
-        (request.body as { idempotencyKey: string }).idempotencyKey,
-      );
-      return service.issueSubscription(
-        bearerCredential(request.headers.authorization),
-        request.body as {
-          priceId: string;
-          startsAt: string;
-          endsAt: string;
           idempotencyKey: string;
         },
       );

@@ -296,6 +296,80 @@ void test(
       assert.equal((await read()).data?.state, 'approved');
       assert.equal((await ask('after-approval')).data?.applicationId, secondId);
 
+      // The reviewer reads the site's documents, then ends the approval with a reason.
+      const documents = (id: string) =>
+        client.GET(
+          '/api/v1/platform/launch-approvals/{applicationId}/documents',
+          { params: { path: { applicationId: id } } },
+        );
+      const withdraw = (reason: string, key: string) =>
+        client.POST(
+          '/api/v1/platform/launch-approvals/{applicationId}/withdrawal',
+          {
+            params: { path: { applicationId: secondId } },
+            body: { reason, idempotencyKey: key },
+          },
+        );
+      assert.equal((await documents(secondId)).response.status, 404);
+      assert.equal(
+        (await withdraw('No', 'launch-approval-self')).response.status,
+        404,
+      );
+      as(reviewer.credential);
+      const papers = await documents(secondId);
+      assert.equal(papers.response.status, 200);
+      assert.deepEqual(papers.data?.documents, []);
+      assert.ok(papers.data?.missing.length);
+      const ended = await withdraw(
+        'The fire inspection failed.',
+        'launch-approval-withdraw',
+      );
+      assert.equal(ended.response.status, 200);
+      assert.equal(ended.data?.state, 'withdrawn');
+      assert.equal(ended.data?.inForce, false);
+      assert.equal(
+        (await withdraw('Again', 'launch-approval-again')).response.status,
+        422,
+      );
+
+      // The founder reads why, asks again, and is approved until a day.
+      as(founder.credential);
+      assert.equal((await read()).data?.note, 'The fire inspection failed.');
+      const third = await ask('after-withdrawal');
+      assert.equal(third.data?.state, 'pending');
+      as(reviewer.credential);
+      const until = (days: number) =>
+        new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+      const approveUntil = (validUntil: string, key: string) =>
+        client.POST(
+          '/api/v1/platform/launch-approvals/{applicationId}/decision',
+          {
+            params: {
+              path: { applicationId: third.data?.applicationId ?? '' },
+            },
+            body: {
+              decision: 'approved',
+              note: null,
+              validUntil,
+              idempotencyKey: key,
+            },
+          },
+        );
+      assert.equal(
+        (await approveUntil(until(-2), 'launch-approval-past')).response.status,
+        422,
+      );
+      const dated = await approveUntil(until(10), 'launch-approval-dated');
+      assert.equal(dated.data?.state, 'approved');
+      assert.equal(dated.data?.endsSoon, true);
+      assert.ok(dated.data?.authorization?.validTo);
+
+      // It ends soon, so the founder can ask again while it stays in force.
+      as(founder.credential);
+      const renewal = await ask('launch-approval-renewal');
+      assert.equal(renewal.data?.state, 'pending');
+      assert.equal(renewal.data?.inForce, true);
+
       // Without a session there is nothing.
       as('');
       assert.equal((await queue('all')).response.status, 401);

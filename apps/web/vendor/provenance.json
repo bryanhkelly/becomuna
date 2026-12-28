@@ -2,12 +2,12 @@
   "name": "@becomuna/brentwood",
   "version": "1.0.0-alpha.1",
   "filename": "becomuna-brentwood-1.0.0-alpha.1.tgz",
-  "integrity": "sha512-4ku97b0IW6uPFyI6tDAoBuT+xAlcbF2AskpxKE0X0rfWCzL17OMcCG7kwah0fK5F3yRivzxvffjjo+7a5xrU3g==",
-  "sha256": "794aa256ba2b735adca889c9e9a42717f8ecaa44b660f96e62b43d5702805b4d",
-  "sourceRevision": "8549c2170e70c2736f06032063b09bacde53155d",
+  "integrity": "sha512-edaGMfhuiU3Xp7zsjYsNcC9bTtk8Zl5/E4+PgX/tlJGX1x5x2Qbym6IqY5UCecud5gEsPBwqeYyOo5Lik8ffGA==",
+  "sha256": "b098cf588817b885f6b79fda96ef1908ba77e14aca21822134a2a71e1ef805b0",
+  "sourceRevision": "d33499f3669f8b3e2602a5f2691dd36eb74f58ba",
   "sourceClean": true,
-  "node": "v24.24.0",
+  "node": "v22.24.0",
   "ciRunId": null,
   "ciRunAttempt": null,
-  "verification": "local pack of Brentwood main 8549c217; not a CI integration-candidate artifact"
+  "verification": "local pack of Brentwood d33499f3: installed package, typed production consumer and browser workflow; not a CI integration-candidate artifact"
 }

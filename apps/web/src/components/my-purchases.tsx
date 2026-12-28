@@ -8,6 +8,7 @@ import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { recordPath } from '../lib/record-routes.js';
+import { MyFunding } from './my-funding.js';
 import { MyMaterials } from './my-materials.js';
 import { MyTutoring } from './my-tutoring.js';
 
@@ -39,6 +40,7 @@ export function MyPurchases() {
     <Stack>
       <MyTutoring />
       <MyMaterials />
+      <MyFunding />
       <MyPurchasesContent
         access={queryView(entitlements, 'Loading your access.')}
         accessItems={(entitlements.data?.items ?? []).map((entitlement) => ({

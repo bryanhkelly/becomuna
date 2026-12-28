@@ -703,31 +703,6 @@ export function completeProfessionalEngagement(
   );
 }
 
-export function issueSubscription(
-  sql: Sql,
-  input: Command & {
-    subscriptionId: string;
-    priceId: string;
-    payerPersonId: string;
-    startsAt: Date;
-    endsAt: Date;
-  },
-) {
-  return sql.query<SubscriptionRow>(
-    `SELECT subscription_id, state, ends_at
-     FROM becomuna_auth.issue_subscription($1,$2,$3,$4,$5,$6,$7)`,
-    [
-      input.sessionId,
-      input.digest,
-      input.subscriptionId,
-      input.priceId,
-      input.payerPersonId,
-      input.startsAt,
-      input.endsAt,
-    ],
-  );
-}
-
 export function cancelSubscription(
   sql: Sql,
   input: Command & { subscriptionId: string },
@@ -1191,5 +1166,30 @@ export function organizationPurchaseDisputes(
             updated_at
      FROM becomuna_auth.organization_purchase_disputes($1,$2)`,
     [organizationId, limit],
+  );
+}
+
+export function myFunding(
+  sql: Sql,
+  command: Command,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<{
+    benefit_id: string;
+    learner_id: string;
+    for_name: string | null;
+    sponsor_name: string;
+    program_name: string | null;
+    unit: string;
+    currency: string | null;
+    quantity: string;
+    remaining: string;
+    valid_to: Date | null;
+  }>(
+    `SELECT benefit_id, learner_id, for_name, sponsor_name, program_name, unit, currency,
+       quantity, remaining, valid_to
+     FROM becomuna_auth.list_my_funding($1,$2,$3,$4)`,
+    [command.sessionId, command.digest, limit, after],
   );
 }

@@ -4908,10 +4908,13 @@ try {
   const schoolContexts = [];
   try {
     const harborOrganization = '10000000-0000-4000-8000-000000000013';
-    const openSchoolPage = async (personaKey) => {
+    const openSchoolPage = async (
+      personaKey,
+      organizationId = harborOrganization,
+    ) => {
       const opened = await openSyntheticNativeSession({
         personaKey,
-        organizationId: harborOrganization,
+        organizationId,
         baseUrl: apiUrl,
         accessCode,
       });
@@ -4919,7 +4922,7 @@ try {
         viewport: { width: 1440, height: 900 },
       });
       schoolContexts.push(context);
-      return signedInPage(context, opened, harborOrganization);
+      return signedInPage(context, opened, organizationId);
     };
     const visitSchoolPage = async (page, persona, destination, heading) => {
       await page.goto(webUrl + destination);
@@ -6668,6 +6671,132 @@ try {
       persona: 'registrar',
       destination: '/work?type=tutoring',
     });
+    // A sponsor's award shows what is left to the learner's guardian.
+    execFileSync('psql', [
+      '-d',
+      owner.toString(),
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-X',
+      '-q',
+      '-c',
+      `WITH program AS (
+         INSERT INTO funding_programs(id, sponsor_id, title, eligibility, state)
+         VALUES (gen_random_uuid(), '${harborOrganization}', 'Harbor scholarships', '{}', 'active')
+         RETURNING id
+       ), version AS (
+         INSERT INTO funding_program_versions(id, program_id, revision, eligibility_policy, terms, state, published_at)
+         SELECT gen_random_uuid(), id, 1, '{}', '{}', 'published', now() FROM program
+         RETURNING id, program_id
+       ), award AS (
+         INSERT INTO funding_awards(id, program_id, recipient_id, amount, currency, terms, valid_from, state, program_version_id)
+         SELECT gen_random_uuid(), program_id, '${harborOrganization}', 100, 'USD', '{}', now(), 'active', id FROM version
+         RETURNING id
+       )
+       INSERT INTO learner_benefits(id, person_id, award_id, unit, authorized_quantity, valid_from)
+       SELECT gen_random_uuid(), p.id, award.id, 'session', 6, now()
+       FROM award, persons p WHERE p.given_name = 'Mila' AND p.family_name = 'Harbor'`,
+    ]);
+    await family.goto(webUrl + '/me/settings/purchases');
+    await familyMain
+      .getByText(/^For Mila Harbor · 6 of 6 sessions left/)
+      .waitFor();
+    for (const width of [390, 1440]) {
+      await inspect(family, 'guardian funding', width);
+      await family.screenshot({
+        path: `${evidence}/guardian-funding-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await family.goto(webUrl + '/family');
+    await assertWorkspace(family);
+    const milaFunding = familyMain.getByText('6 of 6 sessions left', {
+      exact: true,
+    });
+    if (!(await milaFunding.isVisible()))
+      await familyMain
+        .getByRole('link', { name: /Mila Harbor/ })
+        .first()
+        .click();
+    await milaFunding.waitFor();
+    coverage.push({
+      persona: 'guardian',
+      destination: '/me/settings/purchases',
+      check: 'funding',
+    });
+
+    // A site leader asks for launch approval, a platform administrator
+    // approves it until a day, then withdraws it, and the leader reads why.
+    const approvalAddress = `${webUrl}/organizations/${harborOrganization}/sites/10000000-0000-4000-8000-000000002001/settings/approval`;
+    await leaderPage.goto(approvalAddress);
+    await assertWorkspace(leaderPage);
+    await leaderPage.getByRole('button', { name: 'Ask for approval' }).click();
+    await leaderPage.getByText('Waiting for review').waitFor();
+    const approver = await openSchoolPage(
+      'platform-administrator',
+      '10000000-0000-4000-8000-000000000001',
+    );
+    await approver.goto(webUrl + '/platform/launch-approvals');
+    await assertWorkspace(approver);
+    const requested = approver.getByRole('group', {
+      name: 'Selected request: Harbor Hall',
+    });
+    await approver.getByRole('button', { name: /Harbor Hall/ }).click();
+    await requested.getByText(/^Recommended for this site/).waitFor();
+    await requested.getByText('Approve', { exact: true }).click();
+    await requested
+      .getByLabel(/^Last day/)
+      .fill(new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10));
+    for (const width of [390, 1440]) {
+      await inspect(approver, 'launch approval decision', width);
+      await approver.screenshot({
+        path: `${evidence}/launch-approval-decision-${width}.png`,
+        fullPage: true,
+      });
+    }
+    assert.equal(
+      await requested.getByText('Documents', { exact: true }).count(),
+      1,
+      "the site's documents are shown once",
+    );
+    await requested.getByRole('button', { name: 'Approve site' }).click();
+    await approver.getByText('Decision recorded.').waitFor();
+    await leaderPage.reload();
+    await leaderPage.getByText(/the approval ends soon/).waitFor();
+    await approver.getByText('Approved', { exact: true }).first().click();
+    await approver.getByRole('button', { name: /Harbor Hall/ }).click();
+    await requested
+      .getByRole('textbox', { name: /^Reason/ })
+      .fill('The fire inspection failed.');
+    await inspect(approver, 'launch approval withdrawal', 1440);
+    await approver.screenshot({
+      path: `${evidence}/launch-approval-withdrawal-1440.png`,
+      fullPage: true,
+    });
+    await requested.getByRole('button', { name: 'Withdraw approval' }).click();
+    await approver.getByText('Approval withdrawn.').waitFor();
+    await leaderPage.reload();
+    await leaderPage.getByText('The fire inspection failed.').waitFor();
+    await leaderPage.getByRole('button', { name: 'Ask again' }).waitFor();
+    for (const width of [390, 1440]) {
+      await inspect(leaderPage, 'launch approval withdrawn', width);
+      await leaderPage.screenshot({
+        path: `${evidence}/launch-approval-withdrawn-${width}.png`,
+        fullPage: true,
+      });
+    }
+    coverage.push(
+      {
+        persona: 'platform-administrator',
+        destination: '/platform/launch-approvals',
+      },
+      {
+        persona: 'site-leader',
+        destination: '/organizations/:organizationId/sites/:siteId/settings',
+        check: 'launch-approval',
+      },
+    );
+    process.stdout.write('Launch approval browser journeys passed.\n');
     await leaderPage.goto(
       `${webUrl}/organizations/${harborOrganization}/purchasing`,
     );

@@ -14,6 +14,10 @@ Learners, guardians, institutional buyers, sellers, finance staff and funders.
 
 Purchases, invoices, payment/refund records, entitlements, funding awards, claims, disbursements, subscriptions and licenses.
 
+**Subscriptions are not sold (0222, owner directed December 27, 2026).** Nothing bills each month or year, so no command starts a subscription and program setup does not offer that price. One that exists can still be cancelled.
+
+**Funding a learner was given (0222).** An award counts money, sessions, classes or credits. The learner sees what is left in Purchases & receipts, and their guardian there and on the child's page in My Family. It cannot be used at checkout yet.
+
 ## Business rules
 
 Pin offering version, price, currency, quantities, buyer and beneficiary. Fulfillment is an entitlement, not enrollment. Finance actions are seller-scoped. Monetary values are decimal strings. Synthetic ledger facts do not prove provider charges or payouts.

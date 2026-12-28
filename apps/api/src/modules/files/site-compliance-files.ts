@@ -112,6 +112,30 @@ export function createSiteComplianceFileService(
     return storage;
   }
 
+  /** Reads one stored document the caller may see and signs a one-minute link. */
+  async function signed(
+    credential: string,
+    query: string,
+    values: string[],
+    organizationId?: string,
+  ) {
+    const provider = requireStorage();
+    const row = await withCommandAttributionBoundary(
+      database,
+      credential,
+      true,
+      async (sql) =>
+        requireVisibleResult((await sql.query<UploadRow>(query, values)).rows),
+      organizationId,
+    );
+    return {
+      name: row.file_name,
+      contentType: row.content_type,
+      url: provider.createDownload(storedObject(row), 60),
+      expiresInSeconds: 60,
+    };
+  }
+
   function readUpload(
     credential: string,
     organizationId: string,
@@ -272,34 +296,32 @@ export function createSiteComplianceFileService(
       };
     },
 
-    async download(
+    /** A one-minute link to a site's document, for the people who run the site. */
+    download(
       credential: string,
       organizationId: string,
       siteId: string,
       documentId: string,
     ) {
-      const provider = requireStorage();
-      const row = await withCommandAttributionBoundary(
-        database,
+      return signed(
         credential,
-        true,
-        async (sql) =>
-          requireVisibleResult(
-            (
-              await sql.query<UploadRow>(
-                'SELECT * FROM becomuna_auth.read_site_compliance_document_file($1,$2,$3)',
-                [organizationId, siteId, documentId],
-              )
-            ).rows,
-          ),
+        'SELECT * FROM becomuna_auth.read_site_compliance_document_file($1,$2,$3)',
+        [organizationId, siteId, documentId],
         organizationId,
       );
-      return {
-        name: row.file_name,
-        contentType: row.content_type,
-        url: provider.createDownload(storedObject(row), 60),
-        expiresInSeconds: 60,
-      };
+    },
+
+    /** The same link, for the person who decides the site's launch approval. */
+    downloadForApproval(
+      credential: string,
+      applicationId: string,
+      documentId: string,
+    ) {
+      return signed(
+        credential,
+        'SELECT * FROM becomuna_auth.read_launch_approval_document_file($1,$2)',
+        [applicationId, documentId],
+      );
     },
   };
 }
@@ -313,6 +335,12 @@ export function registerSiteComplianceFileRoutes(
   const service = createSiteComplianceFileService(database, storage, scanner);
   const base =
     '/api/v1/organizations/:organizationId/sites/:siteId/compliance-documents';
+  const signedDocument = recordSchemaOf({
+    name: { type: 'string' },
+    contentType: { type: 'string' },
+    url: { type: 'string' },
+    expiresInSeconds: { type: 'integer', minimum: 1 },
+  });
 
   app.post(
     `${base}/uploads`,
@@ -419,12 +447,7 @@ export function registerSiteComplianceFileRoutes(
           documentId: uuidSchema,
         }),
         response: {
-          200: recordSchemaOf({
-            name: { type: 'string' },
-            contentType: { type: 'string' },
-            url: { type: 'string' },
-            expiresInSeconds: { type: 'integer', minimum: 1 },
-          }),
+          200: signedDocument,
           ...errors,
         },
       },
@@ -441,6 +464,36 @@ export function registerSiteComplianceFileRoutes(
         bearerCredential(request.headers.authorization),
         params.organizationId,
         params.siteId,
+        params.documentId,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/platform/launch-approvals/:applicationId/documents/:documentId/file',
+    {
+      schema: {
+        operationId: 'getLaunchApprovalDocumentFile',
+        tags: ['Launch'],
+        security: [{ bearerAuth: [] }],
+        description:
+          'A one-minute link to a document of a site that asked for launch approval, for the people who decide it.',
+        params: recordSchemaOf({
+          applicationId: uuidSchema,
+          documentId: uuidSchema,
+        }),
+        response: { 200: signedDocument, ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const params = request.params as {
+        applicationId: string;
+        documentId: string;
+      };
+      return service.downloadForApproval(
+        bearerCredential(request.headers.authorization),
+        params.applicationId,
         params.documentId,
       );
     },

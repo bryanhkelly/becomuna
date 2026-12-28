@@ -31,6 +31,8 @@ export function notificationDestination(
       return '/learning/assignments';
     case 'site_compliance':
       return `/organizations/${encodeURIComponent(subject.organizationId)}/sites/${encodeURIComponent(subject.siteId)}/settings/documents`;
+    case 'launch_approval':
+      return `/organizations/${encodeURIComponent(subject.organizationId)}/sites/${encodeURIComponent(subject.siteId)}/settings/approval`;
     case 'calendar_change':
     case 'calendar_reminder':
       if (
@@ -166,6 +168,10 @@ function notificationBody(subject: NotificationSubject | undefined): string {
       return subject.stage === 'expired'
         ? `${subject.title} expired on ${subject.expiresOn}. Renew it and update the site's documents.`
         : `${subject.title} expires on ${subject.expiresOn}. Start the renewal now.`;
+    case 'launch_approval':
+      return subject.stage === 'ending'
+        ? `${subject.siteName}'s launch approval ends on ${subject.endsOn}. Ask again now so its web address stays open.`
+        : `${subject.siteName}'s launch approval ${subject.stage === 'ended' ? `ended on ${subject.endsOn}` : 'was withdrawn'}. Its web address is closed and it cannot add programs or classes. Classes already running continue.`;
     case 'calendar_reminder':
       return subject.lead === 'PT1H'
         ? `${calendarSubject(subject)} starts in about an hour.${online(subject)}`
@@ -263,6 +269,8 @@ function actionLabel(subject: NotificationSubject): string {
       return 'View assignments';
     case 'site_compliance':
       return 'Open site documents';
+    case 'launch_approval':
+      return 'Open launch approval';
     case 'calendar_change':
     case 'calendar_reminder':
       if (

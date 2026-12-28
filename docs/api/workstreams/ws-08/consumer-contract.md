@@ -24,7 +24,7 @@ payout.
 
 - Funding: `publishFundingOpportunity`, `submitFundingApplication`, `awardFundingApplication`, `submitFundingClaim`, `reconcileFundingDisbursement`. Award creates the benefit; claim and disbursement stay append-only and idempotent. A disbursement record is a synthetic ledger fact, not provider acceptance.
 - Marketplace: `requestProfessionalService`, `matchProfessionalEngagement`, `completeProfessionalEngagement`. Completion records earnings; it neither schedules a session nor creates a task.
-- Subscription and license: `issueSubscription`, `cancelSubscription`, `issueContentLicense`. Renewal and expiry processing are not part of this contract.
+- Subscription and license: `cancelSubscription`, `issueContentLicense`. `issueSubscription` was removed with 0222: nothing bills a subscription. `listMyFunding` reads what is left of a learner's awards. Renewal and expiry processing are not part of this contract.
 - Completion policy and outcome (`publishCompletionPolicy`, `getClassCompletion`, `listClassCompletionLearners`, `recordClassCompletion`, `reverseClassCompletion`) are owned with the learning/programs consumers and execute from the same migration.
 
 ## WS-09 operational source-fact handoff

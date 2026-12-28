@@ -449,6 +449,38 @@ export function createCommerceService(
         };
       });
     },
+    myFunding(credential: string, query: { limit?: number; cursor?: string }) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const rows = await repository.myFunding(
+            sql,
+            { sessionId: principal.sessionId, digest: principal.digest },
+            fetchLimit,
+            after,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.benefit_id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.benefit_id,
+              learnerId: row.learner_id,
+              forName: row.for_name,
+              sponsorName: row.sponsor_name,
+              programName: row.program_name,
+              unit: row.unit,
+              currency: row.currency,
+              quantity: money(row.quantity),
+              remaining: money(row.remaining),
+              validTo: instant(row.valid_to),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
     benefitBalance(credential: string, benefitId: string) {
       return withSessionSql(database, credential, true, async (sql) => {
         const result = await repository.myBenefitBalance(sql, benefitId);
@@ -867,42 +899,6 @@ export function createCommerceService(
             earningId: row.earning_id,
             state: row.state,
             amount: money(row.amount),
-          };
-        },
-      );
-    },
-    issueSubscription(
-      credential: string,
-      body: {
-        priceId: string;
-        startsAt: string;
-        endsAt: string;
-        idempotencyKey: string;
-      },
-    ) {
-      return withCommandAttributionBoundary(
-        database,
-        credential,
-        false,
-        async (sql, principal) => {
-          const result = await repository.issueSubscription(sql, {
-            sessionId: principal.sessionId,
-            digest: principal.digest,
-            subscriptionId: deterministicId([
-              'ws08-subscription',
-              principal.actorPersonId,
-              body.idempotencyKey,
-            ]),
-            priceId: body.priceId,
-            payerPersonId: principal.actorPersonId,
-            startsAt: new Date(body.startsAt),
-            endsAt: new Date(body.endsAt),
-          });
-          const row = requireMutationResult(result.rows);
-          return {
-            subscriptionId: row.subscription_id,
-            state: row.state,
-            endsAt: instant(row.ends_at),
           };
         },
       );

@@ -4,7 +4,10 @@
 -- issued by the approver's platform organization. The site's organization can
 -- no longer decide its own qualification or grant its own authorization, and
 -- another tenant reads nothing. A site-scoped manager may read the site they
--- administer. The pending queue returns the oldest request first. Rolled back.
+-- administer. The pending queue returns the oldest request first. An approval
+-- can end on a date, be renewed before it ends and be withdrawn with a reason;
+-- the site is told, and its own web address opens and closes with it. The
+-- approver reads the site's documents. Rolled back.
 \set ON_ERROR_STOP on
 BEGIN;
 -- Organizations: 01 site owner, 02 platform, 03 other tenant.
@@ -44,6 +47,17 @@ INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) VALUES
   ('f7500000-0000-4000-8000-000000000052','f7500000-0000-4000-8000-000000000012',(SELECT id FROM roles WHERE code='platform_operator'),'f7500000-0000-4000-8000-000000000032',now()-interval '1 day'),
   ('f7500000-0000-4000-8000-000000000053','f7500000-0000-4000-8000-000000000013','f7500000-0000-4000-8000-000000000041','f7500000-0000-4000-8000-000000000033',now()-interval '1 day'),
   ('f7500000-0000-4000-8000-000000000054','f7500000-0000-4000-8000-000000000014','f7500000-0000-4000-8000-000000000041','f7500000-0000-4000-8000-000000000034',now()-interval '1 day');
+-- Each site has a published website of its own.
+INSERT INTO websites(id,owner_id,name,status) SELECT ('f7500000-0000-4000-8000-00000000020'||n)::uuid,'f7500000-0000-4000-8000-000000000001','Site '||n,'active' FROM generate_series(1,2) n;
+INSERT INTO website_bindings(id,website_id,entity_id) VALUES
+  (gen_random_uuid(),'f7500000-0000-4000-8000-000000000201','f7500000-0000-4000-8000-000000000034'),
+  (gen_random_uuid(),'f7500000-0000-4000-8000-000000000202','f7500000-0000-4000-8000-000000000035');
+INSERT INTO website_domains(id,website_id,hostname,state) VALUES
+  (gen_random_uuid(),'f7500000-0000-4000-8000-000000000201','approval-fixture--one','disabled'),
+  (gen_random_uuid(),'f7500000-0000-4000-8000-000000000202','approval-fixture--two','disabled');
+INSERT INTO site_compliance_documents(id,organization_id,site_id,document_type,title,remind_days,created_by,updated_by)
+  VALUES('f7500000-0000-4000-8000-000000000210','f7500000-0000-4000-8000-000000000001','f7500000-0000-4000-8000-000000000021','other','Fire inspection',30,
+    'f7500000-0000-4000-8000-000000000011','f7500000-0000-4000-8000-000000000011');
 DO $$
 DECLARE n integer; account uuid; self uuid; session uuid;
 BEGIN
@@ -91,9 +105,23 @@ CREATE FUNCTION pg_temp.request_site(p_person integer,p_site text,p_command text
     p_site,p_command)
 $$;
 CREATE FUNCTION pg_temp.decide(p_person integer,p_application text,p_decision text,p_note text,p_command text) RETURNS text LANGUAGE sql AS $$
-  SELECT format('SELECT becomuna_auth.decide_site_launch_approval(%L,%L,%L,%L,%L,%L)',
+  SELECT format('SELECT becomuna_auth.decide_site_launch_approval(%L,%L,%L,%L,%L,%L,NULL)',
     'f7500000-0000-4000-8000-00000000008'||p_person,'fixture-approval-'||p_person,
     p_application,p_decision,p_note,p_command)
+$$;
+CREATE FUNCTION pg_temp.decide_until(p_application text,p_decision text,p_until date,p_command text) RETURNS text LANGUAGE sql AS $$
+  SELECT format('SELECT becomuna_auth.decide_site_launch_approval(%L,%L,%L,%L,NULL,%L,%L)',
+    'f7500000-0000-4000-8000-000000000082','fixture-approval-2',p_application,p_decision,p_command,p_until)
+$$;
+CREATE FUNCTION pg_temp.withdraw(p_person integer,p_application text,p_reason text,p_command text) RETURNS text LANGUAGE sql AS $$
+  SELECT format('SELECT becomuna_auth.withdraw_site_launch_approval(%L,%L,%L,%L,%L)',
+    'f7500000-0000-4000-8000-00000000008'||p_person,'fixture-approval-'||p_person,p_application,p_reason,p_command)
+$$;
+CREATE FUNCTION pg_temp.addresses() RETURNS text LANGUAGE sql SECURITY DEFINER AS $$
+  SELECT string_agg(state,',' ORDER BY hostname) FROM website_domains WHERE hostname LIKE 'approval-fixture--%'
+$$;
+CREATE FUNCTION pg_temp.told(p_stage text) RETURNS text LANGUAGE sql SECURITY DEFINER AS $$
+  SELECT count(*)::text FROM notifications WHERE payload->>'source'='launch_approval' AND payload->>'stage'=p_stage
 $$;
 CREATE FUNCTION pg_temp.state() RETURNS text LANGUAGE sql AS $$
   SELECT becomuna_auth.get_site_launch_approval(
@@ -200,5 +228,67 @@ SELECT pg_temp.refuses(format('SELECT * FROM becomuna_auth.ws06_grant_operating_
 -- Only the commands write: the application role cannot write the tables.
 SELECT pg_temp.refuses($$UPDATE qualification_decisions SET note='x'$$,'42501','direct decision write');
 SELECT pg_temp.refuses($$INSERT INTO operating_authorizations(id,operation_id,issuer_id,kind,valid_from,state) VALUES (gen_random_uuid(),'f7500000-0000-4000-8000-000000000022','f7500000-0000-4000-8000-000000000001','institutional',now(),'approved')$$,'42501','direct authorization write');
+
+-- Approving opened the first site's address and not its sibling's.
+SELECT pg_temp.expect(pg_temp.addresses(),'active,disabled','only the approved site opens');
+
+-- The approver reads the site's documents; the site's own people use their page.
+SELECT pg_temp.act(2);
+SELECT pg_temp.expect(becomuna_auth.list_launch_approval_documents('f7500000-0000-4000-8000-000000000109')->'documents'->0->>'title','Fire inspection','approver reads documents');
+SELECT pg_temp.refuses($$SELECT becomuna_auth.list_site_compliance_documents('f7500000-0000-4000-8000-000000000001','f7500000-0000-4000-8000-000000000021')$$,'42501','approver has no site page');
+SELECT pg_temp.refuses($$SELECT becomuna_auth.list_launch_approval_documents('f7500000-0000-4000-8000-0000000009ff')$$,'P0002','unknown request');
+SELECT pg_temp.act(1);
+SELECT pg_temp.expect(becomuna_auth.list_site_compliance_documents('f7500000-0000-4000-8000-000000000001','f7500000-0000-4000-8000-000000000021')->'documents'->0->>'title','Fire inspection','manager reads documents');
+SELECT pg_temp.refuses($$SELECT becomuna_auth.list_launch_approval_documents('f7500000-0000-4000-8000-000000000109')$$,'42501','manager is not the approver');
+
+-- Withdrawing needs the permission, a reason and an approval in force.
+SELECT pg_temp.refuses(pg_temp.withdraw(1,'f7500000-0000-4000-8000-000000000109','x','f7500000-0000-4000-8000-000000000301'),'42501','owner cannot withdraw');
+SELECT pg_temp.act(2);
+SELECT pg_temp.refuses(pg_temp.withdraw(2,'f7500000-0000-4000-8000-000000000109',' ','f7500000-0000-4000-8000-000000000301'),'23514','reason required');
+SELECT pg_temp.refuses(pg_temp.withdraw(2,'f7500000-0000-4000-8000-00000000010e','x','f7500000-0000-4000-8000-000000000301'),'23514','not in force');
+DO $$ BEGIN EXECUTE pg_temp.withdraw(2,'f7500000-0000-4000-8000-000000000109','The fire inspection failed.','f7500000-0000-4000-8000-000000000301'); END $$;
+DO $$ BEGIN EXECUTE pg_temp.withdraw(2,'f7500000-0000-4000-8000-000000000109','The fire inspection failed.','f7500000-0000-4000-8000-000000000301'); END $$;
+SELECT pg_temp.refuses(pg_temp.withdraw(2,'f7500000-0000-4000-8000-000000000109','Again','f7500000-0000-4000-8000-000000000302'),'23514','withdrawn once');
+SELECT pg_temp.expect(pg_temp.addresses(),'disabled,disabled','address closed');
+SELECT pg_temp.expect(pg_temp.told('withdrawn'),'2','each person who manages the site is told once');
+SELECT pg_temp.expect((SELECT becomuna_auth.list_site_launch_approvals('declined',50)->0->>'state'),'withdrawn','listed as not approved');
+SELECT pg_temp.act(1);
+SELECT pg_temp.expect(pg_temp.state(),'withdrawn','withdrawn');
+SELECT pg_temp.expect(becomuna_auth.get_site_launch_approval('f7500000-0000-4000-8000-000000000001','f7500000-0000-4000-8000-000000000021')->>'note','The fire inspection failed.','the site reads why');
+
+-- Asked again and approved until a day: today or earlier is refused, and so is a date on a decline.
+DO $$ BEGIN EXECUTE pg_temp.request(1,'f7500000-0000-4000-8000-000000000303'); END $$;
+SELECT pg_temp.act(2);
+SELECT pg_temp.refuses(pg_temp.decide_until('f7500000-0000-4000-8000-000000000303','approved',(now() AT TIME ZONE 'UTC')::date,'f7500000-0000-4000-8000-000000000304'),'23514','ends today');
+SELECT pg_temp.refuses(format('SELECT becomuna_auth.decide_site_launch_approval(%L,%L,%L,%L,%L,%L,%L)','f7500000-0000-4000-8000-000000000082','fixture-approval-2',
+  'f7500000-0000-4000-8000-000000000303','denied','No','f7500000-0000-4000-8000-000000000304',(now()+interval '9 days')::date),'23514','declined with a date');
+DO $$ BEGIN EXECUTE pg_temp.decide_until('f7500000-0000-4000-8000-000000000303','approved',(now() AT TIME ZONE 'UTC')::date+10,'f7500000-0000-4000-8000-000000000304'); END $$;
+SELECT pg_temp.expect(pg_temp.addresses(),'active,disabled','address open again');
+RESET ROLE;
+SELECT becomuna_auth.issue_site_compliance_reminders(100);
+SELECT becomuna_auth.issue_site_compliance_reminders(100);
+SELECT pg_temp.expect(pg_temp.told('ending'),'2','told once before it ends');
+SET LOCAL ROLE becomuna_app;
+
+-- It can be renewed before it ends, and stays in force while the renewal waits.
+SELECT pg_temp.act(1);
+SELECT pg_temp.expect(becomuna_auth.get_site_launch_approval('f7500000-0000-4000-8000-000000000001','f7500000-0000-4000-8000-000000000021')->>'endsSoon','true','ends soon');
+DO $$ BEGIN EXECUTE pg_temp.request(1,'f7500000-0000-4000-8000-000000000305'); END $$;
+SELECT pg_temp.expect(pg_temp.state(),'pending','renewal waits');
+SELECT pg_temp.expect(becomuna_auth.get_site_launch_approval('f7500000-0000-4000-8000-000000000001','f7500000-0000-4000-8000-000000000021')->>'inForce','true','still in force');
+SELECT pg_temp.act(2);
+SELECT pg_temp.refuses(pg_temp.withdraw(2,'f7500000-0000-4000-8000-000000000305','x','f7500000-0000-4000-8000-000000000306'),'23514','the renewal is decided first');
+DO $$ BEGIN EXECUTE pg_temp.decide(2,'f7500000-0000-4000-8000-000000000305','denied','Renew the inspection.','f7500000-0000-4000-8000-000000000307'); END $$;
+SELECT pg_temp.expect(pg_temp.addresses(),'active,disabled','a declined renewal ends nothing early');
+RESET ROLE;
+
+-- After its last day the regular pass tells the site and closes the address.
+UPDATE operating_authorizations SET valid_from=now()-interval '20 days',valid_to=now()-interval '1 hour' WHERE operation_id='f7500000-0000-4000-8000-000000000022' AND state='approved';
+UPDATE website_domains SET state='active' WHERE hostname='approval-fixture--one';
+SELECT becomuna_auth.issue_site_compliance_reminders(100);
+SELECT pg_temp.expect(pg_temp.told('ended'),'2','told when it ended');
+SELECT pg_temp.expect(pg_temp.addresses(),'disabled,disabled','address closed by date');
+SELECT pg_temp.expect((becomuna_auth.operating_authorization_for('f7500000-0000-4000-8000-000000000022',NULL) IS NULL)::text,'true','no new programs or classes');
+SELECT pg_temp.expect(becomuna_auth.notification_email_title('reminder','{"source":"launch_approval","stage":"ended"}'),'Launch approval ended','title');
 
 ROLLBACK;

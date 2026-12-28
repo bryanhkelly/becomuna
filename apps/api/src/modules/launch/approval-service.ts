@@ -3,13 +3,18 @@ import {
   withAttributedPrincipal,
   withCommandAttributionBoundary,
 } from '../../foundation/context.js';
-import { ApiError } from '../../foundation/errors.js';
+import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import type { LaunchScope } from './contracts.js';
 import { requireLaunchScope } from './service.js';
 
 export type SiteLaunchApprovalState =
-  'not_requested' | 'pending' | 'approved' | 'declined' | 'expired';
+  | 'not_requested'
+  | 'pending'
+  | 'approved'
+  | 'declined'
+  | 'expired'
+  | 'withdrawn';
 
 export type SiteLaunchApproval = {
   siteId: string;
@@ -26,6 +31,8 @@ export type SiteLaunchApproval = {
   decidedAt: string | null;
   decidedBy: string | null;
   note: string | null;
+  inForce: boolean;
+  endsSoon: boolean;
   authorization: {
     id: string;
     state: string;
@@ -37,6 +44,19 @@ export type SiteLaunchApproval = {
 
 export type SiteLaunchApprovalFilter =
   'pending' | 'approved' | 'declined' | 'all';
+
+type Register = {
+  types: { key: string; label: string }[];
+  documents: {
+    id: string;
+    documentType: string;
+    title: string;
+    expiresOn: string | null;
+    status: 'valid' | 'expiring' | 'expired';
+    file: object | null;
+  }[];
+  missing: string[];
+};
 
 function approval(value: unknown): SiteLaunchApproval {
   if (!value || typeof value !== 'object') {
@@ -134,6 +154,7 @@ export function createSiteLaunchApprovalService(database: Database) {
       body: {
         decision: 'approved' | 'denied';
         note: string | null;
+        validUntil?: string | null;
         idempotencyKey: string;
       },
     ) {
@@ -144,7 +165,7 @@ export function createSiteLaunchApprovalService(database: Database) {
         (sql, principal) =>
           single(
             sql,
-            'SELECT becomuna_auth.decide_site_launch_approval($1,$2,$3,$4,$5,$6) AS approval',
+            'SELECT becomuna_auth.decide_site_launch_approval($1,$2,$3,$4,$5,$6,$7) AS approval',
             [
               principal.sessionId,
               principal.digest,
@@ -157,8 +178,68 @@ export function createSiteLaunchApprovalService(database: Database) {
                 applicationId,
                 body.idempotencyKey,
               ]),
+              body.validUntil ?? null,
             ],
           ),
+      );
+    },
+
+    /** A launch approver ends an approval that is in force. */
+    withdraw(
+      credential: string,
+      applicationId: string,
+      body: { reason: string; idempotencyKey: string },
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        (sql, principal) =>
+          single(
+            sql,
+            'SELECT becomuna_auth.withdraw_site_launch_approval($1,$2,$3,$4,$5) AS approval',
+            [
+              principal.sessionId,
+              principal.digest,
+              applicationId,
+              body.reason,
+              deterministicId([
+                'site-launch-approval-withdrawal',
+                principal.actorPersonId,
+                applicationId,
+                body.idempotencyKey,
+              ]),
+            ],
+          ),
+      );
+    },
+
+    /** The site's documents, for the person who decides its request. */
+    documents(credential: string, applicationId: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const result = await sql.query<{ register: Register }>(
+            'SELECT becomuna_auth.list_launch_approval_documents($1) AS register',
+            [applicationId],
+          );
+          const { register } = requireVisibleResult(result.rows);
+          const label = (key: string) =>
+            register.types.find((type) => type.key === key)?.label ?? key;
+          return {
+            documents: register.documents.map((document) => ({
+              id: document.id,
+              title: document.title,
+              typeLabel: label(document.documentType),
+              expiresOn: document.expiresOn,
+              status: document.status,
+              hasFile: Boolean(document.file),
+            })),
+            missing: register.missing.map(label),
+          };
+        },
       );
     },
   };

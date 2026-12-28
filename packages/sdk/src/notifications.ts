@@ -75,6 +75,14 @@ export type NotificationSubject =
       expiresOn: string;
     }
   | {
+      type: 'launch_approval';
+      stage: 'ending' | 'ended' | 'withdrawn';
+      organizationId: string;
+      siteId: string;
+      siteName: string;
+      endsOn: string;
+    }
+  | {
       type: 'attendance_excuse_reviewed';
       requestId: string;
       decision: 'approved' | 'denied';
@@ -347,6 +355,12 @@ export const notificationTypes: Readonly<
   site_compliance: {
     kind: 'reminder',
     producerKey: { field: 'source', value: 'site_compliance' },
+    category: 'Schedule',
+    messageClass: 'action_required',
+  },
+  launch_approval: {
+    kind: 'reminder',
+    producerKey: { field: 'source', value: 'launch_approval' },
     category: 'Schedule',
     messageClass: 'action_required',
   },
@@ -672,6 +686,27 @@ export function classifyNotification(notification: {
           documentId,
           title,
           expiresOn,
+        }
+      : undefined;
+  }
+  if (kind === 'reminder' && source === 'launch_approval') {
+    const stage = payload['stage'];
+    const organizationId = text(payload['organizationId']);
+    const siteId = text(payload['siteId']);
+    const siteName = text(payload['siteName']);
+    const endsOn = text(payload['endsOn']);
+    return (stage === 'ending' || stage === 'ended' || stage === 'withdrawn') &&
+      organizationId &&
+      siteId &&
+      siteName &&
+      endsOn
+      ? {
+          type: 'launch_approval',
+          stage,
+          organizationId,
+          siteId,
+          siteName,
+          endsOn,
         }
       : undefined;
   }
@@ -1050,6 +1085,12 @@ export function notificationTitle(subject: NotificationSubject): string {
       return `Upcoming ${calendarSubjectNames[subject.context].toLowerCase()}`;
     case 'assignment_due':
       return 'Assignment due tomorrow';
+    case 'launch_approval':
+      return subject.stage === 'ending'
+        ? 'Launch approval ending soon'
+        : subject.stage === 'ended'
+          ? 'Launch approval ended'
+          : 'Launch approval withdrawn';
     case 'site_compliance':
       return subject.stage === 'expired'
         ? 'Site document expired'

@@ -405,6 +405,23 @@ void test(
         'active|200.000000|200.000000',
       );
 
+      // The learner sees it; nobody else does.
+      const funding = async () => {
+        const result = await client.GET('/api/v1/me/funding');
+        assert.equal(result.response.status, 200);
+        return result.data?.items.find((item) => item.id === benefitId);
+      };
+      assert.equal(await funding(), undefined);
+      await signIn('identity-token-learner-a');
+      const mine = await funding();
+      assert.deepEqual(
+        [mine?.unit, mine?.currency, mine?.quantity, mine?.remaining],
+        ['money', 'USD', '200.000000', '200.000000'],
+      );
+      assert.equal(mine?.forName, null);
+      assert.ok(mine?.sponsorName && mine.programName);
+      await signIn('identity-token-finance-a');
+
       const claim = await client.POST('/api/v1/funding-claims', {
         body: {
           allocationId,
@@ -714,17 +731,21 @@ void test(
       }
 
       await signIn('identity-token-learner-a');
-      const subscription = await client.POST('/api/v1/subscriptions', {
-        body: {
-          priceId: IDS.subscriptionPrice,
-          startsAt: new Date(Date.now() - 60_000).toISOString(),
-          endsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-          idempotencyKey: 'phase02-subscription',
-        },
-      });
-      assert.equal(subscription.response.status, 200);
-      const subscriptionId = value(subscription.data, 'subscriptionId');
-      assert.equal(value(subscription.data, 'state'), 'active');
+      // Nobody can start a subscription; one that exists can still be ended.
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT has_function_privilege('becomuna_app',
+             'becomuna_auth.issue_subscription(uuid,text,uuid,uuid,uuid,timestamptz,timestamptz)','EXECUTE')`,
+        ).trim(),
+        'f',
+      );
+      const subscriptionId = 'f8000000-0000-4000-8000-000000000199';
+      psql(
+        DATABASE,
+        `INSERT INTO subscriptions(id,payer_person_id,price_id,state,starts_at,ends_at)
+         VALUES ('${subscriptionId}','${IDS.ada}','${IDS.subscriptionPrice}','active',now()-interval '1 minute',now()+interval '30 days')`,
+      );
 
       const cancelled = await client.POST(
         '/api/v1/subscriptions/{subscriptionId}/cancellation',
@@ -741,17 +762,6 @@ void test(
         ).trim(),
         'cancelled',
       );
-
-      const replay = await client.POST('/api/v1/subscriptions', {
-        body: {
-          priceId: IDS.subscriptionPrice,
-          startsAt: new Date(Date.now() - 60_000).toISOString(),
-          endsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-          idempotencyKey: 'phase02-subscription',
-        },
-      });
-      assert.equal(replay.response.status, 200);
-      assert.equal(value(replay.data, 'subscriptionId'), subscriptionId);
     } finally {
       await app.close();
     }

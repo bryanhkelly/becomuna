@@ -3,6 +3,7 @@ import type {
   LaunchApprovalStatus,
 } from '@becomuna/brentwood/pages';
 import type { paths } from '@becomuna/sdk';
+import { useState } from 'react';
 import { unwrap } from './api.js';
 import { commandState, queryView } from './page-state.js';
 import { useSdkQuery } from './query.js';
@@ -37,6 +38,7 @@ export function launchApprovalStatus(
     decidedAt: approval.decidedAt,
     decidedBy: approval.decidedBy,
     note: approval.note,
+    endsSoon: approval.endsSoon,
     authorization: approval.authorization
       ? {
           issuer: approval.authorization.issuer,
@@ -94,4 +96,43 @@ export function useSiteLaunchApproval(
     ),
     onRequest,
   };
+}
+
+const approvalDocumentsPath =
+  '/api/v1/platform/launch-approvals/{applicationId}/documents' as const;
+
+/** What a site that asked for approval recorded in its documents, and
+ * opening a stored copy, for the person who decides. */
+export function useLaunchApprovalDocuments(applicationId: string) {
+  const { client, scopeKey } = useScopedSdk();
+  const [failed, setFailed] = useState(false);
+  const documents = useSdkQuery(
+    `${scopeKey}:launch-approval-documents:${applicationId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(approvalDocumentsPath, {
+          signal,
+          params: { path: { applicationId } },
+        }),
+      ),
+  );
+  const open = (documentId: string) => {
+    setFailed(false);
+    // The tab opens with the click, so the browser does not block it.
+    const tab = window.open('', '_blank');
+    void client
+      .GET(`${approvalDocumentsPath}/{documentId}/file`, {
+        params: { path: { applicationId, documentId } },
+      })
+      .then((result) => {
+        const { url } = unwrap(result);
+        if (tab) tab.location.href = url;
+        else window.location.assign(url);
+      })
+      .catch(() => {
+        tab?.close();
+        setFailed(true);
+      });
+  };
+  return { documents, open, failed };
 }

@@ -3,8 +3,10 @@ import {
   type LaunchApprovalDecisionDraft,
   type LaunchApprovalItem,
   type LaunchApprovalsFilter,
+  type LaunchApprovalWithdrawalDraft,
 } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
+import { LaunchApprovalDocuments } from '../components/launch-approval-documents.js';
 import {
   choiceError,
   formErrors,
@@ -60,8 +62,15 @@ function LaunchApprovalQueue() {
     applicationId: item.applicationId ?? '',
   }));
   const selected = items.find((item) => item.applicationId === selectedId);
+  // A renewal that waits is decided before the approval can be withdrawn.
+  const mayWithdraw =
+    selected &&
+    selected.state !== 'pending' &&
+    list.data?.items.some(
+      (item) => item.applicationId === selectedId && item.inForce,
+    );
   const decision = useAdministrationForm<LaunchApprovalDecisionDraft>({
-    initial: { decision: '', note: '' },
+    initial: { decision: '', note: '', validUntil: '' },
     // Choosing another request starts a fresh decision.
     draftKey: `${filter}:${selectedId ?? ''}`,
     accepted: 'Decision recorded.',
@@ -71,6 +80,12 @@ function LaunchApprovalQueue() {
         note:
           draft.decision === 'denied'
             ? requiredError(draft.note.trim())
+            : undefined,
+        validUntil:
+          draft.decision === 'approved' &&
+          draft.validUntil &&
+          !(Date.parse(draft.validUntil) > Date.now())
+            ? 'Choose a day after today.'
             : undefined,
       }),
     submit: async (draft, idempotencyKey) => {
@@ -87,8 +102,30 @@ function LaunchApprovalQueue() {
             body: {
               decision: draft.decision,
               note: note === '' ? null : note,
+              validUntil:
+                (draft.decision === 'approved' && draft.validUntil) || null,
               idempotencyKey,
             },
+          },
+        ),
+      );
+    },
+    refresh: [list.refetch],
+  });
+  const withdrawal = useAdministrationForm<LaunchApprovalWithdrawalDraft>({
+    initial: { reason: '' },
+    draftKey: `withdraw:${filter}:${selectedId ?? ''}`,
+    accepted: 'Approval withdrawn.',
+    validate: (draft) =>
+      formErrors({ reason: requiredError(draft.reason.trim()) }),
+    submit: async (draft, idempotencyKey) => {
+      if (!selectedId) throw new Error('Choose a site first.');
+      return unwrap(
+        await client.POST(
+          '/api/v1/platform/launch-approvals/{applicationId}/withdrawal',
+          {
+            params: { path: { applicationId: selectedId } },
+            body: { reason: draft.reason.trim(), idempotencyKey },
           },
         ),
       );
@@ -111,10 +148,24 @@ function LaunchApprovalQueue() {
       onSelect={(applicationId) => {
         setSelectedId(applicationId);
       }}
-      {...(selectedId &&
-      (selected?.state === 'pending' || decision.command.kind !== 'idle')
-        ? { decision }
+      {...(selectedId && withdrawal.command.kind === 'accepted'
+        ? // The site has left this list; its outcome stays shown.
+          { decision: { ...decision, command: withdrawal.command } }
+        : selectedId &&
+            (selected?.state === 'pending' || decision.command.kind !== 'idle')
+          ? { decision }
+          : {})}
+      {...(selected
+        ? {
+            documents: (
+              <LaunchApprovalDocuments
+                key={`documents:${selected.applicationId}`}
+                applicationId={selected.applicationId}
+              />
+            ),
+          }
         : {})}
+      {...(mayWithdraw ? { withdrawal } : {})}
     />
   );
 }

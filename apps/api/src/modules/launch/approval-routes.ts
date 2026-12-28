@@ -26,7 +26,14 @@ const nullableText = { type: 'string', nullable: true };
 const time = { type: 'string', format: 'date-time' };
 const nullableTime = { ...time, nullable: true };
 const nullableUuid = { ...uuidSchema, nullable: true };
-const states = ['not_requested', 'pending', 'approved', 'declined', 'expired'];
+const states = [
+  'not_requested',
+  'pending',
+  'approved',
+  'declined',
+  'expired',
+  'withdrawn',
+];
 
 const approvalSchema = record({
   siteId: uuidSchema,
@@ -43,6 +50,8 @@ const approvalSchema = record({
   decidedAt: nullableTime,
   decidedBy: nullableText,
   note: nullableText,
+  inForce: { type: 'boolean' },
+  endsSoon: { type: 'boolean' },
   authorization: {
     ...record({
       id: uuidSchema,
@@ -84,7 +93,7 @@ export function registerSiteLaunchApprovalRoutes(
         tags,
         security,
         description:
-          "Whether a platform administrator has approved the site's launch: not requested, pending, approved, declined, or approved but no longer authorized. Readable by managers of the site's organization, a manager of that site, and launch approvers.",
+          "Whether a platform administrator has approved the site's launch: not requested, pending, approved, declined, withdrawn, or approved but no longer authorized. An approval in force can end within 30 days (endsSoon), and stays in force while a renewal waits. Readable by managers of the site's organization, a manager of that site, and launch approvers.",
         params: record({
           organizationId: uuidSchema,
           operationId: uuidSchema,
@@ -104,7 +113,7 @@ export function registerSiteLaunchApprovalRoutes(
         tags,
         security,
         description:
-          "A manager of the site's organization asks a platform administrator to approve the site's launch. A pending or approved site returns its current approval instead of asking again; a declined site may ask again.",
+          "A manager of the site's organization asks a platform administrator to approve the site's launch. A pending or approved site returns its current approval instead of asking again; a declined, withdrawn or ended site may ask again, and so may a site whose approval ends within 30 days.",
         params: record({
           organizationId: uuidSchema,
           operationId: uuidSchema,
@@ -158,6 +167,7 @@ export function registerSiteLaunchApprovalRoutes(
     Body: {
       decision: 'approved' | 'denied';
       note: string | null;
+      validUntil?: string | null;
       idempotencyKey: string;
     };
   }>(
@@ -168,13 +178,17 @@ export function registerSiteLaunchApprovalRoutes(
         tags,
         security,
         description:
-          "A platform administrator approves or declines a site's pending launch request. Approval grants the site's operation an institutional operating authorization issued by the administrator's platform organization, which placing Classes requires. Declining needs a note the site's leaders will see.",
+          "A platform administrator approves or declines a site's pending launch request. Approval grants the site's operation an institutional operating authorization issued by the administrator's platform organization, which placing Classes requires, without an end or through the last day given in validUntil, in the site's time zone. Declining needs a note the site's leaders will see.",
         params: record({ applicationId: uuidSchema }),
-        body: record({
-          decision: { type: 'string', enum: ['approved', 'denied'] },
-          note: { type: 'string', maxLength: 2000, nullable: true },
-          idempotencyKey: idempotencyKeySchema,
-        }),
+        body: record(
+          {
+            decision: { type: 'string', enum: ['approved', 'denied'] },
+            note: { type: 'string', maxLength: 2000, nullable: true },
+            validUntil: { type: 'string', format: 'date', nullable: true },
+            idempotencyKey: idempotencyKeySchema,
+          },
+          ['validUntil'],
+        ),
         response: { 200: approvalSchema, ...errors },
       },
     },
@@ -184,5 +198,69 @@ export function registerSiteLaunchApprovalRoutes(
         request.params.applicationId,
         request.body,
       ),
+  );
+
+  app.post<{
+    Params: { applicationId: string };
+    Body: { reason: string; idempotencyKey: string };
+  }>(
+    '/api/v1/platform/launch-approvals/:applicationId/withdrawal',
+    {
+      schema: {
+        operationId: 'withdrawSiteLaunchApproval',
+        tags,
+        security,
+        description:
+          "A platform administrator ends a site's approval that is in force. The site's web address closes, and it can add no new programs or Classes; Classes already running continue. The site's leaders are told and see the reason.",
+        params: record({ applicationId: uuidSchema }),
+        body: record({
+          reason: { type: 'string', minLength: 1, maxLength: 2000 },
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: approvalSchema, ...errors },
+      },
+    },
+    (request) =>
+      service.withdraw(
+        credential(request),
+        request.params.applicationId,
+        request.body,
+      ),
+  );
+
+  app.get<{ Params: { applicationId: string } }>(
+    '/api/v1/platform/launch-approvals/:applicationId/documents',
+    {
+      schema: {
+        operationId: 'listLaunchApprovalDocuments',
+        tags,
+        security,
+        description:
+          'The permits, inspections and policies recorded by a site that asked for launch approval, for the people who decide it, with the recommended ones it has no current record of.',
+        params: record({ applicationId: uuidSchema }),
+        response: {
+          200: record({
+            documents: {
+              type: 'array',
+              items: record({
+                id: uuidSchema,
+                title: text,
+                typeLabel: text,
+                expiresOn: { type: 'string', format: 'date', nullable: true },
+                status: {
+                  type: 'string',
+                  enum: ['valid', 'expiring', 'expired'],
+                },
+                hasFile: { type: 'boolean' },
+              }),
+            },
+            missing: { type: 'array', items: text },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.documents(credential(request), request.params.applicationId),
   );
 }
