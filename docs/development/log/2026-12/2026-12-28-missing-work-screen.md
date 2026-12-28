@@ -3,7 +3,7 @@
 - **Workstream:** WS-GRADEBOOK, slice 1
 - **Authorization:** product owner, December 28: "Combine the two missing work settings into one screen, complete all of the remaining tasks"
 
-## Changes
+## Meaningful changes
 
 - Period grades holds one Missing work panel: how many days after the due time work is missing, whether missing assignments are recorded automatically, and how missing work counts. It replaces the separate choice under Outstanding work, which now links to it.
 - `POST /api/v1/classes/{classId}/class-result` accepts `recordMissing`, so the counting rule and automatic recording change in one transaction. `PUT .../missing-work-rule` stays for classes whose counting is set by the institution, locked, final or not yet set up.
@@ -20,6 +20,11 @@ No migration was needed.
 - `gradebook.test.ts` (with the combined command, its refusal and an omitted recording choice) and `learning-journeys.test.ts` pass. All 548 web tests pass.
 - Type checking, lint, contract and SDK generation, documentation and architecture checks pass.
 - `verify` and `browser-regression` on GitHub are the remaining gate for this revision.
+
+## Remaining work
+
+- Naming "excused" or "missing" on each released entry a family sees needs the released gradebook read to return it, a database change.
+- An assessment with grouped questions cannot be created or started yet, so its unknown total is left to the feature that adds them.
 
 ## References
 
