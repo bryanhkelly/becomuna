@@ -1,7 +1,7 @@
 import type { Database } from '../../foundation/database.js';
 import { withAttributedPrincipal as withActor } from '../../foundation/context.js';
 import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
-import { instant } from '../../foundation/http.js';
+import { instant, pageInput, pageOf } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 import * as repository from './announcement-repository.js';
 
@@ -52,6 +52,36 @@ function alert(row: repository.AlertRow) {
  */
 export function createAnnouncementService(database: Database) {
   return {
+    /** Received or written by the reader, across their classes. */
+    mine(credential: string, query: { limit?: number; cursor?: string }) {
+      return withActor(database, credential, true, async (sql, principal) => {
+        const { limit, fetchLimit, after } = pageInput(query);
+        const { rows } = await repository.myClassAnnouncements(
+          sql,
+          [principal.sessionId, principal.digest],
+          fetchLimit,
+          after,
+        );
+        return pageOf(
+          rows.map((row) => ({
+            announcementId: row.announcement_id,
+            classId: row.class_id,
+            classTitle: row.class_title,
+            authorPersonId: row.author_person_id,
+            authorName: row.author_name,
+            title: row.title,
+            body: row.body,
+            publishedAt: instant(row.published_at),
+            isOwn: row.is_own,
+            notificationId: row.notification_id,
+            unread: row.unread,
+          })),
+          limit,
+          (row) => row.announcementId,
+        );
+      });
+    },
+
     classAnnouncements(
       credential: string,
       classId: string,

@@ -154,10 +154,46 @@ BEGIN
     $q$SELECT becomuna_auth.set_private_message_block(pg_temp.k(630),'fixture-message-30',pg_temp.k(1000),true)$q$,
     $q$SELECT * FROM becomuna_auth.read_private_thread(pg_temp.k(630),'fixture-message-30',pg_temp.k(1000))$q$,
     $q$SELECT * FROM becomuna_auth.list_internal_thread_messages(pg_temp.k(630),'fixture-message-30',pg_temp.k(1000),50,NULL)$q$,
+    $q$SELECT * FROM becomuna_auth.list_message_history(pg_temp.k(630),'fixture-message-30',pg_temp.k(1000),50,NULL)$q$,
+    $q$SELECT becomuna_auth.mark_internal_thread_read(pg_temp.k(630),'fixture-message-30',pg_temp.k(1000))$q$,
+    $q$SELECT becomuna_auth.set_internal_thread_mark(pg_temp.k(630),'fixture-message-30',pg_temp.k(1000),true,NULL)$q$,
+    'SELECT * FROM communication_thread_marks',
     'SELECT becomuna_auth.private_thread_shared_child(pg_temp.k(1000))'] LOOP
     PERFORM pg_temp.refused(q,'42501','a guardian does more than read');
   END LOOP;
   PERFORM pg_temp.said((SELECT count(*) FROM becomuna_auth.list_my_internal_threads(pg_temp.k(630),'fixture-message-30',50,NULL,NULL))=2,'the guardian''s own inbox changed');
+  -- The Messages inbox names the other person, what was said and by whom, to the two people in it only.
+  PERFORM pg_temp.act(22);
+  PERFORM pg_temp.said((SELECT peer_name||'|'||last_author_name||'|'||last_body||'|'||last_is_own||'|'||message_count||'|'||unread_count||'|'||(own_body IS NULL)
+    FROM becomuna_auth.list_my_message_inbox(pg_temp.k(622),'fixture-message-22',50,NULL,NULL) WHERE thread_id=pg_temp.k(1000))
+    ='Teacher Fixture|Teacher Fixture|First message|false|1|1|true','the inbox row for the child');
+  PERFORM pg_temp.said((SELECT class_title||'|'||own_body FROM becomuna_auth.list_my_message_inbox(pg_temp.k(622),'fixture-message-22',50,NULL,NULL)
+    WHERE thread_id=pg_temp.k(1700))='North class|From class','the class and what I sent');
+  PERFORM pg_temp.said((SELECT author_id FROM becomuna_auth.list_message_history(pg_temp.k(622),'fixture-message-22',pg_temp.k(1000),50,NULL))=pg_temp.k(12),'who wrote it');
+  -- Follow up and unread are the reader's own; opening the conversation reads all of it.
+  PERFORM becomuna_auth.set_internal_thread_mark(pg_temp.k(622),'fixture-message-22',pg_temp.k(1000),true,NULL);
+  PERFORM becomuna_auth.mark_internal_thread_read(pg_temp.k(622),'fixture-message-22',pg_temp.k(1000));
+  PERFORM becomuna_auth.set_internal_thread_mark(pg_temp.k(622),'fixture-message-22',pg_temp.k(1000),NULL,true);
+  PERFORM pg_temp.said((SELECT follow_up AND marked_unread AND unread_count=0
+    FROM becomuna_auth.list_my_message_inbox(pg_temp.k(622),'fixture-message-22',50,NULL,NULL) WHERE thread_id=pg_temp.k(1000)),'follow up and unread together');
+  PERFORM becomuna_auth.mark_internal_thread_read(pg_temp.k(622),'fixture-message-22',pg_temp.k(1000));
+  PERFORM pg_temp.said((SELECT follow_up AND NOT marked_unread
+    FROM becomuna_auth.list_my_message_inbox(pg_temp.k(622),'fixture-message-22',50,NULL,NULL) WHERE thread_id=pg_temp.k(1000)),'reading clears unread only');
+  PERFORM pg_temp.act(12);
+  PERFORM pg_temp.said((SELECT NOT follow_up AND NOT marked_unread
+    FROM becomuna_auth.list_my_message_inbox(pg_temp.k(612),'fixture-message-12',50,NULL,NULL) WHERE thread_id=pg_temp.k(1000)),'the other person sees a mark');
+  -- Classes: the teacher teaches one, a learner in it learns there, and the south class is neither's.
+  PERFORM pg_temp.said((SELECT string_agg(title||'|'||teaches||'|'||next_session_place,',') FROM becomuna_auth.list_my_message_classes(pg_temp.k(612),'fixture-message-12'))='North class|true|Room','the teacher''s classes');
+  PERFORM pg_temp.act(22);
+  PERFORM pg_temp.said((SELECT string_agg(title||'|'||teaches,',') FROM becomuna_auth.list_my_message_classes(pg_temp.k(622),'fixture-message-22'))='North class|false','the learner''s classes');
+  -- Announcements reach who they were sent to, across classes.
+  PERFORM pg_temp.act(12);
+  PERFORM becomuna_auth.post_class_announcement(pg_temp.k(612),'fixture-message-12',pg_temp.k(56),pg_temp.k(1950),'Trip','Bring a coat');
+  PERFORM pg_temp.said((SELECT is_own AND NOT unread AND notification_id IS NULL FROM becomuna_auth.list_my_class_announcements(pg_temp.k(612),'fixture-message-12',50,NULL)),'the author''s own announcement');
+  PERFORM pg_temp.act(22);
+  PERFORM pg_temp.said((SELECT unread AND NOT is_own AND class_title='North class' FROM becomuna_auth.list_my_class_announcements(pg_temp.k(622),'fixture-message-22',50,NULL)),'the learner''s announcement');
+  PERFORM pg_temp.act(24);
+  PERFORM pg_temp.said(NOT EXISTS(SELECT 1 FROM becomuna_auth.list_my_class_announcements(pg_temp.k(624),'fixture-message-24',50,NULL)),'another class sees the announcement');
   -- The notice stays on the conversation for both of them, and only there.
   FOREACH n IN ARRAY ARRAY[12,22] LOOP
     PERFORM pg_temp.act(n);
@@ -176,7 +212,7 @@ END $$;
 RESET ROLE;
 DO $$ BEGIN
   -- A guardian is told nothing extra by reading or by a new message.
-  PERFORM pg_temp.said((SELECT count(*) FROM notifications WHERE person_id=pg_temp.k(30))=2,'the guardian was notified about the child''s messages');
+  PERFORM pg_temp.said((SELECT count(*) FROM notifications WHERE person_id=pg_temp.k(30) AND kind<>'announcement')=2,'the guardian was notified about the child''s messages');
 END $$;
 -- The child leaves the school: still readable. The authority ends: closed at once.
 UPDATE enrollments SET state='withdrawn', ends_at=now() WHERE person_id=pg_temp.k(22);
