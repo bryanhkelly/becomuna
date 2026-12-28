@@ -14,7 +14,7 @@ Assigned primary facilitator, teacher, participants and authorized device users.
 
 Run opening/closure, pairing, classroom display, activity release, responses and device recovery. Supervised rooms add staff duty, learner room presence from the Class roster, handoff and authorized pickup.
 
-A room's primary and backup are people a manager approved for that program, under Teaching on their record. Approval needs a placement, the Room facilitator role and a current clearance someone else verified; nobody approves themself. It ends with the clearance or on the chosen date. Withdrawing it frees rooms they have not checked in to, and leaves the room they are on duty in until a handover. On duty, they receive and release the learners on that room's roster. This needs the unregistered candidate `room-supervisors` and is not live until it is allocated and applied.
+A room's primary and backup are people a manager approved for that program, under Teaching on their record. Approval needs a placement, the Room facilitator role and a current clearance someone else verified; nobody approves themself. It ends with the clearance or on the chosen date. Withdrawing it frees rooms they have not checked in to, and leaves the room they are on duty in until a handover. On duty, they receive and release the learners on that room's roster. This needs migration `0235-room-supervisors`.
 
 ## Business rules
 

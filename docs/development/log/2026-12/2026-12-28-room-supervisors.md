@@ -2,7 +2,7 @@
 
 Date: 2026-12-28 UTC. Product owner directed: "start on approving room supervisors", then "skip the full verify, checks and tests and merge and migrate". Base: main `4e7eebdf`.
 
-Status: implemented as the unregistered candidate `candidates/room-supervisors.sql`. Not merged to main and not applied to primary. `0235-room-supervisors` is allocated to it on main. It is registered once `0234-program-sites-and-requests` is in the manifest, and applied once 0231 to 0234 are on primary.
+Status: registered as `0235-room-supervisors`. Not merged to main and not applied to primary: the product owner directed that it follow the 0234 release ("merge and migrate 0235 once 0234 is live").
 
 ## Why
 
@@ -19,7 +19,7 @@ A room needs a primary and a backup supervisor who are each approved for it. Not
 
 ## Verification
 
-- `room-supervisors-scenario.sql` passes on a disposable database with the candidate, under the restricted role: blockers, who may approve, unusable clearances, exact and changed repeats, handover by the backup, withdrawal on and off duty, revoked clearances, another organization and direct access.
+- `scenarios/room_supervisors.sql` passes on a disposable database migrated to 0235, under the restricted role: blockers, who may approve, unusable clearances, exact and changed repeats, handover by the backup, withdrawal on and off duty, revoked clearances, another organization and direct access.
 - `room-supervisors.test.ts` passes over HTTP, creating its state through the API.
 - `room-supervision.test.ts` covers the wording of each state.
 - Not run, as the product owner directed: the full suites and the browser regression. No browser journey covers the new section yet, and the classroom browser fixture still inserts its approvals by SQL.
@@ -32,7 +32,7 @@ A room needs a primary and a backup supervisor who are each approved for it. Not
 
 ## Remaining work
 
-- Register `0235-room-supervisors` after 0234, apply it to primary, then merge and release.
+- Apply `0235-room-supervisors` to primary, then merge and release.
 - Add a browser journey, and have the classroom fixture approve its supervisors through the product.
 
 ## References

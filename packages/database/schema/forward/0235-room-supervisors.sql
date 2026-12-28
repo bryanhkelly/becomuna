@@ -1,6 +1,5 @@
 -- Approving room supervisors (WS-PRODUCT-COHESION, product-owner directed,
--- December 28). Unregistered
--- candidate: it holds no migration id until one is allocated on main.
+-- December 28).
 --
 -- Room supervision was complete but could not be used: a person supervises a
 -- room only with a current eligible decision, and nothing recorded one.
