@@ -140,7 +140,9 @@ export async function runDispatchPass(
       failures.push(error);
     }
   }
-  if (provider && origin && !options.stopping?.()) {
+  // A stopping pass claims nothing, yet each configured lane still reports its
+  // empty result; null means the lane is not configured or was not reached.
+  if (provider && origin) {
     const send = (repository: CampaignDispatchRepository) =>
       dispatchCampaignEmails(
         {
@@ -162,19 +164,20 @@ export async function runDispatchPass(
           ...(unsubscribeOrigin ? { unsubscribeOrigin } : {}),
         }),
       );
-      if (notifications && !campaigns.stopped && !options.stopping?.()) {
+      if (notifications && !campaigns.stopped) {
         notificationResult = await send(
           createNotificationDispatchRepository(database, notifications),
         );
-        if (!notificationResult.stopped && !options.stopping?.()) {
-          digestsAssembled = await assembleNotificationDigests(
-            database,
-            digestAssemblyBatch,
-          );
+        if (!notificationResult.stopped) {
+          if (!options.stopping?.())
+            digestsAssembled = await assembleNotificationDigests(
+              database,
+              digestAssemblyBatch,
+            );
           digestResult = await send(
             createNotificationDigestRepository(database, notifications),
           );
-          if (!digestResult.stopped && !options.stopping?.())
+          if (!digestResult.stopped)
             guestResult = await send(
               createGuestInvitationDispatchRepository(database, notifications),
             );
