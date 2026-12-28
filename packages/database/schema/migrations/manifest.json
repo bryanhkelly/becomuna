@@ -2384,6 +2384,17 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0235-room-supervisors and recorded its artifact checksum",
       "skippedMessage": "skipped 0235-room-supervisors; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0236-source-labels-and-class-clash-notices",
+      "sql": "0236-source-labels-and-class-clash-notices.sql",
+      "modelSha256": "15bfab627b7e2e183dd669d16c839af4b28d39b1794402cdc3ffbb87833cd64e",
+      "schemaSha256": "d4b593abf3dc3c25bd60bc1553e2338fc6a188ee868eff22439e032dec30b362",
+      "artifact": "../forward/0236-source-labels-and-class-clash-notices.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0236-source-labels-and-class-clash-notices and recorded its artifact checksum",
+      "skippedMessage": "skipped 0236-source-labels-and-class-clash-notices; recorded checksum matches the forward artifact",
+      "releaseFirst": true
     }
   ]
 }
