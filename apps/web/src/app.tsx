@@ -469,6 +469,8 @@ function RouteFocus() {
   const location = useLocation();
   useEffect(() => {
     window.requestAnimationFrame(() => {
+      // Moving focus would close a menu the person opened while the page loaded.
+      if (document.querySelector('[role="menu"]:popover-open')) return;
       document.querySelector<HTMLElement>('#main-content h1')?.focus();
     });
   }, [location.pathname]);
