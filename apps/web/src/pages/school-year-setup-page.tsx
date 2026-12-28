@@ -1,5 +1,6 @@
 import { Stack } from '@becomuna/brentwood';
 import { SchoolYearSetupPage as SchoolYearView } from '@becomuna/brentwood/pages';
+import { GraduationRequirementsPanel } from '../components/graduation.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { dateField } from '../components/school-operations.js';
 import { unwrap } from '../lib/api.js';
@@ -11,7 +12,9 @@ import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { schoolCalendarRange } from '../lib/school-calendar.js';
 
 export function SchoolYearSetupPage() {
-  const { client, headers, scopeKey, operationId } = useScopedSdk();
+  const { client, headers, scopeKey, session, operationId } = useScopedSdk();
+  const issuesRecords =
+    session?.workspace.capabilities.includes('issue_academic_record') === true;
   const activation = useSdkMutation<unknown>();
   const years = useSdkQuery(
     `${scopeKey}:academic-year-studio:${operationId ?? 'none'}`,
@@ -178,6 +181,9 @@ export function SchoolYearSetupPage() {
                 );
               }}
             />
+            {operationId && issuesRecords ? (
+              <GraduationRequirementsPanel operationId={operationId} />
+            ) : null}
           </Stack>
         ),
       }}

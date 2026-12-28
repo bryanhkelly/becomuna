@@ -6,6 +6,7 @@ import {
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
+import { RecordFileButton } from './record-file-button.js';
 import { transcriptGradeLabel } from '../lib/learner-records.js';
 import { formatDateTime } from '../lib/format.js';
 
@@ -93,6 +94,10 @@ export function AcademicTranscriptRecord({
         Student number: <strong>{snapshot.student_number}</strong>
       </p>
       <p>Issued {formatDateTime(transcript.issuedAt)}</p>
+      <RecordFileButton
+        issuanceId={transcript.id}
+        label="Download transcript"
+      />
       <StatusBadge>
         {superseded
           ? 'Superseded in returned history'

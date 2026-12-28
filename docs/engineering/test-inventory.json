@@ -1114,7 +1114,7 @@
     {
       "path": "apps/api/tests/integration/reference-workflows.test.ts",
       "layer": "business_workflow",
-      "rawWriteBaseline": 79,
+      "rawWriteBaseline": 74,
       "ownHarness": false,
       "note": "COM-02 still inserts a device connection: online live classes have no join operation (see missingOperations)."
     },

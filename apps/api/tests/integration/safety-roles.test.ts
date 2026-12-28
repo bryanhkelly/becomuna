@@ -118,6 +118,56 @@ void test(
       const forSite = await give('safeguarding_team', 'site');
       assert.notEqual(forSite.response.status, 201);
 
+      // Turning official records on is a manager's reviewed decision.
+      const recordsPath =
+        '/api/v1/organizations/{organizationId}/official-records';
+      const records = async () =>
+        (
+          await client.GET(recordsPath, { headers, params: { path } })
+        ).data?.items.find((item) => item.operationId === operationId);
+      const keepRecords = (enabled: boolean, reviewed = true) =>
+        client.PUT(`${recordsPath}/{operationId}`, {
+          headers,
+          params: { path: { organizationId, operationId } },
+          body: {
+            enabled,
+            ...(reviewed
+              ? {
+                  reviewerName: 'Dr Lee',
+                  reviewerRole: 'Registrar',
+                  reviewedOn: '2026-01-15',
+                }
+              : {}),
+            idempotencyKey: randomUUID(),
+          },
+        });
+      const requirement = () =>
+        client.POST(
+          '/api/v1/operations/{operationId}/graduation-requirements',
+          {
+            headers,
+            params: { path: { operationId } },
+            body: {
+              requirements: [{ title: 'Portfolio' }],
+              idempotencyKey: randomUUID(),
+            },
+          },
+        );
+      assert.equal((await records())?.enabled, false);
+      assert.notEqual((await requirement()).response.status, 200);
+      assert.equal((await keepRecords(true, false)).response.status, 422);
+      assert.equal((await keepRecords(true)).response.status, 200);
+      const kept = await records();
+      assert.deepEqual(
+        [kept?.enabled, kept?.inUse, kept?.reviewerName, kept?.reviewedOn],
+        [true, false, 'Dr Lee', '2026-01-15'],
+      );
+      assert.equal((await keepRecords(false, false)).response.status, 200);
+      assert.equal((await records())?.enabled, false);
+      await signInGrace();
+      await refused(keepRecords(true));
+      await signIn('staff-a');
+
       // Each role opens its own work only.
       const health = await give('health_staff', 'operation');
       assert.equal(health.response.status, 201, JSON.stringify(health.error));

@@ -4,6 +4,7 @@ import { formatDateTime } from '../lib/format.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { CollectionState } from './collection-state.js';
+import { GraduationProgress } from './graduation.js';
 import {
   CredentialReleasePanel,
   DiplomaPanel,
@@ -31,6 +32,15 @@ export function StudentRecordRequests({
     <Stack>
       {can('issue_academic_record') ? (
         <>
+          {studentRecordIds.map((id) => (
+            <Panel key={id} title="Graduation progress">
+              <GraduationProgress
+                operationId={operationId}
+                studentRecordId={id}
+                canConfirm
+              />
+            </Panel>
+          ))}
           <Panel
             title="Diploma"
             description="Issued once an approved graduation decision is recorded."

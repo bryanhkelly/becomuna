@@ -5,6 +5,7 @@ import { formatDateTime } from '../lib/format.js';
 import { transcriptGradeLabel } from '../lib/learner-records.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { ReleasedFileButton } from './record-file-button.js';
 import { RecordAction, RecordList } from './school-operations.js';
 
 interface OpenedRecord {
@@ -106,6 +107,12 @@ export function CredentialReleaseList() {
                   );
                   setOpened((current) => ({ ...current, [item.id]: result }));
                 }}
+              />
+            ) : null}
+            {item.canOpen && item.kind !== 'report_card' ? (
+              <ReleasedFileButton
+                releaseId={item.id}
+                label={`Download ${recordKindLabel(item.kind).toLowerCase()}`}
               />
             ) : null}
           </Stack>
