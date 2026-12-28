@@ -34,5 +34,5 @@ Status: **implemented and verified on a disposable database. `0227-teaching-and-
 - [Schema](../../../../packages/database/schema/forward/0227-teaching-and-learning.sql)
 - [Integration test](../../../../apps/api/tests/integration/support/returns-and-keys-journey.ts)
 - [Return and accept late](../../../../apps/web/src/components/reopen-work.tsx)
-- [Missing work](../../../../apps/web/src/components/missing-work-rule.tsx)
+- [Missing work](../../../../apps/web/src/components/missing-work-settings.tsx)
 - [Scoring page](../../../../apps/web/src/pages/assessment-scoring-page.tsx)

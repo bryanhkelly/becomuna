@@ -379,11 +379,7 @@ export function RegistrarPage() {
           <ReportCardAdministration
             key={scopeKey}
             operationId={operationId}
-            classes={[
-              ...new Set(
-                (placements.data?.items ?? []).map((row) => row.classId),
-              ),
-            ].map((id) => ({ id, title: id }))}
+            organizationId={organizationId}
           />
         ),
         transcripts: queryView(transcripts, 'Loading issued transcripts.'),

@@ -2,7 +2,7 @@
 
 Date: 2026-12-28. Product-owner directed: "continue the work and fully complete it", then "skip the full verify, checks and tests and merge and migrate", after the list of admissions, enrollment, learning and teaching gaps against CAN OS (`e8a513c`). Capability `CAP-005`.
 
-Status: **implemented and checked on disposable databases. `0234-program-sites-and-requests` is registered. The product owner directed the merge to main without waiting for CI; `verify` and `browser-regression` had not run on this code.**
+Status: **implemented and checked on disposable databases. `0234-program-sites-and-requests` is on primary since 2026-12-28 09:12 UTC. The product owner directed the merge to main without waiting for CI; `verify` and `browser-regression` had not run on this code.**
 
 ## Meaningful changes
 
@@ -28,8 +28,9 @@ Status: **implemented and checked on disposable databases. `0234-program-sites-a
 ## Verification
 
 - `program-sites-and-requests.test.ts` runs the API as `becomuna_api_runtime`: sites, seats, the checklist, a correction asked and answered with outsiders refused, and lesson content fixed once approved. `gradebook.test.ts`, `learning-journeys.test.ts` and `instruction-delivery.test.ts` cover grade review, the reopened file and captions. They passed.
-- The database scenarios passed, with a new one for a site where a class meets, and a fresh and an upgraded catalog matched. Both ran while the migration was registered as `0231` in a copy.
+- The database scenarios passed, with a new one for a site where a class meets, and a fresh and an upgraded catalog matched. Both ran while the migration was registered under a temporary number in a copy.
 - The owner stopped the full integration run: at least 22 tests of one of its three groups had passed and no test had failed.
+- Primary (Neon project `bitter-shadow-86164679`) received it as one guarded statement: the runner's lock, `0233` as the last ledger row with its checksums, the artifact's SHA-256, then the artifact and its ledger row together. The same statement was rehearsed on a disposable database at `0233`. A read showed 234 rows, model `107b1301ae2ca1b857295c428c73f3b323ffbd61fb61c2a8cb3c010622d87a32`, schema `a663e5baa33607611167c2bdd12c0177486e2a42a836f8248201fdfec76f6636`, and no access to the new tables for `becomuna_app`.
 - **Not run:** the new browser journey, the reporting upgrade check, and both CI jobs. Nobody has opened the new pages in a browser.
 
 ## Remaining work

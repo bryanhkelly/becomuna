@@ -18,5 +18,5 @@ export function selectCurriculumActivity(
 }
 
 export function releasedGradeValue(points: string | null): string {
-  return points === null ? 'No released grade' : points;
+  return points === null ? 'No score' : points;
 }

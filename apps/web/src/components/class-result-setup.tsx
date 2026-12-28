@@ -1,11 +1,11 @@
-import { Notice, Panel, RecordFacts } from '@becomuna/brentwood';
+import { Notice, Panel, RecordFacts, Stack } from '@becomuna/brentwood';
 import { unwrap } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
 import {
   gradeBandsText,
-  gradingSettingsFields,
   gradingSettingsFrom,
   parseGradeBands,
+  waitingWorkFields,
 } from '../lib/grading.js';
 import {
   localDateTimeInput,
@@ -13,6 +13,7 @@ import {
 } from '../lib/personal-calendar.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { MissingWorkSettings } from './missing-work-settings.js';
 import { formText, OperationForm } from './operation-form.js';
 
 const path = '/api/v1/classes/{classId}/class-result';
@@ -42,114 +43,131 @@ export function ClassResultSetup({
   if (setup.error instanceof Error)
     return <Notice tone="danger">{setup.error.message}</Notice>;
   if (!data) return <p>Loading the class result.</p>;
+  const settings = data.settings ?? data.defaultSettings;
+  const missingWork = (
+    <MissingWorkSettings
+      classId={classId}
+      result={data}
+      refresh={setup.refetch}
+    />
+  );
   if (data.institutionManaged)
     return (
-      <Notice tone="info">
-        Your institution sets how this class is graded.
-      </Notice>
+      <Stack>
+        <Notice tone="info">
+          Your institution sets how this class is graded.
+        </Notice>
+        {missingWork}
+      </Stack>
     );
   return (
-    <Panel
-      title="Class result"
-      description="How this class works out a result for learners who are not taking it for credit. It is not an official academic grade."
-    >
-      {data.finalized ? (
-        <>
-          <RecordFacts
-            columns={3}
-            items={[
-              { label: 'Name', value: data.title ?? 'Class result' },
-              {
-                label: 'Work counted',
-                value:
-                  data.startsAt && data.endsAt
-                    ? `${formatDateTime(data.startsAt)} to ${formatDateTime(data.endsAt)}`
-                    : 'Not set',
-              },
-              {
-                label: 'Results',
-                value: data.bands
-                  .map((band) => `${band.label}: ${band.minPercent}%`)
-                  .join(' · '),
-              },
-            ]}
-          />
-          <Notice tone="info">
-            A learner has a final result, so these rules can no longer change.
-          </Notice>
-        </>
-      ) : (
-        <OperationForm
-          fields={[
-            {
-              name: 'title',
-              label: 'Name of the result',
-              required: true,
-              initialValue: data.title ?? 'Class result',
-            },
-            {
-              name: 'bands',
-              label: 'Results and their lowest percentage',
-              description:
-                'One per line, such as "Pass: 70". Include one that starts at 0.',
-              type: 'textarea',
-              required: true,
-              initialValue: data.bands.length
-                ? gradeBandsText(data.bands)
-                : 'Pass: 70\nNot yet: 0',
-            },
-            {
-              name: 'startsAt',
-              label: 'Count work due from',
-              type: 'datetime-local',
-              required: true,
-              ...(data.startsAt
-                ? { initialValue: localDateTimeInput(data.startsAt) }
-                : {}),
-            },
-            {
-              name: 'endsAt',
-              label: 'Count work due before',
-              type: 'datetime-local',
-              required: true,
-              ...(data.endsAt
-                ? { initialValue: localDateTimeInput(data.endsAt) }
-                : {}),
-            },
-            ...(data.defaultsLocked
-              ? []
-              : gradingSettingsFields(data.settings ?? data.defaultSettings)),
-          ]}
-          submitLabel="Save class result"
-          successLabel="Class result saved."
-          renderResult={() => null}
-          refresh={[setup.refetch, onSaved]}
-          onSubmit={async (values) =>
-            unwrap(
-              await client.POST(path, {
-                headers,
-                params: { path: { classId } },
-                body: {
-                  title: formText(values['title']).trim(),
-                  bands: parseGradeBands(formText(values['bands'])),
-                  startsAt: localDateTimeInstant(values['startsAt']),
-                  endsAt: localDateTimeInstant(values['endsAt']),
-                  ...(data.defaultsLocked
-                    ? {}
-                    : { settings: gradingSettingsFrom(values) }),
-                  idempotencyKey: formText(values['idempotencyKey']),
+    <Stack>
+      <Panel
+        title="Class result"
+        description="How this class works out a result for learners who are not taking it for credit. It is not an official academic grade."
+      >
+        {data.finalized ? (
+          <>
+            <RecordFacts
+              columns={3}
+              items={[
+                { label: 'Name', value: data.title ?? 'Class result' },
+                {
+                  label: 'Work counted',
+                  value:
+                    data.startsAt && data.endsAt
+                      ? `${formatDateTime(data.startsAt)} to ${formatDateTime(data.endsAt)}`
+                      : 'Not set',
                 },
-              }),
-            )
-          }
-        />
-      )}
-      {data.defaultsLocked && !data.finalized ? (
-        <Notice tone="info">
-          Your organization or program sets how missing and ungraded work
-          counts.
-        </Notice>
-      ) : null}
-    </Panel>
+                {
+                  label: 'Results',
+                  value: data.bands
+                    .map((band) => `${band.label}: ${band.minPercent}%`)
+                    .join(' · '),
+                },
+              ]}
+            />
+            <Notice tone="info">
+              A learner has a final result, so these rules can no longer change.
+            </Notice>
+          </>
+        ) : (
+          <OperationForm
+            fields={[
+              {
+                name: 'title',
+                label: 'Name of the result',
+                required: true,
+                initialValue: data.title ?? 'Class result',
+              },
+              {
+                name: 'bands',
+                label: 'Results and their lowest percentage',
+                description:
+                  'One per line, such as "Pass: 70". Include one that starts at 0.',
+                type: 'textarea',
+                required: true,
+                initialValue: data.bands.length
+                  ? gradeBandsText(data.bands)
+                  : 'Pass: 70\nNot yet: 0',
+              },
+              {
+                name: 'startsAt',
+                label: 'Count work due from',
+                type: 'datetime-local',
+                required: true,
+                ...(data.startsAt
+                  ? { initialValue: localDateTimeInput(data.startsAt) }
+                  : {}),
+              },
+              {
+                name: 'endsAt',
+                label: 'Count work due before',
+                type: 'datetime-local',
+                required: true,
+                ...(data.endsAt
+                  ? { initialValue: localDateTimeInput(data.endsAt) }
+                  : {}),
+              },
+              ...(data.defaultsLocked ? [] : waitingWorkFields(settings)),
+            ]}
+            submitLabel="Save class result"
+            successLabel="Class result saved."
+            renderResult={() => null}
+            refresh={[setup.refetch, onSaved]}
+            onSubmit={async (values) =>
+              unwrap(
+                await client.POST(path, {
+                  headers,
+                  params: { path: { classId } },
+                  body: {
+                    title: formText(values['title']).trim(),
+                    bands: parseGradeBands(formText(values['bands'])),
+                    startsAt: localDateTimeInstant(values['startsAt']),
+                    endsAt: localDateTimeInstant(values['endsAt']),
+                    ...(data.defaultsLocked
+                      ? {}
+                      : {
+                          settings: gradingSettingsFrom({
+                            ...settings,
+                            ...values,
+                          }),
+                        }),
+                    idempotencyKey: formText(values['idempotencyKey']),
+                  },
+                }),
+              )
+            }
+          />
+        )}
+        {data.defaultsLocked && !data.finalized ? (
+          <Notice tone="info">
+            Your organization or program sets how work without a grade or a due
+            date counts.
+          </Notice>
+        ) : null}
+      </Panel>
+      {missingWork}
+    </Stack>
   );
 }

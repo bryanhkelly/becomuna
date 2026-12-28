@@ -6,7 +6,9 @@ import {
   gradeNumber,
   gradingSettingsFields,
   gradingSettingsFrom,
+  missingWorkFields,
   parseGradeBands,
+  recordingDays,
 } from '../src/lib/grading.js';
 
 void test('grade thresholds round-trip and refuse an incomplete scale', () => {
@@ -64,4 +66,27 @@ void test('a current grade reads plainly', () => {
     currentGradeLabel({ percentage: '86.67', label: 'Pass' }),
     'Pass (86.67%)',
   );
+});
+
+void test('one number of days serves counting and automatic recording', () => {
+  const settings = {
+    missing: 'zero',
+    missingPercent: null,
+    missingGraceDays: 2,
+    ungraded: 'block',
+    undated: 'block',
+  } as const;
+  assert.deepEqual(
+    missingWorkFields(settings).map((field) => field.name),
+    ['missing', 'missingPercent', 'missingGraceDays'],
+  );
+  // A class that cannot choose how it counts still says when it is recorded.
+  const [days] = missingWorkFields(settings, false);
+  assert.equal(days?.name, 'missingGraceDays');
+  assert.equal(days?.initialValue, 2);
+  assert.equal(days?.validate?.('14', { record: true }), undefined);
+  assert.match(days?.validate?.('15', { record: true }) ?? '', /14 days/);
+  assert.equal(days?.validate?.('15', { record: false }), undefined);
+  // A wait that is not whole days never becomes shorter.
+  assert.deepEqual([0, 1, 24, 25, 336].map(recordingDays), [0, 1, 1, 2, 14]);
 });

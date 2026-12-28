@@ -1,0 +1,280 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import process from 'node:process';
+import { fileURLToPath, URL } from 'node:url';
+
+const classId = '1000000e-0000-4000-8000-000000000001';
+const institutionClassId = '1000000e-0000-4000-8000-000000000002';
+const theo = '1000000d-0000-4000-8000-000000000070';
+
+/** A datetime-local value some days from now, in the browser's own zone. */
+const localTime = (page, days) =>
+  page.evaluate((offset) => {
+    const date = new Date(Date.now() + offset * 86_400_000);
+    date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+    return date.toISOString().slice(0, 16);
+  }, days);
+
+/**
+ * A teacher sets how missing work is recorded and counted on one screen,
+ * grades offline work and an assessment, and finalizes the class result. The
+ * learner's guardian reads it, and the registrar publishes a policy the
+ * teacher then cannot change.
+ */
+export async function runGradebookJourney({
+  database,
+  webUrl,
+  evidence,
+  openPage,
+  assertWorkspace,
+  inspect,
+  coverage,
+  visited,
+}) {
+  const psql = (...args) =>
+    execFileSync(
+      'psql',
+      ['-d', database, '-v', 'ON_ERROR_STOP=1', '-X', ...args],
+      { encoding: 'utf8' },
+    ).trim();
+  psql(
+    '-q',
+    '-f',
+    fileURLToPath(
+      new URL(
+        '../packages/database/schema/fixtures/gradebook_browser.sql',
+        import.meta.url,
+      ),
+    ),
+  );
+  const saved = () =>
+    psql(
+      '-At',
+      '-c',
+      `SELECT concat_ws(':', r.active, r.after_hours, v.rules->>'missing',
+          v.rules->>'missingPercent', v.rules->>'missingGraceDays', v.rules->>'undated')
+         FROM class_grading_policies b
+         JOIN grading_policy_versions v ON v.id = b.policy_version_id
+         LEFT JOIN class_missing_work_rules r ON r.class_id = b.class_id
+        WHERE b.class_id = '${classId}'`,
+    );
+  const visit = async (page, destination) => {
+    await page.goto(webUrl + destination);
+    await assertWorkspace(page);
+  };
+  const capture = async (page, persona, name) => {
+    for (const width of [390, 1440]) {
+      await inspect(page, `${persona} ${name}`, width);
+      await page.screenshot({
+        path: `${evidence}/${name}-${width}.png`,
+        fullPage: true,
+      });
+    }
+  };
+  const teaching = `/teaching/classes/${classId}`;
+  const teacher = await openPage('teacher');
+  const main = teacher.getByRole('main');
+
+  // The outstanding work list leads to the one place missing work is set up.
+  await visit(teacher, `${teaching}?view=grades`);
+  await main.getByText('Browser essay · Theo Minor').waitFor();
+  await main
+    .getByRole('link', {
+      name: 'Choose when work becomes missing and how it counts',
+    })
+    .click();
+  await teacher.waitForURL(
+    (url) => url.searchParams.get('view') === 'period-grades',
+  );
+  await main
+    .getByText(/^Save the class result above to choose how missing work counts/)
+    .waitFor();
+  const counts = main.getByRole('combobox', { name: /^Missing work/ });
+  assert.equal(await counts.count(), 0, 'counting needs a class result first');
+  await main
+    .getByLabel(/^Count work due from/)
+    .fill(await localTime(teacher, -30));
+  await main
+    .getByLabel(/^Count work due before/)
+    .fill(await localTime(teacher, 0));
+  await main.getByLabel(/^Work without a due date/).selectOption('exclude');
+  await main.getByRole('button', { name: 'Save class result' }).click();
+  await main.getByText('Class result saved.').waitFor();
+  await counts.waitFor();
+
+  // One number says when work is missing, and one save sets both effects.
+  const days = main.getByLabel(/^Days after the due time/);
+  const record = main.getByLabel(/^Record missing assignments automatically/);
+  const save = main.getByRole('button', { name: 'Save missing work settings' });
+  await counts.selectOption('percent');
+  await main.getByLabel(/^Percentage for missing work/).fill('50');
+  await days.fill('15');
+  await record.check();
+  await save.click();
+  await main
+    .getByText(/^Work can be recorded automatically up to 14 days/)
+    .first()
+    .waitFor();
+  await days.fill('2');
+  await save.click();
+  await main.getByText('Missing work settings saved.').waitFor();
+  assert.equal(saved(), 't:48:percent:50:2:exclude');
+  await teacher.reload();
+  await main.getByText(/^Recorded automatically since /).waitFor();
+  assert.equal(await counts.inputValue(), 'percent');
+  assert.equal(await days.inputValue(), '2');
+  assert.equal(await record.isChecked(), true);
+  // Saving the class result again keeps what this screen set.
+  await main.getByRole('button', { name: 'Save class result' }).click();
+  await main.getByText('Class result saved.').waitFor();
+  assert.equal(saved(), 't:48:percent:50:2:exclude');
+  await capture(teacher, 'teacher', 'gradebook-missing-work');
+
+  // Offline work is scored, and an assessment nobody can score is excused.
+  await visit(teacher, `${teaching}?view=grades`);
+  await main.getByLabel(/^Name of the work/).fill('Browser paper test');
+  await main.getByLabel(/^Points possible/).fill('50');
+  await main.getByLabel(/^Due or held/).fill(await localTime(teacher, -1));
+  await main.getByRole('button', { name: 'Add work' }).click();
+  await main.getByText('Work added.').waitFor();
+  const openResult = async (work) => {
+    await main
+      .getByRole('button', { name: `Open results for ${work}` })
+      .first()
+      .click();
+    await main
+      .getByRole('button', { name: 'Record result for Theo Minor' })
+      .first()
+      .click();
+  };
+  const recordResult = main.getByRole('button', {
+    name: 'Record result',
+    exact: true,
+  });
+  await openResult('Browser paper test');
+  await main.getByLabel(/^Points out of 50/).fill('40');
+  await recordResult.click();
+  await main.getByText('Result recorded.').waitFor();
+  await openResult('Browser quiz');
+  await main.getByText(/^Scores come from the assessment\./).waitFor();
+  const outcome = main.getByRole('combobox', { name: /^Result/ });
+  assert.equal(
+    await outcome.locator('option[value="scored"]').count(),
+    0,
+    'an assessment is scored only from its result',
+  );
+  await outcome.selectOption('excused');
+  await recordResult.click();
+  await main.getByText('Give a reason.').first().waitFor();
+  await main.getByRole('textbox', { name: /^Reason/ }).fill('Absent that week');
+  await recordResult.click();
+  await main.getByText('Result recorded.').waitFor();
+  // 40 of 50, and half of the essay's 10 points because it is missing.
+  await main
+    .getByRole('row', { name: /Theo Minor.*Pass \(75%\)/ })
+    .first()
+    .waitFor();
+  await capture(teacher, 'teacher', 'gradebook-results');
+
+  await visit(teacher, `${teaching}?view=period-grades`);
+  const finalize = async () => {
+    const select = main.getByLabel('Grade to finalize');
+    await select
+      .locator('option', { hasText: 'Class result' })
+      .first()
+      .waitFor({ state: 'attached' });
+    await select.selectOption({ index: 1 });
+    await main
+      .getByRole('row', { name: /Theo Minor/ })
+      .getByRole('button', { name: 'Select' })
+      .click();
+    await main.getByRole('button', { name: 'Finalize selected (1)' }).click();
+    await main.getByText('1 grade finalized.').waitFor();
+  };
+  await finalize();
+  await teacher.reload();
+  await main
+    .getByText(/how missing work counts can no longer change/)
+    .waitFor();
+  assert.equal(await counts.count(), 0);
+  await record.uncheck();
+  await save.click();
+  await main.getByText('Missing work settings saved.').waitFor();
+  assert.equal(saved(), 'f:48:percent:50:2:exclude');
+
+  // Theo's guardian reads the same grade.
+  const guardian = await openPage('guardian');
+  await visit(guardian, `/family/classes/${classId}/grades?learnerId=${theo}`);
+  await guardian.getByText('Current grade').first().waitFor();
+  await guardian.getByText('Pass (75%)').first().waitFor();
+  const standing = guardian
+    .getByRole('main')
+    .locator('dl')
+    .filter({ hasText: 'Current grade' })
+    .first();
+  assert.match(
+    (await standing.innerText()).replace(/\s+/g, ' '),
+    /45 of 60 .*Graded 1 Missing 1 Excused 1/i,
+  );
+  assert.equal(await guardian.getByText('Ada Learner').count(), 0);
+  await capture(guardian, 'guardian', 'gradebook-guardian');
+
+  // The registrar's own rules reach the policy list and close the teacher's.
+  const registrar = await openPage('registrar');
+  const office = registrar.getByRole('main');
+  await visit(registrar, '/registrar');
+  const classChoice = office.locator('#report-card-class');
+  await classChoice.click();
+  await classChoice.fill('Browser institution');
+  await registrar
+    .getByRole('option')
+    .filter({ hasText: 'Browser institution Class' })
+    .first()
+    .click();
+  await office
+    .getByLabel(/^Institutional policy name/)
+    .fill('Browser fall policy');
+  await office
+    .getByLabel(/^Effective from/)
+    .fill(await localTime(registrar, -30));
+  await office
+    .getByLabel(/^Effective until/)
+    .fill(await localTime(registrar, 30));
+  await office.getByLabel(/^Approved grade thresholds/).fill('A: 90\nB: 0');
+  await office
+    .getByLabel(/^Rules for missing and waiting work/)
+    .selectOption('own');
+  await office
+    .getByRole('combobox', { name: /^Missing work/ })
+    .selectOption('zero');
+  await office.getByLabel(/^Days after the due time/).fill('3');
+  await office
+    .getByRole('button', { name: 'Publish Class grading policy' })
+    .click();
+  await office.getByText('Institutional grading policy published.').waitFor();
+  await office
+    .getByText(/^Missing: Counts as zero after 3 days/)
+    .first()
+    .waitFor();
+  await capture(registrar, 'registrar', 'gradebook-registrar-policy');
+  await visit(
+    teacher,
+    `/teaching/classes/${institutionClassId}?view=period-grades`,
+  );
+  await main
+    .getByText('Your institution sets how missing work counts in this class.')
+    .waitFor();
+  assert.equal(await counts.count(), 0);
+  await record.waitFor();
+
+  for (const [persona, destination] of [
+    ['teacher', '/teaching/classes/:classId?view=grades'],
+    ['teacher', '/teaching/classes/:classId?view=period-grades'],
+    ['guardian', '/family/classes/:classId/grades'],
+    ['registrar', '/registrar'],
+  ]) {
+    coverage.push({ persona, destination, check: 'gradebook' });
+    visited.add(destination);
+  }
+  process.stdout.write('Gradebook browser journeys passed.\n');
+}

@@ -364,6 +364,47 @@ void test(
         assert.equal(readback.data?.checkpointId, checkpointId);
         assert.equal(readback.data?.settings?.missing, 'percent');
 
+        // One command sets when work is missing, how it counts and whether it
+        // is recorded; if any part is refused, none of it is kept.
+        const rule = '/api/v1/classes/{classId}/missing-work-rule' as const;
+        const combined = (key: string, afterHours: number, missing: 'zero') =>
+          client.POST(setup, {
+            ...classPath,
+            body: {
+              ...body,
+              settings: { missing, missingGraceDays: 2 },
+              recordMissing: { active: true, afterHours },
+              idempotencyKey: key,
+            },
+          });
+        const refused = await client.POST(setup, {
+          ...classPath,
+          body: {
+            ...body,
+            endsAt: hoursAgo(24 * 31),
+            recordMissing: { active: true, afterHours: 48 },
+            idempotencyKey: 'writing-missing-refused',
+          },
+        });
+        assert.equal(refused.response.status, 422);
+        assert.equal((await client.GET(rule, classPath)).data?.active, false);
+        const both = await combined('writing-missing-both', 48, 'zero');
+        assert.equal(both.response.status, 200, JSON.stringify(both.error));
+        const recording = await client.GET(rule, classPath);
+        assert.equal(recording.data?.active, true);
+        assert.equal(recording.data?.afterHours, 48);
+        const counting = await client.GET(setup, classPath);
+        assert.equal(counting.data?.checkpointId, checkpointId);
+        assert.equal(counting.data?.settings?.missing, 'zero');
+        assert.equal(counting.data?.settings?.missingGraceDays, 2);
+        const restored = await client.POST(setup, {
+          ...classPath,
+          body: { ...body, idempotencyKey: 'writing-class-result-restored' },
+        });
+        assert.equal(restored.response.status, 200);
+        // Leaving recording out keeps the teacher's choice.
+        assert.equal((await client.GET(rule, classPath)).data?.active, true);
+
         const checkpoint = {
           params: { path: { classId: WRITING, checkpointId } },
         };

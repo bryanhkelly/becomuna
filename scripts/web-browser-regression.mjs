@@ -18,6 +18,7 @@ import {
 } from './synthetic-native-personas.mjs';
 import { programSettingsJourney } from './program-settings-browser-journey.mjs';
 import { seedClassroomConnectBrowser } from './classroom-connect-browser-seed.mjs';
+import { runGradebookJourney } from './gradebook-browser-journey.mjs';
 
 // Reuse the migrated, seeded CI database and the shared native-auth fixtures.
 // Never run against a deployment or a shared database.
@@ -2984,6 +2985,33 @@ try {
               exact: true,
             }),
           });
+          // With one operation a registrar's role covers the organization, and
+          // no other level is offered.
+          await form.getByLabel(/^Role /).selectOption('registrar');
+          const places = form.getByLabel(/^Applies to/).locator('option');
+          await places
+            .filter({ hasText: 'Whole organization' })
+            .waitFor({ state: 'attached' });
+          await managerPage.waitForFunction(
+            () =>
+              ![...globalThis.document.querySelectorAll('option')].some(
+                (option) => option.textContent === 'Program operation',
+              ),
+          );
+          // An organization that runs separate programs chooses among them.
+          const answerStructure = async (multipleOperations) => {
+            const answered = await manager.client.PUT(
+              '/api/v1/organizations/{organizationId}/structure',
+              {
+                headers,
+                params: { path: { organizationId: scope.organizationId } },
+                body: { multipleSites: false, multipleOperations },
+              },
+            );
+            assert.equal(answered.response.status, 200);
+          };
+          await answerStructure(true);
+          await managerPage.reload();
           await form.getByLabel(/^Given name/).fill('Pending');
           await form.getByLabel(/^Family name/).fill('Registrar');
           await form.getByLabel(/^Email/).fill(email);
@@ -3029,6 +3057,7 @@ try {
             scope.operationId,
           );
           const invitation = await response.json();
+          await answerStructure(false);
           const staffRow = managerPage
             .getByRole('row')
             .filter({ hasText: email });
@@ -7093,6 +7122,17 @@ try {
     );
     visited.add('/organizations/:organizationId');
     process.stdout.write('Organization record browser journeys passed.\n');
+
+    await runGradebookJourney({
+      database: owner.toString(),
+      webUrl,
+      evidence,
+      openPage: openSchoolPage,
+      assertWorkspace,
+      inspect,
+      coverage,
+      visited,
+    });
   } finally {
     for (const context of schoolContexts) await context.close();
   }

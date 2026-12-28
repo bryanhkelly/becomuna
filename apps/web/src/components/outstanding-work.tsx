@@ -1,5 +1,6 @@
 import { Button, Panel } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
+import { Link } from 'react-router-dom';
 import { requestId, unwrap } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
 import { useOptionalSdkQuery } from '../lib/query.js';
@@ -7,7 +8,6 @@ import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { CollectionState } from './collection-state.js';
-import { MissingWorkRule } from './missing-work-rule.js';
 import { MutationNotice } from './mutation-notice.js';
 import { ReopenWork } from './reopen-work.js';
 
@@ -129,7 +129,9 @@ export function OutstandingWork({ classId }: { classId: string }) {
           ))}
         </ul>
       </CollectionState>
-      <MissingWorkRule classId={classId} refresh={outstanding.refetch} />
+      <Link to={`/teaching/classes/${classId}?view=period-grades`}>
+        Choose when work becomes missing and how it counts
+      </Link>
     </Panel>
   );
 }
