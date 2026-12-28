@@ -1,7 +1,7 @@
 import type { SiteSetupDetailsDraft } from '@becomuna/brentwood/pages';
 import { unwrap } from './api.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
-import { useSdkQuery } from './query.js';
+import { useOptionalSdkQuery } from './query.js';
 import { formErrors, useAdministrationForm } from './administration-form.js';
 
 type Address = Record<string, unknown> | null;
@@ -82,17 +82,16 @@ export function useSiteSetupDetails(
   const { client, scopeKey } = useScopedSdk();
   const headers = { 'x-becomuna-organization': organizationId };
   const path = { organizationId, siteId };
-  const profile = useSdkQuery(
+  const profile = useOptionalSdkQuery(
+    enabled,
     `${scopeKey}:site-profile:/organizations/${organizationId}/sites/${siteId}`,
     async (signal) =>
-      enabled
-        ? unwrap(
-            await client.GET(
-              '/api/v1/organizations/{organizationId}/sites/{siteId}/profile',
-              { headers, signal, params: { path } },
-            ),
-          )
-        : null,
+      unwrap(
+        await client.GET(
+          '/api/v1/organizations/{organizationId}/sites/{siteId}/profile',
+          { headers, signal, params: { path } },
+        ),
+      ),
   );
   const saved = profile.data;
   const form = useAdministrationForm<

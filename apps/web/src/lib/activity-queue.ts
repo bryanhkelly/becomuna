@@ -43,13 +43,16 @@ export function createActivityQueue(options: ActivityQueueOptions) {
   let sending = false;
   let attempts = 0;
   let retryAt = 0;
+  // Aggregate counters only; never retain failed page/action identities.
+  const dropped = { capacity: 0, exhausted: 0, discarded: 0 };
+  let accepted = 0;
 
   function enqueue(event: ActivityObservation): boolean {
-    if (
-      controller.signal.aborted ||
-      pending.length + (inFlight?.length ?? 0) >= capacity ||
-      !options.permits(event)
-    ) {
+    if (controller.signal.aborted || !options.permits(event)) {
+      return false;
+    }
+    if (pending.length + (inFlight?.length ?? 0) >= capacity) {
+      dropped.capacity++;
       return false;
     }
     // Project only permitted fields even if a caller passes extra properties.
@@ -62,6 +65,8 @@ export function createActivityQueue(options: ActivityQueueOptions) {
   }
 
   function dispose() {
+    if (controller.signal.aborted) return;
+    dropped.discarded += pending.length + (inFlight?.length ?? 0);
     controller.abort();
     pending = [];
     inFlight = undefined;
@@ -101,6 +106,7 @@ export function createActivityQueue(options: ActivityQueueOptions) {
         returned.size === expected.size &&
         result.items.every((item) => expected.has(item.eventId) && item.id)
       ) {
+        accepted += events.length;
         inFlight = undefined;
         attempts = 0;
         retryAt = 0;
@@ -109,6 +115,7 @@ export function createActivityQueue(options: ActivityQueueOptions) {
     }
     attempts++;
     if (attempts >= retryLimit) {
+      dropped.exhausted += events.length;
       inFlight = undefined;
       attempts = 0;
       retryAt = 0;
@@ -129,6 +136,9 @@ export function createActivityQueue(options: ActivityQueueOptions) {
     enqueue,
     flush,
     dispose,
+    get diagnostics() {
+      return { accepted, dropped: { ...dropped } };
+    },
     get size() {
       return pending.length + (inFlight?.length ?? 0);
     },

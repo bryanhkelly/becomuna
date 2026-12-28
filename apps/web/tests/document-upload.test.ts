@@ -168,3 +168,29 @@ void test('a refused transfer is reported and never verified', async () => {
   );
   assert.equal(calls.length, 1);
 });
+
+void test('cancellation during transfer does not finalize or activate the upload', async () => {
+  const { client, calls } = fakeClient('pending');
+  const controller = new AbortController();
+  await assert.rejects(
+    uploadDocument(
+      client,
+      {},
+      {
+        operationId: 'op-1',
+        file,
+        idempotencyKey: 'upload-intent',
+        purpose: {},
+        scans: true,
+        signal: controller.signal,
+        transfer: (_target, _file, signal) => {
+          assert.equal(signal, controller.signal);
+          controller.abort();
+          return Promise.resolve();
+        },
+      },
+    ),
+    { name: 'AbortError' },
+  );
+  assert.equal(calls.length, 1);
+});
