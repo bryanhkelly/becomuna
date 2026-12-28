@@ -8,7 +8,7 @@ The product owner approved the redesign and directed: "Make the changes in Brent
 - The API lists each conversation with the other person, the last message and the reader's own marks. It adds classes, announcements across classes, reading a whole conversation, Follow up and Mark as unread.
 - Class staff without a site display name are named to their class, where they had shown as Participant. Learners without one still show as Participant.
 - The safeguarding team's alerts appear as a mailbox over the existing alert and case commands. Taking one up is the existing triage.
-- The Brentwood pin moves to `594c9138`, a local pack of the matching branch. It carries the four Brentwood main commits after `d33499f3` as well.
+- The Brentwood pin moves to `4f9339a1`, a local pack of the matching branch. It carries the four Brentwood main commits after `d33499f3` as well.
 
 ## Verification
 
