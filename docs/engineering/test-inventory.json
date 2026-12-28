@@ -1072,7 +1072,7 @@
     {
       "path": "apps/api/tests/integration/launch-workflows.test.ts",
       "layer": "business_workflow",
-      "rawWriteBaseline": 23,
+      "rawWriteBaseline": 21,
       "ownHarness": false,
       "note": "Roster-consent check inserts a learner consent and an individual access grant: learner-record access grants have no API (see missingOperations)."
     },
@@ -1114,7 +1114,7 @@
     {
       "path": "apps/api/tests/integration/reference-workflows.test.ts",
       "layer": "business_workflow",
-      "rawWriteBaseline": 79,
+      "rawWriteBaseline": 78,
       "ownHarness": false,
       "note": "COM-02 still inserts a device connection: online live classes have no join operation (see missingOperations)."
     },
@@ -1358,18 +1358,6 @@
     }
   ],
   "missingOperations": [
-    {
-      "capability": "Online live class join",
-      "module": "instruction",
-      "need": "A learner joins an online live session, recording the device connection.",
-      "blocks": ["reference-workflows.test.ts COM-02 device connection"]
-    },
-    {
-      "capability": "Learner-record access grants",
-      "module": "programs",
-      "need": "A learner or guardian records consent and issues a time-bounded, scoped individual access grant (read_learner) to a teacher assignment; revocation ends it. Assess whether /api/v1/enrollment-consents is the owning operation before adding one.",
-      "blocks": ["launch-workflows.test.ts roster consent grant"]
-    },
     {
       "capability": "Institutional report issuance",
       "module": "reporting",

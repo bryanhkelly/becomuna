@@ -926,6 +926,18 @@ void test(
         },
       );
       assert.equal(deniedPersonalPairing.response.status, 422);
+      // An onsite session is not joined online.
+      const onlineJoin = await client.POST(
+        '/api/v1/class-runs/{runId}/online-connections',
+        {
+          params: { path: { runId } },
+          body: {
+            connectionId: 'f3000000-0000-4000-8000-0000000000f0',
+            clientId: 'f3000000-0000-4000-8000-0000000000f1',
+          },
+        },
+      );
+      assert.equal(onlineJoin.response.status, 422);
       const responseBody = {
         participantId,
         responseId: 'f3000000-0000-4000-8000-000000000015',

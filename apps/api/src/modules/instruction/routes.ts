@@ -2661,6 +2661,56 @@ export function registerInstructionDeliveryRoutes(
   );
 
   app.post(
+    '/api/v1/class-runs/:runId/online-connections',
+    {
+      schema: {
+        operationId: 'joinOnlineInstructionSession',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        description:
+          'An enrolled learner joins a running online or blended session from a client. The participant is the caller.',
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['runId'],
+          properties: { runId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['connectionId', 'clientId'],
+          properties: { connectionId: uuidSchema, clientId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['connectionId', 'runId', 'participantId', 'state'],
+            properties: {
+              connectionId: uuidSchema,
+              runId: uuidSchema,
+              participantId: uuidSchema,
+              state: { type: 'string', enum: ['connected'] },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.joinOnlineSession(
+        bearerCredential(request.headers.authorization),
+        request.params.runId,
+        request.body,
+      ),
+  );
+
+  app.post(
     '/api/v1/class-runs/:runId/personal-device-connections',
     {
       schema: {
