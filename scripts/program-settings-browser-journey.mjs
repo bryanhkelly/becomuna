@@ -91,19 +91,25 @@ export async function programSettingsJourney({
   const drawer = leaderPage.getByRole('dialog', { name: 'Invite families' });
   const list = drawer.getByRole('textbox', { name: /^Parents and guardians/ });
   await list.fill('Grace, browser-grace@example.test');
-  await drawer.getByRole('button', { name: 'Invite families' }).click();
+  await drawer
+    .getByRole('button', { name: 'Invite families', exact: true })
+    .click();
   await drawer.getByText(/as first name, last name, email/).waitFor();
   await list.fill(
     'Grace\tBrowser\tbrowser-grace@example.test\nAlan\tBrowser\tbrowser-alan@example.test',
   );
-  await drawer.getByRole('button', { name: 'Invite families' }).click();
+  await drawer
+    .getByRole('button', { name: 'Invite families', exact: true })
+    .click();
   await drawer.getByRole('button', { name: 'Copy all messages' }).waitFor();
   assert.equal(
-    await drawer.getByRole('button', { name: 'Copy message' }).count(),
+    await drawer
+      .getByRole('button', { name: 'Copy message', exact: true })
+      .count(),
     2,
     'each family has its own message',
   );
   await leaderPage.screenshot({ path: `${evidence}/invite-families.png` });
-  await drawer.getByRole('button', { name: 'Done' }).click();
+  await drawer.getByRole('button', { name: 'Done', exact: true }).click();
   await drawer.waitFor({ state: 'hidden' });
 }
