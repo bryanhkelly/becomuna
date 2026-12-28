@@ -1315,12 +1315,6 @@
       "blocks": ["launch-workflows.test.ts roster consent grant"]
     },
     {
-      "capability": "Safeguarding team and reports",
-      "module": "sis",
-      "need": "Assign the safeguarding permissions through a role an administrator can grant, and turn on safeguarding_intake for an operation, so a report can be filed and received.",
-      "blocks": ["child-safety.test.ts overdue report notices"]
-    },
-    {
       "capability": "Institutional report issuance",
       "module": "reporting",
       "need": "Issue a report from reviewed metric observations, pinning the observations it reports. No command writes report_issuances today.",

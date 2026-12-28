@@ -36,6 +36,18 @@ No SQL business-workflow scenarios remain, and `SQL_WORKFLOW_DEBT` is empty.
 - A transfer into a full class, formative exclusion from the gradebook, and representation revocation remain database-layer invariants.
 - Institutional report issuance is recorded as a missing operation: no command writes `report_issuances`.
 
+Missing operations, item by item:
+
+- Document intake already existed (upload, complete, activate, then declare a document version). The new `fileStore` double and `uploadDocument` builder replace the raw document rows in launch-workspace and website-template-install; launch-conversation's rows were unused.
+- Purpose-specific resource grants already had commands, and resource_meetings now calls them.
+- Professional services and sponsored funding already had operations, proven over HTTP in phase02-closure; their cross_domain readbacks are removed.
+- The safeguarding team is granted through roles in child-safety.
+- Ceilings fell by 10 raw writes, and those five records were removed.
+- Three operations remain genuinely missing, each needing a migration:
+  - online live class join (Classroom Connect)
+  - learner-record access grants (programs)
+  - institutional report issuance (reporting)
+
 ## Verification
 
 `programs-enrollment`, `reference-workflows` and `website-template-install` pass against disposable PostgreSQL 18 (30 tests, 0 failures). The checker passes on the repository, and its tests cover each failure rule. Canonical CI and independent review remain outstanding.
