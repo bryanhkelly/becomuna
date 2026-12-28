@@ -18,6 +18,7 @@ import {
   lazy,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type MouseEvent,
   type ReactNode,
@@ -467,8 +468,15 @@ function SignInPage() {
 /** Accept only an assignment already issued to the authenticated actor. */
 function RouteFocus() {
   const location = useLocation();
+  const opened = useRef(false);
   useEffect(() => {
     window.requestAnimationFrame(() => {
+      const first = !opened.current;
+      opened.current = true;
+      // The first page can finish loading after the person has started, in the
+      // account menu for example. Only an unused page takes the focus then.
+      const active = document.activeElement;
+      if (first && active && active !== document.body) return;
       document.querySelector<HTMLElement>('#main-content h1')?.focus();
     });
   }, [location.pathname]);
@@ -866,7 +874,9 @@ export function App() {
     (displayPairing || displayMatch.params.runId === pairedDisplayRunId),
   );
 
-  if (restoring) {
+  // Rechecking a session that is already open keeps the page: replacing it
+  // would close menus and lose what the person has typed.
+  if (restoring && !session) {
     return (
       <PageFrame id="main-content" tabIndex={-1}>
         <h1 tabIndex={-1}>Restoring your session</h1>
