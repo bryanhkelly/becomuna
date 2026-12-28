@@ -1,11 +1,12 @@
-import { Stack } from '@becomuna/brentwood';
+import { Notice, Stack } from '@becomuna/brentwood';
 import { MyPurchasesContent } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
+import { iterateCollection } from '@becomuna/sdk';
 import { unwrap } from '../lib/api.js';
 import { formatDate } from '../lib/format.js';
 import { formatPrice, isZeroAmount } from '../lib/learner-purchase.js';
 import { queryView } from '../lib/page-state.js';
-import { useSdkQuery } from '../lib/query.js';
+import { scopedResourceKey, useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { recordPath } from '../lib/record-routes.js';
 import { MyFunding } from './my-funding.js';
@@ -17,7 +18,7 @@ export function MyPurchases() {
   const { client, scopeKey } = useScopedSdk();
   const [cursor, setCursor] = useState<string>();
   const invoices = useSdkQuery(
-    `${scopeKey}:my-purchases:${cursor || 'first'}`,
+    scopedResourceKey(scopeKey, 'my-purchases', [cursor ?? null]),
     async (signal) =>
       unwrap(
         await client.GET('/api/v1/invoices', {
@@ -27,13 +28,19 @@ export function MyPurchases() {
       ),
   );
   const entitlements = useSdkQuery(
-    `${scopeKey}:my-entitlements`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/entitlements', {
-          signal,
-          params: { query: { limit: 99 } },
-        }),
+    scopedResourceKey(scopeKey, 'my-entitlements'),
+    (signal) =>
+      iterateCollection(
+        async (after) =>
+          unwrap(
+            await client.GET('/api/v1/entitlements', {
+              signal,
+              params: {
+                query: { limit: 50, ...(after ? { cursor: after } : {}) },
+              },
+            }),
+          ),
+        { signal },
       ),
   );
   return (
@@ -41,6 +48,11 @@ export function MyPurchases() {
       <MyTutoring />
       <MyMaterials />
       <MyFunding />
+      {entitlements.data?.complete === false ? (
+        <Notice tone="attention">
+          Not all access records were loaded. Reload to retry the complete read.
+        </Notice>
+      ) : null}
       <MyPurchasesContent
         access={queryView(entitlements, 'Loading your access.')}
         accessItems={(entitlements.data?.items ?? []).map((entitlement) => ({

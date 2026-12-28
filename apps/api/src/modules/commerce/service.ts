@@ -16,6 +16,8 @@ import {
   pageInput,
 } from '../../foundation/http.js';
 import * as repository from './repository.js';
+import { financePage, disputePage } from './finance-page-repository.js';
+import type { ProjectionPageQuery } from '../../foundation/projection-page.js';
 import {
   PaymentProviderError,
   type PaymentProvider,
@@ -1272,16 +1274,26 @@ export function createCommerceService(
         throw error;
       }
     },
-    organizationPurchasePayments(credential: string, organizationId: string) {
-      // Visibility is enforced by the database: non-finance staff see none.
-      return withSessionSql(database, credential, true, async (sql) => {
-        const result = await repository.organizationPurchasePayments(
+    organizationPurchasePayments(
+      credential: string,
+      organizationId: string,
+      query: ProjectionPageQuery = {},
+    ) {
+      return withSessionSql(database, credential, true, async (sql) =>
+        financePage(
           sql,
+          query,
           organizationId,
-          200,
-        );
-        return {
-          items: result.rows.map((row) => ({
+          'payments',
+          async () =>
+            (
+              await repository.organizationPurchasePayments(
+                sql,
+                organizationId,
+                200,
+              )
+            ).rows,
+          (row) => ({
             orderId: row.order_id,
             invoiceId: row.invoice_id,
             buyerPersonId: row.buyer_person_id,
@@ -1299,20 +1311,29 @@ export function createCommerceService(
               occurredAt: instant(refund.occurredAt),
               reconciled: money(refund.reconciled),
             })),
-          })),
-        };
-      });
+          }),
+        ),
+      );
     },
-    organizationPurchaseDisputes(credential: string, organizationId: string) {
-      // Visibility is enforced by the database: non-finance staff see none.
-      return withSessionSql(database, credential, true, async (sql) => {
-        const result = await repository.organizationPurchaseDisputes(
+    organizationPurchaseDisputes(
+      credential: string,
+      organizationId: string,
+      query: ProjectionPageQuery = {},
+    ) {
+      return withSessionSql(database, credential, true, async (sql) =>
+        disputePage(
           sql,
+          query,
           organizationId,
-          200,
-        );
-        return {
-          items: result.rows.map((row) => ({
+          async () =>
+            (
+              await repository.organizationPurchaseDisputes(
+                sql,
+                organizationId,
+                200,
+              )
+            ).rows,
+          (row) => ({
             disputeId: row.dispute_id,
             orderId: row.order_id,
             paymentId: row.payment_id,
@@ -1325,9 +1346,9 @@ export function createCommerceService(
             openedAt: instant(row.opened_at),
             closedAt: instant(row.closed_at),
             updatedAt: instant(row.updated_at),
-          })),
-        };
-      });
+          }),
+        ),
+      );
     },
     /** Seller payout account in the configured provider scope. Visible only
      * with finance authority; `available` is false when payouts are not
@@ -1358,15 +1379,26 @@ export function createCommerceService(
         };
       });
     },
-    organizationSellerTransfers(credential: string, organizationId: string) {
-      return withSessionSql(database, credential, true, async (sql) => {
-        const result = await repository.organizationSellerTransfers(
+    organizationSellerTransfers(
+      credential: string,
+      organizationId: string,
+      query: ProjectionPageQuery = {},
+    ) {
+      return withSessionSql(database, credential, true, async (sql) =>
+        financePage(
           sql,
+          query,
           organizationId,
-          200,
-        );
-        return {
-          items: result.rows.map((row) => ({
+          'sellerTransfers',
+          async () =>
+            (
+              await repository.organizationSellerTransfers(
+                sql,
+                organizationId,
+                200,
+              )
+            ).rows,
+          (row) => ({
             transferId: row.transfer_id,
             orderId: row.order_id,
             paymentReference: row.payment_reference,
@@ -1378,22 +1410,33 @@ export function createCommerceService(
             supplierShare: money(row.supplier_share),
             currency: row.currency,
             createdAt: instant(row.created_at),
-          })),
-        };
-      });
+          }),
+        ),
+      );
     },
     /** What Becomuna paid the organization as a curriculum supplier: its
      * accepted share of each distributor's sale, and the part taken back for
      * later refunds and lost disputes. Finance authority only. */
-    organizationSupplierTransfers(credential: string, organizationId: string) {
-      return withSessionSql(database, credential, true, async (sql) => {
-        const result = await repository.organizationSupplierTransfers(
+    organizationSupplierTransfers(
+      credential: string,
+      organizationId: string,
+      query: ProjectionPageQuery = {},
+    ) {
+      return withSessionSql(database, credential, true, async (sql) =>
+        financePage(
           sql,
+          query,
           organizationId,
-          200,
-        );
-        return {
-          items: result.rows.map((row) => ({
+          'supplierTransfers',
+          async () =>
+            (
+              await repository.organizationSupplierTransfers(
+                sql,
+                organizationId,
+                200,
+              )
+            ).rows,
+          (row) => ({
             transferId: row.transfer_id,
             orderId: row.order_id,
             payableId: row.payable_id,
@@ -1405,9 +1448,9 @@ export function createCommerceService(
             reversed: money(row.reversed),
             currency: row.currency,
             createdAt: instant(row.created_at),
-          })),
-        };
-      });
+          }),
+        ),
+      );
     },
     /** Seller finance opens (once) the organization's connected provider
      * account and receives a single-use onboarding page. The account is

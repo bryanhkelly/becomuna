@@ -40,11 +40,14 @@ const tooLong = (value: unknown) =>
 function LessonForm({
   lesson,
   refresh,
+  onSaved,
 }: {
   lesson: Lesson;
   refresh: () => Promise<void>;
+  onSaved: () => void;
 }) {
   const { client, headers } = useScopedSdk();
+  const [revision] = useState(lesson.revision);
   return (
     <OperationForm
       compact
@@ -70,12 +73,14 @@ function LessonForm({
       submitLabel="Save lesson"
       successLabel="Lesson saved."
       refresh={[refresh]}
+      onSuccess={onSaved}
       onSubmit={async (values) =>
         unwrap(
           await client.PUT('/api/v1/curriculum/lessons/{lessonId}/content', {
             headers,
             params: { path: { lessonId: lesson.lessonId } },
             body: {
+              expectedRevision: revision,
               teacherGuide: formText(values['teacherGuide']).trim() || null,
               activities: lesson.activities.map((activity) => ({
                 activityId: activity.activityId,
@@ -120,7 +125,11 @@ function Lessons({
             description={lesson.unitTitle}
           >
             {editable && open === lesson.lessonId ? (
-              <LessonForm lesson={lesson} refresh={query.refetch} />
+              <LessonForm
+                lesson={lesson}
+                refresh={query.refetch}
+                onSaved={() => setOpen('')}
+              />
             ) : (
               <Stack>
                 {lesson.activities.map((activity) => (

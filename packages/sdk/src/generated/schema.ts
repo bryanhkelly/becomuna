@@ -4893,7 +4893,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Requests about a learner, open ones first. Name a class (grade reviews, for its graders), an operation (record corrections, for enrollment staff) or a learner (for the learner and their guardians). Each caller receives only what they may see. At most 200. */
+        /** @description Requests about a learner, open ones first. Name a class (grade reviews, for its graders), an operation (record corrections, for enrollment staff) or a learner (for the learner and their guardians). Each caller receives only what they may see. Uses a bounded continuation cursor. */
         get: operations["listLearnerRequests"];
         put?: never;
         post?: never;
@@ -25046,6 +25046,7 @@ export interface operations {
                     /** @enum {string} */
                     scopeKind: "organization" | "operation" | "site" | "network" | "class";
                     scopeId: string;
+                    emailInvitation?: boolean;
                 };
             };
         };
@@ -25068,6 +25069,8 @@ export interface operations {
                         email: string;
                         state: string;
                         invitationCode: string;
+                        /** @enum {string} */
+                        emailDelivery: "not_requested" | "accepted" | "unconfirmed" | "unavailable";
                         /** Format: date-time */
                         invitationExpiresAt: string;
                     };
@@ -64531,6 +64534,7 @@ export interface operations {
                             unitTitle: string;
                             title: string;
                             teacherGuide: string | null;
+                            revision: string | null;
                             activities: {
                                 activityId: string;
                                 title: string;
@@ -64668,6 +64672,7 @@ export interface operations {
             content: {
                 "application/json": {
                     teacherGuide: string | null;
+                    expectedRevision: string | null;
                     activities: {
                         activityId: string;
                         instructions: string | null;
@@ -64803,6 +64808,8 @@ export interface operations {
                 classId?: string;
                 operationId?: string;
                 learnerId?: string;
+                limit?: number;
+                cursor?: string;
             };
             header?: {
                 "x-becomuna-organization"?: string;
@@ -64821,6 +64828,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        nextCursor: string | null;
+                        truncated: boolean;
                         /** @description For a named learner: the schools the caller may ask to correct their record. */
                         schools: {
                             operationId: string;
@@ -96395,7 +96404,10 @@ export interface operations {
     };
     listOrganizationPurchasePayments: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
             header?: {
                 "x-becomuna-organization"?: string;
                 "x-becomuna-operation"?: string;
@@ -96415,6 +96427,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        nextCursor: string | null;
+                        truncated: boolean;
                         items: {
                             orderId: string;
                             invoiceId: string;
@@ -96440,7 +96454,43 @@ export interface operations {
                 };
             };
             /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -96461,7 +96511,10 @@ export interface operations {
     };
     listOrganizationPurchaseDisputes: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
             header?: {
                 "x-becomuna-organization"?: string;
                 "x-becomuna-operation"?: string;
@@ -96481,6 +96534,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        nextCursor: string | null;
+                        truncated: boolean;
                         items: {
                             disputeId: string;
                             orderId: string;
@@ -96504,7 +96559,43 @@ export interface operations {
                 };
             };
             /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -96701,7 +96792,10 @@ export interface operations {
     };
     listOrganizationSellerTransfers: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
             header?: {
                 "x-becomuna-organization"?: string;
                 "x-becomuna-operation"?: string;
@@ -96721,6 +96815,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        nextCursor: string | null;
+                        truncated: boolean;
                         items: {
                             transferId: string;
                             orderId: string;
@@ -96735,6 +96831,24 @@ export interface operations {
                             /** Format: date-time */
                             createdAt: string | null;
                         }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
                     };
                 };
             };
@@ -96756,11 +96870,32 @@ export interface operations {
                     };
                 };
             };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     listOrganizationSupplierTransfers: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
             header?: {
                 "x-becomuna-organization"?: string;
                 "x-becomuna-operation"?: string;
@@ -96780,6 +96915,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        nextCursor: string | null;
+                        truncated: boolean;
                         items: {
                             transferId: string;
                             orderId: string;
@@ -96798,7 +96935,43 @@ export interface operations {
                 };
             };
             /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -99605,7 +99778,10 @@ export interface operations {
     };
     listOrganizationMaterialSales: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
             header?: {
                 "x-becomuna-organization"?: string;
                 "x-becomuna-operation"?: string;
@@ -99625,6 +99801,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        nextCursor: string | null;
+                        truncated: boolean;
                         items: {
                             orderId: string;
                             title: string;
@@ -100918,7 +101096,10 @@ export interface operations {
     };
     listOrganizationTutoringSales: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
             header?: {
                 "x-becomuna-organization"?: string;
                 "x-becomuna-operation"?: string;
@@ -100938,6 +101119,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        nextCursor: string | null;
+                        truncated: boolean;
                         items: {
                             orderId: string;
                             title: string;
@@ -134724,6 +134907,7 @@ export interface operations {
             query?: {
                 state?: "pending" | "approved" | "declined" | "all";
                 limit?: number;
+                cursor?: string;
             };
             header?: {
                 "x-becomuna-organization"?: string;
@@ -134742,6 +134926,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        nextCursor: string | null;
+                        truncated: boolean;
                         items: {
                             siteId: string;
                             siteName: string;

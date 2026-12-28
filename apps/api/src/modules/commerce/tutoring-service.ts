@@ -8,6 +8,7 @@ import { instant, pageInput, pageOf } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 import type { Page, PurchaseMaterial } from './material-service.js';
 import * as repository from './tutoring-repository.js';
+import { financePage } from './finance-page-repository.js';
 
 export type PublishTutoring = {
   operationId: string;
@@ -103,9 +104,14 @@ export function createTutoringService(database: Database) {
         );
       });
     },
-    sales(credential: string, organizationId: string) {
-      return withActor(database, credential, true, async (sql) => ({
-        items: (await repository.sales(sql, organizationId, 200)).rows.map(
+    sales(credential: string, organizationId: string, query: Page = {}) {
+      return withActor(database, credential, true, async (sql) =>
+        financePage(
+          sql,
+          query,
+          organizationId,
+          'tutoring',
+          async () => (await repository.sales(sql, organizationId, 200)).rows,
           (row) => ({
             orderId: row.order_id,
             title: row.title,
@@ -113,7 +119,7 @@ export function createTutoringService(database: Database) {
             held: row.held,
           }),
         ),
-      }));
+      );
     },
     forSale(credential: string, query: Page) {
       return withActor(database, credential, true, async (sql, principal) => {

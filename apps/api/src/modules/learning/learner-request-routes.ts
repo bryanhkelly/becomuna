@@ -16,6 +16,11 @@ import {
   bearerCredential,
   deterministicId,
 } from '../../foundation/identity.js';
+import {
+  projectionPage,
+  projectionPageProperties,
+  projectionPageQuerySchema,
+} from '../../foundation/projection-page.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 /**
@@ -70,6 +75,7 @@ interface RequestRow {
   answered_at: Date | null;
   may_answer: boolean;
   may_withdraw: boolean;
+  cursor_at?: string;
 }
 
 export function registerLearnerRequestRoutes(
@@ -107,7 +113,7 @@ export function registerLearnerRequestRoutes(
         operationId: 'listLearnerRequests',
         tags: ['Learning'],
         description:
-          'Requests about a learner, open ones first. Name a class (grade reviews, for its graders), an operation (record corrections, for enrollment staff) or a learner (for the learner and their guardians). Each caller receives only what they may see. At most 200.',
+          'Requests about a learner, open ones first. Name a class (grade reviews, for its graders), an operation (record corrections, for enrollment staff) or a learner (for the learner and their guardians). Each caller receives only what they may see. Uses a bounded continuation cursor.',
         security,
         querystring: {
           type: 'object',
@@ -116,10 +122,12 @@ export function registerLearnerRequestRoutes(
             classId: uuidSchema,
             operationId: uuidSchema,
             learnerId: uuidSchema,
+            ...projectionPageQuerySchema.properties,
           },
         },
         response: {
           200: recordSchemaOf({
+            ...projectionPageProperties,
             schools: {
               type: 'array',
               description:
@@ -167,52 +175,72 @@ export function registerLearnerRequestRoutes(
           'invalid_request',
           'Name a class, an operation or a learner.',
         );
-      const { rows, schools } = await withSessionSql(
+      const filters = [classId ?? null, operationId ?? null, learnerId ?? null];
+      const scope = JSON.stringify(['learner-requests', ...filters]);
+      return withSessionSql(
         database,
         bearerCredential(request.headers.authorization),
         true,
-        async (sql) => ({
-          rows: (
-            await sql.query<RequestRow>(
-              'SELECT * FROM becomuna_auth.learner_requests_readback($1,$2,$3,200)',
-              [classId ?? null, operationId ?? null, learnerId ?? null],
-            )
-          ).rows,
-          schools: learnerId
+        async (sql) => {
+          const page = await projectionPage(
+            sql,
+            request.query,
+            scope,
+            ['boolean', 'requiredTime', 'id'],
+            'becomuna_auth.learner_requests_page(uuid,uuid,uuid,integer,boolean,timestamptz,uuid)',
+            async (limit, after) =>
+              (
+                await sql.query<RequestRow>(
+                  `SELECT f.*, to_char(f.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
+                FROM becomuna_auth.learner_requests_page($1,$2,$3,$4,$5,$6,$7) f`,
+                  [...filters, limit, ...after],
+                )
+              ).rows,
+            async () =>
+              (
+                await sql.query<RequestRow>(
+                  'SELECT * FROM becomuna_auth.learner_requests_readback($1,$2,$3,200)',
+                  filters,
+                )
+              ).rows,
+            (row) => [row.state === 'open', row.cursor_at!, row.request_id],
+            (row) => ({
+              requestId: row.request_id,
+              kind: row.kind,
+              classId: row.class_id,
+              classTitle: row.class_title,
+              itemId: row.item_id,
+              itemTitle: row.item_title,
+              recordField: row.record_field,
+              learnerId: row.learner_id,
+              learnerName: row.learner_name,
+              requestedBy: row.requested_by_name,
+              message: row.message,
+              state: row.state,
+              reply: row.reply,
+              createdAt: row.created_at.toISOString(),
+              answeredAt: instant(row.answered_at),
+              mayAnswer: row.may_answer,
+              mayWithdraw: row.may_withdraw,
+            }),
+          );
+          const schools = learnerId
             ? (
                 await sql.query<{ operation_id: string; name: string }>(
                   'SELECT * FROM becomuna_auth.learner_record_holders($1)',
                   [learnerId],
                 )
               ).rows
-            : [],
-        }),
+            : [];
+          return {
+            ...page,
+            schools: schools.map((row) => ({
+              operationId: row.operation_id,
+              name: row.name,
+            })),
+          };
+        },
       );
-      return {
-        schools: schools.map((row) => ({
-          operationId: row.operation_id,
-          name: row.name,
-        })),
-        items: rows.map((row) => ({
-          requestId: row.request_id,
-          kind: row.kind,
-          classId: row.class_id,
-          classTitle: row.class_title,
-          itemId: row.item_id,
-          itemTitle: row.item_title,
-          recordField: row.record_field,
-          learnerId: row.learner_id,
-          learnerName: row.learner_name,
-          requestedBy: row.requested_by_name,
-          message: row.message,
-          state: row.state,
-          reply: row.reply,
-          createdAt: row.created_at.toISOString(),
-          answeredAt: instant(row.answered_at),
-          mayAnswer: row.may_answer,
-          mayWithdraw: row.may_withdraw,
-        })),
-      };
     },
   );
 

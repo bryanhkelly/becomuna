@@ -35,9 +35,13 @@ export function ClassroomVideo({
   const [retries, setRetries] = useState(0);
   const observed = useMemo(() => performance.now(), [playback]);
   const assetId = playback.assetId;
+  const pairingScope = useMemo(
+    () => (pairingToken ? crypto.randomUUID() : undefined),
+    [pairingToken],
+  );
   const source = useSdkQuery(
     pairingToken
-      ? `presentation-media:${runId}:${assetId}`
+      ? `presentation-media:${pairingScope}:${runId}:${assetId}`
       : `${scopeKey}:classroom-media:${runId}:${assetId}`,
     async (signal) => {
       const result = unwrap(
@@ -72,7 +76,7 @@ export function ClassroomVideo({
   // Captions are optional: without them the video still plays.
   const captions = useSdkQuery(
     pairingToken
-      ? `presentation-captions:${runId}:${assetId}`
+      ? `presentation-captions:${pairingScope}:${runId}:${assetId}`
       : `${scopeKey}:classroom-captions:${runId}:${assetId}`,
     async (signal) =>
       unwrap(

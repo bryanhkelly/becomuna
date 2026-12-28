@@ -7,6 +7,10 @@ import {
   uuidSchema,
   recordSchemaOf as record,
 } from '../../foundation/http.js';
+import {
+  projectionPageProperties,
+  projectionPageQuerySchema,
+} from '../../foundation/projection-page.js';
 import { createSiteLaunchApprovalService } from './approval-service.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
@@ -132,12 +136,15 @@ export function registerSiteLaunchApprovalRoutes(
               type: 'string',
               enum: ['pending', 'approved', 'declined', 'all'],
             },
-            limit: { type: 'integer', minimum: 1, maximum: 200 },
+            ...projectionPageQuerySchema.properties,
           },
-          ['state', 'limit'],
+          ['state', 'limit', 'cursor'],
         ),
         response: {
-          200: record({ items: { type: 'array', items: approvalSchema } }),
+          200: record({
+            ...projectionPageProperties,
+            items: { type: 'array', items: approvalSchema },
+          }),
           ...errors,
         },
       },
@@ -146,7 +153,7 @@ export function registerSiteLaunchApprovalRoutes(
       service.list(
         credential(request),
         request.query.state ?? 'pending',
-        request.query.limit,
+        request.query,
       ),
   );
 

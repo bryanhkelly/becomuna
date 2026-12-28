@@ -25,6 +25,7 @@ import { formText } from '../lib/operation-draft.js';
 import { useMaterialSales } from '../lib/materials.js';
 import { useTutoringSales } from '../lib/tutoring.js';
 import { useOnlineSales } from '../lib/online-sales-queries.js';
+import { invalidateSdkResource } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { MutationNotice } from './mutation-notice.js';
@@ -54,13 +55,13 @@ const readable = (code: string) => {
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
-/** What a sale was, when it was a material, and whether it was downloaded. */
+/** What a sale was, when it was a material, and whether a download link was issued. */
 const materialSale = (sale?: {
   title: string;
   firstDownloadedAt: string | null;
 }) =>
   sale
-    ? `${sale.title} · ${sale.firstDownloadedAt ? `Downloaded ${formatDateTime(sale.firstDownloadedAt)}` : 'Not downloaded'} · `
+    ? `${sale.title} · ${sale.firstDownloadedAt ? `Download link issued ${formatDateTime(sale.firstDownloadedAt)}` : 'No download link issued'} · `
     : null;
 
 /** What a sale was, when it was tutoring, and how much of it was held. */
@@ -82,7 +83,7 @@ function FinanceList<T>({
 }: {
   label: string;
   query: {
-    data: readonly T[] | undefined;
+    data: { items: readonly T[]; complete: boolean } | undefined;
     loading: boolean;
     error: unknown;
     refetch: () => Promise<void>;
@@ -99,11 +100,17 @@ function FinanceList<T>({
           : requestErrorMessage(query.error, `${label} could not be loaded.`)
       }
       onRetry={() => void query.refetch().catch(() => undefined)}
-      isEmpty={query.data?.length === 0}
+      isEmpty={query.data?.complete === true && query.data.items.length === 0}
       empty={<EmptyState {...empty} kind="records" presentation="region" />}
     >
+      {query.data?.complete === false ? (
+        <Notice tone="attention">
+          Only part of the collection could be loaded. Additional records may
+          exist.
+        </Notice>
+      ) : null}
       <RecordList label={label} presentation="plain">
-        {(query.data ?? []).map((item) => children(item))}
+        {(query.data?.items ?? []).map((item) => children(item))}
       </RecordList>
     </QueryState>
   );
@@ -119,18 +126,26 @@ export function OnlineSalesPanel({
   organizationId: string;
   canAct: boolean;
 }) {
-  const { client } = useScopedSdk();
-  const { sales } = useOnlineSales(organizationId, true);
+  const { client, scopeKey } = useScopedSdk();
+  const { sales } = useOnlineSales(organizationId, true, ['sales']);
   const materials = useMaterialSales(organizationId);
   const tutoring = useTutoringSales(organizationId);
   const headers = { 'x-becomuna-organization': organizationId };
-  const reconciliation = useSdkMutation<unknown>();
+  const reconciliation = useSdkMutation<unknown>(
+    JSON.stringify([scopeKey, organizationId]),
+  );
+  const refreshSales = () =>
+    Promise.all([
+      invalidateSdkResource(scopeKey, 'online-sales', [organizationId]),
+      invalidateSdkResource(scopeKey, 'material-sales', [organizationId]),
+      invalidateSdkResource(scopeKey, 'tutoring-sales', [organizationId]),
+    ]).then(() => undefined);
   const [refunding, setRefunding] = useState<string>();
   const [confirming, setConfirming] = useState<{
     orderId: string;
     refundId: string;
   }>();
-  const sale = sales.data?.find((item) => item.orderId === refunding);
+  const sale = sales.data?.items.find((item) => item.orderId === refunding);
 
   const reconcile = () => {
     if (!confirming) return;
@@ -146,7 +161,7 @@ export function OnlineSalesPanel({
         ),
       {
         intent: `reconcile:${refundId}`,
-        refresh: [sales.refetch],
+        refresh: [refreshSales],
         onAccepted: () => setConfirming(undefined),
       },
     );
@@ -162,6 +177,19 @@ export function OnlineSalesPanel({
         refreshError={reconciliation.refreshError}
         accepted={reconciliation.accepted ? 'Refund reconciled.' : undefined}
       />
+      {materials.data?.complete === false ||
+      tutoring.data?.complete === false ? (
+        <Notice tone="attention">
+          Some material or tutoring sale details could not be loaded. Older
+          sales may not show product details here.
+        </Notice>
+      ) : null}
+      {materials.error || tutoring.error ? (
+        <Notice tone="attention">
+          Some product details could not be loaded. Payment records remain
+          available.
+        </Notice>
+      ) : null}
       <FinanceList
         label="Online sales"
         query={sales}
@@ -184,8 +212,8 @@ export function OnlineSalesPanel({
             }
             detail={
               <>
-                {tutoringSale(tutoring.data?.get(item.orderId))}
-                {materialSale(materials.data?.get(item.orderId))}
+                {tutoringSale(tutoring.data?.items.get(item.orderId))}
+                {materialSale(materials.data?.items.get(item.orderId))}
                 Paid {formatDateTime(item.settledAt)} ·{' '}
                 {isZeroAmount(item.refundable)
                   ? 'Nothing left to refund'
@@ -291,7 +319,7 @@ export function OnlineSalesPanel({
             submitLabel="Request refund"
             submitTone="danger"
             successLabel="Refund requested. It completes when the payment provider confirms it."
-            refresh={[sales.refetch]}
+            refresh={[refreshSales]}
             onSubmit={async (values) => {
               const amount = formText(values['amount']).trim();
               return unwrap(
@@ -314,7 +342,7 @@ export function OnlineSalesPanel({
 
 /** Chargebacks and inquiries raised with the payment provider. */
 export function DisputesPanel({ organizationId }: { organizationId: string }) {
-  const { disputes } = useOnlineSales(organizationId, true);
+  const { disputes } = useOnlineSales(organizationId, true, ['disputes']);
   return (
     <Panel
       title="Disputes"
@@ -373,6 +401,7 @@ export function PayoutsPanel({
   const { account, payouts, supplierPayouts } = useOnlineSales(
     organizationId,
     true,
+    ['account', 'payouts', 'supplierPayouts'],
   );
   const current = account.data?.account;
   return (

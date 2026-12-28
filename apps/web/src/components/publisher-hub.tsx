@@ -67,17 +67,40 @@ const viewLabels = {
 } as const;
 
 /** Every read the hub summarizes, each only where the person may make it. */
-function usePublisherRecords({ organizationId, access }: HubProps) {
-  const listings = useManagedListings(organizationId, access.listings);
+function usePublisherRecords(
+  { organizationId, access }: HubProps,
+  enabled: boolean,
+) {
+  const listings = useManagedListings(
+    organizationId,
+    enabled && access.listings,
+  );
   const shares = useRevenueShares(
     organizationId,
-    access.manage || access.readFinance,
+    enabled && (access.manage || access.readFinance),
   );
-  const purchases = useCurriculumPurchases(organizationId, access.readFinance);
-  const payables = useSupplierPayables(organizationId, access.readFinance);
-  const online = useOnlineSales(organizationId, access.onlineSales);
-  const materials = useOrganizationMaterials(organizationId, access.open);
-  const tutoring = useOrganizationTutoring(organizationId, access.open);
+  const purchases = useCurriculumPurchases(
+    organizationId,
+    enabled && access.readFinance,
+  );
+  const payables = useSupplierPayables(
+    organizationId,
+    enabled && access.readFinance,
+  );
+  const online = useOnlineSales(organizationId, enabled && access.onlineSales, [
+    'sales',
+    'disputes',
+    'account',
+    'supplierPayouts',
+  ]);
+  const materials = useOrganizationMaterials(
+    organizationId,
+    enabled && access.open,
+  );
+  const tutoring = useOrganizationTutoring(
+    organizationId,
+    enabled && access.open,
+  );
   const queries = [
     listings,
     shares,
@@ -96,9 +119,9 @@ function usePublisherRecords({ organizationId, access }: HubProps) {
     shares: shares.data?.items ?? [],
     purchases: purchases.data?.items ?? [],
     payables: payables.data?.items ?? [],
-    disputes: online.disputes.data ?? [],
-    onlineSales: online.sales.data ?? [],
-    supplierPayouts: online.supplierPayouts.data?.length ?? 0,
+    disputes: online.disputes.data?.items ?? [],
+    onlineSales: online.sales.data?.items ?? [],
+    supplierPayouts: online.supplierPayouts.data?.items.length ?? 0,
     payoutAccount: Boolean(online.account.data?.account),
     materials:
       materials.data?.items.filter((item) => !item.withdrawnAt).length ?? 0,
@@ -112,9 +135,13 @@ function usePublisherRecords({ organizationId, access }: HubProps) {
     records,
     loading: queries.some((query) => query.loading && query.data === undefined),
     error: failed[0]?.error,
-    partial: [listings, shares, purchases, payables, materials, tutoring].some(
-      (query) => query.data?.complete === false,
-    ),
+    partial:
+      [listings, shares, purchases, payables, materials, tutoring].some(
+        (query) => query.data?.complete === false,
+      ) ||
+      [online.sales, online.disputes, online.supplierPayouts].some(
+        (query) => query.data?.complete === false,
+      ),
     retry: () => failed.forEach((query) => void query.refetch()),
   };
 }
@@ -123,19 +150,19 @@ function usePublisherRecords({ organizationId, access }: HubProps) {
 export function PublisherHub(props: HubProps) {
   const { access } = props;
   const [view, setView] = useUrlChoice('view', publisherViews, 'overview');
-  const hub = usePublisherRecords(props);
+  const available = publisherViews.filter(
+    (item) => item !== 'sales' || access.readFinance,
+  );
+  const selected = available.includes(view) ? view : 'overview';
+  const hub = usePublisherRecords(props, selected === 'overview');
   // A failed read cannot prove the organization sells nothing.
   const invited =
-    view === 'overview' &&
+    selected === 'overview' &&
     !hub.loading &&
     hub.error === undefined &&
     !sellsAnything(hub.records);
   if (invited)
     return <Invitation {...props} onStart={() => setView('listings')} />;
-  const available = publisherViews.filter(
-    (item) => item !== 'sales' || access.readFinance,
-  );
-  const selected = available.includes(view) ? view : 'overview';
   const contents = {
     overview: <Overview hub={hub} {...props} />,
     listings: <Listings {...props} />,
