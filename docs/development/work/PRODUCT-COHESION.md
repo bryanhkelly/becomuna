@@ -96,3 +96,7 @@ Classification records and affiliations now open an organization or site they al
 ## Learning workspace reconciliation (2026-12-17)
 
 Owner-authorized migration 0123 adds separate self learner submission history, staff assignment heads and staff gradebook heads, plus review response and verified asset references. Teacher draft editing and grade release resume from persisted revisions. Class and assignment deep links, roster filters, active/completed learning groups and conditional staff-tab reads use the existing canonical SDK and Brentwood components. Independent acceptance and application to primary remain separate gates.
+
+## Cycle 6 (2026-12-27)
+
+Launch approval has a last day and can be withdrawn, the approver reads the site's documents, learners and guardians see funding they were given, and subscriptions cannot be started. See the [log](../log/2026-12/2026-12-27-approval-dates-and-funding.md). Record search is a separate workstream.
