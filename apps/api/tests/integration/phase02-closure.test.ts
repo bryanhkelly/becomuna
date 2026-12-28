@@ -1,30 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import {
-  becomunaError,
-  createBecomunaClient,
-  credentialStore,
-} from '../../../../packages/sdk/src/index.js';
-import { createApp } from '../../src/app.js';
-import { loadConfig } from '../../src/config.js';
-import { createDatabase } from '../../src/foundation/database.js';
-import type { IdentityVerifier } from '../../src/foundation/identity.js';
+import { becomunaError } from '../../../../packages/sdk/src/index.js';
+import { disposableRun, startDisposableApi } from './support/disposable-api.js';
 
 const DATABASE = 'becomuna_test_phase02';
-const ISSUER = 'https://identity.test.becomuna.local';
-const PASSWORD = 'foundation-test';
-const suppliedRuntimeUrl = process.env['BECOMUNA_RUNTIME_URL'];
-const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
-const runtimeUrl = suppliedRuntimeUrl
-  ? (() => {
-      const url = new URL(suppliedRuntimeUrl);
-      url.pathname = `/${DATABASE}`;
-      return url.toString();
-    })()
-  : `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/${DATABASE}`;
 
 const IDS = {
   harbor: 'f1000000-0000-4000-8000-000000000001',
@@ -50,96 +30,6 @@ const CONSENT_DIGEST = createHash('sha256')
   .update(`${CONSENT_VERSION}\n${CONSENT_TEXT}`)
   .digest('hex');
 
-function assertDisposable(name: string): void {
-  if (
-    name === 'becomuna_v1' ||
-    name === 'becomuna_dev' ||
-    name === 'becomuna_integration' ||
-    !name.startsWith('becomuna_test_')
-  ) {
-    throw new Error(`Refusing to use database ${name}.`);
-  }
-  if (process.env['BECOMUNA_DISPOSABLE'] !== '1') {
-    throw new Error('BECOMUNA_DISPOSABLE=1 is required.');
-  }
-}
-
-function psql(database: string, sql: string, file?: string): string {
-  if (database !== 'postgres') {
-    assertDisposable(database);
-  }
-  const command = file ? ['-f', file] : ['-At', '-c', sql];
-  const prefix = ['-v', 'ON_ERROR_STOP=1', '-X'];
-  if (adminUrl) {
-    const url = new URL(adminUrl);
-    url.pathname = `/${database}`;
-    return execFileSync('psql', [...prefix, '-d', url.toString(), ...command], {
-      encoding: 'utf8',
-    });
-  }
-  return execFileSync(
-    'sudo',
-    ['-u', 'postgres', 'psql', ...prefix, '-d', database, ...command],
-    { encoding: 'utf8' },
-  );
-}
-
-function resetDatabase(): void {
-  assertDisposable(DATABASE);
-  if (suppliedRuntimeUrl && !adminUrl) {
-    throw new Error('An explicit admin URL is required with a runtime URL.');
-  }
-  psql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
-  psql('postgres', `CREATE DATABASE ${DATABASE}`);
-  const migrationUrl = adminUrl
-    ? new URL(adminUrl)
-    : new URL(`postgresql:///${DATABASE}`);
-  migrationUrl.pathname = `/${DATABASE}`;
-  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
-    cwd: fileURLToPath(new URL('../../../../', import.meta.url)),
-    env: {
-      ...process.env,
-      MIGRATION_DATABASE_URL: migrationUrl.toString(),
-      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
-    },
-    stdio: 'inherit',
-  });
-  if (suppliedRuntimeUrl) {
-    psql(
-      DATABASE,
-      `GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime`,
-    );
-  } else {
-    psql(
-      DATABASE,
-      `DO $$ BEGIN
-         CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
-           NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-       EXCEPTION WHEN duplicate_object THEN
-         ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
-       END $$;
-       GRANT becomuna_app TO becomuna_api_runtime;
-       GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`,
-    );
-  }
-  const seed = fileURLToPath(
-    new URL(
-      '../../../../packages/database/schema/fixtures/api_foundation_seed.sql',
-      import.meta.url,
-    ),
-  );
-  psql(DATABASE, '', seed);
-  psql(
-    DATABASE,
-    `INSERT INTO prices(id, offering_version_id, currency, amount, valid_from)
-     VALUES ('${IDS.subscriptionPrice}', '${IDS.fieldsOfferingVersion}', 'USD', 24, now() - interval '1 day');
-     INSERT INTO courses(id, publisher_id, title, code)
-     VALUES ('${IDS.course}', '${IDS.harbor}', 'Harbor studio course', 'HARBOR-STUDIO');
-     INSERT INTO course_versions(id, course_id, revision, title, state, published_at)
-     VALUES ('${IDS.courseVersion}', '${IDS.course}', 1, 'Harbor studio course v1', 'published', now());`,
-  );
-}
-
 function value(data: unknown, key: string): string {
   if (!data || typeof data !== 'object') {
     throw new Error(`Expected response data for ${key}.`);
@@ -151,83 +41,29 @@ function value(data: unknown, key: string): string {
   throw new Error(`Expected ${key} on ${JSON.stringify(data)}`);
 }
 
-if (
-  process.env['CI'] === 'true' &&
-  process.env['BECOMUNA_DISPOSABLE'] !== '1'
-) {
-  throw new Error('CI must run the disposable API integration suite.');
-}
-
 void test(
   'Phase 02 closure: consent, funding, marketplace, subscription, completion',
-  {
-    skip:
-      process.env['BECOMUNA_DISPOSABLE'] === '1'
-        ? false
-        : 'disposable database not requested',
-  },
+  disposableRun,
   async () => {
-    resetDatabase();
-    const subjects = new Map([
-      ['identity-token-learner-a', 'learner-a'],
-      ['identity-token-finance-a', 'finance-a'],
-      ['identity-token-staff-a', 'staff-a'],
-      ['identity-token-outsider', 'outsider'],
-      ['identity-token-teacher-a', 'teacher-a'],
-    ]);
-    const verifier: IdentityVerifier = {
-      verify(token) {
-        const subject = subjects.get(token);
-        if (!subject) {
-          throw new Error(`Unexpected identity token ${token}`);
-        }
-        return Promise.resolve({
-          issuer: ISSUER,
-          subject,
-          expiresAt: new Date(Date.now() + 60_000),
-          emailVerified: false,
-        });
-      },
-    };
-    const database = createDatabase({
-      connectionString: runtimeUrl,
-      runtimeRole: 'becomuna_api_runtime',
-      appRole: 'becomuna_app',
-      databaseName: DATABASE,
+    const api = await startDisposableApi({
+      database: DATABASE,
       poolMax: 3,
     });
-    const app = await createApp(
-      loadConfig({
-        NODE_ENV: 'test',
-        HOST: '127.0.0.1',
-        PORT: '3000',
-        LOG_LEVEL: 'fatal',
-        DATABASE_URL: runtimeUrl,
-        DATABASE_NAME: DATABASE,
-        DB_POOL_MAX: '3',
-      }),
-      { database, verifier },
-    );
-    await app.listen({ host: '127.0.0.1', port: 0 });
-    const address = app.server.address();
-    if (!address || typeof address === 'string') {
-      throw new Error('API did not bind to a TCP port.');
-    }
-    const credentials = credentialStore();
-    const client = createBecomunaClient({
-      baseUrl: `http://127.0.0.1:${address.port}`,
-      accessToken: credentials.accessToken,
-    });
-    const signIn = async (token: string) => {
-      const opened = await client.POST('/api/v1/auth/sessions', {
-        body: { idToken: token },
-      });
-      assert.equal(opened.response.status, 201);
-      credentials.replace(opened.data?.credential ?? '');
+    const { client } = api;
+    const psql = api.database.admin;
+    const signIn = async (subject: string) => {
+      await api.signIn(subject);
     };
+    // Labelled prerequisites with no API operation yet (test-inventory.json).
+    psql(`INSERT INTO prices(id, offering_version_id, currency, amount, valid_from)
+       VALUES ('${IDS.subscriptionPrice}', '${IDS.fieldsOfferingVersion}', 'USD', 24, now() - interval '1 day');
+       INSERT INTO courses(id, publisher_id, title, code)
+       VALUES ('${IDS.course}', '${IDS.harbor}', 'Harbor studio course', 'HARBOR-STUDIO');
+       INSERT INTO course_versions(id, course_id, revision, title, state, published_at)
+       VALUES ('${IDS.courseVersion}', '${IDS.course}', 1, 'Harbor studio course v1', 'published', now());`);
 
     try {
-      await signIn('identity-token-staff-a');
+      await signIn('staff-a');
       const registration = await client.POST(
         '/api/v1/classes/{classId}/registration',
         {
@@ -257,12 +93,9 @@ void test(
       assert.equal(consentPolicy.response.status, 200);
       assert.equal(value(consentPolicy.data, 'consentDigest'), CONSENT_DIGEST);
       assert.equal(
-        psql(
-          DATABASE,
-          `SELECT consent_version || '|' || consent_digest
+        psql(`SELECT consent_version || '|' || consent_digest
            FROM registration_windows
-           WHERE id='${value(consentPolicy.data, 'windowId')}'`,
-        ).trim(),
+           WHERE id='${value(consentPolicy.data, 'windowId')}'`).trim(),
         `${CONSENT_VERSION}|${CONSENT_DIGEST}`,
       );
 
@@ -283,7 +116,7 @@ void test(
         'invalid_precondition',
       );
 
-      await signIn('identity-token-outsider');
+      await signIn('outsider');
       const consentBefore = await client.GET(
         '/api/v1/classes/{classId}/registration/people/{personId}',
         { params: { path: { classId: IDS.reading, personId: IDS.uma } } },
@@ -306,11 +139,8 @@ void test(
       assert.equal(accepted.response.status, 200);
       const consentId = value(accepted.data, 'consentId');
       assert.equal(
-        psql(
-          DATABASE,
-          `SELECT decision || '|' || purpose || '|' || is_current::text
-           FROM consents WHERE id='${consentId}'`,
-        ).trim(),
+        psql(`SELECT decision || '|' || purpose || '|' || is_current::text
+           FROM consents WHERE id='${consentId}'`).trim(),
         'granted|class_enrollment|true',
       );
 
@@ -331,15 +161,12 @@ void test(
       assert.equal(enrolled.response.status, 200);
       const umaEnrollment = value(enrolled.data, 'classEnrollmentId');
       assert.equal(
-        psql(
-          DATABASE,
-          `SELECT consent_id::text || '|' || state
-           FROM class_enrollments WHERE id='${umaEnrollment}'`,
-        ).trim(),
+        psql(`SELECT consent_id::text || '|' || state
+           FROM class_enrollments WHERE id='${umaEnrollment}'`).trim(),
         `${consentId}|active`,
       );
 
-      await signIn('identity-token-finance-a');
+      await signIn('finance-a');
       const opportunity = await client.POST('/api/v1/funding-opportunities', {
         body: {
           sponsorId: IDS.harbor,
@@ -354,7 +181,7 @@ void test(
       const opportunityId = value(opportunity.data, 'opportunityId');
       assert.equal(value(opportunity.data, 'state'), 'open');
 
-      await signIn('identity-token-staff-a');
+      await signIn('staff-a');
       const application = await client.POST('/api/v1/funding-applications', {
         body: {
           opportunityId,
@@ -367,15 +194,12 @@ void test(
       assert.equal(application.response.status, 200);
       const applicationId = value(application.data, 'applicationId');
       assert.equal(
-        psql(
-          DATABASE,
-          `SELECT state || '|' || amount::text
-           FROM funding_applications WHERE id='${applicationId}'`,
-        ).trim(),
+        psql(`SELECT state || '|' || amount::text
+           FROM funding_applications WHERE id='${applicationId}'`).trim(),
         'submitted|200.000000',
       );
 
-      await signIn('identity-token-finance-a');
+      await signIn('finance-a');
       const award = await client.POST(
         '/api/v1/funding-applications/{applicationId}/award',
         {
@@ -394,14 +218,11 @@ void test(
       const allocationId = value(award.data, 'allocationId');
       const benefitId = value(award.data, 'benefitId');
       assert.equal(
-        psql(
-          DATABASE,
-          `SELECT a.state || '|' || f.amount::text || '|' || b.authorized_quantity::text
+        psql(`SELECT a.state || '|' || f.amount::text || '|' || b.authorized_quantity::text
            FROM funding_awards a
            JOIN funding_allocations f ON f.award_id=a.id
            JOIN learner_benefits b ON b.id='${benefitId}'
-           WHERE f.id='${allocationId}'`,
-        ).trim(),
+           WHERE f.id='${allocationId}'`).trim(),
         'active|200.000000|200.000000',
       );
 
@@ -412,7 +233,7 @@ void test(
         return result.data?.items.find((item) => item.id === benefitId);
       };
       assert.equal(await funding(), undefined);
-      await signIn('identity-token-learner-a');
+      await signIn('learner-a');
       const mine = await funding();
       assert.deepEqual(
         [mine?.unit, mine?.currency, mine?.quantity, mine?.remaining],
@@ -420,7 +241,7 @@ void test(
       );
       assert.equal(mine?.forName, null);
       assert.ok(mine?.sponsorName && mine.programName);
-      await signIn('identity-token-finance-a');
+      await signIn('finance-a');
 
       const claim = await client.POST('/api/v1/funding-claims', {
         body: {
@@ -447,13 +268,10 @@ void test(
       assert.equal(disbursement.response.status, 200);
       assert.equal(value(disbursement.data, 'state'), 'received');
       assert.equal(
-        psql(
-          DATABASE,
-          `SELECT c.state || '|' || d.state || '|' || d.amount::text
+        psql(`SELECT c.state || '|' || d.state || '|' || d.amount::text
            FROM funding_claims c
            JOIN funding_disbursements d ON d.claim_id=c.id
-           WHERE c.id='${claimId}'`,
-        ).trim(),
+           WHERE c.id='${claimId}'`).trim(),
         'approved|received|150.000000',
       );
 
@@ -471,15 +289,12 @@ void test(
       assert.equal(license.response.status, 200);
       assert.equal(value(license.data, 'status'), 'active');
       assert.equal(
-        psql(
-          DATABASE,
-          `SELECT status FROM content_licenses
-           WHERE id='${value(license.data, 'licenseId')}'`,
-        ).trim(),
+        psql(`SELECT status FROM content_licenses
+           WHERE id='${value(license.data, 'licenseId')}'`).trim(),
         'active',
       );
 
-      await signIn('identity-token-staff-a');
+      await signIn('staff-a');
       const serviceRequest = await client.POST(
         '/api/v1/professional-service-requests',
         {
@@ -514,20 +329,16 @@ void test(
       assert.equal(unverified.response.status, 422);
       assert.equal(
         psql(
-          DATABASE,
           `SELECT count(*) FROM professional_qualifications WHERE person_id='${IDS.grace}'`,
         ).trim(),
         '0',
       );
       const qualify = (verifiedBy: string, state: string, ends: string) =>
-        psql(
-          DATABASE,
-          `DELETE FROM professional_qualifications WHERE person_id='${IDS.grace}';
+        psql(`DELETE FROM professional_qualifications WHERE person_id='${IDS.grace}';
            INSERT INTO professional_qualifications(id,person_id,organization_id,kind,title,issuer,
              valid_from,valid_to,state,recorded_by,verified_by,verified_at)
            VALUES(gen_random_uuid(),'${IDS.grace}','${IDS.harbor}','certification','Tutor','State board',
-             now()-interval '1 year',${ends},'${state}','${verifiedBy}','${verifiedBy}',now());`,
-        );
+             now()-interval '1 year',${ends},'${state}','${verifiedBy}','${verifiedBy}',now());`);
       for (const [by, state, ends] of [
         [IDS.fern, 'pending', 'NULL'],
         [IDS.fern, 'verified', "now()-interval '1 day'"],
@@ -568,14 +379,11 @@ void test(
       const paidTwice = await complete('75.00', 'phase02-pro-second');
       assert.equal(paidTwice.response.status, 422);
       assert.equal(
-        psql(
-          DATABASE,
-          `SELECT e.state || '|' || r.state || '|' || earn.amount::text
+        psql(`SELECT e.state || '|' || r.state || '|' || earn.amount::text
            FROM professional_service_engagements e
            JOIN professional_service_requests r ON r.id=e.request_id
            JOIN professional_service_earnings earn ON earn.engagement_id=e.id
-           WHERE e.id='${engagementId}'`,
-        ).trim(),
+           WHERE e.id='${engagementId}'`).trim(),
         'delivered|fulfilled|75.000000',
       );
 
@@ -621,13 +429,10 @@ void test(
       assert.equal(completion.response.status, 200);
       assert.equal(value(completion.data, 'kind'), 'completion');
       assert.equal(
-        psql(
-          DATABASE,
-          `SELECT ce.state || '|' || o.kind || '|' || o.is_current::text
+        psql(`SELECT ce.state || '|' || o.kind || '|' || o.is_current::text
            FROM class_enrollments ce
            JOIN class_outcomes o ON o.class_enrollment_id=ce.id AND o.is_current
-           WHERE ce.id='${IDS.writingEnrollment}'`,
-        ).trim(),
+           WHERE ce.id='${IDS.writingEnrollment}'`).trim(),
         'completed|completion|true',
       );
 
@@ -688,7 +493,7 @@ void test(
       const stale = await undo('Again', 'phase02-undo-again');
       assert.equal(stale.response.status, 409);
 
-      await signIn('identity-token-teacher-a');
+      await signIn('teacher-a');
       const taught = await readCompletion();
       assert.equal(taught.data?.canManage, false);
       assert.equal(taught.data?.policy?.policyId, policyId);
@@ -708,19 +513,13 @@ void test(
       const taughtUndo = await undo('Mine', 'phase02-teacher-undo');
       assert.equal(taughtUndo.response.status, 404);
       assert.equal(
-        psql(
-          DATABASE,
-          `SELECT ce.state || '|' || count(o.*) || '|' || count(*) FILTER (WHERE o.is_current)
+        psql(`SELECT ce.state || '|' || count(o.*) || '|' || count(*) FILTER (WHERE o.is_current)
            FROM class_enrollments ce
            JOIN class_outcomes o ON o.class_enrollment_id=ce.id AND o.kind='completion'
-           WHERE ce.id='${IDS.writingEnrollment}' GROUP BY ce.state`,
-        ).trim(),
+           WHERE ce.id='${IDS.writingEnrollment}' GROUP BY ce.state`).trim(),
         'completed|2|1',
       );
-      for (const token of [
-        'identity-token-outsider',
-        'identity-token-learner-a',
-      ]) {
+      for (const token of ['outsider', 'learner-a']) {
         await signIn(token);
         assert.equal((await readCompletion()).response.status, 404);
         assert.equal((await readLearners()).response.status, 404);
@@ -730,22 +529,16 @@ void test(
         );
       }
 
-      await signIn('identity-token-learner-a');
+      await signIn('learner-a');
       // Nobody can start a subscription; one that exists can still be ended.
       assert.equal(
-        psql(
-          DATABASE,
-          `SELECT has_function_privilege('becomuna_app',
-             'becomuna_auth.issue_subscription(uuid,text,uuid,uuid,uuid,timestamptz,timestamptz)','EXECUTE')`,
-        ).trim(),
+        psql(`SELECT has_function_privilege('becomuna_app',
+             'becomuna_auth.issue_subscription(uuid,text,uuid,uuid,uuid,timestamptz,timestamptz)','EXECUTE')`).trim(),
         'f',
       );
       const subscriptionId = 'f8000000-0000-4000-8000-000000000199';
-      psql(
-        DATABASE,
-        `INSERT INTO subscriptions(id,payer_person_id,price_id,state,starts_at,ends_at)
-         VALUES ('${subscriptionId}','${IDS.ada}','${IDS.subscriptionPrice}','active',now()-interval '1 minute',now()+interval '30 days')`,
-      );
+      psql(`INSERT INTO subscriptions(id,payer_person_id,price_id,state,starts_at,ends_at)
+         VALUES ('${subscriptionId}','${IDS.ada}','${IDS.subscriptionPrice}','active',now()-interval '1 minute',now()+interval '30 days')`);
 
       const cancelled = await client.POST(
         '/api/v1/subscriptions/{subscriptionId}/cancellation',
@@ -757,13 +550,12 @@ void test(
       assert.equal(value(cancelled.data, 'state'), 'cancelled');
       assert.equal(
         psql(
-          DATABASE,
           `SELECT state FROM subscriptions WHERE id='${subscriptionId}'`,
         ).trim(),
         'cancelled',
       );
     } finally {
-      await app.close();
+      await api.close();
     }
   },
 );

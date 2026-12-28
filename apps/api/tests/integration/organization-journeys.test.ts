@@ -1,33 +1,20 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { createServer, type Server } from 'node:http';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
 import {
   becomunaError,
-  createBecomunaClient,
-  credentialStore,
   discoverWorkspace,
 } from '../../../../packages/sdk/src/index.js';
-import { createApp } from '../../src/app.js';
-import { loadConfig } from '../../src/config.js';
+import {
+  ISSUER,
+  adminPsql,
+  disposableRun,
+  startDisposableApi,
+} from './support/disposable-api.js';
 import { createR2Storage } from '../../src/modules/files/storage.js';
 
 const DATABASE = 'becomuna_test_ws01';
-const ISSUER = 'https://identity.test.becomuna.local';
-const AUDIENCE = 'becomuna-api';
-const PASSWORD = 'foundation-test';
-const suppliedRuntimeUrl = process.env['BECOMUNA_RUNTIME_URL'];
-const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
-const runtimeUrl = suppliedRuntimeUrl
-  ? (() => {
-      const url = new URL(suppliedRuntimeUrl);
-      url.pathname = `/${DATABASE}`;
-      return url.toString();
-    })()
-  : `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/${DATABASE}`;
 
 const IDS = {
   harbor: 'f1000000-0000-4000-8000-000000000001',
@@ -129,104 +116,6 @@ const IDS = {
   scopedDeniedCloseEvent: 'f2000000-0000-4000-8000-000000000092',
 } as const;
 
-function assertDisposable(name: string): void {
-  if (
-    name === 'becomuna_v1' ||
-    name === 'becomuna_dev' ||
-    name === 'becomuna_integration' ||
-    !name.startsWith('becomuna_test_')
-  ) {
-    throw new Error(`Refusing to use database ${name}.`);
-  }
-  if (process.env['BECOMUNA_DISPOSABLE'] !== '1') {
-    throw new Error('BECOMUNA_DISPOSABLE=1 is required.');
-  }
-}
-
-function psql(database: string, sql: string, file?: string): string {
-  if (database !== 'postgres') {
-    assertDisposable(database);
-  }
-  const command = file ? ['-f', file] : ['-At', '-c', sql];
-  const prefix = ['-v', 'ON_ERROR_STOP=1', '-X'];
-  if (process.env['BECOMUNA_ADMIN_URL']) {
-    const url = new URL(process.env['BECOMUNA_ADMIN_URL']);
-    url.pathname = `/${database}`;
-    return execFileSync('psql', [...prefix, '-d', url.toString(), ...command], {
-      encoding: 'utf8',
-    }).replaceAll('\r\n', '\n');
-  }
-  return execFileSync(
-    'sudo',
-    ['-u', 'postgres', 'psql', ...prefix, '-d', database, ...command],
-    { encoding: 'utf8' },
-  ).replaceAll('\r\n', '\n');
-}
-
-function resetDatabase(): void {
-  assertDisposable(DATABASE);
-  if (suppliedRuntimeUrl && !adminUrl) {
-    throw new Error('An explicit admin URL is required with a runtime URL.');
-  }
-  if (
-    adminUrl &&
-    !['localhost', '127.0.0.1', '[::1]'].includes(new URL(adminUrl).hostname) &&
-    !suppliedRuntimeUrl
-  ) {
-    throw new Error('Remote verification requires an existing runtime URL.');
-  }
-  psql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
-  psql('postgres', `CREATE DATABASE ${DATABASE}`);
-  const seed = fileURLToPath(
-    new URL(
-      '../../../../packages/database/schema/fixtures/api_foundation_seed.sql',
-      import.meta.url,
-    ),
-  );
-  const migrationUrl = process.env['BECOMUNA_ADMIN_URL']
-    ? new URL(process.env['BECOMUNA_ADMIN_URL'])
-    : new URL(`postgresql:///${DATABASE}`);
-  if (process.env['BECOMUNA_ADMIN_URL']) {
-    migrationUrl.pathname = `/${DATABASE}`;
-  }
-  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
-    cwd: fileURLToPath(new URL('../../../../', import.meta.url)),
-    env: {
-      ...process.env,
-      MIGRATION_DATABASE_URL: migrationUrl.toString(),
-      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
-    },
-    stdio: 'inherit',
-  });
-  const runtimeSql = suppliedRuntimeUrl
-    ? `GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`
-    : `DO $$ BEGIN
-       CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
-         NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-     EXCEPTION WHEN duplicate_object THEN
-       ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
-     END $$;
-     GRANT becomuna_app TO becomuna_api_runtime;
-     GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`;
-  psql(DATABASE, runtimeSql);
-  psql(DATABASE, '', seed);
-  const nativeSeed = fileURLToPath(
-    new URL('./fixtures/native_access_candidate.sql', import.meta.url),
-  );
-  psql(DATABASE, '', nativeSeed);
-}
-
-async function listen(server: Server): Promise<number> {
-  await new Promise<void>((resolve) => {
-    server.listen(0, '127.0.0.1', () => resolve());
-  });
-  const address = server.address();
-  if (!address || typeof address === 'string') {
-    throw new Error('Test server did not bind a TCP port.');
-  }
-  return address.port;
-}
-
 function text(value: unknown, key: string): string {
   if (!value || typeof value !== 'object') {
     throw new Error(`Missing ${key}`);
@@ -238,43 +127,10 @@ function text(value: unknown, key: string): string {
   throw new Error(`Missing ${key}`);
 }
 
-if (
-  process.env['CI'] === 'true' &&
-  process.env['BECOMUNA_DISPOSABLE'] !== '1'
-) {
-  throw new Error('CI must run the disposable API integration suite.');
-}
-
 void test(
   'WS-01 organization, role, network, tag, and guardian journeys',
-  {
-    skip:
-      process.env['BECOMUNA_DISPOSABLE'] === '1'
-        ? false
-        : 'disposable database not requested',
-  },
+  disposableRun,
   async () => {
-    resetDatabase();
-    const { publicKey, privateKey } = await generateKeyPair('RS256', {
-      extractable: true,
-    });
-    const jwk = await exportJWK(publicKey);
-    const published: JWK = {
-      ...jwk,
-      alg: 'RS256',
-      use: 'sig',
-      kid: 'foundation-test',
-    };
-    const jwks = createServer((request, response) => {
-      if (request.url === '/jwks') {
-        response.setHeader('content-type', 'application/json');
-        response.end(JSON.stringify({ keys: [published] }));
-        return;
-      }
-      response.statusCode = 404;
-      response.end();
-    });
-    const jwksPort = await listen(jwks);
     const curriculumBytes = Buffer.from('Synthetic evidence practice guide');
     const curriculumDigest = createHash('sha256')
       .update(curriculumBytes)
@@ -299,20 +155,10 @@ void test(
         ),
     );
     const mailbox = new Map<string, string>();
-    const app = await createApp(
-      loadConfig({
-        NODE_ENV: 'test',
-        HOST: '127.0.0.1',
-        PORT: '3000',
-        LOG_LEVEL: 'fatal',
-        DATABASE_URL: runtimeUrl,
-        DATABASE_NAME: DATABASE,
-        DB_POOL_MAX: '2',
-        OIDC_ISSUER: ISSUER,
-        OIDC_AUDIENCE: AUDIENCE,
-        OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
-      }),
-      {
+    const api = await startDisposableApi({
+      database: DATABASE,
+      poolMax: 2,
+      app: {
         accountEmail: {
           from: 'access@example.test',
           key: randomUUID(),
@@ -335,36 +181,20 @@ void test(
             }),
         },
       },
+    });
+    const { client } = api;
+    const sign = api.identity.sign;
+    const credentials = api.credentials;
+    const signIn = (subject: string, organizationId?: string) =>
+      api.signIn(subject, organizationId);
+    // Labelled prerequisites with no API operation yet (test-inventory.json).
+    const nativeSeed = fileURLToPath(
+      new URL('./fixtures/native_access_candidate.sql', import.meta.url),
     );
-    await app.listen({ host: '127.0.0.1', port: 0 });
-    const bound = app.server.address();
-    if (!bound || typeof bound === 'string') {
-      throw new Error('API did not bind a TCP port.');
-    }
-    const credentials = credentialStore();
+    adminPsql(DATABASE, '', nativeSeed);
     const clientOptions = {
-      baseUrl: `http://127.0.0.1:${bound.port}`,
+      baseUrl: api.baseUrl,
       accessToken: credentials.accessToken,
-    };
-    const client = createBecomunaClient(clientOptions);
-    const sign = (subject: string) =>
-      new SignJWT({ sub: subject })
-        .setProtectedHeader({ alg: 'RS256', kid: 'foundation-test' })
-        .setIssuer(ISSUER)
-        .setAudience(AUDIENCE)
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
-    const signIn = async (subject: string, organizationId?: string) => {
-      const created = await client.POST('/api/v1/auth/sessions', {
-        body: { idToken: await sign(subject) },
-        ...(organizationId
-          ? { headers: { 'X-Becomuna-Organization': organizationId } }
-          : {}),
-      });
-      assert.equal(created.response.status, 201, subject);
-      credentials.replace(created.data?.credential ?? '');
-      return created.data;
     };
     const provisionIdentity = async (input: {
       organizationId: string;
@@ -383,13 +213,7 @@ void test(
           claims['email_verified'] = true;
         }
       }
-      const idToken = await new SignJWT(claims)
-        .setProtectedHeader({ alg: 'RS256', kid: 'foundation-test' })
-        .setIssuer(ISSUER)
-        .setAudience(AUDIENCE)
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
+      const idToken = await api.identity.signClaims(claims);
       return client.POST(
         '/api/v1/organizations/{organizationId}/identity-bindings',
         {
@@ -470,7 +294,7 @@ void test(
         assert.equal(conflict.response.status, 409);
         assert.equal(becomunaError(conflict.error)?.code, 'conflict');
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) FROM organizations WHERE id = '${IDS.org}'`,
           ).trim(),
@@ -654,7 +478,7 @@ void test(
         assert.equal(text(binding.data, 'accountStatus'), 'active');
         assert.equal(binding.data && 'subject' in binding.data, false);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT verified_at IS NOT NULL FROM person_contacts WHERE id = '${IDS.teacherContact}'`,
           ).trim(),
@@ -699,7 +523,7 @@ void test(
         );
         assert.equal(registrarAccepted.response.status, 200);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT verified_at IS NULL FROM person_contacts WHERE id = '${IDS.registrarContact}'`,
           ).trim(),
@@ -744,7 +568,7 @@ void test(
         );
         assert.equal(deniedInvite.response.status, 404);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) FROM persons WHERE id = 'f2000000-0000-4000-8000-000000000098'`,
           ).trim(),
@@ -753,7 +577,7 @@ void test(
 
         await signIn('staff-a');
         // Historical directory rows must not hide a later active assignment.
-        psql(
+        adminPsql(
           DATABASE,
           `INSERT INTO role_assignments
              (id, person_id, role_id, scope_id, valid_from, revoked_at)
@@ -813,7 +637,7 @@ void test(
         );
         assert.equal(wrongOrganization.response.status, 404);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT revoked_at IS NULL FROM role_assignments WHERE id = '${IDS.teacherAssignment}'`,
           ).trim(),
@@ -836,7 +660,7 @@ void test(
         );
         assert.equal(revocationReplay.response.status, 200);
         assert.deepEqual(revocationReplay.data, revoked.data);
-        psql(
+        adminPsql(
           DATABASE,
           `DELETE FROM role_assignments
            WHERE id BETWEEN '00000000-0000-4000-8000-000000000001'
@@ -844,7 +668,7 @@ void test(
         );
         assert.equal(text(revoked.data, 'state'), 'revoked');
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT revoked_at IS NOT NULL FROM role_assignments WHERE id = '${IDS.teacherAssignment}'`,
           ).trim(),
@@ -863,7 +687,7 @@ void test(
 
       await test('WS01-04 network affiliation does not grant access and tags do not either', async () => {
         await signIn('staff-a');
-        const before = psql(
+        const before = adminPsql(
           DATABASE,
           'SELECT count(*) FROM role_assignments',
         ).trim();
@@ -961,7 +785,7 @@ void test(
           [IDS.site],
         );
         assert.equal(
-          psql(DATABASE, 'SELECT count(*) FROM role_assignments').trim(),
+          adminPsql(DATABASE, 'SELECT count(*) FROM role_assignments').trim(),
           before,
         );
         const removed = await client.DELETE(
@@ -1105,7 +929,7 @@ void test(
         );
         assert.equal(revoke.response.status, 200);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT revoked_at IS NOT NULL FROM guardian_authorities WHERE id = '${IDS.niaAuthority}'`,
           ).trim(),
@@ -1143,7 +967,7 @@ void test(
         });
         assert.equal(replay.response.status, 200);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) FROM communication_preferences WHERE person_id = '${IDS.sam}'`,
           ).trim(),
@@ -1219,7 +1043,7 @@ void test(
         assert.equal(text(globallyEnabled.data, 'status'), 'active');
         const restored = await signIn('registrar-invited');
         assert.equal(restored?.personId, IDS.registrar);
-        const stored = psql(
+        const stored = adminPsql(
           DATABASE,
           `SELECT status FROM accounts WHERE id = '${IDS.registrarAccount}'`,
         ).trim();
@@ -1632,7 +1456,7 @@ void test(
           assert.equal(invalid.response.status, 400);
         }
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) FROM guardian_authorities WHERE id='${IDS.guardianAuthority}'`,
           ).trim(),
@@ -1669,7 +1493,7 @@ void test(
         assert.deepEqual(authority.data?.scope, { learning: true });
         assert.deepEqual(
           JSON.parse(
-            psql(
+            adminPsql(
               DATABASE,
               `SELECT scope FROM guardian_authorities WHERE id='${IDS.guardianAuthority}'`,
             ),
@@ -1815,7 +1639,7 @@ void test(
         );
         assert.equal(duplicate.response.status, 409);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) FROM persons WHERE id='${duplicatePerson}'`,
           ).trim(),
@@ -1906,7 +1730,7 @@ void test(
         const directoryIds = directoryPages.map((item) => item.personId);
         assert.deepEqual(
           directoryIds,
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT id FROM persons WHERE id IN (${directoryIds
               .map((id) => `'${id}'`)
@@ -1965,7 +1789,7 @@ void test(
         assert.equal((await tagLearner(staffTag)).response.status, 200);
         assert.equal((await tagLearner(adminTag)).response.status, 200);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) FROM audit_events WHERE object_id='${IDS.learner}' AND action='person.tag.added'`,
           ).trim(),
@@ -2011,7 +1835,7 @@ void test(
             params: {
               path: {
                 ...orgPath,
-                personId: psql(
+                personId: adminPsql(
                   DATABASE,
                   `SELECT g.person_id FROM auth_identities i JOIN account_person_grants g ON g.account_id = i.account_id AND g.grant_kind = 'self' WHERE i.subject = 'staff-a' LIMIT 1`,
                 ).trim(),
@@ -2244,7 +2068,7 @@ void test(
         );
         assert.equal(readerRevoked.response.status, 200);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) FROM person_contacts WHERE lower(value)='len.learner@example.test'`,
           ).trim(),
@@ -2365,14 +2189,14 @@ void test(
         });
         assert.equal(corrected.response.status, 200);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT display_name || '|' || local_identifier FROM person_operation_profiles WHERE id='${IDS.profile}'`,
           ).trim(),
           'Tess T. Teacher|NORTH-015',
         );
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) FROM audit_events WHERE object_id='${IDS.profile}' AND action='person_operation_profile_updated'`,
           ).trim(),
@@ -2573,7 +2397,7 @@ void test(
         assert.equal(wrongOrganizationEnd.response.status, 404);
         assert.equal((await setEnd(null)).response.status, 200);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) || '|' || bool_and(ra.valid_to IS NULL) FROM audit_events ae JOIN role_assignments ra ON ra.id = ae.object_id WHERE ae.object_id='${teacherAssignment}' AND ae.action='role_assignment_end_set'`,
           ).trim(),
@@ -2642,7 +2466,7 @@ void test(
         });
         assert.equal(revokedQualification.data?.state, 'revoked');
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT state || '|' || revocation_reason FROM professional_qualifications WHERE id='${qualificationId}'`,
           ).trim(),
@@ -2736,7 +2560,7 @@ void test(
               body: { reason },
             },
           );
-        const staffPerson = psql(
+        const staffPerson = adminPsql(
           DATABASE,
           `SELECT g.person_id FROM auth_identities i JOIN account_person_grants g ON g.account_id = i.account_id AND g.grant_kind = 'self' WHERE i.subject = 'staff-a' LIMIT 1`,
         ).trim();
@@ -2748,14 +2572,14 @@ void test(
         assert.equal(offboarded.response.status, 200);
         assert.equal(offboarded.data?.revokedRoles, 1);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT (revoked_at IS NOT NULL)::text FROM role_assignments WHERE id='${leaverAssignment}'`,
           ).trim(),
           'true',
         );
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT details->>'reason' FROM audit_events WHERE object_id='${leaver}' AND action='person_offboarded'`,
           ).trim(),
@@ -2888,7 +2712,7 @@ void test(
         );
         assert.equal(foreignDisable.response.status, 404);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT status FROM accounts WHERE id = '${IDS.eastRegistrarAccount}'`,
           ).trim(),
@@ -3056,7 +2880,7 @@ void test(
         );
         assert.equal(denied.response.status, 404);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT status FROM sites WHERE id = '${IDS.lifecycleSite}'`,
           ).trim(),
@@ -3080,7 +2904,7 @@ void test(
         );
         assert.equal(replayConflict.response.status, 409);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT status FROM sites WHERE id = '${IDS.lifecycleSite}'`,
           ).trim(),
@@ -3144,14 +2968,14 @@ void test(
         );
         assert.equal(occupiedClose.response.status, 422);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT status FROM sites WHERE id = '${IDS.site}'`,
           ).trim(),
           'active',
         );
 
-        const persisted = psql(
+        const persisted = adminPsql(
           DATABASE,
           `SELECT s.id || '|' || s.status || '|' || max(l.revision)
            FROM sites s JOIN institution_lifecycle_events l ON l.site_id=s.id
@@ -3165,7 +2989,7 @@ void test(
           `${IDS.independentSite}|active|1`,
         ]);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) FROM domain_events
              WHERE aggregate_type='site' AND aggregate_id='${IDS.lifecycleSite}'
@@ -3174,7 +2998,7 @@ void test(
           '2',
         );
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) FROM domain_events WHERE id IN (
                '${IDS.invalidCloseEvent}', '${IDS.invalidReopenEvent}',
@@ -3231,7 +3055,7 @@ void test(
         );
         assert.equal(forged.response.status, 400);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) FROM auth_identities WHERE account_id = '${pendingAccount}'`,
           ).trim(),
@@ -3248,13 +3072,13 @@ void test(
         assert.equal(text(bound.data, 'issuer'), ISSUER);
         assert.equal(text(bound.data, 'accountStatus'), 'active');
         const storedIdentity = () =>
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT issuer || '|' || subject || '|' || account_id::text
              FROM auth_identities WHERE id = '${pendingIdentity}'`,
           ).trim();
         const storedVerification = () =>
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT verified_at IS NOT NULL FROM person_contacts WHERE id = '${pendingContact}'`,
           ).trim();
@@ -3276,7 +3100,7 @@ void test(
         assert.equal(storedIdentity(), identityBeforeReplay);
         assert.equal(storedVerification(), verifiedBeforeReplay);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) FROM auth_identities WHERE account_id = '${pendingAccount}'`,
           ).trim(),
@@ -3299,7 +3123,7 @@ void test(
         assert.equal(secondIdentity.response.status, 404);
         assert.equal(storedIdentity(), identityBeforeReplay);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) FROM auth_identities WHERE account_id = '${pendingAccount}'`,
           ).trim(),
@@ -3313,7 +3137,7 @@ void test(
         });
         assert.equal(missingPerson.response.status, 404);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) FROM auth_identities WHERE subject = 'missing-person'`,
           ).trim(),
@@ -3350,7 +3174,7 @@ void test(
         });
         assert.equal(unmatchedBind.response.status, 201);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT verified_at IS NULL FROM person_contacts WHERE id = '${unmatchedContact}'`,
           ).trim(),
@@ -3430,7 +3254,7 @@ void test(
           201,
         );
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) FROM person_contacts
              WHERE id IN (
@@ -3467,7 +3291,7 @@ void test(
           201,
         );
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT subject = ' spaced-bind ' FROM auth_identities WHERE id = 'f2000000-0000-4000-8000-0000000000c1'`,
           ).trim(),
@@ -3479,13 +3303,13 @@ void test(
 
         const umaAccount = 'f1000000-0000-4000-8000-0000000000a7';
         const umaIdentities = () =>
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT id::text || '|' || issuer || '|' || subject
              FROM auth_identities WHERE account_id = '${umaAccount}' ORDER BY id`,
           ).trim();
         const identityCount = () =>
-          psql(DATABASE, `SELECT count(*) FROM auth_identities`).trim();
+          adminPsql(DATABASE, `SELECT count(*) FROM auth_identities`).trim();
         const umaBefore = umaIdentities();
         const countBefore = identityCount();
         const assigned = await client.POST(
@@ -3512,7 +3336,7 @@ void test(
         assert.equal(umaIdentities(), umaBefore);
         assert.equal(identityCount(), countBefore);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT status FROM accounts WHERE id = '${umaAccount}'`,
           ).trim(),
@@ -3817,7 +3641,7 @@ void test(
         assert.notEqual(firstId, independentId);
         assert.notEqual(firstId, invitationId('01', 1));
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT role_assignment_id FROM native_access_invitations
               WHERE id = '${firstId}'`,
@@ -3849,7 +3673,7 @@ void test(
         const mismatched = await withdrawInvitation('02', firstId);
         assert.equal(mismatched.response.status, 404);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) FROM native_access_invitations i
              JOIN role_assignments r ON r.person_id = i.person_id
@@ -3909,7 +3733,7 @@ void test(
         assert.equal(externalHistory.acceptedAt, null);
 
         const samePersonAssignmentId = invitationId('04', 1);
-        psql(
+        adminPsql(
           DATABASE,
           `INSERT INTO role_assignments
              (id, person_id, role_id, scope_id, valid_from)
@@ -3924,7 +3748,7 @@ void test(
         );
         assert.equal(samePersonMismatch.response.status, 404);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) FROM native_access_invitations i
              JOIN role_assignments r ON r.id IN (
@@ -3943,7 +3767,7 @@ void test(
           invitationId('01', 1),
         );
         const withdrawnAt = text(withdrawn.data, 'withdrawnAt');
-        const persistedWithdrawal = psql(
+        const persistedWithdrawal = adminPsql(
           DATABASE,
           `SELECT i.revoked_at::text || '|' || r.revoked_at::text
              FROM native_access_invitations i
@@ -3953,7 +3777,7 @@ void test(
         ).trim();
         assert.match(persistedWithdrawal, /^.+\|.+$/);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT CASE WHEN revoked_at IS NULL THEN 't' ELSE 'f' END
               FROM role_assignments WHERE id = '${samePersonAssignmentId}'`,
@@ -3961,7 +3785,7 @@ void test(
           't',
         );
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT CASE WHEN i.revoked_at IS NULL AND r.revoked_at IS NULL
                      THEN 't' ELSE 'f' END
@@ -3991,7 +3815,7 @@ void test(
         );
         assert.equal(completedWithdrawal.response.status, 200);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT CASE WHEN i.revoked_at IS NOT NULL AND r.revoked_at IS NOT NULL
                      AND i.withdrawn_at = i.revoked_at
@@ -4007,7 +3831,7 @@ void test(
         assert.equal(replay.response.status, 200);
         assert.equal(replay.data?.withdrawnAt, withdrawnAt);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT i.revoked_at::text || '|' || r.revoked_at::text
                FROM native_access_invitations i
@@ -4051,7 +3875,7 @@ void test(
         const withdrawAccepted = await withdrawInvitation('03', correctedId);
         assert.equal(withdrawAccepted.response.status, 422);
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT CASE WHEN i.accepted_at IS NOT NULL AND i.revoked_at IS NULL
                      AND i.withdrawn_at IS NULL AND r.revoked_at IS NULL
@@ -4065,7 +3889,7 @@ void test(
         assert.equal((await readInvitation(firstId)).state, 'withdrawn');
         assert.equal((await readInvitation(independentId)).state, 'withdrawn');
         assert.equal(
-          psql(
+          adminPsql(
             DATABASE,
             `SELECT count(*) FROM native_access_invitations
               WHERE id IN ('${firstId}', '${correctedId}', '${independentId}')`,
@@ -4081,9 +3905,9 @@ void test(
             import.meta.url,
           ),
         );
-        psql(DATABASE, '', seed);
-        psql(DATABASE, '', seed);
-        const read = (sql: string) => psql(DATABASE, sql).trim();
+        adminPsql(DATABASE, '', seed);
+        adminPsql(DATABASE, '', seed);
+        const read = (sql: string) => adminPsql(DATABASE, sql).trim();
         const pending = read(`SELECT count(*) FROM role_assignments
           WHERE id::text LIKE '10000007-%' AND valid_from='infinity'`);
         assert.equal(pending, '8');
@@ -4100,7 +3924,7 @@ void test(
         // other bindings and consequential transitions use the real API.
         const admin = '10000000-0000-4000-8000-000000001009';
         const account = '10000003-0000-4000-8000-000000001009';
-        psql(
+        adminPsql(
           DATABASE,
           `BEGIN;
            INSERT INTO auth_identities(id,account_id,issuer,subject)
@@ -4235,7 +4059,7 @@ void test(
         // An organization cannot approve its own launch (0183): approval needs
         // approve_site_launch, which platform operators hold. The fixture makes
         // this administrator a platform operator in their organization.
-        psql(
+        adminPsql(
           DATABASE,
           `INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
            SELECT gen_random_uuid(),'${admin}',r.id,e.id,now()-interval '1 minute'
@@ -4526,7 +4350,7 @@ void test(
           const rejectedEventId = '1000000c-0000-4000-8000-000000001103';
           // Milo belongs to another seeded operation. This disposable profile is
           // the fixture prerequisite for sharing Harbor's scheduling context.
-          psql(
+          adminPsql(
             DATABASE,
             `INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name)
              VALUES ('1000000c-0000-4000-8000-000000001102','${secondLearnerId}',
@@ -6299,10 +6123,7 @@ void test(
         assert.equal(rateLimited, true);
       });
     } finally {
-      await app.close();
-      await new Promise<void>((resolve, reject) => {
-        jwks.close((error) => (error ? reject(error) : resolve()));
-      });
+      await api.close();
     }
   },
 );

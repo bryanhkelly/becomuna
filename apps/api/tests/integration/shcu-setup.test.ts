@@ -1,45 +1,23 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { createServer, type Server } from 'node:http';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
+import {} from '../../../../packages/sdk/src/index.js';
 import {
-  createBecomunaClient,
-  credentialStore,
-} from '../../../../packages/sdk/src/index.js';
+  adminPsql,
+  disposableRun,
+  startDisposableApi,
+} from './support/disposable-api.js';
 import {
   approveShcuRevision,
   loadSetupDocument,
   runShcuSetup,
   SHCU,
 } from '../../../../scripts/shcu-production-setup.mjs';
-import { createApp } from '../../src/app.js';
-import { loadConfig } from '../../src/config.js';
-import { createDatabase } from '../../src/foundation/database.js';
 
 // Rehearses scripts/shcu-production-setup.mjs through the real Fastify app on
 // a disposable database. The production owner and platform scope are replaced
 // by the synthetic outsider persona with a pending platform_operator
 // assignment; every other identity and payload is the production plan.
 const DATABASE = 'becomuna_test_shcu_setup';
-const ISSUER = 'https://identity.test.becomuna.local';
-const AUDIENCE = 'becomuna-api';
-const PASSWORD = 'foundation-test';
-const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
-const suppliedRuntimeUrl = process.env['BECOMUNA_RUNTIME_URL'];
-const runtimeUrl = (() => {
-  if (suppliedRuntimeUrl) {
-    const url = new URL(suppliedRuntimeUrl);
-    url.pathname = `/${DATABASE}`;
-    return url.toString();
-  }
-  const url = new URL(adminUrl ?? 'postgresql://127.0.0.1:5432/postgres');
-  url.username = 'becomuna_api_runtime';
-  url.password = PASSWORD;
-  url.pathname = `/${DATABASE}`;
-  return url.toString();
-})();
 
 const OUTSIDER = 'f1000000-0000-4000-8000-000000000027';
 const PLATFORM_SCOPE_REF = 'f1000000-0000-4000-8000-0000000000e1';
@@ -50,107 +28,7 @@ const EVIDENCE = {
   version: 'f6c00000-0000-4000-8000-000000000004',
 } as const;
 
-function assertDisposable(name: string): void {
-  if (
-    ['becomuna_v1', 'becomuna_dev', 'becomuna_integration'].includes(name) ||
-    !name.startsWith('becomuna_test_')
-  ) {
-    throw new Error(`Refusing to use database ${name}.`);
-  }
-  if (process.env['BECOMUNA_DISPOSABLE'] !== '1') {
-    throw new Error('BECOMUNA_DISPOSABLE=1 is required.');
-  }
-}
-
-function psql(database: string, sql: string, file?: string): string {
-  if (database !== 'postgres') assertDisposable(database);
-  const command = file ? ['-f', file] : ['-At', '-c', sql];
-  const prefix = ['-v', 'ON_ERROR_STOP=1', '-X', '-q'];
-  if (adminUrl) {
-    const url = new URL(adminUrl);
-    url.pathname = `/${database}`;
-    return execFileSync('psql', [...prefix, '-d', url.toString(), ...command], {
-      encoding: 'utf8',
-    });
-  }
-  return execFileSync(
-    'sudo',
-    ['-u', 'postgres', 'psql', ...prefix, '-d', database, ...command],
-    { encoding: 'utf8' },
-  );
-}
-
-const scalar = (sql: string) => psql(DATABASE, sql).trim();
-
-function resetDatabase(): void {
-  assertDisposable(DATABASE);
-  if (suppliedRuntimeUrl && !adminUrl) {
-    throw new Error('An explicit admin URL is required with a runtime URL.');
-  }
-  if (
-    adminUrl &&
-    !['localhost', '127.0.0.1', '[::1]'].includes(new URL(adminUrl).hostname)
-  ) {
-    throw new Error('The SHCU rehearsal only runs on a local database.');
-  }
-  psql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
-  psql('postgres', `CREATE DATABASE ${DATABASE}`);
-  const migrationUrl = adminUrl
-    ? new URL(adminUrl)
-    : new URL(`postgresql:///${DATABASE}`);
-  migrationUrl.pathname = `/${DATABASE}`;
-  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
-    cwd: fileURLToPath(new URL('../../../../', import.meta.url)),
-    env: {
-      ...process.env,
-      MIGRATION_DATABASE_URL: migrationUrl.toString(),
-      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
-    },
-    stdio: 'ignore',
-  });
-  psql(
-    DATABASE,
-    suppliedRuntimeUrl
-      ? `GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`
-      : `DO $$ BEGIN
-           CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
-             NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-         EXCEPTION WHEN duplicate_object THEN
-           ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
-         END $$;
-         GRANT becomuna_app TO becomuna_api_runtime;
-         GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`,
-  );
-  psql(
-    DATABASE,
-    '',
-    fileURLToPath(
-      new URL(
-        '../../../../packages/database/schema/fixtures/api_foundation_seed.sql',
-        import.meta.url,
-      ),
-    ),
-  );
-  // Mirror production: a platform_operator assignment pending acceptance.
-  psql(
-    DATABASE,
-    `INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-     VALUES('${PENDING_ASSIGNMENT}','${OUTSIDER}',
-       (SELECT id FROM roles WHERE code='platform_operator'),
-       '${PLATFORM_SCOPE_REF}','infinity')`,
-  );
-}
-
-async function listen(server: Server): Promise<number> {
-  await new Promise<void>((resolve) => {
-    server.listen(0, '127.0.0.1', () => resolve());
-  });
-  const address = server.address();
-  if (!address || typeof address === 'string') {
-    throw new Error('Test server did not bind a TCP port.');
-  }
-  return address.port;
-}
+const scalar = (sql: string) => adminPsql(DATABASE, sql).trim();
 
 const counts = () =>
   scalar(
@@ -169,80 +47,24 @@ const counts = () =>
 
 void test(
   'SHCU production setup rehearsal through canonical APIs',
-  {
-    skip:
-      process.env['BECOMUNA_DISPOSABLE'] === '1'
-        ? false
-        : 'disposable database not requested',
-  },
+  disposableRun,
   async () => {
-    resetDatabase();
-    const { publicKey, privateKey } = await generateKeyPair('RS256', {
-      extractable: true,
-    });
-    const published: JWK = {
-      ...(await exportJWK(publicKey)),
-      alg: 'RS256',
-      use: 'sig',
-      kid: 'foundation-test',
-    };
-    const jwks = createServer((request, response) => {
-      if (request.url === '/jwks') {
-        response.setHeader('content-type', 'application/json');
-        response.end(JSON.stringify({ keys: [published] }));
-        return;
-      }
-      response.statusCode = 404;
-      response.end();
-    });
-    const jwksPort = await listen(jwks);
-    const database = createDatabase({
-      connectionString: runtimeUrl,
-      runtimeRole: 'becomuna_api_runtime',
-      appRole: 'becomuna_app',
-      databaseName: DATABASE,
+    const api = await startDisposableApi({
+      database: DATABASE,
       poolMax: 2,
-      allowOidcReadiness: true,
     });
-    const app = await createApp(
-      loadConfig({
-        NODE_ENV: 'test',
-        HOST: '127.0.0.1',
-        PORT: '3000',
-        LOG_LEVEL: 'error',
-        DATABASE_URL: runtimeUrl,
-        DATABASE_NAME: DATABASE,
-        DB_POOL_MAX: '2',
-        OIDC_ISSUER: ISSUER,
-        OIDC_AUDIENCE: AUDIENCE,
-        OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
-      }),
-      { database },
+    const { client } = api;
+    const signIn = (subject: string) => api.signIn(subject);
+    // Labelled prerequisites with no API operation yet (test-inventory.json).
+    // Mirror production: a platform_operator assignment pending acceptance.
+    adminPsql(
+      DATABASE,
+      `INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+       VALUES('${PENDING_ASSIGNMENT}','${OUTSIDER}',
+         (SELECT id FROM roles WHERE code='platform_operator'),
+         '${PLATFORM_SCOPE_REF}','infinity')`,
     );
-    await app.listen({ host: '127.0.0.1', port: 0 });
-    const bound = app.server.address();
-    if (!bound || typeof bound === 'string') {
-      throw new Error('API did not bind a TCP port.');
-    }
-    const credentials = credentialStore();
-    const client = createBecomunaClient({
-      baseUrl: `http://127.0.0.1:${bound.port}`,
-      accessToken: credentials.accessToken,
-    });
-    const signIn = async (subject: string) => {
-      const idToken = await new SignJWT({ sub: subject })
-        .setProtectedHeader({ alg: 'RS256', kid: 'foundation-test' })
-        .setIssuer(ISSUER)
-        .setAudience(AUDIENCE)
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
-      const created = await client.POST('/api/v1/auth/sessions', {
-        body: { idToken },
-      });
-      assert.equal(created.response.status, 201, subject);
-      credentials.replace(String(created.data?.credential));
-    };
+
     const ids = { ...SHCU, ownerAssignmentId: PENDING_ASSIGNMENT };
     const document = loadSetupDocument();
     const lines: string[] = [];
@@ -306,7 +128,7 @@ void test(
 
       // The evidence document the script does not fabricate. Seeded here as in
       // launch-workflows; production uses Files upload.
-      psql(
+      adminPsql(
         DATABASE,
         `INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
            VALUES('${EVIDENCE.asset}','${SHCU.organization.id}',
@@ -420,10 +242,7 @@ void test(
       assert.equal(counts(), '1,1,1,1,1,1,1');
     } finally {
       process.stdout.write(`${lines.join('\n')}\n`);
-      await app.close();
-      await new Promise<void>((resolve, reject) => {
-        jwks.close((error) => (error ? reject(error) : resolve()));
-      });
+      await api.close();
     }
   },
 );
