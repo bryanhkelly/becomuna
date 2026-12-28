@@ -1522,6 +1522,26 @@ void test(
           assert.equal(recorded.response.status, 200);
           assert.equal(recorded.data?.disposition, 'missing');
         }
+        // The same request with a changed reason or head is not a repeat.
+        for (const changed of [
+          { expectedHead: 0, reason: 'Never handed in' },
+          { expectedHead: 1 },
+        ]) {
+          const conflict = await client.POST(
+            '/api/v1/classes/{classId}/evaluations/{evaluationId}/missing-work',
+            {
+              params: {
+                path: {
+                  classId: IDS.writing,
+                  evaluationId: missingIds.evaluation,
+                },
+              },
+              body: { ...changed, idempotencyKey: 'missing-key-01' },
+            },
+          );
+          assert.equal(conflict.response.status, 409);
+          assert.equal(becomunaError(conflict.error)?.code, 'conflict');
+        }
         assert.equal(
           psql(`SELECT count(*) || '|' || bool_and(released_at IS NOT NULL)
                FROM evaluation_revisions
@@ -1974,6 +1994,112 @@ void test(
         assert.equal(Number(bookingEvents) >= 2, true);
       });
 
+      await test('REF-05b a family is never booked into two conferences at once', async () => {
+        const start = Date.now() + 90 * 86_400_000;
+        const minutes = (count: number) =>
+          new Date(start + count * 60_000).toISOString();
+        const publish = async (
+          organizer: string,
+          name: string,
+          offers: [number, number][],
+        ) => {
+          await signIn(organizer);
+          selectOrganization(IDS.harbor);
+          const series = await client.POST('/api/v1/conference-series', {
+            body: {
+              operationId: IDS.harborOperation,
+              title: `Conferences ${name}`,
+              idempotencyKey: `overlap-series-${name}`,
+            },
+          });
+          assert.equal(
+            series.response.status,
+            201,
+            JSON.stringify(series.error),
+          );
+          const seriesId = field(series.data ?? {}, 'seriesId');
+          const slots: string[] = [];
+          for (const [from, to] of offers) {
+            const slot = await client.POST(
+              '/api/v1/conference-series/{seriesId}/slots',
+              {
+                params: { path: { seriesId } },
+                body: {
+                  calendarId: IDS.harborCalendar,
+                  title: `Conference ${name}`,
+                  startsAt: minutes(from),
+                  endsAt: minutes(to),
+                  capacity: 2,
+                  idempotencyKey: `overlap-slot-${name}-${from}`,
+                },
+              },
+            );
+            assert.equal(slot.response.status, 201, JSON.stringify(slot.error));
+            slots.push(field(slot.data ?? {}, 'slotId'));
+          }
+          const published = await client.POST(
+            '/api/v1/conference-series/{seriesId}/publication',
+            { params: { path: { seriesId } } },
+          );
+          assert.equal(published.response.status, 200);
+          return slots;
+        };
+        // The second organizer's slots fall during, right after, and later
+        // during the first organizer's.
+        const [first = '', later = ''] = await publish('teacher-a', 'one', [
+          [0, 20],
+          [60, 80],
+        ]);
+        const [during = '', after = '', laterDuring = ''] = await publish(
+          'staff-a',
+          'two',
+          [
+            [10, 20],
+            [20, 30],
+            [70, 90],
+          ],
+        );
+        await signIn('guardian-a');
+        selectOrganization(IDS.harbor);
+        const book = (slotId: string, idempotencyKey: string) =>
+          client.POST('/api/v1/conference-bookings', {
+            body: { slotId, learnerId: IDS.ada, idempotencyKey },
+          });
+        const held = await book(first, 'overlap-book-first');
+        assert.equal(held.response.status, 201);
+        const overlapping = await book(during, 'overlap-book-during');
+        assert.equal(overlapping.response.status, 409);
+        assert.equal(becomunaError(overlapping.error)?.code, 'conflict');
+        assert.equal(
+          (await book(after, 'overlap-book-after')).response.status,
+          201,
+          'back to back is allowed',
+        );
+        const together = await Promise.all([
+          book(later, 'overlap-race-one'),
+          book(laterDuring, 'overlap-race-two'),
+        ]);
+        assert.deepEqual(
+          together.map((result) => result.response.status).sort(),
+          [201, 409],
+          'two overlapping bookings at once keep one',
+        );
+        const cancelled = await client.POST(
+          '/api/v1/conference-bookings/{bookingId}/cancellation',
+          {
+            params: {
+              path: { bookingId: field(held.data ?? {}, 'bookingId') },
+            },
+          },
+        );
+        assert.equal(cancelled.response.status, 200);
+        assert.equal(
+          (await book(during, 'overlap-book-again')).response.status,
+          201,
+          'a cancelled conference no longer blocks',
+        );
+      });
+
       await test('API-E2E-06 teacher conference lifecycle and restricted follow-up', async () => {
         await signIn('teacher-a');
         selectOrganization(IDS.harbor);
@@ -2054,6 +2180,57 @@ void test(
         );
         assert.equal(runReplay.response.status, 201);
         assert.deepEqual(runReplay.data, run.data);
+        // Another series of the same teacher cannot offer the same time.
+        const second = await client.POST('/api/v1/conference-series', {
+          body: {
+            operationId: IDS.harborOperation,
+            title: 'Second conferences',
+            idempotencyKey: 'create-second-series',
+          },
+        });
+        const secondId = field(second.data ?? {}, 'seriesId');
+        const offer = (series: string, from: number, idempotencyKey: string) =>
+          client.POST('/api/v1/conference-series/{seriesId}/slots', {
+            params: { path: { seriesId: series } },
+            body: {
+              calendarId: IDS.harborCalendar,
+              title: 'Second conference',
+              startsAt: new Date(from).toISOString(),
+              endsAt: new Date(from + 10 * 60_000).toISOString(),
+              capacity: 1,
+              idempotencyKey,
+            },
+          });
+        const taken = await offer(
+          secondId,
+          Date.parse(startsAt) + 60_000,
+          'offer-overlap',
+        );
+        assert.equal(taken.response.status, 409);
+        assert.equal(becomunaError(taken.error)?.code, 'conflict');
+        assert.equal(
+          (await offer(secondId, Date.parse(endsAt), 'offer-following'))
+            .response.status,
+          201,
+        );
+        const busyRun = await client.POST(
+          '/api/v1/conference-series/{seriesId}/slot-runs',
+          {
+            params: { path: { seriesId: secondId } },
+            body: { ...runBody, weeks: 1, idempotencyKey: 'overlapping-run' },
+          },
+        );
+        assert.equal(busyRun.response.status, 409);
+        const later = Date.now() + 60 * 86_400_000;
+        const offers = await Promise.all([
+          offer(seriesId, later, 'offer-race-one'),
+          offer(secondId, later + 60_000, 'offer-race-two'),
+        ]);
+        assert.deepEqual(
+          offers.map((result) => result.response.status).sort(),
+          [201, 409],
+          'two overlapping slots at once keep one',
+        );
         const tooLong = await client.POST(
           '/api/v1/conference-series/{seriesId}/slot-runs',
           {

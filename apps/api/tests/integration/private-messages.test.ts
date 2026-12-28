@@ -314,19 +314,25 @@ void test(
         history.data?.items.find((item) => item.body === 'Red clay')
           ?.messageId ?? '';
       assert.ok(messageId);
-      const reported = await client.POST(
-        '/api/v1/me/communication-threads/{threadId}/messages/{messageId}/report',
-        {
-          headers,
-          params: { path: { threadId, messageId } },
-          body: { reason: 'Unkind' },
-        },
-      );
+      const report = (reason: string) =>
+        client.POST(
+          '/api/v1/me/communication-threads/{threadId}/messages/{messageId}/report',
+          {
+            headers,
+            params: { path: { threadId, messageId } },
+            body: { reason },
+          },
+        );
+      const reported = await report('Unkind');
       assert.equal(
         reported.response.status,
         200,
         JSON.stringify(reported.error),
       );
+      const repeated = await report('Unkind');
+      assert.deepEqual(repeated.data, reported.data);
+      const changedReport = await report('Something else');
+      assert.equal(changedReport.response.status, 409);
 
       const reports = async () => {
         const read = await client.GET(

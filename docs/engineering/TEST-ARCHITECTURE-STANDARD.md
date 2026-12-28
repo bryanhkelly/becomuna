@@ -45,7 +45,7 @@ Unit tests of pure modules stay in `apps/api/tests/*.test.ts` and are outside th
 - a scenario run by `run_scenarios.py`, or any file in `scenarios/`, is missing from the inventory or has no layer;
 - a scenario is newly classified as a business workflow;
 - an API integration suite performs more raw business writes than its recorded baseline, or a new suite performs any;
-- a suite defines its own database reset or identity provider after moving to the shared harness, or a new suite does;
+- any suite defines its own database reset or identity provider;
 - `api_foundation_seed.sql` grows beyond its recorded statement count;
 - product or test code imports an ORM or query builder (`drizzle-orm`, `prisma`, `@prisma/client`, `typeorm`, `sequelize`, `knex`, `kysely`, `mikro-orm`).
 
