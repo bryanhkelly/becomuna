@@ -78,8 +78,7 @@ export function OfferProgramDrawer({
   onClose: () => void;
   refresh: readonly (() => Promise<void>)[];
 }) {
-  const { client, headers, operationId, scopeKey, session } =
-    useScopedSdk();
+  const { client, headers, operationId, scopeKey, session } = useScopedSdk();
   const organizationId = session?.workspace.organizationId ?? '';
   const sites = useSdkQuery(
     `${scopeKey}:delivery-sites:${organizationId}`,
