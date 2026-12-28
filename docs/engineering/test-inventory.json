@@ -986,6 +986,13 @@
       "note": ""
     },
     {
+      "path": "apps/api/tests/integration/gradebook.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "Offline work, corrections, defaults and a noncredit class result, all through the SDK."
+    },
+    {
       "path": "apps/api/tests/integration/instruction-delivery.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 3,

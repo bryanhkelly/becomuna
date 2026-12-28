@@ -1059,6 +1059,7 @@ export interface ClassPeriodPolicyInput {
   bands: { label: string; minPercent: number }[];
   validFrom: string;
   validTo: string;
+  settings?: Record<string, unknown>;
   idempotencyKey: string;
 }
 export function classPeriodPolicies(
@@ -1087,7 +1088,7 @@ export function configureClassPeriodPolicy(
   body: ClassPeriodPolicyInput,
 ) {
   return sql.query<{ id: string }>(
-    'SELECT becomuna_auth.configure_class_period_grading_policy($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13) AS id',
+    'SELECT becomuna_auth.configure_class_period_grading_policy($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14::jsonb) AS id',
     [
       scope.sessionId,
       scope.digest,
@@ -1102,6 +1103,7 @@ export function configureClassPeriodPolicy(
       JSON.stringify(body.bands),
       body.validFrom,
       body.validTo,
+      body.settings ? JSON.stringify(body.settings) : null,
     ],
   );
 }

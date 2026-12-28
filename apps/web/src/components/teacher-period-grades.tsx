@@ -4,6 +4,7 @@ import {
   EmptyState,
   Field,
   Select,
+  Stack,
   StatusBadge,
   Textarea,
   Notice,
@@ -18,6 +19,7 @@ import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { ClassResultSetup } from './class-result-setup.js';
 import { MutationNotice } from './mutation-notice.js';
 
 type Checkpoint =
@@ -62,7 +64,7 @@ function PeriodPreview({
   const mutation = useSdkMutation<Finalization>();
   const { pending, error, refreshError, result } = mutation;
   const notice = result
-    ? `${result.finalized.length} Class grades finalized for registrar review.`
+    ? `${result.finalized.length} ${result.finalized.length === 1 ? 'grade' : 'grades'} finalized.`
     : undefined;
   const items = preview.data?.items ?? [];
   const available = items.filter(
@@ -299,21 +301,22 @@ export function TeacherPeriodGrades({ classId }: { classId: string }) {
   );
   const items = checkpoints.data?.items ?? [];
   return (
-    <div className="page-stack">
+    <Stack>
+      <ClassResultSetup classId={classId} onSaved={checkpoints.refetch} />
       <Panel
-        title="Period grades"
-        description="Select an academic checkpoint configured by your institution."
+        title="Final grades"
+        description="Choose the class result, or a grading period your institution set up."
       >
         {checkpoints.error instanceof Error ? (
           <Notice tone="danger">{checkpoints.error.message}</Notice>
         ) : null}
-        {checkpoints.loading ? <p>Loading academic checkpoints.</p> : null}
-        <Field label="Grading checkpoint">
+        {checkpoints.loading ? <p>Loading grades to finalize.</p> : null}
+        <Field label="Grade to finalize">
           <Select
             value={selected}
             onChange={(event) => setSelected(event.target.value)}
           >
-            <option value="">Choose checkpoint</option>
+            <option value="">Choose a grade</option>
             {items.map((row) => (
               <option key={row.id} value={row.id}>
                 {row.periodTitle} · {row.title}
@@ -322,10 +325,10 @@ export function TeacherPeriodGrades({ classId }: { classId: string }) {
           </Select>
         </Field>
         {!checkpoints.loading && !items.length && !checkpoints.error ? (
-          <EmptyState title="No configured academic checkpoints" />
+          <EmptyState title="No grades to finalize yet" />
         ) : null}
         {checkpoints.data && !checkpoints.data.complete ? (
-          <Notice tone="attention">Additional checkpoints may exist.</Notice>
+          <Notice tone="attention">More may exist.</Notice>
         ) : null}
       </Panel>
       {items.some((row) => row.id === selected) ? (
@@ -335,6 +338,6 @@ export function TeacherPeriodGrades({ classId }: { classId: string }) {
           checkpointId={selected}
         />
       ) : null}
-    </div>
+    </Stack>
   );
 }

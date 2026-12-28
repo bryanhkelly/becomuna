@@ -1,0 +1,318 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { disposableRun, startDisposableApi } from './support/disposable-api.js';
+
+const HARBOR = 'f1000000-0000-4000-8000-000000000001';
+const WRITING = 'f1000000-0000-4000-8000-000000000030';
+const ADA = 'f1000000-0000-4000-8000-000000000020';
+const ADA_WRITING = 'f1000000-0000-4000-8000-000000000035';
+const HOUR = 60 * 60 * 1000;
+
+function hoursAgo(hours: number): string {
+  return new Date(Date.now() - hours * HOUR).toISOString();
+}
+
+void test(
+  'A teacher grades work done offline and gives a noncredit class result',
+  disposableRun,
+  async (context) => {
+    const api = await startDisposableApi({
+      database: 'becomuna_test_gradebook_api',
+    });
+    const { client } = api;
+    const classPath = { params: { path: { classId: WRITING } } };
+    const items = '/api/v1/classes/{classId}/gradebook-items' as const;
+    const results =
+      '/api/v1/classes/{classId}/gradebook-items/{itemId}/results' as const;
+    const setup = '/api/v1/classes/{classId}/class-result' as const;
+    const current =
+      '/api/v1/learners/{learnerId}/classes/{classId}/current-grade' as const;
+    const learnerPath = {
+      params: { path: { learnerId: ADA, classId: WRITING } },
+    };
+    const as = async (subject: string) => {
+      await api.signIn(subject);
+      api.selectOrganization(HARBOR);
+    };
+    const paper = {
+      title: 'Paper test',
+      category: 'offline_work' as const,
+      maxPoints: '50',
+      countsAt: hoursAgo(3),
+      idempotencyKey: 'gradebook-paper-test',
+    };
+    let paperId = '';
+    let talkId = '';
+
+    try {
+      await context.test('a teacher adds offline work once', async () => {
+        await as('teacher-a');
+        const created = await client.POST(items, { ...classPath, body: paper });
+        assert.equal(
+          created.response.status,
+          200,
+          JSON.stringify(created.error),
+        );
+        paperId = created.data?.itemId ?? '';
+        const repeat = await client.POST(items, { ...classPath, body: paper });
+        assert.equal(repeat.data?.itemId, paperId);
+        const changed = await client.POST(items, {
+          ...classPath,
+          body: { ...paper, maxPoints: '60' },
+        });
+        assert.equal(changed.response.status, 409);
+        const talk = await client.POST(items, {
+          ...classPath,
+          body: {
+            ...paper,
+            title: 'Talk',
+            category: 'presentation',
+            idempotencyKey: 'gradebook-talk',
+          },
+        });
+        talkId = talk.data?.itemId ?? '';
+        const listed = await client.GET(items, classPath);
+        const row = listed.data?.items.find((item) => item.id === paperId);
+        assert.equal(row?.source, 'manual');
+        assert.equal(row?.learnerCount, 1);
+        assert.equal(row?.recordedCount, 0);
+      });
+
+      const record = (
+        itemId: string,
+        key: string,
+        expectedHead: number,
+        result: {
+          disposition: 'scored' | 'missing' | 'excused' | 'ungraded';
+          points?: string;
+          reason?: string;
+          release?: boolean;
+        },
+      ) =>
+        client.POST(results, {
+          params: { path: { classId: WRITING, itemId } },
+          body: {
+            classEnrollmentId: ADA_WRITING,
+            expectedHead,
+            idempotencyKey: key,
+            ...result,
+          },
+        });
+
+      await context.test('the learner sees released work only', async () => {
+        const scored = await record(paperId, 'paper-first-score', 0, {
+          disposition: 'scored',
+          points: '30',
+        });
+        assert.equal(scored.response.status, 200, JSON.stringify(scored.error));
+        const staff = await client.GET(
+          '/api/v1/classes/{classId}/current-grades',
+          classPath,
+        );
+        assert.equal(staff.data?.items[0]?.percentage, '60.00');
+        assert.equal(staff.data?.items[0]?.waitingCount, 1);
+        const tooMany = await record(paperId, 'paper-too-many', 1, {
+          disposition: 'scored',
+          points: '51',
+          reason: 'Recount',
+        });
+        assert.equal(tooMany.response.status, 422);
+
+        await as('learner-a');
+        const hidden = await client.GET(current, learnerPath);
+        assert.equal(hidden.response.status, 200);
+        assert.equal(hidden.data?.percentage, null);
+
+        await as('teacher-a');
+        const stale = await record(paperId, 'paper-stale', 0, {
+          disposition: 'scored',
+          points: '40',
+          reason: 'Recount',
+        });
+        assert.equal(stale.response.status, 409);
+        const corrected = await record(paperId, 'paper-corrected', 1, {
+          disposition: 'scored',
+          points: '40',
+          reason: 'Recount',
+          release: true,
+        });
+        assert.equal(corrected.data?.expectedHead, 2);
+        const noReason = await record(talkId, 'talk-no-reason', 0, {
+          disposition: 'excused',
+        });
+        assert.equal(noReason.response.status, 422);
+
+        await as('learner-a');
+        const shown = await client.GET(current, learnerPath);
+        assert.equal(shown.data?.percentage, '80.00');
+        assert.equal(Number(shown.data?.earnedPoints), 40);
+        assert.equal(shown.data?.finalLabel, null);
+      });
+
+      await context.test('other people are refused', async () => {
+        await as('learner-a');
+        const learnerWrite = await record(paperId, 'learner-writes', 2, {
+          disposition: 'scored',
+          points: '50',
+          reason: 'Mine',
+        });
+        assert.ok([403, 404].includes(learnerWrite.response.status));
+        const learnerRead = await client.GET(items, classPath);
+        assert.ok([403, 404].includes(learnerRead.response.status));
+        for (const subject of ['learner-b', 'teacher-b', 'outsider']) {
+          await api.signIn(subject);
+          for (const denied of [
+            await client.GET(current, learnerPath),
+            await client.GET(items, classPath),
+            await client.GET(setup, classPath),
+          ]) {
+            assert.ok(
+              [403, 404].includes(denied.response.status),
+              `${subject} received ${denied.response.status}`,
+            );
+          }
+        }
+      });
+
+      await context.test('the organization sets the defaults', async () => {
+        const defaults =
+          '/api/v1/organizations/{organizationId}/gradebook-defaults' as const;
+        const path = { params: { path: { organizationId: HARBOR } } };
+        await as('teacher-a');
+        const denied = await client.POST(defaults, {
+          ...path,
+          body: {
+            settings: { missing: 'zero' },
+            locked: true,
+            expectedRevision: 0,
+            idempotencyKey: 'teacher-defaults',
+          },
+        });
+        assert.ok([403, 404].includes(denied.response.status));
+        await as('staff-a');
+        const before = await client.GET(defaults, path);
+        assert.equal(before.data?.revision, 0);
+        assert.equal(before.data?.settings.missing, 'block');
+        const saved = await client.POST(defaults, {
+          ...path,
+          body: {
+            settings: { missing: 'percent', missingPercent: 50 },
+            locked: false,
+            expectedRevision: 0,
+            idempotencyKey: 'harbor-defaults',
+          },
+        });
+        assert.equal(saved.data?.revision, 1, JSON.stringify(saved.error));
+        const stale = await client.POST(defaults, {
+          ...path,
+          body: {
+            settings: { missing: 'zero' },
+            locked: false,
+            expectedRevision: 0,
+            idempotencyKey: 'harbor-defaults-stale',
+          },
+        });
+        assert.equal(stale.response.status, 409);
+      });
+
+      await context.test('the class result reaches the learner', async () => {
+        await as('teacher-a');
+        const before = await client.GET(setup, classPath);
+        assert.equal(before.response.status, 200, JSON.stringify(before.error));
+        assert.equal(before.data?.checkpointId, null);
+        assert.equal(before.data?.defaultSettings.missingPercent, 50);
+        const body = {
+          title: 'Course result',
+          bands: [
+            { label: 'Pass', minPercent: 70 },
+            { label: 'Not yet', minPercent: 0 },
+          ],
+          startsAt: hoursAgo(24 * 30),
+          endsAt: hoursAgo(1),
+          idempotencyKey: 'writing-class-result',
+        };
+        const configured = await client.POST(setup, { ...classPath, body });
+        assert.equal(
+          configured.response.status,
+          200,
+          JSON.stringify(configured.error),
+        );
+        const checkpointId = configured.data?.checkpointId ?? '';
+        const readback = await client.GET(setup, classPath);
+        assert.equal(readback.data?.checkpointId, checkpointId);
+        assert.equal(readback.data?.settings?.missing, 'percent');
+
+        const checkpoint = {
+          params: { path: { classId: WRITING, checkpointId } },
+        };
+        const preview =
+          '/api/v1/classes/{classId}/teacher-grade-checkpoints/{checkpointId}/preview' as const;
+        const blocked = await client.GET(preview, checkpoint);
+        assert.equal(blocked.data?.items[0]?.state, 'blocked');
+        assert.deepEqual(
+          blocked.data?.items[0]?.blockers.map((blocker) => blocker.title),
+          ['Talk'],
+        );
+        const excused = await record(talkId, 'talk-excused', 0, {
+          disposition: 'excused',
+          reason: 'Family emergency',
+        });
+        assert.equal(
+          excused.response.status,
+          200,
+          JSON.stringify(excused.error),
+        );
+        const ready = await client.GET(preview, checkpoint);
+        const row = ready.data?.items[0];
+        assert.equal(row?.state, 'ready', JSON.stringify(row));
+        const finalized = await client.POST(
+          '/api/v1/classes/{classId}/teacher-grade-checkpoints/{checkpointId}/finalization',
+          {
+            ...checkpoint,
+            body: {
+              rows: [
+                {
+                  enrollmentId: ADA_WRITING,
+                  previewToken: row?.previewToken ?? '',
+                },
+              ],
+              idempotencyKey: 'writing-finalize',
+            },
+          },
+        );
+        assert.equal(
+          finalized.response.status,
+          200,
+          JSON.stringify(finalized.error),
+        );
+        const changed = await client.POST(setup, {
+          ...classPath,
+          body: {
+            ...body,
+            settings: { missing: 'zero' },
+            idempotencyKey: 'writing-class-result-late',
+          },
+        });
+        assert.ok([409, 422].includes(changed.response.status));
+
+        for (const subject of ['learner-a', 'teacher-a']) {
+          await as(subject);
+          if (subject === 'learner-a') {
+            const final = await client.GET(current, learnerPath);
+            assert.equal(final.data?.finalLabel, 'Pass');
+            assert.equal(Number(final.data?.finalPercentage), 80);
+            assert.ok(final.data?.finalizedAt);
+          } else {
+            const staff = await client.GET(
+              '/api/v1/classes/{classId}/current-grades',
+              classPath,
+            );
+            assert.equal(staff.data?.items[0]?.finalLabel, 'Pass');
+          }
+        }
+      });
+    } finally {
+      await api.close();
+    }
+  },
+);

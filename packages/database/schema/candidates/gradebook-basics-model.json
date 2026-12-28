@@ -1,0 +1,93 @@
+{
+  "target": "packages/database/model/logical-model.json",
+  "status": "unallocated model addition; add its forward file as introduced_by_forward when an id is allocated",
+  "added_columns": {
+    "gradebook_items": [
+      {
+        "name": "counts_at",
+        "type": "timestamptz",
+        "nullable": true
+      }
+    ]
+  },
+  "added_constraints": {
+    "gradebook_items": [
+      {
+        "name": "gradebook_items_counts_at_manual",
+        "kind": "check",
+        "expression": "counts_at IS NULL OR (assignment_id IS NULL AND administration_id IS NULL AND activity_id IS NULL AND max_points > 0)"
+      }
+    ]
+  },
+  "added_index_candidates": {},
+  "added_triggers": {},
+  "tables": {
+    "gradebook_default_revisions": {
+      "domain": "03 LMS and participation",
+      "meaning": "Grading settings an organization gives new class policies, and whether classes may differ",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "settings",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "locked",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "set_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [
+        [
+          "organization_id",
+          "revision"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "gradebook_default_revisions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
+        }
+      ],
+      "index_candidates": [
+        "set_by"
+      ],
+      "constraints": [
+        "The highest revision applies to policies set after it; earlier policies keep their settings"
+      ],
+      "verbs": "Written by set_gradebook_defaults",
+      "history": "Never changed or deleted",
+      "security": "No direct table access"
+    }
+  }
+}

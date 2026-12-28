@@ -1,0 +1,502 @@
+import {
+  Button,
+  DirectoryTable,
+  EmptyState,
+  Notice,
+  Panel,
+  Stack,
+  type DirectoryColumn,
+} from '@becomuna/brentwood';
+import { iterateCollection, type paths } from '@becomuna/sdk';
+import { useState } from 'react';
+import { unwrap } from '../lib/api.js';
+import { formatDateTime } from '../lib/format.js';
+import { currentGradeLabel, gradeNumber } from '../lib/grading.js';
+import { localDateTimeInstant } from '../lib/personal-calendar.js';
+import { useSdkQuery } from '../lib/query.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import {
+  formText,
+  OperationForm,
+  type OperationField,
+} from './operation-form.js';
+
+const itemsPath = '/api/v1/classes/{classId}/gradebook-items';
+const resultsPath =
+  '/api/v1/classes/{classId}/gradebook-items/{itemId}/results';
+const gradesPath = '/api/v1/classes/{classId}/current-grades';
+type Listed<P extends keyof paths> = paths[P] extends {
+  get: {
+    responses: { 200: { content: { 'application/json': { items: infer I } } } };
+  };
+}
+  ? I extends readonly (infer Row)[]
+    ? Row
+    : never
+  : never;
+type Item = Listed<typeof itemsPath>;
+type Result = Listed<typeof resultsPath>;
+type Grade = Listed<typeof gradesPath>;
+type ItemBody =
+  paths[typeof itemsPath]['post']['requestBody']['content']['application/json'];
+type ResultBody =
+  paths[typeof resultsPath]['post']['requestBody']['content']['application/json'];
+
+const dispositions: Record<ResultBody['disposition'], string> = {
+  scored: 'Scored',
+  missing: 'Missing',
+  excused: 'Excused',
+  ungraded: 'No grade',
+  feedback_only: 'Feedback only',
+};
+const categories: Record<ItemBody['category'], string> = {
+  offline_work: 'Paper or offline work',
+  participation: 'Participation',
+  presentation: 'Presentation',
+  other: 'Other',
+};
+
+function options<T extends string>(labels: Record<T, string>) {
+  return (Object.keys(labels) as T[]).map((value) => ({
+    value,
+    label: labels[value],
+  }));
+}
+
+function resultLabel(row: Result, maxPoints: string | null): string {
+  if (!row.disposition) return row.submitted ? 'Handed in' : 'Nothing recorded';
+  if (row.disposition !== 'scored' || row.points === null)
+    return dispositions[row.disposition];
+  return `${gradeNumber(row.points)}${maxPoints ? ` / ${gradeNumber(maxPoints)}` : ''}`;
+}
+
+function tableError(error: unknown) {
+  return error instanceof Error ? { error: error.message } : {};
+}
+
+function RecordResult({
+  classId,
+  item,
+  row,
+  refresh,
+}: {
+  classId: string;
+  item: Item;
+  row: Result;
+  refresh: readonly (() => Promise<void>)[];
+}) {
+  const { client, headers } = useScopedSdk();
+  const correction = row.expectedHead > 0;
+  // Submitted work is scored in submission review, against what was handed in.
+  const choices = options(dispositions).filter(
+    ({ value }) =>
+      !row.submitted || value === 'excused' || value === 'ungraded',
+  );
+  return (
+    <Panel
+      title={`${item.title}: ${row.givenName} ${row.familyName}`}
+      description={
+        row.submitted
+          ? 'This learner handed work in, so score it from their submission.'
+          : 'Record a result for work done outside Becomuna. Missing and excused are shown to the learner at once.'
+      }
+    >
+      <OperationForm
+        fields={[
+          {
+            name: 'disposition',
+            label: 'Result',
+            type: 'select',
+            required: true,
+            options: choices,
+            initialValue: choices[0]?.value ?? '',
+          },
+          ...(row.submitted
+            ? []
+            : ([
+                {
+                  name: 'points',
+                  label: item.maxPoints
+                    ? `Points out of ${gradeNumber(item.maxPoints)}`
+                    : 'Points',
+                  validate: (value, values) =>
+                    values['disposition'] !== 'scored' ||
+                    /^\d+(\.\d{1,6})?$/.test(formText(value).trim())
+                      ? undefined
+                      : 'Enter the points earned.',
+                },
+                {
+                  name: 'feedback',
+                  label: 'Feedback for the learner',
+                  type: 'textarea',
+                },
+              ] satisfies OperationField[])),
+          {
+            name: 'reason',
+            label: 'Reason',
+            description:
+              'Needed to excuse work or change a recorded result. Kept in the grade history.',
+            validate: (value, values) =>
+              (correction || values['disposition'] === 'excused') &&
+              !formText(value).trim()
+                ? 'Give a reason.'
+                : undefined,
+          },
+          {
+            name: 'release',
+            label: 'Show the learner now',
+            type: 'checkbox',
+            initialValue: true,
+          },
+        ]}
+        submitLabel="Record result"
+        successLabel="Result recorded."
+        renderResult={() => null}
+        refresh={refresh}
+        onSubmit={async (values) => {
+          const disposition = values[
+            'disposition'
+          ] as ResultBody['disposition'];
+          const feedback = formText(values['feedback']).trim();
+          const reason = formText(values['reason']).trim();
+          return unwrap(
+            await client.POST(resultsPath, {
+              headers,
+              params: { path: { classId, itemId: item.id } },
+              body: {
+                classEnrollmentId: row.classEnrollmentId,
+                disposition,
+                ...(disposition === 'scored'
+                  ? { points: formText(values['points']).trim() }
+                  : {}),
+                ...(feedback ? { feedback } : {}),
+                ...(reason ? { reason } : {}),
+                release: values['release'] === true,
+                expectedHead: row.expectedHead,
+                idempotencyKey: formText(values['idempotencyKey']),
+              },
+            }),
+          );
+        }}
+      />
+    </Panel>
+  );
+}
+
+function ItemResults({
+  classId,
+  item,
+  refresh,
+}: {
+  classId: string;
+  item: Item;
+  refresh: readonly (() => Promise<void>)[];
+}) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  const [chosen, setChosen] = useState('');
+  const results = useSdkQuery(
+    `${scopeKey}:gradebook-results:${classId}:${item.id}`,
+    (signal) =>
+      iterateCollection<Result>(
+        async (cursor) =>
+          unwrap(
+            await client.GET(resultsPath, {
+              headers,
+              signal,
+              params: {
+                path: { classId, itemId: item.id },
+                query: { limit: 50, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { maxPages: 20, signal },
+      ),
+  );
+  const rows = results.data?.items ?? [];
+  const row = rows.find((entry) => entry.classEnrollmentId === chosen);
+  const columns: DirectoryColumn<Result>[] = [
+    {
+      id: 'learner',
+      title: 'Learner',
+      render: (entry) => `${entry.givenName} ${entry.familyName}`,
+    },
+    {
+      id: 'result',
+      title: 'Result',
+      render: (entry) => resultLabel(entry, item.maxPoints),
+    },
+    {
+      id: 'release',
+      title: 'Shown to learner',
+      render: (entry) =>
+        entry.releasedAt
+          ? formatDateTime(entry.releasedAt)
+          : entry.disposition
+            ? 'Not yet'
+            : '',
+    },
+    {
+      id: 'action',
+      title: 'Record',
+      render: (entry) => (
+        <Button
+          size="sm"
+          type="button"
+          variant="outline"
+          aria-label={`${entry.disposition ? 'Change' : 'Record'} result for ${entry.givenName} ${entry.familyName}`}
+          onClick={() => setChosen(entry.classEnrollmentId)}
+        >
+          {entry.disposition ? 'Change' : 'Record'}
+        </Button>
+      ),
+    },
+  ];
+  return (
+    <>
+      <Panel title={`Results: ${item.title}`}>
+        <DirectoryTable
+          label={`Results for ${item.title}`}
+          caption="Each learner's latest result"
+          rows={rows}
+          columns={columns}
+          rowKey={(entry) => entry.classEnrollmentId}
+          loading={results.loading ? 'Loading results.' : false}
+          {...tableError(results.error)}
+          onRetry={() => void results.refetch()}
+          empty={<EmptyState title="No learners to grade" />}
+        />
+        {results.data && !results.data.complete ? (
+          <Notice tone="attention">More learners may exist.</Notice>
+        ) : null}
+      </Panel>
+      {row ? (
+        <RecordResult
+          key={row.classEnrollmentId}
+          classId={classId}
+          item={item}
+          row={row}
+          refresh={[results.refetch, ...refresh]}
+        />
+      ) : null}
+    </>
+  );
+}
+
+const gradeColumns: DirectoryColumn<Grade>[] = [
+  {
+    id: 'learner',
+    title: 'Learner',
+    render: (row) => `${row.givenName} ${row.familyName}`,
+  },
+  {
+    id: 'current',
+    title: 'Current grade',
+    render: (row) => currentGradeLabel(row),
+  },
+  {
+    id: 'points',
+    title: 'Points',
+    render: (row) =>
+      `${gradeNumber(row.earnedPoints)} / ${gradeNumber(row.possiblePoints)}`,
+  },
+  {
+    id: 'work',
+    title: 'Work',
+    render: (row) =>
+      `${row.scoredCount} graded · ${row.missingCount} missing · ${row.excusedCount} excused · ${row.waitingCount} waiting`,
+  },
+  {
+    id: 'final',
+    title: 'Class result',
+    render: (row) => row.finalLabel ?? 'Not final',
+  },
+];
+
+/** Where each learner stands, and results for work without a submission. */
+export function ClassGradebook({
+  classId,
+  onRecorded,
+}: {
+  classId: string;
+  onRecorded: () => Promise<void>;
+}) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  const [chosen, setChosen] = useState('');
+  const grades = useSdkQuery(
+    `${scopeKey}:current-grades:${classId}`,
+    (signal) =>
+      iterateCollection<Grade>(
+        async (cursor) =>
+          unwrap(
+            await client.GET(gradesPath, {
+              headers,
+              signal,
+              params: {
+                path: { classId },
+                query: { limit: 50, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { maxPages: 20, signal },
+      ),
+  );
+  const items = useSdkQuery(
+    `${scopeKey}:gradebook-items:${classId}`,
+    (signal) =>
+      iterateCollection<Item>(
+        async (cursor) =>
+          unwrap(
+            await client.GET(itemsPath, {
+              headers,
+              signal,
+              params: {
+                path: { classId },
+                query: { limit: 50, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { maxPages: 20, signal },
+      ),
+  );
+  const item = items.data?.items.find((row) => row.id === chosen);
+  const itemColumns: DirectoryColumn<Item>[] = [
+    { id: 'title', title: 'Work', render: (row) => row.title },
+    {
+      id: 'points',
+      title: 'Points',
+      render: (row) =>
+        row.maxPoints ? gradeNumber(row.maxPoints) : 'Not graded by points',
+    },
+    {
+      id: 'counts',
+      title: 'Due or held',
+      render: (row) =>
+        row.countsAt ? formatDateTime(row.countsAt) : 'No date',
+    },
+    {
+      id: 'recorded',
+      title: 'Results',
+      render: (row) => `${row.recordedCount} of ${row.learnerCount}`,
+    },
+    {
+      id: 'open',
+      title: 'Open',
+      render: (row) =>
+        row.source === 'assessment' ? (
+          'Scored in assessments'
+        ) : (
+          <Button
+            size="sm"
+            type="button"
+            variant={row.id === chosen ? 'secondary' : 'outline'}
+            aria-label={`Open results for ${row.title}`}
+            onClick={() => setChosen(row.id)}
+          >
+            Results
+          </Button>
+        ),
+    },
+  ];
+  return (
+    <Stack>
+      <Panel
+        title="Current grades"
+        description="Where each learner stands from the work graded so far. This is not a final grade."
+      >
+        <DirectoryTable
+          label="Current grades"
+          caption="Learners and their standing today"
+          rows={grades.data?.items ?? []}
+          columns={gradeColumns}
+          rowKey={(row) => row.classEnrollmentId}
+          loading={grades.loading ? 'Working out current grades.' : false}
+          {...tableError(grades.error)}
+          onRetry={() => void grades.refetch()}
+          empty={<EmptyState title="No learners to grade" />}
+        />
+        {grades.data && !grades.data.complete ? (
+          <Notice tone="attention">More learners may exist.</Notice>
+        ) : null}
+      </Panel>
+      <Panel
+        title="Graded work"
+        description="Assignments, and work done outside Becomuna such as a paper test or a presentation."
+      >
+        <DirectoryTable
+          label="Graded work"
+          caption="Everything this class grades"
+          rows={items.data?.items ?? []}
+          columns={itemColumns}
+          rowKey={(row) => row.id}
+          loading={items.loading ? 'Loading graded work.' : false}
+          {...tableError(items.error)}
+          onRetry={() => void items.refetch()}
+          empty={<EmptyState title="No graded work" />}
+        />
+        {items.data && !items.data.complete ? (
+          <Notice tone="attention">More graded work may exist.</Notice>
+        ) : null}
+      </Panel>
+      {item ? (
+        <ItemResults
+          key={item.id}
+          classId={classId}
+          item={item}
+          refresh={[grades.refetch, items.refetch, onRecorded]}
+        />
+      ) : null}
+      <Panel title="Add offline work">
+        <OperationForm
+          fields={[
+            { name: 'title', label: 'Name of the work', required: true },
+            {
+              name: 'category',
+              label: 'Kind',
+              type: 'select',
+              required: true,
+              options: options(categories),
+              initialValue: 'offline_work',
+            },
+            {
+              name: 'maxPoints',
+              label: 'Points possible',
+              required: true,
+              validate: (value) =>
+                /^\d+(\.\d{1,6})?$/.test(formText(value).trim()) &&
+                Number(value) > 0
+                  ? undefined
+                  : 'Enter a number above zero.',
+            },
+            {
+              name: 'countsAt',
+              label: 'Due or held',
+              type: 'datetime-local',
+              required: true,
+              description: 'Decides which grade the work counts toward.',
+            },
+          ]}
+          submitLabel="Add work"
+          successLabel="Work added."
+          renderResult={() => null}
+          refresh={[items.refetch, grades.refetch]}
+          onSuccess={({ itemId }: { itemId: string }) => setChosen(itemId)}
+          onSubmit={async (values) =>
+            unwrap(
+              await client.POST(itemsPath, {
+                headers,
+                params: { path: { classId } },
+                body: {
+                  title: formText(values['title']).trim(),
+                  category: values['category'] as ItemBody['category'],
+                  maxPoints: formText(values['maxPoints']).trim(),
+                  countsAt: localDateTimeInstant(values['countsAt']),
+                  idempotencyKey: formText(values['idempotencyKey']),
+                },
+              }),
+            )
+          }
+        />
+      </Panel>
+    </Stack>
+  );
+}

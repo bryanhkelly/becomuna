@@ -16,6 +16,7 @@ import { unwrap } from '../lib/api.js';
 import { classConnections } from '../lib/class-connections.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 import { useReportLinks } from '../components/reporting-links.js';
+import { ClassGradebook } from '../components/class-gradebook.js';
 import { OutstandingWork } from '../components/outstanding-work.js';
 import { TeacherPeriodGrades } from '../components/teacher-period-grades.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
@@ -617,7 +618,15 @@ export function StaffClassWorkspacePage() {
       {...(canScore
         ? {
             gradeRevisions: {
-              outstanding: <OutstandingWork classId={classId} />,
+              outstanding: (
+                <Stack key={`${scopeKey}:${classId}`}>
+                  <ClassGradebook
+                    classId={classId}
+                    onRecorded={gradebook.refetch}
+                  />
+                  <OutstandingWork classId={classId} />
+                </Stack>
+              ),
               query: gradeSearch,
               onQueryChange: setGradeSearch,
               release:
