@@ -43,7 +43,7 @@ void test('resume is undefined only when every returned activity is complete', (
 
 void test('released zero points remain distinct from no grade', () => {
   assert.equal(releasedGradeValue('0'), '0');
-  assert.equal(releasedGradeValue(null), 'No released grade');
+  assert.equal(releasedGradeValue(null), 'No score');
 });
 
 void test('resume deep links select the exact authorized activity, not a fallback', () => {

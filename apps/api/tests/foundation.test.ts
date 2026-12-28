@@ -118,6 +118,19 @@ void test('translates database failures without echoing database text', () => {
   assert.equal(overlap.code, 'conflict');
   assert.equal(overlap.message.includes('resource_reservations'), false);
 
+  for (const [message, shown] of [
+    ['conference slot is during a class', 'You have a class at that time.'],
+    [
+      'conference slot overlaps another',
+      'You already offer a conference at that time.',
+    ],
+  ]) {
+    const conference = translateDatabaseError({ code: '23P01', message });
+    assert.equal(conference.statusCode, 409);
+    assert.equal(conference.code, 'conflict');
+    assert.equal(conference.message, shown);
+  }
+
   const badCursor = translateDatabaseError({
     code: '22023',
     message: 'Invalid cursor',

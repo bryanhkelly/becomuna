@@ -44730,6 +44730,11 @@ export interface operations {
                         /** @enum {string} */
                         undated?: "block" | "exclude";
                     };
+                    /** @description Also turn automatic recording of missing assignments on or off, in the same change. */
+                    recordMissing?: {
+                        active: boolean;
+                        afterHours: number;
+                    };
                     idempotencyKey: string;
                 };
             };

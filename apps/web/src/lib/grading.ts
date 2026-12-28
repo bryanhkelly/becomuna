@@ -37,7 +37,23 @@ function choice<T extends string>(
 export function gradingSettingsFields(
   initial: GradingSettingsView,
 ): OperationField[] {
-  return [
+  return [...missingWorkFields(initial), ...waitingWorkFields(initial)];
+}
+
+/** Whole days for a recording wait, never earlier than the wait itself. */
+export function recordingDays(afterHours: number): number {
+  return Math.ceil(afterHours / 24);
+}
+
+/** The most days automatic recording can wait. */
+const recordingLimit = 14;
+
+/** When work becomes missing and, where the class may choose, how it counts. */
+export function missingWorkFields(
+  initial: GradingSettingsView,
+  counting = true,
+): OperationField[] {
+  const counts: OperationField[] = [
     {
       name: 'missing',
       label: 'Missing work',
@@ -64,18 +80,31 @@ export function gradingSettingsFields(
           : 'Enter a percentage between 0 and 100.';
       },
     },
+  ];
+  return [
+    ...(counting ? counts : []),
     {
       name: 'missingGraceDays',
       label: 'Days after the due time before work is missing',
       type: 'number',
       initialValue: initial.missingGraceDays,
-      validate: (value) => {
+      validate: (value, values) => {
         const days = Number(value);
+        if (values['record'] === true && days > recordingLimit)
+          return `Work can be recorded automatically up to ${recordingLimit} days after it is due.`;
         return Number.isInteger(days) && days >= 0 && days <= 90
           ? undefined
           : 'Enter a whole number of days from 0 to 90.';
       },
     },
+  ];
+}
+
+/** Fields for work that has no grade or no due date. */
+export function waitingWorkFields(
+  initial: GradingSettingsView,
+): OperationField[] {
+  return [
     {
       name: 'ungraded',
       label: 'Work without a grade yet',
@@ -95,12 +124,15 @@ export function gradingSettingsFields(
   ];
 }
 
-/** The settings in one line, for a list of policies. */
-export function gradingSettingsText(settings: GradingSettingsView): string {
-  const label = (
-    choices: readonly { value: string; label: string }[],
-    value: string,
-  ) => choices.find((item) => item.value === value)?.label ?? value;
+function label(
+  choices: readonly { value: string; label: string }[],
+  value: string,
+) {
+  return choices.find((item) => item.value === value)?.label ?? value;
+}
+
+/** How missing work counts, in one line. */
+export function missingWorkText(settings: GradingSettingsView): string {
   const missing =
     settings.missing === 'percent'
       ? `Counts as ${settings.missingPercent ?? 0}%`
@@ -108,8 +140,13 @@ export function gradingSettingsText(settings: GradingSettingsView): string {
   const grace = settings.missingGraceDays
     ? ` after ${settings.missingGraceDays} ${settings.missingGraceDays === 1 ? 'day' : 'days'}`
     : '';
+  return `Missing: ${missing}${grace}`;
+}
+
+/** The settings in one line, for a list of policies. */
+export function gradingSettingsText(settings: GradingSettingsView): string {
   return [
-    `Missing: ${missing}${grace}`,
+    missingWorkText(settings),
     `No grade yet: ${label(waitingChoices, settings.ungraded)}`,
     `No due date: ${label(waitingChoices, settings.undated)}`,
   ].join(' · ');
