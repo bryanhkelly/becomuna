@@ -29,7 +29,7 @@ export async function programSettingsJourney({
   const familyMain = family.getByRole('main');
   await familyMain
     .getByRole('combobox', { name: /^What is wrong/ })
-    .selectOption({ label: 'Family name' });
+    .selectOption({ label: 'Name' });
   await familyMain
     .getByRole('textbox', { name: /^What should it say/ })
     .fill('Browser: it is spelled Harbour.');
@@ -43,10 +43,10 @@ export async function programSettingsJourney({
   const registrarMain = registrarPage.getByRole('main');
   await registrarMain.getByText('Browser: it is spelled Harbour.').waitFor();
   await registrarMain
-    .getByRole('button', { name: /^Answer .* about Family name$/ })
+    .getByRole('button', { name: /^Answer .* about Name$/ })
     .click();
   await registrarMain
-    .getByRole('combobox', { name: /^Answer about Family name/ })
+    .getByRole('combobox', { name: /^Answer about Name/ })
     .selectOption({ label: 'It stays as it is' });
   await registrarMain
     .getByRole('textbox', { name: /^What to tell them/ })
