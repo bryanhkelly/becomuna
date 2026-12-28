@@ -2,7 +2,7 @@
 
 Date: 2026-12-28. Product-owner directed: "Build both". Capabilities `CAP-017` and organization setup.
 
-Status: **implemented on `claude/lucid-cray-7sijer` and verified on a disposable database. Migrations 0231 and 0232 are candidates: not registered, not on primary, and not authorized for primary. They are registered once 0229 and 0230 are in the manifest. Do not release this API and web before 0232 is on primary.**
+Status: **implemented on `claude/lucid-cray-7sijer` and verified on a disposable database. Migrations 0231 and 0232 are candidates: not registered, not on primary, and not authorized for primary. They are registered once 0230 is in the manifest. Do not release this API and web before 0232 is on primary.**
 
 ## Meaningful changes
 

@@ -24,7 +24,7 @@ void test(
       database: 'becomuna_test_org_structure',
     });
     try {
-      // 0231 and 0232 are candidates until 0229 and 0230 are registered.
+      // 0231 and 0232 are candidates until 0230 is registered.
       for (const candidate of [
         'event-people-across-scopes.sql',
         'organization-structure.sql',
