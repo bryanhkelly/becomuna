@@ -12,6 +12,9 @@ Stated December 28, 2026:
 4. No customer will issue high school transcripts or diplomas in the next year, but the foundation must be built right for them.
 5. The issuer is configurable.
 6. The treatment of missing work is undecided; optimize for flexibility.
+7. Skip issuer approval for now and assume the happy path.
+8. A learner's name appears on the public verification page only if the learner allows it; a guardian decides for a minor.
+9. The site leader is the probable confirmer of learning hours.
 
 Everything below that is not in this list is a proposed design for owner review.
 
@@ -32,8 +35,8 @@ Proposed rules:
 
 - Each program outcome names its issuer. If it names none, the organization's default issuer applies; without a default, the operating organization does.
 - The award uses the resolved issuer. The issuer and the delivering organization or site are both recorded and shown when they differ.
-- An organization other than the operator must authorize the use of its name, for stated programs and award kinds, with dates and the ability to withdraw. An accepted relationship alone is not that authorization.
-- Withdrawing authorization stops new awards and leaves earlier ones valid unless the issuer revokes them.
+- The issuer may be the operating organization or any organization `program_issuer_organizations` already offers: one with a current accepted relationship. No separate approval step is built now.
+- If that relationship ends, new awards in that name stop. Earlier ones stay valid unless revoked.
 - An outside issuer known only by name may be described on the program page. Becomuna cannot issue in its name.
 - Becomuna is not a built-in issuer. It may be one only as an organization under these same rules.
 - Issued records keep the issuer they were issued with. Changing configuration never rewrites them.
@@ -71,7 +74,9 @@ Today the period calculation accepts one policy: total points, missing blocks, e
 ### 2. Issuers and verified hours
 
 - Implement the issuer rules above for certificates and badges.
-- Create verified time in the existing `verified_learning_time` table, which nothing in the product writes. Propose minutes from session attendance; authorized staff confirm, adjust with a reason, or void. Never count the same session twice.
+- Learning hours are the time a learner spent in class or another verified learning activity. They are not staff office hours.
+- Create verified time in the existing `verified_learning_time` table, which nothing in the product writes. Propose minutes from the attendance the teacher takes. The leader of the site delivering the class confirms them, adjusts them with a reason, or voids them, for a whole session at once. Never count the same session twice.
+- A site leader confirms only their own site's sessions. For a class with no site, such as an online class, an administrator of the operating organization confirms.
 - Calculate CEUs from verified hours using the program's published contact hours. The program outcome already fixes 1 CEU at 10 contact hours.
 - Attendance reported by the learner alone is not verified time.
 - Do not describe CEUs as accredited unless the issuer has recorded that accreditation.
@@ -118,13 +123,11 @@ Slices 1 to 4 must not close these off:
 - A teacher records a paper test, excuses one learner and finalizes the class.
 - The same missing item gives the expected result under each of the four missing-work choices. Changing the policy leaves finalized grades unchanged.
 - A noncredit adult receives a pass or completion result and no official academic grade.
-- A church delivers a program under a national body's authorized name. The certificate shows both. Without authorization, or after withdrawal, issuing in that name is refused.
-- Hours confirmed from attendance earn a certificate with the correct CEUs. Voiding an hour is reflected in eligibility, and a repeated confirmation adds nothing.
+- A church delivers a program with a related national body as issuer. The certificate shows both. Issuing in the name of an unrelated organization is refused.
+- Hours the site leader confirms from attendance earn a certificate with the correct CEUs. Voiding an hour is reflected in eligibility, and a repeated confirmation adds nothing. A leader of another site cannot confirm them.
 - A signed-out employer verifies a certificate and sees only the permitted fields. Expired and revoked awards say so.
 - A learner with awards from two unrelated organizations sees both; neither organization sees the other's.
 
-## Open decisions
+## Deferred
 
-1. Whether an organization may use a parent body's name only after that body approves. This brief proposes yes.
-2. Whether adult learners' names appear on the verification page by default. This brief proposes no until the learner allows it.
-3. Who may confirm verified hours: the teacher alone, or a second person. This brief proposes the teacher, with an organization option to require a second person.
+Issuer approval: letting a named issuer approve, limit or withdraw use of its name. Until then, any organization with an accepted relationship can be named as issuer without agreeing to each use. Revisit before unrelated or loosely related organizations use the platform together.
