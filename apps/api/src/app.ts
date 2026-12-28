@@ -1,8 +1,6 @@
 import { loadEmailProvider } from './modules/communications/configuration.js';
-import {
-  settleAccountEmails,
-  type ChallengeDelivery,
-} from './modules/identity/email-challenge.js';
+import { settleAccountEmails } from './modules/identity/email-challenge.js';
+import type { ChallengeDelivery } from './foundation/email-delivery.js';
 import { randomUUID } from 'node:crypto';
 import cors, { type FastifyCorsOptions } from '@fastify/cors';
 import swagger from '@fastify/swagger';

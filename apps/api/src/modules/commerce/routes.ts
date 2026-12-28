@@ -12,7 +12,6 @@ import {
 import {
   projectionPageProperties,
   projectionPageQuerySchema,
-  type ProjectionPageQuery,
 } from '../../foundation/projection-page.js';
 import type { PaymentProvider } from './payment-provider.js';
 import { createCommerceService } from './service.js';
@@ -900,7 +899,7 @@ export function registerCommerceRoutes(
       return service.organizationPurchasePayments(
         bearerCredential(request.headers.authorization),
         params.organizationId,
-        request.query as ProjectionPageQuery,
+        request.query,
       );
     },
   );
@@ -989,7 +988,7 @@ export function registerCommerceRoutes(
       return service.organizationPurchaseDisputes(
         bearerCredential(request.headers.authorization),
         params.organizationId,
-        request.query as ProjectionPageQuery,
+        request.query,
       );
     },
   );
@@ -1175,7 +1174,7 @@ export function registerCommerceRoutes(
       return service.organizationSellerTransfers(
         bearerCredential(request.headers.authorization),
         params.organizationId,
-        request.query as ProjectionPageQuery,
+        request.query,
       );
     },
   );
@@ -1250,7 +1249,7 @@ export function registerCommerceRoutes(
       return service.organizationSupplierTransfers(
         bearerCredential(request.headers.authorization),
         params.organizationId,
-        request.query as ProjectionPageQuery,
+        request.query,
       );
     },
   );
