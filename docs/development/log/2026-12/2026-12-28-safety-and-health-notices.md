@@ -2,7 +2,7 @@
 
 Date: 2026-12-28 UTC. Product owner directed, December 28: "You should also review and update the safety escalation and notification work as well as the health notifications?" CAN OS was the functional reference. It follows [the child safety workflows](2026-12-28-child-safety-workflows.md) and is part of the same migration, `0224-child-safety-workflows`.
 
-Status: implemented and verified on disposable databases. Nothing here is live: `0224` is not applied to primary.
+Status: implemented and verified on disposable databases. `0224` is on primary; the API and web release follow the merge.
 
 ## What the review found
 
@@ -34,7 +34,7 @@ Status: implemented and verified on disposable databases. Nothing here is live: 
 
 ## Remaining work
 
-- Everything listed in the first log: applying the migration, who holds the safeguarding permissions, and a running email pass.
+- Everything listed in the first log: the release, who holds the safeguarding permissions, and a running email pass.
 - On primary, no role carries `write_student_health` or `write_student_support` either (read-only count, December 28). Until one does, health updates, referrals and lift requests go straight to managers.
 - Support action due dates remind nobody.
 
