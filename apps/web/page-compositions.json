@@ -136,7 +136,7 @@
     },
     "internal-messages-page.tsx": {
       "status": "canonical",
-      "brentwood": "InternalMessagesPage"
+      "brentwood": "MessagesPage"
     },
     "launch-approvals-page.tsx": {
       "status": "canonical",

@@ -5108,9 +5108,11 @@ try {
     await registrarPage.goto(webUrl + '/messages');
     await assertWorkspace(registrarPage);
     await registrarPage.getByRole('button', { name: 'New message' }).click();
-    const child = registrarPage.getByRole('combobox', { name: /^To/ });
-    await child.fill('Mila');
-    await registrarPage.getByRole('option', { name: /^Mila Harbor/ }).click();
+    await registrarPage.getByLabel(/^To/).fill('Mila');
+    await registrarPage
+      .getByRole('dialog')
+      .getByRole('button', { name: /Mila Harbor/ })
+      .click();
     await registrarPage
       .getByText('Guardians can read this conversation.')
       .waitFor();
@@ -5126,8 +5128,10 @@ try {
       path: evidence + '/guardians-can-read-1440.png',
       fullPage: true,
     });
-    await registrarPage.getByRole('button', { name: 'Send message' }).click();
-    await registrarPage.getByRole('button', { name: 'Post message' }).waitFor();
+    await registrarPage.getByRole('button', { name: 'Send to Mila' }).click();
+    await registrarPage
+      .getByRole('textbox', { name: /^Write a reply/ })
+      .waitFor();
     await registrarPage
       .getByText('Guardians can read this conversation.')
       .waitFor();
@@ -6024,9 +6028,12 @@ try {
     await learnerPage.setViewportSize({ width: 1440, height: 900 });
     await learnerPage.goto(webUrl + '/messages');
     await learnerPage.getByRole('button', { name: 'New message' }).click();
-    const recipient = learnerPage.getByRole('combobox', { name: /^To/ });
-    await recipient.fill('Grace');
-    await learnerPage.getByRole('option', { name: /^Grace Teacher/ }).click();
+    await learnerPage.getByLabel(/^To/).fill('Grace');
+    await learnerPage
+      .getByRole('dialog')
+      .getByRole('button', { name: /Grace Teacher/ })
+      .click();
+    await learnerPage.getByText('Private to you and Grace Teacher').waitFor();
     await learnerPage
       .getByRole('textbox', { name: /^Subject/ })
       .fill('Browser clay question');
@@ -6040,45 +6047,88 @@ try {
         fullPage: true,
       });
     }
-    await learnerPage.getByRole('button', { name: 'Send message' }).click();
-    await learnerPage.getByRole('button', { name: 'Post message' }).waitFor();
+    await learnerPage.getByRole('button', { name: 'Send to Grace' }).click();
+    // A person's message opens in Sent, with the conversation beside the list.
+    await learnerPage.waitForURL(
+      (url) => url.searchParams.get('box') === 'sent',
+    );
     await learnerPage.getByText('Which clay should I bring?').first().waitFor();
     await teacherPage.goto(webUrl + '/messages');
+    const conversation = (page) =>
+      page
+        .getByRole('main')
+        .getByRole('button', { name: /Browser clay question/ })
+        .first();
+    const moreActions = async (page, name) => {
+      await page
+        .getByRole('main')
+        .getByRole('button', { name: 'More actions', exact: true })
+        .click();
+      return page.getByRole('menuitem', { name });
+    };
+    await conversation(teacherPage).click();
     await staffMain
-      .getByRole('button', { name: 'Browser clay question' })
+      .locator('p', { hasText: 'Which clay should I bring?' })
+      .last()
+      .waitFor();
+    // Opening it reads it, and a flag keeps it under Follow up.
+    await staffMain
+      .getByRole('button', { name: 'Follow up', exact: true })
+      .last()
       .click();
-    await staffMain.getByText('Which clay should I bring?').waitFor();
     await staffMain
-      .getByRole('textbox', { name: /^Message/ })
+      .getByRole('button', { name: /^Follow up/ })
+      .first()
+      .click();
+    await conversation(teacherPage).click();
+    // A name opens the person, who leads to the class they share.
+    await staffMain.getByRole('textbox', { name: /^Write a reply/ }).waitFor();
+    await staffMain
+      .getByRole('button', { name: /Ada Learner/ })
+      .last()
+      .click();
+    const about = teacherPage.getByRole('dialog', { name: 'Ada Learner' });
+    await about.getByText('Classes you share').waitFor();
+    await inspect(teacherPage, 'person details', 1440);
+    await teacherPage.screenshot({
+      path: evidence + '/message-person-1440.png',
+      fullPage: true,
+    });
+    await teacherPage.keyboard.press('Escape');
+    await about.waitFor({ state: 'hidden' });
+    await staffMain
+      .getByRole('textbox', { name: /^Write a reply/ })
       .fill('Red clay.');
-    await staffMain.getByRole('button', { name: 'Post message' }).click();
+    await staffMain.getByRole('button', { name: 'Send to Ada' }).click();
     // The posted message, not the text still in the message box: blocking
     // before it is sent would refuse it.
-    await staffMain.locator('p', { hasText: 'Red clay.' }).waitFor();
+    await staffMain.locator('p', { hasText: /^Red clay\.$/ }).waitFor();
     // Staff may block a learner; the learner still reads, without a reason.
-    await staffMain.getByRole('button', { name: /^Block / }).click();
+    await (await moreActions(teacherPage, /^Block /)).click();
     await staffMain.getByText(/^You blocked /).waitFor();
     await inspect(teacherPage, 'teacher blocked a conversation', 1440);
-    await learnerPage.reload();
-    await learnerPage
-      .getByRole('button', { name: 'Browser clay question' })
-      .click();
-    await learnerPage.getByText('Red clay.').waitFor();
+    await learnerPage.goto(webUrl + '/messages');
+    await conversation(learnerPage).click();
+    await learnerPage.locator('p', { hasText: /^Red clay\.$/ }).waitFor();
     await learnerPage
       .getByText('You can read this conversation, but new messages')
       .waitFor();
     assert.equal(
-      await learnerPage.getByRole('button', { name: 'Post message' }).count(),
+      await learnerPage.getByRole('button', { name: /^Send to / }).count(),
       0,
       'a blocked person cannot reply',
     );
+    const reportItem = await moreActions(learnerPage, 'Report a message');
+    await reportItem.waitFor();
     assert.equal(
-      await learnerPage.getByRole('button', { name: /^Block / }).count(),
+      await learnerPage.getByRole('menuitem', { name: /^Block / }).count(),
       0,
       'staff cannot be blocked',
     );
+    await reportItem.click();
     await learnerPage
-      .getByRole('button', { name: 'Report', exact: true })
+      .getByRole('button', { name: /^Report/ })
+      .last()
       .click();
     await learnerPage
       .getByRole('textbox', { name: /^What is wrong/ })
@@ -6086,8 +6136,8 @@ try {
     await learnerPage.getByRole('button', { name: 'Send report' }).click();
     await learnerPage.getByText(/^Reported\./).waitFor();
     await inspect(learnerPage, 'learner reported a message', 390);
-    await staffMain.getByRole('button', { name: /^Unblock / }).click();
-    await staffMain.getByRole('button', { name: /^Block / }).waitFor();
+    await (await moreActions(teacherPage, /^Unblock /)).click();
+    await staffMain.getByRole('textbox', { name: /^Write a reply/ }).waitFor();
     // Safety reporting and alerts: a manager joins the safeguarding team and
     // turns both on after a review, a learner tells the team, and the team
     // answers outside the ordinary conversations.
@@ -6175,9 +6225,9 @@ try {
       .click();
     await alertSetting.getByText(/^Safety alerts are on\./).waitFor();
     await learnerPage.goto(webUrl + '/messages');
-    await learnerPage.getByRole('button', { name: 'New message' }).click();
     await learnerPage
-      .getByRole('button', { name: 'Send a safety alert' })
+      .getByRole('main')
+      .getByRole('button', { name: 'Get help', exact: true })
       .click();
     await learnerPage.waitForURL((url) => url.pathname === '/learning/support');
     await learnerPage
@@ -6197,8 +6247,32 @@ try {
       .locator('p', { hasText: 'Browser safety alert' })
       .first()
       .waitFor();
-    await registrarPage.goto(webUrl + '/student-services/safeguarding');
+    // The team sees the alert in its own mailbox, with nobody named.
+    await registrarPage.goto(webUrl + '/messages?box=safety');
     const alertTeam = registrarPage.getByRole('main');
+    await alertTeam
+      .getByRole('button', { name: /Alert from a learner/ })
+      .first()
+      .click();
+    await alertTeam.getByRole('button', { name: 'Open alert' }).waitFor();
+    assert.equal(
+      await alertTeam.getByText('Browser safety alert').count(),
+      0,
+      'an alert stays closed until someone opens it',
+    );
+    for (const width of [390, 1440]) {
+      await inspect(registrarPage, 'team safety mailbox', width);
+      await registrarPage.screenshot({
+        path: evidence + `/safety-mailbox-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await alertTeam.getByRole('button', { name: 'Open alert' }).click();
+    await alertTeam.getByText('Browser safety alert').first().waitFor();
+    await alertTeam.getByRole('button', { name: 'Take this up' }).click();
+    await alertTeam.getByRole('textbox', { name: /^Reply to Ada/ }).waitFor();
+    // Safeguarding holds the same alert and its conversation.
+    await registrarPage.goto(webUrl + '/student-services/safeguarding');
     await alertTeam.getByRole('button', { name: /^Ada / }).first().click();
     await alertTeam.getByText('Browser safety alert').first().waitFor();
     await alertTeam
@@ -6218,7 +6292,8 @@ try {
     await learnerPage.getByText('We are here to help.').waitFor();
     await learnerPage.goto(webUrl + '/messages');
     await learnerPage
-      .getByRole('button', { name: 'Browser clay question' })
+      .getByRole('button', { name: /Browser clay question/ })
+      .first()
       .waitFor();
     assert.equal(
       await learnerPage.getByText('We are here to help.').count(),

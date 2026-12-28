@@ -12,6 +12,32 @@ export interface AnnouncementRow {
   can_manage: boolean;
 }
 
+export interface MyAnnouncementRow {
+  announcement_id: string;
+  class_id: string;
+  class_title: string;
+  author_person_id: string;
+  author_name: string;
+  title: string;
+  body: string;
+  published_at: Date;
+  is_own: boolean;
+  notification_id: string | null;
+  unread: boolean;
+}
+
+export function myClassAnnouncements(
+  sql: Sql,
+  context: readonly [string, string],
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<MyAnnouncementRow>(
+    'SELECT * FROM becomuna_auth.list_my_class_announcements($1,$2,$3,$4)',
+    [...context, limit, after],
+  );
+}
+
 export function classAnnouncementAccess(sql: Sql, classId: string) {
   return sql.query<{ access: 'manage' | 'read' | null }>(
     'SELECT becomuna_auth.class_announcement_access($1) AS access',

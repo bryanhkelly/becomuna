@@ -2427,6 +2427,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0239-graduation-and-official-records and recorded its artifact checksum",
       "skippedMessage": "skipped 0239-graduation-and-official-records; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0240-message-inbox",
+      "sql": "0240-message-inbox.sql",
+      "modelSha256": "39148afc5fbfd9ec8978abf91dc05ed87014f9045b39ae4fdd701c76b8cb82e3",
+      "schemaSha256": "6fb2b0f9fd1226c21dacfb0b796dfddd265fffa12a79b8d74f2fba1ad3e4447a",
+      "artifact": "../forward/0240-message-inbox.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0240-message-inbox and recorded its artifact checksum",
+      "skippedMessage": "skipped 0240-message-inbox; recorded checksum matches the forward artifact"
     }
   ]
 }

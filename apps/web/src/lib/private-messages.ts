@@ -31,8 +31,7 @@ export function contactOption(contact: Contact) {
   };
 }
 
-/** Said before writing and in the conversation, to both people. */
-export const guardiansCanReadText = 'Guardians can read this conversation.';
+export { guardiansCanReadText } from './messages.js';
 
 /**
  * Whether the reader is somewhere they can write from: an organization they

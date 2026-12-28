@@ -21,7 +21,32 @@ export interface InboxThreadRow {
   unread_count: number;
   can_post: boolean;
   can_moderate: boolean;
-  guardians_can_read?: boolean;
+  guardians_can_read: boolean;
+  class_title: string | null;
+  peer_id: string | null;
+  peer_name: string | null;
+  about_name: string | null;
+  message_count: number;
+  first_author_id: string | null;
+  first_author_name: string | null;
+  first_body: string | null;
+  first_sent_at: Date | null;
+  last_author_name: string | null;
+  last_is_own: boolean | null;
+  last_body: string | null;
+  own_body: string | null;
+  own_sent_at: Date | null;
+  follow_up: boolean;
+  marked_unread: boolean;
+}
+
+export interface MessageClassRow {
+  class_id: string;
+  title: string;
+  teaches: boolean;
+  can_start_discussion: boolean;
+  next_session_at: Date | null;
+  next_session_place: string | null;
 }
 
 export interface InboxMessageRow {
@@ -33,6 +58,7 @@ export interface InboxMessageRow {
   hidden: boolean;
   unread: boolean;
   reply_to_id: string | null;
+  author_id: string;
 }
 
 export function listThreads(
@@ -43,7 +69,7 @@ export function listThreads(
   runId: string | null,
 ) {
   return sql.query<InboxThreadRow>(
-    'SELECT * FROM becomuna_auth.list_my_internal_threads($1,$2,$3,$4,$5)',
+    'SELECT * FROM becomuna_auth.list_my_message_inbox($1,$2,$3,$4,$5)',
     [...context, limit, after, runId],
   );
 }
@@ -55,7 +81,7 @@ export function listMessages(
   after: string | null,
 ) {
   return sql.query<InboxMessageRow>(
-    'SELECT * FROM becomuna_auth.list_internal_thread_messages($1,$2,$3,$4,$5)',
+    'SELECT * FROM becomuna_auth.list_message_history($1,$2,$3,$4,$5)',
     [...context, limit, after],
   );
 }
@@ -78,6 +104,32 @@ export function markRead(sql: Sql, context: ThreadContext, messageId: string) {
   return sql.query<{ id: string }>(
     'SELECT becomuna_auth.mark_internal_message_read($1,$2,$3,$4) AS id',
     [...context, messageId],
+  );
+}
+
+export function markThreadRead(sql: Sql, context: ThreadContext) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.mark_internal_thread_read($1,$2,$3) AS id',
+    [...context],
+  );
+}
+
+export function setThreadMark(
+  sql: Sql,
+  context: ThreadContext,
+  followUp: boolean | null,
+  unread: boolean | null,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.set_internal_thread_mark($1,$2,$3,$4,$5) AS id',
+    [...context, followUp, unread],
+  );
+}
+
+export function listMessageClasses(sql: Sql, context: ActorContext) {
+  return sql.query<MessageClassRow>(
+    'SELECT * FROM becomuna_auth.list_my_message_classes($1,$2)',
+    [...context],
   );
 }
 

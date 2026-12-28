@@ -40,6 +40,42 @@ const threadProjection = recordSchemaOf({
   canModerate: bool,
   /** The guardians of the learner in it can read this conversation. */
   guardiansCanRead: bool,
+  classTitle: { ...text, nullable: true },
+  /** The other person in a private conversation. */
+  peerId: { ...uuidSchema, nullable: true },
+  peerName: { ...text, nullable: true },
+  /** The learner a guardian's class conversation is about. */
+  aboutName: { ...text, nullable: true },
+  messageCount: { type: 'integer', minimum: 0 },
+  firstMessage: {
+    ...recordSchemaOf({
+      authorId: uuidSchema,
+      authorName: text,
+      body: text,
+      sentAt: timestamp,
+    }),
+    nullable: true,
+  },
+  lastMessage: {
+    ...recordSchemaOf({ authorName: text, isOwn: bool, body: text }),
+    nullable: true,
+  },
+  /** The reader's own latest message, for Sent. */
+  ownMessage: {
+    ...recordSchemaOf({ body: text, sentAt: timestamp }),
+    nullable: true,
+  },
+  /** Private reminders: nobody else in the conversation sees them. */
+  followUp: bool,
+  markedUnread: bool,
+});
+const messageClassProjection = recordSchemaOf({
+  classId: uuidSchema,
+  title: text,
+  teaches: bool,
+  canStartDiscussion: bool,
+  nextSessionAt: { ...timestamp, nullable: true },
+  nextSessionPlace: { ...text, nullable: true },
 });
 const inboxQuerySchema = {
   ...pageQuerySchema,
@@ -47,6 +83,7 @@ const inboxQuerySchema = {
 } as const;
 const messageProjection = recordSchemaOf({
   messageId: uuidSchema,
+  authorId: uuidSchema,
   authorName: text,
   isOwn: bool,
   body: text,
@@ -61,6 +98,13 @@ const messageParams = recordSchemaOf({
   messageId: uuidSchema,
 });
 const receipt = recordSchemaOf({ messageId: uuidSchema });
+const threadReceipt = recordSchemaOf({ threadId: uuidSchema });
+const markSchema = {
+  type: 'object',
+  additionalProperties: false,
+  minProperties: 1,
+  properties: { followUp: bool, unread: bool },
+} as const;
 const postSchema = {
   type: 'object',
   additionalProperties: false,
@@ -153,6 +197,57 @@ export function registerInternalMessagingRoutes(
         request.body,
       );
     },
+  );
+  app.get(
+    '/api/v1/me/message-classes',
+    {
+      schema: {
+        ...shared,
+        operationId: 'listMyMessageClasses',
+        response: {
+          200: recordSchemaOf({
+            items: { type: 'array', items: messageClassProjection },
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request) =>
+      service.classes(bearerCredential(request.headers.authorization)),
+  );
+  app.post(
+    `${prefix}/:threadId/read`,
+    {
+      schema: {
+        ...shared,
+        operationId: 'markInternalThreadRead',
+        params: threadParams,
+        response: { 200: threadReceipt, ...errors },
+      },
+    },
+    async (request) =>
+      service.readAll(
+        bearerCredential(request.headers.authorization),
+        request.params.threadId,
+      ),
+  );
+  app.put(
+    `${prefix}/:threadId/mark`,
+    {
+      schema: {
+        ...shared,
+        operationId: 'setInternalThreadMark',
+        params: threadParams,
+        body: markSchema,
+        response: { 200: threadReceipt, ...errors },
+      },
+    },
+    async (request) =>
+      service.mark(
+        bearerCredential(request.headers.authorization),
+        request.params.threadId,
+        request.body,
+      ),
   );
   app.post(
     `${prefix}/:threadId/messages/:messageId/read`,
