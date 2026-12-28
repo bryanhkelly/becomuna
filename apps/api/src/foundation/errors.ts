@@ -142,6 +142,23 @@ const completionRefusals: readonly (readonly [string, string])[] = [
   ['completion reversal reason required', 'Enter why you are undoing this.'],
 ];
 
+/** Why a conference time could not be offered or booked. */
+const conferenceConflicts: readonly (readonly [string, string])[] = [
+  [
+    'conference slot overlaps another',
+    'You already offer a conference at that time.',
+  ],
+  [
+    'conference booking overlaps another',
+    'You or this learner already have a conference at that time.',
+  ],
+  ['conference slot is during a class', 'You have a class at that time.'],
+  [
+    'conference organizer has a class then',
+    'The teacher now has a class at that time. Choose another time.',
+  ],
+];
+
 /** Why a program could not be offered or a class placed. */
 const operatingAuthorizationRefusal =
   'This site needs a current launch approval first. Ask for it under Launch approval in the site settings.';
@@ -216,6 +233,13 @@ function translateKnownDatabaseError(error: unknown): ApiError {
       'conflict_revision',
       'The record changed. Refresh the latest state before trying again.',
     );
+  }
+
+  const conferenceConflict = conferenceConflicts.find(([text]) =>
+    message.includes(text),
+  );
+  if (code === '23P01' && conferenceConflict) {
+    return new ApiError(409, 'conflict', conferenceConflict[1]);
   }
 
   if (

@@ -2115,6 +2115,129 @@ void test(
         );
       });
 
+      await test('REF-05c a conference is not offered or booked while its teacher has class', async () => {
+        const start = Date.now() + 35 * 86_400_000;
+        const at = (minutes: number) =>
+          new Date(start + minutes * 60_000).toISOString();
+        const schedule = (from: number, to: number, title: string) =>
+          scheduleSession(api, {
+            organizationId: IDS.harbor,
+            operationId: IDS.harborOperation,
+            classId: IDS.reading,
+            syncActivityPlan: false,
+            session: {
+              occurrenceId: randomUUID(),
+              eventId: randomUUID(),
+              calendarId: IDS.harborCalendar,
+              title,
+              startsAt: at(from),
+              endsAt: at(to),
+            },
+          });
+        const createSeries = async (name: string) => {
+          const series = await client.POST('/api/v1/conference-series', {
+            body: {
+              operationId: IDS.harborOperation,
+              title: `Class time ${name}`,
+              idempotencyKey: `class-time-series-${name}`,
+            },
+          });
+          assert.equal(
+            series.response.status,
+            201,
+            JSON.stringify(series.error),
+          );
+          return field(series.data ?? {}, 'seriesId');
+        };
+        const offer = (seriesId: string, from: number, to: number) =>
+          client.POST('/api/v1/conference-series/{seriesId}/slots', {
+            params: { path: { seriesId } },
+            body: {
+              calendarId: IDS.harborCalendar,
+              title: 'Class time conference',
+              startsAt: at(from),
+              endsAt: at(to),
+              capacity: 1,
+              idempotencyKey: `class-time-slot-${from}`,
+            },
+          });
+        const publish = async (seriesId: string) => {
+          const published = await client.POST(
+            '/api/v1/conference-series/{seriesId}/publication',
+            { params: { path: { seriesId } } },
+          );
+          assert.equal(published.response.status, 200);
+        };
+        const book = (slotId: string, idempotencyKey: string) =>
+          client.POST('/api/v1/conference-bookings', {
+            body: { slotId, learnerId: IDS.ada, idempotencyKey },
+          });
+
+        await signIn('teacher-a');
+        selectOrganization(IDS.harbor);
+        await schedule(0, 60, 'Reading session');
+        const own = await createSeries('teacher');
+        const during = await offer(own, 30, 50);
+        assert.equal(during.response.status, 409);
+        assert.equal(
+          becomunaError(during.error)?.message,
+          'You have a class at that time.',
+        );
+        assert.equal((await offer(own, -20, 0)).response.status, 201);
+        assert.equal((await offer(own, 60, 80)).response.status, 201);
+        const later = await offer(own, 120, 140);
+        assert.equal(later.response.status, 201);
+        await publish(own);
+        // A class is still scheduled over a conference already offered.
+        const moved = await schedule(110, 170, 'Later reading session');
+
+        // Someone who does not staff that class can meet during it.
+        await signIn('staff-a');
+        selectOrganization(IDS.harbor);
+        const others = await createSeries('staff');
+        const free = await offer(others, 10, 30);
+        assert.equal(free.response.status, 201);
+        await publish(others);
+
+        await signIn('guardian-a');
+        selectOrganization(IDS.harbor);
+        assert.equal(
+          (await book(field(free.data ?? {}, 'slotId'), 'class-time-free'))
+            .response.status,
+          201,
+          "the learner's own class does not block a conference",
+        );
+        const laterSlot = field(later.data ?? {}, 'slotId');
+        const refused = await book(laterSlot, 'class-time-later-1');
+        assert.equal(refused.response.status, 409);
+        assert.equal(
+          becomunaError(refused.error)?.message,
+          'The teacher now has a class at that time. Choose another time.',
+        );
+
+        await signIn('teacher-a');
+        selectOrganization(IDS.harbor);
+        const cancelled = await client.POST(
+          '/api/v1/class-sessions/{occurrenceId}/cancel',
+          {
+            params: { path: { occurrenceId: moved.occurrenceId } },
+            body: { expectedStart: at(110), expectedEnd: at(170) },
+          },
+        );
+        assert.equal(
+          cancelled.response.status,
+          200,
+          JSON.stringify(cancelled.error),
+        );
+        await signIn('guardian-a');
+        selectOrganization(IDS.harbor);
+        assert.equal(
+          (await book(laterSlot, 'class-time-later-2')).response.status,
+          201,
+          'a cancelled class no longer blocks',
+        );
+      });
+
       await test('API-E2E-06 teacher conference lifecycle and restricted follow-up', async () => {
         await signIn('teacher-a');
         selectOrganization(IDS.harbor);
@@ -2128,8 +2251,10 @@ void test(
         assert.equal(created.response.status, 201);
         const seriesId = field(created.data ?? {}, 'seriesId');
         assert.deepEqual(created.data, { seriesId, state: 'draft' });
-        const startsAt = new Date(Date.now() + 86_400_000).toISOString();
-        const endsAt = new Date(Date.now() + 87_600_000).toISOString();
+        // Clear of the teacher's own writing sessions, one and two days ahead.
+        const free = Date.now() + 6 * 3_600_000;
+        const startsAt = new Date(free + 86_400_000).toISOString();
+        const endsAt = new Date(free + 87_600_000).toISOString();
         const slot = await client.POST(
           '/api/v1/conference-series/{seriesId}/slots',
           {
@@ -2162,7 +2287,7 @@ void test(
         assert.deepEqual(published.data, { seriesId, state: 'published' });
         // Office hours: three 15-minute slots a week for two weeks.
         const firstStartsAt = new Date(
-          Math.ceil((Date.now() + 2 * 86_400_000) / 60_000) * 60_000,
+          Math.ceil((free + 2 * 86_400_000) / 60_000) * 60_000,
         ).toISOString();
         const runBody = {
           calendarId: IDS.harborCalendar,
