@@ -635,6 +635,11 @@ export async function createApp(
     }
   };
 
+  // Native media is optional; a misconfigured provider must never make
+  // native sign-in or unrelated application routes unavailable.
+  let nativeMediaState: 'configured' | 'not_configured' | 'unavailable' =
+    'not_configured';
+
   app.get(
     '/api/v1/health/ready',
     {
@@ -665,6 +670,7 @@ export async function createApp(
           name: 'external_identity',
           state: verifier ? 'configured' : 'not_configured',
         },
+        { name: 'native_media', state: nativeMediaState },
       ];
       if (!databaseReady.ok) {
         return reply
@@ -771,10 +777,21 @@ export async function createApp(
   registerResourceRoutes(app, database, resourceAccessKeys);
   registerResourceGrantRoutes(app, database);
   registerClassSessionMeetingLaunchRoute(app, database, resourceAccessKeys);
-  let nativeLiveKitBinding =
-    overrides.nativeLiveKitBinding === undefined
-      ? loadNativeLiveKitBinding(process.env)
-      : (overrides.nativeLiveKitBinding ?? undefined);
+  let nativeLiveKitBinding: NativeLiveKitBinding | undefined;
+  let nativeMediaWebhookTarget: NativeMediaWebhookTarget | undefined;
+  try {
+    nativeLiveKitBinding =
+      overrides.nativeLiveKitBinding === undefined
+        ? loadNativeLiveKitBinding(process.env)
+        : (overrides.nativeLiveKitBinding ?? undefined);
+  } catch {
+    nativeMediaState = 'unavailable';
+    // Configuration errors can contain secrets. Never log the exception or
+    // its input values; direct the operator to the relevant settings.
+    app.log.error(
+      'Native media disabled: check LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET, account binding and recording storage configuration.',
+    );
+  }
   // Only the receipt worker stops, completes and expires recordings. Without
   // it a recording would run until the room closes and never be available or
   // deleted, so nobody may start one.
@@ -789,13 +806,25 @@ export async function createApp(
     nativeLiveKitBinding = { ...nativeLiveKitBinding };
     delete nativeLiveKitBinding.recording;
   }
+  if (nativeMediaState !== 'unavailable') {
+    try {
+      nativeMediaWebhookTarget =
+        overrides.nativeMediaWebhookTarget === undefined
+          ? loadNativeMediaWebhookTarget(process.env, nativeLiveKitBinding)
+          : (overrides.nativeMediaWebhookTarget ?? undefined);
+      if (nativeLiveKitBinding) nativeMediaState = 'configured';
+    } catch {
+      // A requested receipt/enforcement worker that cannot start must
+      // also prevent new media joins, not silently run without enforcement.
+      nativeMediaState = 'unavailable';
+      nativeLiveKitBinding = undefined;
+      app.log.error(
+        'Native media disabled: check the LiveKit receipt worker database and account binding configuration.',
+      );
+    }
+  }
   registerNativeMediaRoutes(app, database, nativeLiveKitBinding);
-  await registerNativeMediaWebhookRoute(
-    app,
-    overrides.nativeMediaWebhookTarget === undefined
-      ? loadNativeMediaWebhookTarget(process.env, nativeLiveKitBinding)
-      : (overrides.nativeMediaWebhookTarget ?? undefined),
-  );
+  await registerNativeMediaWebhookRoute(app, nativeMediaWebhookTarget);
 
   return app;
 }
