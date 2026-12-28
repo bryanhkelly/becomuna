@@ -952,6 +952,24 @@ void test(
         read(`SELECT state FROM class_enrollments WHERE id = '${ADA_WRITING}'`),
         'active',
       );
+      // A learner cannot transfer their own enrollment.
+      await signIn('learner-a');
+      const selfTransfer = await client.POST(
+        '/api/v1/class-enrollments/{classEnrollmentId}/transfer',
+        {
+          params: { path: { classEnrollmentId: ADA_WRITING } },
+          body: {
+            targetClassId: WRITING,
+            idempotencyKey: 'ws02-self-transfer',
+          },
+        },
+      );
+      assert.equal(selfTransfer.response.status, 404);
+      assert.equal(
+        read(`SELECT state FROM class_enrollments WHERE id = '${ADA_WRITING}'`),
+        'active',
+      );
+      await signIn('staff-a');
       const target = await client.POST('/api/v1/classes', {
         body: {
           deploymentId: HARBOR_DEPLOYMENT,

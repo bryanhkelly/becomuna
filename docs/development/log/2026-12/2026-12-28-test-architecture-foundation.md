@@ -23,6 +23,19 @@ Each suite's business rows that have no API operation yet stay where they were, 
 
 Correction: the first detection rule missed suites that create their own database inline, usually by loading `schema.sql` directly. The checker now treats any suite that runs `CREATE DATABASE` as owning its harness. That reveals 23 more suites, now listed in `OWN_HARNESS_DEBT`. Entries can only leave the list, so no new suite can copy the pattern.
 
+The seven flagged lifecycle scenarios were reviewed against their API suites. None duplicates one. Each asserts what only the database layer can prove: refusal matrices, replay conflicts, refused direct writes, unexposed helpers, and derived or date-driven state. All seven are kept with the reason recorded.
+
+No SQL business-workflow scenarios remain, and `SQL_WORKFLOW_DEBT` is empty.
+
+- New HTTP refusal checks:
+  - `instruction-delivery`: a learner cannot plan or open a session, a backup who has not checked in cannot take over, the session cannot finish with a learner in the room or by the released primary, and a guardian cannot record presence.
+  - `programs-enrollment`: a learner cannot transfer their own enrollment.
+  - REF-05: a guardian cannot book a conference for a learner they do not represent.
+- `delivery_lifecycle` and `persona_operations` already called the canonical functions as the application role, so they are now database function tests.
+- `cross_domain` and `session_assessment_reporting` remain committed prerequisite rows for 15 later database suites. Readbacks now proven over HTTP were removed; constraint checks and `session_status()` checks stay.
+- A transfer into a full class, formative exclusion from the gradebook, and representation revocation remain database-layer invariants.
+- Institutional report issuance is recorded as a missing operation: no command writes `report_issuances`.
+
 ## Verification
 
 `programs-enrollment`, `reference-workflows` and `website-template-install` pass against disposable PostgreSQL 18 (30 tests, 0 failures). The checker passes on the repository, and its tests cover each failure rule. Canonical CI and independent review remain outstanding.
@@ -30,7 +43,6 @@ Correction: the first detection rule missed suites that create their own databas
 ## Remaining work
 
 - Move the 23 suites in `OWN_HARNESS_DEBT` onto the shared harness.
-- Review the seven lifecycle scenarios against their API suites; move the four SQL business workflows to SDK workflows, keeping their negatives.
 - Implement the recorded missing operations in their owning modules, then remove the matching raw writes and lower their ceilings.
 - Assess Drizzle separately against the existing data-access architecture.
 
