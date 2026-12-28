@@ -1414,14 +1414,10 @@ void test(
             body: { pairingToken },
           },
         );
-      assert.equal(
-        (await shownCaptions(token)).data?.captions,
-        captionBytes.toString(),
-      );
-      assert.equal(
-        (await shownCaptions('INVALIDPAIRING0001')).data?.captions ?? null,
-        null,
-      );
+      const captionsShown = await shownCaptions(token);
+      assert.equal(captionsShown.data?.captions, captionBytes.toString());
+      const captionsDenied = await shownCaptions('INVALIDPAIRING0001');
+      assert.equal(captionsDenied.data?.captions ?? null, null);
       const deniedPresentationMedia = await publicClient.POST(
         '/api/v1/class-runs/{runId}/presentation/media/{assetId}/download',
         {

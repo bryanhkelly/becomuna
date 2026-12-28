@@ -256,6 +256,8 @@ const auditPhrases: Record<string, string> = {
   professional_qualification_recorded: 'Professional record added',
   professional_qualification_verified: 'Professional record verified',
   professional_qualification_revoked: 'Professional record revoked',
+  room_supervision_approved: 'Approved to supervise rooms',
+  room_supervision_withdrawn: 'Room supervision approval withdrawn',
 };
 
 /** A plain-language line for one audited change. */
