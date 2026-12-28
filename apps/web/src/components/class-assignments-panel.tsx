@@ -19,7 +19,7 @@ import { Link } from 'react-router-dom';
 import type { Assignment, Submission } from '../lib/learner-data.js';
 import { putToStorage, unwrap } from '../lib/api.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
-import { useOptionalSdkQuery, useSdkQuery } from '../lib/query.js';
+import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { messageOf } from '../lib/error-message.js';
 
@@ -120,7 +120,7 @@ function AssignmentSubmission({
   submissionsComplete: boolean;
   refresh: () => Promise<void>;
 }) {
-  const { client, context, headers, scopeKey } = useScopedSdk();
+  const { client, headers, scopeKey } = useScopedSdk();
   const [response, setResponse] = useState('');
   const [file, setFile] = useState<File>();
   const [progress, setProgress] = useState<DocumentUploadProgress>({
@@ -136,8 +136,7 @@ function AssignmentSubmission({
   const pastDue =
     Boolean(assignment.dueAt) &&
     Date.parse(assignment.dueAt ?? '') < Date.now();
-  const work = useOptionalSdkQuery(
-    own.length > 0 || pastDue,
+  const work = useSdkQuery(
     `${scopeKey}:my-work:${assignment.assignmentId}`,
     async (signal) =>
       unwrap(
@@ -149,16 +148,19 @@ function AssignmentSubmission({
       ),
   );
   const reopening = work.data?.reopening;
+  // The class says where its files are kept, so no workspace is needed.
+  const operationId = work.data?.operationId;
   const closed = pastDue && Boolean(work.data) && !reopening?.open;
 
   async function submit() {
+    if (file && !operationId) return;
     await mutation.execute(
       async (idempotencyKey) => {
         const uploadIds = file
           ? [
               (
                 await uploadDocument(client, headers, {
-                  operationId: context.operationId,
+                  operationId: operationId ?? '',
                   file,
                   idempotencyKey,
                   // The learner's assignment recipient owns the attachment.
@@ -255,12 +257,6 @@ function AssignmentSubmission({
         </Notice>
       ) : (
         <>
-          {!context.operationId ? (
-            <Notice tone="attention">
-              Files cannot be attached from this workspace. You can answer in
-              text.
-            </Notice>
-          ) : null}
           <div className="form-stack">
             <Field label="Submission response">
               <Textarea
@@ -279,7 +275,7 @@ function AssignmentSubmission({
               }}
               progress={progress}
               fileDescription="Optional, up to 100 MB. The file is checked for malware before it is submitted."
-              disabled={!context.operationId || mutation.pending}
+              disabled={!operationId || mutation.pending}
             />
             <div>
               <Button

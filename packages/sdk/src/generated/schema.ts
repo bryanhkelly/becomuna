@@ -64012,6 +64012,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description For a named learner: the schools the caller may ask to correct their record. */
+                        schools: {
+                            operationId: string;
+                            name: string;
+                        }[];
                         items: {
                             requestId: string;
                             /** @enum {string} */

@@ -517,6 +517,18 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
    LIMIT LEAST(GREATEST(COALESCE(p_limit, 100), 1), 200)
 $$;
 
+-- The schools that hold a record of this learner, so a request reaches one.
+CREATE FUNCTION becomuna_auth.learner_record_holders(p_learner uuid)
+RETURNS TABLE (operation_id uuid, name text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT DISTINCT op.id, op.name FROM person_operation_profiles f
+    JOIN operations op ON op.id = f.operation_id AND op.status = 'active'
+   WHERE f.person_id = p_learner AND becomuna_auth.may_request_for_learner('record_correction', p_learner, op.id)
+   ORDER BY op.name, op.id
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.learner_record_holders(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.learner_record_holders(uuid) TO becomuna_app;
+
 REVOKE ALL ON FUNCTION becomuna_auth.send_learner_request(uuid, text, uuid, text, uuid, uuid, uuid, uuid, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.withdraw_learner_request(uuid, text, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.answer_learner_request(uuid, text, uuid, text, text) FROM PUBLIC;

@@ -120,6 +120,12 @@ export function registerLearnerRequestRoutes(
         },
         response: {
           200: recordSchemaOf({
+            schools: {
+              type: 'array',
+              description:
+                'For a named learner: the schools the caller may ask to correct their record.',
+              items: recordSchemaOf({ operationId: uuidSchema, name: text }),
+            },
             items: {
               type: 'array',
               items: recordSchemaOf({
@@ -161,17 +167,32 @@ export function registerLearnerRequestRoutes(
           'invalid_request',
           'Name a class, an operation or a learner.',
         );
-      const { rows } = await withSessionSql(
+      const { rows, schools } = await withSessionSql(
         database,
         bearerCredential(request.headers.authorization),
         true,
-        (sql) =>
-          sql.query<RequestRow>(
-            'SELECT * FROM becomuna_auth.learner_requests_readback($1,$2,$3,200)',
-            [classId ?? null, operationId ?? null, learnerId ?? null],
-          ),
+        async (sql) => ({
+          rows: (
+            await sql.query<RequestRow>(
+              'SELECT * FROM becomuna_auth.learner_requests_readback($1,$2,$3,200)',
+              [classId ?? null, operationId ?? null, learnerId ?? null],
+            )
+          ).rows,
+          schools: learnerId
+            ? (
+                await sql.query<{ operation_id: string; name: string }>(
+                  'SELECT * FROM becomuna_auth.learner_record_holders($1)',
+                  [learnerId],
+                )
+              ).rows
+            : [],
+        }),
       );
       return {
+        schools: schools.map((row) => ({
+          operationId: row.operation_id,
+          name: row.name,
+        })),
         items: rows.map((row) => ({
           requestId: row.request_id,
           kind: row.kind,

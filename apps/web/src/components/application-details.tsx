@@ -12,7 +12,10 @@ import {
   type ApplicationDetails,
   type ApplicationDetailsBody,
 } from '../lib/application-record.js';
-import { useApplicationDetails } from '../lib/application-record-queries.js';
+import {
+  useApplicationChecklist,
+  useApplicationDetails,
+} from '../lib/application-record-queries.js';
 import { formatDateTime } from '../lib/format.js';
 import { queryView } from '../lib/page-state.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -71,6 +74,17 @@ function Signature({ details }: { details: ApplicationDetails }) {
   );
 }
 
+/** The program's grades, with an earlier answer kept as a choice. */
+function levelOptions(levels: readonly string[], current: string | null) {
+  return [
+    { value: '', label: 'Choose a grade or level' },
+    ...[
+      ...levels,
+      ...(current && !levels.includes(current) ? [current] : []),
+    ].map((level) => ({ value: level, label: level })),
+  ];
+}
+
 function DetailsForm({
   details,
   refresh,
@@ -79,15 +93,23 @@ function DetailsForm({
   refresh: () => Promise<void>;
 }) {
   const { client, headers } = useScopedSdk();
+  const checklist = useApplicationChecklist(details.applicationId);
+  const levels = checklist.data?.levels ?? [];
   return (
     <OperationForm<string>
-      draftKey={`${details.applicationId}:${details.revision}`}
+      draftKey={`${details.applicationId}:${details.revision}:${levels.join()}`}
       fields={[
         ...applicationAnswers.map((answer) => ({
           name: answer.name,
           label: answer.label,
           initialValue: details[answer.name] ?? '',
           ...('long' in answer ? { type: 'textarea' as const } : {}),
+          ...(answer.name === 'yearLevel' && levels.length
+            ? {
+                type: 'select' as const,
+                options: levelOptions(levels, details.yearLevel),
+              }
+            : {}),
           ...(answer.name === 'message'
             ? {
                 description:
@@ -121,7 +143,7 @@ function DetailsForm({
       ]}
       submitLabel="Save details"
       successLabel="Details saved."
-      refresh={[refresh]}
+      refresh={[refresh, checklist.refetch]}
       onSubmit={async (values) => {
         const answer = (name: string) => formText(values[name]).trim() || null;
         const body: ApplicationDetailsBody = {

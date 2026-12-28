@@ -2,6 +2,7 @@ import { useAcademicTranscripts } from '../lib/academic-record-queries.js';
 import { useEnrollmentPlacements } from '../lib/enrollment-queries.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
+import { Panel, Stack } from '@becomuna/brentwood';
 import {
   type AdministrationFormState,
   RegistrarDashboardPage as RegistrarDashboardView,
@@ -21,6 +22,7 @@ import {
   AcademicTranscriptRecord,
   type AcademicTranscript,
 } from '../components/academic-transcript-record.js';
+import { StaffLearnerRequests } from '../components/learner-requests.js';
 import { ReportCardAdministration } from '../components/report-card-administration.js';
 import {
   GraduatesAwaitingDiploma,
@@ -361,7 +363,17 @@ export function RegistrarPage() {
               .map((item) => item.id)}
           />
         ) : (
-          <GraduatesAwaitingDiploma students={students.data?.items ?? []} />
+          <Stack>
+            <GraduatesAwaitingDiploma students={students.data?.items ?? []} />
+            {operationId ? (
+              <Panel
+                title="Corrections asked for"
+                description="Learners and families who say a record is wrong. Correct the record first, then answer."
+              >
+                <StaffLearnerRequests operationId={operationId} />
+              </Panel>
+            ) : null}
+          </Stack>
         ),
         reportCards: (
           <ReportCardAdministration

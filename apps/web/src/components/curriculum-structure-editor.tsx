@@ -1,8 +1,20 @@
-import { Button, Input } from '@becomuna/brentwood';
+import { Button, Input, Select } from '@becomuna/brentwood';
+import { readableCode } from '../lib/person-record.js';
 
 type Activity = { title: string; kind: string; assetId?: string };
 type Lesson = { title: string; activities: Activity[] };
 type Unit = { title: string; lessons: Lesson[] };
+
+/** The kinds a curriculum can hold. */
+const activityKinds = [
+  'reading',
+  'video',
+  'exercise',
+  'discussion',
+  'project',
+  'practice',
+  'other',
+] as const;
 
 const activity = (): Activity => ({ title: '', kind: 'reading' });
 const lesson = (): Lesson => ({ title: '', activities: [activity()] });
@@ -77,7 +89,7 @@ export function CurriculumStructureEditor({
                   </label>
                   <label>
                     Activity kind
-                    <Input
+                    <Select
                       required
                       value={entry.kind}
                       onChange={(event) =>
@@ -86,7 +98,13 @@ export function CurriculumStructureEditor({
                             event.target.value;
                         })
                       }
-                    />
+                    >
+                      {activityKinds.map((kind) => (
+                        <option key={kind} value={kind}>
+                          {readableCode(kind)}
+                        </option>
+                      ))}
+                    </Select>
                   </label>
                   <label>
                     File reference (optional)

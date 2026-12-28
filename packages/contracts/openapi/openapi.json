@@ -133011,9 +133011,31 @@
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
+                    "schools",
                     "items"
                   ],
                   "properties": {
+                    "schools": {
+                      "type": "array",
+                      "description": "For a named learner: the schools the caller may ask to correct their record.",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "operationId",
+                          "name"
+                        ],
+                        "properties": {
+                          "operationId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
                     "items": {
                       "type": "array",
                       "items": {
