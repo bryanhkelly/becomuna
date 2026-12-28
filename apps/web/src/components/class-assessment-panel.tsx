@@ -17,15 +17,12 @@ import { purposeLabels } from '../lib/assessment-labels.js';
 import { useSdkQuery } from '../lib/query.js';
 import { CollectionState } from './collection-state.js';
 import { requestId, unwrap } from '../lib/api.js';
+import { messageOf } from '../lib/error-message.js';
 
 type OpenAssessment =
   paths['/api/v1/classes/{classId}/my-assessments']['get']['responses'][200]['content']['application/json']['items'][number];
 type AssessmentItem =
   paths['/api/v1/assessment-attempts/{attemptId}/items']['get']['responses'][200]['content']['application/json']['items'][number];
-function messageOf(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
-
 export function AssessmentPanel({
   classId,
   enrollmentId,

@@ -1,7 +1,7 @@
 import { Combobox, type ComboboxOption } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
 import { useMemo, useState, type FormEvent } from 'react';
-import { enrollmentRole } from '../lib/person-record.js';
+import { enrollmentRole, readableCode } from '../lib/person-record.js';
 import { apiHeaders, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { formText, type OperationField } from '../lib/operation-draft.js';
@@ -34,11 +34,6 @@ function withSelected(
   if (!selected || options.some((option) => option.value === selected.value))
     return options;
   return [selected, ...options];
-}
-
-function readableCode(value: string) {
-  const text = value.replaceAll('_', ' ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /**

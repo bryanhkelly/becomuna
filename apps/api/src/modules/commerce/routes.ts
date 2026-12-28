@@ -12,6 +12,7 @@ import {
 import type { PaymentProvider } from './payment-provider.js';
 import { createCommerceService } from './service.js';
 import { registerCurriculumCommerceRoutes } from './curriculum-routes.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const nullableInstant = {
   type: 'string',
@@ -248,10 +249,11 @@ const purchaseSchema = {
 } as const;
 
 export function registerCommerceRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   paymentProvider?: PaymentProvider,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createCommerceService(database, paymentProvider);
   registerCurriculumCommerceRoutes(app, database, paymentProvider);
 
@@ -284,11 +286,7 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const body = request.body as {
-        deploymentId: string;
-        priceId: string;
-        idempotencyKey: string;
-      };
+      const body = request.body;
       assertIdempotencyKey(request, body.idempotencyKey);
       return service.submitPersonalPurchase(
         bearerCredential(request.headers.authorization),
@@ -332,12 +330,7 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const body = request.body as {
-        deploymentId: string;
-        priceId: string;
-        beneficiaryId: string;
-        idempotencyKey: string;
-      };
+      const body = request.body;
       assertIdempotencyKey(request, body.idempotencyKey);
       return service.submitGuardianPurchase(
         bearerCredential(request.headers.authorization),
@@ -383,13 +376,7 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const body = request.body as {
-        organizationId: string;
-        deploymentId: string;
-        priceId: string;
-        quantity: number;
-        idempotencyKey: string;
-      };
+      const body = request.body;
       assertIdempotencyKey(request, body.idempotencyKey);
       return service.submitInstitutionalPurchase(
         bearerCredential(request.headers.authorization),
@@ -429,8 +416,8 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const { orderId } = request.params as { orderId: string };
-      const { idempotencyKey } = request.body as { idempotencyKey: string };
+      const { orderId } = request.params;
+      const { idempotencyKey } = request.body;
       assertIdempotencyKey(request, idempotencyKey);
       return service.fulfillFreePersonalPurchase(
         bearerCredential(request.headers.authorization),
@@ -471,8 +458,8 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const { orderId } = request.params as { orderId: string };
-      const { idempotencyKey } = request.body as { idempotencyKey: string };
+      const { orderId } = request.params;
+      const { idempotencyKey } = request.body;
       assertIdempotencyKey(request, idempotencyKey);
       return service.fulfillPaidPersonalPurchase(
         bearerCredential(request.headers.authorization),
@@ -528,7 +515,7 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const { orderId } = request.params as { orderId: string };
+      const { orderId } = request.params;
       assertIdempotencyKey(request, orderId);
       return service.invoicePersonalPurchase(
         bearerCredential(request.headers.authorization),
@@ -597,7 +584,7 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const { deploymentId } = request.params as { deploymentId: string };
+      const { deploymentId } = request.params;
       return service.deploymentPurchasePrices(
         bearerCredential(request.headers.authorization),
         deploymentId,
@@ -653,7 +640,7 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const { orderId } = request.params as { orderId: string };
+      const { orderId } = request.params;
       assertIdempotencyKey(request, orderId);
       return service.startPersonalPurchaseCheckout(
         bearerCredential(request.headers.authorization),
@@ -696,11 +683,8 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const { orderId } = request.params as { orderId: string };
-      const body = request.body as {
-        paymentId: string;
-        idempotencyKey: string;
-      };
+      const { orderId } = request.params;
+      const body = request.body;
       assertIdempotencyKey(request, body.idempotencyKey);
       return service.allocatePersonalPurchasePayment(
         bearerCredential(request.headers.authorization),
@@ -744,11 +728,8 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const { orderId } = request.params as { orderId: string };
-      const body = request.body as {
-        refundId: string;
-        idempotencyKey: string;
-      };
+      const { orderId } = request.params;
+      const body = request.body;
       assertIdempotencyKey(request, body.idempotencyKey);
       return service.reconcilePersonalPurchaseRefund(
         bearerCredential(request.headers.authorization),
@@ -813,8 +794,8 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const { orderId } = request.params as { orderId: string };
-      const body = request.body as { amount?: string; idempotencyKey: string };
+      const { orderId } = request.params;
+      const body = request.body;
       assertIdempotencyKey(request, body.idempotencyKey);
       return service.requestPersonalPurchaseRefund(
         bearerCredential(request.headers.authorization),
@@ -906,7 +887,7 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { organizationId: string };
+      const params = request.params;
       return service.organizationPurchasePayments(
         bearerCredential(request.headers.authorization),
         params.organizationId,
@@ -990,7 +971,7 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { organizationId: string };
+      const params = request.params;
       return service.organizationPurchaseDisputes(
         bearerCredential(request.headers.authorization),
         params.organizationId,
@@ -1058,7 +1039,7 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { organizationId: string };
+      const params = request.params;
       return service.payoutAccount(
         bearerCredential(request.headers.authorization),
         params.organizationId,
@@ -1100,7 +1081,7 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { organizationId: string };
+      const params = request.params;
       assertIdempotencyKey(request, params.organizationId);
       return service.startPayoutOnboarding(
         bearerCredential(request.headers.authorization),
@@ -1171,7 +1152,7 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { organizationId: string };
+      const params = request.params;
       return service.organizationSellerTransfers(
         bearerCredential(request.headers.authorization),
         params.organizationId,
@@ -1241,7 +1222,7 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { organizationId: string };
+      const params = request.params;
       return service.organizationSupplierTransfers(
         bearerCredential(request.headers.authorization),
         params.organizationId,
@@ -1300,14 +1281,8 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const { benefitId } = request.params as { benefitId: string };
-      const body = request.body as {
-        enrollmentId: string;
-        kind: 'reserve' | 'release';
-        quantity: string;
-        predecessorId?: string;
-        idempotencyKey: string;
-      };
+      const { benefitId } = request.params;
+      const body = request.body;
       assertIdempotencyKey(request, body.idempotencyKey);
       return service.reserveOrReleaseLearnerBenefit(
         bearerCredential(request.headers.authorization),
@@ -1334,7 +1309,7 @@ export function registerCommerceRoutes(
     async (request) =>
       service.entitlements(
         bearerCredential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
 
@@ -1380,7 +1355,7 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { benefitId: string };
+      const params = request.params;
       return service.benefitBalance(
         bearerCredential(request.headers.authorization),
         params.benefitId,
@@ -1437,7 +1412,7 @@ export function registerCommerceRoutes(
     async (request) =>
       service.myFunding(
         bearerCredential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
 
@@ -1458,7 +1433,7 @@ export function registerCommerceRoutes(
     async (request) =>
       service.invoices(
         bearerCredential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
 
@@ -1534,7 +1509,7 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { invoiceId: string };
+      const params = request.params;
       return service.invoice(
         bearerCredential(request.headers.authorization),
         params.invoiceId,
@@ -1563,11 +1538,11 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { organizationId: string };
+      const params = request.params;
       return service.organizationInvoices(
         bearerCredential(request.headers.authorization),
         params.organizationId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -1624,20 +1599,10 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      assertIdempotencyKey(
-        request,
-        (request.body as { idempotencyKey: string }).idempotencyKey,
-      );
+      assertIdempotencyKey(request, request.body.idempotencyKey);
       return service.publishFundingOpportunity(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          sponsorId: string;
-          reference: string;
-          title: string;
-          amount: string;
-          currency: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -1686,19 +1651,10 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      assertIdempotencyKey(
-        request,
-        (request.body as { idempotencyKey: string }).idempotencyKey,
-      );
+      assertIdempotencyKey(request, request.body.idempotencyKey);
       return service.submitFundingApplication(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          opportunityId: string;
-          applicantOrganizationId: string;
-          amount: string;
-          currency: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -1759,22 +1715,12 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      assertIdempotencyKey(
-        request,
-        (request.body as { idempotencyKey: string }).idempotencyKey,
-      );
-      const params = request.params as { applicationId: string };
+      assertIdempotencyKey(request, request.body.idempotencyKey);
+      const params = request.params;
       return service.awardFundingApplication(
         bearerCredential(request.headers.authorization),
         params.applicationId,
-        request.body as {
-          deploymentId: string;
-          amount: string;
-          learnerId: string;
-          quantity: string;
-          unit: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -1816,17 +1762,10 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      assertIdempotencyKey(
-        request,
-        (request.body as { idempotencyKey: string }).idempotencyKey,
-      );
+      assertIdempotencyKey(request, request.body.idempotencyKey);
       return service.submitFundingClaim(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          allocationId: string;
-          amount: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -1874,19 +1813,12 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      assertIdempotencyKey(
-        request,
-        (request.body as { idempotencyKey: string }).idempotencyKey,
-      );
-      const params = request.params as { claimId: string };
+      assertIdempotencyKey(request, request.body.idempotencyKey);
+      const params = request.params;
       return service.reconcileFundingDisbursement(
         bearerCredential(request.headers.authorization),
         params.claimId,
-        request.body as {
-          amount: string;
-          reference: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -1935,19 +1867,10 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      assertIdempotencyKey(
-        request,
-        (request.body as { idempotencyKey: string }).idempotencyKey,
-      );
+      assertIdempotencyKey(request, request.body.idempotencyKey);
       return service.requestProfessionalService(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          operationId: string;
-          deploymentId: string;
-          learnerId: string;
-          summary: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -2002,21 +1925,12 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      assertIdempotencyKey(
-        request,
-        (request.body as { idempotencyKey: string }).idempotencyKey,
-      );
-      const params = request.params as { requestId: string };
+      assertIdempotencyKey(request, request.body.idempotencyKey);
+      const params = request.params;
       return service.matchProfessionalEngagement(
         bearerCredential(request.headers.authorization),
         params.requestId,
-        request.body as {
-          providerId: string;
-          ownerId: string;
-          rate: string;
-          currency: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -2065,20 +1979,12 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      assertIdempotencyKey(
-        request,
-        (request.body as { idempotencyKey: string }).idempotencyKey,
-      );
-      const params = request.params as { engagementId: string };
+      assertIdempotencyKey(request, request.body.idempotencyKey);
+      const params = request.params;
       return service.completeProfessionalEngagement(
         bearerCredential(request.headers.authorization),
         params.engagementId,
-        request.body as {
-          quantity: string;
-          amount: string;
-          evidenceId?: string | null;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -2113,7 +2019,7 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { subscriptionId: string };
+      const params = request.params;
       return service.cancelSubscription(
         bearerCredential(request.headers.authorization),
         params.subscriptionId,
@@ -2164,19 +2070,10 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      assertIdempotencyKey(
-        request,
-        (request.body as { idempotencyKey: string }).idempotencyKey,
-      );
+      assertIdempotencyKey(request, request.body.idempotencyKey);
       return service.issueContentLicense(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          courseVersionId: string;
-          licenseeId: string;
-          validFrom: string;
-          validTo?: string | null;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -2234,22 +2131,10 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      assertIdempotencyKey(
-        request,
-        (request.body as { idempotencyKey: string }).idempotencyKey,
-      );
+      assertIdempotencyKey(request, request.body.idempotencyKey);
       return service.publishCompletionPolicy(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          ownerId: string;
-          code: string;
-          revision: number;
-          requiresCourseCompletion: boolean;
-          requiresVerifiedTime: boolean;
-          minimumVerifiedMinutes?: number | null;
-          rules?: Record<string, unknown>;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -2297,18 +2182,11 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      assertIdempotencyKey(
-        request,
-        (request.body as { idempotencyKey: string }).idempotencyKey,
-      );
+      assertIdempotencyKey(request, request.body.idempotencyKey);
       return service.adoptClassCompletionPolicy(
         bearerCredential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
-        request.body as {
-          policyId: string;
-          validFrom?: string;
-          idempotencyKey: string;
-        },
+        request.params.classId,
+        request.body,
       );
     },
   );
@@ -2356,19 +2234,12 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      assertIdempotencyKey(
-        request,
-        (request.body as { idempotencyKey: string }).idempotencyKey,
-      );
-      const params = request.params as { classEnrollmentId: string };
+      assertIdempotencyKey(request, request.body.idempotencyKey);
+      const params = request.params;
       return service.recordClassCompletion(
         bearerCredential(request.headers.authorization),
         params.classEnrollmentId,
-        request.body as {
-          policyId: string;
-          result?: Record<string, unknown>;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -2414,7 +2285,7 @@ export function registerCommerceRoutes(
     async (request) =>
       service.classCompletion(
         bearerCredential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
+        request.params.classId,
       ),
   );
 
@@ -2439,8 +2310,8 @@ export function registerCommerceRoutes(
     async (request) =>
       service.classCompletionLearners(
         bearerCredential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
-        request.query as { limit?: number; cursor?: string },
+        request.params.classId,
+        request.query,
       ),
   );
 
@@ -2486,15 +2357,11 @@ export function registerCommerceRoutes(
       },
     },
     async (request) => {
-      const body = request.body as {
-        outcomeId: string;
-        reason: string;
-        idempotencyKey: string;
-      };
+      const body = request.body;
       assertIdempotencyKey(request, body.idempotencyKey);
       return service.reverseClassCompletion(
         bearerCredential(request.headers.authorization),
-        (request.params as { classEnrollmentId: string }).classEnrollmentId,
+        request.params.classEnrollmentId,
         body,
       );
     },

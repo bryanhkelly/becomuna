@@ -180,7 +180,7 @@ export const idempotencyKeySchema = {
   pattern: '^[A-Za-z0-9._:-]{8,128}$',
 } as const;
 
-export function collectionSchemaOf<T extends object>(item: T) {
+export function collectionSchemaOf<const T extends object>(item: T) {
   return {
     type: 'object',
     additionalProperties: false,
@@ -364,13 +364,17 @@ export function parseInstant(value: string, field: string): Date {
   return date;
 }
 
-export function recordSchemaOf<T extends Record<string, object>>(
-  properties: T,
-) {
+/** An exact object schema: every property is required unless named optional. */
+export function recordSchemaOf<
+  const T extends Record<string, object>,
+  const O extends keyof T & string = never,
+>(properties: T, optional: readonly O[] = []) {
   return {
     type: 'object',
     additionalProperties: false,
-    required: Object.keys(properties),
+    required: Object.keys(properties).filter(
+      (key) => !(optional as readonly string[]).includes(key),
+    ) as Exclude<keyof T & string, O>[],
     properties,
   } as const;
 }

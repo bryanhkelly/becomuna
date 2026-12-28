@@ -10,6 +10,7 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { createConferenceService } from './service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const visibility = {
   type: 'string',
@@ -136,9 +137,10 @@ const projections = {
 } as const;
 
 export function registerConferenceRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createConferenceService(database);
   app.get(
     '/api/v1/dependents',
@@ -154,7 +156,7 @@ export function registerConferenceRoutes(
     async (request) =>
       service.dependents(
         bearerCredential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
 
@@ -183,11 +185,7 @@ export function registerConferenceRoutes(
       },
     },
     async (request) => {
-      const query = request.query as {
-        learnerId: string;
-        limit?: number;
-        cursor?: string;
-      };
+      const query = request.query;
       return service.slots(
         bearerCredential(request.headers.authorization),
         query.learnerId,
@@ -210,7 +208,7 @@ export function registerConferenceRoutes(
     async (request) =>
       service.bookings(
         bearerCredential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
 
@@ -244,11 +242,7 @@ export function registerConferenceRoutes(
     async (request, reply) => {
       const result = await service.book(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          slotId: string;
-          learnerId: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -287,15 +281,11 @@ export function registerConferenceRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { bookingId: string };
+      const params = request.params;
       return service.replace(
         bearerCredential(request.headers.authorization),
         params.bookingId,
-        request.body as {
-          slotId: string;
-          learnerId: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -322,7 +312,7 @@ export function registerConferenceRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { bookingId: string };
+      const params = request.params;
       return service.cancel(
         bearerCredential(request.headers.authorization),
         params.bookingId,
@@ -356,11 +346,7 @@ export function registerConferenceRoutes(
       },
     },
     async (request) => {
-      const query = request.query as {
-        operationId: string;
-        limit?: number;
-        cursor?: string;
-      };
+      const query = request.query;
       return service.series(
         bearerCredential(request.headers.authorization),
         query.operationId,
@@ -399,11 +385,7 @@ export function registerConferenceRoutes(
     async (request, reply) => {
       const result = await service.createSeries(
         bearerCredential(request.headers.authorization),
-        request.body as {
-          operationId: string;
-          title: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -434,7 +416,7 @@ export function registerConferenceRoutes(
     async (request) =>
       service.publishSeries(
         bearerCredential(request.headers.authorization),
-        (request.params as { seriesId: string }).seriesId,
+        request.params.seriesId,
       ),
   );
 
@@ -484,15 +466,8 @@ export function registerConferenceRoutes(
     async (request, reply) => {
       const result = await service.createSlot(
         bearerCredential(request.headers.authorization),
-        (request.params as { seriesId: string }).seriesId,
-        request.body as {
-          calendarId: string;
-          title: string;
-          startsAt: string;
-          endsAt: string;
-          capacity: number;
-          idempotencyKey: string;
-        },
+        request.params.seriesId,
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -550,17 +525,8 @@ export function registerConferenceRoutes(
     async (request, reply) => {
       const result = await service.createSlotRun(
         bearerCredential(request.headers.authorization),
-        (request.params as { seriesId: string }).seriesId,
-        request.body as {
-          calendarId: string;
-          title: string;
-          firstStartsAt: string;
-          slotMinutes: number;
-          slotsPerDay: number;
-          weeks: number;
-          capacity: number;
-          idempotencyKey: string;
-        },
+        request.params.seriesId,
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -602,12 +568,8 @@ export function registerConferenceRoutes(
     async (request) =>
       service.prepare(
         bearerCredential(request.headers.authorization),
-        (request.params as { bookingId: string }).bookingId,
-        request.body as {
-          idempotencyKey: string;
-          body: string;
-          visibility: 'staff_private' | 'authorized_participants';
-        },
+        request.params.bookingId,
+        request.body,
       ),
   );
 
@@ -656,14 +618,8 @@ export function registerConferenceRoutes(
     async (request) =>
       service.complete(
         bearerCredential(request.headers.authorization),
-        (request.params as { bookingId: string }).bookingId,
-        request.body as {
-          idempotencyKey: string;
-          outcome: 'held' | 'no_show';
-          note: string;
-          visibility: 'staff_private' | 'authorized_participants';
-          followUp?: { title: string };
-        },
+        request.params.bookingId,
+        request.body,
       ),
   );
 
@@ -692,8 +648,8 @@ export function registerConferenceRoutes(
     async (request) =>
       service.notes(
         bearerCredential(request.headers.authorization),
-        (request.params as { bookingId: string }).bookingId,
-        request.query as { limit?: number; cursor?: string },
+        request.params.bookingId,
+        request.query,
       ),
   );
 }

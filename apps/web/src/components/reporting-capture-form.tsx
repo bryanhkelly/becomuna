@@ -18,10 +18,7 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formText, OperationForm } from './operation-form.js';
 import { choiceField } from './record-choice.js';
 import { loadedRecordField } from './record-selectors.js';
-
-function errorOf(value: unknown) {
-  return value instanceof Error ? value.message : undefined;
-}
+import { messageOf } from '../lib/error-message.js';
 
 /**
  * Capture a metric observation for one UTC month from the published metric
@@ -101,7 +98,7 @@ export function ReportingCaptureForm({
     >
       <QueryState
         loading={metrics.loading ? 'Loading the metric catalog.' : undefined}
-        error={errorOf(metrics.error) ?? errorOf(grants.error)}
+        error={messageOf(metrics.error) ?? messageOf(grants.error)}
         onRetry={() => void metrics.refetch()}
       >
         {metric ? (

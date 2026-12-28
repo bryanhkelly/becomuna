@@ -9,13 +9,8 @@ import {
   recordSchemaOf,
   uuidSchema,
 } from '../../foundation/http.js';
-import {
-  createClassMessagingService,
-  type CreateDiscussion,
-  type Lock,
-  type Page,
-  type StartPrivate,
-} from './class-messaging-service.js';
+import { createClassMessagingService } from './class-messaging-service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const text = { type: 'string' } as const;
 const boolean = { type: 'boolean' } as const;
@@ -92,15 +87,13 @@ const errors = {
   503: errorSchema,
 } as const;
 
-type ClassPath = { classId: string };
-type ThreadPath = ClassPath & { threadId: string };
-
 /** Class-specific discovery, creation and discussion lifecycle commands.
  * Common conversation operations are owned by internal-messaging-routes. */
 export function registerClassMessagingRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ) {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createClassMessagingService(database);
   const prefix = '/api/v1/classes/:classId';
   app.get(
@@ -115,11 +108,11 @@ export function registerClassMessagingRoutes(
       },
     },
     async (request) => {
-      const path = request.params as ClassPath;
+      const path = request.params;
       return service.contacts(
         bearerCredential(request.headers.authorization),
         path.classId,
-        request.query as Page,
+        request.query,
       );
     },
   );
@@ -135,11 +128,11 @@ export function registerClassMessagingRoutes(
       },
     },
     async (request) => {
-      const path = request.params as ClassPath;
+      const path = request.params;
       return service.startPrivate(
         bearerCredential(request.headers.authorization),
         path.classId,
-        request.body as StartPrivate,
+        request.body,
       );
     },
   );
@@ -155,11 +148,11 @@ export function registerClassMessagingRoutes(
       },
     },
     async (request) => {
-      const path = request.params as ClassPath;
+      const path = request.params;
       return service.discussions(
         bearerCredential(request.headers.authorization),
         path.classId,
-        request.query as Page,
+        request.query,
       );
     },
   );
@@ -175,11 +168,11 @@ export function registerClassMessagingRoutes(
       },
     },
     async (request) => {
-      const path = request.params as ClassPath;
+      const path = request.params;
       return service.createDiscussion(
         bearerCredential(request.headers.authorization),
         path.classId,
-        request.body as CreateDiscussion,
+        request.body,
       );
     },
   );
@@ -195,12 +188,12 @@ export function registerClassMessagingRoutes(
       },
     },
     async (request) => {
-      const path = request.params as ThreadPath;
+      const path = request.params;
       return service.lockDiscussion(
         bearerCredential(request.headers.authorization),
         path.classId,
         path.threadId,
-        request.body as Lock,
+        request.body,
       );
     },
   );

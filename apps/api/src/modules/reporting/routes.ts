@@ -1,9 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
-import { errorSchema, uuidSchema } from '../../foundation/http.js';
+import {
+  errorSchema,
+  recordSchemaOf as object,
+  uuidSchema,
+} from '../../foundation/http.js';
 import { createReportingService } from './service.js';
-import type { CaptureInput, CoverageInput } from './service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const errors = {
   400: errorSchema,
@@ -14,15 +18,9 @@ const errors = {
   422: errorSchema,
   503: errorSchema,
 } as const;
-const object = (properties: Record<string, object>) => ({
-  type: 'object',
-  additionalProperties: false,
-  properties,
-  required: Object.keys(properties),
-});
-const nullableUuid = { anyOf: [uuidSchema, { type: 'null' }] };
-const decision = { type: 'string', enum: ['approved', 'rejected'] };
-const date = { type: 'string', format: 'date' };
+const nullableUuid = { anyOf: [uuidSchema, { type: 'null' }] } as const;
+const decision = { type: 'string', enum: ['approved', 'rejected'] } as const;
+const date = { type: 'string', format: 'date' } as const;
 const ownerParams = object({ organizationId: uuidSchema });
 const resourceParams = object({ organizationId: uuidSchema, id: uuidSchema });
 const status = {
@@ -38,32 +36,30 @@ const status = {
     'coverage_required',
     'approved_internal_only',
   ],
-};
+} as const;
 const prefix = '/api/v1/organizations/:organizationId/reporting';
-const schema = (
+const schema = <const P extends object, const B extends object | undefined>(
   operationId: string,
-  params: object,
+  params: P,
   outcome: object,
-  body?: object,
+  body?: B,
 ) => ({
   operationId,
   tags: ['Reporting'],
   security: [{ bearerAuth: [] }],
   params,
-  ...(body ? { body } : {}),
+  ...((body ? { body } : {}) as { body: B }),
   response: { 200: outcome, ...errors },
 });
 
 export function registerReportingRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createReportingService(database);
-  const string = { type: 'string' };
-  app.get<{
-    Params: { organizationId: string };
-    Querystring: { start: string; end: string; currency: string };
-  }>(
+  const string = { type: 'string' } as const;
+  app.get(
     prefix + '/executive-scorecard',
     {
       schema: {
@@ -113,7 +109,7 @@ export function registerReportingRoutes(
         request.query.currency,
       ),
   );
-  app.get<{ Params: { organizationId: string; id: string } }>(
+  app.get(
     prefix + '/observations/:id',
     {
       schema: schema(
@@ -142,7 +138,7 @@ export function registerReportingRoutes(
         request.params.id,
       ),
   );
-  app.get<{ Params: { organizationId: string } }>(
+  app.get(
     prefix + '/metrics',
     {
       schema: schema(
@@ -173,10 +169,7 @@ export function registerReportingRoutes(
         request.params.organizationId,
       ),
   );
-  app.get<{
-    Params: { organizationId: string; id: string };
-    Querystring: { after?: string; limit?: number };
-  }>(
+  app.get(
     prefix + '/metrics/:id/grants',
     {
       schema: {
@@ -210,7 +203,7 @@ export function registerReportingRoutes(
         request.query.limit ?? 50,
       ),
   );
-  app.post<{ Params: { organizationId: string }; Body: CaptureInput }>(
+  app.post(
     prefix + '/observations',
     {
       schema: schema(
@@ -238,18 +231,16 @@ export function registerReportingRoutes(
           filters: {
             type: 'object',
             additionalProperties: false,
-            properties: Object.fromEntries(
-              [
-                'operation',
-                'class',
-                'program',
-                'site',
-                'area',
-                'tag',
-                'network',
-                'relationship',
-              ].map((key) => [key, uuidSchema]),
-            ),
+            properties: {
+              operation: uuidSchema,
+              class: uuidSchema,
+              program: uuidSchema,
+              site: uuidSchema,
+              area: uuidSchema,
+              tag: uuidSchema,
+              network: uuidSchema,
+              relationship: uuidSchema,
+            },
           },
         }),
       ),
@@ -261,7 +252,7 @@ export function registerReportingRoutes(
         request.body,
       ),
   );
-  app.post<{ Params: { organizationId: string }; Body: CoverageInput }>(
+  app.post(
     prefix + '/coverage-proposals',
     {
       schema: schema(
@@ -286,10 +277,7 @@ export function registerReportingRoutes(
         request.body,
       ),
   );
-  app.post<{
-    Params: { organizationId: string; id: string };
-    Body: { decision: 'approved' | 'rejected' };
-  }>(
+  app.post(
     prefix + '/coverage-proposals/:id/decision',
     {
       schema: schema(
@@ -311,10 +299,7 @@ export function registerReportingRoutes(
         request.body.decision,
       ),
   );
-  app.post<{
-    Params: { organizationId: string };
-    Body: { observationId: string };
-  }>(
+  app.post(
     prefix + '/reviews',
     {
       schema: schema(
@@ -331,10 +316,7 @@ export function registerReportingRoutes(
         request.body.observationId,
       ),
   );
-  app.post<{
-    Params: { organizationId: string; id: string };
-    Body: { decision: 'approved' | 'rejected' };
-  }>(
+  app.post(
     prefix + '/reviews/:id/decision',
     {
       schema: schema(
@@ -352,7 +334,7 @@ export function registerReportingRoutes(
         request.body.decision,
       ),
   );
-  app.post<{ Params: { organizationId: string; id: string } }>(
+  app.post(
     prefix + '/reviews/:id/revoke',
     {
       schema: schema(
@@ -371,7 +353,7 @@ export function registerReportingRoutes(
         request.params.id,
       ),
   );
-  app.get<{ Params: { organizationId: string; id: string } }>(
+  app.get(
     prefix + '/reviews/:id',
     {
       schema: schema(

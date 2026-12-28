@@ -9,10 +9,12 @@ import {
   errorSchema,
   idempotencyKeySchema as key,
   pageQuerySchema,
+  recordSchemaOf,
   uuidSchema,
 } from '../../foundation/http.js';
 import { createProgramsService } from './service.js';
 import { programResponses } from './contracts.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const text = { type: 'string', minLength: 1, maxLength: 200 } as const;
 const instant = { type: 'string', minLength: 1, maxLength: 64 } as const;
@@ -23,11 +25,33 @@ const classParams = {
   properties: { classId: uuidSchema },
 } as const;
 const bearer = [{ bearerAuth: [] }] as const;
+/** The nested outline a curriculum draft is written from. */
+const curriculumUnit = recordSchemaOf({
+  title: { type: 'string' },
+  lessons: {
+    type: 'array',
+    items: recordSchemaOf({
+      title: { type: 'string' },
+      activities: {
+        type: 'array',
+        items: recordSchemaOf(
+          {
+            title: { type: 'string' },
+            kind: { type: 'string' },
+            assetId: uuidSchema,
+          },
+          ['assetId'],
+        ),
+      },
+    }),
+  },
+});
 
 export function registerProgramsRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createProgramsService(database);
   const credential = (header: string | undefined) => bearerCredential(header);
 
@@ -45,7 +69,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.programs(
         credential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
   app.get(
@@ -62,7 +86,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.offerings(
         credential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
   app.get(
@@ -79,7 +103,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.deployments(
         credential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
   app.get(
@@ -103,7 +127,7 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { deploymentId: string };
+      const params = request.params;
       return service.deployment(
         credential(request.headers.authorization),
         params.deploymentId,
@@ -126,7 +150,7 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classId: string };
+      const params = request.params;
       return service.registration(
         credential(request.headers.authorization),
         params.classId,
@@ -154,7 +178,7 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classId: string; personId: string };
+      const params = request.params;
       return service.registrationReadback(
         credential(request.headers.authorization),
         params.classId,
@@ -178,7 +202,7 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classId: string };
+      const params = request.params;
       return service.curriculum(
         credential(request.headers.authorization),
         params.classId,
@@ -202,7 +226,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.placements(
         credential(request.headers.authorization),
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       ),
   );
 
@@ -229,11 +253,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { enrollmentId: string };
+      const params = request.params;
       return service.programEnrollmentLifecycle(
         credential(request.headers.authorization),
         params.enrollmentId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -261,11 +285,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classEnrollmentId: string };
+      const params = request.params;
       return service.classEnrollmentLifecycle(
         credential(request.headers.authorization),
         params.classEnrollmentId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -293,11 +317,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { offeringVersionId: string };
+      const params = request.params;
       return service.listLearningRequirements(
         credential(request.headers.authorization),
         params.offeringVersionId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -348,16 +372,7 @@ export function registerProgramsRoutes(
       }
       return service.defineLearningRequirement(
         credential(request.headers.authorization),
-        request.body as {
-          operationId: string;
-          offeringVersionId: string;
-          courseVersionId?: string;
-          competencyVersionId?: string;
-          requiredCourseVersionId?: string;
-          refreshAfterDays?: number;
-          rule: Record<string, unknown>;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -385,11 +400,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { enrollmentId: string };
+      const params = request.params;
       return service.listLearnerRequirementAssignments(
         credential(request.headers.authorization),
         params.enrollmentId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -424,7 +439,7 @@ export function registerProgramsRoutes(
           'Choose the operation workspace to provision enrollment learning requirements.',
         );
       }
-      const params = request.params as { enrollmentId: string };
+      const params = request.params;
       return service.provisionEnrollmentLearningRequirements(
         credential(request.headers.authorization),
         params.enrollmentId,
@@ -472,15 +487,11 @@ export function registerProgramsRoutes(
           'Choose the operation workspace to assign learner requirements.',
         );
       }
-      const params = request.params as { enrollmentId: string };
+      const params = request.params;
       return service.assignLearnerRequirement(
         credential(request.headers.authorization),
         params.enrollmentId,
-        request.body as {
-          requirementId: string;
-          dueAt?: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -524,15 +535,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { assignmentId: string };
+      const params = request.params;
       return service.transitionLearnerRequirementAssignment(
         credential(request.headers.authorization),
         params.assignmentId,
-        request.body as {
-          expectedState: string;
-          nextState: string;
-          outcomeId?: string;
-        },
+        request.body,
       );
     },
   );
@@ -560,7 +567,7 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { outcomeId: string };
+      const params = request.params;
       return service.reconcileLearnerRequirementsForOutcome(
         credential(request.headers.authorization),
         params.outcomeId,
@@ -623,17 +630,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.publishOffering(
         credential(request.headers.authorization),
-        request.body as {
-          operationId: string;
-          programId?: string;
-          programTitle: string;
-          offeringTitle: string;
-          description: string;
-          revision: number;
-          creditEligible: boolean;
-          courseVersionIds?: string[];
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -678,15 +675,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.deployOffering(
         credential(request.headers.authorization),
-        request.body as {
-          operationId: string;
-          offeringVersionId: string;
-          authorizationId?: string;
-          name: string;
-          startsAt: string;
-          endsAt: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -740,16 +729,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.placeClass(
         credential(request.headers.authorization),
-        request.body as {
-          deploymentId: string;
-          title: string;
-          deliveryMode: string;
-          capacity: number | null;
-          startsAt: string | null;
-          endsAt: string | null;
-          sessionCount: number;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -781,15 +761,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classId: string };
+      const params = request.params;
       return service.setRegistration(
         credential(request.headers.authorization),
         params.classId,
-        request.body as {
-          open: boolean;
-          audience: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -831,7 +807,7 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classId: string };
+      const params = request.params;
       return service.agePolicy(
         credential(request.headers.authorization),
         params.classId,
@@ -888,15 +864,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classId: string };
+      const params = request.params;
       return service.setAgePolicy(
         credential(request.headers.authorization),
         params.classId,
-        request.body as {
-          ageClassification: 'adult_only' | 'minor_only' | 'all_ages';
-          authorizedPickupRequired: boolean;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -955,16 +927,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classId: string };
+      const params = request.params;
       return service.publishRegistrationConsentPolicy(
         credential(request.headers.authorization),
         params.classId,
-        request.body as {
-          consentVersion: string;
-          consentText: string;
-          consentDigest: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -1032,14 +999,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.acceptEnrollmentConsent(
         credential(request.headers.authorization),
-        request.body as {
-          personId: string;
-          classId: string;
-          consentVersion: string;
-          consentDigest: string;
-          acceptedConsent: boolean;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -1091,8 +1051,8 @@ export function registerProgramsRoutes(
     async (request) =>
       service.revokeEnrollmentConsent(
         credential(request.headers.authorization),
-        (request.params as { consentId: string }).consentId,
-        request.body as { idempotencyKey: string },
+        request.params.consentId,
+        request.body,
       ),
   );
 
@@ -1125,11 +1085,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.saveApplicationDraft(
         credential(request.headers.authorization),
-        request.body as {
-          deploymentId: string;
-          personId: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -1162,11 +1118,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.submitApplication(
         credential(request.headers.authorization),
-        request.body as {
-          deploymentId: string;
-          personId: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -1206,15 +1158,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { applicationId: string };
+      const params = request.params;
       return service.decideApplication(
         credential(request.headers.authorization),
         params.applicationId,
-        request.body as {
-          decision: string;
-          reason: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -1242,7 +1190,7 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { applicationId: string };
+      const params = request.params;
       return service.withdrawApplication(
         credential(request.headers.authorization),
         params.applicationId,
@@ -1274,7 +1222,7 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { applicationId: string };
+      const params = request.params;
       return service.resubmitApplication(
         credential(request.headers.authorization),
         params.applicationId,
@@ -1312,7 +1260,7 @@ export function registerProgramsRoutes(
           'Choose the operation workspace to review deployment-level applications.',
         );
       }
-      const params = request.params as { applicationId: string };
+      const params = request.params;
       return service.markApplicationUnderReview(
         credential(request.headers.authorization),
         params.applicationId,
@@ -1343,11 +1291,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { applicationId: string };
+      const params = request.params;
       return service.listAdmissionApplicationReviewItems(
         credential(request.headers.authorization),
         params.applicationId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -1391,11 +1339,11 @@ export function registerProgramsRoutes(
           'Choose the operation workspace to request admission application information.',
         );
       }
-      const params = request.params as { applicationId: string };
+      const params = request.params;
       return service.requestAdmissionApplicationInformation(
         credential(request.headers.authorization),
         params.applicationId,
-        request.body as { message: string; idempotencyKey: string },
+        request.body,
       );
     },
   );
@@ -1430,7 +1378,7 @@ export function registerProgramsRoutes(
           'Choose the operation workspace to cancel an admission information request.',
         );
       }
-      const params = request.params as { requestId: string };
+      const params = request.params;
       return service.cancelAdmissionApplicationInformationRequest(
         credential(request.headers.authorization),
         params.requestId,
@@ -1481,15 +1429,11 @@ export function registerProgramsRoutes(
           'Choose the operation workspace to record admission review notes.',
         );
       }
-      const params = request.params as { applicationId: string };
+      const params = request.params;
       return service.recordAdmissionApplicationReviewNote(
         credential(request.headers.authorization),
         params.applicationId,
-        request.body as {
-          audience: string;
-          body: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -1517,11 +1461,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { offerId: string };
+      const params = request.params;
       return service.listAdmissionOfferConditions(
         credential(request.headers.authorization),
         params.offerId,
-        request.query as { limit?: number; cursor?: string },
+        request.query,
       );
     },
   );
@@ -1567,16 +1511,11 @@ export function registerProgramsRoutes(
           'Choose the operation workspace to record admission offer conditions.',
         );
       }
-      const params = request.params as { offerId: string };
+      const params = request.params;
       return service.recordAdmissionOfferCondition(
         credential(request.headers.authorization),
         params.offerId,
-        request.body as {
-          description: string;
-          dueAt?: string;
-          learningRequirementId?: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -1619,11 +1558,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { conditionId: string };
+      const params = request.params;
       return service.transitionAdmissionOfferCondition(
         credential(request.headers.authorization),
         params.conditionId,
-        request.body as { expectedState: string; nextState: string },
+        request.body,
       );
     },
   );
@@ -1664,11 +1603,11 @@ export function registerProgramsRoutes(
           'Choose the operation workspace to extend admission offer expiry.',
         );
       }
-      const params = request.params as { offerId: string };
+      const params = request.params;
       return service.extendAdmissionOfferExpiry(
         credential(request.headers.authorization),
         params.offerId,
-        request.body as { expiresAt: string },
+        request.body,
       );
     },
   );
@@ -1704,11 +1643,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { offerId: string };
+      const params = request.params;
       return service.respondAdmissionOffer(
         credential(request.headers.authorization),
         params.offerId,
-        request.body as { response: 'accept' | 'decline' },
+        request.body,
       );
     },
   );
@@ -1747,17 +1686,7 @@ export function registerProgramsRoutes(
       },
     },
     async (request) =>
-      service.enroll(
-        credential(request.headers.authorization),
-        request.body as {
-          personId: string;
-          classId: string;
-          creditMode: string;
-          admissionOfferId?: string | null;
-          repeatAuthorizationId?: string | null;
-          idempotencyKey: string;
-        },
-      ),
+      service.enroll(credential(request.headers.authorization), request.body),
   );
 
   app.post(
@@ -1793,17 +1722,7 @@ export function registerProgramsRoutes(
       },
     },
     async (request) =>
-      service.holdSeat(
-        credential(request.headers.authorization),
-        request.body as {
-          personId: string;
-          classId: string;
-          creditMode: string;
-          admissionOfferId?: string;
-          repeatAuthorizationId?: string;
-          idempotencyKey: string;
-        },
-      ),
+      service.holdSeat(credential(request.headers.authorization), request.body),
   );
 
   app.post(
@@ -1841,14 +1760,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.joinWaitlist(
         credential(request.headers.authorization),
-        request.body as {
-          personId: string;
-          classId: string;
-          creditMode: string;
-          admissionOfferId?: string;
-          repeatAuthorizationId?: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -1890,17 +1802,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { reservationId: string };
+      const params = request.params;
       return service.claimSeat(
         credential(request.headers.authorization),
         params.reservationId,
-        request.body as {
-          personId: string;
-          creditMode: string;
-          admissionOfferId?: string;
-          repeatAuthorizationId?: string;
-          idempotencyKey: string;
-        },
+        request.body,
       );
     },
   );
@@ -1927,7 +1833,7 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { reservationId: string };
+      const params = request.params;
       return service.releaseSeat(
         credential(request.headers.authorization),
         params.reservationId,
@@ -1957,7 +1863,7 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classEnrollmentId: string };
+      const params = request.params;
       return service.withdraw(
         credential(request.headers.authorization),
         params.classEnrollmentId,
@@ -1995,11 +1901,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classEnrollmentId: string };
+      const params = request.params;
       return service.transfer(
         credential(request.headers.authorization),
         params.classEnrollmentId,
-        request.body as { targetClassId: string; idempotencyKey: string },
+        request.body,
       );
     },
   );
@@ -2032,10 +1938,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.authorizeRepeat(
         credential(request.headers.authorization),
-        request.body as {
-          priorClassEnrollmentId: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -2070,13 +1973,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.openCohort(
         credential(request.headers.authorization),
-        request.body as {
-          deploymentId: string;
-          code: string;
-          title: string;
-          capacity: number | null;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -2109,11 +2006,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { cohortId: string };
+      const params = request.params;
       return service.joinCohort(
         credential(request.headers.authorization),
         params.cohortId,
-        request.body as { enrollmentId: string; idempotencyKey: string },
+        request.body,
       );
     },
   );
@@ -2146,11 +2043,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { cohortId: string };
+      const params = request.params;
       return service.associateCohortClass(
         credential(request.headers.authorization),
         params.cohortId,
-        request.body as { classId: string; idempotencyKey: string },
+        request.body,
       );
     },
   );
@@ -2193,13 +2090,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.registerContentAsset(
         credential(request.headers.authorization),
-        request.body as {
-          operationId: string;
-          storageKey: string;
-          mimeType: string;
-          digest: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -2232,11 +2123,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.grantContentRights(
         credential(request.headers.authorization),
-        request.body as {
-          operationId: string;
-          assetId: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -2263,7 +2150,11 @@ export function registerProgramsRoutes(
             title: text,
             code: text,
             revision: { type: 'integer', minimum: 1 },
-            units: { type: 'array', minItems: 1 },
+            units: {
+              type: 'array',
+              minItems: 1,
+              items: curriculumUnit,
+            },
             idempotencyKey: key,
           },
         },
@@ -2280,24 +2171,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.authorCurriculum(
         credential(request.headers.authorization),
-        request.body as {
-          operationId: string;
-          title: string;
-          code: string;
-          revision: number;
-          units: Array<{
-            title: string;
-            lessons: Array<{
-              title: string;
-              activities: Array<{
-                title: string;
-                kind: string;
-                assetId?: string;
-              }>;
-            }>;
-          }>;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -2336,12 +2210,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.reviewCurriculum(
         credential(request.headers.authorization),
-        request.body as {
-          operationId: string;
-          courseVersionId: string;
-          decision: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -2374,11 +2243,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.publishCurriculum(
         credential(request.headers.authorization),
-        request.body as {
-          operationId: string;
-          courseVersionId: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -2406,11 +2271,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classId: string };
+      const params = request.params;
       return service.adoptCurriculum(
         credential(request.headers.authorization),
         params.classId,
-        request.body as { courseVersionId: string; idempotencyKey: string },
+        request.body,
       );
     },
   );
@@ -2444,11 +2309,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.withdrawCurriculum(
         credential(request.headers.authorization),
-        request.body as {
-          courseVersionId: string;
-          reason: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -2470,7 +2331,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.listTracks(
         credential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
+        request.params.classId,
       ),
   );
 
@@ -2512,13 +2373,8 @@ export function registerProgramsRoutes(
     async (request) =>
       service.publishTrack(
         credential(request.headers.authorization),
-        (request.params as { classId: string }).classId,
-        request.body as {
-          title: string;
-          learnerChoiceEnabled: boolean;
-          switchingEnabled: boolean;
-          idempotencyKey: string;
-        },
+        request.params.classId,
+        request.body,
       ),
   );
 
@@ -2551,11 +2407,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classEnrollmentId: string };
+      const params = request.params;
       return service.chooseTrack(
         credential(request.headers.authorization),
         params.classEnrollmentId,
-        request.body as { trackAdoptionId: string; idempotencyKey: string },
+        request.body,
       );
     },
   );
@@ -2590,12 +2446,7 @@ export function registerProgramsRoutes(
     async (request) =>
       service.publishSupplement(
         credential(request.headers.authorization),
-        request.body as {
-          classId: string;
-          courseVersionId: string;
-          title: string;
-          idempotencyKey: string;
-        },
+        request.body,
       ),
   );
 
@@ -2628,11 +2479,11 @@ export function registerProgramsRoutes(
       },
     },
     async (request) => {
-      const params = request.params as { classEnrollmentId: string };
+      const params = request.params;
       return service.startCourseAttempt(
         credential(request.headers.authorization),
         params.classEnrollmentId,
-        request.body as { idempotencyKey: string },
+        request.body,
       );
     },
   );

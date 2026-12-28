@@ -1,6 +1,7 @@
 import {
   collectionSchemaOf as page,
   uuidSchema,
+  recordSchemaOf as record,
 } from '../../foundation/http.js';
 
 const string = { type: 'string' } as const;
@@ -9,12 +10,6 @@ const boolean = { type: 'boolean' } as const;
 const nullable = <T extends object>(schema: T) => ({
   ...schema,
   nullable: true,
-});
-const record = (properties: Record<string, object>) => ({
-  type: 'object',
-  additionalProperties: false,
-  required: Object.keys(properties),
-  properties,
 });
 
 const admissionFields = {
@@ -28,7 +23,7 @@ const admissionFields = {
   offerId: nullable(uuidSchema),
   offerState: nullable(string),
   offerExpiresAt: nullable(string),
-};
+} as const;
 
 export const programResponses = {
   listPrograms: page(

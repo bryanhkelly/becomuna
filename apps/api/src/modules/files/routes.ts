@@ -13,6 +13,7 @@ import { createFileUploadService } from './service.js';
 import { createPrivateAwardArtifactService } from './private-award-artifact.js';
 import type { FileScanner } from './quarantine.js';
 import type { FileStorage } from './storage.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const security = [{ bearerAuth: [] }] as const;
 const errors = {
@@ -86,18 +87,16 @@ const params = {
 } as const;
 
 export function registerFileUploadRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
   storage: FileStorage | undefined,
   scanner?: FileScanner,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createFileUploadService(database, storage, scanner);
 
   const awards = createPrivateAwardArtifactService(database, storage, scanner);
-  app.get<{
-    Params: { issuerId: string; issuanceId: string };
-    Querystring: { operationId?: string };
-  }>(
+  app.get(
     '/api/v1/issuers/:issuerId/credentials/:issuanceId/artifact',
     {
       schema: {
@@ -153,17 +152,7 @@ export function registerFileUploadRoutes(
     },
   );
 
-  app.post<{
-    Body: {
-      operationId: string;
-      contentType: string;
-      size: number;
-      sha256: string;
-      idempotencyKey: string;
-      recipientId?: string;
-      assignmentRevisionId?: string;
-    };
-  }>(
+  app.post(
     '/api/v1/files/uploads',
     {
       schema: {
@@ -191,19 +180,7 @@ export function registerFileUploadRoutes(
     },
   );
 
-  app.post<{
-    Body: {
-      operationId: string;
-      files: {
-        contentType: string;
-        size: number;
-        sha256: string;
-        idempotencyKey: string;
-        recipientId?: string;
-        assignmentRevisionId?: string;
-      }[];
-    };
-  }>(
+  app.post(
     '/api/v1/files/uploads/batch',
     {
       schema: {
@@ -253,7 +230,7 @@ export function registerFileUploadRoutes(
     },
   );
 
-  app.get<{ Params: { operationId: string; uploadId: string } }>(
+  app.get(
     '/api/v1/operations/:operationId/files/uploads/:uploadId',
     {
       schema: {
@@ -272,7 +249,7 @@ export function registerFileUploadRoutes(
       ),
   );
 
-  app.post<{ Params: { operationId: string; uploadId: string } }>(
+  app.post(
     '/api/v1/operations/:operationId/files/uploads/:uploadId/complete',
     {
       schema: {
@@ -290,7 +267,7 @@ export function registerFileUploadRoutes(
         request.params.uploadId,
       ),
   );
-  app.post<{ Params: { operationId: string; uploadId: string } }>(
+  app.post(
     '/api/v1/operations/:operationId/files/uploads/:uploadId/cancel',
     {
       schema: {
@@ -308,16 +285,7 @@ export function registerFileUploadRoutes(
         request.params.uploadId,
       ),
   );
-  app.post<{
-    Params: { operationId: string };
-    Body: {
-      uploadId: string;
-      documentId?: string;
-      title: string;
-      expectedRevision: number;
-      idempotencyKey: string;
-    };
-  }>(
+  app.post(
     '/api/v1/operations/:operationId/files/documents/versions',
     {
       schema: {
@@ -368,7 +336,7 @@ export function registerFileUploadRoutes(
         request.body,
       ),
   );
-  app.post<{ Params: { operationId: string; uploadId: string } }>(
+  app.post(
     '/api/v1/operations/:operationId/files/uploads/:uploadId/activate',
     {
       schema: {
@@ -395,7 +363,7 @@ export function registerFileUploadRoutes(
       ),
   );
 
-  app.post<{ Params: { operationId: string; uploadId: string } }>(
+  app.post(
     '/api/v1/operations/:operationId/files/uploads/:uploadId/download',
     {
       schema: {
@@ -427,9 +395,7 @@ export function registerFileUploadRoutes(
       );
     },
   );
-  app.post<{
-    Params: { classId: string; revisionId: string; assetId: string };
-  }>(
+  app.post(
     '/api/v1/classes/:classId/submission-revisions/:revisionId/files/:assetId/download',
     {
       schema: {
@@ -494,14 +460,7 @@ export function registerFileUploadRoutes(
     },
   } as const;
 
-  app.put<{
-    Params: { classId: string; assignmentId: string };
-    Body: {
-      revisionId: string;
-      expectedAssetIds: string[];
-      uploadIds: string[];
-    };
-  }>(
+  app.put(
     '/api/v1/classes/:classId/assignments/:assignmentId/files',
     {
       schema: {
@@ -543,7 +502,7 @@ export function registerFileUploadRoutes(
     },
   );
 
-  app.get<{ Params: { classId: string; assignmentId: string } }>(
+  app.get(
     '/api/v1/classes/:classId/assignments/:assignmentId/files',
     {
       schema: {
@@ -585,9 +544,7 @@ export function registerFileUploadRoutes(
     },
   );
 
-  app.post<{
-    Params: { classId: string; assignmentId: string; assetId: string };
-  }>(
+  app.post(
     '/api/v1/classes/:classId/assignments/:assignmentId/files/:assetId/download',
     {
       schema: {
@@ -626,10 +583,7 @@ export function registerFileUploadRoutes(
     },
   );
 
-  app.post<{
-    Params: { importId: string; assetKey: string };
-    Body: { operationId: string };
-  }>(
+  app.post(
     '/api/v1/curriculum/plan-imports/:importId/content/:assetKey/download',
     {
       schema: {
@@ -693,9 +647,7 @@ export function registerFileUploadRoutes(
     },
   );
 
-  app.post<{
-    Params: { classId: string; activityId: string; assetId: string };
-  }>(
+  app.post(
     '/api/v1/classes/:classId/curriculum/activities/:activityId/files/:assetId/download',
     {
       schema: {
@@ -740,7 +692,7 @@ export function registerFileUploadRoutes(
     },
   );
 
-  app.post<{ Params: { runId: string; assetId: string } }>(
+  app.post(
     '/api/v1/class-runs/:runId/media/:assetId/download',
     {
       schema: {
@@ -780,7 +732,7 @@ export function registerFileUploadRoutes(
 
   registerClassroomRehearsalRoutes(app, service);
 
-  app.post<{ Params: { runId: string; assetId: string } }>(
+  app.post(
     '/api/v1/class-runs/:runId/presentation/media/:assetId/download',
     {
       schema: {
@@ -818,7 +770,7 @@ export function registerFileUploadRoutes(
     },
     async (request, reply) => {
       reply.header('Cache-Control', 'no-store');
-      const body = request.body as { pairingToken: string };
+      const body = request.body;
       return service.downloadClassroomPresentationMedia(
         request.params.runId,
         request.params.assetId,

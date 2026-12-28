@@ -1,4 +1,5 @@
 import { recordPath } from './record-routes.js';
+import { readableCode } from './person-record.js';
 
 /**
  * Pure rules for administering, scoring and reviewing assessments: who can be
@@ -39,13 +40,8 @@ export function roleAssignmentOptions(
     .map((row) => ({
       value: row.assignmentId,
       personId: row.personId,
-      label: `${personId ? '' : `${row.givenName} ${row.familyName} · `}${readable(row.roleCode)} · ${readable(row.scopeKind)} scope`,
+      label: `${personId ? '' : `${row.givenName} ${row.familyName} · `}${readableCode(row.roleCode)} · ${readableCode(row.scopeKind)} scope`,
     }));
-}
-
-function readable(code: string) {
-  const text = code.replaceAll('_', ' ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** The learner's address for an administration in this Class. */

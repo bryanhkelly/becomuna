@@ -10,12 +10,8 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
-import {
-  createSafeguardingIntakeService,
-  type ObservationInput,
-  type TransitionInput,
-  type TriageInput,
-} from './safeguarding-intake-service.js';
+import { createSafeguardingIntakeService } from './safeguarding-intake-service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const errors = {
   400: errorSchema,
@@ -55,20 +51,15 @@ const caseStates = {
   enum: ['open', 'triaged', 'investigating', 'resolved', 'closed'],
 } as const;
 
-interface IntakeQuery {
-  operationId: string;
-  limit?: number;
-  cursor?: string;
-}
-
 /** Do not register until the migration and the operational release gate
  * are accepted. These are the canonical SIS route definitions, not an
  * alternate API or a mock reporting endpoint.
  */
 export function registerSafeguardingIntakeRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createSafeguardingIntakeService(database);
   app.post(
     '/api/v1/safeguarding-reports',
@@ -112,7 +103,7 @@ export function registerSafeguardingIntakeRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.submit(
         bearerCredential(request.headers.authorization),
-        request.body as ObservationInput,
+        request.body,
         readRequestSelection(request.headers).siteId,
       );
     },
@@ -131,7 +122,7 @@ export function registerSafeguardingIntakeRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.receipt(
         bearerCredential(request.headers.authorization),
-        (request.params as { reportId: string }).reportId,
+        request.params.reportId,
       );
     },
   );
@@ -149,7 +140,7 @@ export function registerSafeguardingIntakeRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.queue(
         bearerCredential(request.headers.authorization),
-        request.query as IntakeQuery,
+        request.query,
         readRequestSelection(request.headers).siteId,
       );
     },
@@ -175,8 +166,8 @@ export function registerSafeguardingIntakeRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.triage(
         bearerCredential(request.headers.authorization),
-        (request.params as { reportId: string }).reportId,
-        request.body as TriageInput,
+        request.params.reportId,
+        request.body,
         readRequestSelection(request.headers).siteId,
       );
     },
@@ -196,8 +187,8 @@ export function registerSafeguardingIntakeRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.caseIntake(
         bearerCredential(request.headers.authorization),
-        (request.params as { caseId: string }).caseId,
-        request.query as IntakeQuery,
+        request.params.caseId,
+        request.query,
         readRequestSelection(request.headers).siteId,
       );
     },
@@ -228,8 +219,8 @@ export function registerSafeguardingIntakeRoutes(
       reply.header('Cache-Control', 'private, no-store');
       return service.transition(
         bearerCredential(request.headers.authorization),
-        (request.params as { caseId: string }).caseId,
-        request.body as TransitionInput,
+        request.params.caseId,
+        request.body,
         readRequestSelection(request.headers).siteId,
       );
     },

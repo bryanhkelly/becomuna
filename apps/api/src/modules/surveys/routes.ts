@@ -3,6 +3,7 @@ import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import { errorSchema, uuidSchema } from '../../foundation/http.js';
 import { createSurveyService } from './service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const errors = {
   400: errorSchema,
@@ -195,9 +196,10 @@ const myInvitationParams = {
 } as const;
 
 export function registerSurveyRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createSurveyService(database);
   const credential = (authorization: string | undefined) =>
     bearerCredential(authorization);
@@ -239,15 +241,8 @@ export function registerSurveyRoutes(
     async (request, reply) => {
       const result = await service.createDraft(
         credential(request.headers.authorization),
-        (request.params as { organizationId: string }).organizationId,
-        request.body as {
-          surveyId: string;
-          versionId: string;
-          code: string;
-          title: string;
-          purpose: string;
-          locale: string;
-        },
+        request.params.organizationId,
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -300,23 +295,12 @@ export function registerSurveyRoutes(
       },
     },
     async (request, reply) => {
-      const params = request.params as {
-        organizationId: string;
-        versionId: string;
-      };
+      const params = request.params;
       const result = await service.addQuestion(
         credential(request.headers.authorization),
         params.organizationId,
         params.versionId,
-        request.body as {
-          id: string;
-          key: string;
-          position: number;
-          prompt: string;
-          kind: string;
-          required: boolean;
-          configuration: Record<string, unknown>;
-        },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -359,20 +343,12 @@ export function registerSurveyRoutes(
       },
     },
     async (request, reply) => {
-      const params = request.params as {
-        organizationId: string;
-        versionId: string;
-      };
+      const params = request.params;
       const result = await service.addBranch(
         credential(request.headers.authorization),
         params.organizationId,
         params.versionId,
-        request.body as {
-          id: string;
-          sourceId: string;
-          targetId: string;
-          predicate: { op: 'equals'; value: string | number | boolean };
-        },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -390,10 +366,7 @@ export function registerSurveyRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        versionId: string;
-      };
+      const params = request.params;
       return service.publishVersion(
         credential(request.headers.authorization),
         params.organizationId,
@@ -443,16 +416,8 @@ export function registerSurveyRoutes(
     async (request, reply) => {
       const result = await service.createCampaign(
         credential(request.headers.authorization),
-        (request.params as { organizationId: string }).organizationId,
-        request.body as {
-          id: string;
-          versionId: string;
-          scopeId: string;
-          mode: 'identified' | 'anonymous' | 'confidential';
-          startsAt: string;
-          endsAt: string | null;
-          minCellSize: number;
-        },
+        request.params.organizationId,
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -473,10 +438,7 @@ export function registerSurveyRoutes(
       },
     },
     async (request) => {
-      const params = request.params as {
-        organizationId: string;
-        campaignId: string;
-      };
+      const params = request.params;
       return service.openCampaign(
         credential(request.headers.authorization),
         params.organizationId,
@@ -501,19 +463,12 @@ export function registerSurveyRoutes(
       },
     },
     async (request, reply) => {
-      const params = request.params as {
-        organizationId: string;
-        campaignId: string;
-      };
+      const params = request.params;
       const result = await service.inviteRecipient(
         credential(request.headers.authorization),
         params.organizationId,
         params.campaignId,
-        request.body as {
-          id: string;
-          recipientId: string;
-          expiresAt: string;
-        },
+        request.body,
       );
       return reply.status(201).send(result);
     },
@@ -567,16 +522,8 @@ export function registerSurveyRoutes(
       },
     },
     async (request, reply) => {
-      const params = request.params as {
-        campaignId: string;
-        invitationId: string;
-      };
-      const body = request.body as {
-        id: string;
-        receiptKey: string;
-        answers: { questionId: string; value: unknown }[];
-        confidentialConsentId?: string | null;
-      };
+      const params = request.params;
+      const body = request.body;
       const result = await service.submitResponse(
         credential(request.headers.authorization),
         params.campaignId,
@@ -604,7 +551,7 @@ export function registerSurveyRoutes(
     async (request) =>
       service.myInvitationForm(
         credential(request.headers.authorization),
-        (request.params as { invitationId: string }).invitationId,
+        request.params.invitationId,
       ),
   );
 }

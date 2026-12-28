@@ -8,6 +8,7 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { createSchoolCalendarService } from './school-calendar-service.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const date = { type: 'string', format: 'date' } as const;
 const closureKind = {
@@ -49,9 +50,10 @@ const commandErrors = {
 } as const;
 
 export function registerSchoolCalendarRoutes(
-  app: FastifyInstance,
+  server: FastifyInstance,
   database: Database,
 ): void {
+  const app = server.withTypeProvider<SchemaTypes>();
   const service = createSchoolCalendarService(database);
   app.get(
     '/api/v1/school-calendar',
@@ -79,7 +81,7 @@ export function registerSchoolCalendarRoutes(
       reply.header('cache-control', 'private, no-store');
       return service.schoolCalendar(
         bearerCredential(request.headers.authorization),
-        request.query as { operationId: string; from: string; to: string },
+        request.query,
       );
     },
   );
@@ -125,15 +127,8 @@ export function registerSchoolCalendarRoutes(
     async (request) =>
       service.declareClosure(
         bearerCredential(request.headers.authorization),
-        (request.params as { closureId: string }).closureId,
-        request.body as {
-          operationId: string;
-          name: string;
-          kind: 'holiday' | 'weather' | 'staff_day' | 'other';
-          startsOn: string;
-          endsOn: string;
-          timezone: string;
-        },
+        request.params.closureId,
+        request.body,
       ),
   );
   app.post(
@@ -157,7 +152,7 @@ export function registerSchoolCalendarRoutes(
     async (request) =>
       service.withdrawClosure(
         bearerCredential(request.headers.authorization),
-        (request.params as { closureId: string }).closureId,
+        request.params.closureId,
       ),
   );
 }

@@ -20,6 +20,7 @@ import {
   OperationForm,
   type OperationField,
 } from './operation-form.js';
+import { messageOf } from '../lib/error-message.js';
 
 type Settings =
   paths['/api/v1/classes/{classId}/study-groups/{groupId}/settings']['put']['requestBody']['content']['application/json'];
@@ -111,10 +112,6 @@ function iso(value: unknown) {
     throw new Error('Choose a valid date and time.');
   return date.toISOString();
 }
-function errorOf(value: unknown) {
-  return value instanceof Error ? value.message : undefined;
-}
-
 export function StudyGroupsPanel({
   classId,
   enrollmentId,
@@ -201,7 +198,7 @@ export function StudyGroupsPanel({
   return (
     <QueryState
       loading={query.loading ? 'Loading study groups.' : undefined}
-      error={errorOf(query.error)}
+      error={messageOf(query.error)}
       onRetry={refresh}
     >
       <div className="page-stack">
@@ -550,7 +547,7 @@ function GroupWorkspace({
   return (
     <QueryState
       loading={query.loading ? 'Loading selected study group.' : undefined}
-      error={errorOf(query.error)}
+      error={messageOf(query.error)}
       onRetry={refresh}
     >
       {data ? (
@@ -912,7 +909,7 @@ function AttendancePanel({
   return (
     <QueryState
       loading={query.loading ? 'Loading observed attendance.' : undefined}
-      error={errorOf(query.error)}
+      error={messageOf(query.error)}
       onRetry={() => void query.refetch()}
     >
       {query.data?.items.map((item) => (

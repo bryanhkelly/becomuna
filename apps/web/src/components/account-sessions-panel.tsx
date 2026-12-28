@@ -13,12 +13,9 @@ import { invalidateSdkQuery, useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useIdentityConfirmation } from './identity-confirmation.js';
+import { failure } from '../lib/failure-message.js';
 
 const pageSize = 25;
-
-function failure(cause: unknown, fallback: string) {
-  return cause instanceof Error && cause.message ? cause.message : fallback;
-}
 
 /** Where the account is signed in, with remote sign-out. Account-owned: it
  * uses the person's own self context, not the selected workspace. */
