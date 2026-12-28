@@ -2,7 +2,7 @@
 
 Date: 2026-12-28. Product-owner directed: close learning and teaching gaps against CAN OS (`e8a513c`). Capability `CAP-007`.
 
-Status: **implemented and verified on a disposable database. `0227-teaching-and-learning` is on primary since 2026-12-28 05:56 UTC. The product owner directed the merge to main without waiting for CI; `verify` and `browser-regression` had not run on this code.**
+Status: **implemented and verified on a disposable database. `0227-teaching-and-learning` is on primary since 2026-12-28 05:56 UTC. The product owner directed the merge to main without waiting for CI. Both CI jobs later passed on main (`839d9fa6`), and the live API has carried it since 2026-12-28.**
 
 ## Meaningful changes
 
@@ -27,7 +27,7 @@ Status: **implemented and verified on a disposable database. `0227-teaching-and-
 
 ## Remaining work
 
-- Confirm the API release that carries this. See [the primary application](2026-12-28-primary-0225-0228.md).
+- No page has been opened with a signed-in production account. See [the primary application](2026-12-28-primary-0225-0228.md).
 
 ## References
 

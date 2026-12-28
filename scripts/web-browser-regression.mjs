@@ -16,6 +16,7 @@ import {
   syntheticNativeEmail,
   syntheticNativePersonas,
 } from './synthetic-native-personas.mjs';
+import { programSettingsJourney } from './program-settings-browser-journey.mjs';
 import { seedClassroomConnectBrowser } from './classroom-connect-browser-seed.mjs';
 
 // Reuse the migrated, seeded CI database and the shared native-auth fixtures.
@@ -7054,6 +7055,17 @@ try {
       .getByRole('button', { name: 'Try again', exact: true })
       .click();
     await assertWorkspace(leaderPage);
+    await programSettingsJourney({
+      webUrl,
+      evidence,
+      deploymentId: '1000000b-0000-4000-8000-000000000005',
+      family,
+      openChild,
+      registrarPage,
+      leaderPage,
+      inspect,
+    });
+    process.stdout.write('Program settings browser journeys passed.\n');
     // A teacher has no authority over the organization, so an old address
     // opens none of its sections.
     const teacherRecord = await openSchoolPage('teacher');

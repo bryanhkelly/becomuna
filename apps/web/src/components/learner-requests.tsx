@@ -12,13 +12,13 @@ import {
 import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
+import { useLearnerRequests } from '../lib/learner-request-queries.js';
 import {
   isRecordField,
   recordFieldLabels,
   requestStates,
   requestSubject,
   requestTextError,
-  useLearnerRequests,
   type LearnerRequest,
 } from '../lib/learner-requests.js';
 import { queryView } from '../lib/page-state.js';

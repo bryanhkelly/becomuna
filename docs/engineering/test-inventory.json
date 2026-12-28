@@ -1224,6 +1224,13 @@
       "note": ""
     },
     {
+      "path": "apps/api/tests/integration/program-sites-and-requests.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "Program sites, seats by grade, the application checklist, record corrections and lesson content."
+    },
+    {
       "path": "apps/api/tests/integration/product-activity-round-trip.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 5,

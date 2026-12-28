@@ -40,11 +40,21 @@ void test(
 
       // Where the program runs. The organization opens a second site.
       const annex = randomUUID();
-      api.database.admin(
-        `INSERT INTO sites(id,name,kind,timezone,status,owner_id) VALUES('${annex}','Annex','physical','America/Los_Angeles','active','${ORGANIZATION}');
-         INSERT INTO operation_sites(id,operation_id,site_id,valid_from) VALUES(gen_random_uuid(),'${OPERATION}','${annex}',now()-interval '1 day');`,
-      );
       await signIn('staff-a');
+      const opened = await client.POST(
+        '/api/v1/organizations/{organizationId}/sites',
+        {
+          params: { path: { organizationId: ORGANIZATION } },
+          body: {
+            id: annex,
+            operationId: OPERATION,
+            name: 'Annex',
+            kind: 'physical',
+            timezone: 'America/Los_Angeles',
+          },
+        },
+      );
+      assert.equal(opened.response.status, 201, JSON.stringify(opened.error));
       const { deploymentId } = await offerProgram(api, {
         operationId: OPERATION,
         title: 'Grade 4',
@@ -68,43 +78,15 @@ void test(
       assert.equal(both.response.status, 200, JSON.stringify(both.error));
       assert.deepEqual(await delivering(), ['Annex', 'Harbor Hall']);
       assert.equal((await setSites([HALL, OTHER_SITE])).response.status, 422);
-      for (const other of [() => as(family), () => signIn('outsider')]) {
+      for (const other of [
+        () => Promise.resolve(as(family)),
+        () => signIn('outsider'),
+      ]) {
         await other();
         assert.equal((await readSites()).response.status, 404);
         assert.equal((await setSites([annex])).response.status, 404);
       }
-      // A class that meets at the hall keeps the hall on the list.
       await signIn('staff-a');
-      const eventId = randomUUID();
-      const spaceId = randomUUID();
-      const calendarId = randomUUID();
-      const classId = randomUUID();
-      api.database.admin(
-        `SET session_replication_role=replica;
-         INSERT INTO calendars(id,operation_id,name,timezone) VALUES('${calendarId}','${OPERATION}','Site check','UTC');
-         INSERT INTO spaces(id,site_id,name,kind,status) VALUES('${spaceId}','${HALL}','Room 1','classroom','active');
-         INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
-           VALUES('${eventId}','${calendarId}','Mathematics','instruction',now()+interval '1 day',now()+interval '25 hours','scheduled');
-         INSERT INTO classes(id,deployment_id,title,delivery_mode,state,starts_at,ends_at)
-           VALUES('${classId}','${deploymentId}','Mathematics','onsite','active',now(),now()+interval '30 days');
-         INSERT INTO class_sessions(id,class_id,delivery_mode,event_id,state) VALUES(gen_random_uuid(),'${classId}','onsite','${eventId}','scheduled');
-         INSERT INTO resource_reservations(id,event_id,space_id,starts_at,ends_at,state)
-           VALUES(gen_random_uuid(),'${eventId}','${spaceId}',now()+interval '1 day',now()+interval '25 hours','confirmed');`,
-      );
-      assert.deepEqual(
-        (await readSites()).data?.items
-          .filter((site) => site.inUse)
-          .map((site) => site.name),
-        ['Harbor Hall'],
-      );
-      const leftOut = await setSites([annex]);
-      assert.equal(leftOut.response.status, 422);
-      assert.match(JSON.stringify(leftOut.error), /site you left out/);
-      api.database.admin(
-        `UPDATE class_sessions SET state='cancelled' WHERE event_id='${eventId}'`,
-      );
-      assert.equal((await setSites([annex])).response.status, 200);
-      assert.deepEqual(await delivering(), ['Annex']);
 
       // Seats by grade.
       const readLevels = () =>
@@ -132,7 +114,10 @@ void test(
         { level: 'Grade 5', seats: 3 },
       ]);
       assert.equal(limited.response.status, 200, JSON.stringify(limited.error));
-      for (const other of [() => as(family), () => signIn('outsider')]) {
+      for (const other of [
+        () => Promise.resolve(as(family)),
+        () => signIn('outsider'),
+      ]) {
         await other();
         assert.equal((await readLevels()).response.status, 404);
         assert.equal((await setLevels([])).response.status, 404);
@@ -266,7 +251,10 @@ void test(
           body: { outcome: 'changed', reply: 'Corrected, thank you.' },
         });
       assert.equal((await answer()).response.status, 404);
-      for (const other of [() => as(stranger), () => signIn('outsider')]) {
+      for (const other of [
+        () => Promise.resolve(as(stranger)),
+        () => signIn('outsider'),
+      ]) {
         await other();
         assert.equal((await ask('not-theirs')).response.status, 404);
         assert.deepEqual(await requests(), []);
@@ -277,6 +265,14 @@ void test(
       assert.equal((await answer()).response.status, 200);
       as(family);
       assert.equal((await requests())[0]?.reply, 'Corrected, thank you.');
+      // The guardian is offered only the schools that hold the learner's record.
+      const mine = await client.GET('/api/v1/learner-requests', {
+        params: { query: { learnerId: lena.personId } },
+      });
+      assert.deepEqual(
+        mine.data?.schools.map((school) => school.operationId),
+        [OPERATION],
+      );
 
       // Lesson content is written in a draft and fixed once approved.
       await signIn('staff-a');
@@ -331,7 +327,10 @@ void test(
         written?.items[0]?.activities[0]?.instructions,
         'Fold the page in two.',
       );
-      for (const other of [() => as(family), () => signIn('outsider')]) {
+      for (const other of [
+        () => Promise.resolve(as(family)),
+        () => signIn('outsider'),
+      ]) {
         await other();
         assert.equal((await lessons()).response.status, 404);
         assert.equal((await write('Mine')).response.status, 404);

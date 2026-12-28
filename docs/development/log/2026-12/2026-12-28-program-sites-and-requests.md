@@ -1,0 +1,45 @@
+# Program sites, seats by grade, requests, lesson writing and captions
+
+Date: 2026-12-28. Product-owner directed: "continue the work and fully complete it", after the list of admissions, enrollment, learning and teaching gaps against CAN OS (`e8a513c`). Capability `CAP-005`.
+
+Status: **implemented and verified on disposable databases. The migration is an unnumbered candidate: it has no allocated id and is not on main or primary.**
+
+## Meaningful changes
+
+- **Schema** (`packages/database/schema/candidates/program-sites-and-requests.sql`): `admission_level_limits`, `learner_requests` and `lesson_teacher_guides`, with the functions that use them. None of the tables is open to the application role.
+  - Staff who offer programs change the sites where an offered program runs. A site where its classes still meet cannot be left out.
+  - Enrollment staff set seats for each grade. Once a grade is full, no further offer can be made for it, whichever command makes the offer. Lowering the number does not withdraw offers already made.
+  - The application checklist is computed from what the application already holds; nothing new is stored.
+  - A learner or guardian asks a teacher to look at a grade again, or asks a school to correct a record. One request on the same subject can be open at a time. An answer changes nothing by itself: staff correct the grade or record with the existing commands and then answer.
+  - Lesson instructions and a teacher's guide are written while a course version is a draft. The guide is for those who teach the class and never reaches the learner.
+  - A file for returned work that was reopened after its deadline is accepted. Before, the upload was refused although the work could be submitted.
+- **API**: `/deployments/{id}/sites`, `/deployments/{id}/admission-levels`, `/applications/{id}/checklist`, `/curriculum/versions/{id}/lessons`, `/curriculum/lessons/{id}/content`, `/learner-requests` with its answer and withdrawal, the two request commands under `/learners/{id}`, and captions for a class and for a paired presentation. OpenAPI and SDK regenerated; only additions.
+- **Web**: **Sites** and **Seats by grade** on an offered program; the checklist in the family's application and the school's review; **Ask about a grade** and **Questions about grades**; **Corrections** on the family's and learner's records and **Corrections asked for** on the registrar's page; **Write lessons** on a curriculum version and **Lesson guides** on a class; captions on classroom video; **Invite families** in People, which sends each line of a pasted list through the existing invitation command.
+- An assignment names its own operation, so a learner who is enrolled without a role can attach files.
+
+## Limitations
+
+- Nobody is notified of a request or an answer. They are read on the page.
+- **Invite families** sends no email. The sender copies each message with its private code. A person who is already on record is listed and not invited.
+- A class session blocks leaving out its site only through its room. A session with no room does not.
+- Captions show only for videos whose file was loaded with a caption file.
+- Rubrics belong to `WS-GRADEBOOK`. The native lesson lifecycle belongs to `WS-KNOWLEDGE-TO-PRODUCT`. Transcript and diploma files and graduation requirements need a separate owner assignment.
+
+## Verification
+
+@@V@@
+
+## Remaining work
+
+- Allocate the next free migration id, register the candidate, and apply it to primary before the API that calls it is released. Each needs the product owner's authorization.
+- Run both CI jobs on the registered revision.
+
+## References
+
+- [Candidate migration](../../../../packages/database/schema/candidates/program-sites-and-requests.sql)
+- [Scenario](../../../../packages/database/schema/candidates/program-sites-and-requests-scenario.sql)
+- [Program routes](../../../../apps/api/src/modules/programs/program-support-routes.ts)
+- [Request routes](../../../../apps/api/src/modules/learning/learner-request-routes.ts)
+- [Lesson routes](../../../../apps/api/src/modules/programs/lesson-content-routes.ts)
+- [Integration test](../../../../apps/api/tests/integration/program-sites-and-requests.test.ts)
+- [Browser journey](../../../../scripts/program-settings-browser-journey.mjs)
