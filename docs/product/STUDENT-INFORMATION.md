@@ -18,7 +18,7 @@ Academic years and terms, student placement, custody, student health/support, sa
 
 Institutional records are distinct from community enrollment. Guardian relationships do not automatically authorize every restricted record. Safeguarding and private care information require purpose-specific authority and confidentiality. A safeguarding team member who is or was the learner's guardian, or whom a safety alert is about, is never told of it and cannot find or open it. An organization turns safety alerts on only after a qualified review, and only with two safeguarding team members.
 
-The next rules need migration `0224-child-safety-workflows` ([log](../development/log/2026-12/2026-12-28-child-safety-workflows.md)) and are not live until it is applied:
+The next rules need migration `0224-child-safety-workflows` ([log](../development/log/2026-12/2026-12-28-child-safety-workflows.md)):
 
 - A guardian whose current authority over a child includes custody says who may collect them, on the child's My Family page: themself, or an adult by the legal name on their ID, how they know the child and an optional last day. No ID number is asked for or kept. Guardians see and stop only the people they added. Nobody is added while a custody hold is in effect.
 - A custody hold blocks release to everyone. Lifting it takes two safeguarding team members: one gives the basis and the evidence, another approves. The person who asked can only take the request back. Someone who is or was the child's guardian does neither. Only the program that recorded the hold can lift it.

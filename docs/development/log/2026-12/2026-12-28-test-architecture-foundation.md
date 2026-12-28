@@ -8,7 +8,18 @@ The [inventory](../../../engineering/test-inventory.json) classifies all 103 sce
 
 There is one shared harness, `apps/api/tests/integration/support/disposable-api.ts`. It resets the database, applies only `api_foundation_seed.sql`, starts the identity provider and the API, and signs in through the canonical auth endpoint. It reads no environment variables beyond the existing ones. `disposable-launch-harness.ts` is folded into it and removed. `support/builders.ts` grants and accepts roles, authors, approves, publishes and adopts curriculum, and schedules sessions with activity-plan sync, all through the SDK. `programs-enrollment`, `reference-workflows` and `website-template-install` use the harness, and COM-02 uses the builders.
 
-`npm run architecture:check` runs `scripts/check-test-architecture.mjs`. It fails on unclassified scenarios or suites, new SQL business workflows, raw writes above or below a file's recorded ceiling, a new suite-local harness, an ORM or query builder, or product code branching on a test environment. Ceilings only decrease. Twelve suites still carry their own reset and identity provider and are listed as debt.
+`npm run architecture:check` runs `scripts/check-test-architecture.mjs`. It fails on unclassified scenarios or suites, new SQL business workflows, raw writes above or below a file's recorded ceiling, a new suite-local harness, an ORM or query builder, or product code branching on a test environment. Ceilings only decrease.
+
+All 40 API integration suites now use the shared harness, and the checker has no exemption list. The last twelve moved without new fixtures, environment variables or harness copies. Four of them used a stub identity verifier and now sign in through the harness identity provider. The harness grew only what those suites needed:
+
+- `app` may be a callback, so a suite can build a worker on the disposable database.
+- `spawn()` starts a second app on the same database and identity.
+- `restart()` relaunches the app.
+- `signIn` can select an organization while creating the session.
+- `identity.signClaims` signs tokens that carry email claims.
+- `database.provisionsLogins` tells a suite whether it may create worker logins.
+
+Each suite's business rows that have no API operation yet stay where they were, marked as labelled prerequisites. Their raw-write ceilings are unchanged. The two remaining fixture files are applied as recorded debt.
 
 ## Verification
 
@@ -16,7 +27,6 @@ There is one shared harness, `apps/api/tests/integration/support/disposable-api.
 
 ## Remaining work
 
-- Move the twelve remaining own-harness suites to the shared harness and shrink `OWN_HARNESS_DEBT`.
 - Review the seven lifecycle scenarios against their API suites; move the four SQL business workflows to SDK workflows, keeping their negatives.
 - Implement the recorded missing operations in their owning modules, then remove the matching raw writes and lower their ceilings.
 - Assess Drizzle separately against the existing data-access architecture.

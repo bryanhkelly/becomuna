@@ -99,10 +99,20 @@ export function adminPsql(
 export interface DisposableDatabase {
   readonly name: string;
   readonly runtimeUrl: string;
+  /**
+   * True when the harness provisions LOGIN roles itself (a local cluster);
+   * false when an existing runtime URL was supplied for remote verification.
+   */
+  readonly provisionsLogins: boolean;
   /** Independent readback; returns trimmed psql output. */
   read: (sql: string) => string;
   /** Administrative SQL: infrastructure bootstrap only. */
   admin: (sql: string) => string;
+}
+
+/** Runs SQL as the administrator and returns trimmed unaligned output. */
+export function adminRead(database: string, sql: string): string {
+  return adminPsql(database, sql).trim();
 }
 
 /**
@@ -158,6 +168,7 @@ export function resetDisposableDatabase(name: string): DisposableDatabase {
     runtimeUrl: suppliedRuntime
       ? databaseUrl(suppliedRuntime, name)
       : `postgresql://${RUNTIME_ROLE}:${PASSWORD}@127.0.0.1:5432/${name}`,
+    provisionsLogins: !suppliedRuntime,
     read: (sql) => adminPsql(name, sql).trim(),
     admin: (sql) => adminPsql(name, sql),
   };
@@ -178,6 +189,11 @@ export interface IdentityProvider {
   readonly jwksUri: string;
   /** Signs a synthetic OIDC ID token for a seeded subject. */
   sign: (subject: string, audience?: string) => Promise<string>;
+  /** Signs a synthetic OIDC ID token with explicit claims (sub, email, ...). */
+  signClaims: (
+    claims: Record<string, string | boolean>,
+    audience?: string,
+  ) => Promise<string>;
   close: () => Promise<void>;
 }
 
@@ -202,16 +218,22 @@ export async function startIdentityProvider(): Promise<IdentityProvider> {
     response.end();
   });
   const port = await listen(server);
+  const signClaims = (
+    claims: Record<string, string | boolean>,
+    audience = AUDIENCE,
+  ) =>
+    new SignJWT(claims)
+      .setProtectedHeader({ alg: 'RS256', kid: KEY_ID })
+      .setIssuer(ISSUER)
+      .setAudience(audience)
+      .setIssuedAt()
+      .setExpirationTime('1h')
+      .sign(privateKey);
   return {
     jwksUri: `http://127.0.0.1:${port}/jwks`,
     sign: (subject, audience = AUDIENCE) =>
-      new SignJWT({ sub: subject })
-        .setProtectedHeader({ alg: 'RS256', kid: KEY_ID })
-        .setIssuer(ISSUER)
-        .setAudience(audience)
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey),
+      signClaims({ sub: subject }, audience),
+    signClaims,
     close: () =>
       new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));
@@ -231,10 +253,25 @@ export interface DisposableApi {
   readonly baseUrl: string;
   readonly client: ReturnType<typeof createBecomunaClient>;
   readonly credentials: ReturnType<typeof credentialStore>;
-  /** Starts an authenticated session for a seeded subject. */
-  signIn: (subject: string) => Promise<SessionCreated>;
+  /**
+   * Starts an authenticated session for a seeded subject. An organization,
+   * when given, is selected as the session is created.
+   */
+  signIn: (subject: string, organizationId?: string) => Promise<SessionCreated>;
   /** Default organization header for subsequent requests; undefined clears it. */
   selectOrganization: (organizationId: string | undefined) => void;
+  /**
+   * Starts another API process on the same database and identity provider,
+   * for example a restart after closing this one, or a differently configured
+   * deployment running alongside it. Closing it leaves the database and
+   * identity provider to the original.
+   */
+  spawn: (app?: AppOptions) => Promise<DisposableApi>;
+  /**
+   * Stops this API process and starts a new one with the same configuration
+   * on the same database, to prove state survives a restart.
+   */
+  restart: () => Promise<DisposableApi>;
   close: () => Promise<void>;
 }
 
@@ -252,6 +289,16 @@ export async function startDisposableApi(options: {
   const appOptions =
     typeof options.app === 'function' ? options.app(database) : options.app;
   const identity = await startIdentityProvider();
+  return launch(database, identity, options.poolMax ?? 4, appOptions, true);
+}
+
+async function launch(
+  database: DisposableDatabase,
+  identity: IdentityProvider,
+  poolMax: number,
+  appOptions: AppOptions | undefined,
+  ownsIdentity: boolean,
+): Promise<DisposableApi> {
   const app = await createApp(
     loadConfig({
       NODE_ENV: 'test',
@@ -260,7 +307,7 @@ export async function startDisposableApi(options: {
       LOG_LEVEL: 'fatal',
       DATABASE_URL: database.runtimeUrl,
       DATABASE_NAME: database.name,
-      DB_POOL_MAX: String(options.poolMax ?? 4),
+      DB_POOL_MAX: String(poolMax),
       OIDC_ISSUER: ISSUER,
       OIDC_AUDIENCE: AUDIENCE,
       OIDC_JWKS_URI: identity.jwksUri,
@@ -294,10 +341,13 @@ export async function startDisposableApi(options: {
     baseUrl,
     client,
     credentials,
-    async signIn(subject) {
+    async signIn(subject, organizationId) {
       organization = undefined;
       const created = await client.POST('/api/v1/auth/sessions', {
         body: { idToken: await identity.sign(subject) },
+        ...(organizationId
+          ? { headers: { 'X-Becomuna-Organization': organizationId } }
+          : {}),
       });
       assert.equal(created.response.status, 201, JSON.stringify(created.error));
       const credential = created.data?.credential ?? '';
@@ -308,9 +358,16 @@ export async function startDisposableApi(options: {
     selectOrganization(organizationId) {
       organization = organizationId;
     },
+    spawn: (options) => launch(database, identity, poolMax, options, false),
+    async restart() {
+      await app.close();
+      return launch(database, identity, poolMax, appOptions, ownsIdentity);
+    },
     async close() {
       await app.close();
-      await identity.close();
+      if (ownsIdentity) {
+        await identity.close();
+      }
     },
   };
 }

@@ -1,20 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { createServer, type Server } from 'node:http';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
-import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
 import {
   becomunaError,
   createBecomunaClient,
-  credentialStore,
   prepareSurveySubmission,
   projectQuestionnaire,
 } from '../../../../packages/sdk/src/index.js';
-import { createApp } from '../../src/app.js';
-import { loadConfig } from '../../src/config.js';
+import {
+  RUNTIME_PASSWORD,
+  adminPsql,
+  disposableRun,
+  startDisposableApi,
+} from './support/disposable-api.js';
 import { createDatabase } from '../../src/foundation/database.js';
 import { createCampaignDispatchRepository } from '../../src/modules/communications/dispatch-repository.js';
 import {
@@ -30,18 +29,6 @@ import { runDispatchPass } from '../../src/modules/communications/dispatch-pass.
 import { createGuestInvitationDispatchRepository } from '../../src/modules/communications/guest-invitation-dispatch.js';
 
 const DATABASE = 'becomuna_test_ws07_http';
-const ISSUER = 'https://identity.test.becomuna.local';
-const AUDIENCE = 'becomuna-api';
-const PASSWORD = 'foundation-test';
-const suppliedRuntimeUrl = process.env['BECOMUNA_RUNTIME_URL'];
-const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
-const runtimeUrl = suppliedRuntimeUrl
-  ? (() => {
-      const url = new URL(suppliedRuntimeUrl);
-      url.pathname = `/${DATABASE}`;
-      return url.toString();
-    })()
-  : `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/${DATABASE}`;
 
 const seeded = (suffix: string) => `f1000000-0000-4000-8000-${suffix}`;
 const ws07 = (n: number) =>
@@ -75,99 +62,13 @@ const LEARNER_EMAIL = 'ada.learner@harbor.example.test';
 const SECOND_LEARNER_EMAIL = 'milo.learner@harbor.example.test';
 const DIGEST_EMAIL = 'teacher.digest@harbor.example.test';
 
-const forbiddenDatabases = new Set([
-  'becomuna_v1',
-  'becomuna_dev',
-  'becomuna_integration',
-]);
-
-function assertDisposable(name: string): void {
-  if (forbiddenDatabases.has(name) || !name.startsWith('becomuna_test_')) {
-    throw new Error(`Refusing to use database ${name}.`);
-  }
-  if (process.env['BECOMUNA_DISPOSABLE'] !== '1') {
-    throw new Error('BECOMUNA_DISPOSABLE=1 is required.');
-  }
-}
-
-function psql(database: string, sql: string, file?: string): string {
-  if (database !== 'postgres') {
-    assertDisposable(database);
-  }
-  const command = file ? ['-f', file] : ['-At', '-c', sql];
-  const prefix = ['-v', 'ON_ERROR_STOP=1', '-X'];
-  if (adminUrl) {
-    const url = new URL(adminUrl);
-    url.pathname = `/${database}`;
-    return execFileSync('psql', [...prefix, '-d', url.toString(), ...command], {
-      encoding: 'utf8',
-    });
-  }
-  return execFileSync(
-    'sudo',
-    ['-u', 'postgres', 'psql', ...prefix, '-d', database, ...command],
-    { encoding: 'utf8' },
-  );
-}
-
-function resetDatabase(): void {
-  assertDisposable(DATABASE);
-  if (suppliedRuntimeUrl && !adminUrl) {
-    throw new Error('An explicit admin URL is required with a runtime URL.');
-  }
-  if (
-    adminUrl &&
-    !['localhost', '127.0.0.1', '[::1]'].includes(new URL(adminUrl).hostname) &&
-    !suppliedRuntimeUrl
-  ) {
-    throw new Error('Remote verification requires an existing runtime URL.');
-  }
-
-  psql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
-  psql('postgres', `CREATE DATABASE ${DATABASE}`);
-  const migrationUrl = adminUrl
-    ? new URL(adminUrl)
-    : new URL(`postgresql:///${DATABASE}`);
-  migrationUrl.pathname = `/${DATABASE}`;
-  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
-    cwd: fileURLToPath(new URL('../../../../', import.meta.url)),
-    env: {
-      ...process.env,
-      MIGRATION_DATABASE_URL: migrationUrl.toString(),
-      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
-    },
-    stdio: 'inherit',
-  });
-  const runtimeSql = suppliedRuntimeUrl
-    ? `GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`
-    : `DO $$ BEGIN
-         CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
-           NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-       EXCEPTION WHEN duplicate_object THEN
-         ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
-       END $$;
-       GRANT becomuna_app TO becomuna_api_runtime;
-       GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`;
-  psql(DATABASE, runtimeSql);
-  psql(
-    DATABASE,
-    '',
-    fileURLToPath(
-      new URL(
-        '../../../../packages/database/schema/fixtures/api_foundation_seed.sql',
-        import.meta.url,
-      ),
-    ),
-  );
-}
-
 /**
  * Provisioned identity, consent and sender records. Provider verification and
  * consent capture have no HTTP route at this revision, so they are fixtures,
  * never invented transport receipts.
  */
 function provisionCommunicationRecords(): void {
-  psql(
+  adminPsql(
     DATABASE,
     `INSERT INTO sender_identities(id,organization_id,channel,address,verified_at)
        VALUES
@@ -206,17 +107,6 @@ function provisionCommunicationRecords(): void {
   );
 }
 
-async function listen(server: Server): Promise<number> {
-  await new Promise<void>((resolve) => {
-    server.listen(0, '127.0.0.1', () => resolve());
-  });
-  const address = server.address();
-  if (!address || typeof address === 'string') {
-    throw new Error('Test server did not bind a TCP port.');
-  }
-  return address.port;
-}
-
 function text(
   row: { [key: string]: unknown } | undefined,
   key: string,
@@ -229,90 +119,22 @@ function text(
 }
 
 function scalar(sql: string): string {
-  return psql(DATABASE, sql).trim();
-}
-
-if (
-  process.env['CI'] === 'true' &&
-  process.env['BECOMUNA_DISPOSABLE'] !== '1'
-) {
-  throw new Error('CI must run the disposable API integration suite.');
+  return adminPsql(DATABASE, sql).trim();
 }
 
 void test(
   'API-E2E-07 WS07 campaign, CRM and survey journeys with SQL readback',
-  {
-    skip:
-      process.env['BECOMUNA_DISPOSABLE'] === '1'
-        ? false
-        : 'disposable database not requested',
-  },
+  disposableRun,
   async () => {
-    resetDatabase();
+    const api = await startDisposableApi({
+      database: DATABASE,
+    });
+    const { client } = api;
+    const signIn = (subject: string, organizationId?: string) =>
+      api.signIn(subject, organizationId);
     provisionCommunicationRecords();
-
-    const { publicKey, privateKey } = await generateKeyPair('RS256', {
-      extractable: true,
-    });
-    const jwk = await exportJWK(publicKey);
-    const published: JWK = {
-      ...jwk,
-      alg: 'RS256',
-      use: 'sig',
-      kid: 'ws07-test',
-    };
-    const jwks = createServer((request, response) => {
-      if (request.url === '/jwks') {
-        response.setHeader('content-type', 'application/json');
-        response.end(JSON.stringify({ keys: [published] }));
-        return;
-      }
-      response.statusCode = 404;
-      response.end();
-    });
-    const jwksPort = await listen(jwks);
-    const app = await createApp(
-      loadConfig({
-        NODE_ENV: 'test',
-        HOST: '127.0.0.1',
-        PORT: '3000',
-        LOG_LEVEL: 'error',
-        DATABASE_URL: runtimeUrl,
-        DATABASE_NAME: DATABASE,
-        DB_POOL_MAX: '3',
-        OIDC_ISSUER: ISSUER,
-        OIDC_AUDIENCE: AUDIENCE,
-        OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
-      }),
-    );
-    await app.listen({ host: '127.0.0.1', port: 0 });
-    const bound = app.server.address();
-    if (!bound || typeof bound === 'string') {
-      throw new Error('API did not bind a TCP port.');
-    }
-    const credentials = credentialStore();
-    const client = createBecomunaClient({
-      baseUrl: `http://127.0.0.1:${bound.port}`,
-      accessToken: credentials.accessToken,
-    });
     const harbor = { 'X-Becomuna-Organization': IDS.organization };
     const organizationPath = { organizationId: IDS.organization };
-    const sign = (subject: string) =>
-      new SignJWT({ sub: subject })
-        .setProtectedHeader({ alg: 'RS256', kid: 'ws07-test' })
-        .setIssuer(ISSUER)
-        .setAudience(AUDIENCE)
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
-    const signIn = async (subject: string) => {
-      const created = await client.POST('/api/v1/auth/sessions', {
-        body: { idToken: await sign(subject) },
-      });
-      assert.equal(created.response.status, 201, subject);
-      credentials.replace(text(created.data, 'credential'));
-      return created.data;
-    };
 
     try {
       // Authority: only Harbor organization staff may use these commands.
@@ -358,7 +180,7 @@ void test(
         end: '2025-02-02',
         currency: 'USD',
       };
-      psql(
+      adminPsql(
         DATABASE,
         `SELECT becomuna_auth.ensure_role_permission(role_id,'reporting_read_status')
          FROM role_assignments
@@ -917,7 +739,7 @@ void test(
       });
       assert.ok([403, 404].includes(foreignMessage.response.status));
       await delay(2_300);
-      psql(
+      adminPsql(
         DATABASE,
         `INSERT INTO contact_suppressions(
            id,organization_id,channel,address,reason,recorded_at
@@ -959,7 +781,7 @@ void test(
       );
       // A future-dated consent cannot authorize a current send. Roll back the
       // controlled fixture change before exercising the ordinary intent path.
-      psql(
+      adminPsql(
         DATABASE,
         `BEGIN;
          DO $$ DECLARE prior consents%ROWTYPE; BEGIN
@@ -1627,13 +1449,13 @@ void test(
 
       // The same SDK-created intent is consumed by a restricted worker, not
       // by an owner connection or an external email service.
-      psql(
+      adminPsql(
         DATABASE,
         `DO $$ BEGIN
            CREATE ROLE becomuna_communications_worker_runtime LOGIN
-             PASSWORD '${PASSWORD}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+             PASSWORD '${RUNTIME_PASSWORD}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
          EXCEPTION WHEN duplicate_object THEN
-           ALTER ROLE becomuna_communications_worker_runtime PASSWORD '${PASSWORD}';
+           ALTER ROLE becomuna_communications_worker_runtime PASSWORD '${RUNTIME_PASSWORD}';
          END $$;
          GRANT becomuna_communications_worker TO becomuna_communications_worker_runtime;
          GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_communications_worker_runtime;`,
@@ -1652,9 +1474,9 @@ void test(
         ),
         'f',
       );
-      const workerUrl = new URL(runtimeUrl);
+      const workerUrl = new URL(api.database.runtimeUrl);
       workerUrl.username = 'becomuna_communications_worker_runtime';
-      workerUrl.password = PASSWORD;
+      workerUrl.password = RUNTIME_PASSWORD;
       const workerDatabase = createDatabase({
         connectionString: workerUrl.toString(),
         databaseName: DATABASE,
@@ -1829,7 +1651,7 @@ void test(
           'f',
         );
         const publicClient = createBecomunaClient({
-          baseUrl: `http://127.0.0.1:${bound.port}`,
+          baseUrl: api.baseUrl,
         });
         for (let attempt = 0; attempt < 2; attempt += 1) {
           const unsubscribed = await publicClient.POST(
@@ -1851,7 +1673,7 @@ void test(
           'multipart/form-data; boundary=oneclick',
         ]) {
           const oneClick = await fetch(
-            `http://127.0.0.1:${bound.port}/api/v1/public/campaign-unsubscribes/${unsubscribeToken}`,
+            `${api.baseUrl}/api/v1/public/campaign-unsubscribes/${unsubscribeToken}`,
             {
               method: 'POST',
               headers: { 'content-type': contentType },
@@ -1905,7 +1727,7 @@ void test(
         const gradeDelivery = scalar(
           `SELECT md5('notification-email:${gradeNotification}')::uuid`,
         );
-        psql(
+        adminPsql(
           DATABASE,
           `INSERT INTO person_contacts(id,person_id,kind,value,verified_at)
            VALUES ('${ws07(0x386)}','${IDS.teacher}','email','${DIGEST_EMAIL}',now());
@@ -2032,7 +1854,7 @@ void test(
         );
         for (let attempt = 0; attempt < 2; attempt += 1) {
           const oneClick = await fetch(
-            `http://127.0.0.1:${bound.port}/api/v1/public/notification-unsubscribes/${digestToken}`,
+            `${api.baseUrl}/api/v1/public/notification-unsubscribes/${digestToken}`,
             {
               method: 'POST',
               headers: {
@@ -2052,7 +1874,7 @@ void test(
           '0',
         );
         const unknownOneClick = await fetch(
-          `http://127.0.0.1:${bound.port}/api/v1/public/notification-unsubscribes/${ws07(0x387)}`,
+          `${api.baseUrl}/api/v1/public/notification-unsubscribes/${ws07(0x387)}`,
           {
             method: 'POST',
             headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -2174,7 +1996,7 @@ void test(
         );
 
         const guestClient = createBecomunaClient({
-          baseUrl: `http://127.0.0.1:${bound.port}`,
+          baseUrl: api.baseUrl,
         });
         const guestView = await guestClient.GET(
           '/api/v1/public/event-invitations/{token}',
@@ -2246,13 +2068,13 @@ void test(
         assert.deepEqual(removedGuest.data?.items, []);
         // The API sends this one itself: its own login takes the sending role
         // for the pass, while requests keep a role that cannot.
-        psql(
+        adminPsql(
           DATABASE,
           `GRANT becomuna_api_email TO becomuna_api_runtime
              WITH INHERIT FALSE, SET TRUE`,
         );
         const apiTarget = {
-          connectionString: runtimeUrl,
+          connectionString: api.database.runtimeUrl,
           databaseName: DATABASE,
           runtimeRole: 'becomuna_api_runtime',
           poolMax: 1,
@@ -2299,7 +2121,7 @@ void test(
         // One click stops invitation email to the address from anyone.
         for (let attempt = 0; attempt < 2; attempt += 1) {
           const stopped = await fetch(
-            `http://127.0.0.1:${bound.port}/api/v1/public/event-invitation-email-stops/${guestToken}`,
+            `${api.baseUrl}/api/v1/public/event-invitation-email-stops/${guestToken}`,
             {
               method: 'POST',
               headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -2309,7 +2131,7 @@ void test(
           assert.equal(stopped.status, 204);
         }
         const unknownStop = await fetch(
-          `http://127.0.0.1:${bound.port}/api/v1/public/event-invitation-email-stops/${randomUUID()}`,
+          `${api.baseUrl}/api/v1/public/event-invitation-email-stops/${randomUUID()}`,
           { method: 'POST' },
         );
         assert.equal(unknownStop.status, 404);
@@ -2327,10 +2149,7 @@ void test(
         await workerDatabase.close();
       }
     } finally {
-      await app.close();
-      await new Promise<void>((resolve, reject) => {
-        jwks.close((error) => (error ? reject(error) : resolve()));
-      });
+      await api.close();
     }
   },
 );

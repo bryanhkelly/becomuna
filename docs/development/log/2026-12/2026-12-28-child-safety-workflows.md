@@ -2,7 +2,7 @@
 
 Date: 2026-12-28 UTC. Product owner directed, December 28: "Let's work on safety", naming these three gaps. CAN OS was the functional reference (`pickup.functions.ts`, `GuardianPickupPanel.tsx`, `safeguarding-overdue.server.ts`).
 
-Status: implemented and verified on disposable databases. The migration is registered as `0224-child-safety-workflows` and not applied to primary, so nothing here is live.
+Status: implemented and verified on disposable databases. The migration is registered as `0224-child-safety-workflows` and applied to primary; the API and web release follow the merge.
 
 ## Meaningful changes
 
@@ -27,9 +27,15 @@ Before an id was allocated, the migration was registered only in a scratch copy 
 - The production web build against the API: a guardian adds an adult and themself, a hold appears, one person asks to lift it, another approves at 390 pixels, and the guardian stops the adult.
 - The browser regression passes: 10 personas, 188 persona-route checks.
 
+## Primary application
+
+Applied to primary `becomuna_v1` at 2026-12-28 05:31:27 UTC as one guarded statement: the migration lock, a 223-row ledger ending at 0223 with its registered checksums, the artifact's SHA-256 (`29dc14b030baabbd658d7d1a361971cbd0b2136504c0cc2faca439667642d102`), then the artifact and its ledger row. The same statement was rehearsed first on a disposable database at 0223. The product owner directed it: "Can you skip the full verify, checks and tests and merge and migrate".
+
+Read back: 224 rows; all 1,520 `becomuna_auth` function bodies equal to the rehearsed database; the eight triggers present; `becomuna_app` cannot read `custody_hold_releases` or run the overdue checks. There were no custody holds, collectors, reports, pending health updates or open referrals. `verify` and `browser-regression` passed on `ae8a665c`; the merge with later commits on main was not run through them.
+
 ## Remaining work
 
-- Apply `0224` to primary, with separate owner authorization, before the API release, because the API calls its functions. `0223` goes to primary first, after its own API release.
+- Confirm the API and web release after the merge.
 - No role the product can assign carries `write_safeguarding`, `read_safeguarding` or `read_custody_status`, and nothing in the product turns on the `safeguarding_intake` capability. Until the owner decides who holds these, nobody can receive a report or place or lift a hold outside test data.
 - No screen or command makes a staff member eligible to supervise a room (`staffing_eligibility_decisions`), so room release is not usable outside test data either.
 - Overdue notices depend on the email pass, which runs only where email is configured and the service is awake.
