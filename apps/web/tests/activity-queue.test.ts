@@ -130,7 +130,7 @@ void test('aggregate diagnostics measure loss without retaining observation iden
     scope,
     permits: () => true,
     newId: () => String(++next),
-    send: async () => ({ status: 'discard' }),
+    send: () => Promise.resolve({ status: 'discard' }),
   });
   for (let i = 0; i < 101; i++) queue.enqueue(observation);
   await queue.flush();

@@ -197,6 +197,7 @@ void test('a command receipt supersedes an older in-flight read', async () => {
   await waitFor(() => assert.ok(signal));
   await act(async () => {
     view.result.current.setData(2);
+    await Promise.resolve();
   });
   assert.equal(signal?.aborted, true);
   await act(async () => {

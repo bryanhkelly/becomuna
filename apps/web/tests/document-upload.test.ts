@@ -183,9 +183,10 @@ void test('cancellation during transfer does not finalize or activate the upload
         purpose: {},
         scans: true,
         signal: controller.signal,
-        transfer: async (_target, _file, signal) => {
+        transfer: (_target, _file, signal) => {
           assert.equal(signal, controller.signal);
           controller.abort();
+          return Promise.resolve();
         },
       },
     ),
