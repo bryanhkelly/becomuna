@@ -62,6 +62,7 @@ export type HostRenderInput = Definition & {
 type Dependencies = {
   resolvePublic: (hostname: string) => Promise<HostPageSource>;
   resolvePreview: (token: string) => Promise<HostPageSource>;
+  resolveMedia: (hostname: string) => Promise<readonly SiteMediaObject[]>;
   // The release integration supplies the exact verified contract binder and
   // one release-local host page cache. Do not infer a renderer from tenant data.
   bindSnapshot: (snapshot: Snapshot) => Definition;
@@ -306,15 +307,9 @@ export function createHostPageDelivery(dependencies: Dependencies) {
     },
     async publicMedia(hostname: string, assetId: string, digest: string) {
       publicBase(hostname);
-      const source = await dependencies.resolvePublic(hostname);
-      if (source.visibility !== 'published' || !dependencies.signMedia)
-        throw unavailable();
-      return readHostMedia(
-        source.snapshot.media,
-        assetId,
-        digest,
-        dependencies.signMedia,
-      );
+      if (!dependencies.signMedia) throw unavailable();
+      const media = await dependencies.resolveMedia(hostname);
+      return readHostMedia(media, assetId, digest, dependencies.signMedia);
     },
   };
 }
