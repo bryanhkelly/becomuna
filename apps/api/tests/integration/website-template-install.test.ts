@@ -6,6 +6,11 @@ import {
   disposableRun,
   startDisposableApi,
 } from './support/disposable-api.js';
+import {
+  fileStore,
+  grantAndAcceptRoles,
+  uploadDocument,
+} from './support/builders.js';
 
 // Platform template installation (0107) and publication of every pack in the
 // pinned composition release through the canonical public routes.
@@ -16,7 +21,6 @@ const IDS = {
   site: 'f1000000-0000-4000-8000-000000000004',
   teacher: 'f1000000-0000-4000-8000-000000000021',
   staff: 'f1000000-0000-4000-8000-000000000026',
-  evidence: 'f5100000-0000-4000-8000-000000000003',
 } as const;
 const INSTALL =
   '/api/v1/organizations/{organizationId}/website-template-releases' as const;
@@ -96,21 +100,6 @@ function scalar(sql: string): string {
 
 // Labelled prerequisite: a reviewed evidence document for publication
 // review. Document intake has no API yet (see test-inventory.json).
-function seedPublicationEvidence(
-  organizationId: string,
-  documentVersionId: string,
-): string {
-  return `INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
-     VALUES('f5100000-0000-4000-8000-000000000001','${organizationId}',
-       'launch/review.pdf','application/pdf',repeat('a',64),'owned');
-   INSERT INTO documents(id,owner_id,title,classification)
-     VALUES('f5100000-0000-4000-8000-000000000002','${organizationId}',
-       'Publication review','internal');
-   INSERT INTO document_versions(id,document_id,revision,asset_id,digest)
-     VALUES('${documentVersionId}','f5100000-0000-4000-8000-000000000002',1,
-       'f5100000-0000-4000-8000-000000000001',repeat('a',64));`;
-}
-
 function field(row: unknown, key: string): string {
   const value = (row as Record<string, unknown> | undefined)?.[key];
   if (typeof value !== 'string' && typeof value !== 'number') {
@@ -120,11 +109,15 @@ function field(row: unknown, key: string): string {
 }
 
 async function session() {
-  const api = await startDisposableApi({ database: DATABASE });
+  const files = fileStore();
+  const api = await startDisposableApi({
+    database: DATABASE,
+    app: files.options,
+  });
   const signIn = async (subject: string) => {
     await api.signIn(subject);
   };
-  return { client: api.client, signIn, close: api.close };
+  return { api, files, client: api.client, signIn, close: api.close };
 }
 
 const headers = { 'X-Becomuna-Organization': IDS.organization };
@@ -391,15 +384,31 @@ void test(
   'every installed pack previews, publishes and serves publicly',
   disposableRun,
   async () => {
-    const { client, signIn, close } = await session();
+    const { api, files, client, signIn, close } = await session();
     try {
-      psql(seedPublicationEvidence(IDS.organization, IDS.evidence));
-      // An independent reviewer, as in the launch journey.
-      psql(`INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-         VALUES('f5100000-0000-4000-8000-000000000099','${IDS.teacher}',
-           'f1000000-0000-4000-8000-0000000000e6',
-           'f1000000-0000-4000-8000-0000000000e1',now())
-         ON CONFLICT DO NOTHING`);
+      // Publication evidence and an independent reviewer, through the API.
+      await signIn('staff-a');
+      const evidence = await uploadDocument(api, files, {
+        organizationId: IDS.organization,
+        operationId: IDS.operation,
+        title: 'Publication review',
+        bytes: Buffer.from('Harbor publication review evidence'),
+        key: 'template-install-evidence',
+      });
+      await grantAndAcceptRoles(api, {
+        organizationId: IDS.organization,
+        grantor: 'staff-a',
+        grantee: 'teacher-a',
+        personId: IDS.teacher,
+        grants: [
+          {
+            assignmentId: 'f5100000-0000-4000-8000-000000000099',
+            roleCode: 'organization_administrator',
+            scopeKind: 'organization',
+            scopeId: IDS.organization,
+          },
+        ],
+      });
       await signIn('staff-a');
       const body = siteReleaseInstallPayload();
       const installed = await client.POST(INSTALL, { params, headers, body });
@@ -499,7 +508,7 @@ void test(
             params: { path: { ...path, websiteId, revisionId } },
             headers,
             body: {
-              evidenceId: IDS.evidence,
+              evidenceId: evidence.versionId,
               idempotencyKey: `template-install-review-${row.code}`,
             },
           },

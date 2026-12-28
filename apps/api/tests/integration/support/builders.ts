@@ -7,8 +7,9 @@
  * docs/engineering/TEST-ARCHITECTURE-STANDARD.md.
  */
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { paths } from '../../../../../packages/sdk/src/index.js';
+import { createR2Storage } from '../../../src/modules/files/storage.js';
 import type { AppOptions, DisposableApi } from './disposable-api.js';
 
 type Api = Pick<DisposableApi, 'client' | 'signIn'>;
@@ -346,4 +347,121 @@ export async function createAccount(
   ok('account completion', created, 201);
   assert.ok(created.data);
   return created.data;
+}
+
+/**
+ * Private object storage and a clean malware scanner for uploads. The test
+ * says which bytes the provider holds before each upload completes.
+ */
+export function fileStore(): {
+  options: Pick<AppOptions, 'fileStorage' | 'fileScanner'>;
+  serve: (bytes: Uint8Array, contentType: string) => void;
+} {
+  let held: { bytes: Uint8Array; contentType: string } = {
+    bytes: new Uint8Array(),
+    contentType: 'application/pdf',
+  };
+  return {
+    options: {
+      fileStorage: createR2Storage(
+        {
+          accountId: 'a'.repeat(32),
+          bucket: 'test-private',
+          accessKeyId: 'test-key',
+          secretAccessKey: 'test-secret',
+          namespace: 'isolated-test',
+        },
+        () =>
+          Promise.resolve(
+            new Response(new Uint8Array(held.bytes), {
+              headers: {
+                'Content-Length': String(held.bytes.length),
+                'Content-Type': held.contentType,
+              },
+            }),
+          ),
+      ),
+      fileScanner: {
+        scan: (object) =>
+          Promise.resolve({
+            provider: 'fixture-scanner',
+            reference: 'fixture-receipt',
+            sha256: object.sha256,
+            verdict: 'clean',
+          }),
+      },
+    },
+    serve(bytes, contentType) {
+      held = { bytes, contentType };
+    },
+  };
+}
+
+/**
+ * Uploads a file and registers it as a new document of the operation, as the
+ * files module's callers do: begin, complete, activate, then declare the
+ * document version. Returns the document and its first version.
+ */
+export async function uploadDocument(
+  api: Api,
+  files: ReturnType<typeof fileStore>,
+  input: {
+    organizationId: string;
+    operationId: string;
+    title: string;
+    bytes: Uint8Array;
+    contentType?: string;
+    key: string;
+  },
+): Promise<{ documentId: string; versionId: string }> {
+  const contentType = input.contentType ?? 'application/pdf';
+  const headers = contextHeaders(input.organizationId);
+  files.serve(input.bytes, contentType);
+  const begun = await api.client.POST('/api/v1/files/uploads', {
+    headers,
+    body: {
+      operationId: input.operationId,
+      contentType,
+      size: input.bytes.length,
+      sha256: createHash('sha256').update(input.bytes).digest('hex'),
+      idempotencyKey: `${input.key}-upload`,
+    },
+  });
+  ok('upload', begun, 200);
+  const uploadId = begun.data?.uploadId ?? '';
+  const params = { path: { operationId: input.operationId, uploadId } };
+  ok(
+    'upload completion',
+    await api.client.POST(
+      '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
+      { params, headers },
+    ),
+    200,
+  );
+  ok(
+    'upload activation',
+    await api.client.POST(
+      '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
+      { params, headers },
+    ),
+    200,
+  );
+  const document = await api.client.POST(
+    '/api/v1/operations/{operationId}/files/documents/versions',
+    {
+      params: { path: { operationId: input.operationId } },
+      headers,
+      body: {
+        uploadId,
+        title: input.title,
+        expectedRevision: 0,
+        idempotencyKey: `${input.key}-document`,
+      },
+    },
+  );
+  ok('document version', document, 200);
+  return {
+    documentId: document.data?.documentId ?? '',
+    versionId: document.data?.versionId ?? '',
+  };
 }

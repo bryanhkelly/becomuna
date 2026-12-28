@@ -36,9 +36,9 @@ export const RAW_WRITE_CEILINGS = {
   'apps/api/tests/integration/integrity-closure.test.ts': 3,
   'apps/api/tests/integration/knowledge-generation-dispatch.test.ts': 3,
   'apps/api/tests/integration/launch-approval.test.ts': 1,
-  'apps/api/tests/integration/launch-conversation.test.ts': 7,
+  'apps/api/tests/integration/launch-conversation.test.ts': 4,
   'apps/api/tests/integration/launch-workflows.test.ts': 23,
-  'apps/api/tests/integration/launch-workspace.test.ts': 4,
+  'apps/api/tests/integration/launch-workspace.test.ts': 1,
   'apps/api/tests/integration/learning-journeys.test.ts': 26,
   'apps/api/tests/integration/marketplace-sites.test.ts': 8,
   'apps/api/tests/integration/my-sites.test.ts': 1,
@@ -56,7 +56,7 @@ export const RAW_WRITE_CEILINGS = {
   'apps/api/tests/integration/shcu-setup.test.ts': 4,
   'apps/api/tests/integration/site-compliance-documents.test.ts': 2,
   'apps/api/tests/integration/site-setup-details.test.ts': 1,
-  'apps/api/tests/integration/website-template-install.test.ts': 8,
+  'apps/api/tests/integration/website-template-install.test.ts': 4,
   'packages/database/schema/fixtures/api_foundation_seed.sql': 64,
 };
 
