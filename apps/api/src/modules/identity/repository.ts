@@ -402,6 +402,70 @@ export function completeSiteSignup(
   );
 }
 
+export async function requestFamilySignup(
+  sql: Sql,
+  input: {
+    id: string;
+    email: string;
+    givenName: string;
+    familyName: string;
+    tokenDigest: string;
+  },
+) {
+  const result = await sql.query<{ issued: boolean }>(
+    'SELECT becomuna_auth.request_family_signup($1,$2,$3,$4,$5) AS issued',
+    [
+      input.id,
+      input.email,
+      input.givenName,
+      input.familyName,
+      input.tokenDigest,
+    ],
+  );
+  return result.rows[0]?.issued === true;
+}
+
+export function completeFamilySignup(
+  sql: Sql,
+  input: {
+    id: string;
+    email: string;
+    tokenDigest: string;
+    personId: string;
+    accountId: string;
+    grantId: string;
+    contactId: string;
+    credentialId: string;
+    identityId: string;
+    credentialHash: string;
+  },
+) {
+  return sql.query<{ issuer: string; subject: string }>(
+    `SELECT issuer, subject
+     FROM becomuna_auth.complete_family_signup($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [
+      input.id,
+      input.email,
+      input.tokenDigest,
+      input.personId,
+      input.accountId,
+      input.grantId,
+      input.contactId,
+      input.credentialId,
+      input.identityId,
+      input.credentialHash,
+    ],
+  );
+}
+
+/** Whether the signed-in person is a guardian or created a family account. */
+export async function actorIsFamily(sql: Sql) {
+  const result = await sql.query<{ family: boolean }>(
+    'SELECT becomuna_auth.actor_is_family() AS family',
+  );
+  return result.rows[0]?.family === true;
+}
+
 export async function issueEmailChallenge(
   sql: Sql,
   email: string,

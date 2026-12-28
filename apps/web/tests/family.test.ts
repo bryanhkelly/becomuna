@@ -87,6 +87,7 @@ void test('an authority counts only for its child, its purpose and its dates', (
     authorityId: 'x',
     personId: 'mila',
     scope: { enrollment: true, health: false },
+    verifiedBy: 'registrar',
     validFrom: '2026-01-01T00:00:00Z',
     validTo: null,
   };

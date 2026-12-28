@@ -1,17 +1,32 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import {
+  assertGuardianAuthorityScope,
+  collectionSchemaOf,
   errorSchema,
+  guardianAuthorityScopeSchema,
   recordSchemaOf,
+  selectedOrganization,
   uuidSchema,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
+import type { ChildInput } from './repository.js';
 import { createPeopleService } from './service.js';
 
 const tags = ['People'];
 const security = [{ bearerAuth: [] }];
 const text = { type: 'string' } as const;
 const nullableText = { type: 'string', nullable: true } as const;
+const childName = {
+  type: 'string',
+  minLength: 1,
+  maxLength: 80,
+  pattern: '^\\S(.*\\S)?$',
+} as const;
+const relationshipSchema = {
+  type: 'string',
+  enum: ['parent', 'legal_guardian', 'foster_parent', 'grandparent', 'other'],
+} as const;
 const nullableUuid = { ...uuidSchema, nullable: true } as const;
 const errors = {
   401: errorSchema,
@@ -400,6 +415,140 @@ export function registerPeopleRoutes(app: FastifyInstance, database: Database) {
         request.params.classId,
         request.params.personId,
         false,
+      ),
+  );
+
+  const childSchema = recordSchemaOf({
+    declarationId: uuidSchema,
+    personId: uuidSchema,
+    authorityId: uuidSchema,
+  });
+  app.put<{ Params: { declarationId: string }; Body: ChildInput }>(
+    '/api/v1/me/children/:declarationId',
+    {
+      schema: {
+        operationId: 'addMyChild',
+        tags,
+        security,
+        description:
+          'Adds a child under 18 who has no account, with a new id the caller chooses. It always creates a new person and never links one a school already recorded. The guardian can apply and register for the child at once; anything else waits until a school confirms the relationship. Repeating it returns the same child.',
+        params: recordSchemaOf({ declarationId: uuidSchema }),
+        body: recordSchemaOf({
+          givenName: childName,
+          familyName: childName,
+          birthDate: { type: 'string', format: 'date' },
+          relationship: relationshipSchema,
+        }),
+        response: { 200: childSchema, 400: errorSchema, ...errors },
+      },
+    },
+    (request) =>
+      service.addMyChild(
+        credential(request),
+        request.params.declarationId,
+        request.body,
+      ),
+  );
+
+  app.get<{
+    Params: { organizationId: string };
+    Querystring: { limit?: number; cursor?: string };
+  }>(
+    '/api/v1/organizations/:organizationId/guardian-declarations',
+    {
+      schema: {
+        operationId: 'listGuardianDeclarations',
+        tags,
+        security,
+        description:
+          'Guardians who added a child themselves and whose relationship the school has not confirmed, for children who applied or are enrolled where the reader decides on enrollment.',
+        params: recordSchemaOf({ organizationId: uuidSchema }),
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            limit: { type: 'integer', minimum: 1, maximum: 99 },
+            cursor: { type: 'string', minLength: 1, maxLength: 200 },
+          },
+        },
+        response: {
+          200: collectionSchemaOf(
+            recordSchemaOf({
+              declarationId: uuidSchema,
+              declaredAt: { type: 'string', format: 'date-time' },
+              relationship: relationshipSchema,
+              guardianId: uuidSchema,
+              guardianGivenName: text,
+              guardianFamilyName: text,
+              guardianEmail: nullableText,
+              learnerId: uuidSchema,
+              learnerGivenName: text,
+              learnerFamilyName: text,
+              birthDate: { type: 'string', format: 'date' },
+              canGrantAll: {
+                type: 'boolean',
+                description:
+                  'Whether the reader may also grant health, custody and learning support.',
+              },
+            }),
+          ),
+          400: errorSchema,
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.guardianDeclarations(
+        credential(request),
+        request.params.organizationId,
+        selectedOrganization(request),
+        request.query,
+      ),
+  );
+
+  app.post<{
+    Params: { organizationId: string; declarationId: string };
+    Body: { authorityId: string; scope: Record<string, unknown> };
+  }>(
+    '/api/v1/organizations/:organizationId/guardian-declarations/:declarationId/confirmation',
+    {
+      preValidation: (request, _reply, done) => {
+        assertGuardianAuthorityScope(request.body?.scope);
+        done();
+      },
+      schema: {
+        operationId: 'confirmGuardianDeclaration',
+        tags,
+        security,
+        description:
+          'Confirms that a guardian who added a child themselves has the relationship they stated, and sets what it covers. It always covers enrollment and replaces the self-declared authority. Repeating it with the same authority id returns the same confirmation.',
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          declarationId: uuidSchema,
+        }),
+        body: recordSchemaOf({
+          authorityId: uuidSchema,
+          scope: guardianAuthorityScopeSchema,
+        }),
+        response: {
+          200: recordSchemaOf({
+            declarationId: uuidSchema,
+            authorityId: uuidSchema,
+            scope: guardianAuthorityScopeSchema,
+            confirmedAt: { type: 'string', format: 'date-time' },
+          }),
+          400: errorSchema,
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.confirmGuardian(
+        credential(request),
+        request.params.organizationId,
+        selectedOrganization(request),
+        request.params.declarationId,
+        request.body,
       ),
   );
 }

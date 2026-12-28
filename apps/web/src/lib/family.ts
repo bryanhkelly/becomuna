@@ -158,6 +158,7 @@ export interface GuardianAuthority {
   authorityId: string;
   personId: string;
   scope: Record<string, unknown>;
+  verifiedBy: string;
   validFrom: string | null;
   validTo: string | null;
 }

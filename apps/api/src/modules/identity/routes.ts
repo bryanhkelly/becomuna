@@ -16,7 +16,11 @@ import {
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import type { EmailProof, EmailPurpose } from './email-challenge.js';
-import type { IdentityService, SiteSignupRequest } from './service.js';
+import type {
+  FamilySignupRequest,
+  IdentityService,
+  SiteSignupRequest,
+} from './service.js';
 
 const sessionSchema = {
   type: 'object',
@@ -335,6 +339,80 @@ export function registerIdentityRoutes(
           ),
         );
     },
+  );
+  app.post<{ Body: FamilySignupRequest }>(
+    '/api/v1/family-signups',
+    {
+      schema: {
+        operationId: 'requestFamilySignup',
+        tags: ['Identity'],
+        description:
+          'Starts creating a personal account for an adult with a family. A code is emailed only when the address can sign up; the answer is the same either way. Nothing is created until the code is redeemed.',
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['email', 'givenName', 'familyName'],
+          properties: { email, givenName: personName, familyName: personName },
+        },
+        response: {
+          202: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['challengeId'],
+            properties: { challengeId: uuidSchema },
+          },
+          ...errors,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .header('Cache-Control', 'no-store')
+        .status(202)
+        .send(await service.requestFamilySignup(request.body, request.ip)),
+  );
+  app.post<{
+    Params: { challengeId: string };
+    Body: { email: string; code: string; accessCode: string };
+  }>(
+    '/api/v1/family-signups/:challengeId/completion',
+    {
+      schema: {
+        operationId: 'completeFamilySignup',
+        tags: ['Identity'],
+        description:
+          'Redeems the emailed code: creates the person, their account and private access code, and signs them in. The account belongs to no organization and enrolls nobody.',
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['challengeId'],
+          properties: { challengeId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['email', 'code', 'accessCode'],
+          properties: {
+            email,
+            code: proof.code,
+            accessCode: { type: 'string', minLength: 12, maxLength: 256 },
+          },
+        },
+        response: { 201: sessionSchema, ...errors, 422: errorSchema },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .header('Cache-Control', 'no-store')
+        .status(201)
+        .send(
+          await service.completeFamilySignup(
+            { ...request.body, challengeId: request.params.challengeId },
+            request.ip,
+            deviceMarker(request),
+          ),
+        ),
   );
   app.post(
     '/api/v1/auth/password-resets',

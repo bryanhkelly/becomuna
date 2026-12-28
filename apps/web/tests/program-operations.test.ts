@@ -28,6 +28,7 @@ void test('enrollment queues follow the authority each one needs', () => {
   assert.deepEqual(availableQueues(['write_enrollment'], 'operation'), [
     'inquiries',
     'applications',
+    'guardians',
     'course-changes',
   ]);
   assert.deepEqual(availableQueues(['write_student_health'], 'operation'), [

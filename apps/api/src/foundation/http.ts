@@ -410,3 +410,13 @@ export function pageOfUuid<T>(
     nextCursor: page.nextCursor ? decodeCursor(page.nextCursor) : null,
   };
 }
+
+/** A selected workspace must be the organization the path names. */
+export function assertOrganization(
+  header: string | undefined,
+  organizationId: string,
+) {
+  if (header && header !== organizationId) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+}

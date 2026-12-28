@@ -180,3 +180,105 @@ export function deleteMyContact(
     [input.sessionId, input.digest, input.contactId],
   );
 }
+
+export type ChildRelationship =
+  'parent' | 'legal_guardian' | 'foster_parent' | 'grandparent' | 'other';
+
+export type ChildInput = {
+  givenName: string;
+  familyName: string;
+  birthDate: string;
+  relationship: ChildRelationship;
+};
+
+/** Adds a child without an account; the adult vouches for the relationship. */
+export function declareChild(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    declarationId: string;
+    personId: string;
+    authorityId: string;
+  } & ChildInput,
+) {
+  return sql.query<{
+    declaration_id: string;
+    person_id: string;
+    authority_id: string;
+  }>(
+    `SELECT declaration_id, person_id, authority_id
+     FROM becomuna_auth.declare_child($1, $2, $3, $4, $5, $6, $7, $8::date, $9)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.declarationId,
+      input.personId,
+      input.authorityId,
+      input.givenName,
+      input.familyName,
+      input.birthDate,
+      input.relationship,
+    ],
+  );
+}
+
+/** Guardians who added a child themselves and wait for a school to confirm. */
+export function guardianDeclarations(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<{
+    declaration_id: string;
+    declared_at: Date;
+    relationship: ChildRelationship;
+    guardian_id: string;
+    guardian_given_name: string;
+    guardian_family_name: string;
+    guardian_email: string | null;
+    learner_id: string;
+    learner_given_name: string;
+    learner_family_name: string;
+    birth_date: string;
+    can_grant_all: boolean;
+  }>(
+    `SELECT declaration_id, declared_at, relationship, guardian_id,
+            guardian_given_name, guardian_family_name, guardian_email,
+            learner_id, learner_given_name, learner_family_name,
+            birth_date::text AS birth_date, can_grant_all
+     FROM becomuna_auth.guardian_declarations_to_confirm($1, $2, $3)`,
+    [organizationId, limit, after],
+  );
+}
+
+export function confirmGuardianDeclaration(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    declarationId: string;
+    authorityId: string;
+    scope: Record<string, unknown>;
+  },
+) {
+  return sql.query<{
+    declaration_id: string;
+    authority_id: string;
+    scope: Record<string, unknown>;
+    confirmed_at: Date;
+  }>(
+    `SELECT declaration_id, authority_id, scope, confirmed_at
+     FROM becomuna_auth.confirm_guardian_declaration($1, $2, $3, $4, $5, $6::jsonb)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.declarationId,
+      input.authorityId,
+      JSON.stringify(input.scope),
+    ],
+  );
+}

@@ -16,7 +16,7 @@ import { publicDocumentLinks } from '../content/public-documents.js';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { unfinishedSite, useMySites, useOpenSite } from '../lib/my-sites.js';
 import { launchStudioHref } from '../lib/site-paths.js';
-import { ApiRequestError, unwrap } from '../lib/api.js';
+import { problemText, unwrap } from '../lib/api-error.js';
 import {
   confirmationChecklist,
   newPasswordErrors,
@@ -39,16 +39,6 @@ function browserTimeZone(): string {
 
 function launchHref(site: { organizationId: string; siteId: string }) {
   return `/organizations/${site.organizationId}/sites/${site.siteId}/launch`;
-}
-
-function problemText(cause: unknown, fallback: string): string {
-  if (cause instanceof TypeError) {
-    return 'Could not reach Becomuna. Check your connection and try again.';
-  }
-  if (cause instanceof ApiRequestError && cause.body?.correlationId) {
-    return `${cause.message} Reference: ${cause.body.correlationId}`;
-  }
-  return cause instanceof Error ? cause.message : fallback;
 }
 
 const subtitle =

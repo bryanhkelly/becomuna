@@ -85,3 +85,14 @@ export function isTransientReadFailure(error: unknown): boolean {
     ['unavailable', 'internal_error', 'rate_limited'].includes(error.body.code)
   );
 }
+
+/** What went wrong on an account form, with the reference support can find. */
+export function problemText(cause: unknown, fallback: string): string {
+  if (cause instanceof TypeError) {
+    return 'Could not reach Becomuna. Check your connection and try again.';
+  }
+  if (cause instanceof ApiRequestError && cause.body?.correlationId) {
+    return `${cause.message} Reference: ${cause.body.correlationId}`;
+  }
+  return cause instanceof Error ? cause.message : fallback;
+}

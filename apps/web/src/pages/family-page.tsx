@@ -9,6 +9,7 @@ import {
 import { GuardianDashboardPage as GuardianDashboardView } from '@becomuna/brentwood/pages';
 import { useEffect } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { AddChild } from '../components/family/add-child.js';
 import { ChildAccess } from '../components/family/child-access.js';
 import { ChildCare } from '../components/family/child-care.js';
 import { ChildClasses } from '../components/family/child-classes.js';
@@ -120,17 +121,26 @@ export function FamilyPage() {
     ) : (
       <ChildPage key={choice.child.personId} child={choice.child} />
     );
-  return <FamilyDirectory learners={children} section={section} />;
+  return (
+    <FamilyDirectory
+      learners={children}
+      section={section}
+      refresh={dependents.refetch}
+    />
+  );
 }
 
 function FamilyDirectory({
   learners,
   section,
+  refresh,
 }: {
   learners: readonly Child[];
   /** The part of a child's page an address asked for before a child. */
   section: ChildSection;
+  refresh: () => Promise<void>;
 }) {
+  const { session } = useSession();
   const classes = useChildClasses();
   return (
     <GuardianDashboardView
@@ -158,7 +168,14 @@ function FamilyDirectory({
         };
       })}
       state={{ kind: 'ready', learner: { name: 'Your family', upcoming: [] } }}
-      tasks={<FamilyApplications />}
+      tasks={
+        <Stack gap="relaxed">
+          {isPersonalContext(session) ? (
+            <AddChild open={!learners.length} onAdded={refresh} />
+          ) : null}
+          <FamilyApplications />
+        </Stack>
+      }
     />
   );
 }

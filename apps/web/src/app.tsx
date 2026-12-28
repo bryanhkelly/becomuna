@@ -59,6 +59,7 @@ import {
   PublicProgramPage,
   AuthCallbackPage,
   PublicDocumentPage,
+  FamilyStartPage,
   SiteNewPage,
 } from './route-pages.js';
 import { publicDocumentLinks } from './content/public-documents.js';
@@ -422,6 +423,12 @@ function SignInPage() {
                     ...new URLSearchParams(remaining),
                     ['access', 'invitation'],
                   ]).toString(),
+              },
+              {
+                id: 'family',
+                prompt: 'Enrolling a child?',
+                label: 'Create a family account',
+                href: '/start/family',
               },
               {
                 id: 'site',
@@ -862,6 +869,14 @@ export function App() {
           element={
             <Suspense fallback={<Spinner label="Loading…" />}>
               <SiteNewPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/start/family"
+          element={
+            <Suspense fallback={<Spinner label="Loading…" />}>
+              <FamilyStartPage />
             </Suspense>
           }
         />

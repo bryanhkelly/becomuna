@@ -411,6 +411,11 @@ export const OperationsPage = lazy(() =>
     default: module.OperationsPage,
   })),
 );
+export const FamilyStartPage = lazy(() =>
+  import('./pages/family-start-page.js').then((module) => ({
+    default: module.FamilyStartPage,
+  })),
+);
 export const SiteNewPage = lazy(() =>
   import('./pages/site-new-page.js').then((module) => ({
     default: module.SiteNewPage,
