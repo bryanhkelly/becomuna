@@ -1,8 +1,8 @@
 # Safety, health and support notices
 
-Date: 2026-12-28 UTC. Product owner directed, December 28: "You should also review and update the safety escalation and notification work as well as the health notifications?" CAN OS was the functional reference. It follows [the child safety workflows](2026-12-28-child-safety-workflows.md) and extends the same unregistered candidate, so one migration id covers both.
+Date: 2026-12-28 UTC. Product owner directed, December 28: "You should also review and update the safety escalation and notification work as well as the health notifications?" CAN OS was the functional reference. It follows [the child safety workflows](2026-12-28-child-safety-workflows.md) and is part of the same migration, `0224-child-safety-workflows`.
 
-Status: implemented and verified on disposable databases. Nothing here is live.
+Status: implemented and verified on disposable databases. Nothing here is live: `0224` is not applied to primary.
 
 ## What the review found
 
@@ -27,16 +27,14 @@ Status: implemented and verified on disposable databases. Nothing here is live.
 
 ## Verification
 
-- `candidates/child-safety-workflows-scenario.sql` covers each time, recipient and exclusion, including a reviewer who is the child's guardian, a guardian with several authorities, an adult learner, an open safeguarding case, and a team with nobody left.
+- `scenarios/child_safety_workflows.sql` covers each time, recipient and exclusion, including a reviewer who is the child's guardian, a guardian with several authorities, an adult learner, an open safeguarding case, and a team with nobody left.
 - `child-safety.test.ts` follows a custody request, a health update and a health visit through the API to the notices of both people.
 - SDK and web tests cover the type, title and destination of every new notice.
-- The candidate was registered in a scratch copy, not committed, to compile and install it and to run these with the existing scenarios and the browser regression.
-
-On this branch, before registration, two SDK tests fail because they read the registered migrations: `email titles and purposes in SQL match the SDK vocabulary` and `the SQL message class agrees with the SDK for every type`. Both pass in the scratch copy.
+- The existing scenarios and the browser regression pass with it.
 
 ## Remaining work
 
-- Everything listed in the first log: the migration id, who holds the safeguarding permissions, and a running email pass.
+- Everything listed in the first log: applying the migration, who holds the safeguarding permissions, and a running email pass.
 - On primary, no role carries `write_student_health` or `write_student_support` either (read-only count, December 28). Until one does, health updates, referrals and lift requests go straight to managers.
 - Support action due dates remind nobody.
 

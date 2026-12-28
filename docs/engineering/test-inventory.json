@@ -739,6 +739,13 @@
       "note": "Commands and projections under the application role; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/child_safety_workflows.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/family_materials.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1088,7 +1095,7 @@
       "layer": "api_integration",
       "rawWriteBaseline": 0,
       "ownHarness": false,
-      "note": "Needs the unregistered candidate child-safety-workflows."
+      "note": ""
     },
     {
       "path": "apps/api/tests/integration/commerce-hosted-checkout.test.ts",

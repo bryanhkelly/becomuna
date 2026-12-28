@@ -125,6 +125,14 @@ EXPECTED_TRIGGERS = {
     # Forward 0206 tells safeguarding reviewers about a report.
     ("safeguarding_reports", "notify_safeguarding_report_received"),
     ("safeguarding_reports", "archive_safeguarding_report_notice"),
+    ("custody_hold_releases", "notify_care_item_answered"),
+    ("custody_hold_releases", "notify_care_item_received"),
+    ("guardian_health_updates", "notify_care_item_answered"),
+    ("guardian_health_updates", "notify_care_item_received"),
+    ("health_visits", "notify_health_visit_recorded"),
+    ("safety_alert_messages", "archive_answered_safety_alert"),
+    ("support_referrals", "notify_care_item_answered"),
+    ("support_referrals", "notify_care_item_received"),
     # Forward 0173 learner journey and admissions notifications.
     ("applications", "notify_admission_application_submitted"),
     ("admission_decisions", "notify_admission_decision"),

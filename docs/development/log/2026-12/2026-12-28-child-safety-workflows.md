@@ -2,11 +2,11 @@
 
 Date: 2026-12-28 UTC. Product owner directed, December 28: "Let's work on safety", naming these three gaps. CAN OS was the functional reference (`pickup.functions.ts`, `GuardianPickupPanel.tsx`, `safeguarding-overdue.server.ts`).
 
-Status: implemented and verified on disposable databases. The migration is an unregistered candidate, so nothing here is live.
+Status: implemented and verified on disposable databases. The migration is registered as `0224-child-safety-workflows` and not applied to primary, so nothing here is live.
 
 ## Meaningful changes
 
-- **Database.** `candidates/child-safety-workflows.sql`, with its model addition in `child-safety-workflows-model.json`.
+- **Database.** Migration `0224-child-safety-workflows`.
   - `pickup_authorizations` gains `relationship` and `revoked_by`; `custody_holds` gains `operation_id`; `custody_hold_releases` is new, without direct table access.
   - `authorize_pickup_collector`, `revoke_pickup_collector` and `my_pickup_collectors` for guardians. A named adult becomes a person with no account and no role.
   - `list_custody_holds`, `request_custody_hold_release` and `decide_custody_hold_release` for the safeguarding team. A table constraint, not only the command, refuses an approval by the person who asked.
@@ -19,19 +19,17 @@ Telling managers about a report nobody has taken up goes further than CAN OS, wh
 
 ## Verification
 
-The candidate was registered in a scratch copy as `0223-child-safety-workflows` to compile, install and test it. That id belongs to other work; the copy was not committed.
+Before an id was allocated, the migration was registered only in a scratch copy to compile, install and test it.
 
 - Fresh installation, historical upgrade and the compiled catalog match, and every existing scenario passes.
-- `candidates/child-safety-workflows-scenario.sql`, under the restricted role: who may add, stop, list, ask and approve, including another guardian, a former guardian, a guardian without custody, the child, staff, an administrator and another organization; repeats and changed repeats; a hold that has not started; each stage of an overdue report, a guardian who also manages, and a team with nobody left.
+- `scenarios/child_safety_workflows.sql`, under the restricted role: who may add, stop, list, ask and approve, including another guardian, a former guardian, a guardian without custody, the child, staff, an administrator and another organization; repeats and changed repeats; a hold that has not started; each stage of an overdue report, a guardian who also manages, and a team with nobody left.
 - `child-safety.test.ts`, through the API and SDK with the shared harness and no direct writes. It does not cover overdue notices, because no caller can file a report or make one hours old; the SQL scenario does. `reference-workflows`, `instruction-delivery`, `communications-journeys`, `organization-journeys` and `private-messages` pass on the same schema.
 - The production web build against the API: a guardian adds an adult and themself, a hold appears, one person asks to lift it, another approves at 390 pixels, and the guardian stops the adult.
 - The browser regression passes: 10 personas, 188 persona-route checks.
 
-On this branch, before registration, `child-safety.test.ts` and two SDK tests fail because they need the migration; the [later log](2026-12-28-safety-and-health-notices.md) names them. The integration tests that read release collectors or run the email pass need it too.
-
 ## Remaining work
 
-- Allocate an id on main after `0223`, register the candidate and run both CI jobs. It goes to primary before the API release, because the API calls its functions.
+- Apply `0224` to primary, with separate owner authorization, before the API release, because the API calls its functions. `0223` goes to primary first, after its own API release.
 - No role the product can assign carries `write_safeguarding`, `read_safeguarding` or `read_custody_status`, and nothing in the product turns on the `safeguarding_intake` capability. Until the owner decides who holds these, nobody can receive a report or place or lift a hold outside test data.
 - No screen or command makes a staff member eligible to supervise a room (`staffing_eligibility_decisions`), so room release is not usable outside test data either.
 - Overdue notices depend on the email pass, which runs only where email is configured and the service is awake.

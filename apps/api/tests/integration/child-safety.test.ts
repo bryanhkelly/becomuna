@@ -16,7 +16,7 @@ const teacherId = 'f1000000-0000-4000-8000-000000000021';
 const guardianId = 'f1000000-0000-4000-8000-000000000022';
 
 // The stages of an overdue report need a report hours old, which no caller can
-// make. candidates/child-safety-workflows-scenario.sql proves them.
+// make. scenarios/child_safety_workflows.sql proves them.
 void test(
   'A guardian names who may collect a child, and lifting a custody hold takes two people',
   disposableRun,

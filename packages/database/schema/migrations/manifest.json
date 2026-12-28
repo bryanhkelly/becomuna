@@ -2261,6 +2261,16 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0223-exact-retries-and-conference-overlap and recorded its artifact checksum",
       "skippedMessage": "skipped 0223-exact-retries-and-conference-overlap; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0224-child-safety-workflows",
+      "sql": "0224-child-safety-workflows.sql",
+      "modelSha256": "b176dfff73e2743ca75e4935d3c7ecef6e542b9fe9f5d3183351d10484570827",
+      "schemaSha256": "29dc14b030baabbd658d7d1a361971cbd0b2136504c0cc2faca439667642d102",
+      "artifact": "../forward/0224-child-safety-workflows.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0224-child-safety-workflows and recorded its artifact checksum",
+      "skippedMessage": "skipped 0224-child-safety-workflows; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -1,6 +1,5 @@
 -- Child pickup, lifting custody holds and overdue safeguarding reports
--- (WS-PRODUCT-COHESION, product-owner directed, December 28). Unregistered
--- candidate: it holds no migration id until one is allocated on main.
+-- (WS-PRODUCT-COHESION, product-owner directed, December 28).
 --
 -- 1. A guardian with custody authority says who may collect their child, and
 --    can stop it. Until now nothing in the product could write a pickup
