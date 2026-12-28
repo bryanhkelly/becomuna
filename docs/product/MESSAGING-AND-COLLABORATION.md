@@ -18,6 +18,18 @@ Threads, replies, read state, contextual Class/lesson/Study Group correspondence
 
 One message engine. Study Groups own membership and lifecycle, not separate message storage. Explicit recipients and dynamic membership are distinct. Organization access alone does not authorize correspondence. Staff write to staff of the same organization and to the learners and guardians their role covers; guardians to their child and the child's staff; adult learners to their staff, guardians and adult classmates. A learner under 18, or with no birth date on file, never writes privately with another learner. When the relationship ends, both can read and neither can send. Anyone can report a message; staff cannot be blocked. Notifications name nobody. Notification intent is not provider delivery. Optional notification email and digests carry a one-click unsubscribe link to a public page as well as the unsubscribe headers.
 
+### Messages page
+
+One page, [`MessagesPage`](../../apps/web/src/pages/internal-messages-page.tsx), with the same conversations seen two ways.
+
+- **Mailboxes** are Inbox, Unread, Follow up, Sent and Announcements. A message only its author has written stays in Sent until someone answers. Opening a conversation reads it; Follow up and Mark as unread are private to the reader.
+- **Classes** are channels with Discussion and Announcements. A class discussion is a post, and its replies are a thread beside it. Readers do not make folders or tags; the class tag comes from the conversation.
+- **Who can read it** is said above every reply and before a new message is sent, and the button names them.
+- **Names** open the person or class over the page. Class staff are named to their class. A learner without a site display name stays a participant to classmates.
+- **Safety** appears only to the safeguarding team, above Inbox, with a count. Rows name nobody until opened, and someone takes an alert up before replying. It is another way into the same alerts and cases, and never part of the inbox, its search or a class. Learners always have Get help; staff report a concern from the conversation's menu.
+
+A guardian's own version of this page is not designed. They read a child's messages in My Family.
+
 ## Lifecycle
 
 Create authorized context/thread, send/reply, read, moderate or close; campaign consent/suppression and provider evidence follow their own lifecycle.

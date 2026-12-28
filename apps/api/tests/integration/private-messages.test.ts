@@ -98,6 +98,7 @@ void test(
            SELECT gen_random_uuid(),'${teacherId}',becomuna_auth.ensure_role('teacher','Teacher'),e.id,now()-interval '1 day'
            FROM entity_refs e WHERE e.operation_id='${operation}' AND e.kind='operation';
          SELECT becomuna_auth.ensure_role_permission(becomuna_auth.ensure_role('teacher','Teacher'),'read_learner');
+         SELECT becomuna_auth.ensure_role_permission(becomuna_auth.ensure_role('teacher','Teacher'),'manage_delivery');
          INSERT INTO enrollments(id,person_id,deployment_id,state,starts_at) VALUES('${enrollment}','${learnerId}','${deployment}','active',now()-interval '1 day');
          INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id)
            VALUES(gen_random_uuid(),'${classId}','${enrollment}','${learnerId}','active','noncredit',now()-interval '1 day','${deployment}','${operation}');`,
@@ -210,6 +211,100 @@ void test(
         { ...thread, body: { body: 'Red clay', idempotencyKey: randomUUID() } },
       );
       assert.equal(reply.response.status, 200, JSON.stringify(reply.error));
+      // The inbox says who and what, and each reader's marks are their own.
+      const readInbox = async () => {
+        const read = await client.GET('/api/v1/me/communication-threads', {
+          headers,
+          params: { query: { limit: 50 } },
+        });
+        return read.data?.items.find((item) => item.threadId === threadId);
+      };
+      const mark = (body: { followUp?: boolean; unread?: boolean }) =>
+        client.PUT('/api/v1/me/communication-threads/{threadId}/mark', {
+          ...thread,
+          body,
+        });
+      const markRead = () =>
+        client.POST('/api/v1/me/communication-threads/{threadId}/read', thread);
+      as(learner);
+      const waiting = await readInbox();
+      assert.equal(waiting?.peerId, teacherId);
+      assert.equal(waiting?.peerName, 'Theo Lovelace');
+      assert.equal(waiting?.messageCount, 2);
+      assert.equal(waiting?.unreadCount, 1);
+      assert.equal(waiting?.firstMessage?.body, 'Hello');
+      assert.equal(waiting?.lastMessage?.body, 'Red clay');
+      assert.equal(waiting?.ownMessage?.body, 'Hello');
+      assert.equal((await markRead()).response.status, 200);
+      assert.equal((await readInbox())?.unreadCount, 0);
+      assert.equal(
+        (await mark({ followUp: true, unread: true })).response.status,
+        200,
+      );
+      const marked = await readInbox();
+      assert.deepEqual([marked?.followUp, marked?.markedUnread], [true, true]);
+      assert.equal((await markRead()).response.status, 200);
+      const opened = await readInbox();
+      assert.deepEqual([opened?.followUp, opened?.markedUnread], [true, false]);
+      const learnerClasses = await client.GET('/api/v1/me/message-classes', {
+        headers,
+      });
+      assert.deepEqual(
+        learnerClasses.data?.items.map((item) => [
+          item.classId,
+          item.title,
+          item.teaches,
+        ]),
+        [[classId, 'Clay', false]],
+      );
+      // Someone outside the conversation cannot mark it, or learn it exists.
+      as(admin1);
+      assert.equal((await mark({ followUp: true })).response.status, 404);
+      assert.equal((await markRead()).response.status, 404);
+      // Nobody reads classes or announcements signed out.
+      credentials.replace('');
+      const signedOut = await Promise.all([
+        client.GET('/api/v1/me/message-classes', { headers }),
+        client.GET('/api/v1/me/class-announcements', { headers }),
+      ]);
+      assert.deepEqual(
+        signedOut.map((result) => result.response.status),
+        [401, 401],
+      );
+      as(teacher);
+      assert.equal((await readInbox())?.followUp, false);
+      assert.deepEqual(
+        (
+          await client.GET('/api/v1/me/message-classes', { headers })
+        ).data?.items.map((item) => [item.classId, item.teaches]),
+        [[classId, true]],
+      );
+      const announcementList = await client.GET(
+        '/api/v1/me/class-announcements',
+        { headers, params: { query: { limit: 50 } } },
+      );
+      assert.deepEqual(announcementList.data?.items, []);
+      // Class staff are named to their class without a site display name.
+      const post = await client.POST('/api/v1/classes/{classId}/discussions', {
+        headers,
+        params: { path: { classId: classId ?? '' } },
+        body: {
+          subject: 'Boots',
+          body: 'The yard is muddy',
+          idempotencyKey: randomUUID(),
+        },
+      });
+      assert.equal(post.response.status, 200, JSON.stringify(post.error));
+      as(learner);
+      const classPost = (
+        await client.GET('/api/v1/me/communication-threads', {
+          headers,
+          params: { query: { limit: 50 } },
+        })
+      ).data?.items.find((item) => item.subject === 'Boots');
+      assert.equal(classPost?.classTitle, 'Clay');
+      assert.equal(classPost?.firstMessage?.authorName, 'Theo Lovelace');
+      as(teacher);
       const block = (blocked: boolean) =>
         client.PUT('/api/v1/me/communication-threads/{threadId}/block', {
           ...thread,
@@ -411,7 +506,11 @@ void test(
         headers,
         params: { query: { limit: 50 } },
       });
-      assert.equal(threads.data?.items.length, 1, 'only the ordinary thread');
+      assert.deepEqual(
+        threads.data?.items.map((item) => item.subject).sort(),
+        ['Boots', 'Clay'],
+        'only the ordinary conversations',
+      );
       // Someone who has left the team finds nothing.
       psql(
         `UPDATE role_assignments SET revoked_at=now() WHERE person_id='${teacherId}'`,

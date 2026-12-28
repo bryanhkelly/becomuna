@@ -50845,6 +50845,77 @@
       "verbs": "Confirm, withdraw",
       "history": "Withdrawal keeps the row; each command records an audit event",
       "security": "No direct table access; written only by governed functions"
+    },
+    "communication_thread_marks": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "One person's private reminder on a conversation: follow up, or keep showing it as unread",
+      "introduced_by_forward": "0240-message-inbox.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "thread_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "communication_threads.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "follow_up",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "marked_unread",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "changed_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "unique": [
+        [
+          "thread_id",
+          "person_id"
+        ]
+      ],
+      "constraints": [
+        "Visible only to the person who set it; never changes a read receipt"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "communication_thread_marks_person_idx",
+          "columns": [
+            "person_id"
+          ]
+        }
+      ],
+      "verbs": "Written by set_internal_thread_mark and mark_internal_thread_read",
+      "history": "The current state only",
+      "security": "No direct table access; other participants are not told"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -51294,6 +51365,7 @@
     "tutoring_packages": "module",
     "tutoring_assignments": "module",
     "tutoring_sessions": "module",
-    "material_purchase_retry_keys": "module"
+    "material_purchase_retry_keys": "module",
+    "communication_thread_marks": "module"
   }
 }

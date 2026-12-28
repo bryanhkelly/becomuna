@@ -2,8 +2,10 @@ import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import {
+  collectionSchemaOf,
   errorSchema,
   idempotencyKeySchema,
+  pageQuerySchema,
   recordSchemaOf,
   uuidSchema,
 } from '../../foundation/http.js';
@@ -80,6 +82,41 @@ export function registerAnnouncementRoutes(
 ) {
   const app = server.withTypeProvider<SchemaTypes>();
   const service = createAnnouncementService(database);
+
+  app.get(
+    '/api/v1/me/class-announcements',
+    {
+      schema: {
+        ...shared,
+        operationId: 'listMyClassAnnouncements',
+        querystring: pageQuerySchema,
+        response: {
+          200: collectionSchemaOf(
+            recordSchemaOf({
+              announcementId: uuidSchema,
+              classId: uuidSchema,
+              classTitle: text,
+              authorPersonId: uuidSchema,
+              authorName: text,
+              title: text,
+              body: text,
+              publishedAt: instantSchema,
+              isOwn: { type: 'boolean' },
+              /** Marks it read; absent on the reader's own. */
+              notificationId: { ...uuidSchema, nullable: true },
+              unread: { type: 'boolean' },
+            }),
+          ),
+          ...errors,
+        },
+      },
+    },
+    async (request) =>
+      service.mine(
+        bearerCredential(request.headers.authorization),
+        request.query,
+      ),
+  );
 
   app.get(
     '/api/v1/classes/:classId/announcements',
