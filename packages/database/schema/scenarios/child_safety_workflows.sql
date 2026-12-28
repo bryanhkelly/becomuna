@@ -241,7 +241,7 @@ SELECT becomuna_auth.ensure_role_permission(r.id, 'write_safeguarding') FROM rol
 INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) SELECT gen_random_uuid(),pg_temp.k(n),r.id,pg_temp.k(scope),now()-interval '1 day'
   FROM (VALUES (10,'organization_administrator',101),(12,'teacher',104)) v(n,code,scope) JOIN roles r ON r.code=v.code;
 CREATE FUNCTION pg_temp.alerted(p_report integer) RETURNS text LANGUAGE sql AS $$
-  SELECT coalesce(string_agg(p.given_name||':'||coalesce(n.payload->>'stage','new'),',' ORDER BY p.given_name),'') FROM notifications n JOIN persons p ON p.id=n.person_id
+  SELECT coalesce(string_agg(p.given_name||':'||coalesce(n.payload->>'stage','new'),',' ORDER BY p.given_name, coalesce(n.payload->>'stage','new')),'') FROM notifications n JOIN persons p ON p.id=n.person_id
   WHERE n.payload->>'source'='safety_alert' AND n.payload->>'reportId'=pg_temp.k(p_report)::text AND n.state='unread' $$;
 SET CONSTRAINTS safety_alerts_report_id_fkey DEFERRED;
 INSERT INTO safety_alerts(id,report_id,about_id) VALUES (pg_temp.k(1401),pg_temp.k(1400),NULL);
