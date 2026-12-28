@@ -34,6 +34,10 @@ export const notificationCategories = [
 ] as const;
 export type NotificationCategory = (typeof notificationCategories)[number];
 
+/** `overdue` goes to the people who can act, `unattended` to managers. */
+export type WaitingStage = 'overdue' | 'unattended';
+const waitingStages = ['overdue', 'unattended'] as const;
+
 export type NotificationSubject =
   | { type: 'conference_booking'; bookingId: string }
   | {
@@ -107,7 +111,13 @@ export type NotificationSubject =
       messageId: string;
     }
   | { type: 'private_message'; threadId: string; messageId: string }
-  | { type: 'safety_alert'; operationId: string; reportId: string }
+  | {
+      type: 'safety_alert';
+      operationId: string;
+      reportId: string;
+      /** Set while a learner waits: `unattended` tells a manager. */
+      stage?: WaitingStage;
+    }
   | { type: 'safety_alert_reply'; reportId: string }
   | { type: 'message_reported'; organizationId: string; reportId: string }
   | {
@@ -117,7 +127,41 @@ export type NotificationSubject =
       family: boolean;
     }
   | { type: 'organization_alert'; organizationId: string; alertId: string }
-  | { type: 'safeguarding_report'; operationId: string; reportId: string }
+  | {
+      type: 'safeguarding_report';
+      operationId: string;
+      reportId: string;
+      /** Set when nobody took the report up: `unattended` tells a manager. */
+      stage?: WaitingStage;
+    }
+  | {
+      /** Something staff must act on; it says nothing from the record. */
+      type:
+        | 'health_update_submitted'
+        | 'support_referral_submitted'
+        | 'custody_release_requested';
+      itemId: string;
+      operationId: string;
+      stage?: WaitingStage;
+    }
+  | {
+      type: 'health_update_reviewed';
+      itemId: string;
+      learnerId: string;
+      state: 'accepted' | 'returned';
+      family: boolean;
+    }
+  | { type: 'health_visit_recorded'; itemId: string; learnerId: string }
+  | {
+      type: 'support_referral_answered';
+      itemId: string;
+      state: 'accepted' | 'declined' | 'completed';
+    }
+  | {
+      type: 'custody_release_decided';
+      itemId: string;
+      state: 'approved' | 'declined';
+    }
   | {
       type: 'report_card';
       event: 'published' | 'corrected';
@@ -430,6 +474,48 @@ export const notificationTypes: Readonly<
     category: 'Community',
     messageClass: 'emergency',
   },
+  health_update_submitted: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'health.update.submitted' },
+    category: 'Learning',
+    messageClass: 'action_required',
+  },
+  health_update_reviewed: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'health.update.reviewed' },
+    category: 'Learning',
+    messageClass: 'transactional',
+  },
+  health_visit_recorded: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'health.visit.recorded' },
+    category: 'Learning',
+    messageClass: 'action_required',
+  },
+  support_referral_submitted: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'support.referral.submitted' },
+    category: 'Learning',
+    messageClass: 'action_required',
+  },
+  support_referral_answered: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'support.referral.answered' },
+    category: 'Learning',
+    messageClass: 'transactional',
+  },
+  custody_release_requested: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'custody.release.requested' },
+    category: 'Learning',
+    messageClass: 'action_required',
+  },
+  custody_release_decided: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'custody.release.decided' },
+    category: 'Learning',
+    messageClass: 'transactional',
+  },
   safeguarding_report: {
     kind: 'safety',
     producerKey: { field: 'source', value: 'safeguarding_report' },
@@ -631,6 +717,33 @@ export function producedNotificationCategories(): NotificationCategory[] {
   );
   return notificationCategories.filter((category) => used.has(category));
 }
+
+const careRequestTypes = {
+  'health.update.submitted': 'health_update_submitted',
+  'support.referral.submitted': 'support_referral_submitted',
+  'custody.release.requested': 'custody_release_requested',
+} as const;
+
+const careRequestTitles: Record<
+  (typeof careRequestTypes)[keyof typeof careRequestTypes],
+  Record<WaitingStage | 'new', string>
+> = {
+  health_update_submitted: {
+    new: 'Health update to review',
+    overdue: 'Health update still waiting',
+    unattended: 'Health update not reviewed',
+  },
+  support_referral_submitted: {
+    new: 'New support referral',
+    overdue: 'Support referral still waiting',
+    unattended: 'Support referral not taken up',
+  },
+  custody_release_requested: {
+    new: 'Custody hold request to review',
+    overdue: 'Custody hold request still waiting',
+    unattended: 'Custody hold request not reviewed',
+  },
+};
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined;
@@ -964,8 +1077,68 @@ export function classifyNotification(notification: {
   if (kind === 'safety' && source === 'safety_alert') {
     const operationId = text(payload['operationId']);
     const reportId = text(payload['reportId']);
+    const stage = oneOf(payload['stage'], waitingStages);
+    if (payload['stage'] !== undefined && !stage) return undefined;
     return operationId && reportId
-      ? { type: 'safety_alert', operationId, reportId }
+      ? {
+          type: 'safety_alert',
+          operationId,
+          reportId,
+          ...(stage ? { stage } : {}),
+        }
+      : undefined;
+  }
+  if (kind === 'workflow' && event && event in careRequestTypes) {
+    const itemId = text(payload['itemId']);
+    const operationId = text(payload['operationId']);
+    const stage = oneOf(payload['stage'], waitingStages);
+    if (payload['stage'] !== undefined && !stage) return undefined;
+    return itemId && operationId
+      ? {
+          type: careRequestTypes[event as keyof typeof careRequestTypes],
+          itemId,
+          operationId,
+          ...(stage ? { stage } : {}),
+        }
+      : undefined;
+  }
+  if (kind === 'workflow' && event === 'health.update.reviewed') {
+    const itemId = text(payload['itemId']);
+    const learnerId = text(payload['learnerId']);
+    const state = oneOf(payload['state'], ['accepted', 'returned'] as const);
+    return itemId && learnerId && state
+      ? {
+          type: 'health_update_reviewed',
+          itemId,
+          learnerId,
+          state,
+          family: payload['family'] === true,
+        }
+      : undefined;
+  }
+  if (kind === 'workflow' && event === 'health.visit.recorded') {
+    const itemId = text(payload['itemId']);
+    const learnerId = text(payload['learnerId']);
+    return itemId && learnerId
+      ? { type: 'health_visit_recorded', itemId, learnerId }
+      : undefined;
+  }
+  if (kind === 'workflow' && event === 'support.referral.answered') {
+    const itemId = text(payload['itemId']);
+    const state = oneOf(payload['state'], [
+      'accepted',
+      'declined',
+      'completed',
+    ] as const);
+    return itemId && state
+      ? { type: 'support_referral_answered', itemId, state }
+      : undefined;
+  }
+  if (kind === 'workflow' && event === 'custody.release.decided') {
+    const itemId = text(payload['itemId']);
+    const state = oneOf(payload['state'], ['approved', 'declined'] as const);
+    return itemId && state
+      ? { type: 'custody_release_decided', itemId, state }
       : undefined;
   }
   if (kind === 'message' && source === 'safety_alert_reply') {
@@ -1001,8 +1174,15 @@ export function classifyNotification(notification: {
   if (kind === 'safety' && source === 'safeguarding_report') {
     const operationId = text(payload['operationId']);
     const reportId = text(payload['reportId']);
+    const stage = oneOf(payload['stage'], waitingStages);
+    if (payload['stage'] !== undefined && !stage) return undefined;
     return operationId && reportId
-      ? { type: 'safeguarding_report', operationId, reportId }
+      ? {
+          type: 'safeguarding_report',
+          operationId,
+          reportId,
+          ...(stage ? { stage } : {}),
+        }
       : undefined;
   }
   if (kind === 'academic' && source === 'report_card') {
@@ -1110,7 +1290,31 @@ export function notificationTitle(subject: NotificationSubject): string {
     case 'safety_alert_reply':
       return 'New message';
     case 'safety_alert':
-      return 'Safety alert needs attention';
+      return subject.stage === 'overdue'
+        ? 'Safety alert still waiting'
+        : subject.stage === 'unattended'
+          ? 'Safety alert not answered'
+          : 'Safety alert needs attention';
+    case 'health_update_submitted':
+    case 'support_referral_submitted':
+    case 'custody_release_requested':
+      return careRequestTitles[subject.type][subject.stage ?? 'new'];
+    case 'health_update_reviewed':
+      return subject.state === 'accepted'
+        ? 'Health update accepted'
+        : 'Health update returned';
+    case 'health_visit_recorded':
+      return 'Health visit recorded';
+    case 'support_referral_answered':
+      return subject.state === 'accepted'
+        ? 'Support referral accepted'
+        : subject.state === 'declined'
+          ? 'Support referral declined'
+          : 'Support referral completed';
+    case 'custody_release_decided':
+      return subject.state === 'approved'
+        ? 'Custody hold lifted'
+        : 'Custody hold kept';
     case 'message_reported':
       return 'Message reported';
     case 'class_announcement':
@@ -1118,7 +1322,11 @@ export function notificationTitle(subject: NotificationSubject): string {
     case 'organization_alert':
       return 'Urgent notice';
     case 'safeguarding_report':
-      return 'New safety report to review';
+      return subject.stage === 'overdue'
+        ? 'Safety report still waiting'
+        : subject.stage === 'unattended'
+          ? 'Safety report not taken up'
+          : 'New safety report to review';
     case 'admission_submitted':
       return 'New application to review';
     case 'admission_decided':

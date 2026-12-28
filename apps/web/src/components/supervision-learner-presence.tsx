@@ -239,9 +239,9 @@ function LearnerRelease({
     <>
       {blockedRelease ? (
         <Notice tone="attention">
-          No verified collector is available for this learner. Record or review
-          custody holds and guardian authorizations in Student Services before
-          attempting release.
+          Nobody may collect this learner now. Either no guardian has added an
+          adult, which they do in My Family, or a custody hold is in effect.
+          Keep the learner with you and contact the site lead.
         </Notice>
       ) : null}
       <LearnerReleasePanel
@@ -249,6 +249,7 @@ function LearnerRelease({
         adults={items.map((item) => ({
           id: item.authorizationId,
           name: `${item.givenName} ${item.familyName}`,
+          ...(item.relationship ? { relationship: item.relationship } : {}),
         }))}
         adultId={authorizationId}
         onAdultChange={(id) => {

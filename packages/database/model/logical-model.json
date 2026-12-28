@@ -12050,6 +12050,17 @@
           "name": "revoked_at",
           "type": "timestamptz",
           "nullable": true
+        },
+        {
+          "name": "relationship",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "revoked_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
         }
       ],
       "constraints": [
@@ -12075,6 +12086,11 @@
           "name": "pickup_authorizations_positive_validity",
           "kind": "check",
           "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        },
+        {
+          "name": "pickup_authorizations_relationship_length",
+          "kind": "check",
+          "expression": "relationship IS NULL OR char_length(btrim(relationship)) BETWEEN 1 AND 60"
         }
       ]
     },
@@ -12120,6 +12136,12 @@
           "name": "valid_to",
           "type": "timestamptz",
           "nullable": true
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "operations.id"
         }
       ],
       "constraints": [
@@ -12127,7 +12149,8 @@
       ],
       "index_candidates": [
         "dependent_id",
-        "recorded_by"
+        "recorded_by",
+        "operation_id"
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Effective dates and revocation; no overwrite of historical interval",
@@ -48769,6 +48792,118 @@
           ]
         }
       ]
+    },
+    "custody_hold_releases": {
+      "domain": "04 SIS and operations",
+      "meaning": "A request to lift a custody hold and the second person's decision",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "hold_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "custody_holds.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "requested_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "requested_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "basis",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "court_order",
+            "guardian_agreement",
+            "emergency_over",
+            "recorded_in_error"
+          ]
+        },
+        {
+          "name": "evidence",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "requested",
+            "approved",
+            "declined"
+          ]
+        },
+        {
+          "name": "decided_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "decision_note",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "One open request per hold",
+        "The person who approves is not the person who asked"
+      ],
+      "structured_constraints": [
+        {
+          "name": "custody_hold_releases_second_person",
+          "kind": "check",
+          "expression": "state <> 'approved' OR decided_by <> requested_by"
+        },
+        {
+          "name": "custody_hold_releases_one_open",
+          "kind": "partial_unique",
+          "columns": [
+            "hold_id"
+          ],
+          "predicate": "state = 'requested'"
+        }
+      ],
+      "index_candidates": [
+        "hold_id",
+        "operation_id",
+        "requested_by",
+        "decided_by"
+      ],
+      "verbs": "Written by request_custody_hold_release and decide_custody_hold_release",
+      "history": "Never deleted; a decision is final",
+      "security": "No direct table access",
+      "introduced_by_forward": "0224-child-safety-workflows.sql"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

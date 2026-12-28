@@ -13,6 +13,8 @@ import {
   useAdministrationForm,
 } from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
+import { CustodyHolds } from '../components/custody-holds.js';
+import { custodyHoldsPath } from '../lib/child-release.js';
 import { SupportWorkspace } from '../components/student-support/support-workspace.js';
 import {
   enrollmentQueuePath,
@@ -110,8 +112,10 @@ export function StudentServicesPage() {
       capability,
     ),
   );
-  // The support caseload, or one learner's support, in place of the commands.
+  // The support caseload, one learner's support or the custody holds, in
+  // place of the commands.
   if (params.get('section') === 'support') return <SupportWorkspace />;
+  if (params.get('section') === 'custody-holds') return <CustodyHolds />;
   if (!operationId || (!canRead && !canPickup)) {
     return <StudentServicesView frameId="main-content" access="unavailable" />;
   }
@@ -246,7 +250,9 @@ function StudentServices({
     <StudentServicesView
       frameId="main-content"
       access="operational"
-      {...(canManageSupport(capabilities) || reviewsHealth(capabilities)
+      {...(canManageSupport(capabilities) ||
+      reviewsHealth(capabilities) ||
+      canSafeguard
         ? {
             notice: (
               <Inline>
@@ -262,6 +268,11 @@ function StudentServices({
                     <RouterLink to={enrollmentQueuePath('health')}>
                       Health updates to review
                     </RouterLink>
+                  </Link>
+                ) : null}
+                {canSafeguard ? (
+                  <Link asChild>
+                    <RouterLink to={custodyHoldsPath}>Custody holds</RouterLink>
                   </Link>
                 ) : null}
               </Inline>

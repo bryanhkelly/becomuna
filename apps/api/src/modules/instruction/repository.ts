@@ -174,12 +174,14 @@ export interface ReleaseCollectorRow extends QueryResultRow {
   collector_id: string;
   given_name: string;
   family_name: string;
+  /** How the collector knows the child, in the guardian's words. */
+  relationship: string | null;
 }
 
 /** Verified collectors for an open presence that requires release (0116). */
 export function presenceReleaseCollectors(sql: Sql, presenceId: string) {
   return sql.query<ReleaseCollectorRow>(
-    `SELECT authorization_id,collector_id,given_name,family_name
+    `SELECT authorization_id,collector_id,given_name,family_name,relationship
      FROM becomuna_auth.instruction_presence_release_collectors($1)`,
     [presenceId],
   );

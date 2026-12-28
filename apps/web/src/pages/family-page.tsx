@@ -15,6 +15,7 @@ import { ChildClasses } from '../components/family/child-classes.js';
 import { ChildFunding } from '../components/my-funding.js';
 import { ChildTutoring } from '../components/my-tutoring.js';
 import { ChildConferences } from '../components/family/child-conferences.js';
+import { ChildPickup } from '../components/family/child-pickup.js';
 import { ChildMessages } from '../components/family/child-messages.js';
 import { ChildRecords } from '../components/family/child-records.js';
 import { ChildRequests } from '../components/family/child-requests.js';
@@ -337,6 +338,9 @@ function ChildPage({ child }: { child: Child }) {
               childName={child.name}
               mayRequest={mayRequest}
             />
+          ) : null}
+          {self ? (
+            <ChildPickup learnerId={child.personId} childName={child.name} />
           ) : null}
           {self ? (
             <ChildAccess
