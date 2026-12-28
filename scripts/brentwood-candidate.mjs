@@ -1,6 +1,6 @@
 // Candidate consumer checks do not replace the approved archive or lockfile.
 import { readFileSync, realpathSync } from 'node:fs';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
 
 const packageName = '@becomuna/brentwood';
@@ -37,8 +37,16 @@ export function candidateDeclarations(directory) {
 }
 
 /** Resolve consumer imports to the exact candidate, not the approved pin.
- * Delegate every non-Brentwood dependency to the same compiler configuration. */
-export function candidateCompilerHost(options, declarations) {
+ * A release archive can live outside the consumer's node_modules. Its bare
+ * dependency/peer imports must resolve from the actual consumer, not from
+ * the build checkout (which may hide missing dependencies) or a temp folder.
+ * Candidate-relative declarations still resolve within the candidate. */
+export function candidateCompilerHost(
+  options,
+  declarations,
+  { candidateRoot, consumerAnchor },
+) {
+  const root = realpathSync(candidateRoot);
   const host = ts.createCompilerHost(options);
   host.resolveModuleNames = (names, containingFile) =>
     names.map((name) => {
@@ -52,8 +60,18 @@ export function candidateCompilerHost(options, declarations) {
             }
           : undefined;
       }
-      return ts.resolveModuleName(name, containingFile, options, host)
-        .resolvedModule;
+      const path = relative(root, containingFile);
+      const inCandidate =
+        path === '' ||
+        (!isAbsolute(path) && path !== '..' && !path.startsWith('..' + sep));
+      const bareDependency =
+        !name.startsWith('.') && !name.startsWith('#') && !isAbsolute(name);
+      return ts.resolveModuleName(
+        name,
+        inCandidate && bareDependency ? consumerAnchor : containingFile,
+        options,
+        host,
+      ).resolvedModule;
     });
   return host;
 }

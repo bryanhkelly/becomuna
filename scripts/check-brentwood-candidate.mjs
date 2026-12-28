@@ -51,7 +51,10 @@ const options = { ...parsed.options, noEmit: true };
 const program = ts.createProgram(
   parsed.fileNames,
   options,
-  candidateCompilerHost(options, declarations),
+  candidateCompilerHost(options, declarations, {
+    candidateRoot: candidate,
+    consumerAnchor: resolve(root, 'apps/web/src/app.tsx'),
+  }),
 );
 const errors = [...parsed.errors, ...ts.getPreEmitDiagnostics(program)];
 if (errors.length || failures.length) {
