@@ -17,6 +17,7 @@ import {
   type CurriculumStepTarget,
   type CurriculumVersionStep,
 } from '../components/curriculum-version-actions.js';
+import { LessonContentDrawer } from '../components/lesson-content.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { formatDateTime } from '../lib/format.js';
 import {
@@ -99,6 +100,10 @@ export function CurriculumRecordPage() {
   );
   const record = query.data;
   const { session, operationId } = useScopedSdk();
+  const [writing, setWriting] = useState<{
+    courseVersionId: string;
+    revision: number;
+  } | null>(null);
   const [target, setTarget] = useState<CurriculumStepTarget | null>(null);
   const manages =
     Boolean(operationId) &&
@@ -244,6 +249,15 @@ export function CurriculumRecordPage() {
             description:
               'Published versions are immutable; a change makes a new version.',
             rowActions: [
+              {
+                id: 'lessons',
+                label: 'Write lessons',
+                allowed: () => manages,
+                onClick: (row: { id: string }) => {
+                  const version = versionOf(row.id);
+                  if (version) setWriting(version);
+                },
+              },
               versionStep(
                 'review',
                 'Record a review',
@@ -345,6 +359,7 @@ export function CurriculumRecordPage() {
           </Button>
         }
       />
+      <LessonContentDrawer version={writing} onClose={() => setWriting(null)} />
       <CurriculumVersionStepDrawer
         target={target}
         onClose={() => setTarget(null)}

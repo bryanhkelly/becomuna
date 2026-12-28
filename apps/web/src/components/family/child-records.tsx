@@ -32,6 +32,7 @@ import { useSdkQuery } from '../../lib/query.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { AcademicTranscriptRecord } from '../academic-transcript-record.js';
 import { CollectionState } from '../collection-state.js';
+import { RecordCorrectionRequests } from '../learner-requests.js';
 import { CredentialReleaseList } from '../credential-release-list.js';
 import { OperationForm, formText } from '../operation-form.js';
 import { LearnerAttendance } from '../personal-attendance-panel.js';
@@ -416,6 +417,15 @@ export function ChildRecords({
               childName={childName}
               mayRequest={mayRequest && !acting}
             />
+          ) : null}
+        </DisclosureSection>
+        <DisclosureSection
+          title="Corrections"
+          description="Tell a school when something it holds is wrong."
+          {...disclosure('corrections')}
+        >
+          {section === 'corrections' ? (
+            <RecordCorrectionRequests learnerId={learnerId} />
           ) : null}
         </DisclosureSection>
       </Stack>

@@ -16,6 +16,7 @@ import {
   syntheticNativeEmail,
   syntheticNativePersonas,
 } from './synthetic-native-personas.mjs';
+import { programSettingsJourney } from './program-settings-browser-journey.mjs';
 import { seedClassroomConnectBrowser } from './classroom-connect-browser-seed.mjs';
 import { runGradebookJourney } from './gradebook-browser-journey.mjs';
 
@@ -4088,7 +4089,7 @@ try {
         visited.add(studioDestination);
 
         // Create a site returns to the unfinished launch instead of starting
-        // another site, and Operations groups the work and opens the site.
+        // another site, and Site settings groups the work and opens the site.
         await page.goto(new URL('/site/new', webUrl).toString());
         await page.waitForURL(opens(studioDestination));
         await page
@@ -4100,7 +4101,11 @@ try {
           .waitFor();
         await page.goto(new URL('/site/settings', webUrl).toString());
         await page
-          .getByRole('heading', { level: 1, name: 'Operations', exact: true })
+          .getByRole('heading', {
+            level: 1,
+            name: 'Site settings',
+            exact: true,
+          })
           .waitFor();
         // This leader holds no student permissions, so Students is left out.
         for (const name of [
@@ -6936,11 +6941,11 @@ try {
     await market.getByText('Needs attention:').waitFor();
     assert.equal(
       await leaderPage
-        .getByRole('link', { name: 'Operations', exact: true })
+        .getByRole('link', { name: 'Site settings', exact: true })
         .first()
         .getAttribute('aria-current'),
       'page',
-      'the organization record belongs to Operations',
+      'the organization record belongs to Site settings',
     );
     await snapshot('organization-overview');
     await market
@@ -7083,6 +7088,17 @@ try {
       .getByRole('button', { name: 'Try again', exact: true })
       .click();
     await assertWorkspace(leaderPage);
+    await programSettingsJourney({
+      webUrl,
+      evidence,
+      deploymentId: '1000000b-0000-4000-8000-000000000005',
+      family,
+      openChild,
+      registrarPage,
+      leaderPage,
+      inspect,
+    });
+    process.stdout.write('Program settings browser journeys passed.\n');
     // A teacher has no authority over the organization, so an old address
     // opens none of its sections.
     const teacherRecord = await openSchoolPage('teacher');

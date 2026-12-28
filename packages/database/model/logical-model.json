@@ -33467,7 +33467,7 @@
         {
           "name": "evidence_id",
           "type": "uuid",
-          "nullable": false,
+          "nullable": true,
           "references": "document_versions.id"
         },
         {
@@ -33501,6 +33501,12 @@
           "type": "boolean",
           "nullable": false,
           "default": "true"
+        },
+        {
+          "name": "qualification_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "professional_qualifications.id"
         }
       ],
       "unique": [
@@ -33566,6 +33572,11 @@
             "requirement_version_id",
             "id"
           ]
+        },
+        {
+          "name": "staffing_eligibility_decisions_basis",
+          "kind": "check",
+          "expression": "evidence_id IS NOT NULL OR qualification_id IS NOT NULL"
         }
       ],
       "constraints": [
@@ -33577,7 +33588,8 @@
         "requirement_version_id",
         "evaluated_by",
         "evidence_id",
-        "supersedes_id"
+        "supersedes_id",
+        "qualification_id"
       ],
       "verbs": "evaluate, correct",
       "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
@@ -50134,6 +50146,390 @@
       "history": "Append only",
       "security": "No direct table access; managers read the current setting",
       "introduced_by_forward": "0230-safety-roles-and-reporting.sql"
+    },
+    "admission_level_limits": {
+      "domain": "03 LMS and participation",
+      "meaning": "How many learners of one grade or level a program can take",
+      "introduced_by_forward": "0234-program-sites-and-requests.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "level",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "seats",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "set_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "set_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "unique": [
+        [
+          "deployment_id",
+          "position"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "admission_level_limits_level_check",
+          "kind": "check",
+          "expression": "level = btrim(level) AND length(level) BETWEEN 1 AND 80"
+        },
+        {
+          "name": "admission_level_limits_seats_check",
+          "kind": "check",
+          "expression": "seats BETWEEN 0 AND 100000"
+        },
+        {
+          "name": "admission_level_limits_deployment_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "deployment_id"
+          ],
+          "target_table": "deployments",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "admission_level_limits_set_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "set_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Offers that are open or accepted use a seat.",
+        "A lower number stops new offers and takes none back."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "set_by"
+          ]
+        }
+      ],
+      "verbs": "Set, read",
+      "history": "The current list",
+      "security": "No direct table access; written only by governed functions"
+    },
+    "learner_requests": {
+      "domain": "03 LMS and participation",
+      "meaning": "A learner or guardian asks the school to look at a grade again or to correct a record",
+      "introduced_by_forward": "0234-program-sites-and-requests.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "gradebook_item_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "record_field",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "learner_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "requested_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "message",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'open'"
+        },
+        {
+          "name": "reply",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "answered_by",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "answered_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "withdrawn_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "learner_requests_shape_check",
+          "kind": "check",
+          "expression": "(kind = 'grade_review' AND class_id IS NOT NULL AND record_field IS NULL) OR (kind = 'record_correction' AND class_id IS NULL AND gradebook_item_id IS NULL AND record_field IN ('name', 'birth_date', 'contact', 'address', 'guardian', 'other'))"
+        },
+        {
+          "name": "learner_requests_lengths",
+          "kind": "check",
+          "expression": "length(message) BETWEEN 1 AND 2000 AND length(reply) BETWEEN 1 AND 2000"
+        },
+        {
+          "name": "learner_requests_state_check",
+          "kind": "check",
+          "expression": "state IN ('open', 'changed', 'unchanged', 'withdrawn') AND (state IN ('changed', 'unchanged')) = (answered_at IS NOT NULL) AND num_nonnulls(reply, answered_by, answered_at) IN (0, 3) AND (state = 'withdrawn') = (withdrawn_at IS NOT NULL)"
+        },
+        {
+          "name": "learner_requests_operation_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "operation_id"
+          ],
+          "target_table": "operations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "learner_requests_class_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "class_id"
+          ],
+          "target_table": "classes",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "learner_requests_gradebook_item_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "gradebook_item_id"
+          ],
+          "target_table": "gradebook_items",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "learner_requests_learner_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "learner_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "learner_requests_requested_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "requested_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "learner_requests_answered_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "answered_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "One open request for each grade or kind of detail.",
+        "Nobody answers a request they sent or could have sent.",
+        "An answer changes no grade and no record."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "class_id"
+          ]
+        },
+        {
+          "columns": [
+            "operation_id",
+            "kind",
+            "state"
+          ]
+        },
+        {
+          "columns": [
+            "gradebook_item_id"
+          ]
+        },
+        {
+          "columns": [
+            "learner_id"
+          ]
+        },
+        {
+          "columns": [
+            "requested_by"
+          ]
+        },
+        {
+          "columns": [
+            "answered_by"
+          ]
+        }
+      ],
+      "verbs": "Send, withdraw, answer, read",
+      "history": "Kept with its answer",
+      "security": "No direct table access; written only by governed functions"
+    },
+    "lesson_teacher_guides": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "What only teachers read about a lesson",
+      "introduced_by_forward": "0234-program-sites-and-requests.sql",
+      "columns": [
+        {
+          "name": "lesson_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "lesson_teacher_guides_body_check",
+          "kind": "check",
+          "expression": "length(body) BETWEEN 1 AND 20000"
+        },
+        {
+          "name": "lesson_teacher_guides_lesson_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "lesson_id"
+          ],
+          "target_table": "lessons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "lesson_teacher_guides_updated_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "updated_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Written while the course version is a draft nobody has approved.",
+        "Never returned to a learner."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "updated_by"
+          ]
+        }
+      ],
+      "verbs": "Write, read",
+      "history": "The approved text stays with the version",
+      "security": "No direct table access; written only by governed functions"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

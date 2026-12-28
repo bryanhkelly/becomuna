@@ -1,6 +1,7 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { RecordFacts, Panel, Stack } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
+import { GradeReviewRequests } from './learner-requests.js';
 import { CollectionState } from './collection-state.js';
 import { unwrap } from '../lib/api.js';
 import { releasedGradeValue } from '../lib/learner-rules.js';
@@ -135,6 +136,13 @@ export function GradesPanel({
           ))}
         </div>
       </CollectionState>
+      {learnerId ? (
+        <GradeReviewRequests
+          classId={classId}
+          learnerId={learnerId}
+          items={grades.data?.items ?? []}
+        />
+      ) : null}
     </Stack>
   );
 }

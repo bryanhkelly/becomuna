@@ -18,6 +18,7 @@ import { readableCode } from '../lib/person-record.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { AdmissionOfferResponse } from './admission-offer-response.js';
 import { AdmissionReviewItems } from './admission-review-items.js';
+import { ApplicationChecklist } from './application-checklist.js';
 import { ApplicationDetailsPanel } from './application-details.js';
 import { ApplicationDocuments } from './application-documents.js';
 import { ConfirmedCommand } from './command-confirmation.js';
@@ -69,6 +70,10 @@ export function AdmissionApplicantRecord({
               }),
             },
           ]}
+        />
+        <ApplicationChecklist
+          key={`${application.state}:${application.offerState ?? ''}`}
+          applicationId={applicationId}
         />
         <ApplicationDetailsPanel applicationId={applicationId} />
         <ApplicationDocuments

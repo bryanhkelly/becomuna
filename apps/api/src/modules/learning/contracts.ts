@@ -306,6 +306,12 @@ export const learningProjections = {
     submitBy: { type: 'string', format: 'date-time' },
   }),
   myAssignmentWork: recordSchemaOf({
+    operationId: {
+      ...uuidSchema,
+      nullable: true,
+      description:
+        'Where a file for this assignment is kept. Null when the caller is no longer in the class.',
+    },
     items: {
       type: 'array',
       items: recordSchemaOf({

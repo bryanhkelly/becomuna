@@ -69,6 +69,42 @@ export function ClassroomVideo({
     },
   );
 
+  // Captions are optional: without them the video still plays.
+  const captions = useSdkQuery(
+    pairingToken
+      ? `presentation-captions:${runId}:${assetId}`
+      : `${scopeKey}:classroom-captions:${runId}:${assetId}`,
+    async (signal) =>
+      unwrap(
+        pairingToken
+          ? await publicClient.POST(
+              '/api/v1/class-runs/{runId}/presentation/media/{assetId}/captions',
+              {
+                signal,
+                params: { path: { runId, assetId } },
+                body: { pairingToken },
+              },
+            )
+          : await client.GET(
+              '/api/v1/class-runs/{runId}/media/{assetId}/captions',
+              { headers, signal, params: { path: { runId, assetId } } },
+            ),
+      ).captions,
+  );
+  const captionText = captions.data;
+  const [captionUrl, setCaptionUrl] = useState<string>();
+  useEffect(() => {
+    if (!captionText) {
+      setCaptionUrl(undefined);
+      return;
+    }
+    const url = URL.createObjectURL(
+      new Blob([captionText], { type: 'text/vtt' }),
+    );
+    setCaptionUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [captionText]);
+
   const synchronize = useCallback(() => {
     const video = videoRef.current;
     if (!video || !Number.isFinite(video.duration)) return;
@@ -121,7 +157,23 @@ export function ClassroomVideo({
           message: 'Video unavailable. Ask for a new video link.',
         }
       : source.data && !source.loading
-        ? { kind: 'ready', src: source.data }
+        ? {
+            kind: 'ready',
+            src: source.data,
+            ...(captionUrl
+              ? {
+                  captions: [
+                    {
+                      src: captionUrl,
+                      // The file does not say which language it is in.
+                      language: 'und',
+                      label: 'Captions',
+                      default: true,
+                    },
+                  ],
+                }
+              : {}),
+          }
         : { kind: 'loading' };
 
   const video = (

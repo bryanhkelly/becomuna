@@ -200,6 +200,11 @@ BEGIN
   PERFORM pg_temp.expect((SELECT (content IS NULL)::text||(redacted_at IS NOT NULL)::text||length(digest) FROM becomuna_auth.launch_list_inputs(
     'f6800000-0000-4000-8000-000000000001','f6800000-0000-4000-8000-000000000021','f6800000-0000-4000-8000-000000000011',
     'f6800000-0000-4000-8000-000000000081','f6800000-0000-4000-8000-000000000101',10,NULL)),'truetrue64','redacted input');
+  PERFORM pg_temp.expect((SELECT label FROM becomuna_auth.launch_list_inputs(
+    'f6800000-0000-4000-8000-000000000001','f6800000-0000-4000-8000-000000000021','f6800000-0000-4000-8000-000000000011',
+    'f6800000-0000-4000-8000-000000000081','f6800000-0000-4000-8000-000000000101',10,NULL)),'Redacted source','removed label is not shown');
+  PERFORM pg_temp.refuses(pg_temp.command('launch_redact_input',81,$q$'f6800000-0000-4000-8000-000000000101','Other reason'$q$),'23505','changed redaction replay');
+  PERFORM pg_temp.refuses(pg_temp.command('launch_append_input',81,text_input),'23505','removed source cannot be appended again');
   PERFORM pg_temp.refuses(pg_temp.revise('website_brand',207,6,'{"set":{"about.summary":{"state":"known","value":"X","basis":"source",'||evidence||'}},"clear":[]}'),'23514','evidence from redacted input');
 
   -- Finite transitions; unresolved values cannot enter review.
@@ -283,6 +288,8 @@ BEGIN
   PERFORM pg_temp.refuses('UPDATE launch_brief_revisions SET digest=repeat(''0'',64)','23514','brief rewrite');
   PERFORM pg_temp.refuses('DELETE FROM launch_inputs','23514','input delete');
   PERFORM pg_temp.refuses('UPDATE launch_inputs SET label=''x'' WHERE redacted_at IS NULL','23514','input rewrite');
+  PERFORM pg_temp.refuses('UPDATE launch_inputs SET label=''x'' WHERE redacted_at IS NOT NULL','23514','removed label restored');
+  PERFORM pg_temp.expect((SELECT label FROM launch_inputs WHERE id='f6800000-0000-4000-8000-000000000101'),'Redacted source','removed label is cleared at rest');
   PERFORM pg_temp.refuses('UPDATE launch_decisions SET path=''a.b''','23514','decision rewrite');
   PERFORM pg_temp.refuses('UPDATE launch_proposals SET state=''submitted''','23514','undeciding a proposal');
 END $$;

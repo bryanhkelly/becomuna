@@ -753,6 +753,13 @@
       "note": "Commands and projections under the application role; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/program_sites_and_requests.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "A program's sites under the application role; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/child_safety_workflows.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -761,6 +768,13 @@
     },
     {
       "path": "packages/database/schema/scenarios/safety_roles_and_reporting.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/room_supervisors.sql",
       "layer": "database_function",
       "disposition": "keep",
       "dependents": [],
@@ -1147,6 +1161,13 @@
       "note": ""
     },
     {
+      "path": "apps/api/tests/integration/room-supervisors.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
       "path": "apps/api/tests/integration/gradebook.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 0,
@@ -1229,6 +1250,13 @@
       "rawWriteBaseline": 20,
       "ownHarness": true,
       "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/program-sites-and-requests.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "Program sites, seats by grade, the application checklist, record corrections and lesson content."
     },
     {
       "path": "apps/api/tests/integration/product-activity-round-trip.test.ts",

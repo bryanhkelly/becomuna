@@ -156,7 +156,7 @@ void test('each role sees its approved menu, in the approved order', () => {
         'Programs',
         'Curriculum',
         'Marketplace',
-        'Operations',
+        'Site settings',
         'Calendar',
         'Messages',
       ],

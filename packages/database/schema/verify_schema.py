@@ -119,7 +119,7 @@ PRIVATE_EVIDENCE = {
     "launch_conversation_turns",
     # Forward 0227 returned work and automatic missing work: restricted commands only.
     "work_reopenings",
-    "class_missing_work_rules",
+    "admission_level_limits", "learner_requests", "lesson_teacher_guides", "class_missing_work_rules",
 }
 EXPECTED_TRIGGERS = {
     # Forward 0225.
@@ -147,6 +147,7 @@ EXPECTED_TRIGGERS = {
     # Forward 0173 learner journey and admissions notifications.
     ("applications", "notify_admission_application_submitted"),
     ("admission_decisions", "notify_admission_decision"),
+    ("admission_offers", "admission_offer_level_limit"),
     ("admission_offers", "notify_admission_offer_change"),
     ("admission_application_review_items", "notify_admission_information_request"),
     ("learner_requirement_assignments", "notify_learner_requirement_change"),

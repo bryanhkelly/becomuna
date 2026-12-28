@@ -20,6 +20,7 @@ import { recordPath } from '../lib/record-routes.js';
 import { readableCode } from '../lib/person-record.js';
 import { AdmissionDecisionForm } from './admission-decision-form.js';
 import { AdmissionOfferConditions } from './admission-offer-conditions.js';
+import { ApplicationChecklist } from './application-checklist.js';
 import { ApplicationDetailsPanel } from './application-details.js';
 import { ApplicationDocuments } from './application-documents.js';
 import { ConfirmedCommand } from './command-confirmation.js';
@@ -112,6 +113,10 @@ export function AdmissionReviewDrawer({
         {application.state === 'draft' ? (
           <SubmitForApplicant application={application} refresh={refresh} />
         ) : null}
+        <ApplicationChecklist
+          key={`${application.state}:${application.offerState ?? ''}`}
+          applicationId={application.applicationId}
+        />
         <ApplicationDetailsPanel applicationId={application.applicationId} />
         <ApplicationDocuments
           applicationId={application.applicationId}

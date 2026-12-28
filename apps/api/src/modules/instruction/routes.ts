@@ -7,6 +7,7 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { createInstructionService } from './service.js';
+import { registerRoomSupervisionRoutes } from './room-supervision-routes.js';
 import { registerSessionAttendanceReadRoutes } from './attendance-history-routes.js';
 import type { Database } from '../../foundation/database.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
@@ -553,6 +554,7 @@ export function registerInstructionRoutes(
 ): void {
   const app = server.withTypeProvider<SchemaTypes>();
   registerSessionAttendanceReadRoutes(app, database);
+  registerRoomSupervisionRoutes(app, database);
   const service = createInstructionService(database);
   app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/staff-assignments',

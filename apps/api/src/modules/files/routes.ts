@@ -778,4 +778,84 @@ export function registerFileUploadRoutes(
       );
     },
   );
+
+  app.get(
+    '/api/v1/class-runs/:runId/media/:assetId/captions',
+    {
+      schema: {
+        operationId: 'getClassroomMediaCaptions',
+        tags: ['Files'],
+        description:
+          'The WebVTT captions of the video a class is watching, for whoever may play it. Null when it has none.',
+        security,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['runId', 'assetId'],
+          properties: { runId: uuidSchema, assetId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['captions'],
+            properties: { captions: { type: 'string', nullable: true } },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.classroomCaptions(
+        bearerCredential(request.headers.authorization),
+        request.params.runId,
+        request.params.assetId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/class-runs/:runId/presentation/media/:assetId/captions',
+    {
+      schema: {
+        operationId: 'getClassroomPresentationCaptions',
+        tags: ['Files'],
+        description:
+          'The WebVTT captions of the video on a paired classroom display. Null when it has none.',
+        security: [],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['runId', 'assetId'],
+          properties: { runId: uuidSchema, assetId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['pairingToken'],
+          properties: {
+            pairingToken: { type: 'string', minLength: 16, maxLength: 1024 },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['captions'],
+            properties: { captions: { type: 'string', nullable: true } },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.presentationCaptions(
+        request.params.runId,
+        request.params.assetId,
+        request.body.pairingToken,
+      );
+    },
+  );
 }

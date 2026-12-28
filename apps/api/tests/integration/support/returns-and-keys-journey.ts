@@ -211,7 +211,28 @@ export async function exerciseReturnsAndKeys({
   );
   assert.equal(after?.reopening?.open, false);
 
-  // Work that was never sent is accepted late.
+  // Work that was never sent is accepted late, with a file.
+  const attach = async (idempotencyKey: string) => {
+    const mine = await client.GET(
+      '/api/v1/assignments/{assignmentId}/my-work',
+      { params: { path: { assignmentId: late.assignmentId } } },
+    );
+    assert.ok(mine.data?.operationId);
+    return client.POST('/api/v1/files/uploads', {
+      body: {
+        operationId: mine.data.operationId,
+        contentType: 'application/pdf',
+        size: 16,
+        sha256: 'a'.repeat(64),
+        recipientId: sql(
+          `SELECT ar.id FROM assignment_recipients ar JOIN assignment_revisions v ON v.id=ar.assignment_revision_id
+            WHERE v.assignment_id='${late.assignmentId}' AND ar.class_enrollment_id='${ids.enrollmentId}'`,
+        ),
+        idempotencyKey,
+      },
+    });
+  };
+  assert.equal((await attach('file-past-due')).response.status, 404);
   await teacher();
   assert.equal(
     (await reopen(late.evaluationId, undefined, 'accept-late', until)).response
@@ -219,6 +240,8 @@ export async function exerciseReturnsAndKeys({
     200,
   );
   await learner();
+  const attached = await attach('file-reopened');
+  assert.equal(attached.response.status, 200, JSON.stringify(attached.error));
   assert.equal((await submit(late.assignmentId, 'Late')).response.status, 201);
   await guardian();
   assert.equal(await childStatus(late.assignmentId), 'submitted');
