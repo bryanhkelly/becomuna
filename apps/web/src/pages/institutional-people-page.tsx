@@ -129,12 +129,19 @@ const roleOptions = [
   'credential_approver',
   'credential_issuer',
   'credential_revoker',
+  'safeguarding_team',
+  'health_staff',
+  'support_coordinator',
 ].map((value) => ({ value, label: readableCode(value) }));
 
 const inviteRoleOptions = roleOptions.filter(
   (option) =>
-    option.value !== 'organization_administrator' &&
-    !option.value.startsWith('credential_'),
+    ![
+      'organization_administrator',
+      'safeguarding_team',
+      'health_staff',
+      'support_coordinator',
+    ].includes(option.value) && !option.value.startsWith('credential_'),
 );
 
 const scopeOptions = [
@@ -653,7 +660,10 @@ export function InstitutionalPeoplePage({
               | 'credential_author'
               | 'credential_approver'
               | 'credential_issuer'
-              | 'credential_revoker',
+              | 'credential_revoker'
+              | 'safeguarding_team'
+              | 'health_staff'
+              | 'support_coordinator',
             scopeKind: draft.scopeKind as
               'organization' | 'operation' | 'site' | 'network' | 'class',
             scopeId: draft.scopeId,

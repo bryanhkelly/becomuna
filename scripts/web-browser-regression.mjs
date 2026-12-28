@@ -5943,42 +5943,55 @@ try {
     await inspect(learnerPage, 'learner reported a message', 390);
     await staffMain.getByRole('button', { name: /^Unblock / }).click();
     await staffMain.getByRole('button', { name: /^Block / }).waitFor();
-    // Safety alerts: a manager turns them on after a review, a learner tells
-    // the team, and the team answers outside the ordinary conversations.
-    execFileSync(
-      'psql',
-      [
-        '-d',
-        owner.toString(),
-        '-v',
-        'ON_ERROR_STOP=1',
-        '-X',
-        '-q',
-        '-c',
-        `INSERT INTO operation_capabilities(id,operation_id,capability_id,capability_code,enabled)
-           SELECT gen_random_uuid(),d.operation_id,cap.id,cap.code,true
-           FROM classes c JOIN deployments d ON d.id=c.deployment_id, capabilities cap
-           WHERE c.id='${practiceClass}' AND cap.code='safeguarding_intake'
-           ON CONFLICT (operation_id,capability_id) DO UPDATE SET enabled=true;
-         SELECT becomuna_auth.ensure_role_permission(id,'write_safeguarding')
-           FROM roles WHERE code='organization_administrator';`,
-      ],
-      { stdio: 'inherit' },
-    );
+    // Safety reporting and alerts: a manager joins the safeguarding team and
+    // turns both on after a review, a learner tells the team, and the team
+    // answers outside the ordinary conversations.
     const managerPage = await openSchoolPage('platform-administrator');
+    const alertSetting = managerPage.getByRole('main');
+    const reviewForm = (name) =>
+      alertSetting
+        .locator('form')
+        .filter({ has: managerPage.getByRole('button', { name }) })
+        .first();
+    const fillReview = async (form) => {
+      await form
+        .getByRole('textbox', { name: /^Who reviewed it/ })
+        .fill('Browser reviewer');
+      await form.getByRole('textbox', { name: /^Their role/ }).fill('Counsel');
+      await form
+        .getByRole('textbox', { name: /^Date reviewed/ })
+        .fill('2026-01-15');
+    };
+    await managerPage.goto(
+      webUrl +
+        `/organizations/${harborOrganization}/people/10000000-0000-4000-8000-000000001009`,
+    );
+    const roleForm = managerPage
+      .locator('form')
+      .filter({
+        has: managerPage.getByRole('button', { name: 'Assign role' }),
+      });
+    await roleForm.getByLabel(/^Role/).selectOption('safeguarding_team');
+    await roleForm.getByRole('button', { name: 'Assign role' }).click();
+    await managerPage.getByText('Role assigned.').waitFor();
     await managerPage.goto(
       webUrl + `/organizations/${harborOrganization}/settings`,
     );
-    const alertSetting = managerPage.getByRole('main');
-    await alertSetting
-      .getByRole('textbox', { name: /^Who reviewed it/ })
-      .fill('Browser reviewer');
-    await alertSetting
-      .getByRole('textbox', { name: /^Their role/ })
-      .fill('Counsel');
-    await alertSetting
-      .getByRole('textbox', { name: /^Date reviewed/ })
-      .fill('2026-01-15');
+    const reportingForm = reviewForm('Turn safety reporting on');
+    await fillReview(reportingForm);
+    for (const width of [390, 1440]) {
+      await inspect(managerPage, 'safety reporting setting', width);
+      await managerPage.screenshot({
+        path: evidence + `/safety-reporting-setting-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await reportingForm
+      .getByRole('button', { name: 'Turn safety reporting on' })
+      .click();
+    await alertSetting.getByText(/Safety reporting is on\./).waitFor();
+    await managerPage.reload();
+    await fillReview(reviewForm('Turn safety alerts on'));
     await inspect(managerPage, 'safety alert setting', 390);
     await alertSetting
       .getByRole('button', { name: 'Turn safety alerts on' })

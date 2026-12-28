@@ -320,15 +320,16 @@ The production ledger was independently read at 97 rows through `0097-session-pl
 
 **Next manifest id:** `0225`. Pending candidates do not occupy future manifest sequence slots. Allocate the next contiguous id only once an authored artifact, predecessor guard and acceptance evidence are ready. Do not append a lower-numbered reservation or skip ahead; the compiler and the runner must execute identical order. Previous reservations and dated logs are historical evidence, superseded for allocation purposes.
 
-| Pending candidate                                                                                                   | Owner                                                                  |
-| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Native LiveKit persistence and restricted realtime commands (next eligible allocation, `0130` subject to readiness) | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) |
-| Launch source redaction and restricted review correction                                                            | WS-LAUNCH-STUDIO                                                       |
-| Curriculum purchase readback                                                                                        | WS-COMMERCE                                                            |
-| Curriculum ingestion activation                                                                                     | WS-CURRICULUM-INGESTION                                                |
-| Public website class actions                                                                                        | WS-LAUNCH-STUDIO                                                       |
-| Website template pack v2 registration                                                                               | WS-LAUNCH-STUDIO                                                       |
-| Launch intelligence durable job admission                                                                           | WS-LAUNCH-STUDIO                                                       |
+| Pending candidate                                                                                                     | Owner                                                                  |
+| --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Safeguarding, health and support roles, and turning on safety reporting (`candidates/safety-roles-and-reporting.sql`) | WS-PRODUCT-COHESION                                                    |
+| Native LiveKit persistence and restricted realtime commands (next eligible allocation, `0130` subject to readiness)   | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) |
+| Launch source redaction and restricted review correction                                                              | WS-LAUNCH-STUDIO                                                       |
+| Curriculum purchase readback                                                                                          | WS-COMMERCE                                                            |
+| Curriculum ingestion activation                                                                                       | WS-CURRICULUM-INGESTION                                                |
+| Public website class actions                                                                                          | WS-LAUNCH-STUDIO                                                       |
+| Website template pack v2 registration                                                                                 | WS-LAUNCH-STUDIO                                                       |
+| Launch intelligence durable job admission                                                                             | WS-LAUNCH-STUDIO                                                       |
 
 No pending candidate is activated by this sequence reconciliation. Verify the actual target ledger, exact checksums and isolated fresh/upgrade acceptance before any separately authorized primary application.
 
