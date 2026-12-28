@@ -116,7 +116,7 @@ Slices 1 to 4 must not close these off:
 - Slices 1 to 3 change the database. The coordinator allocates each migration; this brief claims none. Nothing here authorizes primary application.
 - New or widened pages start in Brentwood.
 - Changes to how existing grade commands behave follow the release-first rule.
-- Learner sign-up, joining programs and following sites belong to [learner accounts and site relationships](../learner-accounts-and-sites/README.md).
+- Learner sign-up, joining programs and following sites belong to the learner accounts and site relationships assignment.
 
 ## Acceptance
 

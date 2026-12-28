@@ -78,11 +78,7 @@
       "id": "WS-ACCEPTANCE",
       "status": "queued",
       "title": "Complete consolidation verification and integration",
-      "dependsOn": [
-        "WS-ATTENDANCE",
-        "WS-URLS",
-        "WS-REGISTRATION"
-      ],
+      "dependsOn": ["WS-ATTENDANCE", "WS-URLS", "WS-REGISTRATION"],
       "pullRequests": [],
       "spec": "work/ACCEPTANCE.md",
       "note": "Baseline integration is not blanket closure of its dependencies. Main 5df2701 passed both canonical jobs. Reconcile exact remaining scenarios and acceptance once dependencies close.",
@@ -104,9 +100,7 @@
       "id": "WS-LAUNCH-INTELLIGENCE",
       "status": "queued",
       "title": "Build provider-independent Launch Studio intelligence and proposed edits",
-      "dependsOn": [
-        "WS-LAUNCH-FOUNDATION"
-      ],
+      "dependsOn": ["WS-LAUNCH-FOUNDATION"],
       "pullRequests": [],
       "spec": "work/LAUNCH-INTELLIGENCE.md",
       "intake": "intake/launch-intelligence/README.md",
@@ -116,9 +110,7 @@
       "id": "WS-LAUNCH-STUDIO",
       "status": "in_progress",
       "title": "End-to-end Launch Studio recovery, integration and completion",
-      "dependsOn": [
-        "WS-LAUNCH-FOUNDATION"
-      ],
+      "dependsOn": ["WS-LAUNCH-FOUNDATION"],
       "pullRequests": [],
       "spec": "work/LAUNCH-STUDIO.md",
       "owner": "WS-LAUNCH-STUDIO integration owner (Cursor dispatch 2026-12-15)",
@@ -140,9 +132,7 @@
       "id": "WS-TEMPLATE-INSTALL",
       "status": "queued",
       "title": "Install and activate approved declarative website templates",
-      "dependsOn": [
-        "WS-WEBSITE-RENDERER"
-      ],
+      "dependsOn": ["WS-WEBSITE-RENDERER"],
       "pullRequests": [],
       "spec": "work/TEMPLATE-INSTALL.md",
       "intake": "intake/template-install/README.md",
