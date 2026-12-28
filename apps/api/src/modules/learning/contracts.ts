@@ -550,6 +550,10 @@ export const learningProjections = {
       maxPoints: nullableText,
       revisionId: uuidSchema,
       points: nullableText,
+      disposition: {
+        type: 'string',
+        enum: ['scored', 'missing', 'excused', 'ungraded', 'feedback_only'],
+      },
       feedback: nullableText,
       releasedAt: nullableInstant,
     }),

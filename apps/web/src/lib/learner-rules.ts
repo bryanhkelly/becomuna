@@ -17,6 +17,13 @@ export function selectCurriculumActivity(
   return nextIncompleteActivity(activities) ?? activities[0];
 }
 
-export function releasedGradeValue(points: string | null): string {
-  return points === null ? 'No score' : points;
+/** A released result in words: the score, or why there is none. */
+export function releasedGradeValue(
+  points: string | null,
+  disposition?: string,
+): string {
+  if (points !== null) return points;
+  if (disposition === 'excused') return 'Excused';
+  if (disposition === 'missing') return 'Missing';
+  return 'No score';
 }
