@@ -1,15 +1,10 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import {
   createBecomunaClient,
   credentialStore,
 } from '../../../../packages/sdk/src/index.js';
-import { createApp } from '../../src/app.js';
+import { disposableRun, startDisposableApi } from './support/disposable-api.js';
 import { createDatabase } from '../../src/foundation/database.js';
 import { withSessionPrincipal } from '../../src/foundation/context.js';
 import { resolvePrivateLaunchSource } from '../../src/modules/launch/intelligence-source.js';
@@ -18,15 +13,8 @@ import {
   validateLaunchIntelligenceOutput,
 } from '../../src/modules/launch/intelligence-task.js';
 import { submitProposal } from '../../src/modules/launch/workspace-repository.js';
-import { loadConfig } from '../../src/config.js';
 
 const DATABASE = 'becomuna_test_launch_workspace';
-const ISSUER = 'https://identity.test.becomuna.local';
-const AUDIENCE = 'becomuna-api';
-const PASSWORD = 'foundation-test';
-const enabled = process.env['BECOMUNA_DISPOSABLE'] === '1';
-const suppliedRuntimeUrl = process.env['BECOMUNA_RUNTIME_URL'];
-const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
 const ORGANIZATION = 'f1000000-0000-4000-8000-000000000001';
 const OTHER_ORGANIZATION = 'f1000000-0000-4000-8000-000000000002';
 const STAFF = 'f1000000-0000-4000-8000-000000000026';
@@ -41,92 +29,6 @@ const launches =
 const launch = `${launches}/{launchId}` as const;
 const stream = `${launch}/workstreams/{workstream}` as const;
 
-function psql(database: string, sql: string, file?: string): string {
-  const command = [
-    '-v',
-    'ON_ERROR_STOP=1',
-    '-X',
-    '-q',
-    ...(file ? ['-f', file] : ['-At', '-c', sql]),
-  ];
-  if (adminUrl) {
-    const url = new URL(adminUrl);
-    url.pathname = `/${database}`;
-    return execFileSync('psql', [...command, '-d', url.toString()], {
-      encoding: 'utf8',
-    }).trim();
-  }
-  return execFileSync(
-    'sudo',
-    ['-u', 'postgres', 'psql', ...command, '-d', database],
-    { encoding: 'utf8' },
-  ).trim();
-}
-
-const root = new URL('../../../../', import.meta.url);
-
-function resetDatabase(): string {
-  psql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
-  psql('postgres', `CREATE DATABASE ${DATABASE}`);
-  const migrationUrl = new URL(adminUrl ?? 'postgresql:///');
-  migrationUrl.pathname = `/${DATABASE}`;
-  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
-    cwd: fileURLToPath(root),
-    env: {
-      ...process.env,
-      MIGRATION_DATABASE_URL: adminUrl
-        ? migrationUrl.toString()
-        : `postgresql:///${DATABASE}`,
-      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
-    },
-    stdio: 'ignore',
-  });
-  if (!suppliedRuntimeUrl) {
-    psql(
-      DATABASE,
-      `DO $$ BEGIN
-         CREATE ROLE becomuna_api_runtime LOGIN
-           NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-       EXCEPTION WHEN duplicate_object THEN NULL;
-       END $$;
-       ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
-       GRANT becomuna_app TO becomuna_api_runtime;`,
-    );
-  }
-  psql(
-    DATABASE,
-    `GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime`,
-  );
-  psql(
-    DATABASE,
-    '',
-    fileURLToPath(
-      new URL(
-        'packages/database/schema/fixtures/api_foundation_seed.sql',
-        root,
-      ),
-    ),
-  );
-  psql(
-    DATABASE,
-    `INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
-       VALUES('f5100000-0000-4000-8000-000000000001','${ORGANIZATION}',
-         'launch/flyer.pdf','application/pdf',repeat('a',64),'owned');
-     INSERT INTO documents(id,owner_id,title,classification)
-       VALUES('f5100000-0000-4000-8000-000000000002','${ORGANIZATION}',
-         'Program flyer','internal');
-     INSERT INTO document_versions(id,document_id,revision,asset_id,digest)
-       VALUES('${DOCUMENT_VERSION}','f5100000-0000-4000-8000-000000000002',1,
-         'f5100000-0000-4000-8000-000000000001',repeat('a',64));`,
-  );
-  const runtime = new URL(
-    suppliedRuntimeUrl ??
-      `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/`,
-  );
-  runtime.pathname = `/${DATABASE}`;
-  return runtime.toString();
-}
-
 const known = (value: unknown) => ({
   state: 'known' as const,
   value,
@@ -135,45 +37,23 @@ const known = (value: unknown) => ({
 
 void test(
   'launch workspace: two workstreams, manual authoring and persisted readback',
-  { skip: enabled ? false : 'disposable database not requested' },
+  disposableRun,
   async () => {
-    const runtimeUrl = resetDatabase();
-    const { publicKey, privateKey } = await generateKeyPair('RS256', {
-      extractable: true,
-    });
-    const published = {
-      ...(await exportJWK(publicKey)),
-      alg: 'RS256',
-      use: 'sig',
-      kid: 'launch-test',
-    };
-    const jwks = createServer((_request, response) => {
-      response.setHeader('content-type', 'application/json');
-      response.end(JSON.stringify({ keys: [published] }));
-    });
-    await new Promise<void>((resolve) => {
-      jwks.listen(0, '127.0.0.1', resolve);
-    });
-    const startApi = async () => {
-      const app = await createApp(
-        loadConfig({
-          NODE_ENV: 'test',
-          HOST: '127.0.0.1',
-          PORT: '3000',
-          LOG_LEVEL: 'error',
-          DATABASE_URL: runtimeUrl,
-          DATABASE_NAME: DATABASE,
-          DB_POOL_MAX: '4',
-          OIDC_ISSUER: ISSUER,
-          OIDC_AUDIENCE: AUDIENCE,
-          OIDC_JWKS_URI: `http://127.0.0.1:${(jwks.address() as AddressInfo).port}/jwks`,
-        }),
-      );
-      await app.listen({ host: '127.0.0.1', port: 0 });
-      const { port } = app.server.address() as AddressInfo;
-      return { app, baseUrl: `http://127.0.0.1:${port}` };
-    };
-    let api = await startApi();
+    let api = await startDisposableApi({ database: DATABASE });
+    const psql = (_database: string, sql: string) => api.database.read(sql);
+    // Labelled prerequisite: a reviewed program flyer. Document intake has no
+    // API operation yet (see test-inventory.json).
+    api.database.admin(
+      `INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
+         VALUES('f5100000-0000-4000-8000-000000000001','${ORGANIZATION}',
+           'launch/flyer.pdf','application/pdf',repeat('a',64),'owned');
+       INSERT INTO documents(id,owner_id,title,classification)
+         VALUES('f5100000-0000-4000-8000-000000000002','${ORGANIZATION}',
+           'Program flyer','internal');
+       INSERT INTO document_versions(id,document_id,revision,asset_id,digest)
+         VALUES('${DOCUMENT_VERSION}','f5100000-0000-4000-8000-000000000002',1,
+           'f5100000-0000-4000-8000-000000000001',repeat('a',64));`,
+    );
     let staffCredential = '';
     const signIn = async (subject: string, organization = ORGANIZATION) => {
       const credentials = credentialStore();
@@ -181,13 +61,7 @@ void test(
         baseUrl: api.baseUrl,
         accessToken: credentials.accessToken,
       });
-      const idToken = await new SignJWT({ sub: subject })
-        .setProtectedHeader({ alg: 'RS256', kid: 'launch-test' })
-        .setIssuer(ISSUER)
-        .setAudience(AUDIENCE)
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
+      const idToken = await api.identity.sign(subject);
       const created = await client.POST('/api/v1/auth/sessions', {
         body: { idToken },
       });
@@ -669,8 +543,7 @@ void test(
         programsSaved.fields['program.outcomes'],
         known(['Reconcile accounts', 'Prepare a ledger']),
       );
-      await api.app.close();
-      api = await startApi();
+      api = await api.restart();
       let resumed = await signIn('staff-a');
       for (const [target, saved] of [
         [website, websiteSaved],
@@ -730,7 +603,7 @@ void test(
       assert.ok(outreachSource.data?.id);
       const sourceId = outreachSource.data.id;
       const application = createDatabase({
-        connectionString: runtimeUrl,
+        connectionString: api.database.runtimeUrl,
         databaseName: DATABASE,
         runtimeRole: 'becomuna_api_runtime',
         appRole: 'becomuna_app',
@@ -824,8 +697,7 @@ void test(
         assert.equal(accepted.response.status, 200);
         assert.equal(accepted.data?.appliedBriefRevision, 1);
         await submitFixture();
-        await api.app.close();
-        api = await startApi();
+        api = await api.restart();
         resumed = await signIn('staff-a');
         const saved = await resumed.GET(stream, { params: { path: outreach } });
         assert.deepEqual(
@@ -888,10 +760,7 @@ void test(
       });
       assert.ok([403, 404].includes(revoked.response.status));
     } finally {
-      await api.app.close();
-      await new Promise<void>((resolve) => {
-        jwks.close(() => resolve());
-      });
+      await api.close();
     }
   },
 );

@@ -1,29 +1,22 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createServer, type Server } from 'node:http';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
 import {
-  createBecomunaClient,
-  credentialStore,
   loadDependentGrades,
   loadLearnerClasswork,
   loadMyLearning,
   loadTeacherReviewQueue,
 } from '../../../../packages/sdk/src/index.js';
-import { createApp } from '../../src/app.js';
-import { loadConfig } from '../../src/config.js';
+import {
+  RUNTIME_PASSWORD,
+  adminPsql,
+  disposableRun,
+  startDisposableApi,
+} from './support/disposable-api.js';
 import { createR2Storage } from '../../src/modules/files/storage.js';
 import { exerciseReturnsAndKeys } from './support/returns-and-keys-journey.js';
 
 const DATABASE = 'becomuna_test_ws04_api';
-const ISSUER = 'https://identity.test.becomuna.local';
-const AUDIENCE = 'becomuna-api';
-const PASSWORD = 'foundation-test';
-const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
-const suppliedRuntimeUrl = process.env['BECOMUNA_RUNTIME_URL'];
 const IDS = {
   harbor: 'f1000000-0000-4000-8000-000000000001',
   operation: 'f1000000-0000-4000-8000-000000000006',
@@ -39,167 +32,6 @@ const IDS = {
   enrollmentId: 'd4000000-0000-4000-8000-000000000002',
 } as const;
 
-function disposable(): void {
-  assert.equal(process.env['BECOMUNA_DISPOSABLE'], '1');
-  assert.ok(DATABASE.startsWith('becomuna_test_'));
-}
-
-function psql(database: string, sql: string, file?: string): string {
-  if (!adminUrl) {
-    throw new Error('BECOMUNA_ADMIN_URL is required for the WS-04 journey.');
-  }
-  const url = new URL(adminUrl);
-  assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
-  url.pathname = `/${database}`;
-  const command = file ? ['-f', file] : ['-At', '-c', sql];
-  return execFileSync(
-    'psql',
-    ['-v', 'ON_ERROR_STOP=1', '-X', '-d', url.toString(), ...command],
-    { encoding: 'utf8' },
-  );
-}
-
-function resetDatabase(): void {
-  disposable();
-  psql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
-  psql('postgres', `CREATE DATABASE ${DATABASE}`);
-  const root = fileURLToPath(new URL('../../../../', import.meta.url));
-  psql(
-    DATABASE,
-    '',
-    fileURLToPath(
-      new URL(
-        '../../../../packages/database/schema/schema.sql',
-        import.meta.url,
-      ),
-    ),
-  );
-  psql(
-    DATABASE,
-    '',
-    fileURLToPath(
-      new URL(
-        '../../../../packages/database/schema/fixtures/api_foundation_seed.sql',
-        import.meta.url,
-      ),
-    ),
-  );
-  psql(
-    DATABASE,
-    `DO $$ BEGIN
-       CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
-         NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-     EXCEPTION WHEN duplicate_object THEN
-       ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
-     END $$;
-     GRANT becomuna_app TO becomuna_api_runtime;
-     GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`,
-  );
-  psql(
-    DATABASE,
-    `INSERT INTO classes(id,deployment_id,title,state,delivery_mode,starts_at,ends_at)
-       VALUES('${IDS.classId}','${IDS.deployment}','WS-04 self-paced writing','active',
-              'self_paced',now()-interval '1 day',now()+interval '30 days');
-     INSERT INTO class_enrollments(
-       id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id
-     ) VALUES(
-       '${IDS.enrollmentId}','${IDS.classId}','${IDS.learnerEnrollment}','${IDS.ada}',
-       'active','noncredit',now()-interval '1 day','${IDS.deployment}','${IDS.operation}'
-     );
-     INSERT INTO class_staff_assignments(id,class_id,person_id,role,valid_from)
-       VALUES('d4000000-0000-4000-8000-000000000003','${IDS.classId}','${IDS.grace}',
-              'teacher',now()-interval '1 day');
-     INSERT INTO entity_refs(id,class_id,kind)
-       VALUES('d4000000-0000-4000-8000-000000000004','${IDS.classId}','class');
-     INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-       VALUES('d4000000-0000-4000-8000-000000000005','${IDS.grace}','${IDS.teacherRole}',
-              'd4000000-0000-4000-8000-000000000004',now()-interval '1 day');
-     INSERT INTO role_permissions(id,role_id,permission_id)
-       VALUES('d4000000-0000-4000-8000-000000000013','${IDS.teacherRole}',
-              'f1000000-0000-4000-8000-0000000000f3');
-     INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-       VALUES('d4000000-0000-4000-8000-000000000014','${IDS.grace}',
-              '${IDS.teacherRole}','f1000000-0000-4000-8000-0000000000e1',
-              now()-interval '1 day');
-     INSERT INTO individual_access_grants(
-       id,subject_id,grantee_id,scope_id,role_assignment_id,permission_id,granted_by,
-       purpose,basis,consent_id,valid_from,valid_to
-     ) VALUES(
-       'd4000000-0000-4000-8000-000000000012','${IDS.ada}','${IDS.grace}',
-       'd4000000-0000-4000-8000-000000000004',
-       'd4000000-0000-4000-8000-000000000005',
-       'f1000000-0000-4000-8000-000000000077','${IDS.ada}','instruction','consent',
-       'f1000000-0000-4000-8000-000000000084',now()-interval '1 day',
-       now()+interval '30 days'
-     );
-     INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
-       VALUES('${IDS.guardianAuthority}','${IDS.ruth}','${IDS.ada}',
-              '{"gradebook":true}'::jsonb,'${IDS.grace}',now()-interval '1 day');
-     INSERT INTO roles(id,code,name)
-       VALUES('d4000000-0000-4000-8000-000000000006','guardian','Guardian');
-     INSERT INTO role_permissions(id,role_id,permission_id)
-       VALUES('d4000000-0000-4000-8000-000000000007',
-              'd4000000-0000-4000-8000-000000000006','${IDS.readGradebookPermission}');
-     INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-       VALUES('d4000000-0000-4000-8000-000000000008','${IDS.ruth}',
-              'd4000000-0000-4000-8000-000000000006',
-              'd4000000-0000-4000-8000-000000000004',now()-interval '1 day');
-     INSERT INTO individual_access_grants(
-       id,subject_id,grantee_id,scope_id,role_assignment_id,permission_id,granted_by,
-       purpose,basis,guardian_authority_id,valid_from,valid_to
-     ) VALUES(
-       'd4000000-0000-4000-8000-000000000009','${IDS.ada}','${IDS.ruth}',
-       'd4000000-0000-4000-8000-000000000004',
-       'd4000000-0000-4000-8000-000000000008','${IDS.readGradebookPermission}',
-       '${IDS.grace}','learning','guardian_authority','${IDS.guardianAuthority}',
-       now()-interval '1 day',now()+interval '30 days'
-     );
-     INSERT INTO courses(id,publisher_id,title)
-       VALUES('d4000000-0000-4000-8000-00000000000a','${IDS.harbor}',
-              'Self-paced writing');
-     INSERT INTO course_versions(id,course_id,revision,title,state,published_at)
-       VALUES('d4000000-0000-4000-8000-00000000000b',
-              'd4000000-0000-4000-8000-00000000000a',1,'Self-paced writing',
-              'published',now()-interval '1 day');
-     INSERT INTO course_adoptions(id,operation_id,course_version_id,approved_by,valid_from)
-       VALUES('d4000000-0000-4000-8000-00000000000c','${IDS.operation}',
-              'd4000000-0000-4000-8000-00000000000b','${IDS.grace}',
-              now()-interval '1 day');
-     INSERT INTO class_curriculum_adoptions(id,class_id,adoption_id,valid_from)
-       VALUES('d4000000-0000-4000-8000-00000000000d','${IDS.classId}',
-              'd4000000-0000-4000-8000-00000000000c',now()-interval '1 day');
-     INSERT INTO course_units(id,course_version_id,title,position)
-       VALUES('d4000000-0000-4000-8000-00000000000e',
-              'd4000000-0000-4000-8000-00000000000b','Start',1);
-     INSERT INTO lessons(id,unit_id,title,position)
-       VALUES('d4000000-0000-4000-8000-00000000000f',
-              'd4000000-0000-4000-8000-00000000000e','Useful paragraph',1);
-     INSERT INTO activities(id,lesson_id,title,kind,position,configuration)
-       VALUES('d4000000-0000-4000-8000-000000000010',
-              'd4000000-0000-4000-8000-00000000000f','Read and practice',
-              'reading',1,'{}');
-     INSERT INTO item_banks(id,owner_id,name)
-       VALUES('d4000000-0000-4000-8000-000000000015','${IDS.harbor}',
-              'WS-04 assessment bank');`,
-  );
-  assert.equal(
-    root.length > 0,
-    true,
-    'The integration fixture must resolve inside the repository.',
-  );
-}
-
-async function listen(server: Server): Promise<number> {
-  await new Promise<void>((resolve) => {
-    server.listen(0, '127.0.0.1', () => resolve());
-  });
-  const address = server.address();
-  if (!address || typeof address === 'string') {
-    throw new Error('Test server did not bind a TCP port.');
-  }
-  return address.port;
-}
-
 function text(row: { [key: string]: unknown }, key: string): string {
   const value = row[key];
   if (typeof value !== 'string' && typeof value !== 'number') {
@@ -210,42 +42,8 @@ function text(row: { [key: string]: unknown }, key: string): string {
 
 void test(
   'WS04 self-paced assignment, study, release, and guardian journey',
-  {
-    skip:
-      process.env['BECOMUNA_DISPOSABLE'] === '1'
-        ? false
-        : 'disposable database not requested',
-  },
+  disposableRun,
   async () => {
-    resetDatabase();
-    assert.ok(adminUrl);
-    const { publicKey, privateKey } = await generateKeyPair('RS256', {
-      extractable: true,
-    });
-    const jwk = await exportJWK(publicKey);
-    const published: JWK = {
-      ...jwk,
-      alg: 'RS256',
-      use: 'sig',
-      kid: 'ws04-test',
-    };
-    const jwks = createServer((request, response) => {
-      if (request.url === '/jwks') {
-        response.setHeader('content-type', 'application/json');
-        response.end(JSON.stringify({ keys: [published] }));
-        return;
-      }
-      response.statusCode = 404;
-      response.end();
-    });
-    const jwksPort = await listen(jwks);
-    const runtimeUrl = suppliedRuntimeUrl
-      ? (() => {
-          const url = new URL(suppliedRuntimeUrl);
-          url.pathname = `/${DATABASE}`;
-          return url.toString();
-        })()
-      : `postgresql://becomuna_api_runtime:${PASSWORD}@${new URL(adminUrl).hostname}:${new URL(adminUrl).port || '5432'}/${DATABASE}`;
     const fileBytes = Buffer.from('PLAT-03 controlled provider fixture');
     const fileDigest = createHash('sha256').update(fileBytes).digest('hex');
     const fileStorage = createR2Storage(
@@ -266,20 +64,10 @@ void test(
           }),
         ),
     );
-    const app = await createApp(
-      loadConfig({
-        NODE_ENV: 'test',
-        HOST: '127.0.0.1',
-        PORT: '3000',
-        LOG_LEVEL: 'fatal',
-        DATABASE_URL: runtimeUrl,
-        DATABASE_NAME: DATABASE,
-        DB_POOL_MAX: '2',
-        OIDC_ISSUER: ISSUER,
-        OIDC_AUDIENCE: AUDIENCE,
-        OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
-      }),
-      {
+    const api = await startDisposableApi({
+      database: DATABASE,
+      poolMax: 2,
+      app: {
         fileStorage,
         fileScanner: {
           scan: (object) =>
@@ -291,44 +79,115 @@ void test(
             }),
         },
       },
-    );
-    await app.listen({ host: '127.0.0.1', port: 0 });
-    const address = app.server.address();
-    if (!address || typeof address === 'string') {
-      throw new Error('API server did not bind.');
-    }
-    const credentials = credentialStore();
-    let organization: string | undefined;
-    const sdkOptions = {
-      baseUrl: `http://127.0.0.1:${address.port}`,
-      accessToken: credentials.accessToken,
-    };
-    const client = createBecomunaClient(sdkOptions);
-    client.use({
-      onRequest({ request }) {
-        if (organization && !request.headers.has('x-becomuna-organization')) {
-          request.headers.set('x-becomuna-organization', organization);
-        }
-        return request;
-      },
     });
-    const sign = async (subject: string) =>
-      new SignJWT({ sub: subject })
-        .setProtectedHeader({ alg: 'RS256', kid: 'ws04-test' })
-        .setIssuer(ISSUER)
-        .setAudience(AUDIENCE)
-        .setIssuedAt()
-        .setExpirationTime('1h')
-        .sign(privateKey);
+    const { client } = api;
     const signIn = async (subject: string, organizationId?: string) => {
-      organization = undefined;
-      const result = await client.POST('/api/v1/auth/sessions', {
-        body: { idToken: await sign(subject) },
-      });
-      assert.equal(result.response.status, 201);
-      credentials.replace(result.data?.credential ?? '');
-      organization = organizationId;
+      await api.signIn(subject);
+      api.selectOrganization(organizationId);
     };
+    const sdkOptions = {
+      baseUrl: api.baseUrl,
+      accessToken: api.credentials.accessToken,
+    };
+    // Labelled prerequisites with no API operation yet (test-inventory.json).
+    adminPsql(
+      DATABASE,
+      `DO $$ BEGIN
+         CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${RUNTIME_PASSWORD}'
+           NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+       EXCEPTION WHEN duplicate_object THEN
+         ALTER ROLE becomuna_api_runtime PASSWORD '${RUNTIME_PASSWORD}';
+       END $$;
+       GRANT becomuna_app TO becomuna_api_runtime;
+       GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`,
+    );
+    adminPsql(
+      DATABASE,
+      `INSERT INTO classes(id,deployment_id,title,state,delivery_mode,starts_at,ends_at)
+         VALUES('${IDS.classId}','${IDS.deployment}','WS-04 self-paced writing','active',
+                'self_paced',now()-interval '1 day',now()+interval '30 days');
+       INSERT INTO class_enrollments(
+         id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id
+       ) VALUES(
+         '${IDS.enrollmentId}','${IDS.classId}','${IDS.learnerEnrollment}','${IDS.ada}',
+         'active','noncredit',now()-interval '1 day','${IDS.deployment}','${IDS.operation}'
+       );
+       INSERT INTO class_staff_assignments(id,class_id,person_id,role,valid_from)
+         VALUES('d4000000-0000-4000-8000-000000000003','${IDS.classId}','${IDS.grace}',
+                'teacher',now()-interval '1 day');
+       INSERT INTO entity_refs(id,class_id,kind)
+         VALUES('d4000000-0000-4000-8000-000000000004','${IDS.classId}','class');
+       INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+         VALUES('d4000000-0000-4000-8000-000000000005','${IDS.grace}','${IDS.teacherRole}',
+                'd4000000-0000-4000-8000-000000000004',now()-interval '1 day');
+       INSERT INTO role_permissions(id,role_id,permission_id)
+         VALUES('d4000000-0000-4000-8000-000000000013','${IDS.teacherRole}',
+                'f1000000-0000-4000-8000-0000000000f3');
+       INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+         VALUES('d4000000-0000-4000-8000-000000000014','${IDS.grace}',
+                '${IDS.teacherRole}','f1000000-0000-4000-8000-0000000000e1',
+                now()-interval '1 day');
+       INSERT INTO individual_access_grants(
+         id,subject_id,grantee_id,scope_id,role_assignment_id,permission_id,granted_by,
+         purpose,basis,consent_id,valid_from,valid_to
+       ) VALUES(
+         'd4000000-0000-4000-8000-000000000012','${IDS.ada}','${IDS.grace}',
+         'd4000000-0000-4000-8000-000000000004',
+         'd4000000-0000-4000-8000-000000000005',
+         'f1000000-0000-4000-8000-000000000077','${IDS.ada}','instruction','consent',
+         'f1000000-0000-4000-8000-000000000084',now()-interval '1 day',
+         now()+interval '30 days'
+       );
+       INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
+         VALUES('${IDS.guardianAuthority}','${IDS.ruth}','${IDS.ada}',
+                '{"gradebook":true}'::jsonb,'${IDS.grace}',now()-interval '1 day');
+       INSERT INTO roles(id,code,name)
+         VALUES('d4000000-0000-4000-8000-000000000006','guardian','Guardian');
+       INSERT INTO role_permissions(id,role_id,permission_id)
+         VALUES('d4000000-0000-4000-8000-000000000007',
+                'd4000000-0000-4000-8000-000000000006','${IDS.readGradebookPermission}');
+       INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+         VALUES('d4000000-0000-4000-8000-000000000008','${IDS.ruth}',
+                'd4000000-0000-4000-8000-000000000006',
+                'd4000000-0000-4000-8000-000000000004',now()-interval '1 day');
+       INSERT INTO individual_access_grants(
+         id,subject_id,grantee_id,scope_id,role_assignment_id,permission_id,granted_by,
+         purpose,basis,guardian_authority_id,valid_from,valid_to
+       ) VALUES(
+         'd4000000-0000-4000-8000-000000000009','${IDS.ada}','${IDS.ruth}',
+         'd4000000-0000-4000-8000-000000000004',
+         'd4000000-0000-4000-8000-000000000008','${IDS.readGradebookPermission}',
+         '${IDS.grace}','learning','guardian_authority','${IDS.guardianAuthority}',
+         now()-interval '1 day',now()+interval '30 days'
+       );
+       INSERT INTO courses(id,publisher_id,title)
+         VALUES('d4000000-0000-4000-8000-00000000000a','${IDS.harbor}',
+                'Self-paced writing');
+       INSERT INTO course_versions(id,course_id,revision,title,state,published_at)
+         VALUES('d4000000-0000-4000-8000-00000000000b',
+                'd4000000-0000-4000-8000-00000000000a',1,'Self-paced writing',
+                'published',now()-interval '1 day');
+       INSERT INTO course_adoptions(id,operation_id,course_version_id,approved_by,valid_from)
+         VALUES('d4000000-0000-4000-8000-00000000000c','${IDS.operation}',
+                'd4000000-0000-4000-8000-00000000000b','${IDS.grace}',
+                now()-interval '1 day');
+       INSERT INTO class_curriculum_adoptions(id,class_id,adoption_id,valid_from)
+         VALUES('d4000000-0000-4000-8000-00000000000d','${IDS.classId}',
+                'd4000000-0000-4000-8000-00000000000c',now()-interval '1 day');
+       INSERT INTO course_units(id,course_version_id,title,position)
+         VALUES('d4000000-0000-4000-8000-00000000000e',
+                'd4000000-0000-4000-8000-00000000000b','Start',1);
+       INSERT INTO lessons(id,unit_id,title,position)
+         VALUES('d4000000-0000-4000-8000-00000000000f',
+                'd4000000-0000-4000-8000-00000000000e','Useful paragraph',1);
+       INSERT INTO activities(id,lesson_id,title,kind,position,configuration)
+         VALUES('d4000000-0000-4000-8000-000000000010',
+                'd4000000-0000-4000-8000-00000000000f','Read and practice',
+                'reading',1,'{}');
+       INSERT INTO item_banks(id,owner_id,name)
+         VALUES('d4000000-0000-4000-8000-000000000015','${IDS.harbor}',
+                'WS-04 assessment bank');`,
+    );
 
     const uploadFile = async (
       idempotencyKey: string,
@@ -706,7 +565,7 @@ void test(
       );
       assert.equal(download.response.status, 200);
       assert.equal(download.data?.assetId, learnerUploadId);
-      const persistedFiles = psql(
+      const persistedFiles = adminPsql(
         DATABASE,
         `SELECT
           (SELECT count(*) FROM file_upload_intents
@@ -861,14 +720,14 @@ void test(
       assert.equal(minorShare.response.status, 422);
       const profileId = 'd4000000-0000-4000-8000-0000000000a1';
       assert.equal(
-        psql(
+        adminPsql(
           DATABASE,
           `SELECT count(*) FROM person_operation_profiles
            WHERE person_id='${IDS.ada}' AND operation_id='${IDS.operation}'`,
         ).trim(),
         '0',
       );
-      psql(
+      adminPsql(
         DATABASE,
         `INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date)
            VALUES('${profileId}','${IDS.ada}','${IDS.operation}','Ada','1990-01-01');
@@ -949,14 +808,14 @@ void test(
         assert.equal(withdrawn.data?.shared, false);
       }
       assert.equal(
-        psql(
+        adminPsql(
           DATABASE,
           `SELECT string_agg(decision || ':' || is_current, ',' ORDER BY recorded_at, is_current)
            FROM consents WHERE subject_id='${IDS.ada}' AND purpose='contact_sharing'`,
         ).trim(),
         'granted:false,revoked:true',
       );
-      psql(
+      adminPsql(
         DATABASE,
         `DELETE FROM person_operation_profiles WHERE id='${profileId}'`,
       );
@@ -971,7 +830,7 @@ void test(
         params: { query: { query: 'ada' } },
       });
       assert.equal(learnerSearch.response.status, 404);
-      const platformAssignment = psql(
+      const platformAssignment = adminPsql(
         DATABASE,
         `INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
          SELECT gen_random_uuid(),'${IDS.grace}',r.id,er.id,now()-interval '1 minute'
@@ -1010,7 +869,7 @@ void test(
         ),
       );
       assert.equal(
-        psql(
+        adminPsql(
           DATABASE,
           `SELECT details->>'query' || ':' || ((details->>'found')::int > 0)
            FROM audit_events
@@ -1019,7 +878,7 @@ void test(
         ).trim(),
         'ada:true',
       );
-      psql(
+      adminPsql(
         DATABASE,
         `UPDATE role_assignments SET revoked_at=now() WHERE id='${platformAssignment}'`,
       );
@@ -1058,7 +917,7 @@ void test(
         [[contactId, 'Harbor library']],
       );
       assert.equal(
-        psql(
+        adminPsql(
           DATABASE,
           `SELECT count(*) FROM audit_events
            WHERE action='personal_contact.saved' AND object_id='${contactId}'
@@ -1323,7 +1182,7 @@ void test(
         teacher: () => signIn('teacher-a', IDS.harbor),
         learner: () => signIn('learner-a'),
         guardian: () => signIn('guardian-a'),
-        sql: (statement) => psql(DATABASE, statement).trim(),
+        sql: (statement) => adminPsql(DATABASE, statement).trim(),
         ids: {
           classId: IDS.classId,
           enrollmentId: IDS.enrollmentId,
@@ -1335,7 +1194,7 @@ void test(
         },
       });
 
-      const persisted = psql(
+      const persisted = adminPsql(
         DATABASE,
         `SELECT
            (SELECT count(*) FROM learner_activity_events e
@@ -1364,10 +1223,7 @@ void test(
         .split('|');
       assert.deepEqual(persisted, ['1', '1', '2', '1', '0', '0', '1', '1']);
     } finally {
-      await app.close();
-      await new Promise<void>((resolve, reject) => {
-        jwks.close((error) => (error ? reject(error) : resolve()));
-      });
+      await api.close();
     }
   },
 );

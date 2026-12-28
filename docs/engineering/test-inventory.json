@@ -989,14 +989,14 @@
       "path": "apps/api/tests/integration/commerce-lifecycle.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 8,
-      "ownHarness": true,
+      "ownHarness": false,
       "note": ""
     },
     {
       "path": "apps/api/tests/integration/communications-journeys.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 13,
-      "ownHarness": true,
+      "ownHarness": false,
       "note": ""
     },
     {
@@ -1010,14 +1010,14 @@
       "path": "apps/api/tests/integration/instruction-delivery.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 3,
-      "ownHarness": true,
+      "ownHarness": false,
       "note": "WS-03 facilitated delivery; storage and scanner are controlled providers."
     },
     {
       "path": "apps/api/tests/integration/integrity-closure.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 3,
-      "ownHarness": true,
+      "ownHarness": false,
       "note": ""
     },
     {
@@ -1031,35 +1031,35 @@
       "path": "apps/api/tests/integration/launch-workflows.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 23,
-      "ownHarness": true,
+      "ownHarness": false,
       "note": "Roster-consent check inserts a learner consent and an individual access grant: learner-record access grants have no API (see missingOperations)."
     },
     {
       "path": "apps/api/tests/integration/launch-workspace.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 4,
-      "ownHarness": true,
+      "ownHarness": false,
       "note": ""
     },
     {
       "path": "apps/api/tests/integration/learning-journeys.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 26,
-      "ownHarness": true,
+      "ownHarness": false,
       "note": "support/returns-and-keys-journey.ts moves due times into the past, ends a teaching assignment and widens a guardian authority with labelled checkpoints: no operation backdates work."
     },
     {
       "path": "apps/api/tests/integration/organization-journeys.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 9,
-      "ownHarness": true,
+      "ownHarness": false,
       "note": ""
     },
     {
       "path": "apps/api/tests/integration/phase02-closure.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 6,
-      "ownHarness": true,
+      "ownHarness": false,
       "note": ""
     },
     {
@@ -1108,7 +1108,7 @@
       "path": "apps/api/tests/integration/commerce-hosted-checkout.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 6,
-      "ownHarness": true,
+      "ownHarness": false,
       "note": ""
     },
     {
@@ -1143,7 +1143,7 @@
       "path": "apps/api/tests/integration/launch-conversation.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 7,
-      "ownHarness": true,
+      "ownHarness": false,
       "note": ""
     },
     {
@@ -1227,7 +1227,7 @@
       "path": "apps/api/tests/integration/shcu-setup.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 4,
-      "ownHarness": true,
+      "ownHarness": false,
       "note": ""
     },
     {

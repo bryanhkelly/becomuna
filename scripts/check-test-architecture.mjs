@@ -66,21 +66,6 @@ export const RAW_WRITE_CEILINGS = {
 };
 
 // Suites that still carry their own reset or identity provider. No additions.
-export const OWN_HARNESS_DEBT = new Set([
-  'apps/api/tests/integration/commerce-hosted-checkout.test.ts',
-  'apps/api/tests/integration/commerce-lifecycle.test.ts',
-  'apps/api/tests/integration/communications-journeys.test.ts',
-  'apps/api/tests/integration/instruction-delivery.test.ts',
-  'apps/api/tests/integration/integrity-closure.test.ts',
-  'apps/api/tests/integration/launch-conversation.test.ts',
-  'apps/api/tests/integration/launch-workflows.test.ts',
-  'apps/api/tests/integration/launch-workspace.test.ts',
-  'apps/api/tests/integration/learning-journeys.test.ts',
-  'apps/api/tests/integration/organization-journeys.test.ts',
-  'apps/api/tests/integration/phase02-closure.test.ts',
-  'apps/api/tests/integration/shcu-setup.test.ts',
-]);
-
 export const FORBIDDEN_DATA_ACCESS = [
   'drizzle-orm',
   'drizzle-kit',
@@ -206,14 +191,9 @@ export function checkTestArchitecture(root) {
       errors.push(`${path}: invalid layer ${entry.layer} for an API suite`);
     }
     const text = readFileSync(file, 'utf8');
-    if (ownsHarness(text) && !OWN_HARNESS_DEBT.has(path)) {
+    if (ownsHarness(text)) {
       errors.push(
         `${path}: use support/disposable-api.ts instead of a local reset or identity provider`,
-      );
-    }
-    if (!ownsHarness(text) && OWN_HARNESS_DEBT.has(path)) {
-      errors.push(
-        `${path}: uses the shared harness; remove it from OWN_HARNESS_DEBT`,
       );
     }
   }
