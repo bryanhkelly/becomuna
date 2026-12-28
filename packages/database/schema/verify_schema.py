@@ -120,6 +120,8 @@ PRIVATE_EVIDENCE = {
     # Forward 0227 returned work and automatic missing work: restricted commands only.
     "work_reopenings",
     "admission_level_limits", "learner_requests", "lesson_teacher_guides", "class_missing_work_rules",
+    # Forward 0238 family purchase retries: restricted commands only.
+    "material_purchase_retry_keys",
 }
 EXPECTED_TRIGGERS = {
     # Forward 0225.
@@ -151,6 +153,8 @@ EXPECTED_TRIGGERS = {
     ("class_sessions", "notify_conference_clash_of_session"),
     ("calendar_events", "notify_conference_clash_of_change"),
     ("class_staff_assignments", "notify_conference_clash_of_staffing"),
+    ("application_details", "application_level_choice"),
+    ("applications", "application_submission_level"),
     ("admission_offers", "notify_admission_offer_change"),
     ("admission_application_review_items", "notify_admission_information_request"),
     ("learner_requirement_assignments", "notify_learner_requirement_change"),

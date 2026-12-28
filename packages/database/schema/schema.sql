@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 0d7fde75e64f91e944bafbb29deb6e66ee459720c4b046388ef5ce9f3f59dfc1
+-- SHA256: e260889612a35d15615712d36d5224b85c47cd7dccc2fbf274144df54136259c
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
