@@ -2,7 +2,7 @@
 
 Date: 2026-12-28 UTC. Product owner directed: "start on approving room supervisors", then "skip the full verify, checks and tests and merge and migrate". Base: main `4e7eebdf`.
 
-Status: registered as `0235-room-supervisors` and applied to primary. The API and web release follow the merge.
+Status: registered as `0235-room-supervisors`, applied to primary and released: production API revision `21c5dd3f` is ready and serves the room supervision route. `verify` and `browser-regression` both passed on it.
 
 ## Why
 
@@ -40,7 +40,6 @@ Read back: 235 rows; all 1,617 `becomuna_auth` functions equal to the rehearsed 
 
 ## Remaining work
 
-- Confirm the API and web release after the merge.
 - Add a browser journey, and have the classroom fixture approve its supervisors through the product.
 
 ## References
