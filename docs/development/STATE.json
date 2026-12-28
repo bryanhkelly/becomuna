@@ -336,6 +336,17 @@
       "spec": "work/SESSION-SECURITY.md",
       "note": "0128-session-security is on main and applied to primary (2026-12-18). Remaining: integration coverage of administrator sign-out and the organization policy through a resolved workspace, a browser regression for the step-up dialog, then the daily retention schedule and the API release, which need owner action.",
       "evidence": "log/2026-12/2026-12-18-session-security-follow-ups.md"
+    },
+    {
+      "id": "WS-GRADEBOOK",
+      "status": "in_progress",
+      "owner": "WS-GRADEBOOK implementing owner (Claude Code cloud session, product owner direction 2026-12-28)",
+      "title": "Gradebook basics: offline work, missing-work settings, noncredit class results and current grades",
+      "dependsOn": [],
+      "pullRequests": [],
+      "spec": "work/GRADEBOOK.md",
+      "note": "Slice 1 is implemented and tested on claude/peaceful-bohr-fcyvkr. Its migration is 0225-gradebook-basics, a candidate that waits for 0223 and 0224 to be registered; the branch cannot merge before its migration is registered. Later slices of the intake brief are not started.",
+      "evidence": "log/2026-12/2026-12-28-gradebook-basics.md"
     }
   ],
   "deferred": [
