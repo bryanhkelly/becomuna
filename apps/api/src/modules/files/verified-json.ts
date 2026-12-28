@@ -9,9 +9,21 @@ export async function readVerifiedJson(
   object: StoredObject,
   request: typeof fetch = fetch,
 ): Promise<unknown> {
+  return JSON.parse(
+    await readVerifiedText(storage, object, 'application/json', request),
+  ) as unknown;
+}
+
+/** The checked text of an authorized object of one expected type. */
+export async function readVerifiedText(
+  storage: Pick<FileStorage, 'createDownload'>,
+  object: StoredObject,
+  contentType: 'application/json' | 'text/vtt',
+  request: typeof fetch = fetch,
+): Promise<string> {
   const declared = { ...object };
   if (
-    declared.contentType !== 'application/json' ||
+    declared.contentType !== contentType ||
     !Number.isSafeInteger(declared.size) ||
     declared.size < 1 ||
     declared.size > maximumManifestBytes ||
@@ -57,8 +69,7 @@ export async function readVerifiedJson(
     if (offset !== declared.size || hash.digest('hex') !== declared.sha256) {
       throw new Error('Managed JSON integrity mismatch');
     }
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    return JSON.parse(text) as unknown;
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } finally {
     await reader.cancel().catch(() => {});
     reader.releaseLock();

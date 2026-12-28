@@ -19,7 +19,7 @@ import {
 import { deterministicId } from '../../foundation/identity.js';
 import { requireCleanObject, type FileScanner } from './quarantine.js';
 import type { FileStorage, StoredObject } from './storage.js';
-import { readVerifiedJson } from './verified-json.js';
+import { readVerifiedJson, readVerifiedText } from './verified-json.js';
 
 interface IntentRow extends QueryResultRow {
   id: string;
@@ -33,6 +33,14 @@ interface IntentRow extends QueryResultRow {
   activated_asset_id: string | null;
   recipient_id: string | null;
   assignment_revision_id: string | null;
+}
+
+interface CaptionRow {
+  upload_id: string;
+  organization_id: string;
+  content_type: string;
+  byte_size: number;
+  sha256: string;
 }
 
 interface BeginUpload {
@@ -299,7 +307,78 @@ export function createFileUploadService(
     );
   }
 
+  /** The WebVTT text beside a video the caller may play, or null. */
+  async function captionText(row: CaptionRow | undefined) {
+    if (!row) return { captions: null };
+    return {
+      captions: await readVerifiedText(
+        requireStorage(),
+        {
+          organizationId: row.organization_id,
+          assetId: row.upload_id,
+          contentType: row.content_type,
+          size: row.byte_size,
+          sha256: row.sha256,
+        },
+        'text/vtt',
+      ),
+    };
+  }
+
   return {
+    async classroomCaptions(
+      credential: string,
+      runId: string,
+      assetId: string,
+    ) {
+      const row = await withAttributedPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const scope = requireVisibleResult(
+            (
+              await sql.query<{
+                organization_id: string;
+                operation_id: string;
+                site_id: string | null;
+              }>(
+                "SELECT * FROM becomuna_auth.instruction_resource_scope('run',$1)",
+                [runId],
+              )
+            ).rows,
+          );
+          requireResourceInWorkspace(principal, scope, { participants: true });
+          return (
+            await sql.query<CaptionRow>(
+              'SELECT * FROM becomuna_auth.instruction_classroom_captions($1,$2)',
+              [runId, assetId],
+            )
+          ).rows[0];
+        },
+      );
+      return captionText(row);
+    },
+
+    async presentationCaptions(
+      runId: string,
+      assetId: string,
+      pairingToken: string,
+    ) {
+      const digest = createHash('sha256').update(pairingToken).digest('hex');
+      const row = await database.run(
+        { readOnly: true },
+        async (sql) =>
+          (
+            await sql.query<CaptionRow>(
+              'SELECT * FROM becomuna_auth.instruction_presentation_captions($1,$2,$3)',
+              [runId, digest, assetId],
+            )
+          ).rows[0],
+      );
+      return captionText(row);
+    },
+
     async begin(credential: string, input: BeginUpload) {
       const rows = await beginMany(credential, input.operationId, [input]);
       return requireVisibleResult(rows);
