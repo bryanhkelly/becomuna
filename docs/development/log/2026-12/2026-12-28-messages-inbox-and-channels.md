@@ -20,7 +20,7 @@ Databases for these runs came from a scratch copy that registers the message inb
 
 ## Remaining work
 
-- `0240-message-inbox` is registered after `0239-graduation-and-official-records`. The product owner put it ahead of safety staff messages, now `0241`. It must reach primary before the API that calls it.
+- `0240-message-inbox` is registered after `0239-graduation-and-official-records`. The product owner put it ahead of safety staff messages, now `0241`. It is release first, because `0239` is and both travel in the same API release. The product owner directed the merge on December 28 while the API could not deploy: `/messages` fails on the live site until that release is out and both migrations are applied.
 - The Brentwood branch needs its own CI, visual review and merge before its archive is a verified candidate.
 - A guardian's version of the page is not designed. The wording around safety alerts needs a qualified safeguarding review.
 
