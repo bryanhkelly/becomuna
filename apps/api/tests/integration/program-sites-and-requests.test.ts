@@ -310,6 +310,7 @@ void test(
           params: { path: { lessonId: lesson?.lessonId ?? '' } },
           body: {
             teacherGuide,
+            expectedRevision: lesson?.revision ?? null,
             activities: [
               {
                 activityId: lesson?.activities[0]?.activityId ?? '',
@@ -320,6 +321,8 @@ void test(
         });
       const wrote = await write('Bring spare paper.');
       assert.equal(wrote.response.status, 200, JSON.stringify(wrote.error));
+      const stale = await write('Stale editor.');
+      assert.equal(stale.response.status, 409);
       const written = (await lessons()).data;
       assert.equal(written?.editable, true);
       assert.equal(written?.items[0]?.teacherGuide, 'Bring spare paper.');

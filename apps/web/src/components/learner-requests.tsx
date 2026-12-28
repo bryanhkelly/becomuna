@@ -103,7 +103,7 @@ function RequestList({
             />
           ))}
         </RecordList>
-        {query.data && query.data.items.length >= 200 ? (
+        {query.data && !query.data.complete ? (
           <Notice tone="attention">More requests may exist.</Notice>
         ) : null}
         {chosen ? (

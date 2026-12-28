@@ -15,6 +15,7 @@ import { accountStartHref } from './lib/account-start.js';
 import { AccountAccessPage } from '@becomuna/brentwood/pages';
 import {
   Suspense,
+  lazy,
   useEffect,
   useMemo,
   useState,
@@ -69,7 +70,6 @@ import { showsOperation } from './lib/organization-structure.js';
 import { useOrganizationStructure } from './lib/use-organization-structure.js';
 import { webConfiguration } from './lib/config.js';
 import { siteOwnDomain } from './lib/public-website.js';
-import { RoleWorkspaceRoute, WorkspaceRoutes } from './workspace-routes.js';
 import {
   buildPhoneNavigation,
   buildWorkspaceNavigation,
@@ -91,6 +91,17 @@ import {
   passwordChecklist,
   type AccessField,
 } from './lib/new-password.js';
+
+const RoleWorkspaceRoute = lazy(() =>
+  import('./workspace-routes.js').then((module) => ({
+    default: module.RoleWorkspaceRoute,
+  })),
+);
+const WorkspaceRoutes = lazy(() =>
+  import('./workspace-routes.js').then((module) => ({
+    default: module.WorkspaceRoutes,
+  })),
+);
 
 function modifiedClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return (

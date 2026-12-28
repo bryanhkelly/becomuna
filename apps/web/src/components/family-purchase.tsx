@@ -4,6 +4,7 @@ import { requestErrorMessage } from '../lib/api-error.js';
 import { formatPrice, isZeroAmount } from '../lib/learner-purchase.js';
 import type { MaterialBuyer } from '../lib/materials.js';
 import { payForOrder, type PurchaseOutcome } from '../lib/purchase-checkout.js';
+import { invalidateSdkResource } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 
@@ -35,13 +36,25 @@ export function FamilyPurchase({
   }) => Promise<Parameters<typeof payForOrder>[1]>;
   refresh: () => Promise<void>;
 }) {
-  const { client, headers } = useScopedSdk();
-  const [chosen, setChosen] = useState<string>();
-  const buyer = chosen ?? buyers[0]?.value;
-  const purchase = useSdkMutation<PurchaseOutcome>();
+  const { client, headers, scopeKey } = useScopedSdk();
+  const [chosen, setChosen] = useState<string | undefined>(
+    () => buyers[0]?.value,
+  );
+  // Never silently substitute a different beneficiary when the authorized list
+  // changes. Require a fresh choice if the previously selected person is gone.
+  const buyer = buyers.some((option) => option.value === chosen)
+    ? chosen
+    : undefined;
+  const intent = JSON.stringify([id, buyer]);
+  const purchase = useSdkMutation<PurchaseOutcome>(
+    // The readback may remove an already-served beneficiary. Keep the accepted
+    // receipt attached to the explicit selection, not the live choice list.
+    JSON.stringify([scopeKey, id, chosen]),
+  );
   const free = isZeroAmount(amount);
 
-  const buy = () =>
+  const buy = () => {
+    if (buyer === undefined) return;
     void purchase.execute(
       async (idempotencyKey) =>
         payForOrder(
@@ -53,19 +66,35 @@ export function FamilyPurchase({
           idempotencyKey,
         ),
       {
-        intent: `${id}:${buyer || 'self'}`,
-        refresh: [refresh],
+        intent,
+        refresh: [
+          refresh,
+          ...[
+            'my-materials',
+            'my-tutoring',
+            'my-entitlements',
+            'my-purchases',
+          ].map((resource) => () => invalidateSdkResource(scopeKey, resource)),
+        ],
         onAccepted: (outcome) => {
           if (outcome.kind === 'redirect') window.location.assign(outcome.url);
         },
       },
     );
+  };
 
   if (purchase.result?.kind === 'fulfilled')
     return (
-      <Notice tone="success" announcement="polite">
-        {bought}
-      </Notice>
+      <Stack>
+        <Notice tone="success" announcement="polite">
+          {bought}
+        </Notice>
+        {purchase.refreshError ? (
+          <Notice tone="attention">
+            Purchase completed. Reload to refresh your access.
+          </Notice>
+        ) : null}
+      </Stack>
     );
   return (
     <Stack>
@@ -77,16 +106,29 @@ export function FamilyPurchase({
             purchase.error,
             'The purchase could not be started.',
           )}{' '}
-          You can try again; a repeated attempt does not create a second charge.
+          Retry the same purchase to resume the existing attempt.
         </Notice>
       ) : null}
-      {buyers.length > 1 || (buyers.length === 1 && buyers[0]?.value !== '') ? (
+      {purchase.result?.kind === 'redirect' ? (
+        <Notice tone="info">
+          Your checkout is ready.{' '}
+          <a href={purchase.result.url}>Continue to payment</a>.
+        </Notice>
+      ) : null}
+      {buyers.length > 1 ||
+      (buyers.length === 1 &&
+        (buyers[0]?.value !== '' || buyer === undefined)) ? (
         <Field label="For" description={buyerHelp}>
           <Select
-            value={buyer ?? ''}
+            value={buyer ?? '__choose__'}
             disabled={purchase.pending || Boolean(purchase.result)}
             onChange={(event) => setChosen(event.target.value)}
           >
+            {buyer === undefined ? (
+              <option value="__choose__" disabled>
+                Choose who this is for
+              </option>
+            ) : null}
             {buyers.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -98,7 +140,9 @@ export function FamilyPurchase({
       {buyers.length ? (
         <Button
           type="button"
-          disabled={purchase.pending || Boolean(purchase.result)}
+          disabled={
+            buyer === undefined || purchase.pending || Boolean(purchase.result)
+          }
           loading={purchase.pending}
           onClick={buy}
         >
