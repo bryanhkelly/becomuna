@@ -8,6 +8,7 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { learningProjections } from './contracts.js';
+import { registerGradebookRoutes } from './gradebook-routes.js';
 import { createLearningService } from './service.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
@@ -24,6 +25,7 @@ export function registerLearningRoutes(
 ): void {
   const app = server.withTypeProvider<SchemaTypes>();
   const service = createLearningService(database);
+  registerGradebookRoutes(server, database);
 
   const awardErrors = {
     400: errorSchema,

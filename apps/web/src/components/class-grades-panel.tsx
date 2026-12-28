@@ -1,11 +1,59 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { RecordFacts, Panel } from '@becomuna/brentwood';
+import { RecordFacts, Panel, Stack } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
 import { CollectionState } from './collection-state.js';
 import { unwrap } from '../lib/api.js';
 import { releasedGradeValue } from '../lib/learner-rules.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
+import { currentGradeLabel, gradeNumber } from '../lib/grading.js';
+
+/** Standing from released work, and the class result once it is final. */
+function LearnerCurrentGrade({
+  classId,
+  learnerId,
+}: {
+  classId: string;
+  learnerId: string;
+}) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  const grade = useSdkQuery(
+    `${scopeKey}:current-grade:${classId}:${learnerId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/learners/{learnerId}/classes/{classId}/current-grade',
+          { headers, signal, params: { path: { learnerId, classId } } },
+        ),
+      ),
+  );
+  const data = grade.data;
+  if (!data) return null;
+  return (
+    <Panel
+      title="Current grade"
+      description="Worked out from released work so far. It can change until a result is final."
+    >
+      <RecordFacts
+        columns={3}
+        items={[
+          { label: 'Current grade', value: currentGradeLabel(data) },
+          {
+            label: 'Points',
+            value: `${gradeNumber(data.earnedPoints)} of ${gradeNumber(data.possiblePoints)}`,
+          },
+          {
+            label: 'Class result',
+            value: data.finalLabel
+              ? `${data.finalLabel}${data.finalPercentage ? ` (${gradeNumber(data.finalPercentage)}%)` : ''}`
+              : 'Not final yet',
+          },
+        ]}
+      />
+    </Panel>
+  );
+}
+
 export function GradesPanel({
   classId,
   learnerId: selected,
@@ -41,36 +89,49 @@ export function GradesPanel({
       ),
   );
   return (
-    <CollectionState
-      query={grades}
-      itemCount={grades.data?.items.length ?? 0}
-      loadingLabel="Loading released gradebook items."
-      emptyLabel="No released gradebook items"
-      emptyDescription="Draft results and withheld grades are not exposed here."
-      incompleteLabel="Additional released gradebook items may exist than are shown here."
-    >
-      <div className="page-stack">
-        {grades.data?.items.map((item) => (
-          <Panel
-            key={item.id}
-            title={item.title}
-            description={
-              item.releasedAt
-                ? `Released ${dateTime(item.releasedAt)}`
-                : 'Release timestamp unavailable'
-            }
-          >
-            <RecordFacts
-              columns={3}
-              items={[
-                { label: 'Points', value: releasedGradeValue(item.points) },
-                { label: 'Maximum', value: item.maxPoints || 'Not specified' },
-                { label: 'Feedback', value: item.feedback || 'None' },
-              ]}
-            />
-          </Panel>
-        ))}
-      </div>
-    </CollectionState>
+    <Stack>
+      <LearnerCurrentGrade classId={classId} learnerId={learnerId} />
+      <CollectionState
+        query={grades}
+        itemCount={grades.data?.items.length ?? 0}
+        loadingLabel="Loading released gradebook items."
+        emptyLabel="No released gradebook items"
+        emptyDescription="Draft results and withheld grades are not exposed here."
+        incompleteLabel="Additional released gradebook items may exist than are shown here."
+      >
+        <div className="page-stack">
+          {grades.data?.items.map((item) => (
+            <Panel
+              key={item.id}
+              title={item.title}
+              description={
+                item.releasedAt
+                  ? `Released ${dateTime(item.releasedAt)}`
+                  : 'Release timestamp unavailable'
+              }
+            >
+              <RecordFacts
+                columns={3}
+                items={[
+                  {
+                    label: 'Points',
+                    value: releasedGradeValue(
+                      item.points === null ? null : gradeNumber(item.points),
+                    ),
+                  },
+                  {
+                    label: 'Maximum',
+                    value: item.maxPoints
+                      ? gradeNumber(item.maxPoints)
+                      : 'Not specified',
+                  },
+                  { label: 'Feedback', value: item.feedback || 'None' },
+                ]}
+              />
+            </Panel>
+          ))}
+        </div>
+      </CollectionState>
+    </Stack>
   );
 }

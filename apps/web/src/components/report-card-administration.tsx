@@ -18,6 +18,12 @@ import { useSdkQuery } from '../lib/query.js';
 import { schoolCalendarRange } from '../lib/school-calendar.js';
 import { useSession } from '../lib/session.js';
 import { formatDateTime } from '../lib/format.js';
+import {
+  gradingSettingsFields,
+  gradingSettingsFrom,
+  gradingSettingsText,
+  parseGradeBands,
+} from '../lib/grading.js';
 
 type Period =
   paths['/api/v1/grading-periods']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -256,6 +262,15 @@ function PublicationPreview({
 type Policy =
   paths['/api/v1/classes/{classId}/period-grading-policies']['get']['responses'][200]['content']['application/json']['items'][number];
 
+/** What a period policy means unless the institution chooses otherwise. */
+const strictSettings = {
+  missing: 'block',
+  missingPercent: null,
+  missingGraceDays: 0,
+  ungraded: 'block',
+  undated: 'block',
+} as const;
+
 function ClassGradingPolicies({
   operationId,
   classId,
@@ -317,6 +332,14 @@ function ClassGradingPolicies({
                 .join(' · ') || 'Not configured',
           },
           {
+            id: 'settings',
+            title: 'Missing and waiting work',
+            render: (row) =>
+              row.settings
+                ? gradingSettingsText(row.settings)
+                : 'Not readable; publish a new policy',
+          },
+          {
             id: 'start',
             title: 'Effective from',
             render: (row) =>
@@ -342,9 +365,8 @@ function ClassGradingPolicies({
         </Notice>
       ) : null}
       <Notice tone="info">
-        Total points uses scored, released work. Excused work is excluded;
-        missing or unresolved work blocks finalization. The policy interval must
-        cover each entire grading checkpoint.
+        Total points uses scored, released work. Excused work is always left
+        out. The policy interval must cover each entire grading checkpoint.
       </Notice>
       <OperationForm
         fields={[
@@ -369,39 +391,27 @@ function ClassGradingPolicies({
             type: 'textarea',
             required: true,
           },
+          {
+            name: 'rules',
+            label: 'Rules for missing and waiting work',
+            type: 'select',
+            required: true,
+            options: [
+              {
+                value: 'default',
+                label: 'Use the program or organization rules',
+              },
+              { value: 'own', label: 'Use the choices below' },
+            ],
+            initialValue: 'default',
+            description:
+              'The remaining choices only count with "Use the choices below".',
+          },
+          ...gradingSettingsFields(strictSettings),
         ]}
         submitLabel="Publish Class grading policy"
         onSubmit={async (values) => {
-          const bands = formText(values['bands'])
-            .split('\n')
-            .map((line) => line.trim())
-            .filter(Boolean)
-            .map((line) => {
-              const parts = line.split(':');
-              if (parts.length !== 2 || !parts[0]?.trim() || !parts[1]?.trim())
-                throw new Error(
-                  'Each threshold must contain a label and a percentage separated by a colon.',
-                );
-              const minPercent = Number(parts[1]);
-              if (
-                !Number.isFinite(minPercent) ||
-                minPercent < 0 ||
-                minPercent > 100
-              )
-                throw new Error(
-                  'Grade thresholds must be between zero and 100.',
-                );
-              return { label: parts[0].trim(), minPercent };
-            });
-          if (
-            !bands.some((band) => band.minPercent === 0) ||
-            new Set(bands.map((band) => band.minPercent)).size !==
-              bands.length ||
-            new Set(bands.map((band) => band.label)).size !== bands.length
-          )
-            throw new Error(
-              'Include a zero threshold and unique labels and percentages.',
-            );
+          const bands = parseGradeBands(formText(values['bands']));
           return unwrap(
             await client.POST(
               '/api/v1/classes/{classId}/period-grading-policies',
@@ -416,6 +426,9 @@ function ClassGradingPolicies({
                     formText(values['validFrom']),
                   ).toISOString(),
                   validTo: new Date(formText(values['validTo'])).toISOString(),
+                  ...(values['rules'] === 'own'
+                    ? { settings: gradingSettingsFrom(values) }
+                    : {}),
                   idempotencyKey: formText(values['idempotencyKey']),
                 },
               },

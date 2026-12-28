@@ -2311,6 +2311,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0228-program-joining-and-my-sites and recorded its artifact checksum",
       "skippedMessage": "skipped 0228-program-joining-and-my-sites; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0229-gradebook-basics",
+      "sql": "0229-gradebook-basics.sql",
+      "modelSha256": "d1cd0d101498033fc4faca418571ae4fb56f3c2e7d24e8f6c4e50312d83d87a3",
+      "schemaSha256": "005d50382f6b51d9d7879e8f2ea1baaabb1986a89050b5a3628aa505ddb2fe7e",
+      "artifact": "../forward/0229-gradebook-basics.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0229-gradebook-basics and recorded its artifact checksum",
+      "skippedMessage": "skipped 0229-gradebook-basics; recorded checksum matches the forward artifact"
     }
   ]
 }

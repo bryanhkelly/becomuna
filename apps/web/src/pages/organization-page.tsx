@@ -13,6 +13,7 @@ import { OrganizationCampaigns } from '../components/organization-campaigns.js';
 import { OrganizationClassification } from '../components/organization-classification.js';
 import { OrganizationFunding } from '../components/organization-funding.js';
 import { OrganizationGoLinks } from '../components/organization-go-links.js';
+import { OrganizationGradingDefaults } from '../components/organization-grading-defaults.js';
 import { OrganizationInvoices } from '../components/organization-invoices.js';
 import { OrganizationPartners } from '../components/organization-partners.js';
 import { OrganizationSettings } from '../components/organization-settings.js';
@@ -425,8 +426,10 @@ function sectionTabs(
       content: (
         <SectionViews
           label="Settings"
-          views={organizationViews.settings.filter(
-            (view) => view !== 'go-links' || access.manage,
+          views={organizationViews.settings.filter((view) =>
+            view === 'go-links'
+              ? access.manage
+              : view !== 'grading' || access.manageWide,
           )}
           tabs={{
             general: {
@@ -446,6 +449,10 @@ function sectionTabs(
                   canManage={access.manage}
                 />
               ),
+            },
+            grading: {
+              label: 'Grading',
+              content: <OrganizationGradingDefaults {...props} />,
             },
             'go-links': {
               label: 'Go Links',
