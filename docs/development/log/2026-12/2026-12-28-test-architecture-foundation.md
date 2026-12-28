@@ -48,17 +48,26 @@ Missing operations, item by item:
   - learner-record access grants (programs)
   - institutional report issuance (reporting)
 
+The other 23 suites in `OWN_HARNESS_DEBT` now use the shared harness too, and the list is empty. None of them creates a database, applies `schema.sql`, creates the runtime role or starts its own identity provider. The harness gained one capability for this: `adminPsql` passes psql variables, and `adminPsqlAsync` runs administrator SQL without blocking. The generation suites use these to seed with the lesson's source digest, and to prove that two reservations and two settlements contend atomically.
+
+- Raw writes fell where the API already covered the state. `account-session-administration` (5 to 0) and `product-activity-round-trip` (5 to 1) run on the full app with seeded subjects. `session-activity-recording` (6 to 1) revokes its session through `DELETE /api/v1/auth/sessions/{id}`. Their ceilings are lowered.
+- Suites that activated every organization and site now activate only the organizations they signed up, so the foundation seed is left alone.
+- `site-signup` compared program and class counts with zero. It now compares them before and after sign-up, because the seed has its own.
+- `session-security` now runs its idle-policy branch, which the empty schema-only database used to skip.
+- In `session-activity-recording` the lock holder is a second runtime connection that records activity and rolls back, instead of an administrator `SELECT ... FOR UPDATE`. The recording still returns `none` within three seconds and leaves `last_activity_at` unchanged.
+- The generation suites log the worker in as `becomuna_generation_worker_runtime`, the production role name, instead of a random role.
+
 ## Verification
 
 `programs-enrollment`, `reference-workflows` and `website-template-install` pass against disposable PostgreSQL 18 (30 tests, 0 failures). The checker passes on the repository, and its tests cover each failure rule. Canonical CI and independent review remain outstanding.
 
 ## Remaining work
 
-- Move the 23 suites in `OWN_HARNESS_DEBT` onto the shared harness.
 - Implement the recorded missing operations in their owning modules, then remove the matching raw writes and lower their ceilings.
-- Assess Drizzle separately against the existing data-access architecture.
+- Rebuild the remaining raw-write fixtures (for example `private-messages`, 20 writes) on the seeded personas and builders.
 
 ## References
 
 - [Ecosystem integration](../../intake/ecosystem-stabilization/EXECUTION-BRIEF.md)
+- [Drizzle assessment](../../../engineering/DRIZZLE-ASSESSMENT.md)
 - [Scenario-driven integration standard](../../../engineering/SCENARIO-DRIVEN-INTEGRATION-STANDARD.md)

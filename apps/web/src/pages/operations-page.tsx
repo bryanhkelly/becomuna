@@ -24,7 +24,7 @@ import { useStaffWork } from '../lib/staff-work-queries.js';
 import { navigationContext } from '../navigation-model.js';
 
 /**
- * /site/settings, "Operations": what needs attention, the person's sites,
+ * /site/settings, "Site settings": what needs attention, the person's sites,
  * then the jobs of running them in a few groups. A person with no site is
  * offered to create one.
  */
@@ -45,7 +45,7 @@ export function OperationsPage() {
   if (!session || (!items && sites.error == null) || none)
     return (
       <PageFrame id="main-content" width="reading" tabIndex={-1}>
-        <Spinner label="Opening Operations." />
+        <Spinner label="Opening Site settings." />
       </PageFrame>
     );
 
@@ -69,7 +69,7 @@ export function OperationsPage() {
   return (
     <DirectoryPage
       frameId="main-content"
-      title="Operations"
+      title="Site settings"
       subtitle="What needs you now, then everything for running your sites."
       query={query}
       onQueryChange={setQuery}

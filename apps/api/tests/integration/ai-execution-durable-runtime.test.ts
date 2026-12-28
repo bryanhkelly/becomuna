@@ -1,7 +1,4 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import {
   createDatabase,
@@ -21,18 +18,15 @@ import type { AiProvider } from '../../src/modules/ai/provider.js';
 import { createGenerationDispatchRepository } from '../../src/modules/ai/generation-dispatch-repository.js';
 import { createDurableGenerationDispatchRepository } from '../../src/modules/ai/durable-generation-dispatch-repository.js';
 import { buildSyntheticLesson } from '../knowledge-to-product-fixture.js';
+import {
+  disposableRun,
+  resetDisposableDatabase,
+  RUNTIME_PASSWORD,
+} from './support/disposable-api.js';
 
-const admin = process.env['BECOMUNA_ADMIN_URL'];
-const disposable = process.env['BECOMUNA_DISPOSABLE'] === '1';
-const local = Boolean(
-  admin &&
-  ['localhost', '127.0.0.1', '[::1]'].includes(new URL(admin).hostname),
-);
-if (process.env['CI'] === 'true' && (!disposable || !local)) {
-  throw new Error('CI requires a local disposable generation database.');
-}
-
-const root = new URL('../../../../', import.meta.url);
+const DATABASE = 'becomuna_test_ai_durable_runtime';
+const APP_RUNTIME = 'becomuna_api_runtime';
+const WORKER = 'becomuna_generation_worker_runtime';
 const organizationId = '75000000-0000-4000-8000-000000000001';
 const actorId = '75000000-0000-4000-8000-000000000003';
 const sessionId = '75000000-0000-4000-8000-000000000033';
@@ -45,44 +39,16 @@ const tokenDigest = 'typed-runtime-fixture';
 
 void test(
   '0074 typed gateway races, restart fences and provider evidence survive real workers',
-  {
-    skip: !disposable || !local ? 'local disposable database required' : false,
-  },
+  disposableRun,
   async () => {
-    if (!admin) throw new Error('Explicit local admin URL required');
-    const suffix = randomBytes(8).toString('hex');
-    const name = 'becomuna_test_typed_runtime_' + suffix;
-    const appRuntime = 'typed_app_' + suffix;
-    const workerRuntime = 'typed_worker_' + suffix;
-    const appPassword = randomBytes(24).toString('hex');
-    const workerPassword = randomBytes(24).toString('hex');
-    const target = new URL(admin);
-    const maintenance = new URL(admin);
-    maintenance.pathname = '/postgres';
-    target.pathname = '/' + name;
-    const psql = (url: URL, args: string[]) =>
-      execFileSync(
-        'psql',
-        ['-X', '-v', 'ON_ERROR_STOP=1', '-d', url.toString(), ...args],
-        { encoding: 'utf8' },
-      ).trim();
-    const query = (sql: string) => psql(target, ['-Atq', '-c', sql]);
     const lesson = buildSyntheticLesson();
-    let createdDatabase = false;
-    let createdAppRole = false;
-    let createdWorkerRole = false;
     let application: Database | undefined;
     let workerA: Database | undefined;
     let workerB: Database | undefined;
     try {
-      psql(maintenance, ['-c', 'CREATE DATABASE ' + name]);
-      createdDatabase = true;
-      psql(target, [
-        '-q',
-        '-f',
-        fileURLToPath(new URL('packages/database/schema/schema.sql', root)),
-      ]);
-      query(`
+      const database = resetDisposableDatabase(DATABASE);
+      const query = database.read;
+      database.admin(`
         INSERT INTO public.organizations(id,name,legal_name,status)
         VALUES('${organizationId}','Typed runtime fixture','Typed runtime fixture','active');
         INSERT INTO public.persons(id,given_name,family_name,status)
@@ -128,37 +94,32 @@ void test(
           'gloo-responses/v1','cfg-v1',ARRAY['knowledge/v1','instruction-spec/v1'],ARRAY['synchronous'],
           'https://platform.ai.gloo.com',ARRAY['us'],true,true,'healthy',now(),12000,128000,2,0,'price-v1');
       `);
-      psql(maintenance, [
-        '-c',
-        `CREATE ROLE ${appRuntime} LOGIN PASSWORD '${appPassword}' NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB NOCREATEROLE`,
-      ]);
-      createdAppRole = true;
-      psql(maintenance, [
-        '-c',
-        `CREATE ROLE ${workerRuntime} LOGIN PASSWORD '${workerPassword}' NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB NOCREATEROLE`,
-      ]);
-      createdWorkerRole = true;
-      query(`GRANT becomuna_app TO ${appRuntime};
-        GRANT becomuna_generation_worker TO ${workerRuntime};
-        GRANT CONNECT ON DATABASE ${name} TO ${appRuntime},${workerRuntime};`);
-      const appUrl = new URL(target);
-      appUrl.username = appRuntime;
-      appUrl.password = appPassword;
-      const workerUrl = new URL(target);
-      workerUrl.username = workerRuntime;
-      workerUrl.password = workerPassword;
+      // The generation worker has its own restricted login.
+      database.admin(
+        `DO $$ BEGIN
+           CREATE ROLE ${WORKER} LOGIN PASSWORD '${RUNTIME_PASSWORD}'
+             NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+         EXCEPTION WHEN duplicate_object THEN
+           ALTER ROLE ${WORKER} PASSWORD '${RUNTIME_PASSWORD}';
+         END $$;
+         GRANT becomuna_generation_worker TO ${WORKER};
+         GRANT CONNECT ON DATABASE ${DATABASE} TO ${WORKER};`,
+      );
+      const workerUrl = new URL(database.runtimeUrl);
+      workerUrl.username = WORKER;
+      workerUrl.password = RUNTIME_PASSWORD;
       application = createDatabase({
-        connectionString: appUrl.toString(),
-        databaseName: name,
-        runtimeRole: appRuntime,
+        connectionString: database.runtimeUrl,
+        databaseName: DATABASE,
+        runtimeRole: APP_RUNTIME,
         appRole: 'becomuna_app',
         poolMax: 2,
       });
       const openWorker = () =>
         createDatabase({
           connectionString: workerUrl.toString(),
-          databaseName: name,
-          runtimeRole: workerRuntime,
+          databaseName: DATABASE,
+          runtimeRole: WORKER,
           appRole: 'becomuna_generation_worker',
           poolMax: 1,
         });
@@ -431,13 +392,6 @@ void test(
     } finally {
       for (const connection of [application, workerA, workerB]) {
         await connection?.close();
-      }
-      if (createdDatabase) {
-        psql(maintenance, ['-c', 'DROP DATABASE ' + name + ' WITH (FORCE)']);
-      }
-      if (createdAppRole) psql(maintenance, ['-c', 'DROP ROLE ' + appRuntime]);
-      if (createdWorkerRole) {
-        psql(maintenance, ['-c', 'DROP ROLE ' + workerRuntime]);
       }
     }
   },

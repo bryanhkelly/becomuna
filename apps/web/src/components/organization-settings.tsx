@@ -40,7 +40,7 @@ export function OrganizationSettings({
   ) : (
     <Notice tone="info">
       Changing organization settings needs a role for the whole organization.
-      Your site’s own settings are in Operations.
+      Your site has its own, in Site settings.
     </Notice>
   );
 }

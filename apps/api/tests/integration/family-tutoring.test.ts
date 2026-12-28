@@ -1,110 +1,28 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { accountMailbox } from './support/builders.js';
 import {
-  createBecomunaClient,
-  credentialStore,
-} from '../../../../packages/sdk/src/index.js';
-import { createApp } from '../../src/app.js';
-import { loadConfig } from '../../src/config.js';
+  disposableRun,
+  startDisposableApi,
+  type DisposableApi,
+} from './support/disposable-api.js';
 
-const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
-const supported = Boolean(
-  adminUrl &&
-  process.env['BECOMUNA_DISPOSABLE'] === '1' &&
-  ['localhost', '127.0.0.1', '[::1]'].includes(new URL(adminUrl).hostname),
-);
-const schema = fileURLToPath(
-  new URL('../../../../packages/database/schema/schema.sql', import.meta.url),
-);
-const PASSWORD = 'family-tutoring-test';
+const DATABASE = 'becomuna_test_family_tutoring';
 
 void test(
   'A school sells tutoring, a guardian gets it for a child, and a verified tutor holds a session',
-  { skip: !supported },
+  disposableRun,
   async () => {
-    assert.ok(adminUrl);
-    const databaseName =
-      'becomuna_test_tutoring_' + randomBytes(6).toString('hex');
-    const admin = new URL(adminUrl);
-    admin.pathname = '/postgres';
-    const database = new URL(admin);
-    database.pathname = '/' + databaseName;
-    const psql = (url: URL, sql: string) =>
-      execFileSync(
-        'psql',
-        ['-v', 'ON_ERROR_STOP=1', '-X', '-qAt', '-d', url.toString()],
-        { encoding: 'utf8', input: sql, stdio: ['pipe', 'pipe', 'pipe'] },
-      ).trim();
-
-    psql(admin, 'CREATE DATABASE ' + databaseName);
-    let app: Awaited<ReturnType<typeof createApp>> | undefined;
+    const mailbox = accountMailbox();
+    let api: DisposableApi | undefined;
     try {
-      execFileSync(
-        'psql',
-        [
-          '-v',
-          'ON_ERROR_STOP=1',
-          '-X',
-          '-q',
-          '-d',
-          database.toString(),
-          '-f',
-          schema,
-        ],
-        { stdio: 'ignore' },
-      );
-      psql(
-        database,
-        `DO $$ BEGIN
-           CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
-             NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-         EXCEPTION WHEN duplicate_object THEN
-           ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
-         END $$;
-         GRANT becomuna_app TO becomuna_api_runtime;
-         GRANT CONNECT ON DATABASE ${databaseName} TO becomuna_api_runtime;`,
-      );
-      const runtime = new URL(database);
-      runtime.username = 'becomuna_api_runtime';
-      runtime.password = PASSWORD;
-
-      const mailbox = new Map<string, string>();
-      app = await createApp(
-        loadConfig({
-          NODE_ENV: 'test',
-          HOST: '127.0.0.1',
-          PORT: '3000',
-          LOG_LEVEL: 'fatal',
-          DATABASE_URL: runtime.toString(),
-          DATABASE_NAME: databaseName,
-          DB_POOL_MAX: '2',
-        }),
-        {
-          accountEmail: {
-            from: 'access@example.test',
-            key: randomUUID(),
-            provider: {
-              send(message) {
-                const code = message.text.match(/\b[0-9]{8}\b/)?.[0];
-                if (code) mailbox.set(message.deliveryId, code);
-                return Promise.resolve({ state: 'accepted' });
-              },
-            },
-          },
-        },
-      );
-      await app.listen({ host: '127.0.0.1', port: 0 });
-      const bound = app.server.address();
-      assert.ok(bound && typeof bound !== 'string');
-      const credentials = credentialStore();
-      const client = createBecomunaClient({
-        baseUrl: `http://127.0.0.1:${bound.port}`,
-        accessToken: credentials.accessToken,
+      api = await startDisposableApi({
+        database: DATABASE,
+        poolMax: 2,
+        app: mailbox.options,
       });
-      const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+      const { client, credentials, database, selectOrganization } = api;
 
       /** A new person signs up and creates a site in a new organization. */
       const signUp = async (email: string, siteName: string) => {
@@ -120,14 +38,14 @@ void test(
         });
         assert.equal(sent.response.status, 202);
         const challengeId = sent.data?.challengeId ?? '';
-        await settle();
+        const code = await mailbox.codeFor(challengeId);
         const created = await client.POST(
           '/api/v1/site-signups/{challengeId}/completion',
           {
             params: { path: { challengeId } },
             body: {
               email,
-              code: mailbox.get(challengeId) ?? '',
+              code,
               accessCode: 'Curriculum-Reads-2026!',
             },
           },
@@ -144,8 +62,7 @@ void test(
       const headers = { 'X-Becomuna-Organization': organizationId };
       const path = { organizationId };
       const personOf = (id: string) =>
-        psql(
-          database,
+        database.read(
           `SELECT DISTINCT ra.person_id FROM role_assignments ra
            WHERE becomuna_auth.organization_of_ref(ra.scope_id)='${id}'`,
         );
@@ -153,13 +70,15 @@ void test(
       const tutorId = personOf(tutor.site.organizationId);
       const learnerId = personOf(learner.site.organizationId);
       const guardianId = personOf(guardian.site.organizationId);
+      const signedUp = [admin1, tutor, learner, guardian]
+        .map((session) => `'${session.site.organizationId}'`)
+        .join(',');
       const operationId = randomUUID();
       const [program, version, offering, offeringVersion, deployment] =
         Array.from({ length: 5 }, () => randomUUID());
-      psql(
-        database,
-        `UPDATE organizations SET status='active';
-         UPDATE sites SET status='active';
+      database.admin(
+        `UPDATE organizations SET status='active' WHERE id IN (${signedUp});
+         UPDATE sites SET status='active' WHERE owner_id IN (${signedUp});
          -- The two families hold no role anywhere.
          UPDATE role_assignments SET revoked_at=now() WHERE person_id IN ('${learnerId}','${guardianId}');
          INSERT INTO currencies(id,code,minor_units) VALUES(gen_random_uuid(),'USD',2) ON CONFLICT DO NOTHING;
@@ -186,8 +105,12 @@ void test(
          INSERT INTO deployments(id,operation_id,offering_version_id,name,state) VALUES('${deployment}','${operationId}','${offeringVersion}','Now','active');
          INSERT INTO enrollments(id,person_id,deployment_id,state,starts_at) VALUES(gen_random_uuid(),'${learnerId}','${deployment}','active',now()-interval '1 day');`,
       );
-      const as = (session: { credential?: string | null }) =>
+      // The tutor teaches at the school and runs her own site, so she works
+      // in the school's workspace; everyone else belongs to one organization.
+      const as = (session: { credential?: string | null }) => {
         credentials.replace(session.credential ?? '');
+        selectOrganization(session === tutor ? organizationId : undefined);
+      };
 
       // The school sells two sessions of 45 minutes.
       as(admin1);
@@ -290,8 +213,7 @@ void test(
       const uncleared = await assign();
       assert.equal(uncleared.response.status, 422);
       assert.match(uncleared.error?.message ?? '', /clearance/);
-      psql(
-        database,
+      database.admin(
         `INSERT INTO professional_qualifications(id,person_id,organization_id,kind,title,issuer,valid_from,state,recorded_by,verified_by,verified_at)
          VALUES(gen_random_uuid(),'${tutorId}','${organizationId}','clearance','Background check','State',now()-interval '1 day','verified','${adminId}','${adminId}',now())`,
       );
@@ -354,8 +276,7 @@ void test(
       const sessionId = first.data?.sessionId ?? '';
       // Time passes: the session now runs between these minutes from now.
       const sessionTime = (start: number, end: number) =>
-        psql(
-          database,
+        database.admin(
           `UPDATE calendar_events SET starts_at=now()+interval '${start} minutes',ends_at=now()+interval '${end} minutes'
            WHERE id=(SELECT event_id FROM tutoring_sessions WHERE id='${sessionId}')`,
         );
@@ -382,8 +303,7 @@ void test(
       as(admin1);
       assert.equal((await held()).data?.state, 'confirmed');
       assert.equal(
-        psql(
-          database,
+        database.read(
           'SELECT count(*), sum(amount)::integer FROM professional_service_earnings',
         ),
         '1|20',
@@ -411,8 +331,7 @@ void test(
       assert.deepEqual(await shelf(), []);
       assert.equal((await mine()).length, 1);
     } finally {
-      await app?.close();
-      psql(admin, `DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
+      await api?.close();
     }
   },
 );

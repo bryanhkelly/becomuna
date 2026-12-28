@@ -1,109 +1,29 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { accountMailbox } from './support/builders.js';
 import {
-  createBecomunaClient,
-  credentialStore,
-} from '../../../../packages/sdk/src/index.js';
-import { createApp } from '../../src/app.js';
-import { loadConfig } from '../../src/config.js';
+  disposableRun,
+  startDisposableApi,
+  type DisposableApi,
+} from './support/disposable-api.js';
 
-const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
-const supported = Boolean(
-  adminUrl &&
-  process.env['BECOMUNA_DISPOSABLE'] === '1' &&
-  ['localhost', '127.0.0.1', '[::1]'].includes(new URL(adminUrl).hostname),
-);
-const schema = fileURLToPath(
-  new URL('../../../../packages/database/schema/schema.sql', import.meta.url),
-);
-const PASSWORD = 'organization-curriculum-test';
+const DATABASE = 'becomuna_test_org_curriculum';
 
 void test(
   "An organization lists its own curriculum and opens a course with its versions, units and class adoptions; other organizations' courses stay hidden",
-  { skip: !supported },
+  disposableRun,
   async () => {
-    assert.ok(adminUrl);
-    const databaseName =
-      'becomuna_test_org_curriculum_' + randomBytes(6).toString('hex');
-    const admin = new URL(adminUrl);
-    admin.pathname = '/postgres';
-    const database = new URL(admin);
-    database.pathname = '/' + databaseName;
-    const psql = (url: URL, sql: string) =>
-      execFileSync(
-        'psql',
-        ['-v', 'ON_ERROR_STOP=1', '-X', '-qAt', '-d', url.toString()],
-        { encoding: 'utf8', input: sql, stdio: ['pipe', 'pipe', 'pipe'] },
-      ).trim();
-
-    psql(admin, 'CREATE DATABASE ' + databaseName);
-    let app: Awaited<ReturnType<typeof createApp>> | undefined;
+    let api: DisposableApi | undefined;
     try {
-      execFileSync(
-        'psql',
-        [
-          '-v',
-          'ON_ERROR_STOP=1',
-          '-X',
-          '-q',
-          '-d',
-          database.toString(),
-          '-f',
-          schema,
-        ],
-        { stdio: 'ignore' },
-      );
-      psql(
-        database,
-        `DO $$ BEGIN
-           CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
-             NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-         EXCEPTION WHEN duplicate_object THEN
-           ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
-         END $$;
-         GRANT becomuna_app TO becomuna_api_runtime;
-         GRANT CONNECT ON DATABASE ${databaseName} TO becomuna_api_runtime;`,
-      );
-      const runtime = new URL(database);
-      runtime.username = 'becomuna_api_runtime';
-      runtime.password = PASSWORD;
-
-      const mailbox = new Map<string, string>();
-      app = await createApp(
-        loadConfig({
-          NODE_ENV: 'test',
-          HOST: '127.0.0.1',
-          PORT: '3000',
-          LOG_LEVEL: 'fatal',
-          DATABASE_URL: runtime.toString(),
-          DATABASE_NAME: databaseName,
-          DB_POOL_MAX: '2',
-        }),
-        {
-          accountEmail: {
-            from: 'access@example.test',
-            key: randomUUID(),
-            provider: {
-              send(message) {
-                const code = message.text.match(/\b[0-9]{8}\b/)?.[0];
-                if (code) mailbox.set(message.deliveryId, code);
-                return Promise.resolve({ state: 'accepted' });
-              },
-            },
-          },
-        },
-      );
-      await app.listen({ host: '127.0.0.1', port: 0 });
-      const bound = app.server.address();
-      assert.ok(bound && typeof bound !== 'string');
-      const credentials = credentialStore();
-      const client = createBecomunaClient({
-        baseUrl: `http://127.0.0.1:${bound.port}`,
-        accessToken: credentials.accessToken,
+      const mailbox = accountMailbox();
+      api = await startDisposableApi({
+        database: DATABASE,
+        poolMax: 2,
+        app: mailbox.options,
       });
+      const { client, credentials } = api;
+      const psql = api.database.read;
       const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
       /** A new person signs up and creates a site in a new organization. */
@@ -127,7 +47,7 @@ void test(
             params: { path: { challengeId } },
             body: {
               email,
-              code: mailbox.get(challengeId) ?? '',
+              code: mailbox.codes.get(challengeId) ?? '',
               accessCode: 'Curriculum-Reads-2026!',
             },
           },
@@ -139,7 +59,6 @@ void test(
       /** The only person holding a role in an organization: its founder. */
       const founderOf = (organizationId: string) =>
         psql(
-          database,
           `SELECT DISTINCT ra.person_id FROM role_assignments ra
            JOIN entity_refs er ON er.id=ra.scope_id
            WHERE er.organization_id='${organizationId}' AND er.kind='organization'`,
@@ -152,7 +71,6 @@ void test(
         permissions: string[],
       ) =>
         psql(
-          database,
           `SELECT becomuna_auth.ensure_role('${role}','${role}');
            ${permissions
              .map(
@@ -255,7 +173,6 @@ void test(
       // A second revision of the workshop course is still a draft.
       const revisionTwo = randomUUID();
       psql(
-        database,
         `INSERT INTO course_versions(id,course_id,revision,title,state,created_at)
            VALUES ('${revisionTwo}','${workshop.courseId}',2,'Workshop curriculum','draft',now()+interval '1 minute');
          INSERT INTO course_units(id,course_version_id,title,position)
@@ -265,7 +182,6 @@ void test(
       // A class in the organization's own operation adopts the workshop.
       const authorizationId = randomUUID();
       psql(
-        database,
         `INSERT INTO operating_authorizations(id,operation_id,issuer_id,kind,valid_from,state)
            VALUES ('${authorizationId}','${operationId}','${harborOrg}','institutional',now()-interval '1 day','approved')`,
       );
@@ -334,7 +250,6 @@ void test(
       // Another organization publishes a course of its own.
       const foreignCourse = randomUUID();
       psql(
-        database,
         `INSERT INTO courses(id,publisher_id,title,code)
            VALUES ('${foreignCourse}','${otherOrg}','Workshop elsewhere','AI-WORKSHOP');
          INSERT INTO course_versions(id,course_id,revision,title,state)
@@ -533,8 +448,7 @@ void test(
       credentials.replace('');
       assert.equal((await list()).response.status, 401);
     } finally {
-      await app?.close();
-      psql(admin, `DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
+      await api?.close();
     }
   },
 );
