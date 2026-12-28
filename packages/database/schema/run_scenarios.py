@@ -96,6 +96,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "safety_alerts.sql",
     ROOT / "schema" / "scenarios" / "child_safety_workflows.sql",
     ROOT / "schema" / "scenarios" / "safety_roles_and_reporting.sql",
+    ROOT / "schema" / "scenarios" / "event_people_across_scopes.sql",
     ROOT / "schema" / "scenarios" / "family_materials.sql",
     ROOT / "schema" / "scenarios" / "family_tutoring.sql",
     ROOT / "schema" / "scenarios" / "enrolled_learner_affiliation.sql",

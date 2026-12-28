@@ -1,3 +1,8 @@
+import {
+  nextRoleDraft,
+  roleScopeChoices,
+} from '../lib/organization-structure.js';
+import { useOrganizationStructure } from '../lib/use-organization-structure.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Drawer,
@@ -195,14 +200,6 @@ function directoryState(value: string | null) {
     : undefined;
 }
 
-/** A changed "Applies to" kind clears the chosen record, as the old form did. */
-function withScopeReset<D extends { scopeKind: string; scopeId: string }>(
-  current: D,
-  next: D,
-): D {
-  return next.scopeKind !== current.scopeKind ? { ...next, scopeId: '' } : next;
-}
-
 /**
  * One organization inside People: its directory, invitations and access
  * tools. `placeGroups` keep the rest of People one choice away.
@@ -220,6 +217,7 @@ export function InstitutionalPeoplePage({
     [organizationId],
   );
   const place = organizationView(organizationId);
+  const structure = useOrganizationStructure(organizationId).data;
   const [params, setParams] = useSearchParams();
   const returnToLaunch = launchReturnHref(params);
   const location = useLocation();
@@ -1165,16 +1163,19 @@ export function InstitutionalPeoplePage({
         administration={{
           notice:
             'An account, Person, role, operation placement, and Class staffing assignment are separate records. A role does not grant identity access, and an operation placement does not grant Class gradebook authority.',
-          filters: [
-            {
-              id: 'site',
-              label: 'Site',
-              value: siteDraft,
-              anyLabel: 'Any site',
-              options: scopeRecords.data?.site ?? [],
-              onChange: setSiteDraft,
-            },
-          ],
+          filters:
+            structure?.multipleSites === false && !siteDraft
+              ? []
+              : [
+                  {
+                    id: 'site',
+                    label: 'Site',
+                    value: siteDraft,
+                    anyLabel: 'Any site',
+                    options: scopeRecords.data?.site ?? [],
+                    onChange: setSiteDraft,
+                  },
+                ],
           onApplyFilters: filterPeople,
           export: {
             command: exportCommand,
@@ -1214,9 +1215,19 @@ export function InstitutionalPeoplePage({
                 invite: {
                   ...invite,
                   onDraftChange: (next: PeopleInvitationDraft) =>
-                    invite.onDraftChange(withScopeReset(invite.draft, next)),
+                    invite.onDraftChange(
+                      nextRoleDraft(
+                        invite.draft,
+                        next,
+                        structure,
+                        organizationId,
+                      ),
+                    ),
                   roleOptions: inviteRoleOptions,
-                  scopeKindOptions: scopeOptions,
+                  scopeKindOptions: roleScopeChoices(
+                    invite.draft.roleCode,
+                    structure,
+                  ),
                   scopeControl: (
                     <ScopeSelector
                       id=""
@@ -1240,10 +1251,18 @@ export function InstitutionalPeoplePage({
                   ...assignRole,
                   onDraftChange: (next: PeopleRoleAssignmentDraft) =>
                     assignRole.onDraftChange(
-                      withScopeReset(assignRole.draft, next),
+                      nextRoleDraft(
+                        assignRole.draft,
+                        next,
+                        structure,
+                        organizationId,
+                      ),
                     ),
                   roleOptions,
-                  scopeKindOptions: scopeOptions,
+                  scopeKindOptions: roleScopeChoices(
+                    assignRole.draft.roleCode,
+                    structure,
+                  ),
                   personControl: (
                     <PersonSelector
                       key={assignTarget?.personId ?? ''}

@@ -1,4 +1,4 @@
-import type { Database } from '../../foundation/database.js';
+import type { Database, Sql } from '../../foundation/database.js';
 import {
   type RequestSelection,
   requireOperationWorkspace,
@@ -25,6 +25,22 @@ import {
   pageOf,
 } from '../../foundation/http.js';
 import * as repository from './repository.js';
+
+async function readStructure(sql: Sql, organizationId: string) {
+  const row = one(
+    (await repository.organizationStructure(sql, organizationId)).rows,
+  );
+  return {
+    organizationId,
+    multipleSites: row.multiple_sites,
+    multipleOperations: row.multiple_operations,
+    siteCount: row.site_count,
+    operationCount: row.operation_count,
+    onlySiteId: row.only_site_id,
+    onlyOperationId: row.only_operation_id,
+    answeredAt: row.answered_at ? instant(row.answered_at) : null,
+  };
+}
 
 function validateOrganizationEventTimes(
   start: string,
@@ -2782,6 +2798,43 @@ export function createOrganizationService(
             idleTimeoutMinutes,
             updatedAt: row ? row.updated_at.toISOString() : null,
           };
+        },
+      );
+    },
+
+    async structure(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => readStructure(sql, organizationId),
+      );
+    },
+
+    async setStructure(
+      credential: string,
+      organizationId: string,
+      answers: { multipleSites: boolean; multipleOperations: boolean },
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          await repository.setOrganizationStructure(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            organizationId,
+            ...answers,
+          });
+          return readStructure(sql, organizationId);
         },
       );
     },

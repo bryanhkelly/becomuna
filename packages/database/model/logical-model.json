@@ -40826,6 +40826,69 @@
       "index_candidates": [],
       "structured_indexes": []
     },
+    "organization_structures": {
+      "domain": "01 Foundation",
+      "meaning": "Whether an organization uses several sites and several operations",
+      "introduced_by_forward": "0232-organization-structure.sql",
+      "columns": [
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "multiple_sites",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "multiple_operations",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "organization_structures_organization_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "organization_id"
+          ],
+          "target_table": "organizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "organization_structures_updated_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "updated_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "A level counts as used while more than one of it is open, whatever the answer; the answers change presentation, never authority."
+      ],
+      "index_candidates": [],
+      "structured_indexes": []
+    },
     "calendar_event_series": {
       "domain": "04 SIS and operations",
       "meaning": "Repeating personal appointment or organization event; each occurrence is a calendar event",
