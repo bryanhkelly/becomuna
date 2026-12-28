@@ -182,3 +182,27 @@ void test('resource-prefix invalidation coalesces same-turn refreshes and preser
   assert.equal(related.result.current.data, 5);
   assert.equal(unrelated.result.current.data, 3);
 });
+
+void test('a command receipt supersedes an older in-flight read', async () => {
+  let finish!: (value: number) => void;
+  let signal: AbortSignal | undefined;
+  const view = renderHook(() =>
+    useSdkQuery('scope:write-receipt', (nextSignal) => {
+      signal = nextSignal;
+      return new Promise<number>((resolve) => {
+        finish = resolve;
+      });
+    }),
+  );
+  await waitFor(() => assert.ok(signal));
+  await act(async () => {
+    view.result.current.setData(2);
+  });
+  assert.equal(signal?.aborted, true);
+  await act(async () => {
+    finish(1);
+    await Promise.resolve();
+  });
+  assert.equal(view.result.current.data, 2);
+  assert.ok(view.result.current.lastUpdatedAt);
+});

@@ -123,3 +123,19 @@ void test('rate limiting honors bounded retry delay and replays unchanged observ
   assert.deepEqual(batches[0], batches[1]);
   assert.equal(queue.size, 0);
 });
+
+void test('aggregate diagnostics measure loss without retaining observation identities', async () => {
+  let next = 0;
+  const queue = createActivityQueue({
+    scope,
+    permits: () => true,
+    newId: () => String(++next),
+    send: async () => ({ status: 'discard' }),
+  });
+  for (let i = 0; i < 101; i++) queue.enqueue(observation);
+  await queue.flush();
+  assert.deepEqual(queue.diagnostics, {
+    accepted: 0,
+    dropped: { capacity: 1, exhausted: 0, discarded: 100 },
+  });
+});

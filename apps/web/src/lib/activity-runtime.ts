@@ -67,11 +67,22 @@ export function createActivityRuntime(options: {
   let removeCollector: (() => void) | undefined;
   let pageId: string | undefined;
   let navigationKey: string | undefined;
+  const completed = {
+    accepted: 0,
+    dropped: { capacity: 0, exhausted: 0, discarded: 0 },
+  };
 
   function dispose() {
     removeCollector?.();
     removeCollector = undefined;
-    queue?.dispose();
+    if (queue) {
+      queue.dispose();
+      const counts = queue.diagnostics;
+      completed.accepted += counts.accepted;
+      completed.dropped.capacity += counts.dropped.capacity;
+      completed.dropped.exhausted += counts.dropped.exhausted;
+      completed.dropped.discarded += counts.dropped.discarded;
+    }
     queue = undefined;
     active = undefined;
     pageId = undefined;
@@ -124,6 +135,20 @@ export function createActivityRuntime(options: {
   return {
     sync,
     dispose,
+    get diagnostics() {
+      const active = queue?.diagnostics;
+      return {
+        accepted: completed.accepted + (active?.accepted ?? 0),
+        dropped: {
+          capacity:
+            completed.dropped.capacity + (active?.dropped.capacity ?? 0),
+          exhausted:
+            completed.dropped.exhausted + (active?.dropped.exhausted ?? 0),
+          discarded:
+            completed.dropped.discarded + (active?.dropped.discarded ?? 0),
+        },
+      };
+    },
     async flush() {
       const current = queue;
       if (!current) return;

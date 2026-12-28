@@ -10,7 +10,6 @@ import {
   notificationEmailSettings,
   webOriginSetting,
 } from './notification-dispatch-repository.js';
-import { webPushSettings } from './web-push.js';
 
 const batchSize = 20;
 
@@ -70,7 +69,6 @@ export function apiEmailSettings(
         origin,
         unsubscribeOrigin: notifications.unsubscribeOrigin,
         notifications,
-        push: webPushSettings(environment),
         limit: batchSize,
       },
     };
@@ -80,6 +78,21 @@ export function apiEmailSettings(
       problem: true,
     };
   }
+}
+
+/** In-app jobs run in production even without a provider. Development
+ * remains opt-in, and an operator can delegate these jobs to a dedicated worker. */
+export function apiReminderEnabled(
+  config: Config,
+  environment: NodeJS.ProcessEnv = process.env,
+) {
+  const mode = environment['BECOMUNA_REMINDER_DISPATCH']?.trim();
+  return (
+    mode !== 'off' &&
+    (mode === 'on' ||
+      config.NODE_ENV === 'production' ||
+      config.RENDER === 'true')
+  );
 }
 
 export interface EmailLoopTiming {
@@ -163,7 +176,11 @@ export function startEmailLoop(
       }
       if (interrupted || passes.some((one) => one.rejected > 0)) {
         next = timing.retry;
-      } else if (passes.some((one) => one.claimed >= batchSize)) {
+      } else if (
+        result.reminderBacklog ||
+        (result.pushes?.claimed ?? 0) >= batchSize ||
+        passes.some((one) => one.claimed >= batchSize)
+      ) {
         next = 0;
       }
       failing = false;

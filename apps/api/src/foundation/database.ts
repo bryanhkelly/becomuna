@@ -170,6 +170,18 @@ export function createDatabase(target: DatabaseTarget): Database {
     statement_timeout: 8_000,
     application_name: 'becomuna-api',
   });
+  // pg-pool has already removed a failed idle connection when it emits
+  // this event. Handle it here so an idle network failure cannot become an
+  // unhandled EventEmitter error and terminate the process. Never log the
+  // connection string, query, or provider error message.
+  pool.on('error', (error: unknown) => {
+    process.stderr.write(
+      JSON.stringify({
+        event: 'database_idle_connection_failed',
+        ...failureCode(error),
+      }) + '\n',
+    );
+  });
 
   const pooledClean = async (client: PoolClient): Promise<boolean> => {
     try {
