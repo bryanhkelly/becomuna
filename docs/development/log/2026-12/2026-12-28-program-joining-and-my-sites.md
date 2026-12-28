@@ -2,13 +2,13 @@
 
 Date: 2026-12-28. Product-owner directed: the "Learner accounts and site relationships" handoff (branch `claude/peaceful-bohr-fcyvkr`, documents only, not merged). Capabilities `CAP-002`, `CAP-005`.
 
-Status: **implemented and verified on a disposable database, on `claude/tender-wozniak-reks8e`. Not merged, not on primary. The migration number `0229` is allocated and not yet registered.**
+Status: **implemented and verified on a disposable database, on `claude/tender-wozniak-reks8e`. Not merged, not on primary. The migration number `0228` is allocated and not yet registered.**
 
 ## Meaningful changes
 
-- **Accounts** (`0226-family-self-service.sql`, not merged before this): the emailed-code sign-up serves any adult. `purpose` says whether they came for themself or their children. It decides which pages they are offered, never what they may read. The answer is the same whether or not the email has an account.
+- **Accounts** (`0225-family-self-service.sql`, not merged before this): the emailed-code sign-up serves any adult. `purpose` says whether they came for themself or their children. It decides which pages they are offered, never what they may read. The answer is the same whether or not the email has an account.
 - **Learner pages without a role**: a person who enrolled themself had no school role, so every learner page refused them. The session now offers them those pages. Commands still check the person's real authority, which is unchanged.
-- **Joining** (`0229-program-joining-and-my-sites.sql`): a live program page lists each running offering that is open to anyone, with who runs it and the sites that deliver it. **Join** opens the offering. Someone without an account creates one and comes back to it.
+- **Joining** (`0228-program-joining-and-my-sites.sql`): a live program page lists each running offering that is open to anyone, with who runs it and the sites that deliver it. **Join** opens the offering. Someone without an account creates one and comes back to it.
 - **Birth date**: every program made in Program Setup checks ages, and an adult who created their own account had no way to give a birth date, so registration refused them. They now give it once, on the registration page, when a program needs it. A school receives it only with an application or enrollment and never has its own record replaced. Only an adult gives their own.
 - **My sites**: a person's sites come from the programs they applied to or joined, for the sites that deliver them, not from every site of whoever runs them. Each is enrolled, waiting, on record or past. Following is separate, private and grants nothing.
 - **Which sites deliver a program**: the schema had a place for this, but nothing ever wrote it. Staff of an organization with several sites now say where a program runs when they offer it (`siteIds` on `deployOffering`). With one site, that site counts without being chosen. Programs offered before this have no recorded site, so in an organization with several sites they still show as "on record" at each.
@@ -30,12 +30,12 @@ Status: **implemented and verified on a disposable database, on `claude/tender-w
 ## Remaining work
 
 - Let staff record or change the sites of a program that is already offered.
-- Register `0229` after `0228`. The API reads its new columns, so it must reach primary before the API release.
-- The handoff names `0225` for this package, which gradebook basics now holds. The product owner allocates the numbers.
+- Register `0228` after `0227`. The API reads its new columns, so it must reach primary before the API release.
+- The handoff names `0225` for this package. `0225` is family accounts. The product owner allocates the numbers.
 
 ## References
 
-- [Schema](../../../../packages/database/schema/forward/0229-program-joining-and-my-sites.sql)
+- [Schema](../../../../packages/database/schema/forward/0228-program-joining-and-my-sites.sql)
 - [Integration test](../../../../apps/api/tests/integration/account-joining.test.ts)
 - [Account start page](../../../../apps/web/src/pages/account-start-page.tsx)
 - [Registration page](../../../../apps/web/src/pages/registration-page.tsx)

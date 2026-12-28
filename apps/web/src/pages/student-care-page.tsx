@@ -46,6 +46,10 @@ const kinds: readonly CareKind[] = [
 const recordedNotice =
   'Saved. This does not send a referral, an outside report or a medical clearance, or arrange a follow-up.';
 
+/** Said to staff, who otherwise could not know what the family hears. */
+const healthNotice =
+  'Saved. Guardians with health access are normally told that a visit was recorded, not what it says. Call the family if it is urgent. This does not send a medical clearance or arrange a follow-up.';
+
 function requiredText(value: string): string {
   const text = value.trim();
   if (!text) throw new Error('Complete the required fields.');
@@ -218,7 +222,7 @@ function StaffCareView({
   const healthEvent = useAdministrationForm<StudentHealthEventDraft>({
     initial: { occurredAt: '', category: '', observation: '', action: '' },
     validate: requiredFields,
-    accepted: recordedNotice,
+    accepted: healthNotice,
     onAccepted: recorded,
     submit: async (draft, idempotencyKey) => {
       const occurredAt = dateValue(draft.occurredAt);

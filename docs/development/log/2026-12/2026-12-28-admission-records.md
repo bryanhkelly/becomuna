@@ -2,11 +2,11 @@
 
 Date: 2026-12-28. Product-owner directed: close the admissions and enrollment gaps against CAN OS (`e8a513c`). Capability `CAP-005`.
 
-Status: **implemented and verified on a disposable database, on `claude/tender-wozniak-reks8e`. Not merged, not on primary. The migration number `0227` is allocated and not yet registered.**
+Status: **implemented and verified on a disposable database, on `claude/tender-wozniak-reks8e`. Not merged, not on primary. The migration number `0226` is allocated and not yet registered.**
 
 ## Meaningful changes
 
-- **Schema** (`packages/database/schema/forward/0227-admission-records.sql`): `application_details`, `application_documents`, `enrollment_exits`, and the functions that use them. None of the tables is open to the application role.
+- **Schema** (`packages/database/schema/forward/0226-admission-records.sql`): `application_details`, `application_documents`, `enrollment_exits`, and the functions that use them. None of the tables is open to the application role.
   - An application holds its answers and a typed signature. They change only while it is a draft. Any change removes the signature, so a signature always covers the answers beside it. Only the applicant or their guardian signs.
   - Documents are private files, checked before they are kept. Enrollment staff accept each one or say what is wrong. The family cannot remove an accepted document.
   - Staff enter an applicant who has no account, as a draft. The same name and birth date on record at that school is refused, so staff do not make a second record.
@@ -25,15 +25,15 @@ Status: **implemented and verified on a disposable database, on `claude/tender-w
 ## Verification
 
 - `admission-records.test.ts` runs the API as `becomuna_api_runtime`: answers saved while a draft and fixed once submitted; a change removes the signature; staff enter answers from paper but cannot sign; a document counts only once its file is verified and clean, and a family cannot review its own; staff enter an applicant who has no account, and the same person twice is refused; leaving the program ends every class place and offers the seat to the next person.
-- The full integration suite, unit tests, scenario checks, reporting upgrade, and fresh-against-upgraded catalog comparison pass on a disposable database with `0226` to `0229` registered temporarily. The two CI jobs have not run on this branch.
+- The full integration suite, unit tests, scenario checks, reporting upgrade, and fresh-against-upgraded catalog comparison pass on a disposable database with `0225` to `0228` registered temporarily. The two CI jobs have not run on this branch.
 
 ## Remaining work
 
-- Register `0227` after `0226`. It only adds to the schema and widens one read, so it can reach primary before the API release.
+- Register `0226` after `0225`. It only adds to the schema and widens one read, so it can reach primary before the API release.
 
 ## References
 
-- [Schema](../../../../packages/database/schema/forward/0227-admission-records.sql)
+- [Schema](../../../../packages/database/schema/forward/0226-admission-records.sql)
 - [Routes](../../../../apps/api/src/modules/programs/admission-record-routes.ts)
 - [Integration test](../../../../apps/api/tests/integration/admission-records.test.ts)
 - [Application details](../../../../apps/web/src/components/application-details.tsx)

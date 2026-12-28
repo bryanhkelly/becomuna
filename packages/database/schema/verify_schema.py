@@ -117,18 +117,18 @@ PRIVATE_EVIDENCE = {
     "launch_output_links",
     # Forward 0147 launch section conversations: restricted commands only.
     "launch_conversation_turns",
-    # Forward 0228 returned work and automatic missing work: restricted commands only.
+    # Forward 0227 returned work and automatic missing work: restricted commands only.
     "work_reopenings",
     "class_missing_work_rules",
 }
 EXPECTED_TRIGGERS = {
-    # Forward 0226.
+    # Forward 0225.
     ("applications", "applications_declared_birth_date"),
-    # Forward 0226.
+    # Forward 0225.
     ("enrollments", "enrollments_declared_birth_date"),
-    # Forward 0227.
+    # Forward 0226.
     ("file_upload_intents", "application_document_upload_guard"),
-    # Forward 0229.
+    # Forward 0228.
     ("class_enrollments", "class_enrollments_0_declared_birth_date"),
     # Forward 0175 provisions learning requirements and applies class outcomes.
     ("enrollments", "provision_learning_requirements_on_enrollment"),
@@ -136,6 +136,14 @@ EXPECTED_TRIGGERS = {
     # Forward 0206 tells safeguarding reviewers about a report.
     ("safeguarding_reports", "notify_safeguarding_report_received"),
     ("safeguarding_reports", "archive_safeguarding_report_notice"),
+    ("custody_hold_releases", "notify_care_item_answered"),
+    ("custody_hold_releases", "notify_care_item_received"),
+    ("guardian_health_updates", "notify_care_item_answered"),
+    ("guardian_health_updates", "notify_care_item_received"),
+    ("health_visits", "notify_health_visit_recorded"),
+    ("safety_alert_messages", "archive_answered_safety_alert"),
+    ("support_referrals", "notify_care_item_answered"),
+    ("support_referrals", "notify_care_item_received"),
     # Forward 0173 learner journey and admissions notifications.
     ("applications", "notify_admission_application_submitted"),
     ("admission_decisions", "notify_admission_decision"),

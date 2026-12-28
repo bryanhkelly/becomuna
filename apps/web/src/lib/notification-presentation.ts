@@ -8,6 +8,8 @@ import {
 } from '@becomuna/sdk';
 import type { NotificationItem } from '@becomuna/brentwood';
 import { learnerAssessmentPath, scoringPath } from './assessment-governance.js';
+import { custodyHoldsPath } from './child-release.js';
+import { enrollmentQueuePath } from './enrollment-queues.js';
 import { familyPath } from './family.js';
 import { recordPath } from './record-routes.js';
 
@@ -75,7 +77,29 @@ export function notificationDestination(
     case 'message_reported':
       return '/messages';
     case 'safety_alert':
+      // Managers cannot open an alert; they can see who is on the team.
+      if (subject.stage === 'unattended') return '/people';
       return `/student-services/safeguarding?${new URLSearchParams({ alert: subject.reportId }).toString()}`;
+    case 'health_update_submitted':
+      return subject.stage === 'unattended'
+        ? '/people'
+        : enrollmentQueuePath('health');
+    case 'health_update_reviewed':
+      return subject.family
+        ? familyPath(subject.learnerId, 'health')
+        : '/learning/support';
+    case 'health_visit_recorded':
+      return familyPath(subject.learnerId, 'health');
+    case 'support_referral_submitted':
+      return subject.stage === 'unattended'
+        ? '/people'
+        : '/student-services?section=support';
+    case 'support_referral_answered':
+      return '/work';
+    case 'custody_release_requested':
+      return subject.stage === 'unattended' ? '/people' : custodyHoldsPath;
+    case 'custody_release_decided':
+      return custodyHoldsPath;
     case 'safety_alert_reply':
       return `/learning/support?${new URLSearchParams({ alert: subject.reportId }).toString()}`;
     case 'admission_submitted':
@@ -119,7 +143,10 @@ export function notificationDestination(
     case 'organization_alert':
       return recordPath({ kind: 'alert', alertId: subject.alertId });
     case 'safeguarding_report':
-      return '/student-services/safeguarding';
+      // Managers cannot open the report; they can see who is on the team.
+      return subject.stage === 'unattended'
+        ? '/people'
+        : '/student-services/safeguarding';
   }
 }
 
@@ -258,8 +285,44 @@ function notificationBody(subject: NotificationSubject | undefined): string {
         : 'Your class posted an announcement.';
     case 'organization_alert':
       return 'Read this urgent notice now.';
+    case 'health_update_submitted':
+      return subject.stage === 'unattended'
+        ? 'Nobody has reviewed a health update from a family. Make sure someone can.'
+        : subject.stage === 'overdue'
+          ? 'A family is still waiting for this review. It may include allergies or medication.'
+          : 'A family sent health information. It may include allergies or medication.';
+    case 'health_update_reviewed':
+      return subject.state === 'accepted'
+        ? 'The school added your update to the health profile.'
+        : 'The school returned your health update. Read its note and send it again.';
+    case 'health_visit_recorded':
+      return 'The school recorded a health visit for a child you support. Contact the school to ask about it.';
+    case 'support_referral_submitted':
+      return subject.stage === 'unattended'
+        ? 'Nobody has taken up a support referral. Make sure someone can.'
+        : subject.stage === 'overdue'
+          ? 'Nobody has taken up this support referral yet.'
+          : 'Someone referred a student for support.';
+    case 'support_referral_answered':
+      return subject.state === 'accepted'
+        ? 'A coordinator took up your referral.'
+        : subject.state === 'declined'
+          ? 'A coordinator declined your referral. Ask them what to do next.'
+          : 'The support you referred a student for is complete.';
+    case 'custody_release_requested':
+      return subject.stage === 'unattended'
+        ? 'Nobody has reviewed a request to lift a custody hold. The student cannot be released to anyone until it is decided.'
+        : 'A colleague asked to lift a custody hold. A second person must check the evidence.';
+    case 'custody_release_decided':
+      return subject.state === 'approved'
+        ? 'A colleague approved lifting the custody hold.'
+        : 'A colleague declined. The custody hold stays in effect.';
     case 'safeguarding_report':
-      return 'Someone sent a safety report. Review it now.';
+      return subject.stage === 'unattended'
+        ? 'Nobody on the safeguarding team has taken up a safety report. Contact them now. The report itself stays with the team.'
+        : subject.stage === 'overdue'
+          ? 'Nobody has taken up this safety report yet. Review it now.'
+          : 'Someone sent a safety report. Review it now.';
     default:
       return 'Open the related workspace for details.';
   }
@@ -307,7 +370,26 @@ function actionLabel(subject: NotificationSubject): string {
     case 'safety_alert_reply':
       return 'Open conversation';
     case 'safety_alert':
-      return 'Open safety alert';
+      return subject.stage === 'unattended'
+        ? 'See people'
+        : 'Open safety alert';
+    case 'health_update_submitted':
+    case 'support_referral_submitted':
+    case 'custody_release_requested':
+      return subject.stage === 'unattended'
+        ? 'See people'
+        : subject.type === 'health_update_submitted'
+          ? 'Review health update'
+          : subject.type === 'support_referral_submitted'
+            ? 'Open support referrals'
+            : 'Review request';
+    case 'health_update_reviewed':
+    case 'health_visit_recorded':
+      return 'Open health information';
+    case 'support_referral_answered':
+      return 'Open work queue';
+    case 'custody_release_decided':
+      return 'Open custody holds';
     case 'message_reported':
       return 'Review report';
     case 'admission_submitted':
@@ -342,7 +424,7 @@ function actionLabel(subject: NotificationSubject): string {
     case 'organization_alert':
       return 'Read alert';
     case 'safeguarding_report':
-      return 'Review report';
+      return subject.stage === 'unattended' ? 'See people' : 'Review report';
   }
 }
 
