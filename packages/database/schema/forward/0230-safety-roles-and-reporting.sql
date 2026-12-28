@@ -1,6 +1,5 @@
 -- Safeguarding, health and support roles, and turning on safety reporting
--- (WS-PRODUCT-COHESION, product-owner directed, December 28). Unregistered
--- candidate: it holds no migration id until one is allocated on main.
+-- (WS-PRODUCT-COHESION, product-owner directed, December 28).
 --
 -- 1. A manager gives a person one of three roles: safeguarding team, health
 --    staff or support coordinator. Until now no role a manager could give

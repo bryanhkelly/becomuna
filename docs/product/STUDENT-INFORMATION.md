@@ -27,7 +27,7 @@ The next rules need migration `0224-child-safety-workflows` ([log](../developmen
 - A family's health update, a support referral and a request to lift a custody hold tell the people who can act, and the answer goes to the person who asked. Someone who is or was the learner's guardian is not asked to act. What still waits is raised after one day, three days and each week; managers are told from the third day, or at once when nobody can act.
 - A child's health visit is told to the guardians with health authority, without saying what it records. Nobody is told of an adult's visit, or of a child's while a safeguarding report or case about the child is open.
 
-The next rules need the unregistered candidate `safety-roles-and-reporting` ([log](../development/log/2026-12/2026-12-28-safety-roles-and-reporting.md)) and are not live until it is allocated and applied:
+The next rules need migration `0230-safety-roles-and-reporting` ([log](../development/log/2026-12/2026-12-28-safety-roles-and-reporting.md)):
 
 - A manager of the organization gives three roles, for the whole organization or one program: safeguarding team (safety reports, cases and custody holds), health staff (health updates and visits) and support coordinator (support referrals and plans). Each opens only its own records. None can be given to someone known to be under 18, and who gave it is kept.
 - A program takes safety reports only while safety reporting is on. A manager of the organization turns it on once two people who can sign in are on the program's safeguarding team, recording who reviewed its reporting duties and emergency procedures, in which role and when. Turning it off stops new reports; the team keeps the ones it has.

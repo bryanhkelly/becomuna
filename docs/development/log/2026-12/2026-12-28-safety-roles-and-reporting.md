@@ -2,7 +2,9 @@
 
 Date: 2026-12-28 UTC. Product owner directed: "Yes", to assignable safeguarding, health and support roles with a switch to turn on safety reporting. Base: main `8c62a5c7`.
 
-Status: built and tested as the unregistered candidate `safety-roles-and-reporting`. It holds no migration id and is not on main or primary, so nothing here is live.
+Then: "merge and migrate the safety roles once the browser test passes".
+
+Status: registered as `0230-safety-roles-and-reporting`. Not applied to primary yet, so nothing here is live.
 
 ## Why
 
@@ -18,8 +20,9 @@ On primary no role opened safety reports, custody holds, health updates or suppo
 
 ## Verification
 
-- `candidates/safety-roles-and-reporting-scenario.sql` passes on a fresh load with the candidate registered, under the restricted role: who may give each role, scopes, minors, another organization, what each role opens and does not, exact repeats, the two-person and review requirements, on, off, and direct table access.
+- `scenarios/safety_roles_and_reporting.sql` passes on a database migrated to 0230, under the restricted role: who may give each role, scopes, minors, another organization, what each role opens and does not, exact repeats, the two-person and review requirements, on, off, and direct table access.
 - `safety-roles.test.ts` passes over HTTP, creating all of its state through the API. `child-safety.test.ts` still passes.
+- `scripts/web-browser-regression.mjs` passes in full on the candidate: a manager gives a role from a person's record, then turns safety reporting off and on. It no longer writes the capability or permission for that journey by SQL.
 - `safety-reporting.test.ts` covers the wording of each state.
 
 ## Limitations
@@ -31,7 +34,7 @@ On primary no role opened safety reports, custody holds, health updates or suppo
 
 ## Remaining work
 
-- Allocate an id on main, register, and apply it before the API release that calls it. `staff_role` and `assign_role` must be rebuilt from their latest definitions if an earlier id changes them.
+- Apply 0230 to primary, then merge and release.
 - Give the roles and turn reporting on in each program, after its qualified review.
 - A way to qualify room supervisors.
 

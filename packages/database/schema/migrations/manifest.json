@@ -2321,6 +2321,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0229-gradebook-basics and recorded its artifact checksum",
       "skippedMessage": "skipped 0229-gradebook-basics; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0230-safety-roles-and-reporting",
+      "sql": "0230-safety-roles-and-reporting.sql",
+      "modelSha256": "4fec33d303ccdb76475481edca6b7799fb2830673842381c8147bbefe32c152a",
+      "schemaSha256": "b480fa6eb75efc1aa9bc3f5da2234a216c4746f6c90186a4bb5d8fd8d38ee614",
+      "artifact": "../forward/0230-safety-roles-and-reporting.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0230-safety-roles-and-reporting and recorded its artifact checksum",
+      "skippedMessage": "skipped 0230-safety-roles-and-reporting; recorded checksum matches the forward artifact"
     }
   ]
 }
