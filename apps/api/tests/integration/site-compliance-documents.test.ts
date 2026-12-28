@@ -1,124 +1,35 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
-import {
-  createBecomunaClient,
-  credentialStore,
-} from '../../../../packages/sdk/src/index.js';
-import { createApp } from '../../src/app.js';
-import { loadConfig } from '../../src/config.js';
 import type { ScanDecision } from '../../src/modules/files/quarantine.js';
-import { createR2Storage } from '../../src/modules/files/storage.js';
+import { accountMailbox, fileStore } from './support/builders.js';
+import {
+  disposableRun,
+  startDisposableApi,
+  type DisposableApi,
+} from './support/disposable-api.js';
 
-const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
-const supported = Boolean(
-  adminUrl &&
-  process.env['BECOMUNA_DISPOSABLE'] === '1' &&
-  ['localhost', '127.0.0.1', '[::1]'].includes(new URL(adminUrl).hostname),
-);
-const schema = fileURLToPath(
-  new URL('../../../../packages/database/schema/schema.sql', import.meta.url),
-);
-const PASSWORD = 'site-compliance-test';
+const DATABASE = 'becomuna_test_site_compliance';
 
 void test(
   'Site compliance documents: catalogue, status, replay, conflicts, archive, reminders and isolation',
-  { skip: !supported },
+  disposableRun,
   async () => {
-    assert.ok(adminUrl);
-    const databaseName =
-      'becomuna_test_site_compliance_' + randomBytes(6).toString('hex');
-    const admin = new URL(adminUrl);
-    admin.pathname = '/postgres';
-    const database = new URL(admin);
-    database.pathname = '/' + databaseName;
-    const psql = (url: URL, sql: string) =>
-      execFileSync(
-        'psql',
-        ['-v', 'ON_ERROR_STOP=1', '-X', '-qAt', '-d', url.toString()],
-        { encoding: 'utf8', input: sql, stdio: ['pipe', 'pipe', 'pipe'] },
-      ).trim();
-
-    psql(admin, 'CREATE DATABASE ' + databaseName);
-    let app: Awaited<ReturnType<typeof createApp>> | undefined;
+    let api: DisposableApi | undefined;
     try {
-      execFileSync(
-        'psql',
-        [
-          '-v',
-          'ON_ERROR_STOP=1',
-          '-X',
-          '-q',
-          '-d',
-          database.toString(),
-          '-f',
-          schema,
-        ],
-        { stdio: 'ignore' },
-      );
-      psql(
-        database,
-        `DO $$ BEGIN
-           CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
-             NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-         EXCEPTION WHEN duplicate_object THEN
-           ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
-         END $$;
-         GRANT becomuna_app TO becomuna_api_runtime;
-         GRANT CONNECT ON DATABASE ${databaseName} TO becomuna_api_runtime;`,
-      );
-      const runtime = new URL(database);
-      runtime.username = 'becomuna_api_runtime';
-      runtime.password = PASSWORD;
-
-      const mailbox = new Map<string, string>();
+      const mailbox = accountMailbox();
       // Private storage serves the declared bytes; the scanner's verdict is set per step.
       const scanBytes = Buffer.from('%PDF-1.4 certificate of occupancy');
       const scanDigest = createHash('sha256').update(scanBytes).digest('hex');
       let verdict: ScanDecision['verdict'] = 'clean';
-      const fileStorage = createR2Storage(
-        {
-          accountId: 'a'.repeat(32),
-          bucket: 'test-private',
-          accessKeyId: 'test-key',
-          secretAccessKey: 'test-secret',
-          namespace: 'isolated-test',
-        },
-        () =>
-          Promise.resolve(
-            new Response(new Uint8Array(scanBytes), {
-              headers: {
-                'Content-Length': String(scanBytes.length),
-                'Content-Type': 'application/pdf',
-              },
-            }),
-          ),
-      );
-      app = await createApp(
-        loadConfig({
-          NODE_ENV: 'test',
-          HOST: '127.0.0.1',
-          PORT: '3000',
-          LOG_LEVEL: 'fatal',
-          DATABASE_URL: runtime.toString(),
-          DATABASE_NAME: databaseName,
-          DB_POOL_MAX: '2',
-        }),
-        {
-          accountEmail: {
-            from: 'access@example.test',
-            key: randomUUID(),
-            provider: {
-              send(message) {
-                const code = message.text.match(/\b[0-9]{8}\b/)?.[0];
-                if (code) mailbox.set(message.deliveryId, code);
-                return Promise.resolve({ state: 'accepted' });
-              },
-            },
-          },
-          fileStorage,
+      const files = fileStore();
+      files.serve(scanBytes, 'application/pdf');
+      api = await startDisposableApi({
+        database: DATABASE,
+        poolMax: 2,
+        app: {
+          ...mailbox.options,
+          ...files.options,
           fileScanner: {
             scan: (object) =>
               Promise.resolve({
@@ -129,15 +40,9 @@ void test(
               }),
           },
         },
-      );
-      await app.listen({ host: '127.0.0.1', port: 0 });
-      const bound = app.server.address();
-      assert.ok(bound && typeof bound !== 'string');
-      const credentials = credentialStore();
-      const client = createBecomunaClient({
-        baseUrl: `http://127.0.0.1:${bound.port}`,
-        accessToken: credentials.accessToken,
       });
+      const { client, credentials } = api;
+      const psql = api.database.read;
       const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
       /** A new person signs up and creates a site, as /site/new does. */
@@ -161,7 +66,7 @@ void test(
             params: { path: { challengeId } },
             body: {
               email,
-              code: mailbox.get(challengeId) ?? '',
+              code: mailbox.codes.get(challengeId) ?? '',
               accessCode: 'Compliance-Docs-2026!',
             },
           },
@@ -354,19 +259,14 @@ void test(
 
       // Reminders: one for the expiring and one for the expired document.
       const issued = psql(
-        database,
         'SELECT becomuna_auth.issue_site_compliance_reminders(100)',
       );
       assert.equal(issued, '2');
       assert.equal(
-        psql(
-          database,
-          'SELECT becomuna_auth.issue_site_compliance_reminders(100)',
-        ),
+        psql('SELECT becomuna_auth.issue_site_compliance_reminders(100)'),
         '0',
       );
       const stages = psql(
-        database,
         `SELECT string_agg(payload->>'stage'||':'||(payload->>'documentType')||':'||
            becomuna_auth.notification_class(kind,payload)||':'||
            becomuna_auth.notification_email_title(kind,payload),',' ORDER BY payload->>'stage')
@@ -399,7 +299,6 @@ void test(
       assert.equal(editArchived.response.status, 422);
       assert.equal(
         psql(
-          database,
           `SELECT string_agg(action,',' ORDER BY action) FROM audit_events
            WHERE object_type='site_compliance_document' AND object_id='${insurance}'`,
         ),
@@ -457,19 +356,18 @@ void test(
       assert.equal(finished.data?.size, scanBytes.length);
       assert.equal((await finish(uploadId)).response.status, 200);
       // A site copy never becomes a shared asset.
+      api.database.admin(
+        `DO $$ BEGIN
+           INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
+             VALUES('${uploadId}','${organizationId}','assets/${organizationId}/${uploadId}',
+               'application/pdf','${scanDigest}','restricted');
+           UPDATE file_upload_intents SET activated_asset_id=id,scan_provider='x',
+             scan_reference='y',activated_at=now() WHERE id='${uploadId}';
+           RAISE NOTICE 'activated';
+         EXCEPTION WHEN insufficient_privilege THEN NULL; END $$;`,
+      );
       assert.equal(
-        psql(
-          database,
-          `DO $$ BEGIN
-             INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
-               VALUES('${uploadId}','${organizationId}','assets/${organizationId}/${uploadId}',
-                 'application/pdf','${scanDigest}','restricted');
-             UPDATE file_upload_intents SET activated_asset_id=id,scan_provider='x',
-               scan_reference='y',activated_at=now() WHERE id='${uploadId}';
-             RAISE NOTICE 'activated';
-           EXCEPTION WHEN insufficient_privilege THEN NULL; END $$;
-           SELECT count(*) FROM assets WHERE id='${uploadId}';`,
-        ),
+        psql(`SELECT count(*) FROM assets WHERE id='${uploadId}'`),
         '0',
       );
       const before = await occupancyNow();
@@ -523,7 +421,6 @@ void test(
       assert.equal(reused.response.status, 422);
       assert.equal(
         psql(
-          database,
           `SELECT details->>'fileUploadId' FROM audit_events
            WHERE object_type='site_compliance_document' AND object_id='${occupancy}'
            ORDER BY occurred_at DESC LIMIT 1`,
@@ -586,8 +483,7 @@ void test(
       assert.notEqual(foreignUpload.response.status, 200);
       credentials.replace('');
     } finally {
-      await app?.close();
-      psql(admin, `DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
+      await api?.close();
     }
   },
 );

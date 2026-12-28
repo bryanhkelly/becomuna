@@ -4190,7 +4190,7 @@ try {
         visited.add(studioDestination);
 
         // Create a site returns to the unfinished launch instead of starting
-        // another site, and Operations groups the work and opens the site.
+        // another site, and Site settings groups the work and opens the site.
         await page.goto(new URL('/site/new', webUrl).toString());
         await page.waitForURL(opens(studioDestination));
         await page
@@ -4202,7 +4202,11 @@ try {
           .waitFor();
         await page.goto(new URL('/site/settings', webUrl).toString());
         await page
-          .getByRole('heading', { level: 1, name: 'Operations', exact: true })
+          .getByRole('heading', {
+            level: 1,
+            name: 'Site settings',
+            exact: true,
+          })
           .waitFor();
         // This leader holds no student permissions, so Students is left out.
         for (const name of [
@@ -7038,11 +7042,11 @@ try {
     await market.getByText('Needs attention:').waitFor();
     assert.equal(
       await leaderPage
-        .getByRole('link', { name: 'Operations', exact: true })
+        .getByRole('link', { name: 'Site settings', exact: true })
         .first()
         .getAttribute('aria-current'),
       'page',
-      'the organization record belongs to Operations',
+      'the organization record belongs to Site settings',
     );
     await snapshot('organization-overview');
     await market
