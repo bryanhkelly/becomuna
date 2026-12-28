@@ -183,9 +183,18 @@ class QueryResource<T> {
   };
 
   setData = (data: T | undefined) => {
+    // A command receipt (or explicit invalidation) supersedes reads started
+    // before it. Settle their waiters and discard any in-flight response.
+    this.controller?.abort();
+    this.controller = undefined;
+    this.queuedRefresh = undefined;
+    this.queue.cancel();
     this.publish({
       key: this.key,
       data,
+      ...(data !== undefined
+        ? { lastUpdatedAt: new Date().toISOString() }
+        : {}),
       error: undefined,
       loading: false,
     });

@@ -2,7 +2,7 @@
 
 Date: 2026-12-28. Product-owner directed: "continue the work and fully complete it", then "skip the full verify, checks and tests and merge and migrate", after the list of admissions, enrollment, learning and teaching gaps against CAN OS (`e8a513c`). Capability `CAP-005`.
 
-Status: **implemented and checked on disposable databases. `0234-program-sites-and-requests` is on primary since 2026-12-28 09:12 UTC. The product owner directed the merge to main without waiting for CI; `verify` and `browser-regression` had not run on this code.**
+Status: **implemented and checked on disposable databases. `0234-program-sites-and-requests` is on primary since 2026-12-28 09:12 UTC. The product owner directed the merge to main without waiting for CI. Both CI jobs later passed on `9625322d`, which the live API has run since 2026-12-28 10:52 UTC.**
 
 ## Meaningful changes
 
@@ -32,11 +32,13 @@ Status: **implemented and checked on disposable databases. `0234-program-sites-a
 - The owner stopped the full integration run: at least 22 tests of one of its three groups had passed and no test had failed.
 - Primary (Neon project `bitter-shadow-86164679`) received it as one guarded statement: the runner's lock, `0233` as the last ledger row with its checksums, the artifact's SHA-256, then the artifact and its ledger row together. The same statement was rehearsed on a disposable database at `0233`. A read showed 234 rows, model `107b1301ae2ca1b857295c428c73f3b323ffbd61fb61c2a8cb3c010622d87a32`, schema `a663e5baa33607611167c2bdd12c0177486e2a42a836f8248201fdfec76f6636`, and no access to the new tables for `becomuna_app`.
 - On `cdf403ff`, `browser-regression` failed in the new journey: it chose an option by a name the page does not use. Running it locally found a second wrong name in the test and one fault in the page, which offered **Copy all messages** before every invitation was done. With both corrected, the full browser regression passed locally on the production build: 10 personas and 193 persona-route checks, covering corrections, sites, seats by grade and family invitations.
-- **Not run:** the reporting upgrade check, and browser checks of grade review, lesson writing, lesson guides, the application checklist and captions.
+- `verify` failed on `cdf403ff` because the caption route for a paired display had no declared access exception. `9625322d` declares it, and `verify` and `browser-regression` passed there.
+- The live API reported `9625322d`, healthy and ready, and its new routes answered.
+- **Not run:** browser checks of grade review, lesson writing, lesson guides, the application checklist and captions.
 
 ## Remaining work
 
-- Confirm both CI jobs on main, which include the new browser journey, and the API release.
+- Open the new pages with a signed-in production account.
 
 ## References
 

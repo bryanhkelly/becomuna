@@ -86,17 +86,20 @@ const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
 export async function putToStorage(
   target: { url: string; headers: Record<string, string> },
   file: Blob,
+  signal?: AbortSignal,
 ): Promise<void> {
   const url = new URL(target.url);
   if (url.protocol !== 'https:' && !loopback.has(url.hostname)) {
     throw new Error('Private upload target unavailable.');
   }
+  const timeout = AbortSignal.timeout(5 * 60_000);
   const response = await fetch(url.toString(), {
     method: 'PUT',
     headers: target.headers,
     body: file,
     credentials: 'omit',
     redirect: 'error',
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
   if (!response.ok && response.status !== 412) {
     throw new Error('The file upload was not accepted. Retry the same file.');

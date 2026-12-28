@@ -129,7 +129,7 @@ export function SiteSettingsPage() {
     workspace.capabilities.includes('manage_devices') &&
     (!workspace.siteId || workspace.siteId === siteId);
   const spaces = useSdkQuery(
-    `${scopeKey}:site-spaces:${organizationId}:${siteId}`,
+    `${scopeKey}:site-spaces:${organizationId}:${siteId}:${canManageSite}`,
     async (signal) => {
       if (!canManageSite)
         return { items: [], complete: true, nextCursor: null };

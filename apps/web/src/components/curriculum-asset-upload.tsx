@@ -5,7 +5,7 @@ import {
   Stack,
   type DocumentUploadProgress,
 } from '@becomuna/brentwood';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { apiHeaders, putToStorage } from '../lib/api.js';
 import { uploadDocument, uploadFailed } from '../lib/document-upload.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -33,6 +33,11 @@ export function CurriculumAssetUpload({
     useState<ReturnType<typeof inspectCurriculumManifest>>();
   const command = useRef<string>('');
   const busy = useRef(false);
+  const uploadController = useRef<AbortController | undefined>(undefined);
+  useEffect(
+    () => () => uploadController.current?.abort(),
+    [context.operationId],
+  );
 
   async function inspect() {
     if (!file || busy.current) return;
@@ -70,6 +75,8 @@ export function CurriculumAssetUpload({
     setPending(true);
     setError('');
     setAssetId('');
+    const controller = new AbortController();
+    uploadController.current = controller;
     try {
       const contentType = manifest ? 'application/json' : file.type;
       if (file.size < 1 || file.size > 104857600 || !contentType) {
@@ -89,15 +96,29 @@ export function CurriculumAssetUpload({
         purpose: {},
         scans: true,
         transfer: putToStorage,
-        onProgress: setProgress,
+        signal: controller.signal,
+        onProgress: (value) => {
+          if (!controller.signal.aborted) setProgress(value);
+        },
       });
+      controller.signal.throwIfAborted();
       if (!activated.assetId) throw new Error('The file was not activated.');
       setAssetId(activated.assetId);
       onActivated(activated.assetId);
     } catch (caught) {
-      setProgress(uploadFailed(caught));
-      setError(caught instanceof Error ? caught.message : 'Upload failed.');
+      setProgress(
+        controller.signal.aborted ? { kind: 'idle' } : uploadFailed(caught),
+      );
+      setError(
+        controller.signal.aborted
+          ? 'Upload stopped. Retry the same file to recover any accepted steps.'
+          : caught instanceof Error
+            ? caught.message
+            : 'Upload failed.',
+      );
     } finally {
+      if (uploadController.current === controller)
+        uploadController.current = undefined;
       busy.current = false;
       setPending(false);
     }
@@ -174,6 +195,16 @@ export function CurriculumAssetUpload({
       >
         {manifest ? 'Upload plan file' : 'Upload and activate'}
       </Button>
+      {pending &&
+      (progress.kind === 'preparing' || progress.kind === 'uploading') ? (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => uploadController.current?.abort()}
+        >
+          Cancel upload
+        </Button>
+      ) : null}
       {!context.operationId ? <p>Choose a workspace first.</p> : null}
       {assetId ? (
         <Notice tone="success" announcement="polite">
