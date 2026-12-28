@@ -2271,6 +2271,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0224-child-safety-workflows and recorded its artifact checksum",
       "skippedMessage": "skipped 0224-child-safety-workflows; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0225-gradebook-basics",
+      "sql": "0225-gradebook-basics.sql",
+      "modelSha256": "0d98cdea7da047f0df400c248e30d2334f53b095cc484f724f12a8608d2cc2f6",
+      "schemaSha256": "947af3f6a55a9daa47ef2157aad138defd25cbd48750e6a1f68dbfea99cf8f3f",
+      "artifact": "../forward/0225-gradebook-basics.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0225-gradebook-basics and recorded its artifact checksum",
+      "skippedMessage": "skipped 0225-gradebook-basics; recorded checksum matches the forward artifact"
     }
   ]
 }

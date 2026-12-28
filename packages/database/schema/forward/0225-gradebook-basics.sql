@@ -1,4 +1,4 @@
--- Gradebook basics (WS-GRADEBOOK, slice 1). Candidate for 0225-gradebook-basics.
+-- Gradebook basics (WS-GRADEBOOK, slice 1).
 --
 -- Extends the one gradebook. It adds:
 --   1. gradebook items for work done outside Becomuna, and results recorded
