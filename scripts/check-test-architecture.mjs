@@ -15,12 +15,7 @@ export const LAYERS = new Set([
 ]);
 
 // Database scenarios still narrating business workflows in SQL. No additions.
-export const SQL_WORKFLOW_DEBT = new Set([
-  'packages/database/schema/scenarios/cross_domain.sql',
-  'packages/database/schema/scenarios/session_assessment_reporting.sql',
-  'packages/database/schema/scenarios/persona_operations.sql',
-  'packages/database/schema/scenarios/delivery_lifecycle.sql',
-]);
+export const SQL_WORKFLOW_DEBT = new Set([]);
 
 // Raw business writes (INSERT, UPDATE, DELETE) allowed per file. New files: 0.
 export const RAW_WRITE_CEILINGS = {
