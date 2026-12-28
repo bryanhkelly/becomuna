@@ -43,7 +43,14 @@ Organization `affiliations` connect organizations and networks. They are not lea
 3. **My sites.** Correct the related-sites read to the delivering sites, with current and past relationships distinguished. Show affiliated and followed sites separately, and add follow and unfollow to public site and program pages.
 4. **Site reporting.** Count applications, enrollments, starts, completions and assessment passes by delivering site, then by the organization's accepted network relationships. Show unknown as unknown.
 
-Slices 1 and 3 need a migration; slice 4 may. Nothing here authorizes allocation or primary application.
+Slices 1 and 3 change the database; slice 4 may. Nothing here authorizes primary application.
+
+## Overlap and migration order
+
+Checked December 28, 2026 at 03:40 UTC.
+
+- Slice 1 overlaps `claude/tender-wozniak-reks8e` (`535275f1`, not merged), which adds an emailed-code family account at `/start/family` with provisional migration `0224-family-self-service`. Do not build a second sign-up. Extend that work so an adult learner without children can use it. Today every account it creates is treated as a family (`actor_is_family`), and sign-up ends at My Family instead of the program the person came from.
+- The product owner suggested `0225` for this assignment on December 28. It is not allocated: main's manifest ends at 0222, and the register accepts only the next contiguous id. `0223` is claimed on `verify/allocate-0223-retries`. Until 0223 and 0224 are registered, author the slice 3 SQL as an unregistered candidate.
 
 ## Acceptance
 
