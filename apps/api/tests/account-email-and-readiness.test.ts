@@ -10,8 +10,8 @@ import {
 import {
   deliverCode,
   settleAccountEmails,
-  type ChallengeDelivery,
 } from '../src/modules/identity/email-challenge.js';
+import type { ChallengeDelivery } from '../src/foundation/email-delivery.js';
 
 const config = loadConfig({
   NODE_ENV: 'test',

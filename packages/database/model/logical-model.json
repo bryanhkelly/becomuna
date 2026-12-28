@@ -50561,9 +50561,7 @@
           ]
         }
       ],
-      "index_candidates": [
-        "line_id"
-      ],
+      "index_candidates": [],
       "constraints": [
         "A resumed request must preserve the original buyer, beneficiary, offering version and price; no direct access to aliases"
       ],

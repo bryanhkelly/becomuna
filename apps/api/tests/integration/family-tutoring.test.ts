@@ -352,6 +352,13 @@ void test(
 
       // The tutor says it was held; the school confirms it and what is owed.
       const sessionId = first.data?.sessionId ?? '';
+      // Time passes: the session now runs between these minutes from now.
+      const sessionTime = (start: number, end: number) =>
+        psql(
+          database,
+          `UPDATE calendar_events SET starts_at=now()+interval '${start} minutes',ends_at=now()+interval '${end} minutes'
+           WHERE id=(SELECT event_id FROM tutoring_sessions WHERE id='${sessionId}')`,
+        );
       const held = () =>
         client.POST(
           '/api/v1/tutoring-sessions/{sessionId}/held',
@@ -359,21 +366,13 @@ void test(
         );
       as(tutor);
       assert.equal((await held()).response.status, 422);
-      psql(
-        database,
-        `UPDATE calendar_events SET starts_at=now()-interval '15 minutes',ends_at=now()+interval '30 minutes'
-         WHERE id=(SELECT event_id FROM tutoring_sessions WHERE id='${sessionId}')`,
-      );
+      sessionTime(-15, 30);
       assert.equal(
         (await held()).response.status,
         422,
         'a session cannot be marked held while it is still in progress',
       );
-      psql(
-        database,
-        `UPDATE calendar_events SET starts_at=now()-interval '2 hours',ends_at=now()-interval '75 minutes'
-         WHERE id=(SELECT event_id FROM tutoring_sessions WHERE id='${sessionId}')`,
-      );
+      sessionTime(-120, -75);
       as(learner);
       assert.equal((await held()).response.status, 404);
       as(tutor);
