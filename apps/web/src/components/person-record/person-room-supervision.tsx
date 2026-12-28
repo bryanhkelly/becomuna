@@ -13,6 +13,7 @@ import type { PersonRecord } from '../../lib/person-record.js';
 import { localDateTimeInstant } from '../../lib/personal-calendar.js';
 import { useSdkQuery } from '../../lib/query.js';
 import {
+  roomSupervisionEndsSoon,
   roomSupervisionStatus,
   type RoomSupervisionPlacement,
 } from '../../lib/room-supervision.js';
@@ -77,6 +78,7 @@ export function PersonRoomSupervision({
         >
           {(placements.data?.items ?? []).map((item) => {
             const status = roomSupervisionStatus(item, formatDate);
+            const renew = roomSupervisionEndsSoon(item);
             return (
               <RecordRow
                 key={item.assignmentId}
@@ -86,7 +88,7 @@ export function PersonRoomSupervision({
                   <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
                 }
               >
-                {!item.approved && !item.blocker ? (
+                {(!item.approved || renew) && !item.blocker ? (
                   <OperationForm
                     compact
                     draftKey={`approve-room:${item.assignmentId}`}
@@ -113,8 +115,12 @@ export function PersonRoomSupervision({
                         required: true,
                       },
                     ]}
-                    submitLabel={`Approve for ${item.operationName}`}
-                    successLabel="Approved to supervise rooms."
+                    submitLabel={`${renew ? 'Renew' : 'Approve'} for ${item.operationName}`}
+                    successLabel={
+                      renew
+                        ? 'Approval renewed.'
+                        : 'Approved to supervise rooms.'
+                    }
                     refresh={refresh}
                     onSubmit={async (values) =>
                       unwrap(
