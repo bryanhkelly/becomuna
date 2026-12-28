@@ -4,7 +4,7 @@ Date: 2026-12-28 UTC. Product owner directed: "Yes", to assignable safeguarding,
 
 Then: "merge and migrate the safety roles once the browser test passes".
 
-Status: registered as `0230-safety-roles-and-reporting`. Not applied to primary yet, so nothing here is live.
+Status: registered as `0230-safety-roles-and-reporting`. Applied to primary; the API and web release follow the merge.
 
 ## Why
 
@@ -25,6 +25,12 @@ On primary no role opened safety reports, custody holds, health updates or suppo
 - `scripts/web-browser-regression.mjs` passes in full on the candidate: a manager gives a role from a person's record, then turns safety reporting off and on. It no longer writes the capability or permission for that journey by SQL.
 - `safety-reporting.test.ts` covers the wording of each state.
 
+## Primary application
+
+Applied to primary `becomuna_v1` at 2026-12-28 06:57:35 UTC as one guarded statement: the migration lock, a 229-row ledger ending at 0229 with its checksums, the artifact's SHA-256 (`b480fa6eb75efc1aa9bc3f5da2234a216c4746f6c90186a4bb5d8fd8d38ee614`), then the artifact and its ledger row. The same statement was rehearsed on a disposable database at 0229. The product owner directed it: "skip the full verifications/tests merge to main and migrate the db to production".
+
+Read back: 230 rows; all 1,582 `becomuna_auth` functions equal to the rehearsed database; `becomuna_app` can list the setting and cannot read its table. No program has reporting on. On `8d985835`, `browser-regression` had passed and `verify` was still running when this was applied and merged; its database scenarios had passed. The later merge of main changed only tests and documentation.
+
 ## Limitations
 
 - A manager can give these roles to themself, as with every other role. The audit event records it.
@@ -34,7 +40,7 @@ On primary no role opened safety reports, custody holds, health updates or suppo
 
 ## Remaining work
 
-- Apply 0230 to primary, then merge and release.
+- Confirm the API and web release after the merge.
 - Give the roles and turn reporting on in each program, after its qualified review.
 - A way to qualify room supervisors.
 
