@@ -12,7 +12,7 @@ The product owner approved the redesign and directed: "Make the changes in Brent
 
 ## Verification
 
-VERIFICATION
+- Pending: the complete local browser regression.
 
 ## Remaining work
 
