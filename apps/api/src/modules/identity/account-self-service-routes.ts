@@ -6,7 +6,7 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
-import type { ChallengeDelivery } from './email-challenge.js';
+import type { ChallengeDelivery } from '../../foundation/email-delivery.js';
 import { createAccountSelfServiceService } from './account-self-service-service.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 import { noStore } from './no-store.js';

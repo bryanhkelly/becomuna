@@ -19,9 +19,9 @@ import {
   deliverSecurityNotice,
   maskEmail,
   requireDelivery,
-  type ChallengeDelivery,
   type SecurityNotice,
 } from './email-challenge.js';
+import type { ChallengeDelivery } from '../../foundation/email-delivery.js';
 import * as repository from './account-self-service-repository.js';
 import * as identity from './repository.js';
 import {

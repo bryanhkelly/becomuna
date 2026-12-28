@@ -25,7 +25,7 @@ import {
   pageOf,
 } from '../../foundation/http.js';
 import * as repository from './repository.js';
-import type { ChallengeDelivery } from '../identity/email-challenge.js';
+import type { ChallengeDelivery } from '../../foundation/email-delivery.js';
 
 export type InvitationDelivery = {
   delivery: ChallengeDelivery;
