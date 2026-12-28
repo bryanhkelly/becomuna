@@ -22,6 +22,7 @@ import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from '../operation-form.js';
 import { RecordLinks } from '../person-record-links.js';
 import { PersonProfessionalRecords } from './person-professional-records.js';
+import { PersonRoomSupervision } from './person-room-supervision.js';
 import { recordField, ScopeSelector } from '../record-selectors.js';
 import { recordPath } from '../../lib/record-routes.js';
 
@@ -296,6 +297,17 @@ export function PersonTeachingTab({
           />
         </Panel>
       )}
+      {record.canManage ? (
+        <PersonRoomSupervision
+          record={record}
+          recordsKey={[
+            ...record.operationStaff.map((item) => item.assignmentId),
+            ...(details?.qualifications ?? []).map(
+              (item) => `${item.qualificationId}=${item.state}`,
+            ),
+          ].join()}
+        />
+      ) : null}
       {details && details.qualifications !== null ? (
         <PersonProfessionalRecords
           record={record}

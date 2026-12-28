@@ -9,6 +9,10 @@ import {
   pageQuerySchema,
   uuidSchema,
 } from '../../foundation/http.js';
+import {
+  projectionPageProperties,
+  projectionPageQuerySchema,
+} from '../../foundation/projection-page.js';
 import type { PaymentProvider } from './payment-provider.js';
 import { createCommerceService } from './service.js';
 import { registerCurriculumCommerceRoutes } from './curriculum-routes.js';
@@ -810,6 +814,7 @@ export function registerCommerceRoutes(
     {
       schema: {
         operationId: 'listOrganizationPurchasePayments',
+        querystring: projectionPageQuerySchema,
         tags: ['Commerce'],
         summary: 'Hosted-checkout purchases sold by an organization',
         description:
@@ -825,8 +830,9 @@ export function registerCommerceRoutes(
           200: {
             type: 'object',
             additionalProperties: false,
-            required: ['items'],
+            required: ['items', 'nextCursor', 'truncated'],
             properties: {
+              ...projectionPageProperties,
               items: {
                 type: 'array',
                 items: {
@@ -882,7 +888,9 @@ export function registerCommerceRoutes(
               },
             },
           },
+          400: errorSchema,
           401: errorSchema,
+          503: errorSchema,
         },
       },
     },
@@ -891,6 +899,7 @@ export function registerCommerceRoutes(
       return service.organizationPurchasePayments(
         bearerCredential(request.headers.authorization),
         params.organizationId,
+        request.query,
       );
     },
   );
@@ -900,6 +909,7 @@ export function registerCommerceRoutes(
     {
       schema: {
         operationId: 'listOrganizationPurchaseDisputes',
+        querystring: projectionPageQuerySchema,
         tags: ['Commerce'],
         summary: 'Payment disputes on purchases sold by an organization',
         description:
@@ -915,8 +925,9 @@ export function registerCommerceRoutes(
           200: {
             type: 'object',
             additionalProperties: false,
-            required: ['items'],
+            required: ['items', 'nextCursor', 'truncated'],
             properties: {
+              ...projectionPageProperties,
               items: {
                 type: 'array',
                 items: {
@@ -966,7 +977,9 @@ export function registerCommerceRoutes(
               },
             },
           },
+          400: errorSchema,
           401: errorSchema,
+          503: errorSchema,
         },
       },
     },
@@ -975,6 +988,7 @@ export function registerCommerceRoutes(
       return service.organizationPurchaseDisputes(
         bearerCredential(request.headers.authorization),
         params.organizationId,
+        request.query,
       );
     },
   );
@@ -1095,6 +1109,7 @@ export function registerCommerceRoutes(
     {
       schema: {
         operationId: 'listOrganizationSellerTransfers',
+        querystring: projectionPageQuerySchema,
         tags: ['Commerce'],
         summary: 'Seller payout statement',
         description:
@@ -1110,8 +1125,9 @@ export function registerCommerceRoutes(
           200: {
             type: 'object',
             additionalProperties: false,
-            required: ['items'],
+            required: ['items', 'nextCursor', 'truncated'],
             properties: {
+              ...projectionPageProperties,
               items: {
                 type: 'array',
                 items: {
@@ -1147,7 +1163,9 @@ export function registerCommerceRoutes(
               },
             },
           },
+          400: errorSchema,
           401: errorSchema,
+          503: errorSchema,
         },
       },
     },
@@ -1156,6 +1174,7 @@ export function registerCommerceRoutes(
       return service.organizationSellerTransfers(
         bearerCredential(request.headers.authorization),
         params.organizationId,
+        request.query,
       );
     },
   );
@@ -1165,6 +1184,7 @@ export function registerCommerceRoutes(
     {
       schema: {
         operationId: 'listOrganizationSupplierTransfers',
+        querystring: projectionPageQuerySchema,
         tags: ['Commerce'],
         summary: 'Curriculum supplier payout statement',
         description:
@@ -1180,8 +1200,9 @@ export function registerCommerceRoutes(
           200: {
             type: 'object',
             additionalProperties: false,
-            required: ['items'],
+            required: ['items', 'nextCursor', 'truncated'],
             properties: {
+              ...projectionPageProperties,
               items: {
                 type: 'array',
                 items: {
@@ -1217,7 +1238,9 @@ export function registerCommerceRoutes(
               },
             },
           },
+          400: errorSchema,
           401: errorSchema,
+          503: errorSchema,
         },
       },
     },
@@ -1226,6 +1249,7 @@ export function registerCommerceRoutes(
       return service.organizationSupplierTransfers(
         bearerCredential(request.headers.authorization),
         params.organizationId,
+        request.query,
       );
     },
   );

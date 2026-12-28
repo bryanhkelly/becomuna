@@ -25,6 +25,12 @@ import {
   pageOf,
 } from '../../foundation/http.js';
 import * as repository from './repository.js';
+import type { ChallengeDelivery } from '../../foundation/email-delivery.js';
+
+export type InvitationDelivery = {
+  delivery: ChallengeDelivery;
+  origin: string;
+};
 
 async function readStructure(sql: Sql, organizationId: string) {
   const row = one(
@@ -281,6 +287,7 @@ function personActivity(record: {
 export function createOrganizationService(
   database: Database,
   verifier: IdentityVerifier | undefined,
+  invitationDelivery?: InvitationDelivery,
 ) {
   return {
     async createOrganization(
@@ -1076,6 +1083,7 @@ export function createOrganizationService(
         roleCode: string;
         scopeKind: string;
         scopeId: string;
+        emailInvitation?: boolean;
       },
     ) {
       assertOrganization(header, organizationId);
@@ -1084,7 +1092,7 @@ export function createOrganizationService(
       const invitationExpiresAt = new Date(
         Date.now() + 7 * 24 * 60 * 60 * 1000,
       );
-      return withCommandAttributionBoundary(
+      const receipt = await withCommandAttributionBoundary(
         database,
         credential,
         false,
@@ -1153,6 +1161,43 @@ export function createOrganizationService(
           };
         },
       );
+      // The digest and membership are committed before external delivery.
+      // Provider acceptance does not mean delivered. Preserve the one-time
+      // code in the response for manual delivery if the provider is down.
+      let emailDelivery:
+        'not_requested' | 'accepted' | 'unconfirmed' | 'unavailable' =
+        'not_requested';
+      if (body.emailInvitation) {
+        emailDelivery = 'unavailable';
+        if (invitationDelivery) {
+          const { delivery, origin } = invitationDelivery;
+          try {
+            const result = await delivery.provider.send({
+              from: delivery.from,
+              to: receipt.email,
+              deliveryId: receipt.invitationId,
+              idempotencyKey: `staff-invitation:${receipt.invitationId}`,
+              subject: 'Your invitation to Becomuna',
+              text: [
+                'You have been invited to join Becomuna.',
+                `Go to ${origin}, choose Accept an invitation, and use your email address and this private code:`,
+                receipt.invitationCode,
+                `This code expires at ${receipt.invitationExpiresAt}.`,
+                'If you were not expecting this invitation, you can ignore it.',
+              ].join('\n\n'),
+            });
+            emailDelivery =
+              result.state === 'accepted' ? 'accepted' : 'unconfirmed';
+          } catch {
+            emailDelivery = 'unconfirmed';
+          }
+          delivery.log?.info(
+            { invitationId: receipt.invitationId, state: emailDelivery },
+            'Invitation email submission outcome.',
+          );
+        }
+      }
+      return { ...receipt, emailDelivery };
     },
 
     listInvitations(

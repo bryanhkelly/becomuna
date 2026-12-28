@@ -1,8 +1,6 @@
 import { loadEmailProvider } from './modules/communications/configuration.js';
-import {
-  settleAccountEmails,
-  type ChallengeDelivery,
-} from './modules/identity/email-challenge.js';
+import { settleAccountEmails } from './modules/identity/email-challenge.js';
+import type { ChallengeDelivery } from './foundation/email-delivery.js';
 import { randomUUID } from 'node:crypto';
 import cors, { type FastifyCorsOptions } from '@fastify/cors';
 import swagger from '@fastify/swagger';
@@ -647,7 +645,15 @@ export async function createApp(
   registerSessionAdministrationRoutes(app, database);
   registerAccountSelfServiceRoutes(app, database, accountEmailWithLog());
   registerProductActivityRoutes(app, database);
-  registerOrganizationRoutes(app, database, verifier);
+  const invitationEmail = accountEmailWithLog();
+  registerOrganizationRoutes(
+    app,
+    database,
+    verifier,
+    invitationEmail && config.PUBLIC_APP_ORIGIN
+      ? { delivery: invitationEmail, origin: config.PUBLIC_APP_ORIGIN }
+      : undefined,
+  );
   registerFriendlySiteIdentityRoutes(app, database);
   registerOrganizationEventRoutes(app, database);
   registerInstructionRoutes(app, database);

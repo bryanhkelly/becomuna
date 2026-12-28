@@ -121,6 +121,7 @@ export function GradesPanel({
                     label: 'Points',
                     value: releasedGradeValue(
                       item.points === null ? null : gradeNumber(item.points),
+                      item.disposition,
                     ),
                   },
                   {

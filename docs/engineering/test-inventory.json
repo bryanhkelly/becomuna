@@ -774,6 +774,13 @@
       "note": "Commands and projections under the application role; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/room_supervisors.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Commands and projections under the application role; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/family_materials.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1148,6 +1155,13 @@
     },
     {
       "path": "apps/api/tests/integration/safety-roles.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/room-supervisors.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 0,
       "ownHarness": false,

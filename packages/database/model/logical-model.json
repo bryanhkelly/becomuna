@@ -33467,7 +33467,7 @@
         {
           "name": "evidence_id",
           "type": "uuid",
-          "nullable": false,
+          "nullable": true,
           "references": "document_versions.id"
         },
         {
@@ -33501,6 +33501,12 @@
           "type": "boolean",
           "nullable": false,
           "default": "true"
+        },
+        {
+          "name": "qualification_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "professional_qualifications.id"
         }
       ],
       "unique": [
@@ -33566,6 +33572,11 @@
             "requirement_version_id",
             "id"
           ]
+        },
+        {
+          "name": "staffing_eligibility_decisions_basis",
+          "kind": "check",
+          "expression": "evidence_id IS NOT NULL OR qualification_id IS NOT NULL"
         }
       ],
       "constraints": [
@@ -33577,7 +33588,8 @@
         "requirement_version_id",
         "evaluated_by",
         "evidence_id",
-        "supersedes_id"
+        "supersedes_id",
+        "qualification_id"
       ],
       "verbs": "evaluate, correct",
       "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
@@ -50518,6 +50530,53 @@
       "verbs": "Write, read",
       "history": "The approved text stays with the version",
       "security": "No direct table access; written only by governed functions"
+    },
+    "material_purchase_retry_keys": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Durable command identity for a material purchase resumed by a new idempotency key; the purchasing order is derived from its canonical line",
+      "columns": [
+        {
+          "name": "request_key",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "line_id",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "material_purchase_retry_keys_line_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "line_id"
+          ],
+          "target_table": "purchase_order_lines",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "index_candidates": [],
+      "constraints": [
+        "A resumed request must preserve the original buyer, beneficiary, offering version and price; no direct access to aliases"
+      ],
+      "verbs": "Written only by place_family_order",
+      "history": "Append only for durable idempotency",
+      "security": "No direct application or public access",
+      "introduced_by_forward": "0238-transaction-admission-integrity.sql",
+      "structured_indexes": [
+        {
+          "name": "material_purchase_retry_keys_line_idx",
+          "columns": [
+            "line_id"
+          ]
+        }
+      ]
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -50966,6 +51025,7 @@
     "material_downloads": "module",
     "tutoring_packages": "module",
     "tutoring_assignments": "module",
-    "tutoring_sessions": "module"
+    "tutoring_sessions": "module",
+    "material_purchase_retry_keys": "module"
   }
 }

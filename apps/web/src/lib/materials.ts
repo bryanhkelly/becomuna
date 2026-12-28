@@ -1,7 +1,7 @@
 import { iterateCollection } from '@becomuna/sdk';
 import type { paths } from '@becomuna/sdk';
 import { unwrap } from './api.js';
-import { useSdkQuery } from './query.js';
+import { scopedResourceKey, useSdkQuery } from './query.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
 
 type Items<P extends keyof paths> = paths[P] extends {
@@ -29,7 +29,7 @@ const page = (cursor?: string | null) => ({
 /** Files on sale to this person. A failed read hides the choice, not the page. */
 export function useMaterials() {
   const { client, headers, scopeKey } = useScopedSdk();
-  return useSdkQuery(`${scopeKey}:materials`, (signal) =>
+  return useSdkQuery(scopedResourceKey(scopeKey, 'materials'), (signal) =>
     iterateCollection(
       async (cursor) =>
         unwrap(
@@ -47,7 +47,7 @@ export function useMaterials() {
 /** Files this person has, or bought for a child. */
 export function useMyMaterials() {
   const { client, headers, scopeKey } = useScopedSdk();
-  return useSdkQuery(`${scopeKey}:my-materials`, (signal) =>
+  return useSdkQuery(scopedResourceKey(scopeKey, 'my-materials'), (signal) =>
     iterateCollection(
       async (cursor) =>
         unwrap(
@@ -93,20 +93,27 @@ export function useOrganizationMaterials(
 export function useMaterialSales(organizationId: string) {
   const { client, scopeKey } = useScopedSdk();
   return useSdkQuery(
-    `${scopeKey}:material-sales:${organizationId}`,
-    async (signal) =>
-      new Map(
-        unwrap(
-          await client.GET(
-            '/api/v1/organizations/{organizationId}/material-sales',
-            {
-              headers: { 'x-becomuna-organization': organizationId },
-              signal,
-              params: { path: { organizationId } },
-            },
+    scopedResourceKey(scopeKey, 'material-sales', [organizationId]),
+    async (signal) => {
+      const result = await iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/material-sales',
+              {
+                headers: { 'x-becomuna-organization': organizationId },
+                signal,
+                params: { path: { organizationId }, query: page(cursor) },
+              },
+            ),
           ),
-        ).items.map((item) => [item.orderId, item]),
-      ),
+        { signal },
+      );
+      return {
+        items: new Map(result.items.map((item) => [item.orderId, item])),
+        complete: result.complete,
+      };
+    },
   );
 }
 

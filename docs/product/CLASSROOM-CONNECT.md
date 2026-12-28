@@ -14,6 +14,8 @@ Assigned primary facilitator, teacher, participants and authorized device users.
 
 Run opening/closure, pairing, classroom display, activity release, responses and device recovery. Supervised rooms add staff duty, learner room presence from the Class roster, handoff and authorized pickup.
 
+A room's primary and backup are people a manager approved for that program, under Teaching on their record. Approval needs a placement, the Room facilitator role and a current clearance someone else verified; nobody approves themself. It ends with the clearance or on the chosen date. Withdrawing it frees rooms they have not checked in to, and leaves the room they are on duty in until a handover. On duty, they receive and release the learners on that room's roster. This needs migration `0235-room-supervisors`.
+
 ## Business rules
 
 A facilitated run requires the authorized checked-in primary. Pairing or device contact does not prove attendance. Room presence is not attendance; the room roster is the current Class enrollment for the session sharing the supervision block's event, visible only to staff assigned to that block. Room staffing, attendance, learner age eligibility and child safeguarding are independent policies; a supervision block does not create a child-custody requirement. A facilitated run opens only for the facilitator who is the checked-in primary on the block for the session's room; the facilitator console establishes the block, assigns eligible staff (current assignment and eligibility decision covering the session) and accepts a checked-in backup's handoff. Activity release and assisted responses preserve actor attribution. Do not create a second meeting/session engine.

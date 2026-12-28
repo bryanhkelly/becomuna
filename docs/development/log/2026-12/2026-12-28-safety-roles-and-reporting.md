@@ -4,7 +4,7 @@ Date: 2026-12-28 UTC. Product owner directed: "Yes", to assignable safeguarding,
 
 Then: "merge and migrate the safety roles once the browser test passes".
 
-Status: registered as `0230-safety-roles-and-reporting`. Applied to primary; the API and web release follow the merge.
+Status: registered as `0230-safety-roles-and-reporting`. Applied to primary and released: production API revision `75cbe64d` includes it, is ready, and serves the safety reporting route. `verify` and `browser-regression` both passed on `4e7eebdf`.
 
 ## Why
 
@@ -40,9 +40,8 @@ Read back: 230 rows; all 1,582 `becomuna_auth` functions equal to the rehearsed 
 
 ## Remaining work
 
-- Confirm the API and web release after the merge.
 - Give the roles and turn reporting on in each program, after its qualified review.
-- A way to qualify room supervisors.
+- A way to qualify room supervisors: [approving room supervisors](2026-12-28-room-supervisors.md).
 
 ## References
 
