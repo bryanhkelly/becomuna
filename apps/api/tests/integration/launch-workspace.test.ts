@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import {
   createBecomunaClient,
   credentialStore,
 } from '../../../../packages/sdk/src/index.js';
 import { disposableRun, startDisposableApi } from './support/disposable-api.js';
+import { fileStore, uploadDocument } from './support/builders.js';
 import { createDatabase } from '../../src/foundation/database.js';
 import { withSessionPrincipal } from '../../src/foundation/context.js';
 import { resolvePrivateLaunchSource } from '../../src/modules/launch/intelligence-source.js';
@@ -18,7 +20,6 @@ const DATABASE = 'becomuna_test_launch_workspace';
 const ORGANIZATION = 'f1000000-0000-4000-8000-000000000001';
 const OTHER_ORGANIZATION = 'f1000000-0000-4000-8000-000000000002';
 const STAFF = 'f1000000-0000-4000-8000-000000000026';
-const DOCUMENT_VERSION = 'f5100000-0000-4000-8000-000000000003';
 const scope = {
   organizationId: ORGANIZATION,
   operationId: 'f1000000-0000-4000-8000-000000000006',
@@ -39,21 +40,22 @@ void test(
   'launch workspace: two workstreams, manual authoring and persisted readback',
   disposableRun,
   async () => {
-    let api = await startDisposableApi({ database: DATABASE });
+    const files = fileStore();
+    let api = await startDisposableApi({
+      database: DATABASE,
+      app: files.options,
+    });
     const psql = (_database: string, sql: string) => api.database.read(sql);
-    // Labelled prerequisite: a reviewed program flyer. Document intake has no
-    // API operation yet (see test-inventory.json).
-    api.database.admin(
-      `INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
-         VALUES('f5100000-0000-4000-8000-000000000001','${ORGANIZATION}',
-           'launch/flyer.pdf','application/pdf',repeat('a',64),'owned');
-       INSERT INTO documents(id,owner_id,title,classification)
-         VALUES('f5100000-0000-4000-8000-000000000002','${ORGANIZATION}',
-           'Program flyer','internal');
-       INSERT INTO document_versions(id,document_id,revision,asset_id,digest)
-         VALUES('${DOCUMENT_VERSION}','f5100000-0000-4000-8000-000000000002',1,
-           'f5100000-0000-4000-8000-000000000001',repeat('a',64));`,
-    );
+    // A program flyer, uploaded and registered through the files module.
+    await api.signIn('staff-a');
+    const flyerBytes = Buffer.from('Harbor program flyer');
+    const { versionId: DOCUMENT_VERSION } = await uploadDocument(api, files, {
+      organizationId: ORGANIZATION,
+      operationId: scope.operationId,
+      title: 'Program flyer',
+      bytes: flyerBytes,
+      key: 'launch-flyer',
+    });
     let staffCredential = '';
     const signIn = async (subject: string, organization = ORGANIZATION) => {
       const credentials = credentialStore();
@@ -217,7 +219,10 @@ void test(
           idempotencyKey: 'flyer-input-1',
         },
       });
-      assert.equal(flyer.data?.digest, 'a'.repeat(64));
+      assert.equal(
+        flyer.data?.digest,
+        createHash('sha256').update(flyerBytes).digest('hex'),
+      );
       const credentialUrl = await staff.POST(`${launch}/inputs`, {
         params: { path },
         body: {
