@@ -432,8 +432,9 @@ function AssignSupervisionStaff({
         isEmpty={!candidates.loading && !candidates.data?.items.length}
         empty={
           <Notice tone="info">
-            No other staff have a current assignment and eligibility decision
-            covering this session.
+            No one else is approved to supervise rooms for all of this session.
+            Approve staff under Teaching on their record in People, before the
+            session starts.
           </Notice>
         }
       >

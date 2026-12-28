@@ -272,7 +272,7 @@ SELECT md5('completion-seed-role-permission:' || role.code || ':' || permission.
   role.id,permission.id
 FROM roles role
 JOIN permissions permission ON (role.code,permission.code) IN
-  (('teacher','record_completion'),('organization_administrator','manage_completion'))
+  (('teacher','record_completion'),('organization_administrator','manage_completion'),('organization_administrator','manage_supervision'))
 ON CONFLICT DO NOTHING;
 
 INSERT INTO role_permissions(id,role_id,permission_id)

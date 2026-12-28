@@ -1140,6 +1140,13 @@
       "note": ""
     },
     {
+      "path": "apps/api/tests/integration/room-supervisors.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "Needs the unregistered candidate room-supervisors."
+    },
+    {
       "path": "apps/api/tests/integration/gradebook.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 0,

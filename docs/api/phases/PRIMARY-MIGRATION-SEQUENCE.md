@@ -325,6 +325,7 @@ The production ledger was independently read at 97 rows through `0097-session-pl
 | Pending candidate                                                                                                   | Owner                                                                  |
 | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | Native LiveKit persistence and restricted realtime commands (next eligible allocation, `0130` subject to readiness) | [WS-REALTIME #212](https://github.com/bryanhkelly/becomuna/issues/212) |
+| Approving room supervisors: `candidates/room-supervisors.sql` on `claude/hopeful-lovelace-wme9hr`, after 0233       | WS-PRODUCT-COHESION                                                    |
 | Launch source redaction and restricted review correction                                                            | WS-LAUNCH-STUDIO                                                       |
 | Curriculum purchase readback                                                                                        | WS-COMMERCE                                                            |
 | Curriculum ingestion activation                                                                                     | WS-CURRICULUM-INGESTION                                                |
