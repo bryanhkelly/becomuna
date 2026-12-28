@@ -50581,7 +50581,7 @@
     "communication_thread_marks": {
       "domain": "05 Websites CRM launch",
       "meaning": "One person's private reminder on a conversation: follow up, or keep showing it as unread",
-      "introduced_by_forward": "0241-message-inbox.sql",
+      "introduced_by_forward": "0240-message-inbox.sql",
       "columns": [
         {
           "name": "id",

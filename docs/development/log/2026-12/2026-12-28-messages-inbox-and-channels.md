@@ -20,7 +20,7 @@ Databases for these runs came from a scratch copy that registers the message inb
 
 ## Remaining work
 
-- `0241-message-inbox` is authored, compiled and not registered. It follows `0239-graduation-and-official-records` and `0240-safety-staff-messages`, both allocated and not landed, and ids cannot be skipped. Until it is registered the canonical jobs build a database without it, so they fail on this branch. It must reach primary before the API that calls it.
+- `0240-message-inbox` is authored, compiled and not registered. It follows `0239-graduation-and-official-records`, allocated and not landed, and ids cannot be skipped. The product owner put it ahead of `0241-safety-staff-messages`, which had held `0240`. Until it is registered the canonical jobs build a database without it, so they fail on this branch. It must reach primary before the API that calls it.
 - The Brentwood branch needs its own CI, visual review and merge before its archive is a verified candidate.
 - A guardian's version of the page is not designed. The wording around safety alerts needs a qualified safeguarding review.
 
