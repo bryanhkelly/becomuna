@@ -126,16 +126,14 @@ BEGIN
   END;
 END $$;
 
-RESET ROLE;
--- Bootstrap a purpose-specific grant; grant issuance API is not yet implemented.
-INSERT INTO external_resource_grants(id,resource_id,grantee_id,purpose,valid_from,granted_by)
-  VALUES ('f3200000-0000-4000-8000-000000000025','f3200000-0000-4000-8000-000000000020','f3200000-0000-4000-8000-000000000002','meeting',now()-interval '1 day','f3200000-0000-4000-8000-000000000003');
-SET LOCAL ROLE becomuna_app;
+-- The resource owner issues a purpose-specific grant through its command.
+SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000003',true);
+SELECT becomuna_auth.issue_external_resource_grant('f3200000-0000-4000-8000-000000000032','fixture-resource-3','f3200000-0000-4000-8000-000000000001','f3200000-0000-4000-8000-000000000020','f3200000-0000-4000-8000-000000000025','f3200000-0000-4000-8000-000000000002','meeting',now()-interval '1 day',NULL);
 SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000004',true);
 SELECT becomuna_auth.attach_event_virtual_meeting('f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000002','f3200000-0000-4000-8000-000000000018','f3200000-0000-4000-8000-000000000022','f3200000-0000-4000-8000-000000000021','f3200000-0000-4000-8000-000000000024','f3200000-0000-4000-8000-000000000025');
-RESET ROLE;
-UPDATE external_resource_grants SET revoked_at=now(),revoked_by='f3200000-0000-4000-8000-000000000003' WHERE id='f3200000-0000-4000-8000-000000000025';
-SET LOCAL ROLE becomuna_app;
+SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000003',true);
+SELECT becomuna_auth.revoke_external_resource_grant('f3200000-0000-4000-8000-000000000032','fixture-resource-3','f3200000-0000-4000-8000-000000000001','f3200000-0000-4000-8000-000000000020','f3200000-0000-4000-8000-000000000025');
+SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000004',true);
 DO $$
 BEGIN
   BEGIN

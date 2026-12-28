@@ -1,10 +1,10 @@
 -- Prerequisite world for later database suites: six lifecycles on the same
 -- synthetic learning operation, committed as rows. Their behaviour is proven
 -- over HTTP (learning-journeys grading, REF-05 and API-E2E-06 conferences,
--- launch-workflows publication, reference-workflows academic records); this
--- file keeps only database-layer checks: corrections never overwrite a revision
--- and a full conference slot refuses another booking. The professional and
--- sponsored-funding readbacks stay until those operations exist in the API.
+-- launch-workflows publication, reference-workflows academic records,
+-- phase02-closure professional services and sponsored funding); this file keeps
+-- only database-layer checks: corrections never overwrite a revision and a full
+-- conference slot refuses another booking.
 BEGIN;
 -- Noncredit assignment, submission, released score and revision.
 INSERT INTO assignments (id,class_id,title,state) VALUES ('00000000-0000-4000-8000-000000001100','00000000-0000-4000-8000-000000000010','Practical AI assignment','published');
@@ -79,5 +79,3 @@ INSERT INTO credit_awards (id,student_record_id,issuer_id,operation_id,operation
 INSERT INTO academic_record_issuances (id,student_record_id,issuer_id,operation_id,operation_capability_id,capability_code,capability_enabled,kind,snapshot,issued_at) VALUES ('00000000-0000-4000-8000-00000000115e','00000000-0000-4000-8000-000000001154','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000001151','institutional_academic_record',true,'transcript','{"grade":"A","credits":1}','2026-06-03 12:00:00+00');
 INSERT INTO academic_record_grade_pins (id,issuance_id,grade_id) VALUES ('00000000-0000-4000-8000-00000000115f','00000000-0000-4000-8000-00000000115e','00000000-0000-4000-8000-00000000115c');
 COMMIT;
-DO $$ BEGIN IF NOT (EXISTS (SELECT 1 FROM professional_service_earnings e JOIN professional_service_engagements g ON g.id=e.engagement_id JOIN professional_service_requests r ON r.id=g.request_id WHERE e.id='00000000-0000-4000-8000-000000001125' AND e.amount=100 AND g.state='delivered' AND r.state='fulfilled')) THEN RAISE EXCEPTION 'marketplace readback failed'; END IF; END $$;
-DO $$ BEGIN IF NOT (EXISTS (SELECT 1 FROM funding_awards a JOIN funding_allocations f ON f.award_id=a.id JOIN learner_benefits b ON b.award_id=a.id JOIN learner_benefit_entries e ON e.benefit_id=b.id WHERE a.id='00000000-0000-4000-8000-000000001134' AND f.amount=200 AND e.quantity=1)) THEN RAISE EXCEPTION 'funding readback failed'; END IF; END $$;
