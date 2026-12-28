@@ -1,4 +1,10 @@
--- Shared-device and delegated session, formative assessment, institutional reporting and refunds.
+-- Prerequisite world for later database suites: delegated and shared-device
+-- sessions, formative and assessed results, an institutional report and a
+-- refund, committed as rows. Assessed results and refunds are proven over HTTP
+-- (learning-journeys, commerce suites). Kept here: session_status() for
+-- representation revocation and shared-device sign-out, the constraint that
+-- keeps formative work out of the gradebook, and the report readback until
+-- report issuance has an operation.
 BEGIN;
 INSERT INTO site_device_policies (id,site_id,revision,shared_device_required,managed_assessments_required,idle_timeout_minutes,allowed_categories,approved_by,valid_from) VALUES ('00000000-0000-4000-8000-000000001200','00000000-0000-4000-8000-000000000003',1,true,true,15,'["kiosk"]','00000000-0000-4000-8000-00000000000c','2026-06-05 12:00:00+00');
 INSERT INTO site_device_registrations (id,site_id,device_key_digest,label,category,managed,state,registered_at) VALUES ('00000000-0000-4000-8000-000000001201','00000000-0000-4000-8000-000000000003','synthetic-kiosk','Learning center kiosk','kiosk',true,'active','2026-06-05 12:00:00+00');
@@ -49,6 +55,4 @@ INSERT INTO report_observation_pins (id,report_id,observation_id) VALUES ('00000
 INSERT INTO refunds (id,payment_id,external_id,amount,state,occurred_at) VALUES ('00000000-0000-4000-8000-000000001230','00000000-0000-4000-8000-00000000009e','scenario-refund',5,'settled','2026-06-05 12:00:00+00');
 INSERT INTO payment_line_allocations (id,payment_id,refund_id,invoice_id,invoice_line_id,currency,amount,allocated_at,allocated_by,request_key) VALUES ('00000000-0000-4000-8000-000000001231','00000000-0000-4000-8000-00000000009e','00000000-0000-4000-8000-000000001230','00000000-0000-4000-8000-00000000009c','00000000-0000-4000-8000-00000000009d','USD',5,'2026-06-05 12:00:00+00','00000000-0000-4000-8000-00000000000c','00000000-0000-4000-8000-000000001232');
 COMMIT;
-DO $$ BEGIN IF NOT (EXISTS(SELECT 1 FROM assessment_results r JOIN assessment_result_score_pins p ON p.result_id=r.id JOIN assessment_item_scores s ON s.id=p.item_score_id WHERE r.id='00000000-0000-4000-8000-00000000121b' AND r.points=s.points)) THEN RAISE EXCEPTION 'assessment evidence readback failed'; END IF; END $$;
 DO $$ BEGIN IF NOT (EXISTS(SELECT 1 FROM report_issuances r JOIN report_observation_pins p ON p.report_id=r.id JOIN metric_observation_sources s ON s.observation_id=p.observation_id WHERE r.id='00000000-0000-4000-8000-00000000122a' AND r.snapshot->>'count'='1' AND s.enrollment_id='00000000-0000-4000-8000-000000000011')) THEN RAISE EXCEPTION 'report evidence readback failed'; END IF; END $$;
-DO $$ BEGIN IF NOT (EXISTS(SELECT 1 FROM payment_line_allocations WHERE id='00000000-0000-4000-8000-000000001231' AND refund_id='00000000-0000-4000-8000-000000001230' AND amount=5)) THEN RAISE EXCEPTION 'refund readback failed'; END IF; END $$;
