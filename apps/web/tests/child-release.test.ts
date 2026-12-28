@@ -89,3 +89,53 @@ void test('an overdue report opens for the team and only names a problem to a ma
   assert.match(present('unattended'), /Safety report not taken up/);
   assert.doesNotMatch(present('unattended'), /student-services/);
 });
+
+void test('health, support and custody notices open where the person can act', () => {
+  const present = (payload: Record<string, unknown>) =>
+    JSON.stringify(
+      presentNotification(
+        {
+          id: 'n',
+          kind: 'workflow',
+          createdAt: '2026-03-10T15:00:00Z',
+          state: 'unread',
+          payload: {
+            itemId: 'i',
+            operationId: 'o',
+            learnerId: 'l',
+            ...payload,
+          },
+        },
+        { family: false },
+      ),
+    );
+  const cases: [Record<string, unknown>, RegExp][] = [
+    [{ event: 'health.update.submitted' }, /enrollments\?queue=health/],
+    [
+      { event: 'health.update.reviewed', state: 'returned', family: true },
+      /family\?learnerId=l&section=health/,
+    ],
+    [{ event: 'health.visit.recorded' }, /family\?learnerId=l&section=health/],
+    [
+      { event: 'support.referral.submitted' },
+      /student-services\?section=support/,
+    ],
+    [
+      { event: 'custody.release.requested' },
+      /student-services\?section=custody-holds/,
+    ],
+    [
+      { event: 'custody.release.decided', state: 'declined' },
+      /stays in effect/,
+    ],
+  ];
+  for (const [payload, expected] of cases)
+    assert.match(present(payload), expected);
+  // Managers may not open the record, so they are sent to the people.
+  for (const event of [
+    'health.update.submitted',
+    'support.referral.submitted',
+    'custody.release.requested',
+  ])
+    assert.match(present({ event, stage: 'unattended' }), /"\/people"/);
+});

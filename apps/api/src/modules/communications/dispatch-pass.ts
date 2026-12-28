@@ -13,7 +13,10 @@ import {
   type NotificationEmailSettings,
 } from './notification-dispatch-repository.js';
 import { dispatchNotificationPushes } from './notification-push-dispatch.js';
-import { issueSafeguardingOverdueNotices } from './safeguarding-overdue.js';
+import {
+  issueCareOverdueNotices,
+  issueSafeguardingOverdueNotices,
+} from './safeguarding-overdue.js';
 import type { webPushSettings } from './web-push.js';
 
 /** Upper bound on calendar reminders issued in one pass. */
@@ -38,8 +41,8 @@ export interface DispatchPassOptions {
 }
 
 /**
- * One pass, one role and one provider: overdue safeguarding reports first,
- * then calendar reminders, campaign email,
+ * One pass, one role and one provider: overdue safety, health and support
+ * notices first, then calendar reminders, campaign email,
  * each with an unsubscribe link, then notification email when it is
  * configured: single notification email, then the summaries whose time has
  * come, then invitations to outside calendar guests. These run the same
@@ -69,12 +72,14 @@ export async function runDispatchPass(
     );
   // A failure here is reported when the pass ends; it stops no email.
   let overdueFailure: { error: unknown } | undefined;
-  const safeguardingOverdue = await issueSafeguardingOverdueNotices(
-    database,
-  ).catch((error: unknown) => {
-    overdueFailure = { error };
+  const keepFailure = (error: unknown) => {
+    overdueFailure ??= { error };
     return 0;
-  });
+  };
+  const safeguardingOverdue =
+    await issueSafeguardingOverdueNotices(database).catch(keepFailure);
+  const careOverdue =
+    await issueCareOverdueNotices(database).catch(keepFailure);
   // In-app calendar reminders are issued before email, so an opted-in reminder's
   // email is queued in time for this pass.
   const reminders = await database.run({ readOnly: false }, async (sql) => {
@@ -137,6 +142,7 @@ export async function runDispatchPass(
   if (overdueFailure) throw overdueFailure.error;
   return {
     safeguardingOverdue,
+    careOverdue,
     reminders,
     campaigns,
     notifications: notificationResult ?? null,

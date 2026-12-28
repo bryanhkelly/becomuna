@@ -7,9 +7,11 @@
 --    authorization, although releasing a child needs one.
 -- 2. A custody hold can be lifted: one safeguarding team member asks, giving
 --    the basis and the evidence, and a different one approves.
--- 3. A safeguarding report nobody has taken up is raised again after one
---    hour, four hours and each full day. After a day, or when nobody is left
---    to take it up, the people who manage the organization are told too.
+-- 3. A safety report or alert nobody has taken up, and an alert whose learner
+--    is waiting for an answer, is raised again. Managers are told when it goes
+--    on, or when nobody is left to act.
+-- 4. Health updates, health visits, support referrals and requests to lift a
+--    custody hold tell the people who act on them, and the answer goes back.
 
 -- 1. Child pickup ----------------------------------------------------------
 
@@ -470,31 +472,65 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.list_custody_holds(uuid,text,uuid,intege
   becomuna_auth.request_custody_hold_release(uuid,text,uuid,uuid,uuid,text,text),
   becomuna_auth.decide_custody_hold_release(uuid,text,uuid,uuid,uuid,boolean,text) TO becomuna_app;
 
--- 3. Overdue safeguarding reports ------------------------------------------
+-- 3. Safety reports and alerts nobody answers ------------------------------
 
--- Who manages the organization or program and can sign in, leaving out the
--- people the report itself leaves out.
-CREATE FUNCTION becomuna_auth.safeguarding_report_managers(p_report uuid)
+CREATE FUNCTION becomuna_auth.person_signs_in(p_person uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM public.account_person_grants g JOIN public.accounts a ON a.id = g.account_id
+    WHERE g.person_id = p_person AND g.grant_kind = 'self' AND g.revoked_at IS NULL
+      AND g.valid_from <= now() AND (g.valid_to IS NULL OR g.valid_to > now()) AND a.status = 'active')
+$$;
+
+-- Active people who hold a permission over the program and can sign in.
+CREATE FUNCTION becomuna_auth.operation_people_with(p_operation uuid, p_permission text)
 RETURNS SETOF uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
   SELECT DISTINCT pe.id
-  FROM public.safeguarding_reports r
-  JOIN public.entity_refs ref ON ref.kind = 'operation' AND ref.operation_id = r.operation_id
+  FROM public.entity_refs ref
   JOIN public.role_assignments ra ON becomuna_auth.scope_covers(ra.scope_id, ref.id)
     AND ra.revoked_at IS NULL AND ra.valid_from <= now() AND (ra.valid_to IS NULL OR ra.valid_to > now())
   JOIN public.role_permissions rp ON rp.role_id = ra.role_id
-  JOIN public.permissions perm ON perm.id = rp.permission_id AND perm.code = 'manage_organization'
+  JOIN public.permissions perm ON perm.id = rp.permission_id AND perm.code = p_permission
   JOIN public.persons pe ON pe.id = ra.person_id AND pe.status = 'active'
-  WHERE r.id = p_report AND pe.id IS DISTINCT FROM r.reporter_id
-    AND NOT becomuna_auth.safeguarding_report_left_out(pe.id, r.id)
-    AND EXISTS (SELECT 1 FROM public.account_person_grants g JOIN public.accounts a ON a.id = g.account_id
-      WHERE g.person_id = pe.id AND g.grant_kind = 'self' AND g.revoked_at IS NULL
-        AND g.valid_from <= now() AND (g.valid_to IS NULL OR g.valid_to > now()) AND a.status = 'active')
+  WHERE ref.kind = 'operation' AND ref.operation_id = p_operation AND becomuna_auth.person_signs_in(pe.id)
 $$;
 
--- One notice per person at one hour, four hours and each full day. It names
--- nobody and says nothing about the report. A later notice replaces the
--- earlier one, and taking the report up archives them all (0206).
+-- Who manages the organization or program, leaving out the people the report
+-- itself leaves out.
+CREATE FUNCTION becomuna_auth.safeguarding_report_managers(p_report uuid)
+RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+  SELECT manager FROM public.safeguarding_reports r
+  CROSS JOIN LATERAL becomuna_auth.operation_people_with(r.operation_id, 'manage_organization') manager
+  WHERE r.id = p_report AND manager IS DISTINCT FROM r.reporter_id
+    AND NOT becomuna_auth.safeguarding_report_left_out(manager, r.id)
+$$;
+
+-- Tells one person once for each step that a report or alert is still
+-- waiting. It names nobody and says nothing from it. A later notice replaces
+-- the earlier one.
+CREATE FUNCTION becomuna_auth.raise_waiting_report(
+  p_person uuid, p_source text, p_stage text, p_step text, p_report uuid, p_operation uuid)
+RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+DECLARE
+  v_notice uuid := md5('safeguarding-overdue:' || p_report::text || ':' || p_step || ':' || p_person::text)::uuid;
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.notifications n WHERE n.id = v_notice) THEN RETURN 0; END IF;
+  UPDATE public.notifications n SET state = 'archived'
+  WHERE n.person_id = p_person AND n.kind = 'safety' AND n.payload ? 'stage'
+    AND n.payload->>'reportId' = p_report::text AND n.state <> 'archived';
+  INSERT INTO public.notifications(id, person_id, kind, payload, state)
+  VALUES (v_notice, p_person, 'safety', jsonb_build_object('source', p_source, 'stage', p_stage,
+    'reportId', p_report::text, 'operationId', p_operation::text), 'unread')
+  ON CONFLICT (id) DO NOTHING;
+  RETURN 1;
+END $$;
+
+-- A report is raised again after one hour, four hours and each full day; an
+-- alert a learner sent, first after fifteen minutes. Managers are told after a
+-- day, for an alert after four hours, and at once when no reviewer is left.
 CREATE FUNCTION becomuna_auth.issue_safeguarding_overdue_notices(p_limit integer)
 RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
@@ -504,7 +540,6 @@ DECLARE
   v_person record;
   v_age interval;
   v_step text;
-  v_notice uuid;
   v_count integer := 0;
 BEGIN
   IF p_limit IS NULL OR p_limit < 1 OR p_limit > 1000 THEN
@@ -513,9 +548,11 @@ BEGIN
   -- The same reports the team's queue shows, oldest first. One being taken up
   -- at this moment is locked and left alone.
   FOR v_report IN
-    SELECT r.id, r.operation_id, r.reporter_id, r.received_at, (r.report->>'subjectId')::uuid AS subject_id
-    FROM public.safeguarding_reports r
-    WHERE r.case_id IS NULL AND r.mode = 'identified' AND r.received_at <= now() - interval '1 hour'
+    SELECT r.id, r.operation_id, r.reporter_id, r.received_at, (r.report->>'subjectId')::uuid AS subject_id,
+      alert.id IS NOT NULL AS is_alert
+    FROM public.safeguarding_reports r LEFT JOIN public.safety_alerts alert ON alert.report_id = r.id
+    WHERE r.case_id IS NULL AND r.mode = 'identified'
+      AND r.received_at <= now() - CASE WHEN alert.id IS NULL THEN interval '1 hour' ELSE interval '15 minutes' END
     ORDER BY r.received_at, r.id
     FOR UPDATE OF r SKIP LOCKED
   LOOP
@@ -524,7 +561,8 @@ BEGIN
     v_step := CASE
       WHEN v_age >= interval '24 hours' THEN 'day-' || floor(extract(epoch FROM v_age) / 86400)::bigint::text
       WHEN v_age >= interval '4 hours' THEN 'hours-4'
-      ELSE 'hours-1' END;
+      WHEN v_age >= interval '1 hour' THEN 'hours-1'
+      ELSE 'minutes-15' END;
     v_reviewers := ARRAY(
       SELECT reviewer FROM becomuna_auth.safeguarding_report_reviewers(
         v_report.operation_id, v_report.reporter_id, v_report.subject_id) reviewer
@@ -533,29 +571,357 @@ BEGIN
       SELECT reviewer AS id, 'overdue' AS stage FROM unnest(v_reviewers) reviewer
       UNION ALL
       SELECT manager, 'unattended' FROM becomuna_auth.safeguarding_report_managers(v_report.id) manager
-      WHERE (v_age >= interval '24 hours' OR cardinality(v_reviewers) = 0) AND manager <> ALL (v_reviewers)
+      WHERE manager <> ALL (v_reviewers) AND (cardinality(v_reviewers) = 0
+        OR v_age >= CASE WHEN v_report.is_alert THEN interval '4 hours' ELSE interval '24 hours' END)
     LOOP
-      v_notice := md5('safeguarding-overdue:' || v_report.id::text || ':' || v_step || ':' || v_person.id::text)::uuid;
-      CONTINUE WHEN EXISTS (SELECT 1 FROM public.notifications n WHERE n.id = v_notice);
-      UPDATE public.notifications n SET state = 'archived'
-      WHERE n.person_id = v_person.id AND n.kind = 'safety' AND n.payload->>'source' = 'safeguarding_report'
-        AND n.payload ? 'stage' AND n.payload->>'reportId' = v_report.id::text AND n.state <> 'archived';
-      INSERT INTO public.notifications(id, person_id, kind, payload, state)
-      VALUES (v_notice, v_person.id, 'safety', jsonb_build_object('source', 'safeguarding_report',
-        'stage', v_person.stage, 'reportId', v_report.id::text, 'operationId', v_report.operation_id::text), 'unread')
-      ON CONFLICT (id) DO NOTHING;
-      v_count := v_count + 1;
+      v_count := v_count + becomuna_auth.raise_waiting_report(v_person.id,
+        CASE WHEN v_report.is_alert THEN 'safety_alert' ELSE 'safeguarding_report' END,
+        v_person.stage, v_step, v_report.id, v_report.operation_id);
+    END LOOP;
+  END LOOP;
+  -- An alert that was taken up, where the learner wrote last and nobody has
+  -- answered. If the person who took it up can no longer open it, managers
+  -- are told at once.
+  FOR v_report IN
+    SELECT r.id, r.operation_id, last.id AS message_id, last.sent_at
+    FROM public.safeguarding_reports r
+    JOIN public.safety_alerts alert ON alert.report_id = r.id
+    JOIN public.safeguarding_cases c ON c.id = r.case_id AND c.state NOT IN ('resolved', 'closed')
+    CROSS JOIN LATERAL (SELECT m.id, m.sender_id, m.sent_at FROM public.safety_alert_messages m
+      WHERE m.report_id = r.id ORDER BY m.sent_at DESC, m.id DESC LIMIT 1) last
+    WHERE last.sender_id = r.reporter_id AND last.sent_at <= now() - interval '1 hour'
+    ORDER BY last.sent_at, r.id
+    FOR UPDATE OF r SKIP LOCKED
+  LOOP
+    EXIT WHEN v_count >= p_limit;
+    v_age := now() - v_report.sent_at;
+    v_step := 'reply-' || v_report.message_id::text || CASE
+      WHEN v_age >= interval '24 hours' THEN '-day-' || floor(extract(epoch FROM v_age) / 86400)::bigint::text
+      WHEN v_age >= interval '4 hours' THEN '-hours-4'
+      ELSE '-hours-1' END;
+    v_reviewers := ARRAY(
+      SELECT team.person_id FROM becomuna_auth.safeguarding_team(v_report.operation_id) team
+      WHERE becomuna_auth.safety_alert_opens(v_report.id, team.person_id));
+    FOR v_person IN
+      SELECT reviewer AS id, 'overdue' AS stage FROM unnest(v_reviewers) reviewer
+      UNION ALL
+      SELECT manager, 'unattended' FROM becomuna_auth.safeguarding_report_managers(v_report.id) manager
+      WHERE manager <> ALL (v_reviewers) AND (cardinality(v_reviewers) = 0 OR v_age >= interval '4 hours')
+    LOOP
+      v_count := v_count + becomuna_auth.raise_waiting_report(
+        v_person.id, 'safety_alert', v_person.stage, v_step, v_report.id, v_report.operation_id);
     END LOOP;
   END LOOP;
   RETURN v_count;
 END $$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.safeguarding_report_managers(uuid),
-  becomuna_auth.issue_safeguarding_overdue_notices(integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION becomuna_auth.issue_safeguarding_overdue_notices(integer)
+-- 0206 archived a report's notices when it is taken up. An alert's notices
+-- open nothing for the rest of the team from then on, so they go too.
+CREATE OR REPLACE FUNCTION becomuna_auth.archive_safeguarding_report_notice()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  UPDATE public.notifications n SET state='archived'
+  WHERE n.kind='safety' AND n.payload->>'source' IN ('safeguarding_report','safety_alert')
+    AND n.payload->>'reportId'=NEW.id::text AND n.state<>'archived';
+  RETURN NEW;
+END $$;
+
+CREATE FUNCTION becomuna_auth.archive_answered_safety_alert()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+BEGIN
+  UPDATE public.notifications n SET state = 'archived'
+  FROM public.safeguarding_reports r
+  WHERE r.id = NEW.report_id AND r.case_id IS NOT NULL AND r.reporter_id <> NEW.sender_id
+    AND n.kind = 'safety' AND n.payload ? 'stage'
+    AND n.payload->>'reportId' = NEW.report_id::text AND n.state <> 'archived';
+  RETURN NEW;
+END $$;
+CREATE TRIGGER archive_answered_safety_alert AFTER INSERT ON public.safety_alert_messages
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.archive_answered_safety_alert();
+
+-- 4. Health, support and custody hold notices ------------------------------
+--
+-- Nobody was told of a health update, a health visit, a support referral or a
+-- request to lift a custody hold. No notice carries health details, a reason
+-- or a name.
+
+-- Who can act on one, without the person who sent it, the learner, or anyone
+-- who is or was the learner's guardian.
+CREATE FUNCTION becomuna_auth.care_item_people(
+  p_event text, p_operation uuid, p_sender uuid, p_learner uuid, p_managers boolean)
+RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+  SELECT person FROM becomuna_auth.operation_people_with(p_operation, CASE
+    WHEN p_managers THEN 'manage_organization'
+    WHEN p_event = 'health.update.submitted' THEN 'write_student_health'
+    WHEN p_event = 'support.referral.submitted' THEN 'write_student_support'
+    WHEN p_event = 'custody.release.requested' THEN 'write_safeguarding' END) person
+  WHERE person <> p_sender AND NOT coalesce(becomuna_auth.safeguarding_left_out(person, p_learner, NULL), false)
+$$;
+
+-- Tells the people who can act, and the managers when nobody can or p_late.
+CREATE FUNCTION becomuna_auth.tell_care_people(
+  p_event text, p_item uuid, p_operation uuid, p_sender uuid, p_learner uuid, p_step text, p_late boolean)
+RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+DECLARE
+  v_people uuid[] := ARRAY(SELECT becomuna_auth.care_item_people(p_event, p_operation, p_sender, p_learner, false));
+  v_person record;
+  v_notice uuid;
+  v_count integer := 0;
+BEGIN
+  FOR v_person IN
+    SELECT person AS id, CASE WHEN p_step <> 'new' THEN 'overdue' END AS stage FROM unnest(v_people) person
+    UNION ALL
+    SELECT manager, 'unattended' FROM becomuna_auth.care_item_people(p_event, p_operation, p_sender, p_learner, true) manager
+    WHERE (p_late OR cardinality(v_people) = 0) AND manager <> ALL (v_people)
+  LOOP
+    v_notice := md5('care:' || p_item::text || ':' || p_step || ':' || v_person.id::text)::uuid;
+    CONTINUE WHEN EXISTS (SELECT 1 FROM public.notifications n WHERE n.id = v_notice);
+    UPDATE public.notifications n SET state = 'archived'
+    WHERE n.person_id = v_person.id AND n.kind = 'workflow' AND n.payload->>'event' = p_event
+      AND n.payload->>'itemId' = p_item::text AND n.state <> 'archived';
+    INSERT INTO public.notifications(id, person_id, kind, payload, state)
+    VALUES (v_notice, v_person.id, 'workflow', jsonb_strip_nulls(jsonb_build_object('event', p_event,
+      'itemId', p_item::text, 'operationId', p_operation::text, 'stage', v_person.stage)), 'unread')
+    ON CONFLICT (id) DO NOTHING;
+    v_count := v_count + 1;
+  END LOOP;
+  RETURN v_count;
+END $$;
+
+-- As in 0206, a record is kept even when its notice fails.
+CREATE FUNCTION becomuna_auth.notify_care_item_received()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF TG_TABLE_NAME = 'guardian_health_updates' THEN
+    PERFORM becomuna_auth.tell_care_people(
+      'health.update.submitted', NEW.id, NEW.operation_id, NEW.actor_id, NEW.learner_id, 'new', false);
+  ELSIF TG_TABLE_NAME = 'support_referrals' THEN
+    PERFORM becomuna_auth.tell_care_people(
+      'support.referral.submitted', NEW.id, NEW.operation_id, NEW.referred_by, NEW.person_id, 'new', false);
+  ELSE
+    PERFORM becomuna_auth.tell_care_people('custody.release.requested', NEW.id, NEW.operation_id, NEW.requested_by,
+      (SELECT ch.dependent_id FROM public.custody_holds ch WHERE ch.id = NEW.hold_id), 'new', false);
+  END IF;
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  RAISE WARNING '% % was kept, but its notice failed: %', TG_TABLE_NAME, NEW.id, SQLSTATE;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER notify_care_item_received AFTER INSERT ON public.guardian_health_updates
+FOR EACH ROW WHEN (NEW.state = 'pending') EXECUTE FUNCTION becomuna_auth.notify_care_item_received();
+CREATE TRIGGER notify_care_item_received AFTER INSERT ON public.support_referrals
+FOR EACH ROW WHEN (NEW.state = 'open') EXECUTE FUNCTION becomuna_auth.notify_care_item_received();
+CREATE TRIGGER notify_care_item_received AFTER INSERT ON public.custody_hold_releases
+FOR EACH ROW WHEN (NEW.state = 'requested') EXECUTE FUNCTION becomuna_auth.notify_care_item_received();
+
+-- The answer goes to the person who asked, unless they gave it themself.
+CREATE FUNCTION becomuna_auth.notify_care_item_answered()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+BEGIN
+  UPDATE public.notifications n SET state = 'archived'
+  WHERE n.kind = 'workflow' AND n.payload->>'itemId' = NEW.id::text AND n.state <> 'archived'
+    AND n.payload->>'event' IN ('health.update.submitted', 'support.referral.submitted', 'custody.release.requested');
+  IF TG_TABLE_NAME = 'guardian_health_updates' THEN
+    INSERT INTO public.notifications(id, person_id, kind, payload, state)
+    SELECT gen_random_uuid(), NEW.actor_id, 'workflow', jsonb_build_object('event', 'health.update.reviewed',
+      'itemId', NEW.id::text, 'learnerId', NEW.learner_id::text, 'state', NEW.state,
+      'family', NEW.actor_id <> NEW.learner_id), 'unread'
+    WHERE NEW.actor_id IS DISTINCT FROM NEW.decided_by
+      AND (NEW.actor_id = NEW.learner_id OR becomuna_auth.school_ops_person_guards(NEW.actor_id, NEW.learner_id));
+  ELSIF TG_TABLE_NAME = 'support_referrals' THEN
+    INSERT INTO public.notifications(id, person_id, kind, payload, state)
+    SELECT gen_random_uuid(), NEW.referred_by, 'workflow', jsonb_build_object('event', 'support.referral.answered',
+      'itemId', NEW.id::text, 'state', NEW.state), 'unread'
+    WHERE NEW.state IN ('accepted', 'declined', 'completed') AND NEW.referred_by IS DISTINCT FROM NEW.assigned_to;
+  ELSE
+    INSERT INTO public.notifications(id, person_id, kind, payload, state)
+    SELECT gen_random_uuid(), NEW.requested_by, 'workflow', jsonb_build_object('event', 'custody.release.decided',
+      'itemId', NEW.id::text, 'state', NEW.state), 'unread'
+    WHERE NEW.requested_by IS DISTINCT FROM NEW.decided_by;
+  END IF;
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  RAISE WARNING '% % was answered, but its notice failed: %', TG_TABLE_NAME, NEW.id, SQLSTATE;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER notify_care_item_answered AFTER UPDATE OF state ON public.guardian_health_updates
+FOR EACH ROW WHEN (OLD.state IS DISTINCT FROM NEW.state) EXECUTE FUNCTION becomuna_auth.notify_care_item_answered();
+CREATE TRIGGER notify_care_item_answered AFTER UPDATE OF state ON public.support_referrals
+FOR EACH ROW WHEN (OLD.state IS DISTINCT FROM NEW.state) EXECUTE FUNCTION becomuna_auth.notify_care_item_answered();
+CREATE TRIGGER notify_care_item_answered AFTER UPDATE OF state ON public.custody_hold_releases
+FOR EACH ROW WHEN (OLD.state IS DISTINCT FROM NEW.state) EXECUTE FUNCTION becomuna_auth.notify_care_item_answered();
+
+-- A child's health visit goes to the guardians who can already read it, the
+-- ones with health authority. An adult's does not. While a safeguarding
+-- concern about the child is open, nobody is prompted: what the visit shows
+-- may concern the family.
+CREATE FUNCTION becomuna_auth.notify_health_visit_recorded()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+BEGIN
+  INSERT INTO public.notifications(id, person_id, kind, payload, state)
+  SELECT md5('health-visit:' || NEW.id::text || ':' || guardian.id::text)::uuid, guardian.id, 'workflow',
+    jsonb_build_object('event', 'health.visit.recorded', 'itemId', NEW.id::text,
+      'learnerId', NEW.person_id::text), 'unread'
+  FROM (SELECT DISTINCT ga.guardian_id AS id FROM public.guardian_authorities ga
+    JOIN public.persons pe ON pe.id = ga.guardian_id AND pe.status = 'active'
+    WHERE ga.dependent_id = NEW.person_id AND ga.scope @> '{"health":true}'::jsonb AND ga.revoked_at IS NULL
+      AND ga.valid_from <= now() AND (ga.valid_to IS NULL OR ga.valid_to > now())) guardian
+  WHERE guardian.id <> NEW.actor_id AND becomuna_auth.person_signs_in(guardian.id)
+    AND NOT becomuna_auth.contact_sharing_adult(NEW.person_id, NEW.operation_id)
+    AND NOT EXISTS (SELECT 1 FROM public.safeguarding_reports r
+      WHERE r.case_id IS NULL AND r.report->>'subjectId' = NEW.person_id::text)
+    AND NOT EXISTS (SELECT 1 FROM public.safeguarding_cases c
+      WHERE c.subject_id = NEW.person_id AND c.state NOT IN ('resolved', 'closed'))
+  ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  RAISE WARNING 'health visit % was kept, but its notice failed: %', NEW.id, SQLSTATE;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER notify_health_visit_recorded AFTER INSERT ON public.health_visits
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.notify_health_visit_recorded();
+
+-- What still waits is raised again after one day, three days and each week.
+-- Managers are told from the third day.
+CREATE FUNCTION becomuna_auth.issue_care_overdue_notices(p_limit integer)
+RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+DECLARE
+  v_item record;
+  v_age interval;
+  v_count integer := 0;
+BEGIN
+  IF p_limit IS NULL OR p_limit < 1 OR p_limit > 1000 THEN
+    RAISE EXCEPTION 'Invalid notice batch' USING ERRCODE = '22023';
+  END IF;
+  FOR v_item IN
+    SELECT waiting.* FROM (
+      SELECT 'health.update.submitted' AS event, u.id, u.operation_id, u.actor_id AS sender, u.learner_id AS learner, u.created_at
+      FROM public.guardian_health_updates u WHERE u.state = 'pending'
+      UNION ALL
+      SELECT 'support.referral.submitted', r.id, r.operation_id, r.referred_by, r.person_id, r.created_at
+      FROM public.support_referrals r WHERE r.state = 'open'
+      UNION ALL
+      SELECT 'custody.release.requested', cr.id, cr.operation_id, cr.requested_by, ch.dependent_id, cr.requested_at
+      FROM public.custody_hold_releases cr JOIN public.custody_holds ch ON ch.id = cr.hold_id WHERE cr.state = 'requested'
+    ) waiting
+    JOIN public.operations o ON o.id = waiting.operation_id AND o.status = 'active'
+    WHERE waiting.created_at <= now() - interval '1 day'
+    ORDER BY waiting.created_at, waiting.id
+  LOOP
+    EXIT WHEN v_count >= p_limit;
+    v_age := now() - v_item.created_at;
+    v_count := v_count + becomuna_auth.tell_care_people(
+      v_item.event, v_item.id, v_item.operation_id, v_item.sender, v_item.learner,
+      CASE WHEN v_age >= interval '7 days' THEN 'week-' || floor(extract(epoch FROM v_age) / 604800)::bigint::text
+        WHEN v_age >= interval '3 days' THEN 'days-3' ELSE 'day-1' END,
+      v_age >= interval '3 days');
+  END LOOP;
+  RETURN v_count;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.operation_people_with(uuid, text),
+  becomuna_auth.person_signs_in(uuid),
+  becomuna_auth.safeguarding_report_managers(uuid),
+  becomuna_auth.raise_waiting_report(uuid, text, text, text, uuid, uuid),
+  becomuna_auth.issue_safeguarding_overdue_notices(integer),
+  becomuna_auth.archive_answered_safety_alert(),
+  becomuna_auth.care_item_people(text, uuid, uuid, uuid, boolean),
+  becomuna_auth.tell_care_people(text, uuid, uuid, uuid, uuid, text, boolean),
+  becomuna_auth.notify_care_item_received(),
+  becomuna_auth.notify_care_item_answered(),
+  becomuna_auth.notify_health_visit_recorded(),
+  becomuna_auth.issue_care_overdue_notices(integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.issue_safeguarding_overdue_notices(integer),
+  becomuna_auth.issue_care_overdue_notices(integer)
   TO becomuna_communications_worker, becomuna_api_email;
 
--- The email says which it is. Every other title is as 0222 left it.
+-- 5. Class, email choice and email title ------------------------------------
+-- Every earlier branch is as the latest migration left it.
+
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_class(p_kind text, p_payload jsonb)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $$
+  SELECT CASE
+    WHEN p_kind='other' AND p_payload->>'event' IN (
+      'account.sign_in.new_device','account.sessions.revoked_by_administrator')
+      THEN 'security'
+    WHEN p_kind='academic' AND p_payload->>'source'='grade' THEN
+      CASE WHEN p_payload->>'event'='missing' THEN 'action_required' ELSE 'activity' END
+    WHEN p_kind='academic' AND p_payload->>'source' IN ('report_card','learning_credential')
+      THEN 'transactional'
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'transactional'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN 'action_required'
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'action_required'
+    WHEN p_kind='reminder' AND p_payload->>'source'='launch_approval' THEN 'action_required'
+    WHEN p_kind='reminder' AND p_payload->>'source'='site_compliance' THEN 'action_required'
+    WHEN p_kind='message' AND p_payload->>'source' IN ('private_class_message','private_message','safety_alert_reply') THEN 'activity'
+    WHEN p_kind='workflow' AND p_payload->>'event'='message.reported' THEN 'action_required'
+    WHEN p_kind='announcement' AND p_payload->>'source'='class_announcement' THEN 'activity'
+    WHEN p_kind='safety' AND p_payload->>'source' IN ('organization_alert','safety_alert','safeguarding_report') THEN 'emergency'
+    WHEN p_kind='workflow' THEN CASE p_payload->>'event'
+      WHEN 'calendar.event.changed' THEN 'action_required'
+      WHEN 'attendance.absence.recorded' THEN 'action_required'
+      WHEN 'attendance.excuse.reviewed' THEN 'transactional'
+      WHEN 'attendance.notice.acknowledged' THEN 'transactional'
+      WHEN 'enrollment.changed' THEN 'transactional'
+      WHEN 'purchase.fulfilled' THEN 'transactional'
+      WHEN 'purchase.refunded' THEN 'transactional'
+      WHEN 'admission.application.submitted' THEN 'action_required'
+      WHEN 'admission.decided' THEN 'transactional'
+      WHEN 'admission.offer.responded' THEN 'action_required'
+      WHEN 'admission.offer.changed' THEN 'transactional'
+      WHEN 'admission.information.requested' THEN 'action_required'
+      WHEN 'requirement.changed' THEN 'transactional'
+      WHEN 'assessment.scorer.appointed' THEN 'action_required'
+      WHEN 'assessment.access.granted' THEN 'action_required'
+      WHEN 'health.update.submitted' THEN 'action_required'
+      WHEN 'health.visit.recorded' THEN 'action_required'
+      WHEN 'support.referral.submitted' THEN 'action_required'
+      WHEN 'custody.release.requested' THEN 'action_required'
+      WHEN 'health.update.reviewed' THEN 'transactional'
+      WHEN 'support.referral.answered' THEN 'transactional'
+      WHEN 'custody.release.decided' THEN 'transactional'
+      END
+  END
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_email_purpose(p_kind text, p_payload jsonb)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $$
+  SELECT CASE
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'learning'
+    WHEN p_kind='reminder' AND p_payload->>'source'='launch_approval' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='site_compliance' THEN 'schedule'
+    WHEN p_kind='workflow' AND p_payload->>'event'='calendar.event.changed' THEN 'schedule'
+    WHEN p_kind='message' AND p_payload->>'source' IN ('private_class_message','private_message','safety_alert_reply') THEN 'communications'
+    WHEN p_kind='workflow' AND p_payload->>'event'='message.reported' THEN 'communications'
+    WHEN p_kind='announcement' AND p_payload->>'source'='class_announcement' THEN 'communications'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN ('purchase.fulfilled','purchase.refunded') THEN 'purchases'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN (
+      'attendance.excuse.reviewed','attendance.notice.acknowledged',
+      'attendance.absence.recorded','enrollment.changed',
+      'admission.application.submitted','admission.decided','admission.offer.responded',
+      'admission.offer.changed','admission.information.requested','requirement.changed',
+      'assessment.scorer.appointed','assessment.access.granted',
+      'health.update.submitted','health.update.reviewed','health.visit.recorded',
+      'support.referral.submitted','support.referral.answered',
+      'custody.release.requested','custody.release.decided') THEN 'learning'
+    WHEN p_kind='academic' AND p_payload->>'source' IN (
+      'report_card','learning_credential','grade') THEN 'learning'
+  END
+$$;
+
 CREATE OR REPLACE FUNCTION becomuna_auth.notification_email_title(p_kind text, p_payload jsonb)
  RETURNS text
  LANGUAGE sql
@@ -581,6 +947,8 @@ AS $$
     WHEN p_kind='message' AND p_payload->>'source' IN ('private_class_message','private_message','safety_alert_reply') THEN 'New message'
     WHEN p_kind='workflow' AND p_payload->>'event'='message.reported' THEN 'Message reported'
     WHEN p_kind='announcement' AND p_payload->>'source'='class_announcement' THEN 'New class announcement'
+    WHEN p_kind='safety' AND p_payload->>'source'='safety_alert' AND p_payload->>'stage'='overdue' THEN 'Safety alert still waiting'
+    WHEN p_kind='safety' AND p_payload->>'source'='safety_alert' AND p_payload->>'stage'='unattended' THEN 'Safety alert not answered'
     WHEN p_kind='safety' AND p_payload->>'source'='safety_alert' THEN 'Safety alert needs attention'
     WHEN p_kind='safety' AND p_payload->>'source'='organization_alert' THEN 'Urgent notice'
     WHEN p_kind='safety' AND p_payload->>'source'='safeguarding_report' AND p_payload->>'stage'='overdue' THEN 'Safety report still waiting'
@@ -624,6 +992,29 @@ AS $$
         WHEN 'expired' THEN 'Program requirement expired' END
       WHEN 'assessment.scorer.appointed' THEN 'You were asked to score an assessment'
       WHEN 'assessment.access.granted' THEN 'An assessment is open to you'
+      WHEN 'health.update.submitted' THEN CASE p_payload->>'stage'
+        WHEN 'overdue' THEN 'Health update still waiting'
+        WHEN 'unattended' THEN 'Health update not reviewed'
+        ELSE 'Health update to review' END
+      WHEN 'health.update.reviewed' THEN CASE p_payload->>'state'
+        WHEN 'accepted' THEN 'Health update accepted'
+        WHEN 'returned' THEN 'Health update returned' END
+      WHEN 'health.visit.recorded' THEN 'Health visit recorded'
+      WHEN 'support.referral.submitted' THEN CASE p_payload->>'stage'
+        WHEN 'overdue' THEN 'Support referral still waiting'
+        WHEN 'unattended' THEN 'Support referral not taken up'
+        ELSE 'New support referral' END
+      WHEN 'support.referral.answered' THEN CASE p_payload->>'state'
+        WHEN 'accepted' THEN 'Support referral accepted'
+        WHEN 'declined' THEN 'Support referral declined'
+        WHEN 'completed' THEN 'Support referral completed' END
+      WHEN 'custody.release.requested' THEN CASE p_payload->>'stage'
+        WHEN 'overdue' THEN 'Custody hold request still waiting'
+        WHEN 'unattended' THEN 'Custody hold request not reviewed'
+        ELSE 'Custody hold request to review' END
+      WHEN 'custody.release.decided' THEN CASE p_payload->>'state'
+        WHEN 'approved' THEN 'Custody hold lifted'
+        WHEN 'declined' THEN 'Custody hold kept' END
       END
     WHEN p_kind='academic' THEN CASE p_payload->>'source'
       WHEN 'report_card' THEN CASE p_payload->>'event'

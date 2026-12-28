@@ -59,7 +59,7 @@ void test(
             authorityId,
             guardianId,
             dependentId: learnerId,
-            scope: { custody: true },
+            scope: { custody: true, enrollment: true, health: true },
           },
         },
       );
@@ -254,6 +254,73 @@ void test(
       assert.equal(stopped.response.status, 200, JSON.stringify(stopped.error));
       assert.deepEqual((await stop(authorizationId)).data, stopped.data);
       assert.deepEqual(await listed(), [['Ruth', 'Guardian', true]]);
+
+      // Both people on the team heard their part of the lift request.
+      const events = async () =>
+        (
+          await client.GET('/api/v1/me/notifications', {
+            params: { query: { limit: 50 } },
+          })
+        ).data?.items
+          .filter((item) => item.kind === 'workflow')
+          .map((item) => [item.payload['event'], item.payload['state']]) ?? [];
+      const has = async (event: string, state?: string) =>
+        assert.ok(
+          (await events()).some(
+            (item) => item[0] === event && item[1] === state,
+          ),
+          `${event} ${state ?? ''}`,
+        );
+      await signInGrace();
+      await has('custody.release.decided', 'approved');
+
+      // A family's health update reaches health staff, and the answer returns.
+      await signIn('guardian-a');
+      const update = await client.POST('/api/v1/guardian-health-updates', {
+        body: {
+          operationId,
+          learnerId,
+          details: { summary: 'Carries an inhaler' },
+          idempotencyKey: randomUUID(),
+        },
+      });
+      assert.equal(update.response.status, 200, JSON.stringify(update.error));
+      await signIn('staff-a');
+      await has('health.update.submitted');
+      const decided = await client.POST(
+        '/api/v1/guardian-health-updates/{updateId}/decision',
+        {
+          headers,
+          params: { path: { updateId: update.data?.updateId ?? '' } },
+          body: { decision: 'returned', note: 'Which inhaler?' },
+        },
+      );
+      assert.equal(decided.response.status, 200, JSON.stringify(decided.error));
+      const { data: afterDecision } = await client.GET(
+        '/api/v1/me/notifications',
+        { params: { query: { limit: 50 } } },
+      );
+      assert.deepEqual(
+        afterDecision?.items
+          .filter((item) => item.payload['itemId'] === update.data?.updateId)
+          .map((item) => item.state),
+        ['archived'],
+        'the request is dismissed once it is decided',
+      );
+      const visit = await client.POST('/api/v1/student-health-visits', {
+        headers,
+        body: {
+          operationId,
+          personId: learnerId,
+          occurredAt: '2026-03-10T15:00:00.000Z',
+          details: { observation: 'Headache' },
+          idempotencyKey: randomUUID(),
+        },
+      });
+      assert.equal(visit.response.status, 200, JSON.stringify(visit.error));
+      await signIn('guardian-a');
+      await has('health.update.reviewed', 'returned');
+      await has('health.visit.recorded');
     } finally {
       await api?.close();
     }

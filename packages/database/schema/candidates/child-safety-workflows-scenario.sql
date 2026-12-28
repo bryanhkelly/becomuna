@@ -233,4 +233,158 @@ DO $$
 BEGIN
   IF pg_temp.waits('61 minutes',1310) <> 1 OR pg_temp.told(1310) <> 'Leader:unattended' THEN RAISE EXCEPTION 'nobody left: %', pg_temp.told(1310); END IF;
 END $$;
+
+-- 4. A learner's safety alert. AdultA (20) wrote it; it is raised sooner, by
+-- its own name, and again when the learner is left waiting for an answer.
+UPDATE safeguarding_reports SET case_id=pg_temp.k(1301) WHERE case_id IS NULL;
+SELECT becomuna_auth.ensure_role_permission(r.id, 'write_safeguarding') FROM roles r WHERE r.code IN ('organization_administrator','teacher');
+INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) SELECT gen_random_uuid(),pg_temp.k(n),r.id,pg_temp.k(scope),now()-interval '1 day'
+  FROM (VALUES (10,'organization_administrator',101),(12,'teacher',104)) v(n,code,scope) JOIN roles r ON r.code=v.code;
+CREATE FUNCTION pg_temp.alerted(p_report integer) RETURNS text LANGUAGE sql AS $$
+  SELECT coalesce(string_agg(p.given_name||':'||coalesce(n.payload->>'stage','new'),',' ORDER BY p.given_name),'') FROM notifications n JOIN persons p ON p.id=n.person_id
+  WHERE n.payload->>'source'='safety_alert' AND n.payload->>'reportId'=pg_temp.k(p_report)::text AND n.state='unread' $$;
+SET CONSTRAINTS safety_alerts_report_id_fkey DEFERRED;
+INSERT INTO safety_alerts(id,report_id,about_id) VALUES (pg_temp.k(1401),pg_temp.k(1400),NULL);
+INSERT INTO safeguarding_reports(id,operation_id,reporter_id,mode,report,received_at) VALUES
+  (pg_temp.k(1400),pg_temp.k(4),pg_temp.k(20),'identified',jsonb_build_object('subjectId',pg_temp.k(20)),now());
+SELECT becomuna_auth.notify_safety_alert_team(pg_temp.k(1400));
+DO $$
+BEGIN
+  IF pg_temp.waits('14 minutes',1400) <> 0 OR pg_temp.alerted(1400) <> 'Admin:new,Teacher:new' THEN RAISE EXCEPTION 'alert raised too early: %', pg_temp.alerted(1400); END IF;
+  IF pg_temp.waits('16 minutes',1400) <> 2 OR pg_temp.waits('20 minutes',1400) <> 0 OR pg_temp.alerted(1400) <> 'Admin:new,Admin:overdue,Teacher:new,Teacher:overdue' THEN RAISE EXCEPTION 'alert fifteen minutes: %', pg_temp.alerted(1400); END IF;
+  IF pg_temp.waits('2 hours',1400) <> 2 OR pg_temp.alerted(1400) LIKE '%unattended%' THEN RAISE EXCEPTION 'alert one hour: %', pg_temp.alerted(1400); END IF;
+  IF pg_temp.waits('5 hours',1400) <> 4 OR pg_temp.alerted(1400) <> 'Admin:new,Admin:overdue,AdultB:unattended,Leader:unattended,Teacher:new,Teacher:overdue' THEN RAISE EXCEPTION 'alert four hours: %', pg_temp.alerted(1400); END IF;
+  IF pg_temp.told(1400) <> '' THEN RAISE EXCEPTION 'an alert was called a report'; END IF;
+END $$;
+SET LOCAL ROLE becomuna_app;
+DO $$
+BEGIN
+  PERFORM pg_temp.act(12);
+  PERFORM becomuna_auth.triage_safeguarding_observation(pg_temp.k(612),'fixture-safety-12',pg_temp.k(4),pg_temp.k(1400),pg_temp.k(1402),pg_temp.k(1403),pg_temp.k(1404),'Taking it');
+END $$;
+RESET ROLE;
+CREATE FUNCTION pg_temp.wrote(p_from integer, p_id integer, p_ago interval) RETURNS integer LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO safety_alert_messages(id,report_id,sender_id,body,sent_at) VALUES (pg_temp.k(p_id),pg_temp.k(1400),pg_temp.k(p_from),'Fixture',now()-p_ago);
+  RETURN becomuna_auth.issue_safeguarding_overdue_notices(100);
+END $$;
+DO $$
+BEGIN
+  IF pg_temp.alerted(1400) <> '' OR pg_temp.waits('30 hours',1400) <> 0 THEN RAISE EXCEPTION 'taken up, still raised: %', pg_temp.alerted(1400); END IF;
+  IF pg_temp.wrote(20,1410,'50 minutes') <> 0 THEN RAISE EXCEPTION 'an answer was due too early'; END IF;
+  UPDATE safety_alert_messages SET sent_at=now()-interval '70 minutes' WHERE id=pg_temp.k(1410);
+  IF becomuna_auth.issue_safeguarding_overdue_notices(100) <> 1 OR pg_temp.alerted(1400) <> 'Teacher:overdue' THEN RAISE EXCEPTION 'a waiting learner: %', pg_temp.alerted(1400); END IF;
+  UPDATE safety_alert_messages SET sent_at=now()-interval '5 hours' WHERE id=pg_temp.k(1410);
+  IF becomuna_auth.issue_safeguarding_overdue_notices(100) <> 4 OR pg_temp.alerted(1400) <> 'Admin:unattended,AdultB:unattended,Leader:unattended,Teacher:overdue' THEN RAISE EXCEPTION 'a learner left waiting: %', pg_temp.alerted(1400); END IF;
+  IF pg_temp.wrote(12,1411,'2 hours') <> 0 OR pg_temp.alerted(1400) <> '' THEN RAISE EXCEPTION 'answered, still raised: %', pg_temp.alerted(1400); END IF;
+  -- The teacher leaves; nobody can open the alert any more.
+  UPDATE role_assignments SET revoked_at=now() WHERE person_id=pg_temp.k(12) AND revoked_at IS NULL;
+  IF pg_temp.wrote(20,1412,'61 minutes') <> 3 OR pg_temp.alerted(1400) <> 'Admin:unattended,AdultB:unattended,Leader:unattended' THEN RAISE EXCEPTION 'nobody can open it: %', pg_temp.alerted(1400); END IF;
+  UPDATE safeguarding_cases SET state='resolved' WHERE id=pg_temp.k(1402);
+  UPDATE safety_alert_messages SET sent_at=now()-interval '30 hours' WHERE id=pg_temp.k(1412);
+  UPDATE safety_alert_messages SET sent_at=now()-interval '31 hours' WHERE id=pg_temp.k(1411);
+  IF becomuna_auth.issue_safeguarding_overdue_notices(100) <> 0 THEN RAISE EXCEPTION 'a resolved alert was raised'; END IF;
+END $$;
+
+-- 5. Health, support and custody hold notices. The registrar (14) reviews
+-- health and support and is Minor's guardian; the facilitator (13) does not
+-- know the family. Guardian (30) gains enrollment and health authority.
+SELECT becomuna_auth.ensure_role_permission(r.id, p) FROM roles r, unnest(ARRAY['write_student_health','write_student_support']) p WHERE r.code IN ('registrar','room_facilitator');
+INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) SELECT gen_random_uuid(),pg_temp.k(13),id,pg_temp.k(104),now()-interval '1 day' FROM roles WHERE code='registrar';
+INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) SELECT gen_random_uuid(),pg_temp.k(12),id,pg_temp.k(104),now()-interval '1 day' FROM roles WHERE code='teacher';
+INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from) VALUES
+  (pg_temp.k(66),pg_temp.k(30),pg_temp.k(22),'{"enrollment":true,"health":true}',pg_temp.k(10),now()-interval '1 day'),
+  (pg_temp.k(67),pg_temp.k(30),pg_temp.k(20),'{"health":true}',pg_temp.k(10),now()-interval '1 day');
+UPDATE safeguarding_cases SET state='closed' WHERE subject_id=pg_temp.k(22);
+UPDATE safeguarding_reports SET case_id=pg_temp.k(1402) WHERE case_id IS NULL;
+CREATE FUNCTION pg_temp.care(p_item integer) RETURNS text LANGUAGE sql AS $$
+  SELECT coalesce(string_agg(p.given_name||':'||(n.payload->>'event')||coalesce(':'||coalesce(n.payload->>'stage',n.payload->>'state'),''),',' ORDER BY p.given_name),'')
+  FROM notifications n JOIN persons p ON p.id=n.person_id WHERE n.payload->>'itemId'=pg_temp.k(p_item)::text AND n.state='unread' $$;
+SET LOCAL ROLE becomuna_app;
+SELECT pg_temp.refused('SELECT becomuna_auth.issue_care_overdue_notices(100)','42501','a signed-in person running the care check');
+SELECT pg_temp.refused($q$SELECT becomuna_auth.tell_care_people('health.update.submitted',pg_temp.k(1),pg_temp.k(4),pg_temp.k(1),pg_temp.k(1),'new',true)$q$,'42501','a signed-in person sending a care notice');
+DO $$
+BEGIN
+  PERFORM pg_temp.act(30);
+  PERFORM becomuna_auth.submit_guardian_health_update(pg_temp.k(630),'fixture-safety-30',pg_temp.k(1500),pg_temp.k(4),pg_temp.k(22),'{"summary":"Carries an inhaler"}');
+  PERFORM becomuna_auth.submit_guardian_health_update(pg_temp.k(630),'fixture-safety-30',pg_temp.k(1500),pg_temp.k(4),pg_temp.k(22),'{"summary":"Carries an inhaler"}');
+END $$;
+RESET ROLE;
+CREATE FUNCTION pg_temp.lags(p_ago interval) RETURNS integer LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE guardian_health_updates SET created_at=now()-p_ago WHERE id=pg_temp.k(1500);
+  RETURN becomuna_auth.issue_care_overdue_notices(100);
+END $$;
+DO $$
+BEGIN
+  -- Not the registrar, who is Minor's guardian too.
+  IF pg_temp.care(1500) <> 'Facilitator:health.update.submitted' THEN RAISE EXCEPTION 'a new health update: %', pg_temp.care(1500); END IF;
+  IF pg_temp.lags('23 hours') <> 0 OR pg_temp.lags('25 hours') <> 1 OR pg_temp.lags('26 hours') <> 0
+    OR pg_temp.care(1500) <> 'Facilitator:health.update.submitted:overdue' THEN RAISE EXCEPTION 'one day: %', pg_temp.care(1500); END IF;
+  IF pg_temp.lags('73 hours') <> 3 OR pg_temp.care(1500) <> 'Admin:health.update.submitted:unattended,Facilitator:health.update.submitted:overdue,Leader:health.update.submitted:unattended'
+    THEN RAISE EXCEPTION 'three days: %', pg_temp.care(1500); END IF;
+  IF pg_temp.lags('8 days') <> 3 OR pg_temp.lags('9 days') <> 0 THEN RAISE EXCEPTION 'a week'; END IF;
+END $$;
+SET LOCAL ROLE becomuna_app;
+DO $$
+BEGIN
+  PERFORM pg_temp.act(13);
+  PERFORM becomuna_auth.decide_guardian_health_update(pg_temp.k(613),'fixture-safety-13',pg_temp.k(1500),'returned','Which inhaler?');
+  PERFORM becomuna_auth.record_health_visit(pg_temp.k(613),'fixture-safety-13',pg_temp.k(1510),pg_temp.k(4),pg_temp.k(22),now(),'{"observation":"Headache"}');
+  PERFORM becomuna_auth.record_health_visit(pg_temp.k(613),'fixture-safety-13',pg_temp.k(1511),pg_temp.k(4),pg_temp.k(20),now(),'{"observation":"Headache"}');
+END $$;
+RESET ROLE;
+DO $$
+BEGIN
+  IF pg_temp.care(1500) <> 'Guardian:health.update.reviewed:returned' OR pg_temp.lags('80 days') <> 0 THEN RAISE EXCEPTION 'the answer to the family: %', pg_temp.care(1500); END IF;
+  -- One notice for a guardian with several authorities; none without health
+  -- authority, and none about an adult.
+  IF pg_temp.care(1510) <> 'Guardian:health.visit.recorded' THEN RAISE EXCEPTION 'a health visit: %', pg_temp.care(1510); END IF;
+  IF pg_temp.care(1511) <> '' THEN RAISE EXCEPTION 'an adult''s health visit was told'; END IF;
+END $$;
+-- While a safeguarding concern is open the family is not prompted.
+UPDATE safeguarding_cases SET state='investigating' WHERE subject_id=pg_temp.k(22);
+SET LOCAL ROLE becomuna_app;
+DO $$
+BEGIN
+  PERFORM pg_temp.act(13);
+  PERFORM becomuna_auth.record_health_visit(pg_temp.k(613),'fixture-safety-13',pg_temp.k(1512),pg_temp.k(4),pg_temp.k(22),now(),'{"observation":"Bruise"}');
+END $$;
+RESET ROLE;
+DO $$
+BEGIN
+  IF pg_temp.care(1512) <> '' THEN RAISE EXCEPTION 'told during a safeguarding concern'; END IF;
+END $$;
+-- A support referral, and its answer to the person who made it.
+INSERT INTO support_referrals(id,person_id,operation_id,referred_by,state,reason) VALUES (pg_temp.k(1520),pg_temp.k(22),pg_temp.k(4),pg_temp.k(12),'open','Reading');
+DO $$
+BEGIN
+  IF pg_temp.care(1520) <> 'Facilitator:support.referral.submitted' THEN RAISE EXCEPTION 'a new referral: %', pg_temp.care(1520); END IF;
+  UPDATE support_referrals SET state='accepted', assigned_to=pg_temp.k(13) WHERE id=pg_temp.k(1520);
+  IF pg_temp.care(1520) <> 'Teacher:support.referral.answered:accepted' THEN RAISE EXCEPTION 'a referral answered: %', pg_temp.care(1520); END IF;
+END $$;
+-- Lifting a custody hold: the others on the team hear of the request, and the
+-- person who asked hears the answer.
+SET LOCAL ROLE becomuna_app;
+SELECT pg_temp.places(10,1530,now()-interval '1 hour'), pg_temp.asks(12,1530,1531);
+RESET ROLE;
+DO $$
+BEGIN
+  IF pg_temp.care(1531) <> 'Admin:custody.release.requested,Facilitator:custody.release.requested' THEN RAISE EXCEPTION 'a lift requested: %', pg_temp.care(1531); END IF;
+END $$;
+SET LOCAL ROLE becomuna_app;
+SELECT pg_temp.decides(10,1530,1531,true);
+RESET ROLE;
+DO $$
+BEGIN
+  IF pg_temp.care(1531) <> 'Teacher:custody.release.decided:approved' THEN RAISE EXCEPTION 'a lift decided: %', pg_temp.care(1531); END IF;
+  -- With nobody to review it, whoever manages is told at once.
+  UPDATE role_assignments ra SET revoked_at=now() FROM roles r WHERE r.id=ra.role_id AND r.code IN ('registrar','room_facilitator') AND ra.revoked_at IS NULL;
+  INSERT INTO guardian_health_updates(id,operation_id,learner_id,actor_id,details,state) VALUES (pg_temp.k(1540),pg_temp.k(4),pg_temp.k(22),pg_temp.k(30),'{"summary":"New"}','pending');
+  IF pg_temp.care(1540) <> 'Admin:health.update.submitted:unattended,Leader:health.update.submitted:unattended' THEN RAISE EXCEPTION 'nobody reviews health: %', pg_temp.care(1540); END IF;
+  -- Nothing personal, and every notice has a class, an email choice and a title.
+  IF EXISTS (SELECT 1 FROM notifications n WHERE n.payload ? 'itemId' AND (n.payload - ARRAY['event','itemId','operationId','learnerId','stage','state','family'] <> '{}'::jsonb
+      OR becomuna_auth.notification_class(n.kind,n.payload) IS NULL OR becomuna_auth.notification_email_purpose(n.kind,n.payload) IS NULL
+      OR becomuna_auth.notification_email_title(n.kind,n.payload) IS NULL)) THEN RAISE EXCEPTION 'a care notice says the wrong thing'; END IF;
+END $$;
 ROLLBACK;

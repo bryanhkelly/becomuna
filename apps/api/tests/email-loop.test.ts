@@ -67,6 +67,7 @@ const none = {
 };
 const quiet: DispatchPassResult = {
   safeguardingOverdue: 0,
+  careOverdue: 0,
   reminders: 0,
   campaigns: none,
   notifications: none,

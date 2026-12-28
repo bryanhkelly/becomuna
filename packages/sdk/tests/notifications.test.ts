@@ -45,9 +45,9 @@ function producers(directory: URL, file: string) {
     .filter((body) => /INSERT INTO (?:public\.)?notifications\s*\(/i.test(body))
     .map((body) => ({
       file,
-      // The achievement producer receives its source as a parameter; its own
-      // test checks the sources it accepts.
-      parameterized: /'source'\s*,\s*p_source\b/.test(body),
+      // A producer that receives its source or event as a parameter has its own
+      // test of the values it accepts.
+      parameterized: /'(source|event)'\s*,\s*p_\1\b/.test(body),
       kinds: [
         ...body.matchAll(
           /notifications\s*\([^)]*\)\s*VALUES\s*\([^,]+,[^,]+,\s*'([a-z]+)'/gi,
@@ -191,6 +191,42 @@ void test('candidate absence and enrollment payloads classify', () => {
   );
 });
 
+void test('care requests classify with their stage and nothing personal', () => {
+  const id = '550e8400-e29b-41d4-a716-446655440000';
+  for (const [type, definition] of [
+    ['health_update_submitted', notificationTypes.health_update_submitted],
+    [
+      'support_referral_submitted',
+      notificationTypes.support_referral_submitted,
+    ],
+    ['custody_release_requested', notificationTypes.custody_release_requested],
+  ] as const) {
+    const payload = {
+      event: definition.producerKey.value,
+      itemId: id,
+      operationId: id,
+    };
+    assert.deepEqual(classifyNotification({ kind: 'workflow', payload }), {
+      type,
+      itemId: id,
+      operationId: id,
+    });
+    assert.deepEqual(
+      classifyNotification({
+        kind: 'workflow',
+        payload: { ...payload, stage: 'overdue' },
+      }),
+      { type, itemId: id, operationId: id, stage: 'overdue' },
+    );
+    assert.equal(
+      classifyNotification({
+        kind: 'workflow',
+        payload: { ...payload, stage: 'later' },
+      }),
+      undefined,
+    );
+  }
+});
 void test('the grade producer writes the registered grade events', () => {
   const source = readFileSync(notificationActions, 'utf8');
   const body = source.slice(
@@ -415,6 +451,45 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
     { type: 'message_reported', organizationId: id, reportId: id },
     { type: 'safety_alert', operationId: id, reportId: id },
     { type: 'safety_alert_reply', reportId: id },
+    ...(['overdue', 'unattended'] as const).map((stage) => ({
+      type: 'safety_alert' as const,
+      operationId: id,
+      reportId: id,
+      stage,
+    })),
+    ...(
+      [
+        'health_update_submitted',
+        'support_referral_submitted',
+        'custody_release_requested',
+      ] as const
+    ).flatMap((type) => [
+      { type, itemId: id, operationId: id },
+      ...(['overdue', 'unattended'] as const).map((stage) => ({
+        type,
+        itemId: id,
+        operationId: id,
+        stage,
+      })),
+    ]),
+    ...(['accepted', 'returned'] as const).map((state) => ({
+      type: 'health_update_reviewed' as const,
+      itemId: id,
+      learnerId: id,
+      state,
+      family: true,
+    })),
+    { type: 'health_visit_recorded', itemId: id, learnerId: id },
+    ...(['accepted', 'declined', 'completed'] as const).map((state) => ({
+      type: 'support_referral_answered' as const,
+      itemId: id,
+      state,
+    })),
+    ...(['approved', 'declined'] as const).map((state) => ({
+      type: 'custody_release_decided' as const,
+      itemId: id,
+      state,
+    })),
     {
       type: 'class_announcement',
       classId: id,

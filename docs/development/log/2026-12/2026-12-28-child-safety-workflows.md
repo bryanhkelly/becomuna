@@ -27,7 +27,7 @@ The candidate was registered in a scratch copy as `0223-child-safety-workflows` 
 - The production web build against the API: a guardian adds an adult and themself, a hold appears, one person asks to lift it, another approves at 390 pixels, and the guardian stops the adult.
 - The browser regression passes: 10 personas, 188 persona-route checks.
 
-On this branch, before registration, two tests fail because they need the migration: `child-safety.test.ts` and the SDK's `email titles and purposes in SQL match the SDK vocabulary`. The integration tests that read release collectors or run the email pass need it too.
+On this branch, before registration, `child-safety.test.ts` and two SDK tests fail because they need the migration; the [later log](2026-12-28-safety-and-health-notices.md) names them. The integration tests that read release collectors or run the email pass need it too.
 
 ## Remaining work
 
@@ -35,10 +35,10 @@ On this branch, before registration, two tests fail because they need the migrat
 - No role the product can assign carries `write_safeguarding`, `read_safeguarding` or `read_custody_status`, and nothing in the product turns on the `safeguarding_intake` capability. Until the owner decides who holds these, nobody can receive a report or place or lift a hold outside test data.
 - No screen or command makes a staff member eligible to supervise a room (`staffing_eligibility_decisions`), so room release is not usable outside test data either.
 - Overdue notices depend on the email pass, which runs only where email is configured and the service is awake.
-- Nobody is notified when a lift is requested; the team sees it on the Custody holds page.
 - Staff cannot stop a collector a guardian added. They can place a custody hold.
 
 ## References
 
+- [Safety, health and support notices](2026-12-28-safety-and-health-notices.md)
 - [Private messages and safety alerts](2026-12-27-private-messages-and-safety-alerts.md)
 - [Primary migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
