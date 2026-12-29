@@ -8,6 +8,7 @@ import {
   familyChildren,
   familyPath,
   holdsAuthority,
+  mayReadChildMessages,
 } from '../src/lib/family.js';
 import { notificationDestination } from '../src/lib/notification-presentation.js';
 import { recordPath } from '../src/lib/record-routes.js';
@@ -120,5 +121,40 @@ void test('family notifications open the part of the child\u2019s page they are 
       view: { as: 'family-grades', learnerId: 'mila' },
     }),
     '/family/classes/c/grades?learnerId=mila',
+  );
+});
+
+void test("a child's messages need a current authority over their learning", () => {
+  const now = Date.parse('2026-12-29T12:00:00Z');
+  const authority = (
+    scope: Record<string, unknown>,
+    validTo: string | null = null,
+  ) => ({
+    authorityId: 'a',
+    personId: 'mila',
+    scope,
+    verifiedBy: 'registrar',
+    validFrom: null,
+    validTo,
+  });
+  assert.equal(
+    mayReadChildMessages([authority({ learning: true })], 'mila', now),
+    true,
+  );
+  assert.equal(
+    mayReadChildMessages([authority({ custody: true })], 'theo', now),
+    false,
+  );
+  assert.equal(
+    mayReadChildMessages([authority({ purchase: true })], 'mila', now),
+    false,
+  );
+  assert.equal(
+    mayReadChildMessages(
+      [authority({ learning: true }, '2026-12-28T00:00:00Z')],
+      'mila',
+      now,
+    ),
+    false,
   );
 });

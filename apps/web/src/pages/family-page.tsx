@@ -35,6 +35,7 @@ import {
   familyChildren,
   familyPath,
   holdsAuthority,
+  mayReadChildMessages,
   type Child,
   type ChildClass,
   type ChildSection,
@@ -208,12 +209,7 @@ function ChildPage({ child }: { child: Child }) {
     holdsAuthority(held, child.personId, purpose);
   // Requests are made by the guardian, never in the child's name.
   const mayRequest = self && may('enrollment');
-  const mayReadMessages = [
-    'instruction',
-    'learning',
-    'enrollment',
-    'custody',
-  ].some(may);
+  const mayReadMessages = mayReadChildMessages(held, child.personId);
   const items = classes.of(child.personId);
   const current = items.filter((item) => item.current);
   const classIds = new Set(current.map((item) => item.classId));

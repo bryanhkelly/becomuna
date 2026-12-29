@@ -5164,6 +5164,42 @@ try {
         fullPage: true,
       });
     }
+    // The same conversation is in Messages, under the child's name: found by
+    // search, read and reported, never answered.
+    await family.goto(webUrl + '/messages');
+    await assertWorkspace(family);
+    await family
+      .getByRole('list', { name: 'Your children' })
+      .getByRole('button', { name: 'Mila Harbor' })
+      .click();
+    await family
+      .getByRole('heading', { name: "Mila's messages with staff" })
+      .waitFor();
+    await family.getByRole('searchbox').fill('robotics');
+    await family.getByRole('button', { name: /Browser robotics kit/ }).click();
+    await family.getByText('Your kit is at the office.').waitFor();
+    await family.getByText(/You can read it, but not reply/).waitFor();
+    assert.equal(
+      await family.getByRole('textbox', { name: /^Write a reply/ }).count(),
+      0,
+      'a guardian does not answer for a child in Messages',
+    );
+    for (const width of [390, 1440]) {
+      await inspect(family, 'guardian messages', width);
+      await family.screenshot({
+        path: evidence + `/guardian-messages-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await family.getByRole('button', { name: 'More actions' }).click();
+    await family.getByRole('menuitem', { name: 'Report a message' }).click();
+    await family.getByRole('button', { name: 'Report this message' }).click();
+    await family
+      .getByRole('textbox', { name: /^What is wrong with this message/ })
+      .fill('Browser guardian report');
+    await family.getByRole('button', { name: 'Send report' }).click();
+    await family.getByText(/^Reported\./).waitFor();
+    coverage.push({ persona: 'guardian', destination: '/messages?child' });
     await openChild('/family/course-changes', 'course-changes', 'Mila Harbor');
     for (const width of [390, 1440]) {
       await inspect(family, 'guardian child page', width);

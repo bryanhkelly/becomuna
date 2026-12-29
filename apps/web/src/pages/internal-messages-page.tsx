@@ -11,6 +11,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useCompose } from '../components/messages/use-compose.js';
 import { useConversation } from '../components/messages/use-conversation.js';
 import { useDetails } from '../components/messages/use-details.js';
+import { useFamily } from '../components/messages/use-family.js';
 import { useSafety } from '../components/messages/use-safety.js';
 import { ReportedMessages } from '../components/private-messages.js';
 import { useSafetyAlertPlaces } from '../components/safety-alerts.js';
@@ -83,8 +84,14 @@ function AuthorizedMessages() {
   const alertId = params.get('alert') ?? undefined;
   const announcementId = params.get('announcement') ?? undefined;
   const query = params.get('search') ?? '';
-  const thread = threads.find((item) => item.threadId === threadId);
-  const linkedClass = params.get('classId') ?? undefined;
+  const childId = params.get('child') ?? undefined;
+  // A child's conversation is read as their guardian, never from the inbox.
+  const thread = childId
+    ? undefined
+    : threads.find((item) => item.threadId === threadId);
+  const linkedClass = childId
+    ? undefined
+    : (params.get('classId') ?? undefined);
   // A private message linked with its class opens in the inbox, not the channel.
   const classId = thread && !isDiscussion(thread) ? undefined : linkedClass;
   const course = classes.find((item) => item.classId === classId);
@@ -99,9 +106,11 @@ function AuthorizedMessages() {
       if (value) entries.push([key, value]);
     setParams(entries);
   };
-  const place = classId
-    ? { classId, tab: params.get('tab') ?? undefined }
-    : { box: box === 'inbox' ? undefined : box, search: query || undefined };
+  const place = childId
+    ? { child: childId, search: query || undefined }
+    : classId
+      ? { classId, tab: params.get('tab') ?? undefined }
+      : { box: box === 'inbox' ? undefined : box, search: query || undefined };
   const openThread = (item: MessageThread) =>
     go({
       ...(isDiscussion(item) && item.classId && classId === item.classId
@@ -112,6 +121,18 @@ function AuthorizedMessages() {
       thread: item.threadId,
     });
   const refresh = inbox.refetch;
+  const search = (value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set('search', value);
+    else next.delete('search');
+    setParams(next, { replace: true });
+  };
+  const family = useFamily({
+    childId,
+    threadId,
+    search: query,
+    onSearch: search,
+  });
 
   // A safety report is about someone in a class the reader teaches.
   const teaches = classes.filter((item) => item.teaches);
@@ -348,8 +369,9 @@ function AuthorizedMessages() {
     shownBox,
   );
   const words = query.trim().toLocaleLowerCase();
-  const list: MessagesPageProps['list'] =
-    shownBox === 'safety'
+  const list: MessagesPageProps['list'] = childId
+    ? family.list
+    : shownBox === 'safety'
       ? {
           title: 'Safety',
           description: 'Only the safeguarding team can see this.',
@@ -411,20 +433,16 @@ function AuthorizedMessages() {
             : emptyCopy[shownBox],
           search: {
             value: query,
-            onChange: (value: string) => {
-              const next = new URLSearchParams(params);
-              if (value) next.set('search', value);
-              else next.delete('search');
-              setParams(next, { replace: true });
-            },
+            onQueryChange: search,
           },
         });
 
   const announcement = notices.find(
     (item) => item.announcementId === announcementId,
   );
-  const selected =
-    shownBox === 'safety'
+  const selected = childId
+    ? threadId
+    : shownBox === 'safety'
       ? alertId
       : shownBox === 'announcements'
         ? announcementId
@@ -439,8 +457,9 @@ function AuthorizedMessages() {
             message: 'This conversation is not available to you.',
           }
         : { kind: 'loading' };
-  const simplePane: MessagePane =
-    shownBox === 'safety'
+  const simplePane: MessagePane = childId
+    ? family.pane()
+    : shownBox === 'safety'
       ? safety.pane()
       : shownBox === 'announcements'
         ? announcement
@@ -540,12 +559,15 @@ function AuthorizedMessages() {
               (entry) => entry.classId === item.classId && entry.unread,
             ).length,
         })),
-        view: channel && classId ? classId : scoped ? '' : box,
+        family: family.family.length ? family.family : undefined,
+        view: childId ?? (channel && classId ? classId : scoped ? '' : box),
         onViewChange: (id: string) =>
           go(
             classes.some((item) => item.classId === id)
               ? { classId: id }
-              : { box: id === 'inbox' ? undefined : id },
+              : family.family.some((item) => item.id === id)
+                ? { child: id }
+                : { box: id === 'inbox' ? undefined : id },
           ),
         onCompose: () => {
           const next = new URLSearchParams(params);
@@ -570,25 +592,29 @@ function AuthorizedMessages() {
         onSelect: (id: string) =>
           go({
             ...place,
-            ...(shownBox === 'safety'
-              ? { alert: id }
-              : shownBox === 'announcements'
-                ? { announcement: id }
-                : { thread: id }),
+            ...(childId
+              ? { thread: id }
+              : shownBox === 'safety'
+                ? { alert: id }
+                : shownBox === 'announcements'
+                  ? { announcement: id }
+                  : { thread: id }),
           }),
         onBack: () => go(place),
         mobileMode: selected ? ('detail' as const) : ('list' as const),
         pane: conversation.pane ?? simplePane,
         onRetryPane: () =>
-          void (shownBox === 'safety'
-            ? safety.refetchPane()
-            : thread
-              ? conversation.retry()
-              : inbox.refetch()),
+          void (childId
+            ? family.retryPane()
+            : shownBox === 'safety'
+              ? safety.refetchPane()
+              : thread
+                ? conversation.retry()
+                : inbox.refetch()),
         details: details.details(),
         compose,
         notices:
-          !classId && organizationId ? (
+          !classId && !childId && organizationId ? (
             <ReportedMessages organizationId={organizationId} />
           ) : undefined,
       })}
@@ -611,7 +637,7 @@ export function InternalMessagesPage() {
           rows: {
             kind: 'restricted',
             message:
-              "Switch back to your own account to read and send messages. A child's messages with staff are on their page in My Family.",
+              "Switch back to your own account to read and send messages. A child's messages with staff are there too, under Your children.",
           },
           empty: emptyCopy.inbox,
         }}

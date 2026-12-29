@@ -27,8 +27,7 @@ One page, [`MessagesPage`](../../apps/web/src/pages/internal-messages-page.tsx),
 - **Who can read it** is said above every reply and before a new message is sent, and the button names them.
 - **Names** open the person or class over the page. Class staff are named to their class. A learner without a site display name stays a participant to classmates.
 - **Safety** appears only to the safeguarding team, above Inbox, with a count. Rows name nobody until opened, and someone takes an alert up before replying. It is another way into the same alerts and cases, and never part of the inbox, its search or a class. Learners always have Get help; staff report a concern from the conversation's menu.
-
-A guardian's own version of this page is not designed. They read a child's messages in My Family.
+- **Your children** appears for a guardian whose current authority covers a child's learning. It opens what staff and that child write to each other, until the child is 18. The guardian reads and reports, never replies, and marks nothing read for the child. Their own messages with staff stay in Inbox. My Family opens the same conversations.
 
 ## Lifecycle
 
