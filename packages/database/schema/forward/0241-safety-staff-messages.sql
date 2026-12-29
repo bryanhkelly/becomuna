@@ -1,6 +1,6 @@
 -- Safeguarding, health and support staff are staff in Messages (product-owner
--- directed, December 28). Unregistered candidate: it is registered once 0239
--- is in the manifest.
+-- directed, December 28). Registered after 0240-message-inbox; changes the
+-- existing staff contact projection, so release first.
 --
 -- They write to other staff and receive messages from them. Someone who also
 -- holds another staff role stays listed under that one, so a family never

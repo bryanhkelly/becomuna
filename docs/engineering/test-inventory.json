@@ -774,6 +774,13 @@
       "note": "Commands and projections under the application role; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/safety_staff_messages.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Private staff and peer projection integrity, scope and direct restricted-role refusal; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/room_supervisors.sql",
       "layer": "database_function",
       "disposition": "keep",

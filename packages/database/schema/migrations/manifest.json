@@ -2438,6 +2438,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0240-message-inbox and recorded its artifact checksum",
       "skippedMessage": "skipped 0240-message-inbox; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0241-safety-staff-messages",
+      "sql": "0241-safety-staff-messages.sql",
+      "modelSha256": "39148afc5fbfd9ec8978abf91dc05ed87014f9045b39ae4fdd701c76b8cb82e3",
+      "schemaSha256": "d0f864cc5219447481e38e1728ecc622dc30c740955ac0464376e0d1329da41f",
+      "artifact": "../forward/0241-safety-staff-messages.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0241-safety-staff-messages and recorded its artifact checksum",
+      "skippedMessage": "skipped 0241-safety-staff-messages; recorded checksum matches the forward artifact"
     }
   ]
 }

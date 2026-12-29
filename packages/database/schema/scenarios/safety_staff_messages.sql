@@ -1,4 +1,4 @@
--- Safeguarding, health and support staff are staff in Messages. Fixtures roll back.
+-- Safety staff contact projection and privilege isolation; disposable prerequisite rows roll back.
 BEGIN;
 CREATE FUNCTION pg_temp.k(n integer) RETURNS uuid LANGUAGE sql IMMUTABLE AS
   $$ SELECT ('fc000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
@@ -27,4 +27,19 @@ BEGIN
   SELECT relationship INTO seen FROM becomuna_auth.private_message_peers(pg_temp.k(1),pg_temp.k(13),pg_temp.k(10));
   IF seen IS DISTINCT FROM 'safeguarding_team' THEN RAISE EXCEPTION 'safeguarding staff are shown as %', seen; END IF;
 END $$;
+SET LOCAL ROLE becomuna_app;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM becomuna_auth.private_message_staff(pg_temp.k(1),NULL);
+    RAISE EXCEPTION 'direct app-role access to private staff projection';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM becomuna_auth.private_message_peers(pg_temp.k(1),pg_temp.k(10),pg_temp.k(13));
+    RAISE EXCEPTION 'direct app-role access to private peer projection';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
 ROLLBACK;

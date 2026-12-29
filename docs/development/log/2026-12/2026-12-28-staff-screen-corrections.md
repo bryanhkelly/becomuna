@@ -6,7 +6,7 @@ The owner directed these fixes on main after they were listed as follow-ups to r
 
 - A room supervision approval that ends within 30 days reads "Ends soon" on the person's record, and a manager can renew it there without withdrawing it.
 - In the browser regression a manager approves the backup supervisor on their record, sees the warning and renews it. The backup then checks in for duty on that approval, so its eligibility is no longer seeded.
-- `candidates/safety-staff-messages.sql` is allocated `0240` and is not registered. People who hold only a safeguarding, health or support role are listed as staff in Messages; anyone with another staff role stays listed under that one.
+- Safety staff messages is now registered as `0241` after the owner placed the message inbox at 0240. People who hold only a safeguarding, health or support role are listed as staff in Messages; anyone with another staff role stays listed under that one.
 
 ## Verification
 
@@ -16,7 +16,7 @@ The owner directed these fixes on main after they were listed as follow-ups to r
 
 ## Remaining work
 
-- Register `0240` once `0239` is in the manifest, then apply it to primary with the owner's authorization. Until then people with only a safety role are not listed in Messages.
+- Release registered `0241` after independent verification, then apply it to primary with the owner's separate authorization. Until then people with only a safety role are not listed in Messages.
 
 ## References
 
