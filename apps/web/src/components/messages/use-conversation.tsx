@@ -1,13 +1,12 @@
 import { Button, type MenuItem } from '@becomuna/brentwood';
 import type { MessagePane } from '@becomuna/brentwood/pages';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { requestErrorMessage } from '../../lib/api-error.js';
 import { unwrap } from '../../lib/api.js';
 import { formatDateTime } from '../../lib/format.js';
 import {
   defined,
   isDiscussion,
-  isUnread,
   readOnlyReason,
   replyAudience,
   threadKindLabels,
@@ -22,6 +21,11 @@ import {
 } from '../../lib/use-messages.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../../lib/use-sdk-mutation.js';
+import {
+  acknowledgeConversation,
+  conversationReadPlan,
+} from '../../lib/conversation-read-receipt.js';
+import { useConversationReadReceipt } from '../../lib/use-conversation-read-receipt.js';
 import { MessageReasonForm } from './message-reason-form.js';
 
 type Tool = 'report' | 'hide' | 'concern';
@@ -46,7 +50,7 @@ export function useConversation(input: {
 }): { pane: MessagePane | undefined; retry: () => Promise<void> } {
   const { thread, refresh } = input;
   const threadId = thread?.threadId ?? '';
-  const { client, headers } = useScopedSdk();
+  const { client, headers, scopeKey } = useScopedSdk();
   const history = useThreadMessages(thread?.threadId);
   useMessagePolling(history, Boolean(thread));
   const privateThread = thread?.threadKind === 'private' && !thread.classId;
@@ -81,22 +85,37 @@ export function useConversation(input: {
       Date.parse(a.sentAt) - Date.parse(b.sentAt) ||
       a.messageId.localeCompare(b.messageId),
   );
-  const latest = messages.at(-1)?.messageId;
-  const unread = thread !== undefined && isUnread(thread);
-  const read = useRef('');
-  // Opening a conversation, or seeing a new message in it, marks it read. Each
-  // state is sent once, so a refused command cannot repeat by itself.
-  useEffect(() => {
-    if (!latest || !unread || document.hidden || read.current === latest)
-      return;
-    read.current = latest;
-    void client
-      .POST('/api/v1/me/communication-threads/{threadId}/read', {
-        headers,
-        params: { path: { threadId } },
-      })
-      .then((result) => (result.error ? undefined : refresh()));
-  }, [client, headers, threadId, latest, unread, refresh]);
+  const receipt = useConversationReadReceipt(
+    scopeKey,
+    threadId,
+    conversationReadPlan(
+      messages,
+      Boolean(history.data && thread?.markedUnread),
+    ),
+    (plan) =>
+      acknowledgeConversation(
+        plan,
+        async (messageId) =>
+          unwrap(
+            await client.POST(
+              '/api/v1/me/communication-threads/{threadId}/messages/{messageId}/read',
+              { headers, params: { path: { threadId, messageId } } },
+            ),
+          ),
+        async () =>
+          unwrap(
+            await client.PUT(
+              '/api/v1/me/communication-threads/{threadId}/mark',
+              {
+                headers,
+                params: { path: { threadId } },
+                body: { unread: false },
+              },
+            ),
+          ),
+      ),
+    refresh,
+  );
 
   const retry = history.refetch;
   if (!thread) return { pane: undefined, retry };
@@ -175,15 +194,27 @@ export function useConversation(input: {
   ];
   function select(id: string) {
     if (id === 'unread') {
-      // Closed first: an open conversation would mark itself read again.
-      input.onClose();
-      void client
-        .PUT('/api/v1/me/communication-threads/{threadId}/mark', {
-          headers,
-          params: { path },
-          body: { unread: true },
-        })
-        .then(refresh);
+      void command.execute(
+        async () => {
+          await receipt.pause();
+          try {
+            return unwrap(
+              await client.PUT(
+                '/api/v1/me/communication-threads/{threadId}/mark',
+                { headers, params: { path }, body: { unread: true } },
+              ),
+            );
+          } catch (cause) {
+            receipt.resume();
+            throw cause;
+          }
+        },
+        {
+          intent: 'mark-unread',
+          onAccepted: () => input.onClose(),
+          refresh: [refresh],
+        },
+      );
     } else if (id === 'lock' && discussion && thread?.classId) {
       const { classId } = thread;
       void command.execute(
@@ -268,6 +299,9 @@ export function useConversation(input: {
     ? requestErrorMessage(command.error, 'That could not be saved.')
     : undefined;
 
+  const messagesById = new Map(
+    messages.map((message) => [message.messageId, message]),
+  );
   const pane = defined({
     kind: 'conversation' as const,
     id: threadId,
@@ -302,9 +336,9 @@ export function useConversation(input: {
               text: 'Only part of this conversation could be loaded.',
             },
     messages: messages.map((message) => {
-      const parent = messages.find(
-        (item) => item.messageId === message.replyToId,
-      );
+      const parent = message.replyToId
+        ? messagesById.get(message.replyToId)
+        : undefined;
       return defined({
         id: message.messageId,
         author: message.authorName,
