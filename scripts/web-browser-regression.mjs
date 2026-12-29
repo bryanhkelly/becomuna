@@ -3582,7 +3582,7 @@ try {
               .getByRole('button', { name: 'Assign role' })
               .click();
             await managerPage
-              .getByText(/^This role is only for adults\./)
+              .getByText(/This role is only for adults\./)
               .waitFor();
             await inspect(managerPage, 'adult role refusal', 390);
             await addAdultProfile(managerPage);
