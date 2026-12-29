@@ -16,7 +16,7 @@ Date: 2026-12-29. Issue #119. The product owner directed: "Privileged roles firs
 
 ## Remaining work
 
-- Apply 0248 to primary after the API release, with separate owner authorization.
+- Apply 0248 to primary once its API release is live, as the product owner authorized on December 29.
 - Roles given before the migration are not reviewed by it.
 - The study group policy text candidate still needs an id.
 
