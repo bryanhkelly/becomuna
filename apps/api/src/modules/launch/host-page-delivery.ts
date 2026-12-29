@@ -13,6 +13,8 @@ type Page = {
   title: string;
   items?: string[];
   offerings?: string;
+  inquiryFormId?: string;
+  footerNavigation?: boolean;
 };
 type Definition = {
   pack: Record<string, unknown>;
@@ -74,6 +76,8 @@ type Dependencies = {
   placements?: (snapshot: Snapshot) => Promise<readonly MediaPlacement[]>;
   signMedia?: SiteMediaSigner;
 };
+// The host renderer contract and its HTML search field both use 160.
+const maxSearchQueryLength = 160;
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const label = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const includedAddress = /^[a-z0-9]+(?:-[a-z0-9]+)*--[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -132,6 +136,7 @@ function withOfferings(definition: Definition, offerings: Item[]): Definition {
         intent: 'detail',
         title: item.title,
         items: [item.id],
+        footerNavigation: false,
       });
     }
   }
@@ -198,7 +203,7 @@ export function createHostPageDelivery(dependencies: Dependencies) {
     if (
       !slug.test(pageId) ||
       pageId.length > 128 ||
-      (searchQuery?.length ?? 0) > 256
+      (searchQuery?.length ?? 0) > maxSearchQueryLength
     )
       throw unavailable();
     let definition = dependencies.bindSnapshot(source.snapshot);
@@ -235,6 +240,7 @@ export function createHostPageDelivery(dependencies: Dependencies) {
         const inquiry = await dependencies.inquiry.issue(
           publicRequest.hostname,
           source.publicationId,
+          page.inquiryFormId,
         );
         if (inquiry) hostBindings.inquiries = [{ pageId, ...inquiry }];
       }

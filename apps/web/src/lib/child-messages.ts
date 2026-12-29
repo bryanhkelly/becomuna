@@ -28,7 +28,6 @@ export function useChildThreads(learnerId: string | undefined) {
             { signal },
           )
         : undefined,
-    { retainOnTransientError: true },
   );
 }
 
@@ -59,6 +58,5 @@ export function useChildMessages(
             { signal },
           )
         : undefined,
-    { retainOnTransientError: true },
   );
 }

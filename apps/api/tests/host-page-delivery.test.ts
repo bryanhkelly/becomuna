@@ -23,7 +23,12 @@ const definition = {
     id: 'site',
     pages: [
       { id: 'home', intent: 'home', title: 'Home' },
-      { id: 'inquire', intent: 'form', title: 'Contact' },
+      {
+        id: 'inquire',
+        intent: 'form',
+        title: 'Contact',
+        inquiryFormId: publicationId,
+      },
       { id: 'schedule', intent: 'schedule', title: 'Schedule' },
       {
         id: 'catalog',
@@ -92,9 +97,10 @@ function setup() {
       return { html: '<!DOCTYPE html>' };
     },
     inquiry: {
-      issue: (address, publication) => {
+      issue: (address, publication, formId) => {
         assert.equal(address, hostname);
         assert.equal(publication, publicationId);
+        assert.equal(formId, publicationId);
         issued++;
         return Promise.resolve({
           action: '/public/websites/' + address + '/inquiries',
@@ -169,6 +175,18 @@ void test('host schedule, search and offering details use current delivery data 
       ?.items?.[0],
     'offering-' + publicationId,
   );
+  assert.equal(requests[2]?.website.pages.at(-1)?.footerNavigation, false);
   assert.equal(definition.website.pages.length, 5);
   assert.deepEqual(definition.website.items, []);
+});
+
+void test('host search enforces the renderer query boundary before rendering', async () => {
+  const { delivery, requests } = setup();
+  await delivery.publicPage(hostname, 'search', origin, 'x'.repeat(160));
+  assert.equal(requests[0]?.searchQuery?.length, 160);
+  await assert.rejects(
+    delivery.publicPage(hostname, 'search', origin, 'x'.repeat(161)),
+    /unavailable/,
+  );
+  assert.equal(requests.length, 1);
 });

@@ -1,6 +1,6 @@
 import { Button } from '@becomuna/brentwood';
 import type { MessagePane, MessagesPageProps } from '@becomuna/brentwood/pages';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { requestErrorMessage } from '../../lib/api-error.js';
 import { useChildMessages, useChildThreads } from '../../lib/child-messages.js';
 import { familyChildren, mayReadChildMessages } from '../../lib/family.js';
@@ -32,6 +32,9 @@ export function useFamily(input: {
   const { childId, threadId } = input;
   const dependents = useDependents();
   const authorities = useGuardianAuthorities();
+  // Revalidate the relationship and permission while reading a child's messages.
+  useMessagePolling(dependents, Boolean(childId));
+  useMessagePolling(authorities, Boolean(childId));
   const held = authorities.data?.items ?? [];
   const children = familyChildren(dependents.data?.items ?? []).filter((item) =>
     mayReadChildMessages(held, item.personId),
@@ -44,10 +47,18 @@ export function useFamily(input: {
   const messages = useChildMessages(child?.personId, thread?.threadId);
   useMessagePolling(messages, Boolean(thread));
   const [reporting, setReporting] = useState<{
+    childId: string;
     threadId: string;
     messageId?: string;
   }>();
-  const active = reporting?.threadId === threadId ? reporting : undefined;
+  const active =
+    reporting?.childId === child?.personId && reporting?.threadId === threadId
+      ? reporting
+      : undefined;
+  useEffect(() => {
+    if (reporting && (!child || !thread || messages.error))
+      setReporting(undefined);
+  }, [reporting, child, thread, messages.error]);
 
   const known = dependents.data && authorities.data;
   const problem =
@@ -168,6 +179,7 @@ export function useFamily(input: {
               variant="outline"
               onClick={() =>
                 setReporting({
+                  childId: child.personId,
                   threadId: thread.threadId,
                   messageId: message.messageId,
                 })
@@ -182,7 +194,11 @@ export function useFamily(input: {
         ? {
             items: [{ id: 'report', label: 'Report a message' }],
             onSelect: () =>
-              setReporting(active ? undefined : { threadId: thread.threadId }),
+              setReporting(
+                active
+                  ? undefined
+                  : { childId: child.personId, threadId: thread.threadId },
+              ),
           }
         : undefined,
       controls: active?.messageId ? (
