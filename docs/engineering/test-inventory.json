@@ -767,6 +767,13 @@
       "note": "Commands and projections under the application role; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/roles_created_when_needed.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Every staff role gets its permissions when first given; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/safety_roles_and_reporting.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1148,6 +1155,13 @@
     },
     {
       "path": "apps/api/tests/integration/account-session-administration.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/study-groups.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 0,
       "ownHarness": false,

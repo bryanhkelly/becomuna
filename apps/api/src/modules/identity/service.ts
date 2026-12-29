@@ -29,6 +29,7 @@ import {
   accessAttemptLimits,
   hashAccessCode,
   normalizeAccessEmail,
+  usesEarlierAccessSetting,
   verifyAccessCode,
 } from '../../foundation/native-access.js';
 import {
@@ -334,6 +335,38 @@ export function createIdentityService(
       );
     }
     return claims.map(({ id }) => id);
+  }
+
+  /** Moves a password kept under the earlier setting to the current one, now
+   * that the person has just proved it, and returns the hash the session must
+   * match. A failure here never stops a sign-in: the next one tries again. */
+  async function upgradedHash(
+    email: string,
+    accessCode: string,
+    verifiedHash: string,
+  ): Promise<string> {
+    if (!usesEarlierAccessSetting(verifiedHash)) return verifiedHash;
+    try {
+      const newHash = await hashAccessCode(accessCode);
+      const result = await database.run({ readOnly: false }, (sql) =>
+        repository.upgradeNativeAccessHash(sql, {
+          email,
+          verifiedHash,
+          newHash,
+        }),
+      );
+      if (result.rows[0]?.upgraded) return newHash;
+      // Another sign-in upgraded it first, or the password has changed.
+      const current = await database.run({ readOnly: false }, async (sql) => {
+        const found = await repository.findNativeAccessCredential(sql, email);
+        return found.rows[0]?.credential_hash;
+      });
+      return current && (await verifyAccessCode(accessCode, current))
+        ? current
+        : verifiedHash;
+    } catch {
+      return verifiedHash;
+    }
   }
 
   async function releaseAttempts(attempts: readonly string[]) {
@@ -646,6 +679,11 @@ export function createIdentityService(
       ) {
         throw invalidNativeCredentials();
       }
+      const verifiedHash = await upgradedHash(
+        email,
+        input.accessCode,
+        found.credential_hash,
+      );
       // An account with two-step verification gets an emailed code instead
       // of a session; createTwoStepSession finishes the sign-in. Without a
       // mail key the challenge is recorded with an unusable digest and the
@@ -661,7 +699,7 @@ export function createIdentityService(
       const twoStep = await database.run({ readOnly: false }, (sql) =>
         repository.issueTwoStepSignInChallenge(sql, {
           email,
-          verifiedHash: found.credential_hash,
+          verifiedHash,
           id: step.challengeId,
           mac: stepMac,
         }),
@@ -687,7 +725,7 @@ export function createIdentityService(
             subject: email,
             expiresAt: new Date(Date.now() + NATIVE_SESSION_MILLISECONDS),
             authenticationMethod: 'password',
-            verifiedHash: found.credential_hash,
+            verifiedHash,
             deviceMarker,
             ...(organizationId ? { organizationId } : {}),
           }),

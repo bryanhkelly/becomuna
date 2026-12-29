@@ -43,10 +43,7 @@
       "listLaunchTasks"
     ],
     "Learning": [
-      "bindStudyGroupConsentPolicy",
-      "closeClassStudyGroup",
       "createClassAwardDraft",
-      "createClassStudyGroup",
       "createDeploymentAwardDraft",
       "grantAssessmentAccess",
       "grantLearnerCredentialAccess",
@@ -62,20 +59,12 @@
       "listDeploymentAwardVersions",
       "listLearnerCredentialGrants",
       "listMySourceBackedCredentials",
-      "listStudyGroupAttendance",
-      "listStudyGroupCalendars",
-      "listStudyGroupCreationRequests",
-      "listStudyGroupGuardianConsents",
-      "listStudyGroupMemberships",
       "listTeacherGradeCheckpoints",
-      "recordStudyGroupAttendance",
-      "recordStudyGroupGuardianConsent",
       "revokeClassCompletionAward",
       "revokeDeploymentAward",
       "revokeLearnerCredentialAccess",
       "transitionClassAwardVersion",
-      "transitionDeploymentAwardVersion",
-      "updateStudyGroupSettings"
+      "transitionDeploymentAwardVersion"
     ],
     "Organization": [
       "cancelOrganizationEventRegistration",
@@ -456,11 +445,9 @@
     ],
     "Learning": [
       "adoptAssessmentResultIntoGradebook",
-      "applyStudyGroupMembershipAction",
       "appointAssessmentScorer",
       "authorAssessmentForm",
       "authorAssessmentItem",
-      "bindStudyGroupConsentPolicy",
       "closeClassStudyGroup",
       "completeLearnerActivity",
       "configureClassResult",
@@ -517,8 +504,6 @@
       "publishAssessmentItem",
       "publishClassAssignment",
       "recordMissingWork",
-      "recordStudyGroupAttendance",
-      "recordStudyGroupGuardianConsent",
       "releaseGradeRevision",
       "requestStudyGroupCreation",
       "reviewAssessmentResult",

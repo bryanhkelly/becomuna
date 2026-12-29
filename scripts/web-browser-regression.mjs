@@ -3485,6 +3485,16 @@ try {
             await managerPage
               .getByText('Role end date saved.', { exact: true })
               .waitFor();
+            // The same manager gives a finance role, which opens billing.
+            const financeForm = managerPage.locator('form').filter({
+              has: managerPage.getByRole('button', { name: 'Assign role' }),
+            });
+            await financeForm.getByLabel(/^Role/).selectOption('finance');
+            await financeForm
+              .getByRole('button', { name: 'Assign role' })
+              .click();
+            await managerPage.getByText('Role assigned.').waitFor();
+            await roleList.getByText('Finance', { exact: true }).waitFor();
             await managerPage.reload();
             await managerPage.getByRole('tab', { name: 'Activity' }).click();
             await managerPage
@@ -3505,6 +3515,36 @@ try {
             await inviteContext.close();
             await personal.DELETE('/api/v1/auth/sessions/current');
           }
+          // The same manager sets the policy a guardian agrees to before a
+          // child joins one of this class's study groups.
+          const groupClass = '1000000b-0000-4000-8000-000000000007';
+          await managerPage.goto(
+            new URL(`/classes/${groupClass}`, webUrl).toString(),
+          );
+          await assertWorkspace(managerPage);
+          await managerPage
+            .getByText('None. Only adults can join.', { exact: true })
+            .waitFor();
+          await managerPage
+            .getByLabel('Policy name (required)', { exact: true })
+            .fill('Browser study group rules');
+          const policyForm = managerPage.locator('form').filter({
+            has: managerPage.getByLabel('Policy name (required)', {
+              exact: true,
+            }),
+          });
+          await policyForm
+            .getByRole('button', { name: 'Publish policy', exact: true })
+            .click();
+          await managerPage
+            .getByText('Browser study group rules', { exact: true })
+            .waitFor();
+          await inspect(managerPage, 'manager study group policy', 1440);
+          coverage.push({
+            persona: 'platform-administrator',
+            destination: `/classes/${groupClass}`,
+            check: 'study-group-participation-policy',
+          });
         } finally {
           await managerContext.close();
           await manager.logout();
