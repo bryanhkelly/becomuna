@@ -110,9 +110,10 @@ export function createHostInquiryBridge(
       (typeof requestedFormId !== 'string' || !uuid.test(requestedFormId))
     )
       return null;
-    const matches = requestedFormId !== undefined
-      ? forms.filter((candidate) => candidate.formId === requestedFormId)
-      : forms;
+    const matches =
+      requestedFormId !== undefined
+        ? forms.filter((candidate) => candidate.formId === requestedFormId)
+        : forms;
     const form = matches.length === 1 ? matches[0] : undefined;
     if (!form) return null;
     if (!uuid.test(form.formId) || !uuid.test(form.versionId))
