@@ -194,6 +194,17 @@ export function holdsAuthority(
   );
 }
 
+/** Whether a guardian may read what staff and the child write to each other. */
+export function mayReadChildMessages(
+  authorities: readonly GuardianAuthority[],
+  learnerId: string,
+  now = Date.now(),
+): boolean {
+  return ['instruction', 'learning', 'enrollment', 'custody'].some((purpose) =>
+    holdsAuthority(authorities, learnerId, purpose, now),
+  );
+}
+
 const purposeLabels: Record<string, string> = {
   academic_records: 'academic records',
   attendance: 'attendance',

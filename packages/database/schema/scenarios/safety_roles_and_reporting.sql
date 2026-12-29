@@ -71,8 +71,8 @@ SET LOCAL ROLE becomuna_app;
 -- organization or one of its programs, and never to a minor.
 SELECT pg_temp.refused(format($q$SELECT pg_temp.gives(%s,700,12,'safeguarding_team','operation',4)$q$,n),'42501','given by '||n) FROM unnest(ARRAY[11,12,14,40]) n;
 SELECT pg_temp.refused($q$SELECT pg_temp.gives(10,700,12,'safeguarding_team','operation',6)$q$,'42501','another organization''s program');
-SELECT pg_temp.refused(format($q$SELECT pg_temp.gives(10,700,12,%L,'site',3)$q$,r),'23514',r||' for a site') FROM unnest(ARRAY['safeguarding_team','health_staff','support_coordinator']) r;
-SELECT pg_temp.refused(format($q$SELECT pg_temp.gives(10,700,20,%L,'operation',4)$q$,r),'23514',r||' to a minor') FROM unnest(ARRAY['safeguarding_team','health_staff','support_coordinator']) r;
+SELECT pg_temp.refused(format($q$SELECT pg_temp.gives(10,700,12,%L,'site',3)$q$,r),'23514',r||' for a site') FROM unnest(ARRAY['safeguarding_team','health_staff','support_coordinator','finance']) r;
+SELECT pg_temp.refused(format($q$SELECT pg_temp.gives(10,700,20,%L,'operation',4)$q$,r),'23514',r||' to a minor') FROM unnest(ARRAY['safeguarding_team','health_staff','support_coordinator','finance']) r;
 -- An assignment keeps its answer when it is sent again.
 SELECT pg_temp.gives(10,701,12,'safeguarding_team','operation',4), pg_temp.gives(10,701,12,'safeguarding_team','operation',4);
 SELECT pg_temp.refused($q$SELECT pg_temp.gives(10,701,13,'safeguarding_team','operation',4)$q$,'23505','a changed repeat');

@@ -22,7 +22,7 @@ Databases for these runs came from a scratch copy that registers the message inb
 
 - Confirm the authenticated Messages experience on the deployed site. Both dependencies (0239 and 0240) are now applied after the verified API release; see [primary application evidence](2026-12-28-primary-0240-message-inbox.md).
 - Brentwood Messages is merged; independent exact archive promotion and visual review remain outstanding.
-- A guardian's version of the page is not designed. The wording around safety alerts needs a qualified safeguarding review.
+- A guardian's version followed on [December 29](2026-12-29-guardian-messages-and-page-review.md). The wording around safety alerts needs a qualified safeguarding review.
 
 ## References
 

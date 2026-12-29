@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, scryptSync } from 'node:crypto';
 import test from 'node:test';
 import { createBecomunaClient } from '../../../../packages/sdk/src/index.js';
 import type { paths } from '../../../../packages/sdk/src/generated/schema.js';
@@ -48,10 +48,15 @@ void test(
 
       // Synthetic native accounts: person, account, self grant, verified
       // email, password and native identity, as invitation acceptance makes.
-      async function person(given: string, email: string, password: string) {
+      async function person(
+        given: string,
+        email: string,
+        password: string,
+        storedHash?: string,
+      ) {
         const id = randomUUID();
         const account = randomUUID();
-        const hash = await hashAccessCode(password);
+        const hash = storedHash ?? (await hashAccessCode(password));
         db(
           `INSERT INTO persons(id,given_name,family_name,status) VALUES ('${id}','${given}','Synthetic','active');
            INSERT INTO accounts(id,status) VALUES ('${account}','active');
@@ -76,6 +81,39 @@ void test(
       const anonymous = as();
       // Codes are delivered without waiting on the provider; let them land.
       const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+      // A password kept under the earlier setting moves to the current one the
+      // next time it is used, and not when somebody guesses at it.
+      const EVE_PASSWORD = 'Eve-Original-2026!';
+      const salt = Buffer.from('an earlier stored salt');
+      const earlier = [
+        'scrypt$16384$8$1',
+        salt.toString('base64url'),
+        scryptSync(EVE_PASSWORD, salt, 64, { N: 16_384, r: 8, p: 1 }).toString(
+          'base64url',
+        ),
+      ].join('$');
+      await person('Eve', 'eve@example.test', EVE_PASSWORD, earlier);
+      const eveHash = () =>
+        db(
+          `SELECT credential_hash FROM native_access_credentials WHERE email='eve@example.test'`,
+        ).trim();
+      const eveSignsIn = async (accessCode: string) =>
+        (
+          await anonymous.POST('/api/v1/auth/sessions', {
+            body: { email: 'eve@example.test', accessCode },
+          })
+        ).response.status;
+      assert.equal(await eveSignsIn('Eve-Guessed-2026!'), 401);
+      assert.equal(eveHash(), earlier);
+      assert.deepEqual(
+        await Promise.all([eveSignsIn(EVE_PASSWORD), eveSignsIn(EVE_PASSWORD)]),
+        [201, 201],
+      );
+      const upgraded = eveHash();
+      assert.match(upgraded, /^scrypt\$16384\$8\$5\$/);
+      assert.equal(await eveSignsIn(EVE_PASSWORD), 201);
+      assert.equal(eveHash(), upgraded);
 
       const ADA_PASSWORD = 'Ada-Original-2026!';
       const ada = await person('Ada', 'ada@example.test', ADA_PASSWORD);

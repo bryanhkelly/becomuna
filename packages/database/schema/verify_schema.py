@@ -126,6 +126,8 @@ PRIVATE_EVIDENCE = {
     "material_purchase_retry_keys",
 }
 EXPECTED_TRIGGERS = {
+    # Forward 0240.
+    ("study_groups", "study_groups_class_policy"),
     # Forward 0225.
     ("applications", "applications_declared_birth_date"),
     # Forward 0225.

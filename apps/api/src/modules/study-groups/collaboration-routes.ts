@@ -56,6 +56,7 @@ type GuardianConsent = {
   decision: 'granted' | 'revoked';
   idempotencyKey: string;
 };
+type PolicyPublication = { policyVersion: string; idempotencyKey: string };
 type PolicyBinding = { consentScopeId: string; idempotencyKey: string };
 
 interface SessionRow {
@@ -358,6 +359,34 @@ export function createStudyGroupCollaborationService(database: Database) {
         return { attendanceId };
       });
     },
+    /** An organization manager gives a class's study groups their policy. */
+    publishPolicy(
+      credential: string,
+      classId: string,
+      body: PolicyPublication,
+    ) {
+      return withActor(database, credential, false, async (sql, principal) => {
+        const policyId = deterministicId([
+          'study-group-participation-policy',
+          principal.actorPersonId,
+          classId,
+          body.idempotencyKey,
+        ]);
+        await command(
+          sql,
+          'SELECT becomuna_auth.publish_study_group_participation_policy($1,$2,$3,$4,$5) AS id',
+          [
+            principal.sessionId,
+            principal.digest,
+            classId,
+            policyId,
+            body.policyVersion,
+          ],
+          policyId,
+        );
+        return { policyId };
+      });
+    },
     bindPolicy(credential: string, path: GroupPath, body: PolicyBinding) {
       return withActor(database, credential, false, async (sql, principal) => {
         const event = eventId(
@@ -616,6 +645,32 @@ export function registerStudyGroupCollaborationRoutes(
       service.recordAttendance(
         bearerCredential(request.headers.authorization),
         request.params,
+        request.body,
+      ),
+  );
+  app.post(
+    '/api/v1/classes/:classId/study-group-participation-policies',
+    {
+      schema: {
+        ...shared,
+        operationId: 'publishStudyGroupParticipationPolicy',
+        params: recordSchemaOf({ classId: uuidSchema }),
+        body: recordSchemaOf({
+          policyVersion: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 120,
+            pattern: '\\S',
+          },
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: recordSchemaOf({ policyId: uuidSchema }), ...errors },
+      },
+    },
+    async (request) =>
+      service.publishPolicy(
+        bearerCredential(request.headers.authorization),
+        request.params.classId,
         request.body,
       ),
   );

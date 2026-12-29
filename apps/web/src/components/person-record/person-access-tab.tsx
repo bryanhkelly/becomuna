@@ -50,6 +50,7 @@ const assignableRoles = [
   'safeguarding_team',
   'health_staff',
   'support_coordinator',
+  'finance',
 ] as const;
 type AssignableRole = (typeof assignableRoles)[number];
 

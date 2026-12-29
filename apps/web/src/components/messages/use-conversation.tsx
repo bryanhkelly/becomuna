@@ -1,4 +1,4 @@
-import { Button, Stack, type MenuItem } from '@becomuna/brentwood';
+import { Button, type MenuItem } from '@becomuna/brentwood';
 import type { MessagePane } from '@becomuna/brentwood/pages';
 import { useEffect, useRef, useState } from 'react';
 import { requestErrorMessage } from '../../lib/api-error.js';
@@ -22,7 +22,7 @@ import {
 } from '../../lib/use-messages.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../../lib/use-sdk-mutation.js';
-import { formText, OperationForm } from '../operation-form.js';
+import { MessageReasonForm } from './message-reason-form.js';
 
 type Tool = 'report' | 'hide' | 'concern';
 const toolLabels: Record<Tool, string> = {
@@ -331,62 +331,19 @@ export function useConversation(input: {
     menu: { items, onSelect: select },
     controls:
       tool && target ? (
-        <Stack key={`${tool}:${target.messageId}`}>
-          <OperationForm
-            compact
-            fields={[
-              {
-                name: 'reason',
-                label:
-                  tool === 'hide'
-                    ? 'Moderation reason'
-                    : 'What is wrong with this message?',
-                type: 'textarea',
-                required: true,
-              },
-            ]}
-            submitLabel={tool === 'hide' ? 'Hide message' : 'Send report'}
-            {...(tool === 'hide'
-              ? { submitTone: 'danger' as const }
-              : {
-                  successLabel:
-                    'Reported. People who manage your organization will review it.',
-                })}
-            onSubmit={async (values) => {
-              const reason = formText(values['reason']).trim();
-              const params = {
-                path: { threadId, messageId: target.messageId },
-              };
-              return tool === 'hide'
-                ? unwrap(
-                    await client.POST(
-                      '/api/v1/me/communication-threads/{threadId}/messages/{messageId}/moderation',
-                      {
-                        headers,
-                        params,
-                        body: {
-                          reason,
-                          idempotencyKey: formText(values['idempotencyKey']),
-                        },
-                      },
-                    ),
-                  )
-                : unwrap(
-                    await client.POST(
-                      '/api/v1/me/communication-threads/{threadId}/messages/{messageId}/report',
-                      { headers, params, body: { reason } },
-                    ),
-                  );
-            }}
-            onSuccess={() => {
-              if (tool === 'hide') {
-                setActive(undefined);
-                void history.refetch();
-                void refresh();
-              }
-            }}
-          />
-        </Stack>
+        <MessageReasonForm
+          key={`${tool}:${target.messageId}`}
+          command={tool === 'hide' ? 'hide' : 'report'}
+          threadId={threadId}
+          messageId={target.messageId}
+          onDone={() => {
+            if (tool === 'hide') {
+              setActive(undefined);
+              void history.refetch();
+              void refresh();
+            }
+          }}
+        />
       ) : undefined,
     composer: thread.canPost
       ? {

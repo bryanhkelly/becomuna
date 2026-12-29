@@ -29,8 +29,15 @@ void test(
         await signIn('teacher-a');
         selectOrganization(organizationId);
       };
-      type Role = 'safeguarding_team' | 'health_staff' | 'support_coordinator';
-      const give = (roleCode: Role, scopeKind: 'operation' | 'site') =>
+      type Role =
+        | 'safeguarding_team'
+        | 'health_staff'
+        | 'support_coordinator'
+        | 'finance';
+      const give = (
+        roleCode: Role,
+        scopeKind: 'organization' | 'operation' | 'site',
+      ) =>
         client.POST('/api/v1/organizations/{organizationId}/role-assignments', {
           headers,
           params: { path },
@@ -39,7 +46,8 @@ void test(
             personId: teacherId,
             roleCode,
             scopeKind,
-            scopeId: operationId,
+            scopeId:
+              scopeKind === 'organization' ? organizationId : operationId,
           },
         });
       const programs = () =>
@@ -221,6 +229,23 @@ void test(
       await signInGrace();
       const planned = await plan();
       assert.equal(planned.response.status, 200, JSON.stringify(planned.error));
+
+      // Billing opens to somebody given the finance role, and to no one before.
+      const invoices = async () =>
+        (
+          await client.GET('/api/v1/organizations/{organizationId}/invoices', {
+            headers,
+            params: { path },
+          })
+        ).data?.items.some(
+          (invoice) => invoice.id === 'f1000000-0000-4000-8000-000000000068',
+        );
+      assert.equal(await invoices(), false);
+      await signIn('staff-a');
+      const finance = await give('finance', 'organization');
+      assert.equal(finance.response.status, 201, JSON.stringify(finance.error));
+      await signInGrace();
+      assert.equal(await invoices(), true);
 
       // With two people, reporting turns on, and off again.
       await signIn('staff-a');

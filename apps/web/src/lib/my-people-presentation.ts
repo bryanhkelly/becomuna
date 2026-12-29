@@ -283,6 +283,7 @@ const invitationRoleScopes: Record<string, readonly string[]> = {
   safeguarding_team: ['organization', 'operation'],
   health_staff: ['organization', 'operation'],
   support_coordinator: ['organization', 'operation'],
+  finance: ['organization', 'operation'],
 };
 
 /** The scope kinds a role may be invited to; every kind before a role is chosen. */

@@ -3486,6 +3486,16 @@ try {
             await managerPage
               .getByText('Role end date saved.', { exact: true })
               .waitFor();
+            // The same manager gives a finance role, which opens billing.
+            const financeForm = managerPage.locator('form').filter({
+              has: managerPage.getByRole('button', { name: 'Assign role' }),
+            });
+            await financeForm.getByLabel(/^Role/).selectOption('finance');
+            await financeForm
+              .getByRole('button', { name: 'Assign role' })
+              .click();
+            await managerPage.getByText('Role assigned.').waitFor();
+            await roleList.getByText('Finance', { exact: true }).waitFor();
             await managerPage.reload();
             await managerPage.getByRole('tab', { name: 'Activity' }).click();
             await managerPage
@@ -3506,6 +3516,36 @@ try {
             await inviteContext.close();
             await personal.DELETE('/api/v1/auth/sessions/current');
           }
+          // The same manager sets the policy a guardian agrees to before a
+          // child joins one of this class's study groups.
+          const groupClass = '1000000b-0000-4000-8000-000000000007';
+          await managerPage.goto(
+            new URL(`/classes/${groupClass}`, webUrl).toString(),
+          );
+          await assertWorkspace(managerPage);
+          await managerPage
+            .getByText('None. Only adults can join.', { exact: true })
+            .waitFor();
+          await managerPage
+            .getByLabel('Policy name (required)', { exact: true })
+            .fill('Browser study group rules');
+          const policyForm = managerPage.locator('form').filter({
+            has: managerPage.getByLabel('Policy name (required)', {
+              exact: true,
+            }),
+          });
+          await policyForm
+            .getByRole('button', { name: 'Publish policy', exact: true })
+            .click();
+          await managerPage
+            .getByText('Browser study group rules', { exact: true })
+            .waitFor();
+          await inspect(managerPage, 'manager study group policy', 1440);
+          coverage.push({
+            persona: 'platform-administrator',
+            destination: `/classes/${groupClass}`,
+            check: 'study-group-participation-policy',
+          });
         } finally {
           await managerContext.close();
           await manager.logout();
@@ -5165,6 +5205,42 @@ try {
         fullPage: true,
       });
     }
+    // The same conversation is in Messages, under the child's name: found by
+    // search, read and reported, never answered.
+    await family.goto(webUrl + '/messages');
+    await assertWorkspace(family);
+    await family
+      .getByRole('list', { name: 'Your children' })
+      .getByRole('button', { name: 'Mila Harbor' })
+      .click();
+    await family
+      .getByRole('heading', { name: "Mila's messages with staff" })
+      .waitFor();
+    await family.getByRole('searchbox').fill('robotics');
+    await family.getByRole('button', { name: /Browser robotics kit/ }).click();
+    await family.getByText('Your kit is at the office.').waitFor();
+    await family.getByText(/You can read it, but not reply/).waitFor();
+    assert.equal(
+      await family.getByRole('textbox', { name: /^Write a reply/ }).count(),
+      0,
+      'a guardian does not answer for a child in Messages',
+    );
+    for (const width of [390, 1440]) {
+      await inspect(family, 'guardian messages', width);
+      await family.screenshot({
+        path: evidence + `/guardian-messages-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await family.getByRole('button', { name: 'More actions' }).click();
+    await family.getByRole('menuitem', { name: 'Report a message' }).click();
+    await family.getByRole('button', { name: 'Report this message' }).click();
+    await family
+      .getByRole('textbox', { name: /^What is wrong with this message/ })
+      .fill('Browser guardian report');
+    await family.getByRole('button', { name: 'Send report' }).click();
+    await family.getByText(/^Reported\./).waitFor();
+    coverage.push({ persona: 'guardian', destination: '/messages?child' });
     await openChild('/family/course-changes', 'course-changes', 'Mila Harbor');
     for (const width of [390, 1440]) {
       await inspect(family, 'guardian child page', width);

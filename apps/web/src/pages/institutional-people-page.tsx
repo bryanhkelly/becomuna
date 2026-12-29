@@ -137,6 +137,7 @@ const roleOptions = [
   'safeguarding_team',
   'health_staff',
   'support_coordinator',
+  'finance',
 ].map((value) => ({ value, label: readableCode(value) }));
 
 const inviteRoleOptions = roleOptions.filter(
@@ -146,6 +147,7 @@ const inviteRoleOptions = roleOptions.filter(
       'safeguarding_team',
       'health_staff',
       'support_coordinator',
+      'finance',
     ].includes(option.value) && !option.value.startsWith('credential_'),
 );
 
@@ -661,7 +663,8 @@ export function InstitutionalPeoplePage({
               | 'credential_revoker'
               | 'safeguarding_team'
               | 'health_staff'
-              | 'support_coordinator',
+              | 'support_coordinator'
+              | 'finance',
             scopeKind: draft.scopeKind as
               'organization' | 'operation' | 'site' | 'network' | 'class',
             scopeId: draft.scopeId,
