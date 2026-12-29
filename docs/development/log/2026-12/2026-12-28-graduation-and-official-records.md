@@ -17,7 +17,7 @@ Status: **implemented and checked on disposable databases. `0239-graduation-and-
 
 ## Limitations
 
-- Whether the deployed API server has the pinned Chromium is not confirmed. Without it a download answers 503 with a message to try again; everything else works.
+- The deployed API server had no confirmed Chromium until release `6cefb106` ([December 29](2026-12-29-graduation-browser-and-document-files.md)). Without it a download answers 503 with a message to try again; everything else works.
 - A program has one published list at a time, for all of its students.
 - One subject counts toward one requirement. Course credit values, grade averages and transfer credit remain deferred; a registrar can confirm work done elsewhere with a note.
 
@@ -30,7 +30,6 @@ Status: **implemented and checked on disposable databases. `0239-graduation-and-
 
 ## Remaining work
 
-- Confirm a download on the deployed API.
 
 ## References
 
