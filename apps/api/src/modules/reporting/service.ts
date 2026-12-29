@@ -37,6 +37,39 @@ function isReviewState(value: unknown): value is ReviewState {
 
 export function createReportingService(database: Database) {
   return {
+    participationByLocation(
+      credential: string,
+      organizationId: string,
+      start: string,
+      end: string,
+    ) {
+      return withOrganizationCommand(
+        database,
+        credential,
+        organizationId,
+        true,
+        async (sql) => {
+          const result = await repository.participationByLocation(
+            sql,
+            organizationId,
+            start,
+            end,
+          );
+          return {
+            periodStart: start,
+            periodEndExclusive: end,
+            items: result.rows.map((row) => ({
+              siteId: row.site_id,
+              siteName: row.site_name,
+              joined: Number(row.joined),
+              completed: Number(row.completed),
+              waiting: Number(row.waiting),
+              home: Number(row.home),
+            })),
+          };
+        },
+      );
+    },
     executiveScorecard(
       credential: string,
       organizationId: string,

@@ -50916,6 +50916,101 @@
       "verbs": "Written by set_internal_thread_mark and mark_internal_thread_read",
       "history": "The current state only",
       "security": "No direct table access; other participants are not told"
+    },
+    "person_home_sites": {
+      "domain": "01 Foundation",
+      "meaning": "The home church or community a person chose for themself or a child, with earlier choices",
+      "introduced_by_forward": "0244-participation-by-location.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "chosen_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "ended_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "person_home_sites_validity",
+          "kind": "check",
+          "expression": "ended_at IS NULL OR ended_at >= starts_at"
+        },
+        {
+          "name": "person_home_sites_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "person_home_sites_site_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "site_id"
+          ],
+          "target_table": "sites",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "person_home_sites_chosen_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "chosen_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "One current home per person.",
+        "Nobody confirms it; the site sees only a number in its participation report."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "site_id"
+          ]
+        }
+      ],
+      "verbs": "Choose, change, clear",
+      "history": "Ended rows are kept so a change never alters an earlier report",
+      "security": "No direct table access; written only by governed functions"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

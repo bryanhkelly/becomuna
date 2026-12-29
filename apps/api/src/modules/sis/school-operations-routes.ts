@@ -1513,6 +1513,124 @@ export function registerSchoolOperationsRoutes(
       ),
   );
 
+  const homeSite = {
+    anyOf: [
+      recordSchemaOf({
+        siteId: uuidSchema,
+        siteName: { type: 'string' },
+        organizationName: { type: 'string' },
+      }),
+      { type: 'null' },
+    ],
+  } as const;
+
+  app.get(
+    '/api/v1/me/home-sites',
+    {
+      schema: {
+        operationId: 'listMyHomeSites',
+        summary: 'Read the home church or community of the person and children',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        response: {
+          200: recordSchemaOf({
+            items: {
+              type: 'array',
+              items: recordSchemaOf({
+                personId: uuidSchema,
+                givenName: { type: 'string' },
+                familyName: { type: 'string' },
+                isSelf: { type: 'boolean' },
+                home: homeSite,
+              }),
+            },
+          }),
+          ...commandErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.listMyHomeSites(bearerCredential(request.headers.authorization)),
+  );
+
+  app.get(
+    '/api/v1/me/home-site-choices',
+    {
+      schema: {
+        operationId: 'searchHomeSites',
+        summary: 'Find a church or community to choose as home',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['query'],
+          properties: {
+            query: { type: 'string', minLength: 3, maxLength: 100 },
+          },
+        },
+        response: {
+          200: recordSchemaOf({
+            items: {
+              type: 'array',
+              items: recordSchemaOf({
+                siteId: uuidSchema,
+                siteName: { type: 'string' },
+                organizationName: { type: 'string' },
+                locality: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+              }),
+            },
+          }),
+          ...commandErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.searchHomeSites(
+        bearerCredential(request.headers.authorization),
+        request.query.query,
+      ),
+  );
+
+  app.put(
+    '/api/v1/me/home-sites/:personId',
+    {
+      schema: {
+        operationId: 'setHomeSite',
+        summary: 'Set, change or clear a home church or community',
+        description:
+          'For the person or a child they enroll. The site is not told who chose it; it sees only a number in its participation report.',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['personId'],
+          properties: { personId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['siteId'],
+          properties: { siteId: { anyOf: [uuidSchema, { type: 'null' }] } },
+        },
+        response: {
+          200: recordSchemaOf({
+            personId: uuidSchema,
+            siteId: { anyOf: [uuidSchema, { type: 'null' }] },
+          }),
+          ...commandErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.setHomeSite(
+        bearerCredential(request.headers.authorization),
+        request.params.personId,
+        request.body.siteId,
+      ),
+  );
+
   app.post(
     '/api/v1/me/favorite-sites/:siteId',
     {
