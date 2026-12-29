@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { useMeetingStatusRefresh } from '../lib/use-visible-refresh.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import type { RequestNativeMediaCredential } from '../lib/use-native-media-room.js';
 import { MutationNotice } from './mutation-notice.js';
@@ -30,7 +31,7 @@ export function AppointmentVideo({ eventId }: { eventId: string }) {
       return unwrap(result);
     },
   );
-  const change = useSdkMutation<unknown>();
+  const change = useSdkMutation<unknown>(eventId);
   const requestCredential = useCallback<RequestNativeMediaCredential>(
     async (idempotencyKey, signal) =>
       unwrap(
@@ -43,6 +44,7 @@ export function AppointmentVideo({ eventId }: { eventId: string }) {
   );
 
   const video = status.data;
+  useMeetingStatusRefresh(video !== null, status, video);
   const recording = useMeetingRecording(
     { kind: 'appointment', eventId },
     video?.meetingKind === 'native',

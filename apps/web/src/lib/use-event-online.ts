@@ -1,4 +1,8 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
+import {
+  useMeetingStatusRefresh,
+  useVisibleRefresh,
+} from './use-visible-refresh.js';
 import { unwrap } from './api.js';
 import { useSdkQuery } from './query.js';
 import { useSdkMutation } from './use-sdk-mutation.js';
@@ -22,11 +26,7 @@ export interface EventMeetingLink {
 
 /** Calls `refresh` every ten seconds while `active`. */
 export function useRefreshWhile(active: boolean, refresh: () => Promise<void>) {
-  useEffect(() => {
-    if (!active) return undefined;
-    const timer = setInterval(() => void refresh(), refreshMs);
-    return () => clearInterval(timer);
-  }, [active, refresh]);
+  useVisibleRefresh(active, refresh, refreshMs);
 }
 
 /**
@@ -92,11 +92,12 @@ export function useEventOnline(calendarEventId: string | null) {
   );
   // A person in the waiting room sees when they are let in; organizers see
   // who arrives.
-  useRefreshWhile(
-    video?.admission === 'waiting' && !video.canJoin,
-    status.refetch,
+  useMeetingStatusRefresh(
+    Boolean(calendarEventId) && status.data !== null,
+    status,
+    video,
   );
-  useRefreshWhile(manages, participants.refetch);
+  useRefreshWhile(manages && !participants.loading, participants.refetch);
 
   const refresh = [status.refetch, link.refetch, participants.refetch];
   function run(intent: string, work: () => Promise<unknown>) {
