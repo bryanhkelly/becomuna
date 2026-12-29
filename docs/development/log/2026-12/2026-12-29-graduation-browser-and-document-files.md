@@ -8,6 +8,12 @@ Date: 2026-12-29. Product-owner directed: "do all the things that dont need a de
 - **PDF files on Render**: the API build now installs the pinned headless browser inside `node_modules`, makes one PDF and records the result. A failure never stops the release. `GET /api/v1/health/ready` reports it as `document_files`.
 - **Clearer refusals** when a student record cannot be created: the program is not set up as a school, or the person is not admitted or enrolled.
 
+## Verification
+
+- The graduation journey passed against the production web build, the canonical API and a disposable migrated database, with no blocking accessibility findings at 390 and 1440 px.
+- The API unit suite (447), type checks, migration, architecture and documentation checks passed.
+- The API build was run three ways: normally, as Render with the download refused, and as Render with the browser in place. Each finished; the last made a PDF at build time and again from the built service code.
+
 ## Limitations
 
 - The browser download itself could not run here, because this environment does not allow the download host. A build with the browser already in place, and one where the download was refused, both behaved as intended. The first Render release will show whether it works there.
