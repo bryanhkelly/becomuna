@@ -295,6 +295,16 @@ void test(
         409,
       );
       assert.deepEqual((await declarations(organizationId)).data?.items, []);
+      // Confirming gives the guardian role once, which reading records needs.
+      assert.equal(
+        read(
+          `SELECT count(*) FROM role_assignments ra JOIN roles r ON r.id=ra.role_id
+            JOIN entity_refs e ON e.id=ra.scope_id
+           WHERE ra.person_id='${family.personId}' AND r.code='guardian'
+             AND ra.revoked_at IS NULL AND e.organization_id='${organizationId}'`,
+        ),
+        '1',
+      );
 
       // One authority remains, the one the school confirmed.
       as(family);

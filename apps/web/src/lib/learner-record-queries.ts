@@ -23,6 +23,7 @@ export function useReportCardGrades(operationId: string, learnerId: string) {
               params: {
                 query: {
                   operationId,
+                  learnerId,
                   limit: 50,
                   ...(cursor ? { cursor } : {}),
                 },
@@ -35,10 +36,14 @@ export function useReportCardGrades(operationId: string, learnerId: string) {
 }
 
 /** Certificates and badges one organization issued to the learner. */
-export function useLearnerCredentials(issuerId: string, operationId?: string) {
+export function useLearnerCredentials(
+  issuerId: string,
+  operationId?: string,
+  learnerId?: string,
+) {
   const { client, headers, scopeKey } = useScopedSdk();
   return useSdkQuery(
-    `${scopeKey}:credentials:${issuerId}:${operationId ?? ''}`,
+    `${scopeKey}:credentials:${issuerId}:${operationId ?? ''}:${learnerId ?? ''}`,
     (signal) =>
       iterateCollection<LearnerCredential>(
         async (cursor) =>
@@ -50,6 +55,7 @@ export function useLearnerCredentials(issuerId: string, operationId?: string) {
                 query: {
                   issuerId,
                   ...(operationId ? { operationId } : {}),
+                  ...(learnerId ? { learnerId } : {}),
                   limit: 50,
                   ...(cursor ? { cursor } : {}),
                 },
@@ -57,6 +63,22 @@ export function useLearnerCredentials(issuerId: string, operationId?: string) {
             }),
           ),
         { maxPages: 20, signal },
+      ),
+  );
+}
+
+/** The programs whose records of a child the guardian may read. */
+export function useChildRecordPrograms(learnerId: string) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  return useSdkQuery(
+    `${scopeKey}:child-record-programs:${learnerId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/me/children/{learnerId}/record-programs', {
+          headers,
+          signal,
+          params: { path: { learnerId } },
+        }),
       ),
   );
 }

@@ -37,3 +37,8 @@ export function confirmableScopes(canGrantAll: boolean) {
       key !== 'enrollment' && (canGrantAll || !leaderScopes.includes(key)),
   );
 }
+
+/** Ticked to start with: a confirmed guardian reads the child's records unless
+ * staff decide otherwise. */
+export const startsGranted = (key: GuardianScopeKey) =>
+  key === 'academic_records' || key === 'credentials';

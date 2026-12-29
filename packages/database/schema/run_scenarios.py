@@ -99,6 +99,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "safety_roles_and_reporting.sql",
     ROOT / "schema" / "candidates" / "privileged-role-eligibility-scenario.sql",
     ROOT / "schema" / "candidates" / "study-group-policy-text-scenario.sql",
+    ROOT / "schema" / "scenarios" / "organization_alert_administrators.sql",
     ROOT / "schema" / "scenarios" / "roles_created_when_needed.sql",
     ROOT / "schema" / "scenarios" / "safety_staff_messages.sql",
     ROOT / "schema" / "scenarios" / "room_supervisors.sql",

@@ -18,4 +18,8 @@ INSERT INTO class_grade_checkpoints(id,class_id,code,title,kind)
 VALUES('1000000f-0000-4000-8000-000000000006','1000000f-0000-4000-8000-000000000001','final','Final','final');
 INSERT INTO class_outcomes(id,class_enrollment_id,kind,result,policy_version_id,actor_id,decided_at,grade_checkpoint_id,class_id)
 VALUES('1000000f-0000-4000-8000-000000000007','1000000f-0000-4000-8000-000000000003','grade','{"grade":"A"}','1000000f-0000-4000-8000-000000000005','10000000-0000-4000-8000-000000001003',now(),'1000000f-0000-4000-8000-000000000006','1000000f-0000-4000-8000-000000000001');
+-- The school verified Ruth for the records of Theo, and of Ada.
+INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
+VALUES('1000000f-0000-4000-8000-000000000008','10000000-0000-4000-8000-000000001005','1000000d-0000-4000-8000-000000000070','{"academic_records":true}','10000000-0000-4000-8000-000000001006',now()-interval '1 hour'),
+('1000000f-0000-4000-8000-000000000009','10000000-0000-4000-8000-000000001005','10000000-0000-4000-8000-000000001001','{"academic_records":true}','10000000-0000-4000-8000-000000001006',now()-interval '1 hour');
 COMMIT;

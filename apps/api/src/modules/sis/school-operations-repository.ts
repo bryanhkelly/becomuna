@@ -931,6 +931,46 @@ export function listDiplomaCandidates(sql: Sql, operationId: string) {
   );
 }
 
+export function listMyHomeSites(sql: Sql) {
+  return sql.query<{
+    person_id: string;
+    given_name: string;
+    family_name: string;
+    is_self: boolean;
+    site_id: string | null;
+    site_name: string | null;
+    organization_name: string | null;
+  }>(
+    `SELECT person_id, given_name, family_name, is_self, site_id, site_name, organization_name
+     FROM becomuna_auth.list_my_home_sites()`,
+  );
+}
+
+export function searchHomeSites(sql: Sql, query: string) {
+  return sql.query<{
+    site_id: string;
+    site_name: string;
+    organization_name: string;
+    locality: string | null;
+  }>(
+    `SELECT site_id, site_name, organization_name, locality
+     FROM becomuna_auth.search_home_sites($1)`,
+    [query],
+  );
+}
+
+export function setHomeSite(
+  sql: Sql,
+  actor: { sessionId: string; digest: string },
+  personId: string,
+  siteId: string | null,
+) {
+  return sql.query<{ id: string | null }>(
+    `SELECT becomuna_auth.set_home_site($1,$2,$3,$4) AS id`,
+    [actor.sessionId, actor.digest, personId, siteId],
+  );
+}
+
 export function listMyRelatedSites(sql: Sql) {
   return sql.query<{
     site_id: string;

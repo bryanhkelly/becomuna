@@ -7,6 +7,7 @@ import {
   idempotencyKeySchema as idempotency,
   pageQuerySchema,
   uuidSchema,
+  learnerIdSchema,
 } from '../../foundation/http.js';
 import { sisProjections } from './contracts.js';
 import { createSisService } from './service.js';
@@ -729,6 +730,7 @@ export function registerSisRoutes(
           properties: {
             ...pageQuerySchema.properties,
             operationId: uuidSchema,
+            learnerId: learnerIdSchema,
           },
         },
         response: {
@@ -763,6 +765,7 @@ export function registerSisRoutes(
           properties: {
             ...pageQuerySchema.properties,
             operationId: uuidSchema,
+            learnerId: learnerIdSchema,
           },
         },
         response: {

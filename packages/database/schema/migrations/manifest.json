@@ -2482,6 +2482,39 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0244-family-missing-work and recorded its artifact checksum",
       "skippedMessage": "skipped 0244-family-missing-work; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0245-organization-alert-administrators",
+      "sql": "0245-organization-alert-administrators.sql",
+      "modelSha256": "39148afc5fbfd9ec8978abf91dc05ed87014f9045b39ae4fdd701c76b8cb82e3",
+      "schemaSha256": "6525ad547fd5e140953b656341372c2d26c6540561e833d9570bb5b4cac80569",
+      "artifact": "../forward/0245-organization-alert-administrators.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0245-organization-alert-administrators and recorded its artifact checksum",
+      "skippedMessage": "skipped 0245-organization-alert-administrators; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0246-guardians-read-official-records",
+      "sql": "0246-guardians-read-official-records.sql",
+      "modelSha256": "32c490ff78c2c90b6dd46007f58f967ece802845c8f65a68488ae248daf2a3ef",
+      "schemaSha256": "7e552d4d3681a2d441621a5a8dc312a14609d568497d4a82e57297d0dc178071",
+      "artifact": "../forward/0246-guardians-read-official-records.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0246-guardians-read-official-records and recorded its artifact checksum",
+      "skippedMessage": "skipped 0246-guardians-read-official-records; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0247-participation-by-location",
+      "sql": "0247-participation-by-location.sql",
+      "modelSha256": "32c490ff78c2c90b6dd46007f58f967ece802845c8f65a68488ae248daf2a3ef",
+      "schemaSha256": "30b3b6256b462d7b15793939c05d8a1f276220076fe2d329ac3efe73b2332fe5",
+      "artifact": "../forward/0247-participation-by-location.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0247-participation-by-location and recorded its artifact checksum",
+      "skippedMessage": "skipped 0247-participation-by-location; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { verifiedChild } from '../../foundation/child-records.js';
 import { gradingSettingsOf } from '../../foundation/grading-settings.js';
 import {
   requireOperationWorkspace as requireOperation,
@@ -1438,7 +1439,7 @@ export function createSisService(database: Database) {
     reportCardGrades(
       credential: string,
       operationId: string,
-      query: { limit?: number; cursor?: string },
+      query: { limit?: number; cursor?: string; learnerId?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
       return withWorkspacePrincipal(
@@ -1446,18 +1447,26 @@ export function createSisService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
-          requireOperation(principal, operationId);
+          const child = await verifiedChild(
+            sql,
+            principal,
+            query.learnerId,
+            operationId,
+            'academic_records',
+          );
+          if (!child) requireOperation(principal, operationId);
           if (
-            principal.workspace.siteScoped ||
-            (principal.workspace.operationId &&
-              principal.workspace.operationId !== operationId)
+            !child &&
+            (principal.workspace.siteScoped ||
+              (principal.workspace.operationId &&
+                principal.workspace.operationId !== operationId))
           ) {
             throw new ApiError(404, 'not_found', 'The resource was not found.');
           }
           const result = await repository.reportCardGrades(
             sql,
             operationId,
-            principal.representedPersonId,
+            child ?? principal.representedPersonId,
             fetchLimit,
             after,
           );
@@ -1492,7 +1501,7 @@ export function createSisService(database: Database) {
     transcripts(
       credential: string,
       operationId: string,
-      query: { limit?: number; cursor?: string },
+      query: { limit?: number; cursor?: string; learnerId?: string },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
       return withWorkspacePrincipal(
@@ -1500,12 +1509,20 @@ export function createSisService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
-          requireOperation(principal, operationId);
+          const child = await verifiedChild(
+            sql,
+            principal,
+            query.learnerId,
+            operationId,
+            'academic_records',
+          );
+          if (!child) requireOperation(principal, operationId);
           const result = await repository.transcripts(
             sql,
             operationId,
             fetchLimit,
             after,
+            query.learnerId,
           );
           const page = pageOf(result.rows, limit, (row) => row.id);
           return {

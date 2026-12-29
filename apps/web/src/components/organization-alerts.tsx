@@ -9,6 +9,9 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { DrawerAction } from './drawer-action.js';
 import { formText, OperationForm } from './operation-form.js';
 
+/** A site can share its organization's name, so a site always says it is one. */
+const siteLabel = (name: string) => `Site: ${name}`;
+
 /** Urgent alerts an administrator sends to a site or the whole organization. */
 export function OrganizationAlerts({
   organizationId,
@@ -41,7 +44,7 @@ export function OrganizationAlerts({
   );
   const activeSites = (sites.data?.items ?? [])
     .filter((site) => site.status === 'active')
-    .map((site) => ({ value: site.id, label: site.name }));
+    .map((site) => ({ value: site.id, label: siteLabel(site.name) }));
 
   return (
     <Panel
@@ -123,7 +126,8 @@ export function OrganizationAlerts({
           {
             id: 'site',
             title: 'Sent to',
-            render: (item) => item.siteName ?? 'Whole organization',
+            render: (item) =>
+              item.siteName ? siteLabel(item.siteName) : 'Whole organization',
           },
           {
             id: 'recipients',
