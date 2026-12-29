@@ -1780,7 +1780,11 @@ try {
             .getByRole('link', { name: 'Open study groups' })
             .first()
             .click();
-          await page.waitForURL(opens(destination));
+          await page.waitForURL(
+            (url) =>
+              opens(`/learning/classes/${classId}`)(url) &&
+              url.searchParams.get('view') === 'study-groups',
+          );
           await page
             .getByLabel('Response (required)', { exact: true })
             .selectOption('accept');
