@@ -382,17 +382,22 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
     { type: 'conference_booking', bookingId: id },
     { type: 'conference_class_clash', slotId: id, startsAt },
     ...(['rescheduled', 'cancelled'] as const).flatMap((change) =>
-      (['appointment', 'class_session', 'organization_event'] as const).map(
-        (context) => ({
-          type: 'calendar_change' as const,
-          change,
-          context,
-          eventId: id,
-          classId: id,
-          startsAt,
-          family: false,
-        }),
-      ),
+      (
+        [
+          'appointment',
+          'class_session',
+          'study_group',
+          'organization_event',
+        ] as const
+      ).map((context) => ({
+        type: 'calendar_change' as const,
+        change,
+        context,
+        eventId: id,
+        classId: id,
+        startsAt,
+        family: false,
+      })),
     ),
     {
       type: 'calendar_change',
@@ -402,17 +407,44 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
       startsAt,
       family: false,
     },
-    ...(['appointment', 'class_session', 'organization_event'] as const).map(
-      (context) => ({
-        type: 'calendar_reminder' as const,
-        lead: 'P1D' as const,
-        context,
-        eventId: id,
-        classId: id,
-        startsAt,
-        family: false,
-      }),
-    ),
+    {
+      type: 'calendar_change',
+      change: 'scheduled',
+      context: 'study_group',
+      eventId: id,
+      classId: id,
+      startsAt,
+      family: false,
+    },
+    {
+      type: 'study_group_invited',
+      classId: id,
+      groupId: id,
+      needsPermission: true,
+    },
+    {
+      type: 'study_group_permission_requested',
+      classId: id,
+      groupId: id,
+      learnerId: id,
+    },
+    { type: 'study_group_permission_granted', classId: id, groupId: id },
+    ...(
+      [
+        'appointment',
+        'class_session',
+        'study_group',
+        'organization_event',
+      ] as const
+    ).map((context) => ({
+      type: 'calendar_reminder' as const,
+      lead: 'P1D' as const,
+      context,
+      eventId: id,
+      classId: id,
+      startsAt,
+      family: false,
+    })),
     { type: 'assignment_due', assignmentId: id, classId: id, dueAt: startsAt },
     {
       type: 'work_reopened',

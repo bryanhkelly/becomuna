@@ -585,6 +585,13 @@ try {
       RUNTIME_ROLE: 'becomuna_api_runtime',
       APP_ROLE: 'becomuna_app',
       CORS_ORIGINS: webUrl,
+      // A synthetic hosting binding, matching the study group fixture. No
+      // step joins a room, so nothing is sent to this address.
+      LIVEKIT_URL: 'wss://media.test.invalid/',
+      LIVEKIT_API_KEY: 'browser-regression-key',
+      LIVEKIT_API_SECRET: 'browser-regression-secret-0123456789abcdef',
+      LIVEKIT_OWNER_ORGANIZATION_ID: '10000000-0000-4000-8000-000000000013',
+      LIVEKIT_PROVIDER_CONNECTION_ID: '1000000b-0000-4000-8000-000000000011',
     },
     process.cwd(),
   );
@@ -1714,6 +1721,41 @@ try {
             .getByRole('button', { name: 'Send invitation', exact: true })
             .click();
           await page.getByText('invited', { exact: true }).waitFor();
+          // A session shortly ahead, with hosted video its members can join.
+          const sessionTitle = page.getByLabel('Session title (required)', {
+            exact: true,
+          });
+          const sessionForm = page
+            .locator('form')
+            .filter({ has: sessionTitle });
+          await sessionForm
+            .getByLabel('Calendar (required)', { exact: true })
+            .selectOption({ index: 1 });
+          await sessionTitle.fill('Browser online session');
+          const localTime = (minutes) =>
+            page.evaluate((ahead) => {
+              const at = new Date(Date.now() + ahead * 60_000);
+              const local = at.getTime() - at.getTimezoneOffset() * 60_000;
+              return new Date(local).toISOString().slice(0, 16);
+            }, minutes);
+          await sessionForm
+            .getByLabel('Start (local time) (required)', { exact: true })
+            .fill(await localTime(12));
+          await sessionForm
+            .getByLabel('End (local time) (required)', { exact: true })
+            .fill(await localTime(180));
+          await sessionForm
+            .getByRole('button', { name: 'Schedule session', exact: true })
+            .click();
+          await page
+            .getByRole('heading', { name: 'Browser online session' })
+            .waitFor();
+          await page
+            .getByRole('button', { name: 'Add online video', exact: true })
+            .click();
+          await page
+            .getByRole('button', { name: 'Join meeting', exact: true })
+            .waitFor();
           await page.getByText('No messages yet.', { exact: true }).waitFor();
           await page
             .getByLabel('Message (required)', { exact: true })
@@ -1725,6 +1767,20 @@ try {
             .getByText('Browser instructor discussion prompt.', { exact: true })
             .waitFor();
         } else {
+          // The invitation reached the learner and leads to the group.
+          await page.goto(webUrl + '/notifications');
+          await page
+            .getByRole('main')
+            .getByText('Study group invitation')
+            .first()
+            .waitFor();
+          await inspect(page, 'learner study group invitation notice', 390);
+          await page
+            .getByRole('main')
+            .getByRole('link', { name: 'Open study groups' })
+            .first()
+            .click();
+          await page.waitForURL(opens(destination));
           await page
             .getByLabel('Response (required)', { exact: true })
             .selectOption('accept');
@@ -1736,6 +1792,9 @@ try {
             .click();
           await page
             .getByText('Browser instructor discussion prompt.', { exact: true })
+            .waitFor();
+          await page
+            .getByRole('button', { name: 'Join meeting', exact: true })
             .waitFor();
           // Recovered from #84: read state and a threaded reply are
           // persisted commands, verified in the readback below.

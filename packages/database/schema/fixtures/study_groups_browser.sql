@@ -41,6 +41,11 @@ SELECT '1000000b-0000-4000-8000-000000000010','10000000-0000-4000-8000-000000001
   '10000000-0000-4000-8000-000000001001','instruction','consent','1000000b-0000-4000-8000-00000000000f',
   now()-interval '1 hour',now()+interval '30 days'
 FROM permissions p WHERE p.code='read_learner';
+-- Hosted video for the class's organization. The browser never opens a room, so
+-- no provider is called.
+INSERT INTO provider_connections(id,owner_id,provider,account_key,credential_reference,state,scopes,authorized_by,authorized_at)
+VALUES('1000000b-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000013','native','browser-regression','browser-regression','active','[]',
+  '10000000-0000-4000-8000-000000001003',now());
 -- Only synthetic role assignments are affected. Production policy is unchanged.
 SELECT becomuna_auth.ensure_role_permission(ra.role_id,'manage_delivery')
 FROM role_assignments ra WHERE ra.id='10000006-0000-4000-8000-000000001003';
