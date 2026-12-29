@@ -320,6 +320,15 @@ void test(
       const deniedEnrollments = await enrolledAt(HARBOR_ORG);
       assert.equal(deniedEnrollments.response.status, 404);
       await signIn('staff-a');
+      const submittedNotice = (
+        await client.GET('/api/v1/me/notifications', {
+          params: { query: { limit: 50 } },
+        })
+      ).data?.items.find(
+        (item) => item.payload['applicationId'] === applicationId,
+      );
+      assert.match(submittedNotice?.context?.learnerName ?? '', /^Uma /);
+      assert.equal(submittedNotice?.context?.title, mine.deploymentName);
       // Staff read every class enrollment of their operation by name.
       const listed: string[] = [];
       let after: string | undefined;
@@ -387,6 +396,16 @@ void test(
         '1',
         'the applicant is told about the decision',
       );
+      await signIn('outsider');
+      const decidedNotice = (
+        await client.GET('/api/v1/me/notifications', {
+          params: { query: { limit: 50 } },
+        })
+      ).data?.items.find(
+        (item) => item.payload['event'] === 'admission.decided',
+      );
+      assert.deepEqual(decidedNotice?.context, { title: mine.deploymentName });
+      await signIn('staff-a');
       const decidedQueue = await client.GET(
         '/api/v1/operations/{operationId}/applications',
         {

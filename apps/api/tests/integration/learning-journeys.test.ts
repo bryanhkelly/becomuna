@@ -643,6 +643,20 @@ void test(
       assert.equal(gradebook.response.status, 200);
       assert.equal(gradebook.data?.items.length, 1);
       assert.equal(gradebook.data?.items[0]?.points, '85.000000');
+      const gradeContext = async () =>
+        (
+          await client.GET('/api/v1/me/notifications', {
+            params: { query: { limit: 50 } },
+          })
+        ).data?.items.find(
+          (item) =>
+            item.payload['source'] === 'grade' &&
+            item.payload['evaluationId'] === gradebook.data?.items[0]?.id,
+        )?.context;
+      const ownGrade = await gradeContext();
+      assert.equal(ownGrade?.title, gradebook.data?.items[0]?.title);
+      assert.ok(ownGrade?.className);
+      assert.equal(ownGrade?.learnerName, undefined);
       const classwork = await loadLearnerClasswork(sdkOptions, {
         organizationId: IDS.harbor,
         classId: IDS.classId,
@@ -660,6 +674,9 @@ void test(
       );
       assert.equal(guardianView.response.status, 200);
       assert.equal(guardianView.data?.items.length, 1);
+      const familyGrade = await gradeContext();
+      assert.equal(familyGrade?.title, ownGrade?.title);
+      assert.equal(familyGrade?.learnerName, 'Ada');
       const dependentGrades = await loadDependentGrades(sdkOptions, {
         organizationId: IDS.harbor,
         learnerId: IDS.ada,

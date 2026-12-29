@@ -190,6 +190,17 @@ export async function exerciseReturnsAndKeys({
     ),
     '1',
   );
+  const notices = await client.GET('/api/v1/me/notifications', {
+    params: { query: { limit: 50 } },
+  });
+  assert.equal(
+    notices.data?.items.find(
+      (item) =>
+        item.payload['source'] === 'work_reopened' &&
+        item.payload['assignmentId'] === essay.assignmentId,
+    )?.context?.title,
+    'essay',
+  );
   const second = await submit(essay.assignmentId, 'Second draft');
   assert.equal(second.response.status, 201, JSON.stringify(second.error));
   // One reopening accepts one submission, and its replay.

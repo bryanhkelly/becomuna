@@ -4771,7 +4771,32 @@ void test(
             ownInvitees.data?.items.map((item) => item.personId),
             [secondLearnerId],
           );
+          const moved = await client.POST(
+            '/api/v1/me/calendar/events/{eventId}/change',
+            {
+              ...ownPath,
+              body: {
+                title: ownBody.title,
+                startsAt: new Date(Date.now() + 6 * 86400000).toISOString(),
+                endsAt: new Date(
+                  Date.now() + 6 * 86400000 + 3600000,
+                ).toISOString(),
+                expectedStartsAt: ownBody.startsAt,
+                expectedEndsAt: ownBody.endsAt,
+              },
+            },
+          );
+          assert.equal(moved.response.status, 200, JSON.stringify(moved.error));
           await signIn('permanent-school-learner');
+          const movedFeed = await client.GET('/api/v1/me/notifications', {
+            params: { query: { limit: 50 } },
+          });
+          assert.equal(
+            movedFeed.data?.items.find(
+              (item) => item.payload['eventId'] === ownPath.params.path.eventId,
+            )?.context?.title,
+            ownBody.title,
+          );
           const ownInvited = await client.GET(
             '/api/v1/me/calendar/events/{eventId}',
             ownPath,

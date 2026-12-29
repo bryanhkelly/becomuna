@@ -11,6 +11,7 @@ import {
 const DATABASE = 'becomuna_test_child_safety';
 const organizationId = 'f1000000-0000-4000-8000-000000000001';
 const operationId = 'f1000000-0000-4000-8000-000000000006';
+const enrollmentId = 'f1000000-0000-4000-8000-000000000033';
 const learnerId = 'f1000000-0000-4000-8000-000000000020';
 const teacherId = 'f1000000-0000-4000-8000-000000000021';
 const guardianId = 'f1000000-0000-4000-8000-000000000022';
@@ -59,7 +60,12 @@ void test(
             authorityId,
             guardianId,
             dependentId: learnerId,
-            scope: { custody: true, enrollment: true, health: true },
+            scope: {
+              attendance: true,
+              custody: true,
+              enrollment: true,
+              health: true,
+            },
           },
         },
       );
@@ -240,6 +246,15 @@ void test(
         ]),
         [[custodyHoldId, 'Ada', 'Grace Teacher', evidence, false]],
       );
+      // The reviewer is told who asked and about which child.
+      const asking = (
+        await client.GET('/api/v1/me/notifications', {
+          headers,
+          params: { query: { limit: 50 } },
+        })
+      ).data?.items.find((item) => item.payload['itemId'] === releaseId);
+      assert.equal(asking?.context?.personName, 'Grace Teacher');
+      assert.match(asking?.context?.learnerName ?? '', /^Ada /);
       const lifted = await decide(releaseId, 'approved');
       assert.equal(lifted.response.status, 200, JSON.stringify(lifted.error));
       assert.deepEqual(lifted.data, { releaseId, state: 'approved' });
@@ -271,6 +286,13 @@ void test(
           ),
           `${event} ${state ?? ''}`,
         );
+      const contextOf = async (event: string) =>
+        (
+          await client.GET('/api/v1/me/notifications', {
+            headers,
+            params: { query: { limit: 50 } },
+          })
+        ).data?.items.find((item) => item.payload['event'] === event)?.context;
       await signInGrace();
       await has('custody.release.decided', 'approved');
 
@@ -287,6 +309,10 @@ void test(
       assert.equal(update.response.status, 200, JSON.stringify(update.error));
       await signIn('staff-a');
       await has('health.update.submitted');
+      assert.match(
+        (await contextOf('health.update.submitted'))?.learnerName ?? '',
+        /^Ada /,
+      );
       const decided = await client.POST(
         '/api/v1/guardian-health-updates/{updateId}/decision',
         {
@@ -321,6 +347,72 @@ void test(
       await signIn('guardian-a');
       await has('health.update.reviewed', 'returned');
       await has('health.visit.recorded');
+      assert.equal(
+        (await contextOf('health.visit.recorded'))?.learnerName,
+        'Ada',
+      );
+
+      // An absence, and the answer to its excuse, name the child and the day.
+      await grantAndAcceptRoles(api, {
+        organizationId,
+        operationId,
+        grantor: 'staff-a',
+        grantee: 'guardian-a',
+        personId: guardianId,
+        grants: [
+          {
+            assignmentId: randomUUID(),
+            roleCode: 'guardian',
+            scopeKind: 'operation',
+            scopeId: operationId,
+          },
+        ],
+      });
+      const attendanceDate = new Date().toISOString().slice(0, 10);
+      await signIn('staff-a');
+      const absent = await client.POST('/api/v1/daily-attendance', {
+        headers,
+        body: {
+          enrollmentId,
+          attendanceDate,
+          state: 'absent',
+          presenceIds: [],
+          idempotencyKey: randomUUID(),
+        },
+      });
+      assert.equal(absent.response.status, 200, JSON.stringify(absent.error));
+      await signIn('guardian-a');
+      assert.deepEqual(await contextOf('attendance.absence.recorded'), {
+        learnerName: 'Ada',
+      });
+      const excuse = await client.POST(
+        '/api/v1/daily-attendance/{attendanceId}/excuse-requests',
+        {
+          params: { path: { attendanceId: absent.data?.attendanceId ?? '' } },
+          body: { reason: 'Dentist', idempotencyKey: randomUUID() },
+        },
+      );
+      assert.equal(excuse.response.status, 200, JSON.stringify(excuse.error));
+      await signIn('staff-a');
+      const excused = await client.POST(
+        '/api/v1/attendance-excuses/{requestId}/review',
+        {
+          headers,
+          params: { path: { requestId: excuse.data?.requestId ?? '' } },
+          body: {
+            operationId,
+            decision: 'approved',
+            reason: 'Thank you',
+            idempotencyKey: randomUUID(),
+          },
+        },
+      );
+      assert.equal(excused.response.status, 200, JSON.stringify(excused.error));
+      await signIn('guardian-a');
+      assert.deepEqual(await contextOf('attendance.excuse.reviewed'), {
+        learnerName: 'Ada',
+        day: attendanceDate,
+      });
     } finally {
       await api?.close();
     }

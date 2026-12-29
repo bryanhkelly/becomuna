@@ -65,6 +65,16 @@ void test(
         is(result, 200, 'reads notifications');
         return (result.data?.items ?? []).flatMap((item) => {
           const subject = classifyNotification(item);
+          // Whoever may open the group is told which one it is.
+          if (
+            subject?.type.startsWith('study_group') &&
+            item.state !== 'archived'
+          ) {
+            assert.ok(item.context?.title, `${subject.type} names its group`);
+          }
+          if (subject?.type === 'study_group_permission_requested') {
+            assert.ok(item.context?.learnerName, 'names the child');
+          }
           return subject &&
             item.state !== 'archived' &&
             (subject.type.startsWith('study_group') ||
