@@ -1,5 +1,5 @@
 import { iterateCollection } from '@becomuna/sdk';
-import { useEffect } from 'react';
+import { useVisibleRefresh } from './use-visible-refresh.js';
 import { unwrap } from './api.js';
 import { useSdkQuery, type QueryResult } from './query.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
@@ -9,21 +9,7 @@ export function useMessagePolling(
   query: Pick<QueryResult<unknown>, 'loading' | 'refetch'>,
   enabled = true,
 ) {
-  const { loading, refetch } = query;
-  useEffect(() => {
-    if (!enabled || loading) return;
-    const timer = window.setTimeout(() => {
-      if (!document.hidden && navigator.onLine) void refetch();
-    }, 30_000);
-    function resume() {
-      if (!document.hidden && navigator.onLine) void refetch();
-    }
-    document.addEventListener('visibilitychange', resume);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', resume);
-    };
-  }, [enabled, loading, refetch]);
+  useVisibleRefresh(enabled && !query.loading, query.refetch, 30_000);
 }
 
 export function useMessageInbox() {

@@ -1,9 +1,12 @@
+import { QueryState } from '@becomuna/brentwood';
 import { useCallback } from 'react';
-import { apiHeaders, unwrap } from '../lib/api.js';
+import { apiHeaders, unwrap, unwrapOptional } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import type { RequestNativeMediaCredential } from '../lib/use-native-media-room.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { useMeetingStatusRefresh } from '../lib/use-visible-refresh.js';
+import { requestErrorMessage } from '../lib/api-error.js';
 import { EventVideoPanel } from './event-video-panel.js';
 import { MutationNotice } from './mutation-notice.js';
 
@@ -27,16 +30,16 @@ export function StudyGroupVideo({
     params: { path: { classId, groupId, occurrenceId } },
   };
   const status = useSdkQuery(
-    `${scopeKey}:study-group-video:${occurrenceId}`,
+    `${scopeKey}:study-group-video:${classId}:${groupId}:${occurrenceId}`,
     async (signal) =>
-      unwrap(
+      unwrapOptional(
         await client.GET(
           '/api/v1/classes/{classId}/study-groups/{groupId}/sessions/{occurrenceId}/video',
           { ...request, signal },
         ),
       ),
   );
-  const change = useSdkMutation<unknown>();
+  const change = useSdkMutation<unknown>(occurrenceId);
   const requestCredential = useCallback<RequestNativeMediaCredential>(
     async (idempotencyKey, signal) =>
       unwrap(
@@ -53,7 +56,23 @@ export function StudyGroupVideo({
     [client, context, classId, groupId, occurrenceId],
   );
   const video = status.data;
-  if (!video) return null;
+  useMeetingStatusRefresh(video !== null, status, video);
+  if (!video) {
+    return status.error ? (
+      <QueryState
+        state={{
+          kind: 'error',
+          message: requestErrorMessage(
+            status.error,
+            'Online video could not be loaded.',
+          ),
+        }}
+        onRetry={() => {
+          void status.refetch().catch(() => undefined);
+        }}
+      />
+    ) : null;
+  }
 
   return (
     <EventVideoPanel
