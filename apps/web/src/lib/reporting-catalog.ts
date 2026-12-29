@@ -57,6 +57,7 @@ export type LiveReader =
   | 'supervision'
   | 'calendar-period'
   | 'instructor-review'
+  | 'participation-by-location'
   | 'facilitator-period';
 
 export type ReportDefinition = {
@@ -253,6 +254,18 @@ export const reportCatalog: readonly ReportDefinition[] = [
     'Compare reach by area.',
     ['institution'],
     ['unique_enrolled_learners', 'sites_created_still_active'],
+  ),
+  definition(
+    'participation-by-location',
+    'Participation by location',
+    'network',
+    'Who joins through each location, and how many of its own members take part.',
+    ['institution'],
+    [],
+    {
+      reader: 'participation-by-location',
+      source: 'Current enrollments, applications and home choices',
+    },
   ),
   definition(
     'network-site-performance',

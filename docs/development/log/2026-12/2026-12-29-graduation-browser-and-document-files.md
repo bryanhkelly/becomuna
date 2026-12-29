@@ -17,7 +17,7 @@ Date: 2026-12-29. Product-owner directed: "do all the things that dont need a de
 ## Limitations
 
 - The browser download could not run in the development environment, which does not allow the download host. It was confirmed on Render instead: release `6cefb106` was live at 2026-12-29 07:59 UTC and reported `document_files` as `configured`, so its build made a PDF. No real transcript or diploma has been downloaded there, because primary holds no issued records.
-- No product command creates a `delegated_representation` grant, so a guardian cannot open a child's report cards, transcripts, awards or graduation progress. Copies the school releases to the guardian are the only way today.
+- No product command creates a `delegated_representation` grant, so a guardian cannot open a child's report cards, transcripts, awards or graduation progress. Copies the school releases to the guardian are the only way today. (Superseded the same day by [guardians read official records](2026-12-29-guardians-read-official-records.md).)
 - Official records can be turned on for any program, but only an operation of kind `school` can hold student records. Sites made from the sign-in page are of kind `other`.
 
 ## Remaining work

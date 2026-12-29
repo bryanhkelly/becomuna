@@ -4,14 +4,13 @@ import {
   DirectoryTable,
   DisclosureSection,
   Drawer,
-  EmptyState,
   Notice,
   RecordList,
   RecordRow,
   Stack,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useAcademicTranscripts } from '../../lib/academic-record-queries.js';
 import { unwrap } from '../../lib/api.js';
 import { useCredentialDownload } from '../../lib/credential-download.js';
@@ -21,6 +20,7 @@ import {
   reportCardPeriods,
 } from '../../lib/learner-record-presentation.js';
 import {
+  useChildRecordPrograms,
   useLearnerCredentials,
   useReportCardGrades,
 } from '../../lib/learner-record-queries.js';
@@ -99,7 +99,7 @@ function Transcripts({
   operationId: string;
   learnerId: string;
 }) {
-  const transcripts = useAcademicTranscripts(operationId, 50);
+  const transcripts = useAcademicTranscripts(operationId, 50, learnerId);
   const items = representedRecords(transcripts.data?.items ?? [], learnerId)
     .filter((item) => item.issuedAt)
     .sort((a, b) => (b.issuedAt ?? '').localeCompare(a.issuedAt ?? ''));
@@ -134,11 +134,12 @@ function Credentials({
   operationId: string;
   learnerId: string;
 }) {
-  const credentials = useLearnerCredentials(issuerId, operationId);
+  const credentials = useLearnerCredentials(issuerId, operationId, learnerId);
   const { download, downloadingId, downloadError } = useCredentialDownload(
     issuerId,
     operationId,
     credentials.refetch,
+    learnerId,
   );
   const items = (credentials.data?.items ?? []).filter(
     (item) => item.kind !== null && item.personId === learnerId,
@@ -288,16 +289,56 @@ function RecordsTransfers({
   );
 }
 
+/** One kind of record, for each program that lets this guardian read it. */
+function ChildProgramRecords({
+  learnerId,
+  childName,
+  kind,
+  children,
+}: {
+  learnerId: string;
+  childName: string;
+  kind: 'academicRecords' | 'credentials';
+  children: (program: { operationId: string; issuerId: string }) => ReactNode;
+}) {
+  const programs = useChildRecordPrograms(learnerId);
+  const items = (programs.data?.items ?? []).filter((item) => item[kind]);
+  return (
+    <CollectionState
+      query={{
+        ...programs,
+        data: programs.data && { ...programs.data, complete: true },
+      }}
+      itemCount={items.length}
+      loadingLabel="Loading records."
+      incompleteLabel="More programs may hold records."
+      emptyLabel="Not open to you yet"
+      emptyDescription={`No school has opened these to you for ${childName}. Ask the school to add them to your relationship. A copy it releases to you appears under Released to you.`}
+    >
+      <Stack gap="relaxed">
+        {items.map((item) => (
+          <Stack key={item.operationId}>
+            {items.length > 1 ? (
+              <p>
+                {item.operationName}, {item.issuerName}
+              </p>
+            ) : null}
+            {children(item)}
+          </Stack>
+        ))}
+      </Stack>
+    </CollectionState>
+  );
+}
+
 /**
- * A child's records in one place. Attendance, released copies and transfers
- * are read as the guardian. Report cards, transcripts and awards are issued to
- * the child, so the API returns them only while the account acts for the child.
+ * A child's records in one place, read as the guardian. The school says what
+ * its relationship with the guardian covers, and the API holds to it.
  */
 export function ChildRecords({
   learnerId,
   childName,
   acting,
-  actAs,
   mayReadAttendance,
   mayRequest,
   section,
@@ -307,45 +348,17 @@ export function ChildRecords({
   childName: string;
   /** The account is acting for this child now, rather than for itself. */
   acting: boolean;
-  /** Starts acting for the child, where the account has been allowed to. */
-  actAs?: { pending: boolean; start: () => void } | undefined;
   mayReadAttendance: boolean;
   mayRequest: boolean;
   section: ChildSection;
   onSection: (section: ChildSection) => void;
 }) {
-  const { session, operationId } = useScopedSdk();
-  const issuerId = session?.workspace.organizationId;
   const disclosure = (id: ChildSection) => ({
     id,
     headingLevel: 'h3' as const,
     open: section === id,
     onOpenChange: (next: boolean) => onSection(next ? id : 'overview'),
   });
-  const issued = acting && operationId && issuerId;
-  const notActing = (
-    <EmptyState
-      title="Not open in your own account"
-      description={
-        actAs
-          ? `The school keeps these in ${childName}'s own record. Open them on ${childName}'s behalf.`
-          : 'The school has not opened these to your account. A copy it releases to you appears under Released to you.'
-      }
-      {...(actAs
-        ? {
-            actions: (
-              <Button
-                type="button"
-                loading={actAs.pending}
-                onClick={actAs.start}
-              >
-                Open on {childName}&apos;s behalf
-              </Button>
-            ),
-          }
-        : {})}
-    />
-  );
   return (
     <DashboardPanel title="Records">
       <Stack>
@@ -368,51 +381,81 @@ export function ChildRecords({
           description="Grades finalized for each grading period."
           {...disclosure('report-cards')}
         >
-          {section !== 'report-cards' ? null : issued ? (
-            <ReportCards operationId={operationId} learnerId={learnerId} />
-          ) : (
-            notActing
-          )}
+          {section === 'report-cards' ? (
+            <ChildProgramRecords
+              learnerId={learnerId}
+              childName={childName}
+              kind="academicRecords"
+            >
+              {(program) => (
+                <ReportCards
+                  operationId={program.operationId}
+                  learnerId={learnerId}
+                />
+              )}
+            </ChildProgramRecords>
+          ) : null}
         </DisclosureSection>
         <DisclosureSection
           title="Transcripts"
           description="Transcripts the school has issued."
           {...disclosure('transcripts')}
         >
-          {section !== 'transcripts' ? null : issued ? (
-            <Transcripts operationId={operationId} learnerId={learnerId} />
-          ) : (
-            notActing
-          )}
+          {section === 'transcripts' ? (
+            <ChildProgramRecords
+              learnerId={learnerId}
+              childName={childName}
+              kind="academicRecords"
+            >
+              {(program) => (
+                <Transcripts
+                  operationId={program.operationId}
+                  learnerId={learnerId}
+                />
+              )}
+            </ChildProgramRecords>
+          ) : null}
         </DisclosureSection>
         <DisclosureSection
           title="Graduation"
           description="Progress toward graduating, and any diploma."
           {...disclosure('graduation')}
         >
-          {section !== 'graduation' ? null : issued ? (
-            <LearnerGraduation
-              operationId={operationId}
+          {section === 'graduation' ? (
+            <ChildProgramRecords
               learnerId={learnerId}
-            />
-          ) : (
-            notActing
-          )}
+              childName={childName}
+              kind="academicRecords"
+            >
+              {(program) => (
+                <LearnerGraduation
+                  operationId={program.operationId}
+                  learnerId={learnerId}
+                />
+              )}
+            </ChildProgramRecords>
+          ) : null}
         </DisclosureSection>
         <DisclosureSection
           title="Certificates and badges"
           description="Awards earned, with a copy to download."
           {...disclosure('credentials')}
         >
-          {section !== 'credentials' ? null : issued ? (
-            <Credentials
-              issuerId={issuerId}
-              operationId={operationId}
+          {section === 'credentials' ? (
+            <ChildProgramRecords
               learnerId={learnerId}
-            />
-          ) : (
-            notActing
-          )}
+              childName={childName}
+              kind="credentials"
+            >
+              {(program) => (
+                <Credentials
+                  issuerId={program.issuerId}
+                  operationId={program.operationId}
+                  learnerId={learnerId}
+                />
+              )}
+            </ChildProgramRecords>
+          ) : null}
         </DisclosureSection>
         <DisclosureSection
           title="Released to you"

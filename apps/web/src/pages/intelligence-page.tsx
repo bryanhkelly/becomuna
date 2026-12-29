@@ -43,6 +43,7 @@ import {
   InstructorReviewReport,
 } from './instruction-reports.js';
 import { ExecutiveScorecard } from './executive-scorecard.js';
+import { ParticipationByLocationReport } from '../components/participation-by-location-report.js';
 import { PersonalPeriodReport } from './personal-period-report.js';
 import { useUrlChoice, useUrlText } from '../lib/url-state.js';
 import { recordPath } from '../lib/record-routes.js';
@@ -282,7 +283,11 @@ function SourceReport({
 }: {
   reader: Exclude<
     LiveReader,
-    'progress' | 'calendar-period' | 'instructor-review' | 'facilitator-period'
+    | 'progress'
+    | 'calendar-period'
+    | 'instructor-review'
+    | 'facilitator-period'
+    | 'participation-by-location'
   >;
   classId?: string;
 }) {
@@ -823,6 +828,8 @@ export function StandardReportPage() {
             <InstructorReviewReport key={scopeKey} />
           ) : report.reader === 'facilitator-period' ? (
             <FacilitatorPeriodReport key={scopeKey} />
+          ) : report.reader === 'participation-by-location' ? (
+            <ParticipationByLocationReport key={scopeKey} />
           ) : report.reader === 'calendar-period' ? (
             <PersonalPeriodReport key={scopeKey} />
           ) : report.reader ? (

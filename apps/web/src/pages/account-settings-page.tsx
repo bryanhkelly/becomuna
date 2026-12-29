@@ -119,7 +119,7 @@ const sections = {
   sites: {
     label: 'Saved sites',
     description:
-      'Save a school site and choose whether that site may receive your contact details.',
+      'Choose your home church or community, the sites you follow, and which may receive your contact details.',
     icon: 'site',
     keywords: 'favorite saved sites contact share email phone',
   },

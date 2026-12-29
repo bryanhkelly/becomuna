@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   accountMailbox,
   createAccount,
+  grantAndAcceptRoles,
   offerProgram,
   openClass,
 } from './support/builders.js';
@@ -291,6 +292,118 @@ void test(
       assert.equal(await giveBirthDate('1980-01-01'), 200);
       const leader = await join(southClass.classId, north.personId, northId);
       assert.equal(leader.response.status, 200, JSON.stringify(leader.error));
+
+      // A home church is the person's own choice; nobody confirms it.
+      const setHome = async (personId: string, siteId: string | null) =>
+        (
+          await client.PUT('/api/v1/me/home-sites/{personId}', {
+            params: { path: { personId } },
+            body: { siteId },
+          })
+        ).response.status;
+      const homes = async () =>
+        (await client.GET('/api/v1/me/home-sites')).data?.items.map((item) => [
+          item.personId,
+          item.home?.siteId ?? null,
+        ]);
+      const year = new Date().getUTCFullYear();
+      const counts = async (reader: string, organizationId: string) => {
+        await signIn(reader);
+        const report = await client.GET(
+          '/api/v1/organizations/{organizationId}/reporting/participation-by-location',
+          {
+            headers: { 'X-Becomuna-Organization': organizationId },
+            params: {
+              path: { organizationId },
+              query: { start: `${year - 1}-01-01`, end: `${year + 1}-01-01` },
+            },
+          },
+        );
+        assert.equal(report.response.status, 200, JSON.stringify(report.error));
+        assert.doesNotMatch(JSON.stringify(report.data), /Paul|paul@/);
+        return new Map(
+          report.data?.items.map((item) => [
+            item.siteId,
+            { joined: item.joined, home: item.home },
+          ]),
+        );
+      };
+      const northBefore = await counts('staff-a', northId);
+      as(learner);
+      assert.deepEqual(await homes(), [[learner.personId, null]]);
+      const found = await client.GET('/api/v1/me/home-site-choices', {
+        params: { query: { query: 'fellowship' } },
+      });
+      assert.ok(found.data?.items.some((item) => item.siteId === hall));
+      as({});
+      assert.equal(
+        (await client.GET('/api/v1/me/home-sites')).response.status,
+        401,
+      );
+      assert.equal(
+        (
+          await client.GET('/api/v1/me/home-site-choices', {
+            params: { query: { query: 'fellowship' } },
+          })
+        ).response.status,
+        401,
+      );
+      as(learner);
+      assert.equal(await setHome(parent.personId, hall), 404);
+      assert.equal(await setHome(learner.personId, randomUUID()), 404);
+      assert.equal(await setHome(learner.personId, hall), 200);
+      assert.equal(await setHome(learner.personId, hall), 200);
+      assert.deepEqual(await homes(), [[learner.personId, hall]]);
+
+      // The church counts Paul as its member, once, for what he joined before
+      // choosing it. Where he joined is counted separately.
+      const northAfter = await counts('staff-a', northId);
+      assert.equal(northAfter.get(hall)?.joined, northBefore.get(hall)?.joined);
+      assert.equal(
+        northAfter.get(hall)?.home,
+        (northBefore.get(hall)?.home ?? 0) + 1,
+      );
+
+      // Moving church leaves the earlier church's count as it was.
+      as(learner);
+      assert.equal(await setHome(learner.personId, FIELDS_CAMPUS), 200);
+      assert.deepEqual(await counts('staff-a', northId), northAfter);
+      as(learner);
+      assert.equal(await setHome(learner.personId, null), 200);
+      assert.deepEqual(await homes(), [[learner.personId, null]]);
+      const refused = await client.GET(
+        '/api/v1/organizations/{organizationId}/reporting/participation-by-location',
+        {
+          params: {
+            path: { organizationId: northId },
+            query: { start: `${year}-01-01`, end: `${year + 1}-01-01` },
+          },
+        },
+      );
+      assert.equal(refused.response.status, 404);
+
+      // Someone who leads one location sees that location and no other.
+      const teacher = await signIn('teacher-a');
+      assert.ok(northAfter.size > 1);
+      await grantAndAcceptRoles(api, {
+        organizationId: northId,
+        operationId: HARBOR.operationId,
+        grantor: 'staff-a',
+        grantee: 'teacher-a',
+        personId: teacher.personId,
+        grants: [
+          {
+            assignmentId: randomUUID(),
+            roleCode: 'site_leader',
+            scopeKind: 'site',
+            scopeId: hall,
+          },
+        ],
+      });
+      assert.deepEqual(
+        await counts('teacher-a', northId),
+        new Map([[hall, northAfter.get(hall)]]),
+      );
     } finally {
       await api.close();
     }

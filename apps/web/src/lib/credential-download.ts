@@ -10,6 +10,7 @@ export function useCredentialDownload(
   issuerId: string,
   operationId: string | undefined,
   refresh: () => Promise<void>,
+  learnerId?: string,
 ) {
   const { client, headers } = useScopedSdk();
   const epoch = useQueryEpoch();
@@ -28,7 +29,10 @@ export function useCredentialDownload(
             headers,
             params: {
               path: { issuerId, issuanceId: item.id },
-              query: operationId ? { operationId } : {},
+              query: {
+                ...(operationId ? { operationId } : {}),
+                ...(learnerId ? { learnerId } : {}),
+              },
             },
           },
         ),
