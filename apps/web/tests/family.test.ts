@@ -104,6 +104,37 @@ void test('an authority counts only for its child, its purpose and its dates', (
   assert.equal(authorityPurposes(current.scope), 'Enrollment and requests');
 });
 
+void test('study group notices open the group, or the permission a guardian gives', () => {
+  const group = { classId: 'c', groupId: 'g' };
+  const opens = (subject: Parameters<typeof notificationDestination>[0]) =>
+    notificationDestination(subject, { family: false });
+  assert.equal(
+    opens({ type: 'study_group_invited', ...group, needsPermission: true }),
+    '/learning/classes/c?view=study-groups',
+  );
+  assert.equal(
+    opens({
+      type: 'study_group_permission_requested',
+      ...group,
+      learnerId: 'mila',
+    }),
+    '/family/classes/c/study-groups?learnerId=mila',
+  );
+  const session = {
+    type: 'calendar_change',
+    change: 'scheduled',
+    context: 'study_group',
+    eventId: 'e',
+    classId: 'c',
+    startsAt: '2027-01-04T15:00:00Z',
+  } as const;
+  assert.equal(
+    opens({ ...session, family: false }),
+    '/learning/classes/c?view=study-groups',
+  );
+  assert.equal(opens({ ...session, family: true }), '/family');
+});
+
 void test('family notifications open the part of the child\u2019s page they are about', () => {
   assert.equal(
     notificationDestination(

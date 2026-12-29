@@ -628,6 +628,69 @@ export function authorizeAppointmentMeetingJoin(
   );
 }
 
+/** One study group session, as its routes name it. */
+export interface StudyGroupSessionPath {
+  classId: string;
+  groupId: string;
+  occurrenceId: string;
+}
+
+const studyGroupSession = (
+  command: EventCommand,
+  path: StudyGroupSessionPath,
+) => [
+  command.sessionId,
+  command.digest,
+  path.classId,
+  path.groupId,
+  path.occurrenceId,
+];
+
+export function studyGroupSessionMeetingState(
+  sql: Sql,
+  command: EventCommand,
+  path: StudyGroupSessionPath,
+) {
+  return sql.query<AppointmentMeetingStateRow>(
+    'SELECT * FROM becomuna_auth.study_group_session_meeting_state($1,$2,$3,$4,$5)',
+    studyGroupSession(command, path),
+  );
+}
+
+export function provisionStudyGroupSessionNativeMeeting(
+  sql: Sql,
+  command: EventCommand,
+  path: StudyGroupSessionPath,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.provision_study_group_session_native_meeting($1,$2,$3,$4,$5) AS id',
+    studyGroupSession(command, path),
+  );
+}
+
+export function detachStudyGroupSessionNativeMeeting(
+  sql: Sql,
+  command: EventCommand,
+  path: StudyGroupSessionPath,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.detach_study_group_session_native_meeting($1,$2,$3,$4,$5) AS id',
+    studyGroupSession(command, path),
+  );
+}
+
+export function authorizeStudyGroupSessionMeetingJoin(
+  sql: Sql,
+  command: EventCommand,
+  path: StudyGroupSessionPath,
+  requestId: string,
+) {
+  return sql.query<NativeMeetingJoinRow>(
+    'SELECT * FROM becomuna_auth.authorize_study_group_session_meeting_join($1,$2,$3,$4,$5,$6)',
+    [...studyGroupSession(command, path), requestId],
+  );
+}
+
 // Recordings of a native meeting (0174): an organization event or appointment
 // by its calendar event id, or a Class Session by its occurrence id in the
 // selected workspace.

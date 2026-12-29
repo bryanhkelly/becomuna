@@ -166,6 +166,28 @@ const changeSchema = record({
   associationId: uuidSchema,
 });
 
+/** What someone may do with hosted video now. */
+export const hostedVideoStatus = {
+  meetingKind: { type: 'string', enum: ['none', 'external', 'native'] },
+  canJoin: { type: 'boolean' },
+  canManage: { type: 'boolean' },
+  nativeAvailable: { type: 'boolean' },
+  startsAt: { type: 'string', format: 'date-time' },
+  endsAt: { type: 'string', format: 'date-time' },
+} as const;
+
+/** The short-lived credential that opens one room for one person. */
+export const hostedVideoJoinSchema = record({
+  connectionId: uuidSchema,
+  participation: {
+    type: 'string',
+    enum: ['viewer', 'participant', 'presenter'],
+  },
+  serverUrl: { type: 'string' },
+  participantToken: { type: 'string' },
+  expiresAt: { type: 'string', format: 'date-time' },
+});
+
 /** Appointment video routes. Every route is registered; without the
  * hosting binding, adding and joining answer 503. */
 export function registerAppointmentVideoRoutes(
@@ -190,18 +212,7 @@ export function registerAppointmentVideoRoutes(
         security,
         params: appointment,
         response: {
-          200: record({
-            eventId: uuidSchema,
-            meetingKind: {
-              type: 'string',
-              enum: ['none', 'external', 'native'],
-            },
-            canJoin: { type: 'boolean' },
-            canManage: { type: 'boolean' },
-            nativeAvailable: { type: 'boolean' },
-            startsAt: { type: 'string', format: 'date-time' },
-            endsAt: { type: 'string', format: 'date-time' },
-          }),
+          200: record({ eventId: uuidSchema, ...hostedVideoStatus }),
           ...errors,
         },
       },
@@ -261,16 +272,7 @@ export function registerAppointmentVideoRoutes(
         params: appointment,
         body: record({ idempotencyKey: idempotencyKeySchema }),
         response: {
-          200: record({
-            connectionId: uuidSchema,
-            participation: {
-              type: 'string',
-              enum: ['viewer', 'participant', 'presenter'],
-            },
-            serverUrl: { type: 'string' },
-            participantToken: { type: 'string' },
-            expiresAt: { type: 'string', format: 'date-time' },
-          }),
+          200: hostedVideoJoinSchema,
           ...errors,
         },
       },
