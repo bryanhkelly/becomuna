@@ -227,6 +227,20 @@ void test(
       const markRead = () =>
         client.POST('/api/v1/me/communication-threads/{threadId}/read', thread);
       as(learner);
+      // The notification names the writer and conversation, and stores neither.
+      const messageNotice = async () =>
+        (
+          await client.GET('/api/v1/me/notifications', {
+            headers,
+            params: { query: { limit: 50 } },
+          })
+        ).data?.items.find((item) => item.payload['threadId'] === threadId);
+      const notice = await messageNotice();
+      assert.deepEqual(notice?.context, {
+        personName: 'Theo Lovelace',
+        title: 'Clay',
+      });
+      assert.doesNotMatch(JSON.stringify(notice?.payload), /Theo|Clay/);
       const waiting = await readInbox();
       assert.equal(waiting?.peerId, teacherId);
       assert.equal(waiting?.peerName, 'Theo Lovelace');

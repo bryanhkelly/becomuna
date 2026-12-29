@@ -1621,6 +1621,15 @@ void test(
           '1',
         );
         await signIn('learner-a');
+        const announced = await client.GET('/api/v1/me/notifications', {
+          params: { query: { limit: 50 } },
+        });
+        const announcedContext = announced.data?.items.find(
+          (item) => item.payload['announcementId'] === announcementId,
+        )?.context;
+        assert.equal(announcedContext?.title, announcementBody.title);
+        assert.ok(announcedContext?.className);
+        assert.ok(announcedContext?.personName);
         const visible = await client.GET(
           '/api/v1/classes/{classId}/announcements',
           { params: { path: { classId: IDS.writing } } },

@@ -8,9 +8,11 @@ import {
 import {
   withAttributedPrincipal,
   withCommandAttributionBoundary,
+  withSessionPrincipal,
   withSessionSql,
 } from '../../foundation/context.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
+import { notificationContexts } from './notification-context.js';
 import * as repository from './repository.js';
 
 /**
@@ -173,25 +175,36 @@ export function createCommunicationsService(database: Database) {
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
       // A personal feed needs only the session; it never selects a workspace.
-      return withSessionSql(database, credential, true, async (sql) => {
-        const result = await repository.listNotifications(
-          sql,
-          fetchLimit,
-          after,
-          query.state === 'unread',
-        );
-        const page = pageOf(result.rows, limit, (row) => row.id);
-        return {
-          items: page.items.map((row) => ({
-            id: row.id,
-            kind: row.kind,
-            state: row.state,
-            payload: row.payload,
-            createdAt: instant(row.created_at),
-          })),
-          nextCursor: page.nextCursor,
-        };
-      });
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const result = await repository.listNotifications(
+            sql,
+            fetchLimit,
+            after,
+            query.state === 'unread',
+          );
+          const page = pageOf(result.rows, limit, (row) => row.id);
+          const contexts = await notificationContexts(
+            sql,
+            principal,
+            page.items,
+          );
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              kind: row.kind,
+              state: row.state,
+              payload: row.payload,
+              context: contexts.get(row.id) ?? {},
+              createdAt: instant(row.created_at),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
     summary(credential: string) {
       return withSessionSql(database, credential, true, async (sql) => {

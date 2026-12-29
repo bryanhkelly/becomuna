@@ -39,6 +39,7 @@ The SDK exports this table as `notificationChannelPolicy` and `marketingChannelP
 ## Channel roles
 
 - **In app.** The feed is the system of record for every class except marketing. Read, unread and dismiss state lives there. It is never the only channel for security or emergency content.
+  - It names what a notification is about: who wrote, the class, and the conversation, announcement, event, assignment or graded work. The API reads those names when the feed is read, with the reader's own access; they are never stored in the payload, emailed or pushed. Safety, health, support and custody notices are never named.
 - **Email.**
   - It goes to people who are not in the app, so it says what happened and links to it.
   - It carries the stored title only: no grades, learner names or message text.

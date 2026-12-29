@@ -104937,6 +104937,12 @@ export interface operations {
                             payload: {
                                 [key: string]: unknown;
                             };
+                            /** @description Current names of what the notification is about, limited to what the reader can open. Empty when nothing can be named. */
+                            context?: {
+                                personName?: string;
+                                className?: string;
+                                title?: string;
+                            };
                             /** Format: date-time */
                             createdAt: string;
                         }[];

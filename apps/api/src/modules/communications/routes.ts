@@ -24,6 +24,17 @@ const notificationSchema = {
     kind: { type: 'string' },
     state: { type: 'string', enum: ['unread', 'read', 'archived'] },
     payload: { type: 'object', additionalProperties: true },
+    context: {
+      type: 'object',
+      additionalProperties: false,
+      description:
+        'Current names of what the notification is about, limited to what the reader can open. Empty when nothing can be named.',
+      properties: {
+        personName: { type: 'string' },
+        className: { type: 'string' },
+        title: { type: 'string' },
+      },
+    },
     createdAt: { type: 'string', format: 'date-time' },
   },
 } as const;
