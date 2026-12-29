@@ -2460,6 +2460,16 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0242-password-upgrade-group-policy-and-roles and recorded its artifact checksum",
       "skippedMessage": "skipped 0242-password-upgrade-group-policy-and-roles; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0243-participation-by-location",
+      "sql": "0243-participation-by-location.sql",
+      "modelSha256": "bd30df79e6f653a9ab88202f44c5da7e2f67c697a448d02a90aa855bf8510e2c",
+      "schemaSha256": "30b3b6256b462d7b15793939c05d8a1f276220076fe2d329ac3efe73b2332fe5",
+      "artifact": "../forward/0243-participation-by-location.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0243-participation-by-location and recorded its artifact checksum",
+      "skippedMessage": "skipped 0243-participation-by-location; recorded checksum matches the forward artifact"
     }
   ]
 }
