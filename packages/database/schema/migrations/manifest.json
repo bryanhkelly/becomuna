@@ -2482,6 +2482,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0244-family-missing-work and recorded its artifact checksum",
       "skippedMessage": "skipped 0244-family-missing-work; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0245-organization-alert-administrators",
+      "sql": "0245-organization-alert-administrators.sql",
+      "modelSha256": "39148afc5fbfd9ec8978abf91dc05ed87014f9045b39ae4fdd701c76b8cb82e3",
+      "schemaSha256": "6525ad547fd5e140953b656341372c2d26c6540561e833d9570bb5b4cac80569",
+      "artifact": "../forward/0245-organization-alert-administrators.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0245-organization-alert-administrators and recorded its artifact checksum",
+      "skippedMessage": "skipped 0245-organization-alert-administrators; recorded checksum matches the forward artifact"
     }
   ]
 }

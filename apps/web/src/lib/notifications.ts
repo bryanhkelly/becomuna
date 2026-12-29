@@ -1,5 +1,5 @@
 import type { NotificationItem } from '@becomuna/brentwood';
-import { hasWorkspaceExperience } from '@becomuna/sdk';
+import { classifyNotification, hasWorkspaceExperience } from '@becomuna/sdk';
 import { useEffect, useMemo, useState } from 'react';
 import { unwrap } from './api.js';
 import {
@@ -37,6 +37,30 @@ export function useNotificationAudience(): NotificationAudience {
   return { family: hasWorkspaceExperience(session?.workspace, 'family') };
 }
 
+/** How often a visible shell rereads its notifications. */
+const liveRefreshMs = 120_000;
+
+/**
+ * Rereads when the page becomes visible or focused again and periodically
+ * while it is visible, so notifications created elsewhere reach the shell.
+ */
+function useLiveRefresh(live: boolean, refetch: () => Promise<void>) {
+  useEffect(() => {
+    if (!live) return;
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void refetch();
+    };
+    const timer = window.setInterval(refresh, liveRefreshMs);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [live, refetch]);
+}
+
 /**
  * One page of the personal feed, newest first. The API orders by creation
  * time and filters unread on the server, so pages are already authoritative.
@@ -46,11 +70,13 @@ export function useNotificationFeed(
     limit?: number;
     cursor?: string;
     filter?: NotificationFilter;
+    /** Reread while the shell is open, keeping the list if a reread fails. */
+    live?: boolean;
   } = {},
 ) {
   const { client, organizationHeaders, scopeKey } = useScopedSdk();
   const audience = useNotificationAudience();
-  const { limit = 50, cursor, filter = 'all' } = options;
+  const { limit = 50, cursor, filter = 'all', live = false } = options;
   const query = useSdkQuery(
     feedKey(scopeKey, filter, limit, cursor),
     async (signal) =>
@@ -67,7 +93,9 @@ export function useNotificationFeed(
           },
         }),
       ),
+    { retainOnTransientError: live },
   );
+  useLiveRefresh(live, query.refetch);
   const items = useMemo(
     () =>
       (query.data?.items ?? []).map((item) =>
@@ -77,9 +105,6 @@ export function useNotificationFeed(
   );
   return { ...query, items, nextCursor: query.data?.nextCursor ?? null };
 }
-
-/** How often a visible shell rereads the unread count. */
-const unreadRefreshMs = 120_000;
 
 /**
  * The actor's authoritative unread count. Every consumer shares one cached
@@ -97,23 +122,23 @@ export function useUnreadNotificationCount(options: { live?: boolean } = {}) {
       }),
     ),
   );
-  const { refetch } = query;
-  const live = options.live === true;
-  useEffect(() => {
-    if (!live) return;
-    const refresh = () => {
-      if (document.visibilityState === 'visible') void refetch();
-    };
-    const timer = window.setInterval(refresh, unreadRefreshMs);
-    document.addEventListener('visibilitychange', refresh);
-    window.addEventListener('focus', refresh);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', refresh);
-      window.removeEventListener('focus', refresh);
-    };
-  }, [live, refetch]);
+  useLiveRefresh(options.live === true, query.refetch);
   return { ...query, unread: query.data?.unread };
+}
+
+/**
+ * The person's newest unread urgent alert, for the banner on every page. It
+ * shares the unread feed's first page with the notifications page, so reading
+ * the alert anywhere clears the banner.
+ */
+export function useUnreadUrgentAlert() {
+  const feed = useNotificationFeed({ filter: 'unread', live: true });
+  for (const item of feed.data?.items ?? []) {
+    const subject = classifyNotification(item);
+    if (subject?.type === 'organization_alert' && item.state === 'unread')
+      return { notificationId: item.id, alertId: subject.alertId };
+  }
+  return undefined;
 }
 
 /** Marks a notification read and refreshes the mounted first pages. */

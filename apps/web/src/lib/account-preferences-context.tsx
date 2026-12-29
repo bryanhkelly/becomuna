@@ -66,6 +66,29 @@ export function accessibilityAttributes(
   };
 }
 
+/** The person's own preferences: one shared read for the shell and its pages. */
+function usePreferencesQuery() {
+  const { client, session, scopeKey } = useScopedSdk();
+  const personal = isPersonalContext(session);
+  const key = `${scopeKey}:account-preferences`;
+  const query = useSdkQuery(key, async (signal) =>
+    personal
+      ? unwrap(await client.GET('/api/v1/me/preferences', { signal }))
+      : null,
+  );
+  return { ...query, key };
+}
+
+/** The saved language and time zone, for the shell above the provider. */
+export function useSavedDisplay(): { locale?: string; timeZone?: string } {
+  const saved = usePreferencesQuery().data;
+  if (!saved?.stored) return {};
+  return {
+    locale: saved.locale,
+    ...(saved.timeZone ? { timeZone: saved.timeZone } : {}),
+  };
+}
+
 /**
  * Loads the person's saved preferences once they are signed in to their own
  * account, and applies them: language and region to every date and time,
@@ -77,14 +100,9 @@ export function AccountPreferencesProvider({
 }: {
   children: ReactNode;
 }) {
-  const { client, session, scopeKey } = useScopedSdk();
-  const personal = isPersonalContext(session);
-  const key = `${scopeKey}:account-preferences`;
-  const query = useSdkQuery(key, async (signal) =>
-    personal
-      ? unwrap(await client.GET('/api/v1/me/preferences', { signal }))
-      : null,
-  );
+  const { client } = useScopedSdk();
+  const query = usePreferencesQuery();
+  const { key } = query;
   const preferences = query.data ?? undefined;
   const { appearance, save } = useDeviceAppearance();
 
