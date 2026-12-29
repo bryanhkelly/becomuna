@@ -7,7 +7,11 @@ import { unwrap } from '../lib/api.js';
 import { releasedGradeValue } from '../lib/learner-rules.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
-import { currentGradeLabel, gradeNumber } from '../lib/grading.js';
+import {
+  currentGradeLabel,
+  gradeNumber,
+  missingCountsText,
+} from '../lib/grading.js';
 
 /** Standing from released work, and the class result once it is final. */
 function LearnerCurrentGrade({
@@ -58,6 +62,74 @@ function LearnerCurrentGrade({
   );
 }
 
+/** Work counted as missing that has no released result to show it. */
+function LearnerMissingWork({
+  classId,
+  learnerId,
+}: {
+  classId: string;
+  learnerId: string;
+}) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  const missing = useSdkQuery(
+    `${scopeKey}:missing-work:${classId}:${learnerId}`,
+    (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/learners/{learnerId}/classes/{classId}/missing-work',
+              {
+                headers,
+                signal,
+                params: {
+                  path: { learnerId, classId },
+                  query: { limit: 50, ...(cursor ? { cursor } : {}) },
+                },
+              },
+            ),
+          ),
+        { maxPages: 4, signal },
+      ),
+  );
+  if (!missing.error && !missing.data?.items.length) return null;
+  return (
+    <Panel
+      title="Missing work"
+      description="Past its due time with nothing handed in. Work a teacher has already marked missing is with the released results below."
+    >
+      <CollectionState
+        query={missing}
+        itemCount={missing.data?.items.length ?? 0}
+        loadingLabel="Loading missing work."
+        emptyLabel="No missing work"
+        incompleteLabel="More missing work may exist than is shown here."
+      >
+        <ul className="workspace-list">
+          {missing.data?.items.map((item) => (
+            <li key={item.id}>
+              <strong>{item.title}</strong>
+              <small>
+                {[
+                  item.dueAt
+                    ? `${item.kind === 'assessment' ? 'Closed' : 'Due'} ${dateTime(item.dueAt)}`
+                    : null,
+                  item.maxPoints
+                    ? `Worth ${gradeNumber(item.maxPoints)} points`
+                    : null,
+                  missingCountsText(item.countsAs, item.countsPercent),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </small>
+            </li>
+          ))}
+        </ul>
+      </CollectionState>
+    </Panel>
+  );
+}
+
 export function GradesPanel({
   classId,
   learnerId: selected,
@@ -95,6 +167,7 @@ export function GradesPanel({
   return (
     <Stack>
       <LearnerCurrentGrade classId={classId} learnerId={learnerId} />
+      <LearnerMissingWork classId={classId} learnerId={learnerId} />
       <CollectionState
         query={grades}
         itemCount={grades.data?.items.length ?? 0}
