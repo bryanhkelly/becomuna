@@ -18,10 +18,10 @@ Safeguarding, health and support permissions stay with the separate roles 0230 m
 - All 50 API integration files passed, among them a new study group journey: a teacher is given the role through the API, invites a child, a manager who does not teach the class publishes the policy, the guardian agrees, the child joins, attendance is taken and corrected, and withdrawing the permission closes the group to the child at once.
 - The whole browser regression passed (195 page checks), with a manager publishing the policy from the class page.
 - Study group operations without an accepted request: none left.
+- Applied to primary: [record](2026-12-29-primary-0242-roles-and-study-groups.md).
 
 ## Remaining work
 
-- Not applied to primary yet. It is release first; the product owner authorized applying it once the release is live. It gives existing teachers and registrars permissions they lack today.
 - The `reporting_*` permissions still have no role anybody can be given.
 - Somebody whose only role is finance is not listed as staff in Messages yet; 0241 lists the safety roles only.
 - Guardians see a policy's name, not its text.
