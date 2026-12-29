@@ -29,7 +29,7 @@ The next rules need migration `0224-child-safety-workflows` ([log](../developmen
 
 The next rules need migration `0230-safety-roles-and-reporting` ([log](../development/log/2026-12/2026-12-28-safety-roles-and-reporting.md)):
 
-- A manager of the organization gives three roles, for the whole organization or one program: safeguarding team (safety reports, cases and custody holds), health staff (health updates and visits) and support coordinator (support referrals and plans). Each opens only its own records. None can be given to someone known to be under 18, and who gave it is kept.
+- A manager of the organization gives three roles, for the whole organization or one program: safeguarding team (safety reports, cases and custody holds), health staff (health updates and visits) and support coordinator (support referrals and plans). Each opens only its own records. These and the finance role go only to adults: a birth date in one of the organization's program profiles must show it, and dates that disagree, a date held only by another organization or no date at all are refused. Who gave the role is kept.
 - A program takes safety reports only while safety reporting is on. A manager of the organization turns it on once two people who can sign in are on the program's safeguarding team, recording who reviewed its reporting duties and emergency procedures, in which role and when. Turning it off stops new reports; the team keeps the ones it has.
 
 ## Lifecycle

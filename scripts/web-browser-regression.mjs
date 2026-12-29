@@ -163,6 +163,28 @@ async function inspect(page, label, width) {
   accessibility.push(...findings);
 }
 
+// Records a birth date that shows an adult, on the person record's Access tab.
+async function addAdultProfile(page) {
+  const existing = page
+    .locator('form')
+    .filter({ has: page.getByRole('button', { name: 'Save profile' }) });
+  const added = page
+    .locator('form')
+    .filter({ has: page.getByRole('button', { name: 'Add program profile' }) });
+  await added.waitFor();
+  const correct = (await existing.count()) > 0;
+  const form = correct ? existing.first() : added;
+  await form.getByRole('textbox', { name: /^Birth date/ }).fill('1985-04-12');
+  await form
+    .getByRole('button', {
+      name: correct ? 'Save profile' : 'Add program profile',
+    })
+    .click();
+  await page
+    .getByText(correct ? 'Profile updated.' : 'Program profile added.')
+    .waitFor();
+}
+
 // Opens the production web app as an already opened synthetic native session.
 async function signedInPage(context, opened, organizationId) {
   const page = await context.newPage();
@@ -3554,6 +3576,16 @@ try {
             const financeForm = managerPage.locator('form').filter({
               has: managerPage.getByRole('button', { name: 'Assign role' }),
             });
+            // It waits for a birth date that shows the person is an adult.
+            await financeForm.getByLabel(/^Role/).selectOption('finance');
+            await financeForm
+              .getByRole('button', { name: 'Assign role' })
+              .click();
+            await managerPage
+              .getByText(/^This role is only for adults\./)
+              .waitFor();
+            await inspect(managerPage, 'adult role refusal', 390);
+            await addAdultProfile(managerPage);
             await financeForm.getByLabel(/^Role/).selectOption('finance');
             await financeForm
               .getByRole('button', { name: 'Assign role' })
@@ -6315,6 +6347,7 @@ try {
     const roleForm = managerPage.locator('form').filter({
       has: managerPage.getByRole('button', { name: 'Assign role' }),
     });
+    await addAdultProfile(managerPage);
     await roleForm.getByLabel(/^Role/).selectOption('safeguarding_team');
     await roleForm.getByRole('button', { name: 'Assign role' }).click();
     await managerPage.getByText('Role assigned.').waitFor();

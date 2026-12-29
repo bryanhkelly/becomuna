@@ -97,7 +97,6 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "safety_alerts.sql",
     ROOT / "schema" / "scenarios" / "child_safety_workflows.sql",
     ROOT / "schema" / "scenarios" / "safety_roles_and_reporting.sql",
-    ROOT / "schema" / "candidates" / "privileged-role-eligibility-scenario.sql",
     ROOT / "schema" / "candidates" / "study-group-policy-text-scenario.sql",
     ROOT / "schema" / "scenarios" / "organization_alert_administrators.sql",
     ROOT / "schema" / "scenarios" / "roles_created_when_needed.sql",
@@ -244,10 +243,8 @@ def run_migrated_media_acceptance(maintenance: str) -> None:
         capture_output=True,
     )
     run_curriculum_acceptance(database)
-    # Rehearse the next unregistered role correction only inside its rollback
+    # Rehearse the unregistered policy text only inside its rollback
     # transaction, on the fully migrated catalog as well as the fresh schema.
-    psql_file(ROOT / "schema" / "candidates" / "privileged-role-eligibility-scenario.sql", database)
-    print("privileged-role candidate on migrated chain passed (rolled back)")
     psql_file(ROOT / "schema" / "candidates" / "study-group-policy-text-scenario.sql", database)
     print("study group policy text candidate on migrated chain passed (rolled back)")
     psql_file(ROOT / "schema" / "fixtures" / "api_foundation_seed.sql", database)

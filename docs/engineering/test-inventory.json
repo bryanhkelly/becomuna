@@ -781,13 +781,6 @@
       "note": "Commands and projections under the application role; rolls back."
     },
     {
-      "path": "packages/database/schema/candidates/privileged-role-eligibility-scenario.sql",
-      "layer": "database_function",
-      "disposition": "keep",
-      "dependents": [],
-      "note": "Unregistered privileged role eligibility, authorization, replay and audit rehearsal on fresh and upgraded catalogs; overlay and fixtures roll back."
-    },
-    {
       "path": "packages/database/schema/candidates/study-group-policy-text-scenario.sql",
       "layer": "database_function",
       "disposition": "keep",

@@ -210,6 +210,38 @@ void test(
       );
       await signIn('staff-a');
 
+      // Nobody gets these roles until a birth date here shows an adult.
+      for (const role of [
+        'safeguarding_team',
+        'health_staff',
+        'support_coordinator',
+        'finance',
+      ] as const) {
+        const unknown = await give(
+          role,
+          role === 'finance' ? 'organization' : 'operation',
+        );
+        assert.equal(unknown.response.status, 422, role);
+        assert.match(JSON.stringify(unknown.error), /only for adults/);
+      }
+      const profileId = randomUUID();
+      const born = (birthDate: string) =>
+        client.PUT(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles/{profileId}',
+          {
+            headers,
+            params: { path: { organizationId, operationId, profileId } },
+            body: { personId: teacherId, displayName: 'Grace', birthDate },
+          },
+        );
+      const child = `${new Date().getUTCFullYear() - 10}-01-01`;
+      assert.equal((await born(child)).response.status, 200);
+      assert.equal(
+        (await give('health_staff', 'operation')).response.status,
+        422,
+      );
+      assert.equal((await born('1985-04-12')).response.status, 200);
+
       // Each role opens its own work only.
       const health = await give('health_staff', 'operation');
       assert.equal(health.response.status, 201, JSON.stringify(health.error));
