@@ -4,7 +4,7 @@ Date: 2026-12-29. Product-owner directed: "parents/official guardians (and stude
 
 ## Meaningful changes
 
-- **Migration `0246-guardians-read-official-records`** (release first, not applied to primary). Transcripts, graduation progress, student records, and the transcript and diploma files now accept a guardian the school verified for academic records. The award file accepts one verified for credentials. All use the existing `can_guardian_read_achievement` check; no new rule and no change to any existing authority. `child_record_programs` lists the programs whose records of a child the guardian may read.
+- **Migration `0246-guardians-read-official-records`** (release first, applied to primary at 2026-12-29 22:27:50 UTC). Transcripts, graduation progress, student records, and the transcript and diploma files now accept a guardian the school verified for academic records. The award file accepts one verified for credentials. All use the existing `can_guardian_read_achievement` check; no new rule and no change to any existing authority. `child_record_programs` lists the programs whose records of a child the guardian may read.
 - **API**: `listChildRecordPrograms` is new. Report card grades, transcripts, awards and the award file take an optional `learnerId` for a guardian reading a child's. A child the database does not confirm answers 404.
 - **Family page**: report cards, transcripts, graduation and awards open in the guardian's own account, program by program, with their files. Where the school has not opened them, the page says so and what to ask for.
 - **Confirming a guardian** now opens records without extra steps: "Report cards and academic records" and "Credentials" start ticked, and the guardian role is given with the confirmation. A guardian who made their own account was refused before, because they never received it.
@@ -23,7 +23,7 @@ Date: 2026-12-29. Product-owner directed: "parents/official guardians (and stude
 
 ## Remaining work
 
-- Apply `0243` to primary after its API release, with owner authorization.
+- Hide the official-records switch for programs that are not schools.
 
 ## References
 
