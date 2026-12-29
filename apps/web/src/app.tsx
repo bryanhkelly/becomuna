@@ -75,6 +75,7 @@ import {
   buildPhoneNavigation,
   buildWorkspaceNavigation,
 } from './workspace-navigation.js';
+import { UrgentAlertBanner } from './components/urgent-alert-banner.js';
 import { WorkRunBar } from './components/work-run-bar.js';
 import { moreGroup } from './navigation-model.js';
 import {
@@ -712,6 +713,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
         />
       }
     >
+      <UrgentAlertBanner key={`${scopeKey}:urgent-alert`} />
       <WorkRunBar />
       <AccountPreferencesProvider>{children}</AccountPreferencesProvider>
       <IdleSessionWarning key={scopeKey} />
