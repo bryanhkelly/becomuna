@@ -20,12 +20,12 @@ There is no effective date. A policy applies to groups when it is published, and
 
 - `candidates/study-group-policy-text-scenario.sql` passed on PostgreSQL 18, on the compiled schema and on the migrated chain through 0242. It runs in both places in `npm run db:scenarios`, inside a transaction that rolls back.
 - Six deliberate faults in the candidate (digest unchecked, name accepted, agreed policy replaced, text added later, history open, text mutable) each made it fail.
-- The complete `npm run db:scenarios` suite passed locally on PostgreSQL 18, with this candidate and the 0243 role candidate on both the compiled schema and the migrated chain. Documentation, architecture, migration and schema checks passed. GitHub CI has not run on this revision.
+- The complete `npm run db:scenarios` suite passed locally on PostgreSQL 18, with this candidate and the privileged-role candidate on both the compiled schema and the migrated chain. Documentation, architecture, migration and schema checks passed. GitHub CI has not run on this revision.
 - API, SDK, browser and concurrent-session acceptance have not been written, because the routes wait for the migration.
 
 ## Remaining work
 
-- Coordinator: allocate an id after 0243, then add the table to the logical model, the wrapper and the manifest entry.
+- Coordinator: allocate the next free id (0243 is claimed for study group notices and video, which this must be reconciled with), then add the table to the logical model, the wrapper and the manifest entry.
 - Then the publish, list, decide and history routes with the generated SDK, the class page form with a text field, and the guardian page. Brentwood's `StudyGroupGuardianPage` accepts the text, publication date and history on its branch `claude/dreamy-cerf-pzycul`; it needs review and promotion first.
 
 ## References
