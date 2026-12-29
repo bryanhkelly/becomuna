@@ -17,7 +17,7 @@ Status: **implemented and checked on disposable databases. `0239-graduation-and-
 
 ## Limitations
 
-- Whether the deployed API server has the pinned Chromium is not confirmed. Without it a download answers 503 with a message to try again; everything else works.
+- The deployed API server had no confirmed Chromium until release `6cefb106` ([December 29](2026-12-29-graduation-browser-and-document-files.md)). Without it a download answers 503 with a message to try again; everything else works.
 - A program has one published list at a time, for all of its students.
 - One subject counts toward one requirement. Course credit values, grade averages and transfer credit remain deferred; a registrar can confirm work done elsewhere with a note.
 
@@ -26,11 +26,9 @@ Status: **implemented and checked on disposable databases. `0239-graduation-and-
 - `reference-workflows.test.ts` runs the API as `becomuna_api_runtime`: a repeated subject refused, publishing twice, progress, approval refused and then accepted, a confirmation taken back, a learner and an outsider refused, and real PDF files for a transcript, a released copy and a diploma until it is revoked. `safety-roles.test.ts` covers turning official records on and off. They passed.
 - The API and web unit suites, the database scenarios, the reporting acceptance and the fresh, upgraded and compiled catalog comparison passed.
 - The full browser regression passed on the production build: 10 personas and 193 persona-route checks. A manager turns official records on, and a registrar publishes requirements.
-- **Not run in a browser:** a student's progress and confirmations, the learner's and family's graduation view, and the downloads.
+- A student's progress and confirmations, the learner's view and the downloads were run in a browser on [December 29](2026-12-29-graduation-browser-and-document-files.md).
 
 ## Remaining work
-
-- Confirm a download on the deployed API.
 
 ## References
 
