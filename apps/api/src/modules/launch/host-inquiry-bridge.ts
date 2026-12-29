@@ -105,7 +105,12 @@ export function createHostInquiryBridge(
     // An explicit page binding must resolve within this publication's public
     // form inventory. Keep the single-form case; never silently choose among
     // multiple different forms.
-    const matches = requestedFormId
+    if (
+      requestedFormId !== undefined &&
+      (typeof requestedFormId !== 'string' || !uuid.test(requestedFormId))
+    )
+      return null;
+    const matches = requestedFormId !== undefined
       ? forms.filter((candidate) => candidate.formId === requestedFormId)
       : forms;
     const form = matches.length === 1 ? matches[0] : undefined;

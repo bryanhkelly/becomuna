@@ -129,3 +129,18 @@ void test('multiple public forms require an explicit authorized page binding', a
   assert.match(JSON.stringify(submissions[0]), new RegExp(other.formId));
   assert.match(JSON.stringify(submissions[0]), new RegExp(other.versionId));
 });
+
+void test('a malformed explicit form binding cannot fall back to the only public form', async () => {
+  const { bridge } = setup();
+  assert.equal(await bridge.issue(hostname, publicationId, ''), null);
+  assert.equal(await bridge.issue(hostname, publicationId, 'not-a-uuid'), null);
+  assert.equal(
+    await bridge.issue(
+      hostname,
+      publicationId,
+      '00000000-0000-4000-8000-000000000099',
+    ),
+    null,
+  );
+  assert.ok(await bridge.issue(hostname, publicationId));
+});
