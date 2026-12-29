@@ -13,10 +13,10 @@ The owner directed both changes on main, and settled the competing claims on mig
 - `gradebook_basics.sql` compares the list with the Missing count under every missing-work choice, for assignments and assessments, and refuses an outsider.
 - `reference-workflows.test.ts` (REF-04b) reads the list and refuses other learners, teachers and outsiders.
 - `scripts/pre-push.test.mjs` covers what is linted for a given set of changes. Web tests, typecheck, documentation and architecture checks pass.
+- Primary: 0243 was applied at 2026-12-29 21:36:59 UTC and 0244 at 21:40:39 UTC, after their API releases and as the owner authorized. 244 ledger rows, the checksums, the study group triggers and the function permissions were read back.
 
 ## Remaining work
 
-- Apply 0243 and 0244 to primary once their API releases are live, as the owner authorized.
 - A type change can break the lint of an unchanged file; `verify` finds that, not the hook.
 
 ## References
