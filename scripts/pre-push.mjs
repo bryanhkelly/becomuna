@@ -4,6 +4,7 @@
 // the lint of a file that did not change, and that is found by `verify`.
 import { execFile, execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
