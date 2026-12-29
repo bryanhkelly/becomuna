@@ -404,6 +404,49 @@ export function registerGradebookRoutes(
   );
 
   app.get(
+    '/api/v1/learners/:learnerId/classes/:classId/missing-work',
+    {
+      schema: {
+        operationId: 'listLearnerMissingWork',
+        summary:
+          'Work the class’s rule counts as missing before anyone records it',
+        ...shared,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['learnerId', 'classId'],
+          properties: { learnerId: uuidSchema, classId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: collectionSchemaOf(
+            recordSchemaOf({
+              id: uuidSchema,
+              kind: { type: 'string', enum: ['assignment', 'assessment'] },
+              title: text,
+              dueAt: nullableInstant,
+              maxPoints: nullableText,
+              countsAs: {
+                type: 'string',
+                enum: ['block', 'zero', 'percent', 'exclude'],
+              },
+              countsPercent: nullableText,
+            }),
+          ),
+          ...readErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.learnerMissingWork(
+        bearerCredential(request.headers.authorization),
+        request.params.learnerId,
+        request.params.classId,
+        request.query,
+      ),
+  );
+
+  app.get(
     '/api/v1/classes/:classId/class-result',
     {
       schema: {

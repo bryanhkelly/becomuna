@@ -50920,7 +50920,7 @@
     "person_home_sites": {
       "domain": "01 Foundation",
       "meaning": "The home church or community a person chose for themself or a child, with earlier choices",
-      "introduced_by_forward": "0245-participation-by-location.sql",
+      "introduced_by_forward": "0247-participation-by-location.sql",
       "columns": [
         {
           "name": "id",

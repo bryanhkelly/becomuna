@@ -12,16 +12,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
 done
 [ "$pushes_main" = 1 ] || exit 0
 
-echo "pre-push: checking the database model, migrations and register"
-npm run --silent db:verify
-npm run --silent migrations:check
-
-# The quick checks that most often stop a release after the push.
-echo "pre-push: checking documentation, structure and lint (about a minute)"
-npm run --silent docs:check
-npm run --silent architecture:check
-npm run --silent sdk:prepare >/dev/null
-npm run --silent lint
+# Database, register, documentation, structure and contract checks, and lint for
+# the changed files. About half a minute.
+node scripts/pre-push.mjs
 
 # The compiled schema must load. It needs a disposable PostgreSQL; without
 # one, CI is the only place it runs.

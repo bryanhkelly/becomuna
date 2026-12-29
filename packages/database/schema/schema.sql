@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 82dc86c67f55a5e379858d36e390b9f799031497245c22765dbf3cd7ee1feea2
+-- SHA256: 32c490ff78c2c90b6dd46007f58f967ece802845c8f65a68488ae248daf2a3ef
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -109086,7 +109086,117 @@ BEGIN
      AND EXISTS(SELECT 1 FROM becomuna_auth.appointment_current_native_meeting(e.id,op.operator_id));
 END $$;
 
--- forward/0244-guardians-read-official-records.sql
+-- forward/0244-family-missing-work.sql
+-- The work behind a family's Missing count.
+--
+-- class_current_grade counts work as missing once the class's own rule says so,
+-- before anyone records it. The learner and family read listed recorded results
+-- only, so the count could be higher than the list. This names the rest. It adds
+-- one function and changes nothing that exists, so the running API keeps working.
+
+-- Work counted as missing that has no recorded result. Its conditions are
+-- class_current_grade's own: with the released results marked missing, these
+-- rows add up to missing_count. An item with an unreleased result is in neither.
+-- Who may read is learner_class_current_grade's decision.
+CREATE FUNCTION becomuna_auth.learner_unrecorded_missing_work(
+  p_learner uuid, p_class uuid, p_limit integer, p_after uuid
+) RETURNS TABLE(
+  work_id uuid, kind text, title text, due_at timestamptz, max_points numeric,
+  counts_as text, counts_percent numeric
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  WITH ce AS (
+    SELECT e.* FROM becomuna_auth.learner_class_current_grade(p_learner,p_class) g
+    JOIN public.class_enrollments e ON e.id=g.class_enrollment_id),
+  settings AS (
+    SELECT coalesce((
+      SELECT becomuna_auth.complete_grading_settings(v.rules)
+      FROM public.class_grading_policies b JOIN public.grading_policy_versions v ON v.id=b.policy_version_id
+      WHERE b.class_id=p_class
+      ORDER BY (b.valid_from<=now() AND (b.valid_to IS NULL OR b.valid_to>now())) DESC,b.valid_from DESC LIMIT 1),
+      becomuna_auth.complete_grading_settings('{}')) AS rules),
+  missing AS (
+    SELECT i.id AS work_id,'assignment'::text AS kind,i.title,ar.due_at,i.max_points
+    FROM ce CROSS JOIN settings st
+    JOIN public.evaluations e ON e.class_enrollment_id=ce.id
+    JOIN public.gradebook_items i ON i.id=e.item_id
+    CROSS JOIN LATERAL (
+      SELECT r.id,r.due_at FROM public.assignment_revisions r
+      WHERE r.assignment_id=i.assignment_id AND r.published_at IS NOT NULL
+      ORDER BY r.revision DESC LIMIT 1) ar
+    WHERE NOT EXISTS(SELECT 1 FROM public.evaluation_revisions h WHERE h.evaluation_id=e.id)
+      AND becomuna_auth.assigned_work_is_missing(ar.id,ce.id,ar.due_at,(st.rules->>'missingGraceDays')::integer)
+    UNION ALL
+    SELECT ad.id,'assessment',a.title,ad.closes_at,becomuna_auth.assessment_total_points(ad.assessment_version_id)
+    FROM ce CROSS JOIN settings st
+    JOIN public.assessment_administrations ad ON ad.class_id=ce.class_id
+    JOIN public.assessment_versions av ON av.id=ad.assessment_version_id
+    JOIN public.assessments a ON a.id=av.assessment_id
+    WHERE ad.state IN ('open','closed') AND becomuna_auth.assessment_applies(ad.id,ce.id)
+      AND becomuna_auth.assessment_is_missing(ad.id,ce.id,(st.rules->>'missingGraceDays')::integer)
+      AND NOT EXISTS(SELECT 1 FROM public.evaluations e JOIN public.gradebook_items i ON i.id=e.item_id
+        WHERE i.administration_id=ad.id AND e.class_enrollment_id=ce.id))
+  SELECT m.work_id,m.kind,m.title,m.due_at,m.max_points,
+    st.rules->>'missing',(st.rules->>'missingPercent')::numeric
+  FROM missing m CROSS JOIN settings st
+  WHERE p_after IS NULL OR m.work_id>p_after
+  ORDER BY m.work_id LIMIT greatest(1,least(coalesce(p_limit,50),101))
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.learner_unrecorded_missing_work(uuid,uuid,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.learner_unrecorded_missing_work(uuid,uuid,integer,uuid) TO becomuna_app;
+
+-- forward/0245-organization-alert-administrators.sql
+-- Site alert administrators (0245).
+-- An alert to one site also reaches the administrators responsible for it.
+--
+-- 0140 told only people whose role is at or below the site, so an
+-- administrator of the whole organization, often the sender, was left out.
+-- Anyone whose current role manages the organization over that site is now
+-- told too. An alert to the whole organization already reached everyone.
+CREATE OR REPLACE FUNCTION becomuna_auth.organization_alert_audience(p_organization uuid,p_site uuid)
+RETURNS TABLE(person_id uuid) LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+  WITH members AS (
+    SELECT DISTINCT ra.person_id FROM public.role_assignments ra
+    WHERE ra.revoked_at IS NULL AND ra.valid_from<=now()
+      AND (ra.valid_to IS NULL OR ra.valid_to>now())
+      AND becomuna_auth.organization_of_ref(ra.scope_id)=p_organization
+      AND (p_site IS NULL OR EXISTS (
+        SELECT 1 FROM public.entity_refs site_ref
+        WHERE site_ref.site_id=p_site AND site_ref.kind='site'
+          AND becomuna_auth.scope_covers(site_ref.id,ra.scope_id)))
+    UNION
+    -- Learners enrolled in the organization's classes (under the site).
+    SELECT DISTINCT ce.person_id FROM public.class_enrollments ce
+    JOIN public.entity_refs class_ref ON class_ref.class_id=ce.class_id AND class_ref.kind='class'
+    WHERE ce.state='active' AND ce.starts_at<=now()
+      AND (ce.ends_at IS NULL OR ce.ends_at>now())
+      AND becomuna_auth.organization_of_ref(class_ref.id)=p_organization
+      AND (p_site IS NULL OR EXISTS (
+        SELECT 1 FROM public.entity_refs site_ref
+        WHERE site_ref.site_id=p_site AND site_ref.kind='site'
+          AND becomuna_auth.scope_covers(site_ref.id,class_ref.id)))
+  )
+  SELECT m.person_id FROM members m
+  UNION
+  SELECT ga.guardian_id FROM public.guardian_authorities ga
+  JOIN members m ON m.person_id=ga.dependent_id
+  WHERE ga.revoked_at IS NULL AND ga.valid_from<=now()
+    AND (ga.valid_to IS NULL OR ga.valid_to>now())
+  UNION
+  -- The site's administrators, from a role above the site. Kept out of
+  -- members, so this does not add their guardians.
+  SELECT ra.person_id FROM public.role_assignments ra
+  JOIN public.role_permissions rp ON rp.role_id=ra.role_id
+  JOIN public.permissions perm ON perm.id=rp.permission_id AND perm.code='manage_organization'
+  JOIN public.entity_refs site_ref ON site_ref.site_id=p_site AND site_ref.kind='site'
+  WHERE ra.revoked_at IS NULL AND ra.valid_from<=now()
+    AND (ra.valid_to IS NULL OR ra.valid_to>now())
+    AND becomuna_auth.organization_of_ref(ra.scope_id)=p_organization
+    AND becomuna_auth.scope_covers(ra.scope_id,site_ref.id)
+$$;
+
+-- forward/0246-guardians-read-official-records.sql
 -- A guardian the school has verified reads their child's official records from
 -- their own account: transcripts, graduation progress, diplomas, and the files
 -- of all three. Report card grades and awards already answered a guardian in
@@ -109295,7 +109405,7 @@ BEGIN
   RETURN QUERY SELECT declaration.id, p_authority, p_scope, declaration.confirmed_at;
 END $$;
 
--- forward/0245-participation-by-location.sql
+-- forward/0247-participation-by-location.sql
 -- A person's home church or community, and participation counted by location.
 
 -- Chosen by the person, or by a guardian for a child. Nobody confirms it. It

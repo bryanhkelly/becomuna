@@ -4,7 +4,7 @@ Date: 2026-12-29. Product-owner directed: a "home church" attached to a person t
 
 ## Meaningful changes
 
-- **Migration `0245-participation-by-location`** (adds only, not applied to primary): `person_home_sites` keeps one current home per person and the earlier ones. Neither the app role nor a site reads the table.
+- **Migration `0247-participation-by-location`** (adds only, not applied to primary): `person_home_sites` keeps one current home per person and the earlier ones. Neither the app role nor a site reads the table.
 - **Home church or community** in account settings, under sites: a person finds a site by name and chooses, changes or removes it for themself or a child they enroll. Sign-up does not ask for it.
 - **Participation by location** in the report catalog for organization and site leaders, by calendar year: people who joined through each location, completed, wait now, and members taking part anywhere. A program with no recorded location is its own row.
 - **API**: `listMyHomeSites`, `searchHomeSites`, `setHomeSite`, `getParticipationByLocation`.
