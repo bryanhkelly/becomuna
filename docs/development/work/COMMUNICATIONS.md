@@ -24,7 +24,7 @@ Every slice runs both canonical CI jobs, `verify` and `browser-regression`, on t
 
 ## Integration status
 
-- **History window preparation (December 29):** [receipt-drain and chronological history candidate](../log/2026-12/2026-12-29-message-history-window-candidate.md). The bounded receipt drain is a corrective application slice; the recent history SQL and isolated scenario remain unregistered and unverified. The UUID-order endpoint remains the active contract; no migration or Brentwood promotion is implied.
+- **History window preparation (December 29):** [receipt-drain and chronological history candidate](../log/2026-12/2026-12-29-message-history-window-candidate.md). The bounded receipt drain is a corrective application slice; the unregistered recent history SQL now has fresh and numbered-migration rollback-only scenarios in the disposable runner, awaiting exact CI. The UUID-order endpoint remains the active contract; no migration or Brentwood promotion is implied.
 
 Milestones 2 and 3 are done on main; milestones 4 and 5 are in progress. See the [notification experience log](../log/2026-12/2026-12-17-notification-experience.md).
 
@@ -48,5 +48,5 @@ Milestones 2 and 3 are done on main; milestones 4 and 5 are in progress. See the
 ## Recorded decisions
 
 - **Announcements and alerts (milestone 7, product owner, December 18).** A class's teachers and the organization's administrators post class announcements; enrolled learners and the guardians who follow their learning receive them as activity (Communications category). A replay with the same content returns the announcement and a changed replay is refused. Withdrawing one archives its notifications. Only organization administrators send school-family alerts, to one site or the whole organization; everyone with a role there and their guardians receive them as emergency class: always emailed, never held for quiet hours, and pushed once push exists. Announcements use new tables rather than the unused `announcement` thread kind, which stays unused.
-- **Alert banner and site administrators (product owner, December 29).** An unread urgent alert shows in a banner on every page until the person opens or dismisses it. An alert to one site also reaches the administrators responsible for that site; this is `0245-organization-alert-administrators`, not yet applied to primary ([log](../log/2026-12/2026-12-29-urgent-alert-banner.md)).
+- **Alert banner and site administrators (product owner, December 29).** An unread urgent alert shows in a banner on every page until the person opens or dismisses it. An alert to one site also reaches the administrators responsible for that site; this is `0245-organization-alert-administrators`, applied to primary on December 29 ([log](../log/2026-12/2026-12-29-urgent-alert-banner.md)).
 - **Push (product owner, December 18).** Standard web push with VAPID keys and no third-party push service.

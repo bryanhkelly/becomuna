@@ -90,9 +90,15 @@ SELECT becomuna_auth.decide_message_report(pg_temp.k(611),'fixture-message-11',p
 -- Set only synthetic timestamps under the test owner to force a tie and a
 -- UUID order that disagrees with chronological order.
 RESET ROLE;
-UPDATE communication_messages SET sent_at=(
-  SELECT max(sent_at) FROM communication_messages WHERE thread_id=pg_temp.k(1000))
-WHERE thread_id=pg_temp.k(1000) AND id IN (pg_temp.k(1040),pg_temp.k(1080));
+UPDATE communication_messages
+SET sent_at=CASE
+  WHEN id=pg_temp.k(1001) THEN now()-interval '5 minutes'
+  WHEN id=pg_temp.k(1060) THEN now()-interval '4 minutes'
+  WHEN id=pg_temp.k(1070) THEN now()-interval '3 minutes'
+  ELSE now()-interval '2 minutes'
+END
+WHERE thread_id=pg_temp.k(1000) AND id IN (
+  pg_temp.k(1001),pg_temp.k(1060),pg_temp.k(1070),pg_temp.k(1040),pg_temp.k(1080));
 
 SET LOCAL ROLE becomuna_app;
 DO $$
@@ -135,6 +141,29 @@ BEGIN
       FROM becomuna_auth.list_recent_message_history(pg_temp.k(620),'fixture-message-20',pg_temp.k(1000),2,anchor,pg_temp.k(1040))
         WITH ORDINALITY) IS DISTINCT FROM second_ids THEN
     RAISE EXCEPTION 'new arrival shifted older cursor';
+  END IF;
+
+  -- The cursor is a boundary, not a second authorization lookup on the anchor.
+  PERFORM becomuna_auth.report_thread_message(pg_temp.k(620),'fixture-message-20',
+    pg_temp.k(1000),pg_temp.k(1040),pg_temp.k(1092),'Unkind');
+  PERFORM pg_temp.act(11);
+  PERFORM becomuna_auth.decide_message_report(pg_temp.k(611),'fixture-message-11',pg_temp.k(1),
+    pg_temp.k(1092),true,'Against our rules');
+  PERFORM pg_temp.act(20);
+  IF EXISTS (SELECT 1 FROM becomuna_auth.list_recent_message_history(
+      pg_temp.k(620),'fixture-message-20',pg_temp.k(1000),50,NULL,NULL)
+      WHERE message_id=pg_temp.k(1040))
+    OR (SELECT array_agg(message_id ORDER BY ordinality)
+      FROM becomuna_auth.list_recent_message_history(pg_temp.k(620),'fixture-message-20',
+        pg_temp.k(1000),2,anchor,pg_temp.k(1040)) WITH ORDINALITY) IS DISTINCT FROM second_ids THEN
+    RAISE EXCEPTION 'hidden cursor anchor leaked or shifted the older page';
+  END IF;
+  PERFORM becomuna_auth.mark_internal_message_read(pg_temp.k(620),'fixture-message-20',
+    pg_temp.k(1000),pg_temp.k(1060));
+  IF NOT EXISTS (SELECT 1 FROM becomuna_auth.list_recent_message_history(
+      pg_temp.k(620),'fixture-message-20',pg_temp.k(1000),50,NULL,NULL)
+      WHERE message_id=pg_temp.k(1060) AND NOT unread) THEN
+    RAISE EXCEPTION 'accepted read receipt is missing from chronological readback';
   END IF;
 
   PERFORM pg_temp.refused($q$SELECT * FROM becomuna_auth.list_recent_message_history(

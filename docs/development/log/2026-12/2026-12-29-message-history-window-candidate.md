@@ -13,6 +13,7 @@ Base revision: `8a039211b41fba7c8d29df3844d055f86519a254`.
 
 - Focused receipt suite: 5/5 passed locally with Node 24 native TypeScript stripping (only the temporary test import was changed from .js to .ts for the local runner).
 - The canonical full application checks, lint, formatting, SDK and browser regressions are required on the exact verification ref before main integration.
+- The canonical disposable scenario runner now rehearses the candidate on fresh and numbered-migration catalogs and compares the installed function definitions before and after the rollback. The test forces deterministic timestamps, hides the page anchor, verifies unchanged older paging, and checks accepted read-receipt readback.
 - The SQL candidate and its rollback-only scenario have been authored but not executed: this environment has no PostgreSQL executable or approved isolated target. No migration number, generated artifact, API registry, production pin or production database was changed. The candidate does not change current runtime behavior.
 
 ## Remaining work
