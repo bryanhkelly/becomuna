@@ -1,0 +1,110 @@
+import { useCallback } from 'react';
+import { apiHeaders, unwrap } from '../lib/api.js';
+import { useSdkQuery } from '../lib/query.js';
+import type { RequestNativeMediaCredential } from '../lib/use-native-media-room.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { EventVideoPanel } from './event-video-panel.js';
+import { MutationNotice } from './mutation-notice.js';
+
+/**
+ * Becomuna-hosted video of one study group session. The class's teaching staff
+ * add, remove and present; members who may take part join from 15 minutes
+ * before it starts. Nothing is shown where the organization has no video.
+ */
+export function StudyGroupVideo({
+  classId,
+  groupId,
+  occurrenceId,
+}: {
+  classId: string;
+  groupId: string;
+  occurrenceId: string;
+}) {
+  const { client, context, scopeKey } = useScopedSdk();
+  const request = {
+    headers: apiHeaders(context),
+    params: { path: { classId, groupId, occurrenceId } },
+  };
+  const status = useSdkQuery(
+    `${scopeKey}:study-group-video:${occurrenceId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/classes/{classId}/study-groups/{groupId}/sessions/{occurrenceId}/video',
+          { ...request, signal },
+        ),
+      ),
+  );
+  const change = useSdkMutation<unknown>();
+  const requestCredential = useCallback<RequestNativeMediaCredential>(
+    async (idempotencyKey, signal) =>
+      unwrap(
+        await client.POST(
+          '/api/v1/classes/{classId}/study-groups/{groupId}/sessions/{occurrenceId}/video/join',
+          {
+            headers: apiHeaders(context),
+            signal,
+            params: { path: { classId, groupId, occurrenceId } },
+            body: { idempotencyKey },
+          },
+        ),
+      ),
+    [client, context, classId, groupId, occurrenceId],
+  );
+  const video = status.data;
+  if (!video) return null;
+
+  return (
+    <EventVideoPanel
+      video={{
+        ...video,
+        admissionRequired: false,
+        admission: 'none',
+        participation: video.canManage ? 'presenter' : 'participant',
+      }}
+      pending={change.pending}
+      onAdd={() =>
+        void change.execute(
+          async () =>
+            unwrap(
+              await client.POST(
+                '/api/v1/classes/{classId}/study-groups/{groupId}/sessions/{occurrenceId}/video',
+                request,
+              ),
+            ),
+          {
+            intent: `study-group-video-add:${occurrenceId}`,
+            refresh: [status.refetch],
+          },
+        )
+      }
+      onRemove={() =>
+        void change.execute(
+          async () =>
+            unwrap(
+              await client.POST(
+                '/api/v1/classes/{classId}/study-groups/{groupId}/sessions/{occurrenceId}/video/removal',
+                request,
+              ),
+            ),
+          {
+            intent: `study-group-video-remove:${occurrenceId}`,
+            refresh: [status.refetch],
+          },
+        )
+      }
+      requestCredential={requestCredential}
+      audience="Group members"
+      notice={
+        <MutationNotice
+          error={change.error}
+          refreshError={change.refreshError}
+          accepted={
+            change.accepted ? 'The online video change was saved.' : null
+          }
+        />
+      }
+    />
+  );
+}

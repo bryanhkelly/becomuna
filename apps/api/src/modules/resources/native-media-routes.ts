@@ -12,6 +12,7 @@ import { registerClassSessionNativeMediaJoinRoute } from './native-meeting-join-
 import { createNativeMediaService } from './native-media-service.js';
 import { registerOrganizationEventVideoRoutes } from './organization-event-video.js';
 import { registerAppointmentVideoRoutes } from './appointment-video.js';
+import { registerStudyGroupVideoRoutes } from './study-group-video.js';
 import { registerMeetingRecordingRoutes } from './meeting-recording.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
@@ -75,6 +76,7 @@ export function registerNativeMediaRoutes(
   registerClassSessionNativeMediaJoinRoute(app, database, resolveAccount);
   registerOrganizationEventVideoRoutes(app, database, binding, resolveAccount);
   registerAppointmentVideoRoutes(app, database, binding, resolveAccount);
+  registerStudyGroupVideoRoutes(app, database, binding, resolveAccount);
   registerMeetingRecordingRoutes(app, database, binding);
 
   app.get(
