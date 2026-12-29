@@ -363,6 +363,12 @@ void test(
         );
       };
       await learnerJoins();
+      is(
+        await client.POST(`${video}/removal`, atSession),
+        404,
+        'learner removes video',
+      );
+      is(await client.GET(video, atSession), 200, 'the video is still there');
       await signIn('outsider');
       is(await client.GET(video, atSession), 404, 'outsider reads the video');
       is(await joinVideo(), 404, 'outsider joins the video');
