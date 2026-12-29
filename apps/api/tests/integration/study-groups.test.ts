@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { contextHeaders, grantAndAcceptRoles } from './support/builders.js';
+import { classifyNotification, notificationTitle } from '@becomuna/sdk';
 import {
   disposableRun,
   startDisposableApi,
@@ -37,6 +38,17 @@ void test(
     try {
       api = await startDisposableApi({
         database: 'becomuna_test_study_groups',
+        app: {
+          nativeLiveKitBinding: {
+            ownerOrganizationId: organizationId,
+            providerConnectionId: randomUUID(),
+            configuration: {
+              serverUrl: 'wss://media.test.invalid/',
+              apiKey: 'synthetic-livekit-key',
+              apiSecret: 'synthetic-livekit-secret-0123456789abcdef',
+            },
+          },
+        },
       });
       const { client, signIn } = api;
       const headers = contextHeaders(organizationId, operationId);
@@ -45,6 +57,39 @@ void test(
       const group = `${groups}/{groupId}` as const;
       const key = () => ({ idempotencyKey: randomUUID() });
 
+      /** The titles of what the signed-in person was told and has not settled. */
+      const told = async () => {
+        const result = await client.GET('/api/v1/me/notifications', {
+          params: { query: { limit: 50 } },
+        });
+        is(result, 200, 'reads notifications');
+        return (result.data?.items ?? []).flatMap((item) => {
+          const subject = classifyNotification(item);
+          return subject &&
+            item.state !== 'archived' &&
+            (subject.type.startsWith('study_group') ||
+              ('context' in subject && subject.context === 'study_group'))
+            ? [notificationTitle(subject)]
+            : [];
+        });
+      };
+
+      // Guardians hold the guardian role; notices about a child go to them.
+      await grantAndAcceptRoles(api, {
+        organizationId,
+        operationId,
+        grantor: 'staff-a',
+        grantee: 'guardian-a',
+        personId: guardianId,
+        grants: [
+          {
+            assignmentId: randomUUID(),
+            roleCode: 'guardian',
+            scopeKind: 'operation',
+            scopeId: operationId,
+          },
+        ],
+      });
       // Being given the teacher role is enough to run study groups.
       await grantAndAcceptRoles(api, {
         organizationId,
@@ -121,6 +166,7 @@ void test(
       // The learner's age is not known to be 18, so a guardian decides.
       await signIn('learner-a');
       is(await act('accept', memberId), 404, 'learner joins unpermitted');
+      assert.deepEqual(await told(), ['Study group invitation']);
 
       const policies =
         '/api/v1/classes/{classId}/study-group-participation-policies' as const;
@@ -218,13 +264,19 @@ void test(
           },
         });
       is(await decide('granted', null, 'Other rules'), 404, 'wrong policy');
+      assert.deepEqual(await told(), [
+        'Your permission is needed for a study group',
+      ]);
       is(await decide('granted'), 200, 'guardian agrees');
+      assert.deepEqual(await told(), []);
       const [agreed] = await requests();
       assert.equal(agreed?.participationAllowed, true);
 
       await signIn('learner-a');
       is(await decide('granted', agreed.consentId), 404, 'learner decides');
+      assert.ok((await told()).includes('You can take part in a study group'));
       is(await act('accept', memberId), 200, 'learner joins');
+      assert.deepEqual(await told(), []);
 
       // A session a moment away, so attendance can be taken once it starts.
       await asTeacher();
@@ -234,6 +286,119 @@ void test(
       );
       is(calendars, 200, 'teacher lists calendars');
       const calendarId = calendars.data?.items[0]?.calendarId ?? '';
+
+      // An online session: the teacher adds the video, the learner joins it.
+      const online = await client.POST(`${group}/sessions`, {
+        ...inGroup,
+        body: {
+          calendarId,
+          title: 'Online meeting',
+          startsAt: new Date(Date.now() + 600_000).toISOString(),
+          endsAt: new Date(Date.now() + 1_200_000).toISOString(),
+          ...key(),
+        },
+      });
+      is(online, 200, 'teacher schedules an online session');
+      const onlineId = online.data?.occurrenceId ?? '';
+      const video = `${group}/sessions/{occurrenceId}/video` as const;
+      const atSession = {
+        headers,
+        params: { path: { classId, groupId, occurrenceId: onlineId } },
+      };
+      const joinVideo = (idempotencyKey: string = randomUUID()) =>
+        client.POST(`${video}/join`, {
+          ...atSession,
+          body: { idempotencyKey },
+        });
+      is(await client.POST(video, atSession), 422, 'video before activation');
+      await signIn('staff-a', organizationId);
+      const account = {
+        headers: contextHeaders(organizationId),
+        params: { path: { organizationId } },
+      };
+      is(
+        await client.PUT(
+          '/api/v1/organizations/{organizationId}/native-media',
+          account,
+        ),
+        200,
+        'manager activates video',
+      );
+      is(await client.POST(video, atSession), 404, 'a manager adds video');
+      await signIn('learner-a');
+      assert.deepEqual(await told(), ['Study group session scheduled']);
+      is(await client.POST(video, atSession), 404, 'learner adds video');
+      is(await joinVideo(), 404, 'learner joins before there is video');
+      await signIn('guardian-a');
+      assert.deepEqual(await told(), ['Study group session scheduled']);
+      is(await client.GET(video, atSession), 404, 'guardian reads the video');
+      await asTeacher();
+      const added = await client.POST(video, atSession);
+      is(added, 200, 'teacher adds video');
+      assert.deepEqual((await client.POST(video, atSession)).data, added.data);
+      assert.equal((await joinVideo()).data?.participation, 'presenter');
+      const learnerJoinKey = randomUUID();
+      const learnerJoins = async () => {
+        await signIn('learner-a');
+        const status = await client.GET(video, atSession);
+        is(status, 200, 'learner reads the video');
+        assert.equal(status.data?.canManage, false);
+        assert.equal(status.data.canJoin, true);
+        const result = await joinVideo(learnerJoinKey);
+        is(result, 200, 'learner joins the video');
+        assert.equal(result.data?.participation, 'participant');
+        assert.ok(result.data.participantToken);
+        const calendar = await client.GET('/api/v1/me/calendar', {
+          params: {
+            query: {
+              startsAt: new Date().toISOString(),
+              endsAt: new Date(Date.now() + 3_600_000).toISOString(),
+            },
+          },
+        });
+        assert.equal(
+          calendar.data?.items.find((item) => item.sourceId === onlineId)
+            ?.onlineMeeting,
+          'study_group',
+        );
+      };
+      await learnerJoins();
+      await signIn('outsider');
+      is(await client.GET(video, atSession), 404, 'outsider reads the video');
+      is(await joinVideo(), 404, 'outsider joins the video');
+      await asTeacher();
+      is(
+        await client.POST(`${video}/removal`, atSession),
+        200,
+        'teacher removes video',
+      );
+      assert.equal(
+        (await client.GET(video, atSession)).data?.meetingKind,
+        'none',
+      );
+      is(await joinVideo(), 404, 'joining removed video');
+      const sessions = await client.GET(`${group}/sessions`, inGroup);
+      const head = sessions.data?.items.find(
+        (item) => item.occurrenceId === onlineId,
+      )?.headEventId;
+      is(
+        await client.POST(`${group}/sessions/{occurrenceId}/transitions`, {
+          ...atSession,
+          body: {
+            action: 'cancel',
+            expectedHead: head ?? '',
+            reason: 'Not needed.',
+            ...key(),
+          },
+        }),
+        200,
+        'teacher cancels the online session',
+      );
+      is(await client.POST(video, atSession), 422, 'video when cancelled');
+      await signIn('learner-a');
+      assert.deepEqual(await told(), ['Study group session cancelled']);
+
+      await asTeacher();
       const startsAt = Date.now() + 3000;
       const scheduled = await client.POST(`${group}/sessions`, {
         ...inGroup,

@@ -2462,26 +2462,37 @@
       "skippedMessage": "skipped 0242-password-upgrade-group-policy-and-roles; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0243-guardians-read-official-records",
-      "sql": "0243-guardians-read-official-records.sql",
-      "modelSha256": "50a1f6f46d4b70915e99bbe9093c232515d9f382bb50624aa9942fd743a747cd",
-      "schemaSha256": "7e552d4d3681a2d441621a5a8dc312a14609d568497d4a82e57297d0dc178071",
-      "artifact": "../forward/0243-guardians-read-official-records.sql",
+      "version": "0243-study-group-notices-and-video",
+      "sql": "0243-study-group-notices-and-video.sql",
+      "modelSha256": "39148afc5fbfd9ec8978abf91dc05ed87014f9045b39ae4fdd701c76b8cb82e3",
+      "schemaSha256": "767cc972b11fff4385001fa9d4332a83be3e39c5f4bab00bb50355be6a4ca1bb",
+      "artifact": "../forward/0243-study-group-notices-and-video.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0243-guardians-read-official-records and recorded its artifact checksum",
-      "skippedMessage": "skipped 0243-guardians-read-official-records; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0243-study-group-notices-and-video and recorded its artifact checksum",
+      "skippedMessage": "skipped 0243-study-group-notices-and-video; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0244-participation-by-location",
-      "sql": "0244-participation-by-location.sql",
-      "modelSha256": "50a1f6f46d4b70915e99bbe9093c232515d9f382bb50624aa9942fd743a747cd",
-      "schemaSha256": "30b3b6256b462d7b15793939c05d8a1f276220076fe2d329ac3efe73b2332fe5",
-      "artifact": "../forward/0244-participation-by-location.sql",
+      "version": "0244-guardians-read-official-records",
+      "sql": "0244-guardians-read-official-records.sql",
+      "modelSha256": "66e95e535818b2c66290345a28da831821c5adfcb6346786ac42f62339e9e2e3",
+      "schemaSha256": "7e552d4d3681a2d441621a5a8dc312a14609d568497d4a82e57297d0dc178071",
+      "artifact": "../forward/0244-guardians-read-official-records.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0244-participation-by-location and recorded its artifact checksum",
-      "skippedMessage": "skipped 0244-participation-by-location; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0244-guardians-read-official-records and recorded its artifact checksum",
+      "skippedMessage": "skipped 0244-guardians-read-official-records; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0245-participation-by-location",
+      "sql": "0245-participation-by-location.sql",
+      "modelSha256": "66e95e535818b2c66290345a28da831821c5adfcb6346786ac42f62339e9e2e3",
+      "schemaSha256": "30b3b6256b462d7b15793939c05d8a1f276220076fe2d329ac3efe73b2332fe5",
+      "artifact": "../forward/0245-participation-by-location.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0245-participation-by-location and recorded its artifact checksum",
+      "skippedMessage": "skipped 0245-participation-by-location; recorded checksum matches the forward artifact"
     }
   ]
 }

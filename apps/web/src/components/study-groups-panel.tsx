@@ -14,6 +14,7 @@ import { apiHeaders, createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { StudyGroupVideo } from './study-group-video.js';
 import { StudyGroupCollaboration } from './study-group-collaboration.js';
 import {
   formText,
@@ -735,6 +736,13 @@ function GroupWorkspace({
                 description={`${dateTime(item.startsAt)} – ${dateTime(item.endsAt)} · ${item.state}`}
               >
                 {item.agenda ? <p>{item.agenda}</p> : null}
+                {active && item.state === 'scheduled' ? (
+                  <StudyGroupVideo
+                    classId={classId}
+                    groupId={groupId}
+                    occurrenceId={item.occurrenceId}
+                  />
+                ) : null}
                 {manage && item.state === 'scheduled' && item.headEventId ? (
                   <OperationForm
                     key={item.headEventId}

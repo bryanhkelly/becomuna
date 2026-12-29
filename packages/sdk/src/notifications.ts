@@ -48,7 +48,8 @@ export type NotificationSubject =
     }
   | {
       type: 'calendar_change';
-      change: 'rescheduled' | 'cancelled' | 'invited';
+      /** `scheduled` is sent for study group sessions, `invited` for events. */
+      change: 'scheduled' | 'rescheduled' | 'cancelled' | 'invited';
       context: CalendarNotificationContext;
       eventId: string;
       classId?: string;
@@ -56,6 +57,25 @@ export type NotificationSubject =
       family: boolean;
       /** The event has Becomuna-hosted video. */
       online?: true;
+    }
+  | {
+      type: 'study_group_invited';
+      classId: string;
+      groupId: string;
+      /** A guardian has to agree before the learner can join. */
+      needsPermission: boolean;
+    }
+  | {
+      /** Sent to the guardians of an invited child. */
+      type: 'study_group_permission_requested';
+      classId: string;
+      groupId: string;
+      learnerId: string;
+    }
+  | {
+      type: 'study_group_permission_granted';
+      classId: string;
+      groupId: string;
     }
   | {
       type: 'calendar_reminder';
@@ -267,6 +287,7 @@ export type NotificationType = NotificationSubject['type'];
 const calendarContexts = [
   'appointment',
   'class_session',
+  'study_group',
   'organization_event',
 ] as const;
 /** What a calendar notice is about. */
@@ -402,6 +423,24 @@ export const notificationTypes: Readonly<
     kind: 'workflow',
     producerKey: { field: 'event', value: 'calendar.event.changed' },
     category: 'Schedule',
+    messageClass: 'action_required',
+  },
+  study_group_invited: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'study_group.invited' },
+    category: 'Learning',
+    messageClass: 'action_required',
+  },
+  study_group_permission_requested: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'study_group.permission.requested' },
+    category: 'Learning',
+    messageClass: 'action_required',
+  },
+  study_group_permission_granted: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'study_group.permission.granted' },
+    category: 'Learning',
     messageClass: 'action_required',
   },
   calendar_reminder: {
@@ -883,7 +922,12 @@ export function classifyNotification(notification: {
     const startsAt = text(payload['startsAt']);
     const classId = text(payload['classId']);
     if (!context || !eventId || !startsAt) return undefined;
-    if (context === 'class_session' && !classId) return undefined;
+    if (
+      (context === 'class_session' || context === 'study_group') &&
+      !classId
+    ) {
+      return undefined;
+    }
     const common = {
       context,
       eventId,
@@ -901,11 +945,39 @@ export function classifyNotification(notification: {
       return lead ? { type: 'calendar_reminder', lead, ...common } : undefined;
     }
     const change = oneOf(payload['change'], [
+      'scheduled',
       'rescheduled',
       'cancelled',
       'invited',
     ] as const);
     return change ? { type: 'calendar_change', change, ...common } : undefined;
+  }
+  if (kind === 'workflow' && event?.startsWith('study_group.')) {
+    const classId = text(payload['classId']);
+    const groupId = text(payload['groupId']);
+    if (!classId || !groupId) return undefined;
+    if (event === 'study_group.invited') {
+      return {
+        type: 'study_group_invited',
+        classId,
+        groupId,
+        needsPermission: payload['needsPermission'] === true,
+      };
+    }
+    if (event === 'study_group.permission.requested') {
+      const learnerId = text(payload['learnerId']);
+      return learnerId
+        ? {
+            type: 'study_group_permission_requested',
+            classId,
+            groupId,
+            learnerId,
+          }
+        : undefined;
+    }
+    return event === 'study_group.permission.granted'
+      ? { type: 'study_group_permission_granted', classId, groupId }
+      : undefined;
   }
   if (kind === 'workflow' && event === 'attendance.excuse.reviewed') {
     const requestId = text(payload['requestId']);
@@ -1290,6 +1362,7 @@ const enrollmentTitles: Record<EnrollmentNotificationState, string> = {
 const calendarSubjectNames: Record<CalendarNotificationContext, string> = {
   appointment: 'Appointment',
   class_session: 'Class session',
+  study_group: 'Study group session',
   organization_event: 'Event',
 };
 
@@ -1307,6 +1380,12 @@ export function notificationTitle(subject: NotificationSubject): string {
       return 'Conference booked';
     case 'conference_class_clash':
       return 'Class clashes with your conference';
+    case 'study_group_invited':
+      return 'Study group invitation';
+    case 'study_group_permission_requested':
+      return 'Your permission is needed for a study group';
+    case 'study_group_permission_granted':
+      return 'You can take part in a study group';
     case 'calendar_change':
       if (subject.change === 'invited') return 'Event invitation';
       return `${calendarSubjectNames[subject.context]} ${subject.change}`;
