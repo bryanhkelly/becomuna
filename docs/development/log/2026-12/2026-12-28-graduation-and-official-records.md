@@ -26,7 +26,7 @@ Status: **implemented and checked on disposable databases. `0239-graduation-and-
 - `reference-workflows.test.ts` runs the API as `becomuna_api_runtime`: a repeated subject refused, publishing twice, progress, approval refused and then accepted, a confirmation taken back, a learner and an outsider refused, and real PDF files for a transcript, a released copy and a diploma until it is revoked. `safety-roles.test.ts` covers turning official records on and off. They passed.
 - The API and web unit suites, the database scenarios, the reporting acceptance and the fresh, upgraded and compiled catalog comparison passed.
 - The full browser regression passed on the production build: 10 personas and 193 persona-route checks. A manager turns official records on, and a registrar publishes requirements.
-- **Not run in a browser:** a student's progress and confirmations, the learner's and family's graduation view, and the downloads.
+- A student's progress and confirmations, the learner's view and the downloads were run in a browser on [December 29](2026-12-29-graduation-browser-and-document-files.md).
 
 ## Remaining work
 

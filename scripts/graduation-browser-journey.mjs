@@ -1,0 +1,251 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath, URL } from 'node:url';
+
+const ada = '10000000-0000-4000-8000-000000001001';
+const theo = '1000000d-0000-4000-8000-000000000070';
+
+/** A datetime-local value some days from now, in the browser's own zone. */
+const localTime = (page, days) =>
+  page.evaluate((offset) => {
+    const date = new Date(Date.now() + offset * 86_400_000);
+    date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+    return date.toISOString().slice(0, 16);
+  }, days);
+
+/**
+ * A registrar opens two official records, confirms what credits cannot show
+ * and takes one back, approves a graduation, and issues a transcript and a
+ * diploma. The learner reads the same progress, a guardian is not shown it, and
+ * every file is a real PDF. Requirements are already published.
+ */
+export async function runGraduationJourney({
+  database,
+  webUrl,
+  evidence,
+  openPage,
+  assertWorkspace,
+  inspect,
+  coverage,
+  visited,
+}) {
+  const psql = (...args) =>
+    execFileSync(
+      'psql',
+      ['-d', database, '-v', 'ON_ERROR_STOP=1', '-X', ...args],
+      { encoding: 'utf8' },
+    ).trim();
+  psql(
+    '-q',
+    '-f',
+    fileURLToPath(
+      new URL(
+        '../packages/database/schema/fixtures/graduation_browser.sql',
+        import.meta.url,
+      ),
+    ),
+  );
+  const visit = async (page, destination) => {
+    await page.goto(webUrl + destination);
+    await assertWorkspace(page);
+  };
+  const capture = async (page, persona, name) => {
+    for (const width of [390, 1440]) {
+      await inspect(page, `${persona} ${name}`, width);
+      await page.screenshot({
+        path: `${evidence}/${name}-${width}.png`,
+        fullPage: true,
+      });
+    }
+  };
+  const downloaded = async (page, button, name) => {
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      button.click(),
+    ]);
+    assert.match(file.suggestedFilename(), name);
+    const bytes = readFileSync(await file.path());
+    assert.equal(bytes.subarray(0, 5).toString('ascii'), '%PDF-');
+  };
+
+  const registrar = await openPage('registrar');
+  const office = registrar.getByRole('main');
+  const region = (name) => office.getByRole('region', { name, exact: true });
+  const choose = async (panel, label, option) => {
+    const choice = panel.getByRole('combobox', { name: label });
+    await choice.click();
+    await registrar
+      .getByRole('listbox')
+      .getByRole('option')
+      .filter({ hasText: option })
+      .first()
+      .click();
+  };
+
+  // Two students get an official record.
+  await visit(registrar, '/registrar');
+  const create = region('Create academic student');
+  for (const [name, number] of [
+    ['Ada Learner', 'BR-1001'],
+    ['Theo Minor', 'BR-1002'],
+  ]) {
+    const person = create.getByRole('combobox', { name: /^Person/ });
+    await person.click();
+    await person.fill(name);
+    await registrar
+      .getByRole('listbox')
+      .getByRole('option')
+      .filter({ hasText: name })
+      .first()
+      .click();
+    await create.getByRole('textbox', { name: /^Student number/ }).fill(number);
+    await create.getByRole('button', { name: 'Create record' }).click();
+    await region('Academic students').getByText(number).first().waitFor();
+  }
+
+  // Ada's final grade becomes official and earns English credit.
+  const adopt = region('Adopt official grade');
+  await adopt
+    .getByRole('combobox', { name: /^Academic student/ })
+    .selectOption({ label: 'Ada Learner, BR-1001' });
+  await choose(adopt, /^Released outcome/, 'Browser credit Class');
+  await adopt.getByRole('button', { name: 'Adopt grade' }).click();
+  await adopt.getByText('Changes saved.').waitFor();
+  const award = region('Award academic credit');
+  await choose(award, /^Official grade/, 'Ada Learner');
+  await award.getByRole('textbox', { name: /^Credits/ }).fill('4');
+  await award.getByRole('textbox', { name: /^Subject/ }).fill('English');
+  await award.getByRole('button', { name: 'Award credit' }).click();
+  await award.getByText('Changes saved.').waitFor();
+
+  // Her progress counts the credit. Staff confirm the rest, and take one back.
+  await visit(registrar, `/registrar?learnerId=${ada}`);
+  const progress = region('Graduation progress');
+  await progress.getByText('1 of 3 requirements met.').waitFor();
+  await progress.getByText('4 of 4 credits').waitFor();
+  const confirm = async (panel, requirement, note) => {
+    await panel
+      .getByRole('combobox', { name: /^Requirement/ })
+      .selectOption({ label: requirement });
+    await panel
+      .getByRole('textbox', { name: /^How the student met it/ })
+      .fill(note);
+    await panel.getByRole('button', { name: 'Confirm requirement' }).click();
+    await panel.getByText(new RegExp(`: ${note}`)).waitFor();
+  };
+  await confirm(progress, 'Service hours', 'Forty hours at the food bank');
+  await progress.getByText('2 of 3 requirements met.').waitFor();
+  await progress
+    .getByRole('button', { name: 'Take back Service hours' })
+    .click();
+  await progress.getByText('1 of 3 requirements met.').waitFor();
+  await confirm(progress, 'Service hours', 'Fifty hours at the food bank');
+  await capture(registrar, 'registrar', 'graduation-progress');
+  await confirm(progress, 'Total credits', 'Twenty credits from Oak School');
+  await progress.getByText(/^Every requirement is met\./).waitFor();
+
+  // Approval, a diploma and a transcript follow, and both open as files.
+  const decide = region('Record graduation decision');
+  await decide
+    .getByRole('combobox', { name: /^Academic student/ })
+    .selectOption({ label: 'Ada Learner, BR-1001' });
+  await choose(decide, /^Requirement/, 'Version 1');
+  await decide
+    .getByRole('combobox', { name: /^Decision/ })
+    .selectOption({ label: 'Approved' });
+  await decide.getByRole('button', { name: 'Record decision' }).click();
+  await decide.getByText('Changes saved.').waitFor();
+  await registrar.reload();
+  const diploma = region('Diploma');
+  await diploma
+    .getByRole('combobox', { name: /^Approved graduate/ })
+    .selectOption({ index: 1 });
+  await diploma.getByRole('button', { name: 'Issue diploma' }).click();
+  await downloaded(
+    registrar,
+    diploma.getByRole('button', { name: 'Download diploma' }),
+    /^diploma-.*\.pdf$/,
+  );
+  const issue = region('Issue academic transcript');
+  await issue
+    .getByRole('combobox', { name: /^Academic student/ })
+    .selectOption({ index: 1 });
+  await issue.getByRole('button', { name: 'Issue transcript' }).click();
+  const issued = region('Issued transcripts');
+  await issued.getByText('View server-issued snapshot').first().click();
+  await downloaded(
+    registrar,
+    issued.getByRole('button', { name: 'Download transcript' }),
+    /^transcript-.*\.pdf$/,
+  );
+  await capture(registrar, 'registrar', 'graduation-records');
+  await registrar.reload();
+  const release = region('Release a record');
+  await release
+    .getByRole('combobox', { name: /^Issued record and recipient/ })
+    .selectOption({ index: 1 });
+  await release
+    .getByLabel(/^Available until/)
+    .fill(await localTime(registrar, 7));
+  await release.getByRole('button', { name: 'Authorize release' }).click();
+  await release
+    .getByRole('button', { name: /Revoke/ })
+    .first()
+    .waitFor();
+
+  // Ada reads the same progress and downloads her own files.
+  const learner = await openPage('learner-harbor');
+  const own = learner.getByRole('main');
+  await visit(learner, '/learning?section=records');
+  await own.getByRole('button', { name: /^Graduation and files/ }).click();
+  await own.getByText('3 of 3 requirements met.').waitFor();
+  await own.getByText(/: Fifty hours at the food bank/).waitFor();
+  await downloaded(
+    learner,
+    own.getByRole('button', { name: 'Download transcript' }).first(),
+    /^transcript-.*\.pdf$/,
+  );
+  await downloaded(
+    learner,
+    own.getByRole('button', { name: 'Download diploma' }),
+    /^diploma-.*\.pdf$/,
+  );
+  await capture(learner, 'learner', 'graduation-learner');
+  // The released copy is a file of its own, below what she already holds.
+  await downloaded(
+    learner,
+    own.getByRole('button', { name: 'Download transcript' }).last(),
+    /^transcript-.*\.pdf$/,
+  );
+  assert.equal(
+    psql(
+      '-At',
+      '-c',
+      `SELECT count(*) FROM credential_release_access WHERE actor_id='${ada}' AND action='downloaded'`,
+    ),
+    '1',
+    'the school can see that the released copy was downloaded',
+  );
+
+  // A guardian is told the record is not open to them, and is shown none of it.
+  await visit(registrar, `/registrar?learnerId=${theo}`);
+  await confirm(progress, 'Service hours', 'Ten weeks of tutoring');
+  const guardian = await openPage('guardian');
+  await visit(guardian, `/family?learnerId=${theo}&section=graduation`);
+  const family = guardian.getByRole('main');
+  await family.getByText('Not open in your own account').waitFor();
+  assert.equal(await family.getByText(/requirements met/).count(), 0);
+  assert.equal(await family.getByText(/Ten weeks of tutoring/).count(), 0);
+  await capture(guardian, 'guardian', 'graduation-guardian');
+
+  for (const [persona, destination] of [
+    ['registrar', '/registrar'],
+    ['learner-harbor', '/learning?section=records'],
+    ['guardian', '/family'],
+  ]) {
+    coverage.push({ persona, destination, check: 'graduation' });
+    visited.add(destination);
+  }
+  process.stdout.write('Graduation browser journeys passed.\n');
+}

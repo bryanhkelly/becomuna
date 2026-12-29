@@ -72,6 +72,7 @@ import {
 import { registerInstructionRoutes } from './modules/instruction/routes.js';
 import { registerLearningRoutes } from './modules/learning/routes.js';
 import { registerStudyGroupRoutes } from './modules/study-groups/routes.js';
+import { documentBrowserState } from './modules/files/document-browser.js';
 import { registerFileUploadRoutes } from './modules/files/routes.js';
 import { createFileUploadService } from './modules/files/service.js';
 import { loadFileStorage } from './modules/files/configuration.js';
@@ -683,6 +684,9 @@ export async function createApp(
   let nativeMediaState: 'configured' | 'not_configured' | 'unavailable' =
     'not_configured';
 
+  // Read once: only a new build changes it.
+  const documentFiles = documentBrowserState();
+
   app.get(
     '/api/v1/health/ready',
     {
@@ -714,6 +718,7 @@ export async function createApp(
           state: verifier ? 'configured' : 'not_configured',
         },
         { name: 'native_media', state: nativeMediaState },
+        { name: 'document_files', state: documentFiles },
       ];
       if (!databaseReady.ok) {
         return reply

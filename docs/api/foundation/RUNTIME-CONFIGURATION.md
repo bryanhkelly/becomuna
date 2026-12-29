@@ -251,6 +251,12 @@ versioned print settings, tables, page breaks, repeating headers/footers,
 page numbers and an optional watermark. Trusted WOFF2 assets can be supplied
 without a remote font request; the default uses platform fonts. Provision the
 pinned browser using `npx --no-install playwright install --with-deps chromium`.
+On Render the API build does this itself: `postbuild` installs the pinned
+headless browser inside `node_modules`, makes one PDF with it and records the
+result. A failure is logged and never stops the release. `GET
+/api/v1/health/ready` reports it as `document_files`: `configured` when PDF
+files work, `unavailable` when the build could not make one, and
+`not_configured` where no Render build ran.
 The existing CI runs `npm run test:pdf -w @becomuna/api` with Poppler to inspect
 actual PDF page size, count and extracted text. The renderer accepts generated
 content only, disables page JavaScript, blocks service workers and network
@@ -261,7 +267,8 @@ uses the Brentwood neutral ink, muted, surface and border palette from
 `61f3d0c`, with rectangular table geometry and print-specific type sizes.
 The API does not import Brentwood or depend on its web package. Generated
 documents must be persisted through the existing Files and document-version
-lifecycle. No PDF route or background worker is activated.
+lifecycle. Issued transcripts, diplomas and awards are the PDF routes; there
+is no background worker.
 
 ## Webhook verification
 

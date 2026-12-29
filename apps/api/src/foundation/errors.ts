@@ -117,6 +117,14 @@ const familySaleRefusals: readonly (readonly [string, string])[] = [
 const officialRecordRefusals = [
   ['official records are off', 'Turn on official records first.'],
   [
+    'institutional student record is invalid',
+    'Official student records need a student number, and a program that is set up as a school.',
+  ],
+  [
+    'institutional student admission or enrollment required',
+    'Turn on official records, and admit or enroll this person in the program first.',
+  ],
+  [
     'official records are in use',
     'Official records already exist here, so this stays on.',
   ],

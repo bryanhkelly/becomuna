@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { chromium } from 'playwright';
+import { loadDocumentBrowser } from './document-browser.js';
 import {
   resolveDocumentDesign,
   type DocumentDesign,
@@ -60,6 +60,7 @@ export function createPdfDocumentRenderer(
       });
       try {
         await previous;
+        const chromium = await loadDocumentBrowser();
         const browser = await chromium.launch({
           headless: true,
           timeout: 10_000,
