@@ -30,7 +30,6 @@ Status: **implemented and checked on disposable databases. `0239-graduation-and-
 
 ## Remaining work
 
-
 ## References
 
 - [Migration](../../../../packages/database/schema/forward/0239-graduation-and-official-records.sql)
