@@ -1,4 +1,4 @@
--- Unregistered candidate for a later coordinated forward migration.
+-- Site alert administrators (0245).
 -- An alert to one site also reaches the administrators responsible for it.
 --
 -- 0140 told only people whose role is at or below the site, so an

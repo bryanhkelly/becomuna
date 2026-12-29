@@ -1,8 +1,7 @@
 -- An alert to one site reaches that site and the administrators above it.
--- Rehearses the unregistered candidate; everything here rolls back.
+-- Requires migration 0245-organization-alert-administrators; everything here rolls back.
 \set ON_ERROR_STOP on
 BEGIN;
-\ir organization-alert-administrators.sql
 CREATE FUNCTION pg_temp.k(n integer) RETURNS uuid LANGUAGE sql IMMUTABLE AS
   $$ SELECT ('fc000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 INSERT INTO organizations(id,name,status) VALUES (pg_temp.k(1),'Alert school','active'),(pg_temp.k(2),'Other school','active');

@@ -14,20 +14,20 @@ The product owner sent an alert to one site and saw it nowhere, then directed "F
 - **Bell.** The list is reread with the unread mark, on focus and every two minutes, and stays usable meanwhile.
 - **Names.** The alert form and table show a site as "Site: name".
 - **Home.** The shell now passes Brentwood's `homePresentation` on `/`, which it never did, so every role's Home has the reference greeting, date and mountain picture. The greeting and date use the person's saved language and time zone. The reference's choice to hide the picture is not built.
-- **Administrators.** `candidates/organization-alert-administrators.sql` adds anyone whose current role manages the organization over the site. It does not add those administrators' guardians. It is **not registered, allocated or applied**, so site alerts still miss these administrators.
+- **Administrators.** `0245-organization-alert-administrators` adds anyone whose current role manages the organization over the site. It does not add those administrators' guardians. It is registered, release first, and not yet applied to primary.
 
 ## Verification
 
 - `urgent-alert-banner.test.tsx`: title and link, dismissal, opening, no banner for other notifications, and an alert arriving on an open page. The last fails without the bell change.
 - `home-greeting.test.ts`: greeting and date by time zone.
-- `candidates/organization-alert-administrators-scenario.sql` fails without the candidate. The complete `npm run db:scenarios` suite passed on local PostgreSQL 16, with this candidate on both the compiled schema and the migrated chain. It covers a current, former and outside administrator, staff of another site, the recipient count and the unchanged whole-organization audience.
+- `scenarios/organization_alert_administrators.sql` failed against the earlier function and passes with 0245. It covers a current, former and outside administrator, staff of another site, the recipient count and the unchanged whole-organization audience.
 - The banner and Home picture were viewed at 1440 and 390 pixels in Chromium against a stubbed API, not the real one.
 - GitHub CI, including the browser regression, has not run on this revision.
 
 ## Remaining work
 
-- Coordinator: allocate the next free id (two branches already hold 0244 and one holds 0245), then add the wrapper and manifest entry. It changes what an existing command does, so it is release first.
-- Applying it to primary needs the product owner's separate authorization.
+- Apply 0245 to primary once this release is live and 0243 and 0244 are applied. The product owner authorized it.
+- The age check moves to 0246; the official records and location changes on `verify/records-and-locations` need later numbers.
 
 ## References
 

@@ -795,11 +795,11 @@
       "note": "Unregistered study group policy text, guardian decision by digest, history and denial rehearsal on fresh and upgraded catalogs; overlay and fixtures roll back."
     },
     {
-      "path": "packages/database/schema/candidates/organization-alert-administrators-scenario.sql",
+      "path": "packages/database/schema/scenarios/organization_alert_administrators.sql",
       "layer": "database_function",
       "disposition": "keep",
       "dependents": [],
-      "note": "Unregistered site alert audience including administrators above the site, on fresh and upgraded catalogs; overlay and fixtures roll back."
+      "note": "Site alert audience including administrators above the site; fixtures roll back."
     },
     {
       "path": "packages/database/schema/scenarios/safety_staff_messages.sql",

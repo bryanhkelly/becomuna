@@ -99,7 +99,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "safety_roles_and_reporting.sql",
     ROOT / "schema" / "candidates" / "privileged-role-eligibility-scenario.sql",
     ROOT / "schema" / "candidates" / "study-group-policy-text-scenario.sql",
-    ROOT / "schema" / "candidates" / "organization-alert-administrators-scenario.sql",
+    ROOT / "schema" / "scenarios" / "organization_alert_administrators.sql",
     ROOT / "schema" / "scenarios" / "roles_created_when_needed.sql",
     ROOT / "schema" / "scenarios" / "safety_staff_messages.sql",
     ROOT / "schema" / "scenarios" / "room_supervisors.sql",
@@ -250,8 +250,6 @@ def run_migrated_media_acceptance(maintenance: str) -> None:
     print("privileged-role candidate on migrated chain passed (rolled back)")
     psql_file(ROOT / "schema" / "candidates" / "study-group-policy-text-scenario.sql", database)
     print("study group policy text candidate on migrated chain passed (rolled back)")
-    psql_file(ROOT / "schema" / "candidates" / "organization-alert-administrators-scenario.sql", database)
-    print("organization alert administrators candidate on migrated chain passed (rolled back)")
     psql_file(ROOT / "schema" / "fixtures" / "api_foundation_seed.sql", database)
     psql_file(repository / "apps" / "api" / "tests" / "integration" / "fixtures" / "instruction_delivery.sql", database)
     psql_file(ROOT / "schema" / "closure" / "classroom-rehearsal-media-scenario.sql", database)
