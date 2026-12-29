@@ -1,4 +1,7 @@
--- Unregistered candidate for the next coordinated forward migration.
+-- The safeguarding, health, support and finance roles need a birth date on
+-- file here that shows the person is an adult. Until now only a person known
+-- to be under 18 was refused, so someone with no birth date could be given one.
+--
 -- Never infer adult eligibility from the absence of a minor's birth date.
 -- A positive, consistent birth date in the assigning organization is needed;
 -- another organization's record cannot establish eligibility here. Conflicting

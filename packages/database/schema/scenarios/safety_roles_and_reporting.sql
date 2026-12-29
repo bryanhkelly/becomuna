@@ -11,8 +11,15 @@ INSERT INTO entity_refs(id,organization_id,site_id,operation_id,kind) VALUES
   (pg_temp.k(101),pg_temp.k(1),NULL,NULL,'organization'), (pg_temp.k(102),pg_temp.k(2),NULL,NULL,'organization'), (pg_temp.k(103),NULL,pg_temp.k(3),NULL,'site'),
   (pg_temp.k(104),NULL,NULL,pg_temp.k(4),'operation'), (pg_temp.k(105),NULL,NULL,pg_temp.k(5),'operation'), (pg_temp.k(106),NULL,NULL,pg_temp.k(6),'operation');
 INSERT INTO persons(id,given_name,family_name,status) SELECT pg_temp.k(n), name, 'Fixture', 'active' FROM (VALUES
-  (10,'Admin'),(11,'Leader'),(12,'First'),(13,'Second'),(14,'Nurse'),(15,'Coordinator'),(16,'NoAccount'),(20,'Minor'),(40,'Outsider')) v(n,name);
+  (10,'Admin'),(11,'Leader'),(12,'First'),(13,'Second'),(14,'Nurse'),(15,'Coordinator'),(16,'NoAccount'),(17,'UnknownAge'),(18,'OtherOrgOnly'),(19,'ConflictingAge'),(20,'Minor'),(40,'Outsider')) v(n,name);
 INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date) VALUES (gen_random_uuid(),pg_temp.k(20),pg_temp.k(4),'Minor',current_date - 5000);
+-- Known adult eligibility is required for each legitimate assignment.
+INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date)
+SELECT gen_random_uuid(),pg_temp.k(n),pg_temp.k(4),'Adult',current_date - 10000
+FROM unnest(ARRAY[12,13,14,15,16,19]) n;
+INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date) VALUES
+  (gen_random_uuid(),pg_temp.k(18),pg_temp.k(6),'Adult elsewhere',current_date - 10000),
+  (gen_random_uuid(),pg_temp.k(19),pg_temp.k(5),'Conflicting date',current_date - 10001);
 SELECT becomuna_auth.staff_role('organization_administrator','organization'), becomuna_auth.staff_role('site_leader','site');
 INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) SELECT gen_random_uuid(), pg_temp.k(n), r.id, pg_temp.k(scope), now()-interval '1 day'
   FROM (VALUES (10,'organization_administrator',101),(11,'site_leader',103),(40,'organization_administrator',102)) v(n,code,scope) JOIN roles r ON r.code=v.code;
@@ -73,6 +80,9 @@ SELECT pg_temp.refused(format($q$SELECT pg_temp.gives(%s,700,12,'safeguarding_te
 SELECT pg_temp.refused($q$SELECT pg_temp.gives(10,700,12,'safeguarding_team','operation',6)$q$,'42501','another organization''s program');
 SELECT pg_temp.refused(format($q$SELECT pg_temp.gives(10,700,12,%L,'site',3)$q$,r),'23514',r||' for a site') FROM unnest(ARRAY['safeguarding_team','health_staff','support_coordinator','finance']) r;
 SELECT pg_temp.refused(format($q$SELECT pg_temp.gives(10,700,20,%L,'operation',4)$q$,r),'23514',r||' to a minor') FROM unnest(ARRAY['safeguarding_team','health_staff','support_coordinator','finance']) r;
+SELECT pg_temp.refused(format($q$SELECT pg_temp.gives(10,700,%s,%L,'operation',4)$q$,n,r),'23514',r||' without established adult eligibility')
+FROM unnest(ARRAY[17,18,19]) n CROSS JOIN unnest(ARRAY['safeguarding_team','health_staff','support_coordinator','finance']) r;
+SELECT pg_temp.refused($q$SELECT becomuna_auth.privileged_role_adult_eligibility(pg_temp.k(12),pg_temp.k(1))$q$,'42501','private age eligibility helper');
 -- An assignment keeps its answer when it is sent again.
 SELECT pg_temp.gives(10,701,12,'safeguarding_team','operation',4), pg_temp.gives(10,701,12,'safeguarding_team','operation',4);
 SELECT pg_temp.refused($q$SELECT pg_temp.gives(10,701,13,'safeguarding_team','operation',4)$q$,'23505','a changed repeat');

@@ -2515,6 +2515,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0247-participation-by-location and recorded its artifact checksum",
       "skippedMessage": "skipped 0247-participation-by-location; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0248-privileged-role-eligibility",
+      "sql": "0248-privileged-role-eligibility.sql",
+      "modelSha256": "32c490ff78c2c90b6dd46007f58f967ece802845c8f65a68488ae248daf2a3ef",
+      "schemaSha256": "a5312731fc46b025b6d57b90dc9223e9bec46ea0619e0b6cb26fe3092b3383e1",
+      "artifact": "../forward/0248-privileged-role-eligibility.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0248-privileged-role-eligibility and recorded its artifact checksum",
+      "skippedMessage": "skipped 0248-privileged-role-eligibility; recorded checksum matches the forward artifact"
     }
   ]
 }

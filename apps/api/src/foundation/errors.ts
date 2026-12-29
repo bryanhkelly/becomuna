@@ -142,6 +142,13 @@ const officialRecordRefusals = [
   ],
 ] as const;
 
+const roleRefusals: readonly (readonly [string, string])[] = [
+  [
+    'adult eligibility is not established',
+    'This role is only for adults. Add a birth date to their program profile here first. If they have more than one profile, the dates must match.',
+  ],
+];
+
 const programRefusals: readonly (readonly [string, string])[] = [
   [
     'classes of this program meet at a site you left out',
@@ -355,6 +362,7 @@ function translateKnownDatabaseError(error: unknown): ApiError {
       ...completionRefusals,
       ...officialRecordRefusals,
       ...programRefusals,
+      ...roleRefusals,
       ...familySaleRefusals,
     ].find(([text]) => message.includes(text));
     if (completionRefusal) {
