@@ -17,7 +17,7 @@ The feed showed "New message" and "Open the related workspace for details" for e
 - Workspace unit tests, type checks, lint, formatting, and the architecture, documentation, contract, SDK, foundation, migration and Brentwood checks passed locally, and the web app built within its bundle budgets.
 - GitHub CI and the browser regression have not run on this revision, and nothing is deployed.
 
-## Limitations
+## Remaining work
 
 - Names follow the selected workspace: a conversation in another organization keeps the general text until that organization is selected.
 - The lookups read at most the first 100 conversations, classes and announcements of the reader. Later ones keep the general text.
