@@ -16,7 +16,7 @@ const recentLimit = 8;
  * count from the summary endpoint, never a count of one loaded page.
  */
 export function NotificationLink() {
-  const recent = useNotificationFeed({ limit: recentLimit });
+  const recent = useNotificationFeed({ limit: recentLimit, live: true });
   const unread = useUnreadNotificationCount({ live: true });
   const actions = useNotificationActions();
   return (
@@ -27,7 +27,8 @@ export function NotificationLink() {
       {...(unread.unread !== undefined ? { unread: unread.unread } : {})}
       feed={{
         items: recent.items,
-        busy: recent.loading || Boolean(actions.pending),
+        // A background reread keeps the list usable.
+        busy: (recent.loading && !recent.data) || Boolean(actions.pending),
         compact: true,
         limit: recentLimit,
         canChangeStatus: canChangeNotificationStatus,

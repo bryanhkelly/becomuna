@@ -1100,6 +1100,57 @@ export function createSchoolOperationsService(database: Database) {
         };
       });
     },
+    listMyHomeSites(credential: string) {
+      return withSessionSql(database, credential, true, async (sql) => {
+        const rows = await repository.listMyHomeSites(sql);
+        return {
+          items: rows.rows.map((row) => ({
+            personId: row.person_id,
+            givenName: row.given_name,
+            familyName: row.family_name,
+            isSelf: row.is_self,
+            home:
+              row.site_id && row.site_name && row.organization_name
+                ? {
+                    siteId: row.site_id,
+                    siteName: row.site_name,
+                    organizationName: row.organization_name,
+                  }
+                : null,
+          })),
+        };
+      });
+    },
+    searchHomeSites(credential: string, query: string) {
+      return withSessionSql(database, credential, true, async (sql) => {
+        const rows = await repository.searchHomeSites(sql, query);
+        return {
+          items: rows.rows.map((row) => ({
+            siteId: row.site_id,
+            siteName: row.site_name,
+            organizationName: row.organization_name,
+            locality: row.locality,
+          })),
+        };
+      });
+    },
+    setHomeSite(credential: string, personId: string, siteId: string | null) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const result = await repository.setHomeSite(
+            sql,
+            { sessionId: principal.sessionId, digest: principal.digest },
+            personId,
+            siteId,
+          );
+          if (siteId) requiredId(result.rows[0]?.id ?? undefined, siteId);
+          return { personId, siteId };
+        },
+      );
+    },
     setMyFavoriteSite(credential: string, siteId: string, favorite: boolean) {
       return withSessionSql(database, credential, false, async (sql) => {
         const result = await repository.setMyFavoriteSite(

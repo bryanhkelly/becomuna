@@ -1,4 +1,5 @@
 import { Stack } from '@becomuna/brentwood';
+import { AccountHomeSites } from './account-home-sites.js';
 import { OperationForm, formText } from './operation-form.js';
 import { RecordAction, RecordList } from './school-operations.js';
 import { unwrap } from '../lib/api.js';
@@ -76,6 +77,7 @@ export function AccountSitesPanel() {
   }));
   return (
     <Stack>
+      <AccountHomeSites />
       <section>
         <h3>Your sites</h3>
         <RecordList

@@ -240,7 +240,7 @@ export function registerIssuedRecordDocumentRoutes(
         ...shared,
         operationId: 'downloadIssuedRecord',
         description:
-          'An issued transcript or diploma as a PDF, for the student, those acting for them and staff who keep records. A revoked diploma has no file.',
+          'An issued transcript or diploma as a PDF, for the student, a verified guardian and staff who keep records. A revoked diploma has no file.',
         params: recordSchemaOf({ issuanceId: uuidSchema }),
       },
     },

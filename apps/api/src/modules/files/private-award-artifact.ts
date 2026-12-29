@@ -1,3 +1,4 @@
+import { verifiedChild } from '../../foundation/child-records.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { QueryResultRow } from 'pg';
 import {
@@ -197,6 +198,7 @@ export function createPrivateAwardArtifactService(
     issuerId: string,
     issuanceId: string,
     operationId: string | undefined,
+    learnerId: string | undefined,
     readOnly: boolean,
     work: (
       sql: Sql,
@@ -209,21 +211,30 @@ export function createPrivateAwardArtifactService(
       credential,
       readOnly,
       async (sql, principal) => {
-        const dependent =
-          principal.representedPersonId !== principal.actorPersonId;
+        const child = await verifiedChild(
+          sql,
+          principal,
+          learnerId,
+          operationId,
+          'credentials',
+          issuerId,
+        );
+        const subject = child ?? principal.representedPersonId;
+        const dependent = subject !== principal.actorPersonId;
         if (
-          principal.workspace.organizationId !== issuerId ||
-          principal.workspace.siteScoped ||
-          (operationId &&
-            !classInWorkspace(principal, {
-              organization_id: issuerId,
-              operation_id: operationId,
-            })) ||
-          (dependent &&
-            (!operationId ||
-              !principal.workspace.capabilities.includes(
-                'guardian_relationship',
-              )))
+          !child &&
+          (principal.workspace.organizationId !== issuerId ||
+            principal.workspace.siteScoped ||
+            (operationId &&
+              !classInWorkspace(principal, {
+                organization_id: issuerId,
+                operation_id: operationId,
+              })) ||
+            (dependent &&
+              (!operationId ||
+                !principal.workspace.capabilities.includes(
+                  'guardian_relationship',
+                ))))
         ) {
           throw new ApiError(
             404,
@@ -236,7 +247,7 @@ export function createPrivateAwardArtifactService(
           principal.digest,
           issuerId,
           issuanceId,
-          principal.representedPersonId,
+          subject,
           operationId ?? principal.workspace.operationId ?? null,
         ] as const;
         return work(sql, principal, args);
@@ -249,19 +260,21 @@ export function createPrivateAwardArtifactService(
     issuerId: string,
     issuanceId: string,
     operationId?: string,
+    learnerId?: string,
   ) {
     return contextFor(
       credential,
       issuerId,
       issuanceId,
       operationId,
+      learnerId,
       true,
-      async (sql, principal, args) => {
+      async (sql, _principal, args) => {
         const result = await sql.query<AwardSnapshot>(
           `SELECT issuance_id,award_kind,title,issuer_name,class_title,recipient_name,issued_at,award_source,verified_minutes
          FROM becomuna_auth.my_source_backed_credentials($1,1,NULL,$2,$3,$4)
          WHERE status='current' AND award_kind IN ('completion_certificate','digital_badge')`,
-          [issuerId, issuanceId, principal.representedPersonId, args[5]],
+          [issuerId, issuanceId, args[4], args[5]],
         );
         return requireVisibleResult(
           result.rows,
@@ -280,12 +293,14 @@ export function createPrivateAwardArtifactService(
     issuerId: string,
     issuanceId: string,
     operationId?: string,
+    learnerId?: string,
   ) {
     return contextFor(
       credential,
       issuerId,
       issuanceId,
       operationId,
+      learnerId,
       true,
       async (sql, _principal, args) => {
         const result = await sql.query<ArtifactRow>(
@@ -303,12 +318,14 @@ export function createPrivateAwardArtifactService(
       issuerId: string,
       issuanceId: string,
       operationId?: string,
+      learnerId?: string,
     ) {
       const award = await snapshot(
         credential,
         issuerId,
         issuanceId,
         operationId,
+        learnerId,
       );
       if (!storage)
         throw new ApiError(
@@ -321,6 +338,7 @@ export function createPrivateAwardArtifactService(
         issuerId,
         issuanceId,
         operationId,
+        learnerId,
       );
       if (!artifact) {
         if (!scanner)
@@ -365,6 +383,7 @@ export function createPrivateAwardArtifactService(
           issuerId,
           issuanceId,
           operationId,
+          learnerId,
           false,
           async (sql, _principal, args) => {
             const result = await sql.query<{ reserved: boolean }>(
@@ -411,6 +430,7 @@ export function createPrivateAwardArtifactService(
             issuerId,
             issuanceId,
             operationId,
+            learnerId,
             false,
             async (sql, _principal, args) => {
               await sql.query(
@@ -431,6 +451,7 @@ export function createPrivateAwardArtifactService(
           issuerId,
           issuanceId,
           operationId,
+          learnerId,
         );
       }
       if (!artifact)
@@ -455,6 +476,7 @@ export function createPrivateAwardArtifactService(
         issuerId,
         issuanceId,
         operationId,
+        learnerId,
       );
       if (
         !current ||
