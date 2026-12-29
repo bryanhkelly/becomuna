@@ -7,7 +7,13 @@ const publicationId = '00000000-0000-4000-8000-000000000001';
 const formId = '00000000-0000-4000-8000-000000000002';
 const versionId = '00000000-0000-4000-8000-000000000003';
 
-function setup() {
+function setup(
+  additionalForms: {
+    formId: string;
+    versionId: string;
+    consentText: string;
+  }[] = [],
+) {
   let now = 1000;
   let published = publicationId;
   const submissions: { hostname: string; command: unknown }[] = [];
@@ -18,7 +24,10 @@ function setup() {
       },
       listForms() {
         return Promise.resolve({
-          items: [{ formId, versionId, consentText: 'Follow-up' }],
+          items: [
+            { formId, versionId, consentText: 'Follow-up' },
+            ...additionalForms,
+          ],
         });
       },
       submitInquiry(target, command) {
@@ -99,4 +108,24 @@ void test('included Becomuna addresses use the same publication-bound contract',
   await bridge.submit(address, body(binding.submissionToken));
   assert.equal(submissions[0]?.hostname, address);
   await assert.rejects(bridge.submit(hostname, body(binding.submissionToken)));
+});
+
+void test('multiple public forms require an explicit authorized page binding', async () => {
+  const other = {
+    formId: '00000000-0000-4000-8000-000000000005',
+    versionId: '00000000-0000-4000-8000-000000000006',
+    consentText: 'Admissions',
+  };
+  const { bridge, body, submissions } = setup([other]);
+  assert.equal(await bridge.issue(hostname, publicationId), null);
+  assert.equal(
+    await bridge.issue(hostname, publicationId, 'not-a-public-form'),
+    null,
+  );
+  const binding = await bridge.issue(hostname, publicationId, other.formId);
+  assert.ok(binding);
+  assert.equal(binding.consentText, other.consentText);
+  await bridge.submit(hostname, body(binding.submissionToken));
+  assert.match(JSON.stringify(submissions[0]), new RegExp(other.formId));
+  assert.match(JSON.stringify(submissions[0]), new RegExp(other.versionId));
 });
