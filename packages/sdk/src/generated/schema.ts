@@ -4379,7 +4379,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description An issued transcript or diploma as a PDF, for the student, those acting for them and staff who keep records. A revoked diploma has no file. */
+        /** @description An issued transcript or diploma as a PDF, for the student, a verified guardian and staff who keep records. A revoked diploma has no file. */
         get: operations["downloadIssuedRecord"];
         put?: never;
         post?: never;
@@ -6843,7 +6843,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description A student against the published requirements. For the student, those acting for them and staff who keep records. Empty when none are published. */
+        /** @description A student against the published requirements. For the student, a verified guardian and staff who keep records. Empty when none are published. */
         get: operations["getGraduationProgress"];
         put?: never;
         post?: never;
@@ -6894,8 +6894,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The official record this school keeps for the signed-in learner, or the learner they are acting for, with any diplomas. */
+        /** @description The official record this school keeps for the signed-in learner, and for each child whose school has verified them as a guardian for academic records, with any diplomas. */
         get: operations["listMyOfficialRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/children/{learnerId}/record-programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The programs whose records of this child the signed-in guardian may read. Academic records are report cards, transcripts and graduation; credentials are certificates and badges. Empty when no school has verified them. */
+        get: operations["listChildRecordPrograms"];
         put?: never;
         post?: never;
         delete?: never;
@@ -49045,6 +49062,8 @@ export interface operations {
                 cursor?: string;
                 issuerId: string;
                 operationId?: string;
+                /** @description The learner the record is about. A guardian the school has verified names their child. Without it, the signed-in person or the one they act for. */
+                learnerId?: string;
             };
             header?: {
                 "x-becomuna-organization"?: string;
@@ -59692,6 +59711,8 @@ export interface operations {
         parameters: {
             query?: {
                 operationId?: string;
+                /** @description The learner the record is about. A guardian the school has verified names their child. Without it, the signed-in person or the one they act for. */
+                learnerId?: string;
             };
             header?: {
                 "x-becomuna-organization"?: string;
@@ -86142,6 +86163,149 @@ export interface operations {
             };
         };
     };
+    listChildRecordPrograms: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                learnerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            operationId: string;
+                            operationName: string;
+                            issuerId: string;
+                            issuerName: string;
+                            academicRecords: boolean;
+                            credentials: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     createAcademicYear: {
         parameters: {
             query?: never;
@@ -87236,6 +87400,8 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
                 operationId: string;
+                /** @description The learner the record is about. A guardian the school has verified names their child. Without it, the signed-in person or the one they act for. */
+                learnerId?: string;
             };
             header?: {
                 "x-becomuna-organization"?: string;
@@ -88595,6 +88761,8 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
                 operationId: string;
+                /** @description The learner the record is about. A guardian the school has verified names their child. Without it, the signed-in person or the one they act for. */
+                learnerId?: string;
             };
             header?: {
                 "x-becomuna-organization"?: string;

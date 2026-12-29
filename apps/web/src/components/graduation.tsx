@@ -253,7 +253,7 @@ export function TranscriptFiles({
   operationId: string;
   learnerId: string;
 }) {
-  const transcripts = useAcademicTranscripts(operationId, 50);
+  const transcripts = useAcademicTranscripts(operationId, 50, learnerId);
   const items = representedRecords(transcripts.data?.items ?? [], learnerId)
     .filter((item) => item.issuedAt)
     .sort((a, b) => (b.issuedAt ?? '').localeCompare(a.issuedAt ?? ''));
@@ -282,7 +282,7 @@ export function TranscriptFiles({
   );
 }
 
-/** A learner's own progress and diplomas, or those of a child acted for. */
+/** A learner's own progress and diplomas, or those of a guardian's child. */
 export function LearnerGraduation({
   operationId,
   learnerId,

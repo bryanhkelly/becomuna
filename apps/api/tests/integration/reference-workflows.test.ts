@@ -4159,6 +4159,156 @@ void test(
           JSON.stringify(printed.error),
         );
         assert.equal(printed.data?.filename, `diploma-${diplomaId}.pdf`);
+
+        // A guardian the school verified for academic records reads them from
+        // their own account. Nothing else a guardian holds is enough.
+        const childPrograms = async (learnerId: string) =>
+          (
+            await client.GET(
+              '/api/v1/me/children/{learnerId}/record-programs',
+              {
+                params: { path: { learnerId } },
+              },
+            )
+          ).data?.items.map((item) => [
+            item.operationId,
+            item.academicRecords,
+            item.credentials,
+          ]);
+        const childReads = async () => {
+          const query = {
+            operationId: IDS.fieldsOperation,
+            learnerId: IDS.milo,
+          };
+          const [transcripts, grades, awards, progress, records, pdf] =
+            await Promise.all([
+              client.GET('/api/v1/academic-transcripts', { params: { query } }),
+              client.GET('/api/v1/report-card-grades', { params: { query } }),
+              client.GET('/api/v1/my-learning/credentials', {
+                params: { query: { ...query, issuerId: IDS.fields } },
+              }),
+              client.GET(
+                '/api/v1/operations/{operationId}/academic-students/{studentRecordId}/graduation',
+                {
+                  params: {
+                    path: {
+                      operationId: IDS.fieldsOperation,
+                      studentRecordId: graduate.studentRecordId,
+                    },
+                  },
+                },
+              ),
+              client.GET(
+                '/api/v1/operations/{operationId}/my-official-records',
+                { params: { path: operation.query } },
+              ),
+              diplomaFile(),
+            ]);
+          return {
+            statuses: [transcripts, grades, awards, progress, pdf].map(
+              (result) => result.response.status,
+            ),
+            transcripts: transcripts.data?.items.length,
+            grades: grades.data?.items.length,
+            requirements: progress.data?.requirements.length,
+            learners: records.data?.items.map((item) => item.learnerId),
+          };
+        };
+        const closed404 = [404, 404, 404, 404, 404];
+        await guardian();
+        assert.deepEqual(await childPrograms(IDS.milo), []);
+        assert.deepEqual((await childReads()).statuses, closed404);
+        // The role alone does not open them, nor an authority without it.
+        const guardianRole = randomUUID();
+        await inFields('outsider');
+        const joined = await client.POST(
+          '/api/v1/organizations/{organizationId}/role-assignments',
+          {
+            params: { path: { organizationId: IDS.fields } },
+            body: {
+              assignmentId: guardianRole,
+              personId: IDS.ruth,
+              roleCode: 'guardian',
+              scopeKind: 'organization',
+              scopeId: IDS.fields,
+            },
+          },
+        );
+        assert.equal(joined.response.status, 201);
+        await guardian();
+        assert.deepEqual((await childReads()).statuses, closed404);
+        const authorityId = randomUUID();
+        // The organization's administrator records the relationship.
+        await inFields('outsider');
+        const verified = await client.POST(
+          '/api/v1/organizations/{organizationId}/guardian-authorities',
+          {
+            params: { path: { organizationId: IDS.fields } },
+            body: {
+              authorityId,
+              guardianId: IDS.ruth,
+              dependentId: IDS.milo,
+              scope: { academic_records: true, credentials: true },
+            },
+          },
+        );
+        assert.equal(
+          verified.response.status,
+          201,
+          JSON.stringify(verified.error),
+        );
+        await guardian();
+        assert.deepEqual(await childPrograms(IDS.milo), [
+          [IDS.fieldsOperation, true, true],
+        ]);
+        const seen = await childReads();
+        assert.deepEqual(seen.statuses, [200, 200, 200, 200, 200]);
+        assert.ok(seen.transcripts);
+        assert.equal(seen.grades, 1);
+        assert.equal(seen.requirements, 3);
+        assert.deepEqual(seen.learners, [IDS.milo]);
+        // Another child of theirs, another school, and any change are refused.
+        assert.deepEqual(await childPrograms(IDS.ada), []);
+        for (const [learnerId, operationId] of [
+          [IDS.ada, IDS.fieldsOperation],
+          [IDS.milo, IDS.harborOperation],
+        ] as const)
+          refused(
+            await client.GET('/api/v1/academic-transcripts', {
+              params: { query: { operationId, learnerId } },
+            }),
+          );
+        assert.notEqual(
+          (await issue('ops-diploma-guardian')).response.status,
+          200,
+        );
+        // Nobody signed in, or someone else signed in, cannot name the child.
+        refused(
+          await createBecomunaClient({ baseUrl }).GET(
+            '/api/v1/me/children/{learnerId}/record-programs',
+            { params: { path: { learnerId: IDS.milo } } },
+          ),
+          401,
+        );
+        await signIn('learner-a');
+        assert.deepEqual(await childPrograms(IDS.milo), []);
+        assert.deepEqual((await childReads()).statuses, closed404);
+        // Once the authority ends, so does the reading.
+        await inFields('outsider');
+        const ended = await client.POST(
+          '/api/v1/guardian-authorities/{authorityId}/revocation',
+          { params: { path: { authorityId } } },
+        );
+        assert.equal(ended.response.status, 200, JSON.stringify(ended.error));
+        await guardian();
+        assert.deepEqual((await childReads()).statuses, closed404);
+        await inFields('outsider');
+        const left = await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/revocation',
+          { params: { path: { assignmentId: guardianRole } } },
+        );
+        assert.equal(left.response.status, 200);
+        await inFields('teacher-b');
         assert.notEqual((await issue('ops-diploma-0002')).response.status, 200);
         const diplomas = await client.GET('/api/v1/diplomas', {
           params: operation,

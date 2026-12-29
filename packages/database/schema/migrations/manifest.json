@@ -2460,6 +2460,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0242-password-upgrade-group-policy-and-roles and recorded its artifact checksum",
       "skippedMessage": "skipped 0242-password-upgrade-group-policy-and-roles; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0243-guardians-read-official-records",
+      "sql": "0243-guardians-read-official-records.sql",
+      "modelSha256": "39148afc5fbfd9ec8978abf91dc05ed87014f9045b39ae4fdd701c76b8cb82e3",
+      "schemaSha256": "48528f785a9a3785d5d76df0b66f2ad71a1277716a812f62b7443de85c13dd36",
+      "artifact": "../forward/0243-guardians-read-official-records.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0243-guardians-read-official-records and recorded its artifact checksum",
+      "skippedMessage": "skipped 0243-guardians-read-official-records; recorded checksum matches the forward artifact"
     }
   ]
 }

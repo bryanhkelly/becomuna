@@ -1,3 +1,4 @@
+import { verifiedChild } from '../../foundation/child-records.js';
 import type { Database, Sql } from '../../foundation/database.js';
 import {
   type Principal,
@@ -801,7 +802,12 @@ export function createLearningService(database: Database) {
     sourceBackedCredentials(
       credential: string,
       issuerId: string,
-      query: { limit?: number; cursor?: string; operationId?: string },
+      query: {
+        limit?: number;
+        cursor?: string;
+        operationId?: string;
+        learnerId?: string;
+      },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
       return withWorkspacePrincipal(
@@ -809,21 +815,30 @@ export function createLearningService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
-          const dependent =
-            principal.representedPersonId !== principal.actorPersonId;
+          const child = await verifiedChild(
+            sql,
+            principal,
+            query.learnerId,
+            query.operationId,
+            'credentials',
+            issuerId,
+          );
+          const subject = child ?? principal.representedPersonId;
+          const dependent = subject !== principal.actorPersonId;
           if (
-            principal.workspace.organizationId !== issuerId ||
-            principal.workspace.siteScoped ||
-            (query.operationId &&
-              !classInWorkspace(principal, {
-                organization_id: issuerId,
-                operation_id: query.operationId,
-              })) ||
-            (dependent &&
-              (!query.operationId ||
-                !principal.workspace.capabilities.includes(
-                  'guardian_relationship',
-                )))
+            !child &&
+            (principal.workspace.organizationId !== issuerId ||
+              principal.workspace.siteScoped ||
+              (query.operationId &&
+                !classInWorkspace(principal, {
+                  organization_id: issuerId,
+                  operation_id: query.operationId,
+                })) ||
+              (dependent &&
+                (!query.operationId ||
+                  !principal.workspace.capabilities.includes(
+                    'guardian_relationship',
+                  ))))
           ) {
             throw new ApiError(
               403,
@@ -836,7 +851,7 @@ export function createLearningService(database: Database) {
             issuerId,
             fetchLimit,
             after,
-            principal.representedPersonId,
+            subject,
             query.operationId ?? (principal.workspace.operationId || null),
           );
           const page = pageOf(result.rows, limit, (row) => row.id);

@@ -6,6 +6,7 @@ import {
   errorSchema,
   idempotencyKeySchema,
   uuidSchema,
+  learnerIdSchema,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import { registerClassroomRehearsalRoutes } from './classroom-rehearsal-routes.js';
@@ -115,7 +116,10 @@ export function registerFileUploadRoutes(
         querystring: {
           type: 'object',
           additionalProperties: false,
-          properties: { operationId: uuidSchema },
+          properties: {
+            operationId: uuidSchema,
+            learnerId: learnerIdSchema,
+          },
         },
         response: {
           200: {
@@ -151,6 +155,7 @@ export function registerFileUploadRoutes(
         issuerId,
         issuanceId,
         request.query.operationId,
+        request.query.learnerId,
       );
     },
   );

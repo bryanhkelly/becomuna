@@ -8,7 +8,7 @@ Issue authoritative institutional records and distinct learning recognition.
 
 ## Actors
 
-Registrar, authorized issuer, learner and represented guardian.
+Registrar, authorized issuer, learner and verified guardian.
 
 ## Capabilities
 
@@ -29,6 +29,8 @@ An issued transcript or diploma opens as a PDF made from its permanent record. A
 ## Authorization
 
 Issuer and operation grant, record subject, purpose-bound guardian access and restricted artifacts.
+
+A learner reads their own records. A guardian signed in as themself reads their child's directly, once the school has verified them, for as long as that authority stands and they hold the guardian role there. An authority naming academic records opens report card grades, transcripts, graduation progress and diplomas; one naming credentials opens awards. Each includes its files. The database decides on every read, for one child at one program, and a guardian changes nothing. A relationship a family only declared opens none of them.
 
 ## Dependencies
 
