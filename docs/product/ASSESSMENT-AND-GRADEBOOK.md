@@ -18,6 +18,8 @@ Assignments, submissions, grading revisions, released gradebook, assessment item
 
 Published assignments and assessment versions are immutable. Corrections require current head and reason. Only released grades are learner/guardian-visible. Scoring keys stay private; appoint scorers explicitly. Released learning evidence is not automatically official credit.
 
+A teacher, instructor or grader reads the work submitted in a class while they are assigned to it, with no separate grant; that ends with the assignment. Grading and the full gradebook still need their own grant. (Product-owner decision, December 28, issue #34.)
+
 An appointed scorer may have choice and number answers scored from the key; blanks, unreadable numbers and written answers stay for a person. Scores already recorded are not replaced. A learner who leaves a started assessment goes on with the same attempt. A teacher may choose to have work recorded as missing once it is past due by a time they set: only work due after they turned it on, with no submission, grade or open reopening, recorded in their name while they still teach the class. ([returning work and scoring from the key](../development/log/2026-12/2026-12-28-returned-work-and-keyed-scoring.md))
 
 ## Lifecycle

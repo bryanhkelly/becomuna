@@ -868,6 +868,7 @@ const assignmentRoles = [
   'safeguarding_team',
   'health_staff',
   'support_coordinator',
+  'finance',
 ] as const;
 
 const scopeKinds = [

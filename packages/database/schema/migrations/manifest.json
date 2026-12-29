@@ -2449,6 +2449,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0241-safety-staff-messages and recorded its artifact checksum",
       "skippedMessage": "skipped 0241-safety-staff-messages; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0242-password-upgrade-group-policy-and-roles",
+      "sql": "0242-password-upgrade-group-policy-and-roles.sql",
+      "modelSha256": "39148afc5fbfd9ec8978abf91dc05ed87014f9045b39ae4fdd701c76b8cb82e3",
+      "schemaSha256": "10ed9018e3112224753785db739f82ab36bc3edbf5b41e7575d2cf2c61ea4a8b",
+      "artifact": "../forward/0242-password-upgrade-group-policy-and-roles.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0242-password-upgrade-group-policy-and-roles and recorded its artifact checksum",
+      "skippedMessage": "skipped 0242-password-upgrade-group-policy-and-roles; recorded checksum matches the forward artifact"
     }
   ]
 }

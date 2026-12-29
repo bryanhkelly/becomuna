@@ -72,6 +72,13 @@ export async function hashAccessCode(accessCode: string): Promise<string> {
   ].join('$');
 }
 
+/** Whether a stored password still uses the setting before the current one. */
+export function usesEarlierAccessSetting(encodedHash: string): boolean {
+  return encodedHash.startsWith(
+    `scrypt$${SCRYPT_COST}$8$${EARLIER_SCRYPT_PASSES}$`,
+  );
+}
+
 export async function verifyAccessCode(
   accessCode: string,
   encodedHash?: string,

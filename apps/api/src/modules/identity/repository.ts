@@ -67,6 +67,18 @@ export function findNativeAccessCredential(sql: Sql, email: string) {
   );
 }
 
+/** True when the stored password was still the one just verified and is now
+ * kept under the current setting. */
+export function upgradeNativeAccessHash(
+  sql: Sql,
+  input: { email: string; verifiedHash: string; newHash: string },
+) {
+  return sql.query<{ upgraded: boolean }>(
+    `SELECT becomuna_auth.upgrade_native_access_hash($1, $2, $3) AS upgraded`,
+    [input.email, input.verifiedHash, input.newHash],
+  );
+}
+
 export function acceptNativeAccessInvitation(
   sql: Sql,
   input: {
