@@ -340,4 +340,183 @@ DO $$ BEGIN
  OR (SELECT count(*) FROM study_group_members WHERE group_id='d3000000-0000-4000-8000-000000000040' AND state='invited')<>1
  THEN RAISE EXCEPTION 'single-seat group persisted roster mismatch'; END IF;
 END $$;
+
+-- Notices and hosted video (0243), on a third group.
+CREATE FUNCTION pg_temp.sg_notices(p_kind text,p_event text,p_state text DEFAULT 'unread')
+RETURNS integer LANGUAGE sql AS $$
+ SELECT count(*)::integer FROM notifications n JOIN sg_collaboration_fixture f ON f.actor_id=n.person_id
+ WHERE f.kind=p_kind AND n.state=p_state AND n.payload->>'groupId'='d3000000-0000-4000-8000-000000000060'
+  AND n.payload->>'event'=p_event
+$$;
+CREATE FUNCTION pg_temp.sg_calendar(p_kind text,p_change text)
+RETURNS integer LANGUAGE sql AS $$
+ SELECT count(*)::integer FROM notifications n JOIN sg_collaboration_fixture f ON f.actor_id=n.person_id
+ WHERE f.kind=p_kind AND n.state='unread' AND n.payload->>'eventId'='d3000000-0000-4000-8000-000000000062'
+  AND n.payload->>'context'='study_group' AND coalesce(n.payload->>'change','reminder')=p_change
+$$;
+CREATE FUNCTION pg_temp.sg_as(p_kind text) RETURNS sg_collaboration_fixture LANGUAGE plpgsql AS $$
+DECLARE f sg_collaboration_fixture;
+BEGIN
+ SELECT * INTO STRICT f FROM sg_collaboration_fixture WHERE kind=p_kind;
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ RETURN f;
+END $$;
+CREATE FUNCTION pg_temp.sg_refused(p_sql text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+ EXECUTE p_sql;
+ RAISE EXCEPTION 'was not refused: %',p_sql USING ERRCODE='P0009';
+EXCEPTION WHEN insufficient_privilege OR check_violation OR unique_violation THEN NULL;
+END $$;
+DO $$
+DECLARE rid uuid; pid uuid; er uuid; pc uuid:='d3000000-0000-4000-8000-000000000070';
+BEGIN
+ IF has_function_privilege('becomuna_app','becomuna_auth.study_group_session_meeting_access(uuid,text,uuid,uuid,uuid)','EXECUTE')
+ OR has_function_privilege('becomuna_app','becomuna_auth.request_study_group_permission(uuid,uuid)','EXECUTE')
+ OR has_function_privilege('public','becomuna_auth.study_group_session_meeting_state(uuid,text,uuid,uuid,uuid)','EXECUTE')
+ OR NOT has_function_privilege('becomuna_app','becomuna_auth.authorize_study_group_session_meeting_join(uuid,text,uuid,uuid,uuid,uuid)','EXECUTE')
+ THEN RAISE EXCEPTION 'study group video privileges mismatch'; END IF;
+ -- The guardian holds the guardian role, which notices need.
+ rid:=becomuna_auth.staff_role('guardian','operation');
+ SELECT id INTO er FROM entity_refs WHERE kind='operation' AND operation_id='00000000-0000-4000-8000-000000000004';
+ IF er IS NULL THEN er:=gen_random_uuid();
+  INSERT INTO entity_refs(id,operation_id,kind) VALUES(er,'00000000-0000-4000-8000-000000000004','operation'); END IF;
+ INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+ VALUES(gen_random_uuid(),'d3000000-0000-4000-8000-000000000005',rid,er,now()-interval '1 hour');
+ IF NOT EXISTS(SELECT 1 FROM provider_connections WHERE owner_id='00000000-0000-4000-8000-000000000001' AND provider='native') THEN
+  INSERT INTO provider_connections(id,owner_id,provider,account_key,credential_reference,state,scopes,authorized_by,authorized_at)
+  VALUES(pc,'00000000-0000-4000-8000-000000000001','native','fixture-native','fixture-native','active','[]',
+   'd3000000-0000-4000-8000-000000000003',now());
+ END IF;
+END $$;
+DO $$
+DECLARE f sg_collaboration_fixture; r record; n integer;
+ cls uuid:='d3000000-0000-4000-8000-000000000002';
+ grp uuid:='d3000000-0000-4000-8000-000000000060';
+ occ uuid:='d3000000-0000-4000-8000-000000000061';
+ ev uuid:='d3000000-0000-4000-8000-000000000062';
+ learner_m uuid:='d3000000-0000-4000-8000-000000000063';
+ adult_m uuid:='d3000000-0000-4000-8000-000000000064';
+ learner_e uuid:='d3000000-0000-4000-8000-00000000000b';
+ adult_e uuid:='d3000000-0000-4000-8000-00000000000c';
+ agreed uuid:='d3000000-0000-4000-8000-000000000065';
+ head uuid; meeting uuid; again uuid; live uuid;
+BEGIN
+ PERFORM set_config('becomuna.workspace_operation_ids','00000000-0000-4000-8000-000000000004',true);
+ -- Invitations: the adult may answer at once; the child waits for a guardian.
+ f:=pg_temp.sg_as('teacher');
+ PERFORM becomuna_auth.create_class_study_group(f.session_id,f.digest,cls,grp,gen_random_uuid(),'Notices');
+ UPDATE study_groups SET guardian_consent_scope_id=NULL WHERE id=grp;
+ PERFORM becomuna_auth.study_group_membership_action(f.session_id,f.digest,cls,grp,learner_e,learner_m,'d3000000-0000-4000-8000-000000000066','invite');
+ PERFORM becomuna_auth.study_group_membership_action(f.session_id,f.digest,cls,grp,learner_e,learner_m,'d3000000-0000-4000-8000-000000000066','invite');
+ PERFORM becomuna_auth.study_group_membership_action(f.session_id,f.digest,cls,grp,adult_e,adult_m,gen_random_uuid(),'invite');
+ IF pg_temp.sg_notices('learner','study_group.invited')<>1 OR pg_temp.sg_notices('adult','study_group.invited')<>1
+ THEN RAISE EXCEPTION 'invitation notices mismatch'; END IF;
+ IF (SELECT string_agg(payload->>'needsPermission',',' ORDER BY payload->>'memberId') FROM notifications
+  WHERE payload->>'groupId'=grp::text AND payload->>'event'='study_group.invited')<>'true,false'
+ THEN RAISE EXCEPTION 'invitation permission flag mismatch'; END IF;
+ -- Without a policy there is nothing for the guardian to agree to yet.
+ IF pg_temp.sg_notices('guardian','study_group.permission.requested')<>0
+ THEN RAISE EXCEPTION 'guardian asked without a policy'; END IF;
+ PERFORM becomuna_auth.bind_study_group_consent_scope(f.session_id,f.digest,cls,grp,'d3000000-0000-4000-8000-000000000008',gen_random_uuid());
+ IF pg_temp.sg_notices('guardian','study_group.permission.requested')<>1
+ THEN RAISE EXCEPTION 'guardian was not asked'; END IF;
+
+ f:=pg_temp.sg_as('adult');
+ PERFORM becomuna_auth.study_group_membership_action(f.session_id,f.digest,cls,grp,adult_e,adult_m,gen_random_uuid(),'accept');
+ IF pg_temp.sg_notices('adult','study_group.invited')<>0 THEN RAISE EXCEPTION 'answered invitation still open'; END IF;
+
+ f:=pg_temp.sg_as('guardian');
+ SELECT id INTO head FROM consents WHERE subject_id='d3000000-0000-4000-8000-000000000004'
+  AND consent_scope_id='d3000000-0000-4000-8000-000000000008' AND is_current;
+ PERFORM becomuna_auth.record_study_group_guardian_consent(f.session_id,f.digest,cls,grp,learner_e,agreed,head,'fixture-policy-v1','granted');
+ IF pg_temp.sg_notices('guardian','study_group.permission.requested')<>0
+ OR pg_temp.sg_notices('learner','study_group.permission.granted')<>1
+ THEN RAISE EXCEPTION 'permission notices mismatch'; END IF;
+ f:=pg_temp.sg_as('learner');
+ PERFORM becomuna_auth.study_group_membership_action(f.session_id,f.digest,cls,grp,learner_e,learner_m,gen_random_uuid(),'accept');
+ IF pg_temp.sg_notices('learner','study_group.permission.granted')<>0 THEN RAISE EXCEPTION 'joined learner still prompted'; END IF;
+
+ -- Sessions: both members and the child's guardian are told, never the
+ -- teacher who changed it, and never a guardian about an adult.
+ INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
+ VALUES(gen_random_uuid(),'d3000000-0000-4000-8000-000000000005','d3000000-0000-4000-8000-000000000006','{"instruction":true}',
+  'd3000000-0000-4000-8000-000000000003',now()-interval '1 hour');
+ SELECT count(*) INTO n FROM study_group_sessions;
+ f:=pg_temp.sg_as('teacher'); head:=gen_random_uuid();
+ PERFORM becomuna_auth.schedule_study_group_session(f.session_id,f.digest,cls,grp,'d3000000-0000-4000-8000-000000000007',occ,ev,head,
+  'Notices session',NULL,now()+interval '3 days',now()+interval '3 days 1 hour');
+ IF pg_temp.sg_calendar('learner','scheduled')<>1 OR pg_temp.sg_calendar('adult','scheduled')<>1
+ OR pg_temp.sg_calendar('guardian','scheduled')<>1 OR pg_temp.sg_calendar('teacher','scheduled')<>0
+ THEN RAISE EXCEPTION 'scheduled notices mismatch'; END IF;
+ IF (SELECT count(*) FROM becomuna_auth.calendar_notice_recipients(ev))<>3
+ THEN RAISE EXCEPTION 'a guardian was told about an adult'; END IF;
+ meeting:=gen_random_uuid();
+ PERFORM becomuna_auth.change_study_group_session(f.session_id,f.digest,cls,grp,occ,meeting,head,'reschedule',
+  now()+interval '10 minutes',now()+interval '70 minutes','Earlier'); head:=meeting;
+ IF pg_temp.sg_calendar('learner','rescheduled')<>1 OR pg_temp.sg_calendar('learner','scheduled')<>0
+ OR pg_temp.sg_calendar('guardian','rescheduled')<>1 THEN RAISE EXCEPTION 'moved notices mismatch'; END IF;
+
+ -- Video: only the teacher adds it; members join; nobody else sees it.
+ f:=pg_temp.sg_as('learner');
+ PERFORM pg_temp.sg_refused(format('SELECT becomuna_auth.provision_study_group_session_native_meeting(%L,%L,%L,%L,%L)',f.session_id,f.digest,cls,grp,occ));
+ PERFORM pg_temp.sg_refused(format('SELECT * FROM becomuna_auth.authorize_study_group_session_meeting_join(%L,%L,%L,%L,%L,%L)',f.session_id,f.digest,cls,grp,occ,gen_random_uuid()));
+ f:=pg_temp.sg_as('teacher');
+ meeting:=becomuna_auth.provision_study_group_session_native_meeting(f.session_id,f.digest,cls,grp,occ);
+ again:=becomuna_auth.provision_study_group_session_native_meeting(f.session_id,f.digest,cls,grp,occ);
+ IF meeting<>again THEN RAISE EXCEPTION 'video added twice'; END IF;
+ SELECT * INTO STRICT r FROM becomuna_auth.study_group_session_meeting_state(f.session_id,f.digest,cls,grp,occ);
+ IF r.meeting_kind<>'native' OR NOT r.can_join OR NOT r.can_manage OR NOT r.native_available
+ THEN RAISE EXCEPTION 'teacher video state mismatch: %',row_to_json(r); END IF;
+ SELECT * INTO STRICT r FROM becomuna_auth.authorize_study_group_session_meeting_join(f.session_id,f.digest,cls,grp,occ,gen_random_uuid());
+ IF r.participation<>'presenter' THEN RAISE EXCEPTION 'teacher does not present'; END IF;
+ -- Its reminder says it is online, once.
+ PERFORM becomuna_auth.issue_calendar_reminders(1000); PERFORM becomuna_auth.issue_calendar_reminders(1000);
+ IF pg_temp.sg_calendar('learner','reminder')<>1 OR NOT EXISTS(SELECT 1 FROM notifications
+  WHERE kind='reminder' AND payload->>'eventId'=ev::text AND payload->'online'='true'::jsonb)
+ THEN RAISE EXCEPTION 'reminder mismatch'; END IF;
+ f:=pg_temp.sg_as('guardian');
+ PERFORM pg_temp.sg_refused(format('SELECT * FROM becomuna_auth.study_group_session_meeting_state(%L,%L,%L,%L,%L)',f.session_id,f.digest,cls,grp,occ));
+ IF EXISTS(SELECT 1 FROM becomuna_auth.my_calendar_online_meetings(f.session_id,f.digest,ARRAY[ev]))
+ THEN RAISE EXCEPTION 'guardian sees group video'; END IF;
+ f:=pg_temp.sg_as('learner');
+ IF (SELECT kind FROM becomuna_auth.my_calendar_online_meetings(f.session_id,f.digest,ARRAY[ev])) IS DISTINCT FROM 'study_group'
+ THEN RAISE EXCEPTION 'calendar does not mark group video'; END IF;
+ live:=gen_random_uuid();
+ SELECT * INTO STRICT r FROM becomuna_auth.authorize_study_group_session_meeting_join(f.session_id,f.digest,cls,grp,occ,live);
+ IF r.participation<>'participant' OR r.connection_id<>(SELECT x.connection_id FROM
+  becomuna_auth.authorize_study_group_session_meeting_join(f.session_id,f.digest,cls,grp,occ,live) x)
+ THEN RAISE EXCEPTION 'member join mismatch'; END IF;
+ live:=r.connection_id;
+ -- Another group of the class does not lead to this session.
+ f:=pg_temp.sg_as('teacher');
+ PERFORM pg_temp.sg_refused(format('SELECT * FROM becomuna_auth.study_group_session_meeting_state(%L,%L,%L,%L,%L)',f.session_id,f.digest,cls,'d3000000-0000-4000-8000-000000000040',occ));
+
+ -- Withdrawing permission ends the open connection and later joins.
+ f:=pg_temp.sg_as('guardian');
+ PERFORM becomuna_auth.record_study_group_guardian_consent(f.session_id,f.digest,cls,grp,learner_e,gen_random_uuid(),agreed,'fixture-policy-v1','revoked');
+ IF (SELECT revoked_at FROM native_meeting_connections WHERE id=live) IS NULL THEN RAISE EXCEPTION 'withdrawn child stays connected'; END IF;
+ f:=pg_temp.sg_as('learner');
+ PERFORM pg_temp.sg_refused(format('SELECT * FROM becomuna_auth.authorize_study_group_session_meeting_join(%L,%L,%L,%L,%L,%L)',f.session_id,f.digest,cls,grp,occ,gen_random_uuid()));
+ -- So does losing the membership.
+ f:=pg_temp.sg_as('adult');
+ SELECT * INTO STRICT r FROM becomuna_auth.authorize_study_group_session_meeting_join(f.session_id,f.digest,cls,grp,occ,gen_random_uuid());
+ f:=pg_temp.sg_as('teacher');
+ PERFORM becomuna_auth.study_group_membership_action(f.session_id,f.digest,cls,grp,adult_e,adult_m,gen_random_uuid(),'revoke');
+ IF (SELECT revoked_at FROM native_meeting_connections WHERE id=r.connection_id) IS NULL THEN RAISE EXCEPTION 'removed member stays connected'; END IF;
+
+ -- Removing the video closes the room; it can be added again until the end.
+ PERFORM becomuna_auth.detach_study_group_session_native_meeting(f.session_id,f.digest,cls,grp,occ);
+ IF EXISTS(SELECT 1 FROM native_meeting_room_instances WHERE association_id=meeting AND closed_at IS NULL)
+ OR EXISTS(SELECT 1 FROM native_meeting_connections mc JOIN native_meeting_room_instances mr ON mr.id=mc.room_instance_id
+  WHERE mr.association_id=meeting AND mc.revoked_at IS NULL) THEN RAISE EXCEPTION 'removed video stays open'; END IF;
+ PERFORM becomuna_auth.provision_study_group_session_native_meeting(f.session_id,f.digest,cls,grp,occ);
+ PERFORM becomuna_auth.change_study_group_session(f.session_id,f.digest,cls,grp,occ,gen_random_uuid(),head,'cancel',NULL,NULL,'Called off');
+ PERFORM pg_temp.sg_refused(format('SELECT * FROM becomuna_auth.authorize_study_group_session_meeting_join(%L,%L,%L,%L,%L,%L)',f.session_id,f.digest,cls,grp,occ,gen_random_uuid()));
+ PERFORM pg_temp.sg_refused(format('SELECT becomuna_auth.provision_study_group_session_native_meeting(%L,%L,%L,%L,%L)',f.session_id,f.digest,cls,grp,occ));
+ -- Closing the group leaves no open question.
+ PERFORM becomuna_auth.study_group_membership_action(f.session_id,f.digest,cls,grp,adult_e,adult_m,gen_random_uuid(),'invite');
+ PERFORM becomuna_auth.close_class_study_group(f.session_id,f.digest,cls,grp,gen_random_uuid(),'Done');
+ IF EXISTS(SELECT 1 FROM notifications WHERE state='unread' AND payload->>'groupId'=grp::text)
+ THEN RAISE EXCEPTION 'a closed group still asks'; END IF;
+END $$;
 ROLLBACK;
