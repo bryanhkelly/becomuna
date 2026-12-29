@@ -1726,6 +1726,19 @@ void test(
           params: { path: { alertId } },
         });
         assert.equal(read.response.status, 200);
+        await signIn('guardian-a');
+        const alerted = await client.GET('/api/v1/me/notifications', {
+          params: { query: { limit: 50 } },
+        });
+        assert.deepEqual(
+          alerted.data?.items.find(
+            (item) => item.payload['alertId'] === alertId,
+          )?.context,
+          {
+            title: 'Early dismissal',
+            preview: 'School closes at noon because of snow.',
+          },
+        );
         await signIn('outsider');
         const denied = await client.GET('/api/v1/alerts/{alertId}', {
           params: { path: { alertId } },
@@ -2455,6 +2468,14 @@ void test(
           learnerId: IDS.ada,
           state: 'booked',
         });
+        const bookedNotice = (
+          await client.GET('/api/v1/me/notifications', {
+            params: { query: { limit: 50 } },
+          })
+        ).data?.items.find((item) => item.payload['bookingId'] === bookingId);
+        assert.equal(bookedNotice?.context?.learnerName, 'Ada');
+        assert.ok(bookedNotice?.context?.title);
+        assert.ok(bookedNotice?.context?.startsAt);
         const bookings = await client.GET('/api/v1/conference-bookings');
         assert.equal(bookings.response.status, 200);
         const currentBooking = bookings.data?.items.find(

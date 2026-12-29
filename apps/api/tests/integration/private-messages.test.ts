@@ -239,6 +239,7 @@ void test(
       assert.deepEqual(notice?.context, {
         personName: 'Theo Lovelace',
         title: 'Clay',
+        preview: 'Red clay',
       });
       assert.doesNotMatch(JSON.stringify(notice?.payload), /Theo|Clay/);
       const waiting = await readInbox();
@@ -498,6 +499,16 @@ void test(
       as(teacher);
       assert.deepEqual(await reports(), []);
       as(admin1);
+      const reportNotice = (
+        await client.GET('/api/v1/me/notifications', {
+          headers,
+          params: { query: { limit: 50 } },
+        })
+      ).data?.items.find(
+        (item) => item.payload['event'] === 'message.reported',
+      );
+      assert.equal(reportNotice?.context?.preview, 'Red clay');
+      assert.ok(reportNotice?.context?.personName);
       const open = await reports();
       assert.deepEqual(
         open.map((item) => [item.body, item.reason]),
@@ -598,6 +609,18 @@ void test(
         params: { path: { reportId: sent.data?.reportId ?? '' } },
       };
       as(teacher);
+      // The team is told who asked for help; the learner's own reply notice
+      // below says nothing.
+      const alertNotice = async () =>
+        (
+          await client.GET('/api/v1/me/notifications', {
+            headers,
+            params: { query: { limit: 50 } },
+          })
+        ).data?.items.find(
+          (item) => item.payload['reportId'] === sent.data?.reportId,
+        )?.context;
+      assert.match((await alertNotice())?.learnerName ?? '', /^Lena/);
       const team = await client.GET('/api/v1/safety-alerts', {
         headers,
         params: { query: { operationId: operation ?? '' } },
@@ -632,6 +655,7 @@ void test(
         [],
       );
       as(learner);
+      assert.deepEqual(await alertNotice(), {});
       const conversation = await client.GET(
         '/api/v1/safety-alerts/{reportId}/messages',
         reportPath,

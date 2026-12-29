@@ -195,23 +195,71 @@ function online(subject: { online?: true }): string {
   return subject.online ? ' It has online video.' : '';
 }
 
-/** The stored title, naming who wrote or which event it is when known. */
+/** A date without a time, which no time zone may move to another day. */
+function calendarDay(day: string): string {
+  const date = new Date(`${day}T12:00:00`);
+  return Number.isNaN(date.getTime())
+    ? day
+    : new Intl.DateTimeFormat(undefined, {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+      }).format(date);
+}
+
+/** The stored title, saying who and what when the reader may know it. */
 function presentedTitle(
   subject: NotificationSubject,
   context: NotificationContext,
 ): string {
   const title = notificationTitle(subject);
+  const { personName, learnerName, preview } = context;
   switch (subject.type) {
     case 'private_message':
     case 'private_class_message':
-      return context.personName ? `${title} from ${context.personName}` : title;
+      if (personName && preview) return `${personName}: “${preview}”`;
+      return personName ? `${title} from ${personName}` : title;
+    case 'attendance_absence_recorded':
+      return learnerName ? `${learnerName} was marked absent` : title;
+    case 'safety_alert':
+      return learnerName ? `${title}: ${learnerName}` : title;
+    case 'message_reported':
+      return personName ? `${personName} reported a message` : title;
+    case 'study_group_permission_requested':
+      return learnerName && context.title
+        ? `${learnerName} needs your permission to join ${context.title}`
+        : title;
+    case 'admission_information_requested':
+      return learnerName
+        ? `More information needed for ${learnerName}'s application`
+        : title;
     case 'class_announcement':
+    case 'organization_alert':
     case 'assignment_due':
     case 'work_reopened':
     case 'calendar_change':
     case 'calendar_reminder':
-    case 'grade':
+    case 'study_group_invited':
+    case 'study_group_permission_granted':
       return context.title ? `${title}: ${context.title}` : title;
+    case 'grade': {
+      const whose = learnerName ? `${title} for ${learnerName}` : title;
+      return context.title ? `${whose}: ${context.title}` : whose;
+    }
+    case 'conference_booking':
+    case 'attendance_excuse_reviewed':
+    case 'attendance_notice_acknowledged':
+    case 'enrollment_changed':
+    case 'requirement_changed':
+    case 'admission_submitted':
+    case 'admission_decided':
+    case 'admission_offer_responded':
+    case 'admission_offer_changed':
+    case 'health_update_submitted':
+    case 'health_update_reviewed':
+    case 'health_visit_recorded':
+    case 'custody_release_requested':
+      return learnerName ? `${title}: ${learnerName}` : title;
     default:
       return title;
   }
@@ -222,9 +270,16 @@ function notificationBody(
   context: NotificationContext,
 ): string {
   const inClass = context.className ? ` in ${context.className}` : '';
+  /** The program of an enrollment, requirement or application. */
+  const inProgram = context.title ? ` in ${context.title}` : '';
+  const toProgram = context.title ? ` to ${context.title}` : '';
+  const learner = context.learnerName ?? 'a learner you support';
+  const onDay = context.day ? ` for ${calendarDay(context.day)}` : '';
   switch (subject?.type) {
     case 'conference_booking':
-      return 'Your conference booking is recorded.';
+      return context.title && context.startsAt
+        ? `${context.title}, ${calendarStart(context.startsAt)}.`
+        : 'Your conference booking is recorded.';
     case 'conference_class_clash':
       return `You now have a class during your conference on ${calendarStart(subject.startsAt)}. Move or cancel the conference.`;
     case 'study_group_invited':
@@ -232,7 +287,7 @@ function notificationBody(
         ? 'You are invited to a study group. A guardian has to give permission before you join.'
         : 'You are invited to a study group. Open it to join or decline.';
     case 'study_group_permission_requested':
-      return 'A child you support is invited to a study group. They can join only if you give permission.';
+      return `${context.learnerName ?? 'A child you support'} is invited to a study group${inClass}. They can join only if you give permission.`;
     case 'study_group_permission_granted':
       return 'A guardian gave permission for your study group. If you have not joined yet, open it and accept the invitation.';
     case 'calendar_change': {
@@ -264,23 +319,30 @@ function notificationBody(
         ? `${calendarSubject(subject, context.className)} starts in about an hour.${online(subject)}`
         : `${calendarSubject(subject, context.className)} starts ${calendarStart(subject.startsAt)}.${online(subject)}`;
     case 'attendance_excuse_reviewed':
-      return 'A reviewer decided an absence excuse request.';
+      return subject.decision === 'approved'
+        ? `The absence excuse${onDay} was approved.`
+        : `The absence excuse${onDay} was declined.`;
     case 'attendance_notice_acknowledged':
-      return 'Staff acknowledged an advance absence notice.';
+      return `Staff have seen the absence notice${onDay}.`;
     case 'attendance_absence_recorded':
-      return `A learner you support was recorded absent on ${subject.attendanceDate}.`;
+      return context.learnerName
+        ? `Absent on ${calendarDay(subject.attendanceDate)}.`
+        : `A learner you support was marked absent on ${calendarDay(subject.attendanceDate)}.`;
     case 'enrollment_changed':
       return subject.family
-        ? 'An enrollment for a learner you support changed.'
-        : `Your enrollment${inClass} changed.`;
+        ? `The enrollment of ${learner}${inProgram} changed.`
+        : `Your enrollment${inClass || inProgram} changed.`;
     case 'private_class_message':
-      return context.title
-        ? `In your ${context.className ? `${context.className} ` : 'Class '}conversation “${context.title}”.`
-        : `You have a new message in a ${context.className ?? 'Class'} conversation.`;
-    case 'private_message':
-      return context.title
-        ? `In your conversation “${context.title}”.`
-        : 'Someone sent you a private message.';
+    case 'private_message': {
+      const where = [
+        ...(context.title ? [`Conversation: ${context.title}`] : []),
+        ...(context.className ? [context.className] : []),
+      ];
+      if (where.length) return where.join(' · ');
+      return subject.type === 'private_message'
+        ? 'Someone sent you a private message.'
+        : 'You have a new message in a Class conversation.';
+    }
     case 'safety_alert_reply':
       // A child may share a screen with the person they asked for help about.
       return 'You have a new reply.';
@@ -288,32 +350,34 @@ function notificationBody(
       return subject.stage === 'unattended'
         ? 'Nobody on the safeguarding team has answered a safety alert. Contact them now.'
         : subject.stage === 'overdue'
-          ? 'A learner is still waiting for an answer. Open the alert now.'
-          : 'A learner asked for help. Open the alert now.';
+          ? `${context.learnerName ?? 'A learner'} is still waiting for an answer. Open the alert now.`
+          : `${context.learnerName ?? 'A learner'} asked for help. Open the alert now.`;
     case 'message_reported':
-      return 'Someone reported a message. Review it and decide what to do.';
+      return context.preview
+        ? `${context.title ? `From ${context.title}: ` : ''}“${context.preview}”`
+        : 'Someone reported a message. Review it and decide what to do.';
     case 'admission_submitted':
-      return 'An application is ready for review.';
+      return `An application${toProgram} is ready for review.`;
     case 'admission_offer_responded':
       return subject.state === 'accepted'
-        ? 'An applicant accepted their admission offer.'
-        : 'An applicant declined their admission offer.';
+        ? `${context.learnerName ?? 'An applicant'} accepted their admission offer${toProgram}.`
+        : `${context.learnerName ?? 'An applicant'} declined their admission offer${toProgram}.`;
     case 'admission_decided':
       return subject.family
-        ? 'A decision was made on an application for a learner you support.'
-        : 'A decision was made on your application.';
+        ? `A decision was made on the application${toProgram} for ${learner}.`
+        : `A decision was made on your application${toProgram}.`;
     case 'admission_offer_changed':
       return subject.family
-        ? 'An admission offer for a learner you support is no longer open.'
-        : 'Your admission offer is no longer open.';
+        ? `The admission offer${toProgram} for ${learner} is no longer open.`
+        : `Your admission offer${toProgram} is no longer open.`;
     case 'admission_information_requested':
       return subject.family
-        ? 'The registrar needs more information for an application of a learner you support.'
-        : 'The registrar needs more information for your application.';
+        ? `The registrar needs more information for the application${toProgram} for ${learner}.`
+        : `The registrar needs more information for your application${toProgram}.`;
     case 'requirement_changed':
       return subject.family
-        ? 'A program requirement for a learner you support changed.'
-        : 'A program requirement changed.';
+        ? `A requirement${inProgram} for ${learner} changed.`
+        : `A requirement${inProgram} changed.`;
     case 'assessment_scorer_appointed':
       return `You were appointed to score an assessment${inClass}.`;
     case 'assessment_access_granted':
@@ -333,7 +397,7 @@ function notificationBody(
     case 'grade': {
       if (subject.event === 'missing') {
         return subject.family
-          ? `Work for ${context.personName ?? 'a learner you support'} is recorded as missing.`
+          ? `Work for ${learner} is recorded as missing.`
           : `Work${inClass} is recorded as missing.`;
       }
       const what =
@@ -343,7 +407,7 @@ function notificationBody(
             ? 'An updated grade is'
             : 'A new grade is';
       return subject.family
-        ? `${what} available for ${context.personName ?? 'a learner you support'}.`
+        ? `${what} available for ${learner}.`
         : `${what} available${inClass}.`;
     }
     case 'account_new_sign_in':
@@ -353,25 +417,28 @@ function notificationBody(
         ? 'An organization administrator signed you out of 1 session.'
         : `An organization administrator signed you out of ${subject.revokedCount} sessions.`;
     case 'class_announcement':
+      if (context.preview && context.className) {
+        return `${context.personName ?? 'A teacher'} in ${context.className}: ${context.preview}`;
+      }
       return context.className
         ? `${context.personName ?? 'A teacher'} posted this in ${context.className}.`
         : subject.family
           ? 'A learner you support has a new class announcement.'
           : 'Your class posted an announcement.';
     case 'organization_alert':
-      return 'Read this urgent notice now.';
+      return context.preview ?? 'Read this urgent notice now.';
     case 'health_update_submitted':
       return subject.stage === 'unattended'
         ? 'Nobody has reviewed a health update from a family. Make sure someone can.'
         : subject.stage === 'overdue'
-          ? 'A family is still waiting for this review. It may include allergies or medication.'
-          : 'A family sent health information. It may include allergies or medication.';
+          ? `The family${context.learnerName ? ` of ${context.learnerName}` : ''} is still waiting for this review. It may include allergies or medication.`
+          : `The family${context.learnerName ? ` of ${context.learnerName}` : ''} sent health information. It may include allergies or medication.`;
     case 'health_update_reviewed':
       return subject.state === 'accepted'
-        ? 'The school added your update to the health profile.'
+        ? `The school added your update to ${context.learnerName ? `${context.learnerName}'s` : 'the'} health profile.`
         : 'The school returned your health update. Read its note and send it again.';
     case 'health_visit_recorded':
-      return 'The school recorded a health visit for a child you support. Contact the school to ask about it.';
+      return `The school recorded a health visit for ${context.learnerName ?? 'a child you support'}. Contact the school to ask about it.`;
     case 'support_referral_submitted':
       return subject.stage === 'unattended'
         ? 'Nobody has taken up a support referral. Make sure someone can.'
@@ -387,7 +454,7 @@ function notificationBody(
     case 'custody_release_requested':
       return subject.stage === 'unattended'
         ? 'Nobody has reviewed a request to lift a custody hold. The student cannot be released to anyone until it is decided.'
-        : 'A colleague asked to lift a custody hold. A second person must check the evidence.';
+        : `${context.personName ?? 'A colleague'} asked to lift the custody hold${context.learnerName ? ` on ${context.learnerName}` : ''}. A second person must check the evidence.`;
     case 'custody_release_decided':
       return subject.state === 'approved'
         ? 'A colleague approved lifting the custody hold.'
@@ -511,6 +578,23 @@ function actionLabel(subject: NotificationSubject): string {
   }
 }
 
+/** The person whose act this is, shown by name and initials. */
+const sentByPerson = new Set<NotificationSubject['type']>([
+  'private_message',
+  'private_class_message',
+  'class_announcement',
+  'custody_release_requested',
+  'message_reported',
+]);
+
+/** Messages of one conversation are shown together. */
+function groupOf(subject: NotificationSubject): string | undefined {
+  return subject.type === 'private_message' ||
+    subject.type === 'private_class_message'
+    ? `conversation:${subject.threadId}`
+    : undefined;
+}
+
 /** Maps a stored notification to the Brentwood feed item it is presented as. */
 export function presentNotification(
   notification: StoredNotification,
@@ -520,6 +604,7 @@ export function presentNotification(
   const category = notificationCategory(subject);
   // An API release before this field sends none.
   const context = notification.context ?? {};
+  const groupKey = subject ? groupOf(subject) : undefined;
   return {
     id: notification.id,
     title: subject ? presentedTitle(subject, context) : 'Notification',
@@ -528,6 +613,10 @@ export function presentNotification(
     status:
       notification.state === 'archived' ? 'dismissed' : notification.state,
     ...(category ? { category } : {}),
+    ...(subject && context.personName && sentByPerson.has(subject.type)
+      ? { sender: { name: context.personName } }
+      : {}),
+    ...(groupKey ? { groupKey } : {}),
     ...(subject
       ? {
           href: notificationDestination(subject, audience),

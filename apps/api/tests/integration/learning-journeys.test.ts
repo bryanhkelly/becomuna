@@ -656,7 +656,7 @@ void test(
       const ownGrade = await gradeContext();
       assert.equal(ownGrade?.title, gradebook.data?.items[0]?.title);
       assert.ok(ownGrade?.className);
-      assert.equal(ownGrade?.personName, undefined);
+      assert.equal(ownGrade?.learnerName, undefined);
       const classwork = await loadLearnerClasswork(sdkOptions, {
         organizationId: IDS.harbor,
         classId: IDS.classId,
@@ -676,7 +676,7 @@ void test(
       assert.equal(guardianView.data?.items.length, 1);
       const familyGrade = await gradeContext();
       assert.equal(familyGrade?.title, ownGrade?.title);
-      assert.match(familyGrade?.personName ?? '', /^Ada /);
+      assert.equal(familyGrade?.learnerName, 'Ada');
       const dependentGrades = await loadDependentGrades(sdkOptions, {
         organizationId: IDS.harbor,
         learnerId: IDS.ada,

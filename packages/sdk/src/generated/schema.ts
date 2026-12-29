@@ -104990,6 +104990,12 @@ export interface operations {
                                 personName?: string;
                                 className?: string;
                                 title?: string;
+                                learnerName?: string;
+                                preview?: string;
+                                /** Format: date */
+                                day?: string;
+                                /** Format: date-time */
+                                startsAt?: string;
                             };
                             /** Format: date-time */
                             createdAt: string;
