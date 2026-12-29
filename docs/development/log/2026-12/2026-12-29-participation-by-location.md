@@ -20,6 +20,7 @@ Date: 2026-12-29. Product-owner directed: a "home church" attached to a person t
 ## Verification
 
 - `account-joining.test.ts` passed as `becomuna_api_runtime`: choosing, repeating, moving and clearing a home; both counts before and after; no name in the report; a stranger's home refused; a person with no role and a leader of one site limited correctly.
+- `location-browser-journey.mjs`, now part of the browser regression, passed on a production web build: a learner chooses and removes a home, and the report goes up by one. No blocking accessibility findings at 390 and 1440 px. It found that the report refused anyone working in a program or site, which is fixed.
 
 ## Limitations
 

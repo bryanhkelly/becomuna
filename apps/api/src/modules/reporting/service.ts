@@ -1,4 +1,7 @@
-import { withOrganizationCommand } from '../../foundation/context.js';
+import {
+  withOrganizationCommand,
+  withSessionSql,
+} from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import {
   ApiError,
@@ -43,10 +46,10 @@ export function createReportingService(database: Database) {
       start: string,
       end: string,
     ) {
-      return withOrganizationCommand(
+      // Site leaders work in one site, so the database decides which locations.
+      return withSessionSql(
         database,
         credential,
-        organizationId,
         true,
         async (sql) => {
           const result = await repository.participationByLocation(
@@ -68,6 +71,7 @@ export function createReportingService(database: Database) {
             })),
           };
         },
+        organizationId,
       );
     },
     executiveScorecard(

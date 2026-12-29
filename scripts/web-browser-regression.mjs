@@ -25,6 +25,7 @@ import {
 } from './accessibility-check.mjs';
 import { runGradebookJourney } from './gradebook-browser-journey.mjs';
 import { runGraduationJourney } from './graduation-browser-journey.mjs';
+import { runLocationJourney } from './location-browser-journey.mjs';
 
 // Reuse the migrated, seeded CI database and the shared native-auth fixtures.
 // Never run against a deployment or a shared database.
@@ -7440,6 +7441,16 @@ try {
       visited,
     });
     await runGraduationJourney({
+      database: owner.toString(),
+      webUrl,
+      evidence,
+      openPage: openSchoolPage,
+      assertWorkspace,
+      inspect,
+      coverage,
+      visited,
+    });
+    await runLocationJourney({
       database: owner.toString(),
       webUrl,
       evidence,

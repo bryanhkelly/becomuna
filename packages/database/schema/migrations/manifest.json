@@ -2479,6 +2479,7 @@
       "schemaSha256": "30b3b6256b462d7b15793939c05d8a1f276220076fe2d329ac3efe73b2332fe5",
       "artifact": "../forward/0244-participation-by-location.sql",
       "recordChecksums": true,
+      "releaseFirst": true,
       "appliedMessage": "applied 0244-participation-by-location and recorded its artifact checksum",
       "skippedMessage": "skipped 0244-participation-by-location; recorded checksum matches the forward artifact"
     }

@@ -164,12 +164,12 @@ export function AccountHomeSites() {
           submitLabel="Save home"
           successLabel="Home saved."
           refresh={[homes.refetch]}
-          onSubmit={(values) =>
-            save(
+          onSubmit={async (values) => {
+            await save(
               formText(values['personId']) || (people[0]?.personId ?? ''),
               formText(values['siteId']),
-            )
-          }
+            );
+          }}
         />
       ) : null}
     </section>
