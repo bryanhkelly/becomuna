@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath, URL } from 'node:url';
 
 const harborSite = '10000000-0000-4000-8000-000000002001';
 
 /**
  * A learner chooses a home church or community in account settings, and the
  * organization's report counts one more member there, by number and not name.
+ * Then the organization finds someone whose only class ended last summer.
  */
 export async function runLocationJourney({
   database,
@@ -81,4 +83,35 @@ export async function runLocationJourney({
     .getByRole('button', { name: `Remove ${siteName} for yourself` })
     .click();
   await home.getByText('You: None chosen').waitFor();
+
+  execFileSync('psql', [
+    ...[database, '-qX', '-v', 'ON_ERROR_STOP=1', '-f'],
+    fileURLToPath(
+      new URL(
+        '../packages/database/schema/fixtures/former_learner_browser.sql',
+        import.meta.url,
+      ),
+    ),
+  ]);
+  const people = manager.getByRole('main');
+  await visit(manager, '/people');
+  await people.getByRole('searchbox', { name: 'Search' }).fill('Billy');
+  await people.getByText('Billy Summers').first().waitFor();
+  await visit(
+    manager,
+    '/people?view=organization:10000000-0000-4000-8000-000000000013&name=Billy',
+  );
+  await people.getByRole('button', { name: 'Search former learners' }).click();
+  await people.getByText('Billy Summers').first().waitFor();
+  await capture(manager, 'platform-administrator', 'former-learner');
+  await visit(
+    manager,
+    '/organizations/10000000-0000-4000-8000-000000000013/people/1000000e-0000-4000-8000-0000000000b1?section=learning',
+  );
+  const classes = manager.getByRole('list', {
+    name: 'Class placements for Billy Summers',
+  });
+  await classes.getByText('Robotics 1').first().waitFor();
+  await classes.getByText(/Jun 15, 2026 to Aug 1, 2026/).waitFor();
+  await classes.getByText('Completed').waitFor();
 }

@@ -23,7 +23,7 @@ Date: 2026-12-29. Product-owner directed: "parents/official guardians (and stude
 
 ## Remaining work
 
-- Hide the official-records switch for programs that are not schools.
+- None for this slice.
 
 ## References
 
