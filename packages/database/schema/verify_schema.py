@@ -121,7 +121,7 @@ PRIVATE_EVIDENCE = {
     "work_reopenings",
     "admission_level_limits", "learner_requests", "lesson_teacher_guides", "class_missing_work_rules",
     # Forward 0239 official records and graduation: restricted commands only.
-    "official_record_reviews", "graduation_confirmations",
+    "official_record_reviews", "person_home_sites", "graduation_confirmations",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }

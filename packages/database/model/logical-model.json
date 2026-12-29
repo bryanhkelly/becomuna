@@ -50963,6 +50963,14 @@
           "expression": "ended_at IS NULL OR ended_at >= starts_at"
         },
         {
+          "name": "person_home_sites_current",
+          "kind": "partial_unique",
+          "columns": [
+            "person_id"
+          ],
+          "predicate": "ended_at IS NULL"
+        },
+        {
           "name": "person_home_sites_person_id_fkey",
           "kind": "foreign_key",
           "columns": [

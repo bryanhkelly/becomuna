@@ -2475,7 +2475,7 @@
     {
       "version": "0244-guardians-read-official-records",
       "sql": "0244-guardians-read-official-records.sql",
-      "modelSha256": "66e95e535818b2c66290345a28da831821c5adfcb6346786ac42f62339e9e2e3",
+      "modelSha256": "82dc86c67f55a5e379858d36e390b9f799031497245c22765dbf3cd7ee1feea2",
       "schemaSha256": "7e552d4d3681a2d441621a5a8dc312a14609d568497d4a82e57297d0dc178071",
       "artifact": "../forward/0244-guardians-read-official-records.sql",
       "recordChecksums": true,
@@ -2486,7 +2486,7 @@
     {
       "version": "0245-participation-by-location",
       "sql": "0245-participation-by-location.sql",
-      "modelSha256": "66e95e535818b2c66290345a28da831821c5adfcb6346786ac42f62339e9e2e3",
+      "modelSha256": "82dc86c67f55a5e379858d36e390b9f799031497245c22765dbf3cd7ee1feea2",
       "schemaSha256": "30b3b6256b462d7b15793939c05d8a1f276220076fe2d329ac3efe73b2332fe5",
       "artifact": "../forward/0245-participation-by-location.sql",
       "recordChecksums": true,

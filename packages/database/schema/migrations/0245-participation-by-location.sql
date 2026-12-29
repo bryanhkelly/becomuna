@@ -8,7 +8,7 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0244-guardians-read-official-records'
-      AND model_sha256='66e95e535818b2c66290345a28da831821c5adfcb6346786ac42f62339e9e2e3'
+      AND model_sha256='82dc86c67f55a5e379858d36e390b9f799031497245c22765dbf3cd7ee1feea2'
       AND schema_sha256='7e552d4d3681a2d441621a5a8dc312a14609d568497d4a82e57297d0dc178071'
   ) THEN
     RAISE EXCEPTION '0245-participation-by-location requires the 0244-guardians-read-official-records ledger row';
