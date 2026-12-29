@@ -41,6 +41,11 @@ export function notificationDestination(
       return `/organizations/${encodeURIComponent(subject.organizationId)}/sites/${encodeURIComponent(subject.siteId)}/settings/documents`;
     case 'launch_approval':
       return `/organizations/${encodeURIComponent(subject.organizationId)}/sites/${encodeURIComponent(subject.siteId)}/settings/approval`;
+    case 'study_group_invited':
+    case 'study_group_permission_granted':
+      return `/learning/classes/${encodeURIComponent(subject.classId)}?view=study-groups`;
+    case 'study_group_permission_requested':
+      return `/family/classes/${encodeURIComponent(subject.classId)}/study-groups?${new URLSearchParams({ learnerId: subject.learnerId }).toString()}`;
     case 'calendar_change':
     case 'calendar_reminder':
       if (
@@ -51,7 +56,7 @@ export function notificationDestination(
       }
       if (subject.family) return '/family';
       return subject.classId
-        ? `/learning/classes/${encodeURIComponent(subject.classId)}?view=schedule`
+        ? `/learning/classes/${encodeURIComponent(subject.classId)}?view=${subject.context === 'study_group' ? 'study-groups' : 'schedule'}`
         : '/learning';
     case 'attendance_excuse_reviewed':
     case 'attendance_notice_acknowledged':
@@ -173,6 +178,11 @@ function calendarSubject(
 ): string {
   if (subject.context === 'appointment') return 'An appointment';
   if (subject.context === 'organization_event') return 'An event';
+  if (subject.context === 'study_group') {
+    return subject.family
+      ? 'A study group session for a learner you support'
+      : 'A study group session';
+  }
   return subject.family
     ? 'A class session for a learner you support'
     : className
@@ -217,10 +227,21 @@ function notificationBody(
       return 'Your conference booking is recorded.';
     case 'conference_class_clash':
       return `You now have a class during your conference on ${calendarStart(subject.startsAt)}. Move or cancel the conference.`;
+    case 'study_group_invited':
+      return subject.needsPermission
+        ? 'You are invited to a study group. A guardian has to give permission before you join.'
+        : 'You are invited to a study group. Open it to join or decline.';
+    case 'study_group_permission_requested':
+      return 'A child you support is invited to a study group. They can join only if you give permission.';
+    case 'study_group_permission_granted':
+      return 'A guardian gave permission for your study group. If you have not joined yet, open it and accept the invitation.';
     case 'calendar_change': {
       const what = calendarSubject(subject, context.className);
       if (subject.change === 'invited') {
         return `You are invited to an event on ${calendarStart(subject.startsAt)}.${online(subject)}`;
+      }
+      if (subject.change === 'scheduled') {
+        return `${what} is planned for ${calendarStart(subject.startsAt)}.`;
       }
       return subject.change === 'cancelled'
         ? `${what} was cancelled.`
@@ -394,6 +415,11 @@ function actionLabel(subject: NotificationSubject): string {
       return 'Open site documents';
     case 'launch_approval':
       return 'Open launch approval';
+    case 'study_group_invited':
+    case 'study_group_permission_granted':
+      return 'Open study groups';
+    case 'study_group_permission_requested':
+      return 'Review permission';
     case 'calendar_change':
     case 'calendar_reminder':
       if (
@@ -412,7 +438,9 @@ function actionLabel(subject: NotificationSubject): string {
           ? 'View event'
           : subject.family
             ? 'Open family'
-            : 'Open class';
+            : subject.context === 'study_group'
+              ? 'Open study groups'
+              : 'Open class';
     case 'attendance_excuse_reviewed':
     case 'attendance_notice_acknowledged':
     case 'attendance_absence_recorded':

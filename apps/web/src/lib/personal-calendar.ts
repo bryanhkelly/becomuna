@@ -251,7 +251,7 @@ export function accountCalendarEntry(item: {
   sourceId?: string | null;
   participantId?: string | null;
   /** Becomuna-hosted video the person may join (0171). */
-  onlineMeeting?: 'event' | 'appointment' | null;
+  onlineMeeting?: 'event' | 'appointment' | 'study_group' | null;
 }) {
   const start = new Date(item.startsAt);
   const end = new Date(item.endsAt);

@@ -140,7 +140,10 @@ export function personalCalendarOnlineMeetings(
   digest: string,
   eventIds: string[],
 ) {
-  return sql.query<{ event_id: string; kind: 'event' | 'appointment' }>(
+  return sql.query<{
+    event_id: string;
+    kind: 'event' | 'appointment' | 'study_group';
+  }>(
     'SELECT event_id, kind FROM becomuna_auth.my_calendar_online_meetings($1,$2,$3::uuid[])',
     [sessionId, digest, eventIds],
   );
