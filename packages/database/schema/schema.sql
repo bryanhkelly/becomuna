@@ -109741,7 +109741,8 @@ REVOKE ALL ON FUNCTION becomuna_auth.alert_line(text,integer),
   becomuna_auth.notification_alert_text(uuid,text) FROM PUBLIC,becomuna_app;
 
 -- The result types gain the preview, so both functions are dropped and
--- created again with the same grants. The rest of each body is unchanged.
+-- created again with the same grants: the worker, and the role the API takes
+-- to send. The rest of each body is unchanged.
 DROP FUNCTION becomuna_auth.begin_notification_delivery(uuid,uuid,text);
 CREATE FUNCTION becomuna_auth.begin_notification_delivery(p_delivery uuid,p_claim uuid,p_provider text)
 RETURNS TABLE(attempt_id uuid,provider text,destination text,subject text,category text,
@@ -109820,7 +109821,7 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.begin_notification_delivery(uuid,uuid,text) FROM PUBLIC,becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.begin_notification_delivery(uuid,uuid,text)
-  TO becomuna_communications_worker;
+  TO becomuna_communications_worker,becomuna_api_email;
 
 DROP FUNCTION becomuna_auth.notification_push_message(uuid,uuid);
 CREATE FUNCTION becomuna_auth.notification_push_message(p_delivery uuid,p_claim uuid)
@@ -109867,7 +109868,7 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.notification_push_message(uuid,uuid) FROM PUBLIC,becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.notification_push_message(uuid,uuid)
-  TO becomuna_communications_worker;
+  TO becomuna_communications_worker,becomuna_api_email;
 
 -- A summary lists the same titles, never a preview.
 CREATE OR REPLACE FUNCTION becomuna_auth.begin_notification_digest(p_digest uuid,p_claim uuid,p_provider text)

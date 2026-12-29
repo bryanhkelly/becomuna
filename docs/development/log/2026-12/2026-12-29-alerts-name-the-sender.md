@@ -14,7 +14,11 @@ The product owner directed on December 29, 2026: "now do the email and phone ale
 
 ## Verification
 
-VERIFY
+- The new scenario `alerts_name_the_sender.sql` checks the name, both preview choices, the summary, and that the name goes when a message is hidden, someone leaves the conversation or class, or an announcement is withdrawn. It sends as both sending roles. All database scenarios, including migration equivalence, passed on PostgreSQL 18.
+- `private-messages.test.ts` turns email and previews on through the SDK, sends a message, and reads the email the API's sending role would hand to the provider. It also proves the reply to a safety alert sends the learner nothing.
+- `communications-journeys.test.ts` caught the migration dropping the API's permission to send. The permission is restored, and a comparison of every function's grants before and after shows only the two new private functions.
+- Unit tests, type checks, lint, formatting and the repository checks passed locally.
+- GitHub CI and the browser regression have not run on this revision.
 
 ## Remaining work
 

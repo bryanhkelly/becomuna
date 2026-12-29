@@ -89,15 +89,21 @@ BEGIN
     jsonb_build_object('source','grade','event','missing','evaluationId',pg_temp.k(1),'revisionId',pg_temp.k(1),'classId',pg_temp.k(56),'hasFeedback',false,'family',false),'unread');
   PERFORM pg_temp.expect(505,'push','Missing work',NULL);
 
-  -- The push and the email carry it through the worker's own functions.
+  -- The push and the email carry it through the sender's own functions.
+  -- The API sends with its own role; the worker role reads the email below.
   UPDATE notification_deliveries SET created_at=now()-interval '20 minutes' WHERE notification_id=pg_temp.k(501);
-  SET LOCAL ROLE becomuna_communications_worker;
+  SET LOCAL ROLE becomuna_api_email;
   SELECT * INTO c FROM becomuna_auth.claim_notification_push(gen_random_uuid());
   SELECT * INTO m FROM becomuna_auth.notification_push_message(c.delivery_id,c.claim_id);
   IF m.notification_id IS DISTINCT FROM pg_temp.k(501) OR m.title<>'New message from Theo Marsh' OR m.preview IS DISTINCT FROM long THEN
     RAISE EXCEPTION 'unexpected push %',row_to_json(m);
   END IF;
+  SET LOCAL ROLE becomuna_communications_worker;
   SELECT * INTO c FROM becomuna_auth.claim_notification_delivery(gen_random_uuid(),'resend');
+  IF NOT has_function_privilege('becomuna_api_email','becomuna_auth.begin_notification_delivery(uuid,uuid,text)','EXECUTE')
+     OR NOT has_function_privilege('becomuna_communications_worker','becomuna_auth.notification_push_message(uuid,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'a sending role lost a function it sends with';
+  END IF;
   SELECT * INTO e FROM becomuna_auth.begin_notification_delivery(c.delivery_id,c.claim_id,'resend');
   IF e.subject IS DISTINCT FROM 'New message from Theo Marsh' OR e.preview IS NOT NULL OR e.message_class<>'activity' THEN
     RAISE EXCEPTION 'unexpected email %',row_to_json(e);

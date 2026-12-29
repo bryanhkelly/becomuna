@@ -2,16 +2,12 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { accountMailbox } from './support/builders.js';
-import { createDatabase } from '../../src/foundation/database.js';
-import { dispatchCampaignEmails } from '../../src/modules/communications/dispatch-worker.js';
-import { createNotificationDispatchRepository } from '../../src/modules/communications/notification-dispatch-repository.js';
 import {
-  adminPsql,
   disposableRun,
-  RUNTIME_PASSWORD,
   startDisposableApi,
   type DisposableApi,
 } from './support/disposable-api.js';
+import { sendNotificationEmail } from './support/notification-email.js';
 
 const DATABASE = 'becomuna_test_private_messages';
 
@@ -27,7 +23,7 @@ void test(
         poolMax: 2,
         app: mailbox.options,
       });
-      const { client, credentials } = api;
+      const { client, credentials, database } = api;
       const psql = api.database.read;
       const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -110,59 +106,7 @@ void test(
       );
       const as = (session: { credential?: string | null }) =>
         credentials.replace(session.credential ?? '');
-      /** Sends the waiting notification email as the restricted worker does. */
-      const { runtimeUrl } = api.database;
-      const sendEmail = async () => {
-        psql(
-          `UPDATE notification_deliveries SET created_at=now()-interval '20 minutes'
-           WHERE channel='email' AND state='queued'`,
-        );
-        const role = 'becomuna_communications_worker_runtime';
-        adminPsql(
-          DATABASE,
-          `DO $$ BEGIN
-             CREATE ROLE ${role} LOGIN
-               PASSWORD '${RUNTIME_PASSWORD}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-           EXCEPTION WHEN duplicate_object THEN
-             ALTER ROLE ${role} PASSWORD '${RUNTIME_PASSWORD}';
-           END $$;
-           GRANT becomuna_communications_worker TO ${role};
-           GRANT CONNECT ON DATABASE ${DATABASE} TO ${role};`,
-        );
-        const url = new URL(runtimeUrl);
-        url.username = role;
-        url.password = RUNTIME_PASSWORD;
-        const worker = createDatabase({
-          connectionString: url.toString(),
-          databaseName: DATABASE,
-          runtimeRole: role,
-          appRole: 'becomuna_communications_worker',
-          poolMax: 1,
-        });
-        const sent: { to: string; subject: string; text: string }[] = [];
-        try {
-          await dispatchCampaignEmails(
-            createNotificationDispatchRepository(worker, {
-              sender: 'notify@example.test',
-              origin: 'https://app.example.test',
-            }),
-            {
-              name: 'controlled',
-              send: ({ to, subject, text }) => {
-                sent.push({ to, subject, text });
-                return Promise.resolve({
-                  state: 'accepted',
-                  provider: 'controlled',
-                  reference: randomUUID(),
-                });
-              },
-            },
-          );
-        } finally {
-          await worker.close();
-        }
-        return sent;
-      };
+      const sendEmail = () => sendNotificationEmail(database);
       const contacts = async (query: { search?: string } = {}) => {
         const read = await client.GET('/api/v1/me/message-contacts', {
           headers,

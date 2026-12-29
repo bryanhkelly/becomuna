@@ -2531,7 +2531,7 @@
       "version": "0249-alerts-name-the-sender",
       "sql": "0249-alerts-name-the-sender.sql",
       "modelSha256": "32c490ff78c2c90b6dd46007f58f967ece802845c8f65a68488ae248daf2a3ef",
-      "schemaSha256": "545526bf9a65629149723ad5bba232ebe0273908949f107a47555fb044ee330d",
+      "schemaSha256": "28e752078618027aeb6d88c7180a4495f63b3ee548d6c319c49a4420094c0dc7",
       "artifact": "../forward/0249-alerts-name-the-sender.sql",
       "recordChecksums": true,
       "releaseFirst": true,
