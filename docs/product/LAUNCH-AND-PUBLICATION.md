@@ -40,6 +40,8 @@ Scoped site administration; anonymous public resolution only via canonical appro
 
 **A site can use its own domain (0216, owner directed December 27, 2026).** A site leader requests it in Website and brand, adds the one CNAME record shown, and requests it again to check. Once Cloudflare reports the domain and its certificate active it opens the published website, while the site's launch approval stands; nobody else approves it. One website holds a domain, waiting or connected, and Becomuna's own names are refused. The domain shows the website only: sign-in and every other page open on Becomuna. It needs the [domain configuration](../api/foundation/RUNTIME-CONFIGURATION.md); without it a request is saved and stays pending. Removing a domain is not built.
 
+**A published website has a default address under the platform's domain (owner directed December 29, 2026).** Publishing gives it `<organization>.<domain>`, or `<organization>--<site>.<domain>` when another of the organization's websites has the first or the platform keeps that name. It uses only the claimed site address names, so no site can take one that reads as another organization; without them there is none until they are saved and the website is published again, or a site leader requests the address in Website and brand. It opens and closes with the publication and the launch approval, and stays the same if the organization is renamed. The site's own domain works beside it. It needs `SITE_ADDRESS_DOMAIN` in the [runtime configuration](../api/foundation/RUNTIME-CONFIGURATION.md).
+
 ## Dependencies
 
 Identity, programs, resources, professional profiles and communications.

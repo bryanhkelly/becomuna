@@ -140,6 +140,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     poolMax: 2,
     app: {
       domainProvider,
+      siteAddressDomain: 'platform.example',
       fileStorage,
       fileScanner: {
         scan: (object) =>
@@ -1503,6 +1504,43 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     const enrollmentsBeforePublication = scalar(
       'SELECT count(*) FROM enrollments',
     );
+    const claimedNames = await client.POST(
+      '/api/v1/organizations/{organizationId}/sites/{siteId}/route-identity',
+      {
+        params: {
+          path: { organizationId: IDS.organization, siteId: IDS.site },
+        },
+        headers: harborHeaders,
+        body: { organizationSlug: 'harbor-ws06', siteSlug: 'main' },
+      },
+    );
+    assert.equal(claimedNames.response.status, 200);
+    const otherWebsite = await client.POST(
+      '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites',
+      {
+        params: { path },
+        headers: harborHeaders,
+        body: { name: 'Other website', idempotencyKey: 'ws06-other-website' },
+      },
+    );
+    assert.equal(otherWebsite.response.status, 200);
+    const shortAddress = await client.POST(
+      '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/domains',
+      {
+        params: {
+          path: { ...path, websiteId: text(otherWebsite.data, 'id') },
+        },
+        headers: harborHeaders,
+        body: {
+          hostname: 'Harbor-WS06.platform.example',
+          idempotencyKey: 'ws06-short-address',
+        },
+      },
+    );
+    assert.equal(shortAddress.response.status, 200);
+    assert.equal(shortAddress.data?.hostname, 'harbor-ws06.platform.example');
+    // The default address needs no provider.
+    assert.equal(shortAddress.data?.connection, 'ready');
     const publication = await client.POST(
       '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/publication',
       {
@@ -1513,6 +1551,20 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     );
     assert.equal(publication.response.status, 200);
     const publicationId = text(publication.data, 'id');
+    // The organization's own name is held by another of its websites, so this
+    // one is given the longer address.
+    const defaultAddress = async () => {
+      const read = await client.GET(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/address',
+        {
+          params: { path: { ...path, websiteId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(read.response.status, 200);
+      return read.data?.siteAddress;
+    };
+    assert.equal(await defaultAddress(), 'harbor-ws06--main.platform.example');
     const publicationReplay = await client.POST(
       '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/publication',
       {
@@ -1523,6 +1575,8 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     );
     assert.equal(publicationReplay.response.status, 200);
     assert.equal(text(publicationReplay.data, 'id'), publicationId);
+    // Publishing again keeps the address.
+    assert.equal(await defaultAddress(), 'harbor-ws06--main.platform.example');
     assert.equal(
       scalar('SELECT count(*) FROM enrollments'),
       enrollmentsBeforePublication,
@@ -1594,8 +1648,39 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     assert.equal(siteDomains.data?.target, 'sites.platform.example');
     assert.deepEqual(
       siteDomains.data?.items.map((item) => [item.hostname, item.state]),
-      [['harbor-launch.example.test', 'active']],
+      [
+        ['harbor-ws06--main.platform.example', 'active'],
+        ['harbor-launch.example.test', 'active'],
+      ],
     );
+    // A site gets only its own names, and only one no other website holds.
+    domainAnswer = 'failed';
+    const ownAddress = await checkDomain(
+      'harbor-ws06--main.platform.example',
+      'ws06-default-address',
+    );
+    assert.equal(ownAddress.data?.connection, 'ready');
+    assert.equal(ownAddress.data?.state, 'active');
+    const heldAddress = await checkDomain(
+      'harbor-ws06.platform.example',
+      'ws06-held-address',
+    );
+    assert.equal(heldAddress.response.status, 409);
+    for (const name of ['another-school', 'harbor-ws06--other', 'dev', 'a.b']) {
+      const refused = await checkDomain(
+        name + '.platform.example',
+        'ws06-default-address-' + name.replace('.', '-'),
+      );
+      assert.equal(refused.response.status, 422, name);
+    }
+    domainAnswer = 'active';
+    const openedByDefaultAddress = await createBecomunaClient({
+      baseUrl: api.baseUrl,
+    }).GET('/api/v1/public/websites/{hostname}', {
+      params: { path: { hostname: 'harbor-ws06--main.platform.example' } },
+    });
+    assert.equal(openedByDefaultAddress.response.status, 200);
+    assert.equal(openedByDefaultAddress.data?.revisionId, revisionId);
     // A page on the site's own domain may read the public website, and no
     // other route.
     const crossSite = await app.inject({
@@ -2602,6 +2687,11 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       { params: { path: { hostname: includedAddress } } },
     );
     assert.equal(withdrawnIncluded.response.status, 404);
+    const withdrawnDefault = await client.GET(
+      '/api/v1/public/websites/{hostname}',
+      { params: { path: { hostname: 'harbor-ws06--main.platform.example' } } },
+    );
+    assert.equal(withdrawnDefault.response.status, 404);
     const withdrawnProbe = await probe('harbor-launch.example.test', websiteId);
     assert.notEqual(withdrawnProbe.code, 0);
     assert.match(withdrawnProbe.stderr, /No accessible publication/);

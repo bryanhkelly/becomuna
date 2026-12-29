@@ -80,6 +80,18 @@ void test('an address on Becomuna opens the public website page', () => {
       href: 'https://app.example/public/websites/harbor--new-hall',
     },
   );
+  // The site's default address is the one to share when it has one.
+  assert.deepEqual(
+    websiteAddressFact(
+      {
+        state: 'live',
+        address: 'harbor--new-hall',
+        siteAddress: 'harbor.example.com',
+      },
+      origin,
+    ),
+    { text: 'https://harbor.example.com', href: 'https://harbor.example.com' },
+  );
   // Published first, or closed again: say what is missing, link nothing.
   assert.equal(
     websiteAddressFact(
@@ -110,6 +122,14 @@ void test('only a host that is not the application opens as a site domain', () =
   }
   // A build that does not know its own origin never guesses.
   assert.equal(siteOwnDomain('www.school.org', undefined), null);
+});
+
+void test('a default address reads as connected without a domain provider', () => {
+  const [fact] = domainFacts(
+    { hostname: 'harbor.example.com', state: 'active' },
+    null,
+  );
+  assert.equal(fact?.value, 'Connected. It opens your published website');
 });
 
 void test('a waiting domain shows its DNS record and a connected one does not', () => {
