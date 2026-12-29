@@ -9,12 +9,12 @@ Promoted the candidate's SQL function-level scenario into the canonical scenario
 ## Verification
 
 - Fresh compiled PostgreSQL 18.7 disposable database applied successfully. The registered scenario passed with staff classification, expired role exclusion, different-organization role and teacher relationship assertions; app-role direct helper refusals passed and the transaction rolled back.
-- Migration register, artifact digests, generated schema, documentation and test architecture checks agree. Full historical migration equivalence and both exact-revision GitHub jobs remain mandatory.
+- Migration register, artifact digests, generated schema, documentation and test architecture checks agree. Full historical migration equivalence passed locally, and both exact-revision GitHub jobs passed on 66592540 ([run 52425893459](https://github.com/bryanhkelly/becomuna/actions/runs/52425893459)); main run 52435627646 also passed.
 - Earlier 0240 post-release readback on the live API's `/api/v1/health/ready` returned status ready, database ready, identity configured, and native media unavailable. This does not replace an authenticated Messages workflow.
 
 ## Remaining work
 
-- Merge only after both independent jobs pass. Apply 0241 to primary only after the release and separate product-owner authorization. No 0241 or later migration was applied.
+- Merged as 66592540, deployed and applied to primary following separate product-owner authorization. See [0241 production evidence](2026-12-28-primary-0241-safety-staff-messages.md). No later migration was applied.
 - 0242 remains reserved for password upgrade, group policy and roles; coordinate it before registering the graduation candidate.
 
 ## References
