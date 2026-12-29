@@ -243,6 +243,20 @@ Worker. A `*/*` route also catches the zone's own proxied names, so give those
 their own routes with no Worker. The web build needs `VITE_APP_ORIGIN`, the
 application's HTTPS origin; without it no host is treated as a site's domain.
 
+`SITE_ADDRESS_DOMAIN` (a bare domain such as `example.com`) gives each
+published website a default address under it, such as `school.example.com`. It
+works without the three settings above and needs no custom hostnames. Unset,
+no site has one. Set it only after its zone is ready, because the application
+then shows these addresses as links:
+
+- a proxied wildcard DNS record, whose certificate covers one level of names;
+- a `*.example.com/*` Worker route to the web Worker;
+- a route with no Worker for each name that has its own proxied record;
+- a web build with `VITE_APP_ORIGIN`.
+
+The names no site may have are in `apps/api/src/modules/launch/site-address.ts`.
+Add a name there before using it for the platform.
+
 ## Documents
 
 The common document renderer produces bounded, escaped, print-ready HTML with

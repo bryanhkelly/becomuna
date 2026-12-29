@@ -11,9 +11,16 @@ export function publicWebsitePath(address: string): string {
 
 /** A website's address on Becomuna, in words for the people who run it. */
 export function websiteAddressFact(
-  read: { state: string; address: string | null } | null | undefined,
+  read:
+    | { state: string; address: string | null; siteAddress?: string | null }
+    | null
+    | undefined,
   origin: string,
 ): { text: string; href?: string } | undefined {
+  if (read?.state === 'live' && read.siteAddress) {
+    const href = 'https://' + read.siteAddress;
+    return { text: href, href };
+  }
   if (read?.state === 'live' && read.address) {
     const href = origin + publicWebsitePath(read.address);
     return { text: href, href };
@@ -132,15 +139,16 @@ export function domainFacts(
   domain: { hostname: string; state: string; connection?: string },
   target: string | null,
 ): { label: string; value: string }[] {
-  const status = !target
-    ? 'Saved. Connecting domains is not available yet'
-    : domain.state === 'active'
+  const status =
+    domain.state === 'active'
       ? 'Connected. It opens your published website'
       : domain.state === 'verified'
         ? 'Connected. It opens when the site has launch approval'
-        : domain.connection === 'unconfirmed'
-          ? 'Could not check right now. Request it again in a few minutes'
-          : 'Waiting for the DNS record. Request it again to check';
+        : !target
+          ? 'Saved. Connecting domains is not available yet'
+          : domain.connection === 'unconfirmed'
+            ? 'Could not check right now. Request it again in a few minutes'
+            : 'Waiting for the DNS record. Request it again to check';
   return [
     { label: domain.hostname, value: status },
     ...(target && domain.state === 'pending'

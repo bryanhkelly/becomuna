@@ -36,6 +36,7 @@ import {
   isPlatformHostname,
   type DomainProvider,
 } from './domain-provider.js';
+import { isSiteAddress, siteAddressCandidates } from './site-address.js';
 import * as repository from './repository.js';
 import * as workspaceRepository from './workspace-repository.js';
 import { projectRenderedWebsite } from './website-rendering.js';
@@ -116,8 +117,108 @@ export function createLaunchService(
   signMedia?: SiteMediaSigner,
   publicAppOrigin?: string,
   domains?: DomainProvider,
+  siteAddressDomain?: string,
 ) {
   const previewAppOrigin = publicAppOrigin ?? previewFallbackOrigin;
+
+  /** The default addresses this site may have, best first. */
+  function siteAddresses(credential: string, scope: LaunchScope) {
+    return withAttributedPrincipal(
+      database,
+      credential,
+      true,
+      async (sql, principal) => {
+        requireLaunchScope(principal, scope);
+        if (!siteAddressDomain) return [];
+        const { profile } = one(
+          (await repository.siteAddressNames(sql, scope)).rows,
+        );
+        return siteAddressCandidates(
+          siteAddressDomain,
+          profile,
+          publicAppOrigin,
+        );
+      },
+    );
+  }
+
+  /** Gives the website one of its site's default addresses. The platform runs
+   * that domain, so there is no DNS record to wait for; the address still
+   * opens only while the site's launch approval stands. */
+  function connectSiteAddress(
+    credential: string,
+    scope: LaunchScope,
+    websiteId: string,
+    hostname: string,
+  ) {
+    return withAttributedPrincipal(
+      database,
+      credential,
+      false,
+      async (sql, principal) => {
+        requireLaunchScope(principal, scope);
+        const input = {
+          ...scope,
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+        };
+        const requested = one(
+          (
+            await repository.requestWebsiteDomain(
+              sql,
+              input,
+              websiteId,
+              deterministicId(['ws06-site-address', websiteId, hostname]),
+              hostname,
+            )
+          ).rows,
+        );
+        return one(
+          (
+            await repository.recordWebsiteDomainCheck(
+              sql,
+              input,
+              websiteId,
+              requested.id,
+              true,
+            )
+          ).rows,
+        );
+      },
+    );
+  }
+
+  /** A published website gets the best default address nobody holds, once. */
+  async function ensureSiteAddress(
+    credential: string,
+    scope: LaunchScope,
+    websiteId: string,
+  ) {
+    if (!siteAddressDomain) return;
+    const held = await withAttributedPrincipal(
+      database,
+      credential,
+      true,
+      async (sql, principal) => {
+        requireLaunchScope(principal, scope);
+        return (await repository.websiteDomains(sql, scope, websiteId)).rows;
+      },
+    );
+    if (held.some((row) => isSiteAddress(row.hostname, siteAddressDomain))) {
+      return;
+    }
+    for (const hostname of await siteAddresses(credential, scope)) {
+      try {
+        await connectSiteAddress(credential, scope, websiteId, hostname);
+        return;
+      } catch (error) {
+        // Another of the organization's websites has it: try the longer one.
+        if (!(error instanceof ApiError && error.statusCode === 409)) {
+          throw error;
+        }
+      }
+    }
+  }
 
   function offeringsInput(
     timeZone: string,
@@ -1141,14 +1242,14 @@ export function createLaunchService(
         },
       );
     },
-    publishWebsite(
+    async publishWebsite(
       credential: string,
       scope: LaunchScope,
       websiteId: string,
       revisionId: string,
       body: { idempotencyKey: string },
     ) {
-      return withAttributedPrincipal(
+      const publication = await withAttributedPrincipal(
         database,
         credential,
         false,
@@ -1181,6 +1282,10 @@ export function createLaunchService(
           };
         },
       );
+      // The publication stands without it. Publishing again, or asking for the
+      // address by name, gives one that could not be given now.
+      await ensureSiteAddress(credential, scope, websiteId).catch(() => {});
+      return publication;
     },
     withdrawWebsite(credential: string, scope: LaunchScope, websiteId: string) {
       return withAttributedPrincipal(
@@ -1221,7 +1326,21 @@ export function createLaunchService(
           const row = one(
             (await repository.websiteAddress(sql, scope, websiteId)).rows,
           );
-          return { state: row.state, address: row.address };
+          const { rows } = await repository.websiteDomains(
+            sql,
+            scope,
+            websiteId,
+          );
+          return {
+            state: row.state,
+            address: row.address,
+            siteAddress:
+              rows.find(
+                (domain) =>
+                  domain.state === 'active' &&
+                  isSiteAddress(domain.hostname, siteAddressDomain),
+              )?.hostname ?? null,
+          };
         },
       );
     },
@@ -1258,7 +1377,23 @@ export function createLaunchService(
       body: { hostname: string; idempotencyKey: string },
     ) {
       const hostname = body.hostname.trim().toLowerCase();
-      if (isPlatformHostname(hostname, domains?.target, publicAppOrigin)) {
+      if (
+        isSiteAddress(hostname, siteAddressDomain) &&
+        (await siteAddresses(credential, scope)).includes(hostname)
+      ) {
+        return {
+          ...websiteDomain(
+            await connectSiteAddress(credential, scope, websiteId, hostname),
+          ),
+          connection: 'ready' as const,
+          target: domains?.target ?? null,
+        };
+      }
+      if (
+        hostname === siteAddressDomain ||
+        isSiteAddress(hostname, siteAddressDomain) ||
+        isPlatformHostname(hostname, domains?.target, publicAppOrigin)
+      ) {
         throw new ApiError(
           422,
           'DOMAIN_NOT_ALLOWED',
