@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { SignJWT } from 'jose';
 import {
@@ -1493,6 +1494,51 @@ void test(
           ),
           'submitted work is not outstanding',
         );
+        // Ada sees it too, before her teacher records it.
+        const familyMissing =
+          '/api/v1/learners/{learnerId}/classes/{classId}/missing-work' as const;
+        const adaWriting = {
+          params: { path: { learnerId: IDS.ada, classId: IDS.writing } },
+        };
+        await signIn('learner-a');
+        selectOrganization(IDS.harbor);
+        // The API is released before the migration that lists the work. Until
+        // that is applied the list is empty, not an error.
+        const early = await client.GET(familyMissing, adaWriting);
+        assert.equal(early.response.status, 200, JSON.stringify(early.error));
+        assert.deepEqual(early.data?.items, []);
+        psql(
+          readFileSync(
+            new URL(
+              '../../../../packages/database/schema/candidates/family-missing-work.sql',
+              import.meta.url,
+            ),
+            'utf8',
+          ),
+        );
+        const listed = await client.GET(familyMissing, adaWriting);
+        assert.equal(listed.response.status, 200, JSON.stringify(listed.error));
+        const late = listed.data?.items.find(
+          (item) => item.id === missingIds.item,
+        );
+        assert.equal(late?.title, 'Reading log');
+        assert.equal(late?.kind, 'assignment');
+        assert.equal(Number(late?.maxPoints), 10);
+        assert.equal(late?.countsAs, 'block');
+        assert.equal(late?.countsPercent, null);
+        assert.ok(late?.dueAt);
+        const standing = await client.GET(
+          '/api/v1/learners/{learnerId}/classes/{classId}/current-grade',
+          adaWriting,
+        );
+        assert.equal(standing.data?.missingCount, listed.data?.items.length);
+        for (const subject of ['learner-b', 'teacher-b', 'outsider']) {
+          await signIn(subject);
+          const denied = await client.GET(familyMissing, adaWriting);
+          assert.ok([403, 404].includes(denied.response.status), subject);
+        }
+        await signIn('teacher-a');
+        selectOrganization(IDS.harbor);
         const foreign = await client.GET(
           '/api/v1/classes/{classId}/outstanding-work',
           { params: { path: { classId: IDS.composition } } },

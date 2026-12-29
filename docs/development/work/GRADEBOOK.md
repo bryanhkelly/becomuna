@@ -29,5 +29,5 @@ It must be applied before the API that uses it is released: the existing period 
 ## Remaining
 
 - Pass `verify` and `browser-regression` on the integration revision.
-- A released entry says Excused or Missing in place of a score. Late work that only the grading rule treats as missing is in a family's Missing count but not listed until it is recorded.
+- A released entry says Excused or Missing in place of a score. Late work that only the grading rule treats as missing is named above them, with its due time and how it counts, once `candidates/family-missing-work.sql` is registered and applied. Until then the read is empty and the count can be higher than the list. Register it after `0244-privileged-role-eligibility`; then drop the candidate steps from `gradebook_basics.sql` and `reference-workflows.test.ts`.
 - An assessment with grouped questions would have no known total before its first result. None can exist yet: no command creates one and starting one is refused. Settle its total with the feature that adds them.

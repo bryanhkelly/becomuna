@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   currentGradeLabel,
+  missingCountsText,
   gradeBandsText,
   gradeNumber,
   gradingSettingsFields,
@@ -10,6 +11,13 @@ import {
   parseGradeBands,
   recordingDays,
 } from '../src/lib/grading.js';
+
+void test('a family reads how missing work counts', () => {
+  assert.equal(missingCountsText('zero', null), 'Counts as zero');
+  assert.equal(missingCountsText('percent', '50.00'), 'Counts as 50%');
+  assert.equal(missingCountsText('exclude', null), 'Left out of the grade');
+  assert.equal(missingCountsText('block', null), 'Not in the grade yet');
+});
 
 void test('grade thresholds round-trip and refuse an incomplete scale', () => {
   const bands = parseGradeBands('Pass: 70\n\nNot yet: 0');
