@@ -10,9 +10,6 @@ BEGIN
   END IF;
 END $guard$;
 
--- Not registered yet; the transaction rolls it back. Remove once it is.
-\ir ../candidates/family-missing-work.sql
-
 -- Prerequisites: people with sessions, a learner grant and one past-due
 -- assignment, which publishing cannot create because its due time has passed.
 CREATE FUNCTION pg_temp.gradebook_actor(p_label text, p_permissions text[], p_person uuid DEFAULT NULL)

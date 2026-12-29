@@ -1,4 +1,4 @@
--- Unregistered candidate: the work behind a family's Missing count.
+-- The work behind a family's Missing count.
 --
 -- class_current_grade counts work as missing once the class's own rule says so,
 -- before anyone records it. The learner and family read listed recorded results

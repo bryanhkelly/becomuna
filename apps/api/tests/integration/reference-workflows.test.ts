@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { SignJWT } from 'jose';
 import {
@@ -1502,20 +1501,6 @@ void test(
         };
         await signIn('learner-a');
         selectOrganization(IDS.harbor);
-        // The API is released before the migration that lists the work. Until
-        // that is applied the list is empty, not an error.
-        const early = await client.GET(familyMissing, adaWriting);
-        assert.equal(early.response.status, 200, JSON.stringify(early.error));
-        assert.deepEqual(early.data?.items, []);
-        psql(
-          readFileSync(
-            new URL(
-              '../../../../packages/database/schema/candidates/family-missing-work.sql',
-              import.meta.url,
-            ),
-            'utf8',
-          ),
-        );
         const listed = await client.GET(familyMissing, adaWriting);
         assert.equal(listed.response.status, 200, JSON.stringify(listed.error));
         const late = listed.data?.items.find(
