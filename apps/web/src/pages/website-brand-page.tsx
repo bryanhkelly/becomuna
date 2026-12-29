@@ -499,7 +499,11 @@ function useWebsiteRevision({
   });
 
   const preview = useWebsitePreview(scope, websiteId, revisionId);
-  const distribution = useWebsiteDistribution(scope, websiteId);
+  const distribution = useWebsiteDistribution(
+    scope,
+    websiteId,
+    address.data?.siteAddress ?? null,
+  );
 
   const pending = revisionForm.command?.kind === 'pending';
   return {
@@ -942,6 +946,7 @@ function useWebsitePreview(
 function useWebsiteDistribution(
   scope: SiteScope,
   websiteId: string,
+  siteAddress: string | null,
 ): Pick<
   WebsiteBrandWebsite,
   'domainForm' | 'goLinkForm' | 'createdGoLinkHref' | 'revokeGoLinkForm'
@@ -969,7 +974,12 @@ function useWebsiteDistribution(
     connection: string;
   } | null>(websiteId, null);
   const domainForm = useAdministrationForm({
-    initial: { hostname: domains.data?.items[0]?.hostname ?? '' },
+    // The default address is given, not asked for.
+    initial: {
+      hostname:
+        domains.data?.items.find((item) => item.hostname !== siteAddress)
+          ?.hostname ?? '',
+    },
     draftKey: websiteId,
     accepted: 'Domain checked.',
     validate: (draft) =>

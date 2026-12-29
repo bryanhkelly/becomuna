@@ -226,6 +226,7 @@ export interface AppOverrides {
   launchAssistant?: LaunchConversationAssistant | null;
   /** Connects sites' own domains; null turns it off. Read from the environment when omitted. */
   domainProvider?: DomainProvider | null;
+  siteAddressDomain?: string;
   /** Requests a minute for one session and one address. */
   requestLimits?: RequestLimits;
   /** Called after each request that may have changed something. */
@@ -818,6 +819,7 @@ export async function createApp(
     overrides.domainProvider === undefined
       ? loadDomainProvider()
       : (overrides.domainProvider ?? undefined),
+    overrides.siteAddressDomain ?? config.SITE_ADDRESS_DOMAIN,
   );
 
   const resourceAccessKeys =
