@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 
 const ada = '10000000-0000-4000-8000-000000001001';
