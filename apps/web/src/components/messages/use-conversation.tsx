@@ -211,8 +211,12 @@ export function useConversation(input: {
         },
         {
           intent: 'mark-unread',
-          onAccepted: () => input.onClose(),
-          refresh: [refresh],
+          onAccepted: () => {
+            input.onClose();
+            // Closing changes the command's scope. Start the inbox readback
+            // here instead of letting a detached mutation skip its refresh.
+            return refresh();
+          },
         },
       );
     } else if (id === 'lock' && discussion && thread?.classId) {
