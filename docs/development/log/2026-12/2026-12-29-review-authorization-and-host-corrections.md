@@ -10,7 +10,7 @@ Base revision: `2b8987b016ba124e43932253bea3513b7fb2b848`.
 
 ## Verification
 
-Eight focused host-page and inquiry-bridge tests passed using source copied from the exact base revision. The new SQL scenario and web interaction require full acceptance; PostgreSQL 18 acceptance, generated schema equivalence, integration tests and exact revision CI have not yet been verified.
+Eight focused host-page and inquiry-bridge tests passed using source copied from the exact base revision. Both required GitHub jobs passed on the initial candidate `bdc6cf9f1a26b7e51c628121ee484a74f006a87e` ([run 52542090150](https://github.com/bryanhkelly/becomuna/actions/runs/52542090150)). Main advanced; the reconciled candidate includes its changes without touching overlapping files. The role scenario passed on an isolated PostgreSQL 19 catalog and is now wired into PostgreSQL 18 fresh and historical-chain acceptance within a rollback transaction. Its results remain pending on the new revision. The new SQL scenario and web interaction require full acceptance; PostgreSQL 18 acceptance, generated schema equivalence, integration tests and exact revision CI have not yet been verified.
 
 ## Remaining work
 

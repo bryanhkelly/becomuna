@@ -1,6 +1,9 @@
 -- A manager gives the safeguarding, health and support roles, and turns
 -- safety reporting on for a program. Fixtures roll back.
 BEGIN;
+-- Rehearse the unregistered correction within the scenario transaction.
+-- Its function and permission changes roll back along with the fixtures.
+\ir privileged-role-eligibility.sql
 CREATE FUNCTION pg_temp.k(n integer) RETURNS uuid LANGUAGE sql IMMUTABLE AS
   $$ SELECT ('fa000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 INSERT INTO organizations(id,name,status) VALUES (pg_temp.k(1),'Role school','active'), (pg_temp.k(2),'Other school','active');
