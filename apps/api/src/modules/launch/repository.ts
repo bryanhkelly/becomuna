@@ -583,6 +583,16 @@ export function websiteAddress(
   ]);
 }
 
+/** The names the site's organization and the site have claimed. */
+export function siteAddressNames(sql: Sql, scope: LaunchScope) {
+  return sql.query<{
+    profile: { organizationSlug: string | null; siteSlug: string | null };
+  }>('SELECT becomuna_auth.get_site_profile_settings($1,$2) AS profile', [
+    scope.organizationId,
+    scope.siteId,
+  ]);
+}
+
 export interface WebsiteDomainRow {
   id: string;
   hostname: string;

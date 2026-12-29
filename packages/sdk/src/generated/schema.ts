@@ -144110,6 +144110,7 @@ export interface operations {
                         /** @enum {string} */
                         state: "not_published" | "awaiting_launch_approval" | "live";
                         address: string | null;
+                        siteAddress: string | null;
                     };
                 };
             };

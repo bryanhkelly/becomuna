@@ -61,6 +61,19 @@ const configSchema = z
         .transform((value) => new URL(value).origin)
         .optional(),
     ),
+    // Domain whose subdomains are sites' default addresses, such as
+    // school.example.com for example.com. Unset, sites have none.
+    SITE_ADDRESS_DOMAIN: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .max(189)
+        .regex(
+          /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/,
+          'must be a lowercase domain name',
+        )
+        .optional(),
+    ),
     OIDC_ISSUER: z.preprocess(emptyToUndefined, z.string().url().optional()),
     OIDC_AUDIENCE: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     OIDC_JWKS_URI: z.preprocess(emptyToUndefined, z.string().url().optional()),

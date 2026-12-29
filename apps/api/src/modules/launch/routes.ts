@@ -93,6 +93,7 @@ export function registerLaunchRoutes(
   publicAppOrigin?: string,
   assistant?: LaunchConversationAssistant | null,
   domains?: DomainProvider,
+  siteAddressDomain?: string,
 ) {
   const app = server.withTypeProvider<SchemaTypes>();
   const service = createLaunchService(
@@ -100,6 +101,7 @@ export function registerLaunchRoutes(
     signMedia,
     publicAppOrigin,
     domains,
+    siteAddressDomain,
   );
   registerReleasedProfessionalProfileRoutes(app, service);
   registerManagedGoLinkRoutes(app, service);
@@ -1157,6 +1159,7 @@ export function registerLaunchRoutes(
               enum: ['not_published', 'awaiting_launch_approval', 'live'],
             },
             address: { type: 'string', nullable: true },
+            siteAddress: { type: 'string', nullable: true },
           }),
           ...errors,
         },

@@ -350512,7 +350512,8 @@
                   "additionalProperties": false,
                   "required": [
                     "state",
-                    "address"
+                    "address",
+                    "siteAddress"
                   ],
                   "properties": {
                     "state": {
@@ -350524,6 +350525,12 @@
                       ]
                     },
                     "address": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "siteAddress": {
                       "type": [
                         "string",
                         "null"
