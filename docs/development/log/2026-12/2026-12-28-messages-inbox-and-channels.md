@@ -1,6 +1,6 @@
 # Messages: one inbox, class channels and a safeguarding mailbox
 
-The product owner approved the redesign and directed: "Make the changes in Brentwood and implement in the app". Work is on `claude/blissful-mayer-vfiuah` in both repositories and is not on main.
+The product owner approved the redesign and directed: "Make the changes in Brentwood and implement in the app". The original implementation was on `claude/blissful-mayer-vfiuah` in both repositories. It has since merged to both main branches and the API release carries it.
 
 ## Meaningful changes
 
@@ -20,8 +20,8 @@ Databases for these runs came from a scratch copy that registers the message inb
 
 ## Remaining work
 
-- `0240-message-inbox` is registered after `0239-graduation-and-official-records`. The product owner put it ahead of safety staff messages, now `0241`. It is release first, because `0239` is and both travel in the same API release. The product owner directed the merge on December 28 while the API could not deploy: `/messages` fails on the live site until that release is out and both migrations are applied.
-- The Brentwood branch needs its own CI, visual review and merge before its archive is a verified candidate.
+- Confirm the authenticated Messages experience on the deployed site. Both dependencies (0239 and 0240) are now applied after the verified API release; see [primary application evidence](2026-12-28-primary-0240-message-inbox.md).
+- Brentwood Messages is merged; independent exact archive promotion and visual review remain outstanding.
 - A guardian's version of the page is not designed. The wording around safety alerts needs a qualified safeguarding review.
 
 ## References

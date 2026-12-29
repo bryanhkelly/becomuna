@@ -304,6 +304,132 @@ void test(
       ).data?.items.find((item) => item.subject === 'Boots');
       assert.equal(classPost?.classTitle, 'Clay');
       assert.equal(classPost?.firstMessage?.authorName, 'Theo Lovelace');
+      // The same class and thread must respect the staff/learner boundary
+      // through the generated API, including persisted lock and moderation.
+      const discussionId = post.data?.threadId ?? '';
+      assert.ok(discussionId);
+      const classPath = { classId: classId ?? '' };
+      const listDiscussions = () =>
+        client.GET('/api/v1/classes/{classId}/discussions', {
+          headers,
+          params: { path: classPath, query: { limit: 50 } },
+        });
+      const createDiscussion = () =>
+        client.POST('/api/v1/classes/{classId}/discussions', {
+          headers,
+          params: { path: classPath },
+          body: {
+            subject: 'Unauthorized topic',
+            body: 'Must not publish',
+            idempotencyKey: randomUUID(),
+          },
+        });
+      const lockDiscussion = (expectedHead: string, locked: boolean) =>
+        client.POST('/api/v1/classes/{classId}/discussions/{threadId}/lock', {
+          headers,
+          params: { path: { ...classPath, threadId: discussionId } },
+          body: { expectedHead, locked, idempotencyKey: randomUUID() },
+        });
+      const messages = () =>
+        client.GET('/api/v1/me/communication-threads/{threadId}/messages', {
+          headers,
+          params: { path: { threadId: discussionId }, query: { limit: 50 } },
+        });
+      const learnerDiscussions = await listDiscussions();
+      assert.equal(learnerDiscussions.response.status, 200);
+      const topic = learnerDiscussions.data?.items.find(
+        (item) => item.threadId === discussionId,
+      );
+      assert.ok(topic);
+      assert.deepEqual(
+        [topic.subject, topic.locked, topic.canManage],
+        ['Boots', false, false],
+      );
+      const message = (await messages()).data?.items.find(
+        (item) => item.body === 'The yard is muddy',
+      );
+      assert.ok(message);
+      const hide = () =>
+        client.POST(
+          '/api/v1/me/communication-threads/{threadId}/messages/{messageId}/moderation',
+          {
+            headers,
+            params: {
+              path: { threadId: discussionId, messageId: message.messageId },
+            },
+            body: {
+              reason: 'Remove outdated instruction',
+              idempotencyKey: randomUUID(),
+            },
+          },
+        );
+      assert.equal((await createDiscussion()).response.status, 404);
+      assert.equal(
+        (await lockDiscussion(topic.headEventId, true)).response.status,
+        404,
+      );
+      assert.equal((await hide()).response.status, 404);
+      as(guardian);
+      assert.equal((await listDiscussions()).response.status, 404);
+      as(teacher);
+      const staffList = await listDiscussions();
+      const staffTopic = staffList.data?.items.find(
+        (item) => item.threadId === discussionId,
+      );
+      assert.ok(staffTopic?.canManage);
+      assert.equal(
+        (await lockDiscussion(staffTopic.headEventId, true)).response.status,
+        200,
+      );
+      as(learner);
+      const locked = (await listDiscussions()).data?.items.find(
+        (item) => item.threadId === discussionId,
+      );
+      assert.ok(locked?.locked);
+      assert.notEqual(locked.headEventId, topic.headEventId);
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/me/communication-threads/{threadId}/messages',
+            {
+              headers,
+              params: { path: { threadId: discussionId } },
+              body: {
+                body: 'Reply while locked',
+                idempotencyKey: randomUUID(),
+              },
+            },
+          )
+        ).response.status,
+        422,
+      );
+      as(teacher);
+      assert.equal(
+        (await lockDiscussion(locked.headEventId, false)).response.status,
+        200,
+      );
+      assert.equal((await hide()).response.status, 200);
+      as(learner);
+      const reopenedList = await listDiscussions();
+      assert.equal(reopenedList.response.status, 200);
+      const reopened = reopenedList.data?.items.find(
+        (item) => item.threadId === discussionId,
+      );
+      assert.equal(reopened?.locked, false);
+      assert.ok(
+        reopenedList.data?.items.every(
+          (item) => item.subject !== 'Unauthorized topic',
+        ),
+      );
+      const moderated = await messages();
+      assert.equal(moderated.response.status, 200);
+      assert.ok(
+        moderated.data?.items.every(
+          (item) =>
+            item.messageId !== message.messageId &&
+            item.body !== 'Reply while locked',
+        ),
+      );
       as(teacher);
       const block = (blocked: boolean) =>
         client.PUT('/api/v1/me/communication-threads/{threadId}/block', {

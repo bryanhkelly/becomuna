@@ -15,12 +15,6 @@
       "startCurriculumCheckout",
       "withdrawCurriculumListing"
     ],
-    "Communications": [
-      "createClassDiscussion",
-      "hideInternalThreadMessage",
-      "listClassDiscussions",
-      "setClassDiscussionLock"
-    ],
     "Files": [
       "cancelFileUpload",
       "createLearnerAssignmentFileDownload",
@@ -281,14 +275,11 @@
       "cancelOrganizationCampaign",
       "clearMyNotificationDigest",
       "clearMyNotificationQuietHours",
-      "createClassDiscussion",
       "decideMessageReport",
       "getMyNotificationDigest",
       "getMyNotificationQuietHours",
       "getMyNotificationSummary",
       "getPrivateThreadContext",
-      "hideInternalThreadMessage",
-      "listClassDiscussions",
       "listClassMessageContacts",
       "listMessageReports",
       "listMyInternalThreads",
@@ -304,7 +295,6 @@
       "reportThreadMessage",
       "saveMyPushSubscription",
       "scheduleOrganizationCampaign",
-      "setClassDiscussionLock",
       "setMyNotificationDigest",
       "setMyNotificationQuietHours",
       "setPrivateMessageBlock",
