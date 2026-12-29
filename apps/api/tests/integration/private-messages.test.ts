@@ -2,8 +2,13 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { accountMailbox } from './support/builders.js';
+import { createDatabase } from '../../src/foundation/database.js';
+import { dispatchCampaignEmails } from '../../src/modules/communications/dispatch-worker.js';
+import { createNotificationDispatchRepository } from '../../src/modules/communications/notification-dispatch-repository.js';
 import {
+  adminPsql,
   disposableRun,
+  RUNTIME_PASSWORD,
   startDisposableApi,
   type DisposableApi,
 } from './support/disposable-api.js';
@@ -105,6 +110,59 @@ void test(
       );
       const as = (session: { credential?: string | null }) =>
         credentials.replace(session.credential ?? '');
+      /** Sends the waiting notification email as the restricted worker does. */
+      const { runtimeUrl } = api.database;
+      const sendEmail = async () => {
+        psql(
+          `UPDATE notification_deliveries SET created_at=now()-interval '20 minutes'
+           WHERE channel='email' AND state='queued'`,
+        );
+        const role = 'becomuna_communications_worker_runtime';
+        adminPsql(
+          DATABASE,
+          `DO $$ BEGIN
+             CREATE ROLE ${role} LOGIN
+               PASSWORD '${RUNTIME_PASSWORD}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+           EXCEPTION WHEN duplicate_object THEN
+             ALTER ROLE ${role} PASSWORD '${RUNTIME_PASSWORD}';
+           END $$;
+           GRANT becomuna_communications_worker TO ${role};
+           GRANT CONNECT ON DATABASE ${DATABASE} TO ${role};`,
+        );
+        const url = new URL(runtimeUrl);
+        url.username = role;
+        url.password = RUNTIME_PASSWORD;
+        const worker = createDatabase({
+          connectionString: url.toString(),
+          databaseName: DATABASE,
+          runtimeRole: role,
+          appRole: 'becomuna_communications_worker',
+          poolMax: 1,
+        });
+        const sent: { to: string; subject: string; text: string }[] = [];
+        try {
+          await dispatchCampaignEmails(
+            createNotificationDispatchRepository(worker, {
+              sender: 'notify@example.test',
+              origin: 'https://app.example.test',
+            }),
+            {
+              name: 'controlled',
+              send: ({ to, subject, text }) => {
+                sent.push({ to, subject, text });
+                return Promise.resolve({
+                  state: 'accepted',
+                  provider: 'controlled',
+                  reference: randomUUID(),
+                });
+              },
+            },
+          );
+        } finally {
+          await worker.close();
+        }
+        return sent;
+      };
       const contacts = async (query: { search?: string } = {}) => {
         const read = await client.GET('/api/v1/me/message-contacts', {
           headers,
@@ -206,11 +264,37 @@ void test(
           )
         ).data;
       assert.equal((await context())?.canBlock, true);
-      const reply = await client.POST(
-        '/api/v1/me/communication-threads/{threadId}/messages',
-        { ...thread, body: { body: 'Red clay', idempotencyKey: randomUUID() } },
-      );
+      // The learner asks for message email, and to see how a message starts.
+      const choose = async (purpose: string) => {
+        as(learner);
+        const saved = await client.PUT('/api/v1/me/channel-choices', {
+          body: {
+            id: randomUUID(),
+            channel: 'email',
+            purpose,
+            state: 'opted_in',
+          },
+        });
+        assert.equal(saved.response.status, 200, JSON.stringify(saved.error));
+      };
+      await choose('communications');
+      await choose('previews');
+      as(teacher);
+      const answerWith = (body: string) =>
+        client.POST('/api/v1/me/communication-threads/{threadId}/messages', {
+          ...thread,
+          body: { body, idempotencyKey: randomUUID() },
+        });
+      const reply = await answerWith('Red clay');
       assert.equal(reply.response.status, 200, JSON.stringify(reply.error));
+      const emails = (await sendEmail()).filter(({ subject }) =>
+        subject.startsWith('New message'),
+      );
+      assert.deepEqual(
+        emails.map(({ to, subject }) => [to, subject]),
+        [['learner@example.test', 'New message from Theo Lovelace']],
+      );
+      assert.match(emails[0]?.text ?? '', /\n\nRed clay\n\n/);
       // The inbox says who and what, and each reader's marks are their own.
       const readInbox = async () => {
         const read = await client.GET('/api/v1/me/communication-threads', {
@@ -643,6 +727,11 @@ void test(
       assert.equal(
         (await childMessages(sent.data?.reportId ?? '')).response.status,
         404,
+      );
+      // Nor does the learner's inbox or phone.
+      assert.deepEqual(
+        (await sendEmail()).filter(({ to }) => to === 'learner@example.test'),
+        [],
       );
       const told = await client.GET('/api/v1/me/notifications', {
         params: { query: { limit: 50 } },

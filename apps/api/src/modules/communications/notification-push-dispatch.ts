@@ -41,6 +41,8 @@ interface PushMessageRow {
     p256dh: string;
     auth: string;
   }[];
+  /** Set only for a person who turned previews on; absent before 0249. */
+  preview?: string | null;
 }
 
 const bodyByClass: Record<string, string> = {
@@ -62,20 +64,33 @@ export function pushDestination(payload: Record<string, unknown>): string {
   if (payload['source'] === 'class_announcement' && classId) {
     return `/classes/${encodeURIComponent(classId)}/announcements`;
   }
+  const threadId = text('threadId');
+  if (payload['source'] === 'private_message' && threadId) {
+    return `/messages?${new URLSearchParams({ thread: threadId }).toString()}`;
+  }
+  if (payload['source'] === 'private_class_message' && threadId && classId) {
+    return `/messages?${new URLSearchParams({ classId, thread: threadId }).toString()}`;
+  }
   return '/notifications';
 }
 
-/** What the service worker shows: the stored title only, never record content. */
+/**
+ * What the service worker shows: the title, which may name a sender, and the
+ * start of the text only for a person who turned previews on.
+ */
 export function pushPayload(message: {
   notificationId: string;
   messageClass: string;
   title: string;
   payload: Record<string, unknown>;
+  preview?: string | null;
 }) {
   return {
     notificationId: message.notificationId,
     title: message.title,
-    body: bodyByClass[message.messageClass] ?? bodyByClass['activity'],
+    body:
+      message.preview ||
+      (bodyByClass[message.messageClass] ?? bodyByClass['activity']),
     url: pushDestination(message.payload),
     tag: message.notificationId,
   };
@@ -124,9 +139,7 @@ export async function dispatchNotificationPushes(
     result.claimed += 1;
     const message = await database.run({ readOnly: false }, async (sql) => {
       const rows = await sql.query<PushMessageRow>(
-        `SELECT notification_id, kind, payload, message_class, title, urgency,
-                ttl_seconds, subscriptions
-           FROM becomuna_auth.notification_push_message($1, $2)`,
+        'SELECT * FROM becomuna_auth.notification_push_message($1, $2)',
         [claim.delivery_id, claim.claim_id],
       );
       return rows.rows[0];
@@ -140,6 +153,7 @@ export async function dispatchNotificationPushes(
       messageClass: message.message_class,
       title: message.title,
       payload: message.payload,
+      preview: message.preview ?? null,
     });
     const outcomes: {
       subscriptionId: string;

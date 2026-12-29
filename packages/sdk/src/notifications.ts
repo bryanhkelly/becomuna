@@ -698,6 +698,12 @@ export const notificationEmailPurposes = {
 export const marketingEmailPurpose = 'marketing';
 
 /**
+ * Purpose of the choice that lets email or push show the start of a message
+ * or announcement. Off on each channel until the person turns it on.
+ */
+export const alertPreviewPurpose = 'previews';
+
+/**
  * Purpose of the one email choice for action-required notifications. It is on
  * unless the person turns it off; activity email stays per category and off
  * until turned on.
