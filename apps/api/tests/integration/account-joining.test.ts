@@ -335,6 +335,20 @@ void test(
         params: { query: { query: 'fellowship' } },
       });
       assert.ok(found.data?.items.some((item) => item.siteId === hall));
+      as({});
+      assert.equal(
+        (await client.GET('/api/v1/me/home-sites')).response.status,
+        401,
+      );
+      assert.equal(
+        (
+          await client.GET('/api/v1/me/home-site-choices', {
+            params: { query: { query: 'fellowship' } },
+          })
+        ).response.status,
+        401,
+      );
+      as(learner);
       assert.equal(await setHome(parent.personId, hall), 404);
       assert.equal(await setHome(learner.personId, randomUUID()), 404);
       assert.equal(await setHome(learner.personId, hall), 200);
