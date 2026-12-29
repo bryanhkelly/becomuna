@@ -1,4 +1,7 @@
-import { withOrganizationCommand } from '../../foundation/context.js';
+import {
+  withOrganizationCommand,
+  withSessionSql,
+} from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import {
   ApiError,
@@ -37,6 +40,40 @@ function isReviewState(value: unknown): value is ReviewState {
 
 export function createReportingService(database: Database) {
   return {
+    participationByLocation(
+      credential: string,
+      organizationId: string,
+      start: string,
+      end: string,
+    ) {
+      // Site leaders work in one site, so the database decides which locations.
+      return withSessionSql(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const result = await repository.participationByLocation(
+            sql,
+            organizationId,
+            start,
+            end,
+          );
+          return {
+            periodStart: start,
+            periodEndExclusive: end,
+            items: result.rows.map((row) => ({
+              siteId: row.site_id,
+              siteName: row.site_name,
+              joined: Number(row.joined),
+              completed: Number(row.completed),
+              waiting: Number(row.waiting),
+              home: Number(row.home),
+            })),
+          };
+        },
+        organizationId,
+      );
+    },
     executiveScorecard(
       credential: string,
       organizationId: string,

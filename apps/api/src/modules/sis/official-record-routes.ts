@@ -1,3 +1,4 @@
+import { childRecordPrograms } from '../../foundation/child-records.js';
 import type { FastifyInstance } from 'fastify';
 import {
   withAttributedPrincipal,
@@ -313,7 +314,7 @@ export function registerOfficialRecordRoutes(
         ...shared,
         operationId: 'getGraduationProgress',
         description:
-          'A student against the published requirements. For the student, those acting for them and staff who keep records. Empty when none are published.',
+          'A student against the published requirements. For the student, a verified guardian and staff who keep records. Empty when none are published.',
         params: studentParams,
         response: {
           200: recordSchemaOf({
@@ -475,7 +476,7 @@ export function registerOfficialRecordRoutes(
         ...shared,
         operationId: 'listMyOfficialRecords',
         description:
-          'The official record this school keeps for the signed-in learner, or the learner they are acting for, with any diplomas.',
+          'The official record this school keeps for the signed-in learner, and for each child whose school has verified them as a guardian for academic records, with any diplomas.',
         params: operationParams,
         response: {
           200: listOf(
@@ -527,6 +528,50 @@ export function registerOfficialRecordRoutes(
             })),
           };
         },
+      ),
+  );
+
+  app.get(
+    '/api/v1/me/children/:learnerId/record-programs',
+    {
+      schema: {
+        ...shared,
+        operationId: 'listChildRecordPrograms',
+        description:
+          'The programs whose records of this child the signed-in guardian may read. Academic records are report cards, transcripts and graduation; credentials are certificates and badges. Empty when no school has verified them.',
+        params: recordSchemaOf({ learnerId: uuidSchema }),
+        response: {
+          200: listOf(
+            recordSchemaOf({
+              operationId: uuidSchema,
+              operationName: text,
+              issuerId: uuidSchema,
+              issuerName: text,
+              academicRecords: flag,
+              credentials: flag,
+            }),
+          ),
+          ...errors,
+        },
+      },
+    },
+    async (request) =>
+      withSessionSql(
+        database,
+        bearerCredential(request.headers.authorization),
+        true,
+        async (sql) => ({
+          items: (await childRecordPrograms(sql, request.params.learnerId)).map(
+            (row) => ({
+              operationId: row.operation_id,
+              operationName: row.operation_name,
+              issuerId: row.issuer_id,
+              issuerName: row.issuer_name,
+              academicRecords: row.academic_records,
+              credentials: row.credentials,
+            }),
+          ),
+        }),
       ),
   );
 }

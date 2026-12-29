@@ -197,13 +197,10 @@ function ChildPage({ child }: { child: Child }) {
   const self = isPersonalContext(session);
   const acting =
     !self && session?.context.representedPersonId === child.personId;
-  const grantTo = (personId: string | undefined, own: boolean) =>
-    contexts.find(
-      (entry) =>
-        entry.personId === personId && (entry.grantKind === 'self') === own,
-    );
-  const ownGrant = grantTo(session?.actor.personId, true);
-  const childGrant = grantTo(child.personId, false);
+  const ownGrant = contexts.find(
+    (entry) =>
+      entry.personId === session?.actor.personId && entry.grantKind === 'self',
+  );
   const held = authorities.data?.items ?? [];
   const may = (purpose: string) =>
     holdsAuthority(held, child.personId, purpose);
@@ -310,14 +307,6 @@ function ChildPage({ child }: { child: Child }) {
             learnerId={child.personId}
             childName={child.name}
             acting={acting}
-            actAs={
-              childGrant
-                ? {
-                    pending: contextPending,
-                    start: () => void selectContext(childGrant.grantId),
-                  }
-                : undefined
-            }
             mayReadAttendance={self && may('attendance')}
             mayRequest={mayRequest}
             section={section}

@@ -12,30 +12,40 @@ type Transcript =
 type TranscriptCollection = CollectionResult<Transcript>;
 
 const transcripts = defineSdkResource<
-  [operationId: string, limit: number],
+  [operationId: string, limit: number, learnerId: string],
   TranscriptCollection
 >('academic-transcripts');
 
-export function useAcademicTranscripts(operationId: string, limit: number) {
+/** Every transcript the reader may see here, or one learner's. */
+export function useAcademicTranscripts(
+  operationId: string,
+  limit: number,
+  learnerId = '',
+) {
   const { client, headers, scopeKey } = useScopedSdk();
-  return transcripts.use(scopeKey, [operationId, limit], async (signal) => {
-    if (!operationId) throw new Error('Select an operation workspace first.');
-    return iterateCollection<Transcript>(
-      async (cursor) =>
-        unwrap(
-          await client.GET('/api/v1/academic-transcripts', {
-            headers,
-            signal,
-            params: {
-              query: {
-                operationId,
-                limit,
-                ...(cursor ? { cursor } : {}),
+  return transcripts.use(
+    scopeKey,
+    [operationId, limit, learnerId],
+    async (signal) => {
+      if (!operationId) throw new Error('Select an operation workspace first.');
+      return iterateCollection<Transcript>(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/academic-transcripts', {
+              headers,
+              signal,
+              params: {
+                query: {
+                  operationId,
+                  limit,
+                  ...(learnerId ? { learnerId } : {}),
+                  ...(cursor ? { cursor } : {}),
+                },
               },
-            },
-          }),
-        ),
-      { maxPages: 10, signal },
-    );
-  });
+            }),
+          ),
+        { maxPages: 10, signal },
+      );
+    },
+  );
 }

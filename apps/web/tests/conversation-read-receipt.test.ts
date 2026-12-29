@@ -21,11 +21,13 @@ void test('acknowledges only delivered unread messages, not hidden or own messag
   const commands: string[] = [];
   await acknowledgeConversation(
     plan,
-    async (id) => {
+    (id) => {
       commands.push(id);
+      return Promise.resolve();
     },
-    async () => {
+    () => {
       commands.push('clear');
+      return Promise.resolve();
     },
   );
   assert.deepEqual(commands, ['a', 'b', 'clear']);
@@ -41,8 +43,9 @@ void test('waits for the full bounded batch on failure; a manual mark cannot rac
         await new Promise((resolve) => setTimeout(resolve, 1));
         commands.push(id);
       },
-      async () => {
+      () => {
         commands.push('clear');
+        return Promise.resolve();
       },
     ),
   );

@@ -183,6 +183,45 @@ BEGIN
  THEN RAISE EXCEPTION 'current artifact not readable by its recipient'; END IF;
 END $artifact$;
 RESET ROLE;
+-- 0243: a guardian signed in as themself opens a child's award only while the
+-- school's authority names credentials.
+INSERT INTO persons(id,given_name,family_name,status) VALUES('ad000000-0000-4000-8000-000000000050','Synthetic','Award guardian','active');
+INSERT INTO accounts(id,status) VALUES('ad000000-0000-4000-8000-000000000051','active');
+INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,valid_from)
+VALUES('ad000000-0000-4000-8000-000000000052','ad000000-0000-4000-8000-000000000051','ad000000-0000-4000-8000-000000000050','self',now()-interval '1 hour');
+INSERT INTO auth_sessions(id,account_id,token_digest,expires_at,actor_person_id,self_grant_id,authenticated_at,last_activity_at,authentication_method)
+VALUES('ad000000-0000-4000-8000-000000000053','ad000000-0000-4000-8000-000000000051','synthetic-award-guardian',now()+interval '1 hour',
+ 'ad000000-0000-4000-8000-000000000050','ad000000-0000-4000-8000-000000000052',now(),now(),'password');
+INSERT INTO auth_session_contexts(id,session_id,account_id,represented_person_id,representation_grant_id,grant_kind,mode,valid_from)
+VALUES(gen_random_uuid(),'ad000000-0000-4000-8000-000000000053','ad000000-0000-4000-8000-000000000051',
+ 'ad000000-0000-4000-8000-000000000050','ad000000-0000-4000-8000-000000000052','self','self',now());
+SELECT becomuna_auth.ensure_role_permission(becomuna_auth.ensure_role('guardian','Guardian'),'guardian_relationship');
+INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+SELECT gen_random_uuid(),'ad000000-0000-4000-8000-000000000050',becomuna_auth.ensure_role('guardian','Guardian'),
+ '00000000-0000-4000-8000-0000000000a4',now()-interval '1 hour';
+INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from) VALUES
+ ('ad000000-0000-4000-8000-000000000054','ad000000-0000-4000-8000-000000000050','00000000-0000-4000-8000-00000000000b',
+  '{"academic_records":true}','00000000-0000-4000-8000-00000000000c',now()-interval '1 hour');
+CREATE FUNCTION pg_temp.guardian_opens_award() RETURNS boolean LANGUAGE plpgsql AS $$
+BEGIN
+ PERFORM set_config('becomuna.actor_person_id','ad000000-0000-4000-8000-000000000050',true);
+ RETURN EXISTS(SELECT 1 FROM becomuna_auth.read_current_credential_artifact('ad000000-0000-4000-8000-000000000053','synthetic-award-guardian',
+  '00000000-0000-4000-8000-000000000001','ad000000-0000-4000-8000-000000000015','00000000-0000-4000-8000-00000000000b','00000000-0000-4000-8000-000000000004'));
+EXCEPTION WHEN insufficient_privilege THEN RETURN false;
+END $$;
+SET LOCAL ROLE becomuna_app;
+DO $$ BEGIN
+ IF pg_temp.guardian_opens_award() THEN RAISE EXCEPTION 'award opened without a credentials authority'; END IF;
+END $$;
+RESET ROLE;
+INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from) VALUES
+ ('ad000000-0000-4000-8000-000000000055','ad000000-0000-4000-8000-000000000050','00000000-0000-4000-8000-00000000000b',
+  '{"credentials":true}','00000000-0000-4000-8000-00000000000c',now()-interval '1 hour');
+SET LOCAL ROLE becomuna_app;
+DO $$ BEGIN
+ IF NOT pg_temp.guardian_opens_award() THEN RAISE EXCEPTION 'verified guardian cannot open the award'; END IF;
+END $$;
+RESET ROLE;
 DO $verify$ BEGIN
  IF (SELECT count(*) FROM public.credential_issuances WHERE id IN (
      'ad000000-0000-4000-8000-000000000014','ad000000-0000-4000-8000-000000000015','ad000000-0000-4000-8000-000000000016'))<>3

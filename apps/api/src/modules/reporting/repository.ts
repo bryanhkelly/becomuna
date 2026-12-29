@@ -30,6 +30,27 @@ const actorArgs = (actor: ReportingActor) => [
   actor.organizationId,
 ];
 
+export function participationByLocation(
+  sql: Sql,
+  organizationId: string,
+  start: string,
+  end: string,
+) {
+  return sql.query<{
+    site_id: string | null;
+    site_name: string | null;
+    joined: string;
+    completed: string;
+    waiting: string;
+    home: string;
+  }>(
+    `SELECT site_id, site_name, joined, completed, waiting, home
+     FROM becomuna_auth.participation_by_location(
+       $1, $2::date::timestamp AT TIME ZONE 'UTC', $3::date::timestamp AT TIME ZONE 'UTC')`,
+    [organizationId, start, end],
+  );
+}
+
 export function capture(sql: Sql, actor: ReportingActor, input: CaptureInput) {
   return sql.query<{ id: string }>(
     `SELECT becomuna_auth.reporting_capture($1,$2,$3,$4,$5,$6::date,$7::date,$8::uuid[],$9,$10,$11::jsonb) AS id`,

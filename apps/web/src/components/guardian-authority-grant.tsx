@@ -2,7 +2,11 @@ import { Notice, Panel } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
 import { useMemo } from 'react';
 import { unwrap } from '../lib/api.js';
-import { scopeLabels, type GuardianScope } from '../lib/guardian-scopes.js';
+import {
+  scopeLabels,
+  startsGranted,
+  type GuardianScope,
+} from '../lib/guardian-scopes.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from './operation-form.js';
@@ -138,6 +142,7 @@ export function GuardianAuthorityGrant({
             name: key,
             label,
             type: 'checkbox' as const,
+            ...(startsGranted(key) ? { initialValue: true } : {}),
           })),
         ]}
         draftKey={`guardian:${guardianId}:${dependentId}`}

@@ -33,6 +33,13 @@ export const uuidSchema = {
   pattern: uuidPattern.source,
 } as const;
 
+/** Names a child whose record a verified guardian reads as themself. */
+export const learnerIdSchema = {
+  ...uuidSchema,
+  description:
+    'The learner the record is about. A guardian the school has verified names their child. Without it, the signed-in person or the one they act for.',
+} as const;
+
 const nullableUuidSchema = {
   type: 'string',
   pattern: uuidPattern.source,

@@ -6,6 +6,7 @@ import {
   idempotencyKeySchema as idempotency,
   pageQuerySchema,
   uuidSchema,
+  learnerIdSchema,
 } from '../../foundation/http.js';
 import { learningProjections } from './contracts.js';
 import { registerGradebookRoutes } from './gradebook-routes.js';
@@ -743,6 +744,7 @@ export function registerLearningRoutes(
             ...pageQuerySchema.properties,
             issuerId: uuidSchema,
             operationId: uuidSchema,
+            learnerId: learnerIdSchema,
           },
         },
         response: {

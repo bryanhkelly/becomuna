@@ -35,7 +35,11 @@ import {
   useAuthentication,
   useSession,
 } from './lib/session.js';
-import { AccountPreferencesProvider } from './lib/account-preferences-context.js';
+import {
+  AccountPreferencesProvider,
+  useSavedDisplay,
+} from './lib/account-preferences-context.js';
+import { homeGreeting } from './lib/home-greeting.js';
 
 import {
   classroomDisplayPairing,
@@ -75,6 +79,7 @@ import {
   buildPhoneNavigation,
   buildWorkspaceNavigation,
 } from './workspace-navigation.js';
+import { UrgentAlertBanner } from './components/urgent-alert-banner.js';
 import { WorkRunBar } from './components/work-run-bar.js';
 import { moreGroup } from './navigation-model.js';
 import {
@@ -627,6 +632,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
     () => (session ? buildPhoneNavigation(session, groups) : []),
     [session, groups],
   );
+  const savedDisplay = useSavedDisplay();
   // More starts folded; a group holding the current page stays open.
   const [collapsedGroupIds, setCollapsedGroupIds] = useState<string[]>([
     moreGroup.id,
@@ -646,6 +652,14 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
 
   return (
     <ProductShell
+      {...(location.pathname === '/'
+        ? {
+            homePresentation: {
+              ...homeGreeting(session.actor.givenName, savedDisplay),
+              wallpaper: true,
+            },
+          }
+        : {})}
       groups={groups}
       mobileDestinations={phoneItems}
       onNavigate={navigateApp}
@@ -712,6 +726,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
         />
       }
     >
+      <UrgentAlertBanner key={`${scopeKey}:urgent-alert`} />
       <WorkRunBar />
       <AccountPreferencesProvider>{children}</AccountPreferencesProvider>
       <IdleSessionWarning key={scopeKey} />

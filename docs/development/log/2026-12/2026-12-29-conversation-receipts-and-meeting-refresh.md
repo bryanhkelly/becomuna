@@ -13,9 +13,11 @@ Base revision: `ac6fc765464ee4541040eb1d549a2cdb2522bfb9`.
 
 - Formatted the changed TypeScript files with local Prettier. Three focused tests passed via local tsx: receipt plan, bounded batch failure ordering, and meeting-boundary timing. Local checkout is stale and Git network access is unavailable; full exact-revision TypeScript, architecture, browser and integration checks are pending on the scoped verification ref.
 
+- First exact candidate CI: browser-regression passed; verify stopped on three test-only require-await warnings. Corrected the promise-returning test doubles and reconciled the newer main without overlapping files. Exact merged candidate CI remains pending.
+
 ## Remaining work
 
-- Verify the exact revision in both canonical CI jobs before fast-forward integration. Review real conversation readback, transient recovery, and an open meeting crossing its joining window in a disposable environment. Incremental messaging pagination requires a separate governed contract. Privileged-role eligibility migration 0245 is separately allocated and remains with its owning work.
+- Verify the exact revision in both canonical CI jobs before fast-forward integration. Review real conversation readback, transient recovery, and an open meeting crossing its joining window in a disposable environment. Incremental messaging pagination requires a separate governed contract. Privileged-role eligibility migration is separately allocated and remains with its owning work.
 - No production migration or release was applied.
 
 ## References

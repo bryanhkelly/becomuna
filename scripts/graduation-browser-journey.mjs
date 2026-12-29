@@ -18,8 +18,8 @@ const localTime = (page, days) =>
 /**
  * A registrar opens two official records, confirms what credits cannot show
  * and takes one back, approves a graduation, and issues a transcript and a
- * diploma. The learner reads the same progress, a guardian is not shown it, and
- * every file is a real PDF. Requirements are already published.
+ * diploma. The learner reads the same progress, a guardian
+ * the school verified reads and downloads it too, and every file is a real PDF. Requirements are already published.
  */
 export async function runGraduationJourney({
   database,
@@ -93,7 +93,8 @@ export async function runGraduationJourney({
   ]) {
     const person = create.getByRole('combobox', { name: /^Person/ });
     await person.click();
-    await person.fill(name);
+    // The directory matches the start of a first or last name.
+    await person.fill(name.split(' ')[0] ?? '');
     await registrar
       .getByRole('listbox')
       .getByRole('option')
@@ -229,16 +230,34 @@ export async function runGraduationJourney({
     'the school can see that the released copy was downloaded',
   );
 
-  // A guardian is told the record is not open to them, and is shown none of it.
+  // The guardian the school verified for academic records reads them from their
+  // own account: Theo's progress, and Ada's diploma and transcript as files.
   await visit(registrar, `/registrar?learnerId=${theo}`);
   await confirm(progress, 'Service hours', 'Ten weeks of tutoring');
   const guardian = await openPage('guardian');
   await visit(guardian, `/family?learnerId=${theo}&section=graduation`);
   const family = guardian.getByRole('main');
-  await family.getByText('Not open in your own account').waitFor();
-  assert.equal(await family.getByText(/requirements met/).count(), 0);
-  assert.equal(await family.getByText(/Ten weeks of tutoring/).count(), 0);
+  await family.getByText('1 of 3 requirements met.').waitFor();
+  await family.getByText(/: Ten weeks of tutoring/).waitFor();
+  assert.equal(
+    await family.getByRole('button', { name: /^Take back/ }).count(),
+    0,
+  );
   await capture(guardian, 'guardian', 'graduation-guardian');
+  await visit(guardian, `/family?learnerId=${theo}&section=credentials`);
+  await family.getByText('Not open to you yet').waitFor();
+  await visit(guardian, `/family?learnerId=${ada}&section=graduation`);
+  await downloaded(
+    guardian,
+    family.getByRole('button', { name: 'Download diploma' }),
+    /^diploma-.*\.pdf$/,
+  );
+  await visit(guardian, `/family?learnerId=${ada}&section=transcripts`);
+  await downloaded(
+    guardian,
+    family.getByRole('button', { name: 'Download transcript' }),
+    /^transcript-.*\.pdf$/,
+  );
 
   for (const [persona, destination] of [
     ['registrar', '/registrar'],

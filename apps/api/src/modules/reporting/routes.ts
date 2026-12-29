@@ -59,6 +59,53 @@ export function registerReportingRoutes(
   const app = server.withTypeProvider<SchemaTypes>();
   const service = createReportingService(database);
   const string = { type: 'string' } as const;
+  const people = (description: string) =>
+    ({ type: 'integer', minimum: 0, description }) as const;
+  app.get(
+    prefix + '/participation-by-location',
+    {
+      schema: {
+        ...schema(
+          'getParticipationByLocation',
+          ownerParams,
+          object({
+            periodStart: date,
+            periodEndExclusive: date,
+            items: {
+              type: 'array',
+              items: object({
+                siteId: {
+                  ...nullableUuid,
+                  description:
+                    'Null for programs whose location was never recorded.',
+                },
+                siteName: { anyOf: [string, { type: 'null' }] },
+                joined: people(
+                  'People enrolled from the period in a program this location runs.',
+                ),
+                completed: people('Of those, people who completed one.'),
+                waiting: people(
+                  'People who have applied or wait for a place here now.',
+                ),
+                home: people(
+                  'People who call this location home and enrolled anywhere from the period. Overlaps with joined; never add the two.',
+                ),
+              }),
+            },
+          }),
+        ),
+        summary: 'Count the people taking part at each location',
+        querystring: object({ start: date, end: date }),
+      },
+    },
+    (request) =>
+      service.participationByLocation(
+        bearerCredential(request.headers.authorization),
+        request.params.organizationId,
+        request.query.start,
+        request.query.end,
+      ),
+  );
   app.get(
     prefix + '/executive-scorecard',
     {

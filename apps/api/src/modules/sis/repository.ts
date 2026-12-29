@@ -309,12 +309,13 @@ export function transcripts(
   operationId: string,
   limit: number,
   after: string | null,
+  learnerId?: string,
 ) {
   return sql.query<TranscriptRow>(
     `SELECT issuance_id AS id, student_record_id, learner_id, snapshot,
             issued_at, supersedes_id
-     FROM becomuna_auth.my_academic_transcripts($1,$2,$3)`,
-    [operationId, limit, after],
+     FROM becomuna_auth.my_academic_transcripts($1,$2,$3${learnerId ? ',$4' : ''})`,
+    [operationId, limit, after, ...(learnerId ? [learnerId] : [])],
   );
 }
 

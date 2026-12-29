@@ -115,7 +115,7 @@ void test('reporting routes are registered in canonical OpenAPI', async () => {
     const operations = Object.entries(paths)
       .filter(([path]) => path.includes('/reporting/'))
       .flatMap(([, item]) => [item?.get, item?.post].filter(Boolean));
-    assert.equal(operations.length, 11);
+    assert.equal(operations.length, 12);
     for (const operation of operations) {
       assert.deepEqual(operation?.security, [{ bearerAuth: [] }]);
     }
