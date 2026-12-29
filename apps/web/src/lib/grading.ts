@@ -143,6 +143,18 @@ export function missingWorkText(settings: GradingSettingsView): string {
   return `Missing: ${missing}${grace}`;
 }
 
+/** What missing work does to a learner's current grade, for the family. */
+export function missingCountsText(
+  countsAs: GradingSettingsView['missing'],
+  percent: string | null,
+): string {
+  if (countsAs === 'zero') return 'Counts as zero';
+  if (countsAs === 'percent')
+    return `Counts as ${gradeNumber(percent ?? '0')}%`;
+  if (countsAs === 'exclude') return 'Left out of the grade';
+  return 'Not in the grade yet';
+}
+
 /** The settings in one line, for a list of policies. */
 export function gradingSettingsText(settings: GradingSettingsView): string {
   return [

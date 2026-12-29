@@ -151,6 +151,19 @@ BEGIN
    OR row_.blockers->0->>'reason' IS DISTINCT FROM scenario.blocker
    OR (scenario.pct IS NOT NULL AND jsonb_array_length(row_.result->'adjustments')<>2) THEN
    RAISE EXCEPTION 'policy % gave %',scenario.settings,row_; END IF;
+  -- The learner's list names the essay whenever their count includes it.
+  PERFORM set_config('becomuna.actor_person_id',learner::text,true);
+  SELECT * INTO g FROM becomuna_auth.learner_class_current_grade(learner,cls);
+  IF (SELECT count(*) FROM becomuna_auth.learner_unrecorded_missing_work(learner,cls,50,NULL))<>g.missing_count
+   OR g.missing_count<>(CASE WHEN scenario.settings ? 'missingGraceDays' THEN 0 ELSE 1 END)
+   OR EXISTS(SELECT 1 FROM becomuna_auth.learner_unrecorded_missing_work(learner,cls,50,NULL) m
+     WHERE (m.work_id,m.kind,m.title,m.max_points,m.counts_as) IS DISTINCT FROM (essay,'assignment','Essay',100::numeric,scenario.settings->>'missing')
+      OR m.counts_percent IS DISTINCT FROM (scenario.settings->>'missingPercent')::numeric OR m.due_at IS NULL)
+   OR EXISTS(SELECT 1 FROM becomuna_auth.learner_unrecorded_missing_work(learner,cls,50,essay)) THEN
+   RAISE EXCEPTION 'missing work under % does not match the count %',scenario.settings,g; END IF;
+  PERFORM set_config('becomuna.actor_person_id',out_p::text,true);
+  IF EXISTS(SELECT 1 FROM becomuna_auth.learner_unrecorded_missing_work(learner,cls,50,NULL)) THEN RAISE EXCEPTION 'outsider read missing work'; END IF;
+  PERFORM set_config('becomuna.actor_person_id',tea_p::text,true);
  END LOOP;
  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.class_result_setup(cls) s WHERE s.title='Course result' AND s.settings->>'missingGraceDays'='7' AND NOT s.finalized AND NOT s.institution_managed)
  THEN RAISE EXCEPTION 'class result setup readback failed'; END IF;
@@ -162,6 +175,11 @@ BEGIN
  BEGIN PERFORM becomuna_auth.record_gradebook_result(tea,'gb-teacher',cls,essay,ce,NULL,gen_random_uuid(),gen_random_uuid(),0,'ungraded',NULL,NULL,'Clear',false);
   RAISE EXCEPTION 'cleared nothing'; EXCEPTION WHEN check_violation THEN NULL; END;
  PERFORM becomuna_auth.record_gradebook_result(tea,'gb-teacher',cls,essay,ce,NULL,gen_random_uuid(),gen_random_uuid(),0,'missing',NULL,NULL,NULL,false);
+ -- Recorded, it is a released result and leaves the list; the count stays.
+ PERFORM set_config('becomuna.actor_person_id',learner::text,true);
+ SELECT * INTO g FROM becomuna_auth.learner_class_current_grade(learner,cls);
+ IF g.missing_count<>1 OR EXISTS(SELECT 1 FROM becomuna_auth.learner_unrecorded_missing_work(learner,cls,50,NULL)) THEN RAISE EXCEPTION 'recorded missing work listed twice %',g; END IF;
+ PERFORM set_config('becomuna.actor_person_id',tea_p::text,true);
  PERFORM becomuna_auth.record_gradebook_result(tea,'gb-teacher',cls,essay,ce,NULL,gen_random_uuid(),gen_random_uuid(),1,'scored',80,NULL,'Handed in on paper',true);
  PERFORM becomuna_auth.configure_class_result(tea,'gb-teacher',cls,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'6b000000-0000-4000-8000-000000000150',
    gen_random_uuid(),gen_random_uuid(),'Course result',pass_bands,starts,ends,'{"missing":"zero","undated":"exclude"}');
@@ -277,6 +295,11 @@ BEGIN
  -- The current grade agrees with the 75 percent above; the undated 90 of 100 is in it too.
  SELECT * INTO g FROM becomuna_auth.staff_class_current_grades(cls,50,NULL) x WHERE x.class_enrollment_id=ce;
  IF g.percentage IS DISTINCT FROM 80.36 OR g.missing_count<>1 THEN RAISE EXCEPTION 'assessment missing from the current grade %',g; END IF;
+ PERFORM set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000b',true);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.learner_unrecorded_missing_work('00000000-0000-4000-8000-00000000000b',cls,50,NULL) m
+   WHERE m.work_id=quiz AND m.kind='assessment' AND m.title='Quiz' AND m.max_points=30 AND m.counts_as='percent' AND m.counts_percent=50)
+  OR (SELECT count(*) FROM becomuna_auth.learner_unrecorded_missing_work('00000000-0000-4000-8000-00000000000b',cls,50,NULL))<>1 THEN RAISE EXCEPTION 'untaken assessment is not listed as missing'; END IF;
+ PERFORM set_config('becomuna.actor_person_id',tea_p::text,true);
  BEGIN PERFORM becomuna_auth.record_gradebook_result(tea,'gb-teacher',cls,quiz,ce,item,ev,gen_random_uuid(),0,'scored',10,NULL,NULL,true);
   RAISE EXCEPTION 'assessment scored by hand'; EXCEPTION WHEN check_violation THEN NULL; END;
  PERFORM set_config('becomuna.actor_person_id',out_p::text,true);

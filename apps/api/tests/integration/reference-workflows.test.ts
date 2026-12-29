@@ -1493,6 +1493,37 @@ void test(
           ),
           'submitted work is not outstanding',
         );
+        // Ada sees it too, before her teacher records it.
+        const familyMissing =
+          '/api/v1/learners/{learnerId}/classes/{classId}/missing-work' as const;
+        const adaWriting = {
+          params: { path: { learnerId: IDS.ada, classId: IDS.writing } },
+        };
+        await signIn('learner-a');
+        selectOrganization(IDS.harbor);
+        const listed = await client.GET(familyMissing, adaWriting);
+        assert.equal(listed.response.status, 200, JSON.stringify(listed.error));
+        const late = listed.data?.items.find(
+          (item) => item.id === missingIds.item,
+        );
+        assert.equal(late?.title, 'Reading log');
+        assert.equal(late?.kind, 'assignment');
+        assert.equal(Number(late?.maxPoints), 10);
+        assert.equal(late?.countsAs, 'block');
+        assert.equal(late?.countsPercent, null);
+        assert.ok(late?.dueAt);
+        const standing = await client.GET(
+          '/api/v1/learners/{learnerId}/classes/{classId}/current-grade',
+          adaWriting,
+        );
+        assert.equal(standing.data?.missingCount, listed.data?.items.length);
+        for (const subject of ['learner-b', 'teacher-b', 'outsider']) {
+          await signIn(subject);
+          const denied = await client.GET(familyMissing, adaWriting);
+          assert.ok([403, 404].includes(denied.response.status), subject);
+        }
+        await signIn('teacher-a');
+        selectOrganization(IDS.harbor);
         const foreign = await client.GET(
           '/api/v1/classes/{classId}/outstanding-work',
           { params: { path: { classId: IDS.composition } } },
