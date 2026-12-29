@@ -788,6 +788,13 @@
       "note": "Unregistered privileged role eligibility, authorization, replay and audit rehearsal on fresh and upgraded catalogs; overlay and fixtures roll back."
     },
     {
+      "path": "packages/database/schema/candidates/study-group-policy-text-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Unregistered study group policy text, guardian decision by digest, history and denial rehearsal on fresh and upgraded catalogs; overlay and fixtures roll back."
+    },
+    {
       "path": "packages/database/schema/scenarios/safety_staff_messages.sql",
       "layer": "database_function",
       "disposition": "keep",
