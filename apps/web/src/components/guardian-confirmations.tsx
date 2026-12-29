@@ -5,6 +5,7 @@ import { relationshipLabels } from '../lib/children.js';
 import { formatDate } from '../lib/format.js';
 import {
   confirmableScopes,
+  startsGranted,
   type GuardianScope,
 } from '../lib/guardian-scopes.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -90,6 +91,7 @@ export function GuardianConfirmations() {
                     name: key,
                     label,
                     type: 'checkbox' as const,
+                    ...(startsGranted(key) ? { initialValue: true } : {}),
                   }))}
                   submitLabel={`Confirm ${guardian}`}
                   successLabel="Guardian confirmed."

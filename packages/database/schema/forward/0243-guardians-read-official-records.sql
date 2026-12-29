@@ -135,3 +135,73 @@ BEGIN
   END IF;
   RETURN op;
 END $$;
+
+-- As before, and the guardian receives the guardian role at the school that
+-- confirms them.
+CREATE OR REPLACE FUNCTION becomuna_auth.confirm_guardian_declaration(
+  p_session uuid, p_digest text, p_organization uuid, p_declaration uuid,
+  p_authority uuid, p_scope jsonb
+) RETURNS TABLE (declaration_id uuid, authority_id uuid, scope jsonb, confirmed_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  declaration guardian_declarations%ROWTYPE;
+  confirmed guardian_authorities%ROWTYPE;
+  school uuid; guardian_role uuid;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  IF p_authority IS NULL OR jsonb_typeof(p_scope) IS DISTINCT FROM 'object'
+     OR NOT p_scope @> '{"enrollment":true}'::jsonb
+     OR EXISTS (
+       SELECT 1 FROM jsonb_each(p_scope) AS permission(key, value)
+        WHERE permission.key NOT IN (
+          'attendance', 'conference', 'custody', 'enrollment', 'gradebook', 'health',
+          'instruction', 'learning', 'purchase', 'support', 'academic_records', 'credentials'
+        ) OR jsonb_typeof(permission.value) IS DISTINCT FROM 'boolean'
+     ) THEN
+    RAISE EXCEPTION 'invalid guardian permission scope' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO declaration FROM guardian_declarations d WHERE d.id = p_declaration FOR UPDATE;
+  IF NOT FOUND OR declaration.guardian_id = actor_id
+     OR NOT becomuna_auth.actor_confirms_guardian_of(p_organization, declaration.dependent_id, false)
+     OR ((p_scope @> '{"custody":true}' OR p_scope @> '{"health":true}' OR p_scope @> '{"support":true}')
+         AND NOT becomuna_auth.actor_confirms_guardian_of(p_organization, declaration.dependent_id, true)) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF declaration.confirmed_at IS NOT NULL THEN
+    SELECT * INTO confirmed FROM guardian_authorities a WHERE a.id = declaration.confirmed_authority_id;
+    IF declaration.confirmed_authority_id IS DISTINCT FROM p_authority
+       OR declaration.confirmed_organization_id IS DISTINCT FROM p_organization
+       OR confirmed.scope IS DISTINCT FROM p_scope THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT declaration.id, confirmed.id, confirmed.scope, declaration.confirmed_at;
+    RETURN;
+  END IF;
+  -- The guardian ended their own access since: there is nothing to confirm.
+  UPDATE guardian_authorities SET revoked_at = clock_timestamp()
+   WHERE id = declaration.authority_id AND revoked_at IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'guardian declaration has ended' USING ERRCODE = 'check_violation';
+  END IF;
+  INSERT INTO guardian_authorities (id, guardian_id, dependent_id, scope, verified_by, valid_from)
+  VALUES (p_authority, declaration.guardian_id, declaration.dependent_id, p_scope, actor_id, now());
+  -- Reading a child's records also needs a guardian role at the school. An
+  -- invited guardian has one; someone who made their own account did not.
+  SELECT r.id INTO STRICT school FROM entity_refs r
+   WHERE r.kind = 'organization' AND r.organization_id = p_organization;
+  guardian_role := becomuna_auth.staff_role('guardian', 'organization');
+  IF NOT EXISTS (SELECT 1 FROM role_assignments ra
+      WHERE ra.person_id = declaration.guardian_id AND ra.role_id = guardian_role AND ra.scope_id = school
+        AND ra.revoked_at IS NULL AND ra.valid_from <= now() AND (ra.valid_to IS NULL OR ra.valid_to > now())) THEN
+    INSERT INTO role_assignments (id, person_id, role_id, scope_id, valid_from)
+    VALUES (gen_random_uuid(), declaration.guardian_id, guardian_role, school, now());
+  END IF;
+  UPDATE guardian_declarations d
+     SET confirmed_at = clock_timestamp(), confirmed_by = actor_id,
+         confirmed_organization_id = p_organization, confirmed_authority_id = p_authority
+   WHERE d.id = declaration.id
+  RETURNING * INTO declaration;
+  RETURN QUERY SELECT declaration.id, p_authority, p_scope, declaration.confirmed_at;
+END $$;

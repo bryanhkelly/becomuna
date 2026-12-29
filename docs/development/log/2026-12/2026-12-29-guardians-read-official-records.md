@@ -7,6 +7,7 @@ Date: 2026-12-29. Product-owner directed: "parents/official guardians (and stude
 - **Migration `0243-guardians-read-official-records`** (release first, not applied to primary). Transcripts, graduation progress, student records, and the transcript and diploma files now accept a guardian the school verified for academic records. The award file accepts one verified for credentials. All use the existing `can_guardian_read_achievement` check; no new rule and no change to any existing authority. `child_record_programs` lists the programs whose records of a child the guardian may read.
 - **API**: `listChildRecordPrograms` is new. Report card grades, transcripts, awards and the award file take an optional `learnerId` for a guardian reading a child's. A child the database does not confirm answers 404.
 - **Family page**: report cards, transcripts, graduation and awards open in the guardian's own account, program by program, with their files. Where the school has not opened them, the page says so and what to ask for.
+- **Confirming a guardian** now opens records without extra steps: "Report cards and academic records" and "Credentials" start ticked, and the guardian role is given with the confirmation. A guardian who made their own account was refused before, because they never received it.
 - Students already read their own records, and still do.
 
 ## Verification
@@ -17,14 +18,12 @@ Date: 2026-12-29. Product-owner directed: "parents/official guardians (and stude
 
 ## Limitations
 
-- Staff choose what an authority covers. "Report cards and academic records" and "Credentials" are not selected in advance when a guardian is confirmed, so confirmed guardians normally do not have them until staff add them.
-- A guardian who started their own account and was then confirmed gets the authority but not the guardian role, so the records stay closed. An invited guardian gets both.
+- Existing authorities are unchanged. Staff add the two purposes to them where they are missing.
 - Primary has no issued records, and nothing has been tested there.
 
 ## Remaining work
 
 - Apply `0243` to primary after its API release, with owner authorization.
-- Product owner: whether confirming a guardian should open official records by default and give the guardian role.
 
 ## References
 

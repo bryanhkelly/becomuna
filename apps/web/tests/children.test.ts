@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { childBirthDateError, childBody } from '../src/lib/children.js';
 import { availableQueues } from '../src/lib/enrollment-queues.js';
-import { confirmableScopes } from '../src/lib/guardian-scopes.js';
+import {
+  confirmableScopes,
+  startsGranted,
+} from '../src/lib/guardian-scopes.js';
 
 void test('a child is under 18 on the day they are added', () => {
   const today = '2026-12-28';
@@ -36,6 +39,11 @@ void test('only a site leader is offered health, custody and support', () => {
     assert.ok(!keys(false).includes(key));
   }
   assert.ok(!keys(true).includes('enrollment'));
+  // Records are open to a confirmed guardian unless staff untick them.
+  assert.deepEqual(keys(false).filter(startsGranted), [
+    'academic_records',
+    'credentials',
+  ]);
 });
 
 void test('enrollment staff see the guardians waiting to be confirmed', () => {
