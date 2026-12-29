@@ -23,6 +23,7 @@ The product owner decided on December 29, 2026 that in-app notices were still to
 
 ## Remaining work
 
+- A collapsed group in Brentwood's `NotificationFeed` shows the newest message's text but no initials, unread mark or direct link. That is a Brentwood change.
 - Report card, credential, support referral and decided custody notices, and a guardian's class session notices, stay general: their payloads do not say whom they are about. They need a migration.
 - Email and push still do not name the sender. The product owner agreed to that as a later step, without message text or anything about health, custody or safety.
 - Details follow the selected workspace, and lookups read at most 100 records of a kind (500 conversations). Others keep the general text.
