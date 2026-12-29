@@ -2471,6 +2471,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0243-study-group-notices-and-video and recorded its artifact checksum",
       "skippedMessage": "skipped 0243-study-group-notices-and-video; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0244-family-missing-work",
+      "sql": "0244-family-missing-work.sql",
+      "modelSha256": "39148afc5fbfd9ec8978abf91dc05ed87014f9045b39ae4fdd701c76b8cb82e3",
+      "schemaSha256": "2788406a4916fda221d311e9c7b4e6d0ec3f2a295193503fa9c79f5f32ff47cf",
+      "artifact": "../forward/0244-family-missing-work.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0244-family-missing-work and recorded its artifact checksum",
+      "skippedMessage": "skipped 0244-family-missing-work; recorded checksum matches the forward artifact"
     }
   ]
 }

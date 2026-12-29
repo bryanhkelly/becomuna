@@ -411,6 +411,61 @@ export function createGradebookService(database: Database) {
       });
     },
 
+    /**
+     * Work behind the missing count that has no recorded result. The API may be
+     * released before the migration that lists it; until then nothing is listed.
+     */
+    learnerMissingWork(
+      credential: string,
+      learnerId: string,
+      classId: string,
+      query: PageQuery,
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withSessionSql(database, credential, true, async (sql) => {
+        requireVisibleResult(
+          (
+            await sql.query(
+              'SELECT class_enrollment_id FROM becomuna_auth.learner_class_current_grade($1, $2)',
+              [learnerId, classId],
+            )
+          ).rows,
+        );
+        const installed = await sql.query<{ available: boolean }>(
+          "SELECT to_regprocedure('becomuna_auth.learner_unrecorded_missing_work(uuid,uuid,integer,uuid)') IS NOT NULL AS available",
+        );
+        if (!installed.rows[0]?.available)
+          return { items: [], nextCursor: null };
+        const rows = await sql.query<{
+          work_id: string;
+          kind: string;
+          title: string;
+          due_at: Date | null;
+          max_points: string | null;
+          counts_as: string;
+          counts_percent: string | null;
+        }>(
+          `SELECT work_id, kind, title, due_at, max_points::text, counts_as,
+                  counts_percent::text
+           FROM becomuna_auth.learner_unrecorded_missing_work($1, $2, $3, $4)`,
+          [learnerId, classId, fetchLimit, after],
+        );
+        const page = pageOf(rows.rows, limit, (row) => row.work_id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.work_id,
+            kind: row.kind,
+            title: row.title,
+            dueAt: instant(row.due_at),
+            maxPoints: nullableNumeric(row.max_points),
+            countsAs: row.counts_as,
+            countsPercent: nullableNumeric(row.counts_percent),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+
     classResult(credential: string, classId: string) {
       return asTeacher(credential, classId, async (sql) => {
         const rows = await sql.query<{
