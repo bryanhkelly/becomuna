@@ -282,7 +282,8 @@ function notificationBody(
         ? `In your conversation “${context.title}”.`
         : 'Someone sent you a private message.';
     case 'safety_alert_reply':
-      return 'The safeguarding team replied to you.';
+      // A child may share a screen with the person they asked for help about.
+      return 'You have a new reply.';
     case 'safety_alert':
       return subject.stage === 'unattended'
         ? 'Nobody on the safeguarding team has answered a safety alert. Contact them now.'

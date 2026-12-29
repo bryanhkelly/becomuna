@@ -118,3 +118,14 @@ void test('safety notices say what to do and never use a name', () => {
     assert.doesNotMatch(JSON.stringify(shown), /Mia|Algebra|Boots|workspace/);
   }
 });
+
+void test('a reply to a child who asked for help does not say so', () => {
+  const shown = present('message', {
+    source: 'safety_alert_reply',
+    reportId: 'r',
+  });
+  assert.deepEqual(shown, {
+    title: 'New message',
+    body: 'You have a new reply.',
+  });
+});
