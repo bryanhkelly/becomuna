@@ -280,6 +280,38 @@ export async function notificationContexts(
     );
   }
 
+  const learnerNotices = [
+    ...from(
+      'report_card',
+      'learning_credential',
+      'support.referral.answered',
+      'custody.release.decided',
+    ),
+    ...rows.filter(
+      (row) =>
+        text(row, 'context') === 'class_session' &&
+        row.payload['family'] === true,
+    ),
+  ];
+  if (learnerNotices.length) {
+    const named = await read.readUnlessRefused(sql, () =>
+      read.notificationLearners(
+        sql,
+        learnerNotices.map((row) => row.id),
+      ),
+    );
+    for (const item of named) {
+      found.set(item.notification_id, {
+        ...found.get(item.notification_id),
+        ...known({
+          learnerName: item.learner_name,
+          title: item.title,
+          className: item.class_title,
+        }),
+      });
+    }
+  }
+
   const absences = from('attendance.absence.recorded');
   if (absences.length) {
     describe(
