@@ -162900,6 +162900,9 @@
                           "operationName",
                           "attendanceDate",
                           "state",
+                          "excused",
+                          "code",
+                          "codeName",
                           "recordedBy",
                           "isCurrent",
                           "supersedesId"
@@ -162930,6 +162933,24 @@
                           },
                           "state": {
                             "type": "string"
+                          },
+                          "excused": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "code": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "codeName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "recordedBy": {
                             "type": "string",
@@ -172608,6 +172629,15 @@
             },
             "in": "query",
             "name": "search",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "query",
+            "name": "enrollmentId",
             "required": false
           },
           {

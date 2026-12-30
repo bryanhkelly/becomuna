@@ -532,8 +532,10 @@ export function personalAttendance(
   return sql.query<PersonalAttendanceRow>(
     `SELECT attendance_id AS id, enrollment_id, learner_id, operation_id,
             operation_name, attendance_date::text, state, recorded_by,
-            is_current, supersedes_id
-     FROM becomuna_auth.personal_daily_attendance($1,$2,$3,$4)`,
+            is_current, supersedes_id,
+            (to_jsonb(d)->>'excused')::boolean AS excused,
+            to_jsonb(d)->>'code' AS code, to_jsonb(d)->>'code_name' AS code_name
+     FROM becomuna_auth.personal_daily_attendance($1,$2,$3,$4) d`,
     [subjectId, operationId, limit, after],
   );
 }

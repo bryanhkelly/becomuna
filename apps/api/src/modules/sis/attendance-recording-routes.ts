@@ -100,6 +100,11 @@ const personalHistory = collectionSchemaOf(
     operationName: { type: 'string' },
     attendanceDate: { type: 'string', format: 'date' },
     state: { type: 'string' },
+    /** Whether a late or partial day was excused; null when nobody has said. */
+    excused: { type: 'boolean', nullable: true },
+    /** The school's own code for the day. */
+    code: { type: 'string', nullable: true },
+    codeName: { type: 'string', nullable: true },
     recordedBy: uuidSchema,
     isCurrent: { type: 'boolean' },
     supersedesId: { ...uuidSchema, nullable: true },

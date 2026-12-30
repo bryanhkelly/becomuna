@@ -613,6 +613,36 @@ void test(
       assert.equal(undone.response.status, 200, JSON.stringify(undone.error));
       assert.deepEqual(await official(today0), ['absent', null, 'SK']);
 
+      // A link opens one student, whatever page they are on.
+      const one = async (id: string) => {
+        const found = await client.GET('/api/v1/school-office/students', {
+          headers,
+          params: { query: { operationId, enrollmentId: id } },
+        });
+        return found.data?.items.map((row) => row.enrollmentId);
+      };
+      assert.deepEqual(await one(enrollmentId), [enrollmentId]);
+      assert.deepEqual(await one(randomUUID()), []);
+
+      // The family sees the same excusal and code; a stranger sees nothing.
+      await signIn('guardian-a');
+      const family = await client.GET('/api/v1/me/daily-attendance', {
+        params: { query: { learnerId, limit: 50 } },
+      });
+      assert.equal(family.response.status, 200, JSON.stringify(family.error));
+      const seen = (date: string) =>
+        family.data?.items
+          .filter((row) => row.attendanceDate === date && row.isCurrent)
+          .map((row) => [row.state, row.excused, row.code, row.codeName]);
+      assert.deepEqual(seen(coded), [['absent', null, 'SK', 'Code SK']]);
+      assert.deepEqual(seen(schoolDay(3)), [['late', false, null, null]]);
+      await signIn('outsider');
+      const stranger = await client.GET('/api/v1/me/daily-attendance', {
+        params: { query: { learnerId, limit: 50 } },
+      });
+      assert.deepEqual(stranger.data?.items ?? [], []);
+      await signInDesk();
+
       // A retired code stays on its days and is no longer offered.
       assert.equal((await retireCode(skipId)).response.status, 200);
       assert.equal((await retireCode(skipId)).response.status, 200);

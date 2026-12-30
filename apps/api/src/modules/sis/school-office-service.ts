@@ -175,6 +175,7 @@ export function createSchoolOfficeService(database: Database) {
       query: Day & {
         view?: (typeof officeViews)[number];
         search?: string;
+        enrollmentId?: string;
         limit?: number;
         cursor?: string;
       },
@@ -196,7 +197,7 @@ export function createSchoolOfficeService(database: Database) {
           last_entry_at: Date | null;
           contact_attempts: number;
         }>(
-          'SELECT * FROM becomuna_auth.school_office_students($1,$2,$3,$4,$5,$6)',
+          'SELECT * FROM becomuna_auth.school_office_students($1,$2,$3,$4,$5,$6,$7)',
           [
             query.operationId,
             query.date ?? null,
@@ -204,6 +205,7 @@ export function createSchoolOfficeService(database: Database) {
             query.search ?? null,
             fetchLimit,
             after,
+            query.enrollmentId ?? null,
           ],
         );
         return pageOf(

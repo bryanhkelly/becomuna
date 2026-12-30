@@ -76554,6 +76554,9 @@ export interface operations {
                             /** Format: date */
                             attendanceDate: string;
                             state: string;
+                            excused: boolean | null;
+                            code: string | null;
+                            codeName: string | null;
                             recordedBy: string;
                             isCurrent: boolean;
                             supersedesId: string | null;
@@ -80212,6 +80215,7 @@ export interface operations {
                 date?: string;
                 view?: "all" | "follow_up" | "here" | "left" | "away";
                 search?: string;
+                enrollmentId?: string;
             };
             header?: {
                 "x-becomuna-organization"?: string;

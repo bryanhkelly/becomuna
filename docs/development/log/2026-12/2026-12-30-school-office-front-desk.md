@@ -9,11 +9,13 @@ Date: 2026-12-30 UTC. The product owner asked for work on the K-12 school office
 - **Attendance.** Each entry updates the day's official attendance in the same transaction. `record_daily_attendance_decision` also accepts an office entry as evidence.
 - **Excused lateness.** Official attendance shows whether a late or partial day was excused, from the desk's entries.
 - **Attendance codes.** A school adds and retires its own codes on the Attendance page. The roster, corrections and front desk offer them, and official attendance shows them. Each stands for an existing state.
+- **Work queue.** Registrars see the students to call today, and each opens on that student.
+- **Families.** Students and guardians see whether a day was excused, and its code.
 - **Partial days.** Each entry keeps the class minutes the student missed. Missing half of the day's class time or more counts as a missed day.
 - **Attendance concerns.** Students at 5%, 10% and 20% of days missed, worst first, with unexcused lateness.
 - **Menu.** Front desk is in the registrar's menu, as the product owner approved on December 30. Student names open the student's page, and a Work queue link opens the desk on its day.
 - **API.** Ten operations under `/api/v1/school-office`, using the existing attendance permissions.
-- **Database.** Migration `0253-school-office-front-desk` adds four tables and their functions, and replaces `my_daily_attendance`. It is release first, because it changes what the attendance command accepts.
+- **Database.** Migration `0253-school-office-front-desk` adds four tables and their functions, and replaces `my_daily_attendance` and `personal_daily_attendance`. It is release first, because it changes what the attendance command accepts.
 - **Layout.** The panels on the Attendance page take the full width instead of sharing columns.
 
 The rules are in [Attendance](../../../product/ATTENDANCE.md).
@@ -28,7 +30,6 @@ The rules are in [Attendance](../../../product/ATTENDANCE.md).
 ## Remaining work
 
 - Merge, API release, and then 0253 on primary, which needs separate owner authorization.
-- Families do not yet see whether a late day was excused.
 - Later office work: withdrawal with exit reasons, behavior incidents, immunization compliance, emergency contacts and a visitor log.
 
 ## References

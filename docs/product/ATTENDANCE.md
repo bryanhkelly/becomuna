@@ -29,6 +29,8 @@ Front desk rules:
 - Missing 5% of recorded days is at risk, 10% is chronic absence and 20% is severe, excused or not, once 10 days are recorded in the school year.
 - A late or partial day counts as missed when the desk's entries show the student away for half of their class time or more. The minutes are fixed when the entry is made. Time away on a school activity does not count, and a day without scheduled class time is never missed this way.
 - A school can name its own attendance codes. Each stands for absent, excused absence, late or partial, so records and reports keep their meaning, and says whether the day is excused. Whoever sets up the program's catalog adds and retires them. A code is never edited, a retired code stays on its days, and marking by state alone still works. At the desk, a code decides whether the entry is excused.
+- Students who need a call today are in the registrar's Work queue, and each opens on that student at the front desk.
+- Students and guardians see the same excusal and code as staff.
 - Official attendance shows a late or partial day as excused only when every late arrival and early departure that day was excused, and shows neither when the desk recorded none.
 
 ## Lifecycle

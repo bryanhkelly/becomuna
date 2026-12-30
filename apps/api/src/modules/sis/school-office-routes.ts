@@ -114,6 +114,7 @@ export function registerSchoolOfficeRoutes(
             date,
             view: { type: 'string', enum: officeViews },
             search: { type: 'string', maxLength: 100 },
+            enrollmentId: uuidSchema,
           },
         },
         response: {

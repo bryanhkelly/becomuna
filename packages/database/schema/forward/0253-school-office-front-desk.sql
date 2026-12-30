@@ -690,6 +690,55 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   LIMIT greatest(1, least(coalesce(p_limit, 50), 100))
 $$;
 
+-- As 0055, with the same excusal and code for the student and their family.
+DROP FUNCTION becomuna_auth.personal_daily_attendance(uuid,uuid,integer,uuid);
+CREATE FUNCTION becomuna_auth.personal_daily_attendance(
+  p_subject uuid,
+  p_operation uuid DEFAULT NULL,
+  p_limit integer DEFAULT 50,
+  p_after uuid DEFAULT NULL
+) RETURNS TABLE(
+  attendance_id uuid,
+  enrollment_id uuid,
+  learner_id uuid,
+  operation_id uuid,
+  operation_name text,
+  attendance_date date,
+  state text,
+  recorded_by uuid,
+  is_current boolean,
+  supersedes_id uuid,
+  excused boolean,
+  code text,
+  code_name text
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT a.id,e.id,e.person_id,o.id,o.name,a.attendance_date,
+    a.state,a.recorded_by,a.is_current,a.supersedes_id,
+    becomuna_auth.attendance_day_excused(a.id),given.code,given.name
+  FROM daily_attendance a
+  JOIN enrollments e ON e.id=a.enrollment_id
+  JOIN deployments d ON d.id=e.deployment_id
+  JOIN operations o ON o.id=d.operation_id
+  LEFT JOIN attendance_codes given ON given.id=becomuna_auth.attendance_day_code(a.id)
+  WHERE e.person_id=p_subject
+    AND (p_operation IS NULL OR o.id=p_operation)
+    AND (
+      p_subject=becomuna_auth.actor()
+      OR EXISTS (
+        SELECT 1 FROM guardian_authorities ga
+        WHERE ga.guardian_id=becomuna_auth.actor()
+          AND ga.dependent_id=p_subject AND ga.revoked_at IS NULL
+          AND ga.valid_from<=now()
+          AND (ga.valid_to IS NULL OR ga.valid_to>now())
+          AND ga.scope @> '{"attendance":true}'::jsonb
+      )
+    )
+    AND (p_after IS NULL OR a.id>p_after)
+  ORDER BY a.id
+  LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$$;
+
 -- 5. The office's day ------------------------------------------------------
 
 -- One row for each active enrollment the reader may see. A student is missing
@@ -790,7 +839,8 @@ END $$;
 -- The view and the search run here, so a page never hides a match. Names are in
 -- order; a page continues after the student it ended with.
 CREATE FUNCTION becomuna_auth.school_office_students(
-  p_operation uuid, p_date date, p_view text, p_search text, p_limit integer, p_after uuid
+  p_operation uuid, p_date date, p_view text, p_search text, p_limit integer, p_after uuid,
+  p_enrollment uuid DEFAULT NULL
 ) RETURNS TABLE(enrollment_id uuid, learner_id uuid, given_name text, family_name text, student_number text,
   grade_level text, program_name text, attendance_state text, status text, needs_follow_up boolean,
   last_entry_kind text, last_entry_at timestamptz, contact_attempts integer)
@@ -805,6 +855,7 @@ BEGIN
    WHERE e.id = p_after AND d.operation_id = p_operation;
   RETURN QUERY SELECT r.* FROM becomuna_auth.school_office_rows(p_operation, v_day) r
    WHERE (p_after IS NULL OR (lower(r.family_name), lower(r.given_name), r.enrollment_id) > (after_family, after_given, p_after))
+     AND (p_enrollment IS NULL OR r.enrollment_id = p_enrollment)
      AND CASE p_view WHEN 'follow_up' THEN r.needs_follow_up WHEN 'here' THEN r.status = 'here'
        WHEN 'left' THEN r.status = 'left' WHEN 'away' THEN r.status IN ('absent', 'excused', 'reported', 'missing')
        ELSE true END
@@ -922,16 +973,18 @@ REVOKE ALL ON FUNCTION becomuna_auth.school_office_timezone(uuid),
   becomuna_auth.retire_attendance_code(uuid, text, uuid), becomuna_auth.list_attendance_codes(uuid),
   becomuna_auth.mark_attendance_codes(uuid, text, uuid[], uuid[]),
   becomuna_auth.my_daily_attendance(uuid, integer, uuid),
+  becomuna_auth.personal_daily_attendance(uuid, uuid, integer, uuid),
   becomuna_auth.school_office_collectors(uuid), becomuna_auth.school_office_adult(uuid, uuid, date),
   becomuna_auth.school_office_rows(uuid, date), becomuna_auth.school_office_date(uuid, date),
   becomuna_auth.record_school_office_entry(uuid, text, uuid, uuid, uuid, text, timestamptz, text, boolean, text, uuid, uuid),
   becomuna_auth.void_school_office_entry(uuid, text, uuid, text),
   becomuna_auth.record_absence_contact(uuid, text, uuid, uuid, date, uuid, text, text, text),
   becomuna_auth.school_office_summary(uuid, date),
-  becomuna_auth.school_office_students(uuid, date, text, text, integer, uuid),
+  becomuna_auth.school_office_students(uuid, date, text, text, integer, uuid, uuid),
   becomuna_auth.school_office_student(uuid, uuid, date),
   becomuna_auth.school_attendance_concerns(uuid, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION
+  becomuna_auth.personal_daily_attendance(uuid, uuid, integer, uuid),
   becomuna_auth.create_attendance_code(uuid, text, uuid, uuid, text, text, text, boolean),
   becomuna_auth.retire_attendance_code(uuid, text, uuid), becomuna_auth.list_attendance_codes(uuid),
   becomuna_auth.mark_attendance_codes(uuid, text, uuid[], uuid[]),
@@ -940,6 +993,6 @@ GRANT EXECUTE ON FUNCTION
   becomuna_auth.void_school_office_entry(uuid, text, uuid, text),
   becomuna_auth.record_absence_contact(uuid, text, uuid, uuid, date, uuid, text, text, text),
   becomuna_auth.school_office_summary(uuid, date),
-  becomuna_auth.school_office_students(uuid, date, text, text, integer, uuid),
+  becomuna_auth.school_office_students(uuid, date, text, text, integer, uuid, uuid),
   becomuna_auth.school_office_student(uuid, uuid, date),
   becomuna_auth.school_attendance_concerns(uuid, integer) TO becomuna_app;

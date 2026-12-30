@@ -18,12 +18,13 @@ import {
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { attendanceStateLabel } from '../lib/attendance-states.js';
 import { codeLabel } from '../lib/attendance-codes.js';
 import { useAttendanceCodes } from '../lib/use-attendance-codes.js';
 import { formatDate, formatTime } from '../lib/format.js';
-import { useSdkQuery } from '../lib/query.js';
+import { useOptionalSdkQuery, useSdkQuery } from '../lib/query.js';
 import {
   contactMethods,
   contactOutcomes,
@@ -86,7 +87,10 @@ export function FrontDesk({
   const [text, setText] = useState('');
   const search = useDebounced(text.trim());
   const [pages, setPages] = useState<(string | null)[]>([null]);
-  const [open, setOpen] = useState<OfficeStudent>();
+  // A Work queue link names one student; closing them leaves the list.
+  const [params] = useSearchParams();
+  const [linked, setLinked] = useState(params.get('student'));
+  const [chosen, setOpen] = useState<OfficeStudent>();
   const cursor = pages.at(-1) ?? null;
   const day = { operationId, ...(date ? { date } : {}) };
   const scope = `${scopeKey}:school-office:${operationId}:${date || 'today'}`;
@@ -120,6 +124,24 @@ export function FrontDesk({
         }),
       ),
   );
+  // Read by itself, because the student may be on a later page.
+  const linkedStudent = useOptionalSdkQuery(
+    linked !== null && canWrite,
+    `${scope}:linked:${linked ?? ''}`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/school-office/students', {
+          headers,
+          signal,
+          params: { query: { ...day, enrollmentId: linked ?? '' } },
+        }),
+      ),
+  );
+  const open = chosen ?? (linked ? linkedStudent.data?.items[0] : undefined);
+  const close = () => {
+    setLinked(null);
+    setOpen(undefined);
+  };
   const totals = summary.data;
   const zone = totals?.timezone;
   const columns: DirectoryColumn<OfficeStudent>[] = [
@@ -293,6 +315,15 @@ export function FrontDesk({
           </Inline>
         ) : null}
       </Stack>
+      {linked && linkedStudent.error ? (
+        <Notice tone="danger">
+          The student in this link could not be opened. Find them in the list.
+        </Notice>
+      ) : linked && linkedStudent.data?.items.length === 0 ? (
+        <Notice tone="info">
+          The student in this link is not enrolled here on this day.
+        </Notice>
+      ) : null}
       {open && totals ? (
         <StudentDrawer
           key={open.enrollmentId}
@@ -301,11 +332,11 @@ export function FrontDesk({
           date={totals.date}
           zone={totals.timezone}
           onDone={async () => {
-            setOpen(undefined);
+            close();
             await refresh();
           }}
           onRefresh={refresh}
-          onClose={() => setOpen(undefined)}
+          onClose={close}
         />
       ) : null}
     </Panel>

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  absenceCallTasks,
   absenceNoticeTasks,
   attendanceGapTasks,
   courseChangeTasks,
@@ -460,5 +461,32 @@ void test('a tutor marks only their sessions that are over', () => {
       now,
     ).map((item) => item.href),
     ['/calendar/appointments/event-a'],
+  );
+});
+
+void test('a student to call opens on that student at the front desk', () => {
+  const student = {
+    enrollmentId: 'e/1',
+    givenName: 'Ada',
+    familyName: 'Learner',
+    gradeLevel: '4',
+    programName: 'Harbor term',
+    status: 'missing',
+    contactAttempts: 2,
+  };
+  assert.deepEqual(
+    absenceCallTasks([as<Arg<typeof absenceCallTasks>>(student)]),
+    [
+      {
+        id: 'absence-call:e/1',
+        title: 'Ada Learner',
+        description: 'Grade 4 · Harbor term · Calls made: 2',
+        status: 'Not seen yet',
+        urgency: 'today',
+        actionLabel: 'Call family',
+        actionAllowed: true,
+        href: '/attendance?student=e%2F1',
+      },
+    ],
   );
 });

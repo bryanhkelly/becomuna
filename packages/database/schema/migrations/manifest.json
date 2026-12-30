@@ -2575,7 +2575,7 @@
       "version": "0253-school-office-front-desk",
       "sql": "0253-school-office-front-desk.sql",
       "modelSha256": "0d400ba32a1ef22d500cbb5d01aa618940335ed96463bca73e82c6432019a207",
-      "schemaSha256": "7c0d4ecafc25a6f07b09fdd75b1cfc25ca3347aa142c3548940e6adf8a01a2a7",
+      "schemaSha256": "06ecb873f3f918077776bbd420ba294b959a1012d19c69d8c6ecfb41e73baf1d",
       "artifact": "../forward/0253-school-office-front-desk.sql",
       "recordChecksums": true,
       "releaseFirst": true,

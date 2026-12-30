@@ -19,6 +19,7 @@ import { AttendanceOperationsPanel } from '../components/attendance-operations-p
 import { SiteSessionAttendancePage } from '../components/site-session-attendance-panel.js';
 import { AttendanceCorrectionForm } from '../components/attendance-correction-form.js';
 import {
+  attendanceDayLabel,
   attendanceStateLabel,
   attendanceStates,
 } from '../lib/attendance-states.js';
@@ -230,17 +231,7 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
               }),
               date: formatDate(item.attendanceDate),
               status: {
-                label: [
-                  attendanceStateLabel(item.state),
-                  item.excused == null
-                    ? ''
-                    : item.excused
-                      ? 'excused'
-                      : 'unexcused',
-                  item.code ? `${item.code} · ${item.codeName ?? ''}` : '',
-                ]
-                  .filter(Boolean)
-                  .join(', '),
+                label: attendanceDayLabel(item),
                 tone: item.isCurrent ? 'info' : 'neutral',
               },
               revision: item.supersedesId ? 'Correction' : 'First record',
