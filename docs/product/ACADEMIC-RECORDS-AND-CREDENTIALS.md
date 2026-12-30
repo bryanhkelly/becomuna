@@ -30,7 +30,9 @@ A certificate or badge can say what it shows, how it is earned, its skills and w
 
 Every award has a public page at `/verify/<code>`, and its certificate and badge carry that link; the certificate also has a QR code. The page gives the title, issuer, dates, statement, signatory and current status without signing in: valid, expired, replaced or not valid. It never gives grades, contact details, the class or site, other awards or the reason an award was withdrawn. An unknown code and a malformed one get the same answer, and lookups share the API's limit for each address.
 
-The learner's name is off that page until the learner puts it there. For a minor, only a guardian the school verified for credentials decides; a choice the minor made does not count. The name also goes when an award is withdrawn or replaced.
+The learner's name is off that page until the learner puts it there. For a minor, only a guardian the school verified for credentials decides; a choice the minor made does not count. When a guardian's authority ends, a name they allowed is hidden. The name also goes when an award is withdrawn or replaced.
+
+An award is issued as soon as a completion that earns it is recorded, in the name of the person who approved it; a program award waits for every class it requires. A corrected completion replaces the award. A withdrawn award is never issued again automatically. Awards drafted before the `credential-verification` migration are still issued one at a time by staff, until a new version is approved. If an award's end date has passed or its named issuer is gone, the completion is still recorded and the skipped award is written to the audit history.
 
 When a program names a related organization as issuer of its certificate or badge, the program's awards carry that name and say who delivered the program. The delivering organization still holds the record, and the named one gains no access to it. Once their relationship ends, new awards are refused and earlier ones keep their issuer. An outside issuer known only by name cannot issue here.
 
@@ -61,6 +63,6 @@ Start with [reference-workflows integration scenarios](../../apps/api/tests/inte
 
 ## Limitations
 
-Awards are issued by staff, not automatically on completion. A class award is always issued by the organization that runs the class. An issuer logo and Open Badges 3.0 files are not built. An award file made before the `credential-verification` migration keeps its earlier design, without the link.
+Awards for verified time are issued by staff. Publishing an award does not issue it to learners who had already finished; staff issue those. A class award is always issued by the organization that runs the class. An issuer logo and Open Badges 3.0 files are not built. An award file made before the `credential-verification` migration keeps its earlier design, without the link.
 
 Migration 0059 adds new snapshot metadata. Reassess original restoration gaps including transfer, delivery, issuer discovery and browser acceptance. Review [active development state](../development/STATE.json) before assigning work.

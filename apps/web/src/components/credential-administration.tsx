@@ -64,6 +64,9 @@ function statementLine(row: CredentialVersion) {
       : row.expiresOn
         ? `Ends ${formatDate(row.expiresOn)}`
         : null,
+    row.issuesAutomatically
+      ? 'Issued automatically when a completion is recorded'
+      : null,
   ]
     .filter(Boolean)
     .join(' · ');

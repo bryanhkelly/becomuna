@@ -13,6 +13,8 @@ Base revision: `c82318f`, main with `0253-study-group-policy-text`.
 - A guardian shows or hides a child's name from the child's record.
 - Staff write the statement, end and signatory in the draft form. The approver reads them in the list. A revision starts from the version it revises.
 - A program award names the related organization its program chose as issuer, and who delivered the program, on the certificate, public page and wallet. It is refused once that relationship ends. Class awards are unchanged.
+- Recording a completion issues every published award it earns, at the product owner's direction (December 30). The approver of the award is recorded as issuing it. Awards drafted earlier stay manual.
+- A name a guardian allowed is hidden once that guardian's authority ends.
 - Brentwood `50f73295` widens the wallet and administration pages. It is on Brentwood main through `32bb464`.
 
 ## Verification
@@ -24,20 +26,20 @@ Run locally on this change merged with the base revision:
 - Web: unit tests, typecheck, lint, format, architecture, page compositions, Brentwood, bundle and release checks. The full browser suite passed: 55 destinations, 206 checks, with a new credential journey for a teacher, registrar, learner, guardian and signed-out visitor at 390 and 1440 pixels, and no blocking accessibility findings.
 - Brentwood: 1,148 Storybook tests and its other checks passed. Its size budgets fail, as they did before this change.
 
-The named issuer was added after those runs. Only its database scenario, the typecheck and the pre-push checks ran on it; the integration and browser suites did not.
+The named issuer, automatic awards and the guardian rule were added after those runs. Their database scenario, this change's own HTTP journey, the typecheck and the pre-push checks ran on them; the other integration tests and the browser suite did not.
 
 `verify` and `browser-regression` have not run in CI on this revision.
 
 ## Limitations
 
-- The number 0254 is a stand-in. 0260 is claimed for this migration, which is renumbered once 0254 to 0259 are on main. It has not reached primary, and primary application needs the product owner's authorization.
+- The number 0254 is a stand-in. 0261 is expected for this migration, which is renumbered once the ones before it are on main. It has not reached primary, and primary application needs the product owner's authorization.
 - Until it is applied, the wallet works as before for a person in a school workspace; checking a code, choosing a name and saving a statement do not.
 - An award file made before 0254 keeps its earlier design, without the link.
 - The browser suite has no file storage, so no certificate is downloaded there.
 
 ## Remaining work
 
-An issuer logo, Open Badges 3.0 files and issuing on completion are not built.
+An issuer logo, Open Badges 3.0 files and automatic awards for verified time are not built.
 
 ## References
 

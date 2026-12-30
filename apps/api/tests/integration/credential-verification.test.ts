@@ -350,6 +350,59 @@ void test(
       assert.equal(after.data?.status, 'revoked');
       assert.equal(after.data?.recipientName, null);
       assert.doesNotMatch(JSON.stringify(after.data), /Private/);
+
+      // Once a badge is approved, recording a completion issues it. The
+      // withdrawn certificate stays withdrawn.
+      as(author);
+      const badge = await client.POST(
+        '/api/v1/classes/{classId}/credential-versions',
+        {
+          params: { path: { classId } },
+          body: {
+            revision: 1,
+            title: 'Good listener',
+            kind: 'digital_badge',
+            idempotencyKey: 'listener-badge',
+          },
+        },
+      );
+      const badgeVersionId = badge.data?.versionId ?? '';
+      as(issuer);
+      await client.POST(
+        '/api/v1/classes/{classId}/credential-versions/{versionId}/transition',
+        {
+          params: { path: { classId, versionId: badgeVersionId } },
+          body: { state: 'published' },
+        },
+      );
+      await api.signIn('staff-a');
+      const corrected = await client.POST(
+        '/api/v1/class-enrollments/{classEnrollmentId}/completion',
+        {
+          params: { path: { classEnrollmentId } },
+          body: {
+            policyId,
+            result: { status: 'completed' },
+            idempotencyKey: 'listening-completion-corrected',
+          },
+        },
+      );
+      assert.equal(
+        corrected.response.status,
+        200,
+        JSON.stringify(corrected.error),
+      );
+      as(learner);
+      const all = await client.GET('/api/v1/my-learning/credentials', {
+        params: { query: {} },
+      });
+      assert.deepEqual(
+        all.data?.items.map((item) => [item.title, item.status]).sort(),
+        [
+          ['Foundations of listening', 'revoked'],
+          ['Good listener', 'current'],
+        ],
+      );
     } finally {
       await api.close();
     }

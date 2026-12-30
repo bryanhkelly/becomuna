@@ -186,6 +186,10 @@ export const learningProjections = {
       state: { type: 'string', enum: ['draft', 'published', 'retired'] },
       authorId: uuidSchema,
       approverId: nullableUuid,
+      issuesAutomatically: {
+        type: 'boolean',
+        description: 'Issued to each learner as their completion is recorded.',
+      },
       ...awardTerms,
     }),
   ),
@@ -199,6 +203,10 @@ export const learningProjections = {
       state: { type: 'string', enum: ['draft', 'published', 'retired'] },
       authorId: uuidSchema,
       approverId: nullableUuid,
+      issuesAutomatically: {
+        type: 'boolean',
+        description: 'Issued to each learner as their completion is recorded.',
+      },
       ...awardTerms,
       requiredClassIds: { type: 'array', items: uuidSchema },
       minimumVerifiedMinutes: nullableText,

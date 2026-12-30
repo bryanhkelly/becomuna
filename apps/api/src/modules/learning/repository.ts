@@ -1364,6 +1364,7 @@ export function revokeAward(
 }
 
 export interface AwardVersionRow extends QueryResultRow, AwardStatementRow {
+  issues_automatically?: boolean;
   valid_months?: number | null;
   expires_on?: string | null;
   version_id: string;

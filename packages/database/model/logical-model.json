@@ -9322,6 +9322,12 @@
           "name": "signatory_title",
           "type": "text",
           "nullable": true
+        },
+        {
+          "name": "issues_automatically",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true"
         }
       ],
       "unique": [

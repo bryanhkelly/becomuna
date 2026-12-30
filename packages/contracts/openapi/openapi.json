@@ -89053,6 +89053,7 @@
                           "state",
                           "authorId",
                           "approverId",
+                          "issuesAutomatically",
                           "summary",
                           "criteria",
                           "skills",
@@ -89101,6 +89102,10 @@
                               "null"
                             ],
                             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "issuesAutomatically": {
+                            "type": "boolean",
+                            "description": "Issued to each learner as their completion is recorded."
                           },
                           "summary": {
                             "type": [
@@ -91844,6 +91849,7 @@
                           "state",
                           "authorId",
                           "approverId",
+                          "issuesAutomatically",
                           "summary",
                           "criteria",
                           "skills",
@@ -91895,6 +91901,10 @@
                               "null"
                             ],
                             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "issuesAutomatically": {
+                            "type": "boolean",
+                            "description": "Issued to each learner as their completion is recorded."
                           },
                           "summary": {
                             "type": [

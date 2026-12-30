@@ -47699,6 +47699,8 @@ export interface operations {
                             state: "draft" | "published" | "retired";
                             authorId: string;
                             approverId: string | null;
+                            /** @description Issued to each learner as their completion is recorded. */
+                            issuesAutomatically: boolean;
                             summary: string | null;
                             criteria: string | null;
                             skills: string[];
@@ -48756,6 +48758,8 @@ export interface operations {
                             state: "draft" | "published" | "retired";
                             authorId: string;
                             approverId: string | null;
+                            /** @description Issued to each learner as their completion is recorded. */
+                            issuesAutomatically: boolean;
                             summary: string | null;
                             criteria: string | null;
                             skills: string[];

@@ -193,6 +193,58 @@ BEGIN
 END $guardian$;
 RESET ROLE;
 
+-- Recording a completion issues what it earns; a corrected completion replaces
+-- it; a withdrawn award stays withdrawn.
+UPDATE guardian_authorities SET revoked_at=now() WHERE dependent_id='00000000-0000-4000-8000-00000000000b' AND revoked_at IS NULL;
+INSERT INTO credential_definitions(id,issuer_id,title) SELECT x::uuid,d.issuer_id,'Earned '||right(x,1)
+FROM credential_definitions d,unnest(ARRAY['ce000000-0000-4000-8000-000000000030','ce000000-0000-4000-8000-000000000032','ce000000-0000-4000-8000-000000000034']) x
+WHERE d.id='ce000000-0000-4000-8000-000000000010';
+INSERT INTO credential_versions(id,definition_id,revision,requires_completion,requirements,state,award_kind,award_class_id,award_deployment_id,award_author_id,expires_on)
+SELECT ('ce000000-0000-4000-8000-0000000000'||v)::uuid,('ce000000-0000-4000-8000-0000000000'||d)::uuid,1,true,'{}','draft','digital_badge',
+ CASE WHEN program THEN NULL ELSE c.id END,CASE WHEN program THEN c.deployment_id END,'00000000-0000-4000-8000-00000000000c',ends
+FROM classes c,(VALUES('31','30',false,NULL),('33','32',false,current_date-2),('35','34',true,NULL)) x(v,d,program,ends)
+WHERE c.id='00000000-0000-4000-8000-000000000010';
+INSERT INTO credential_version_class_requirements(credential_version_id,class_id)
+VALUES('ce000000-0000-4000-8000-000000000035','00000000-0000-4000-8000-000000000010');
+UPDATE credential_versions SET state='published',award_approver_id='00000000-0000-4000-8000-000000001800'
+WHERE id IN ('ce000000-0000-4000-8000-000000000031','ce000000-0000-4000-8000-000000000033','ce000000-0000-4000-8000-000000000035');
+CREATE FUNCTION pg_temp.complete(p uuid) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE prior uuid;
+BEGIN
+ SELECT id INTO prior FROM class_outcomes WHERE class_enrollment_id='00000000-0000-4000-8000-000000000012' AND kind='completion' AND is_current;
+ UPDATE class_outcomes SET is_current=false WHERE id=prior;
+ INSERT INTO class_outcomes(id,class_enrollment_id,class_id,kind,result,actor_id,decided_at,completion_policy_version_id,supersedes_id)
+ VALUES(p,'00000000-0000-4000-8000-000000000012','00000000-0000-4000-8000-000000000010','completion','{"result":"complete"}',
+  '00000000-0000-4000-8000-00000000000c',now(),'ad000000-0000-4000-8000-000000000003',prior);
+ SET CONSTRAINTS ALL IMMEDIATE; SET CONSTRAINTS ALL DEFERRED;
+END $$;
+CREATE FUNCTION pg_temp.held(p_version uuid) RETURNS TABLE(id uuid,status text,total bigint) LANGUAGE sql AS $$
+ SELECT i.id,becomuna_auth.credential_status(i.id),(SELECT count(*) FROM credential_issuances a WHERE a.credential_version_id=p_version)
+ FROM credential_issuances i WHERE i.credential_version_id=p_version AND NOT EXISTS(SELECT 1 FROM credential_issuances n WHERE n.supersedes_id=i.id) $$;
+DO $$
+DECLARE r record; first uuid; v uuid;
+BEGIN
+ PERFORM pg_temp.complete('ad000000-0000-4000-8000-000000000070');
+ FOREACH v IN ARRAY ARRAY['ce000000-0000-4000-8000-000000000031','ce000000-0000-4000-8000-000000000035']::uuid[] LOOP
+  SELECT * INTO r FROM pg_temp.held(v);
+  IF r.status IS DISTINCT FROM 'current' OR r.total<>1 THEN RAISE EXCEPTION 'completion did not issue %: %',v,r; END IF;
+ END LOOP;
+ IF EXISTS(SELECT 1 FROM pg_temp.held('ce000000-0000-4000-8000-000000000033')) OR NOT EXISTS(SELECT 1 FROM audit_events
+   WHERE action='credential.issue_skipped' AND object_id='ce000000-0000-4000-8000-000000000033') THEN RAISE EXCEPTION 'an award past its end was issued or not recorded'; END IF;
+ IF (SELECT total FROM pg_temp.held('ce000000-0000-4000-8000-000000000011'))<>1 THEN RAISE EXCEPTION 'a withdrawn award came back'; END IF;
+ SELECT id INTO first FROM pg_temp.held('ce000000-0000-4000-8000-000000000031');
+ PERFORM pg_temp.complete('ad000000-0000-4000-8000-000000000071');
+ SELECT * INTO r FROM pg_temp.held('ce000000-0000-4000-8000-000000000031');
+ IF r.status<>'current' OR r.total<>2 OR (SELECT supersedes_id FROM credential_issuances WHERE id=r.id) IS DISTINCT FROM first
+ THEN RAISE EXCEPTION 'a corrected completion did not replace the award: %',r; END IF;
+ -- A name a guardian allowed goes when the school ends that guardian's authority.
+ INSERT INTO credential_name_choices(id,issuance_id,shows_name,decided_by,decided_at)
+ VALUES(gen_random_uuid(),r.id,true,'ad000000-0000-4000-8000-000000000050',now());
+ IF becomuna_auth.credential_shows_name(r.id) THEN RAISE EXCEPTION 'a removed guardian''s choice still shows the name'; END IF;
+ UPDATE credential_issuances SET revoked_at=clock_timestamp(),revoked_by='00000000-0000-4000-8000-000000001800',revocation_reason='Synthetic' WHERE id=r.id;
+ PERFORM pg_temp.complete('ad000000-0000-4000-8000-000000000072');
+ IF (SELECT total FROM pg_temp.held('ce000000-0000-4000-8000-000000000031'))<>2 THEN RAISE EXCEPTION 'a withdrawn award was issued again'; END IF;
+END $$;
 -- A program award carries the related organization its program names, says who
 -- delivered it, and is refused once that relationship ends.
 INSERT INTO organizations(id,name,status) VALUES('ad000000-0000-4000-8000-000000000060','Synthetic national body','active');

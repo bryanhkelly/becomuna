@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 9a611e750e9394d8e4db258971116d63a1cc1560164acfea3a1aa9f231b192cc
+-- SHA256: 0a4539511059cdeefb2a73e938457c3f254863fc6099f982f299da8efdeb5de3
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -2655,6 +2655,7 @@ CREATE TABLE "credential_versions" (
   "expires_on" date,
   "signatory_name" text,
   "signatory_title" text,
+  "issues_automatically" boolean NOT NULL DEFAULT true,
   CONSTRAINT "credential_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "credential_versions_definition_id_revision_key" UNIQUE ("definition_id", "revision"),
   CONSTRAINT "credential_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
@@ -111077,7 +111078,11 @@ ALTER TABLE public.credential_versions
   ADD COLUMN IF NOT EXISTS valid_months integer,
   ADD COLUMN IF NOT EXISTS expires_on date,
   ADD COLUMN IF NOT EXISTS signatory_name text,
-  ADD COLUMN IF NOT EXISTS signatory_title text;
+  ADD COLUMN IF NOT EXISTS signatory_title text,
+  ADD COLUMN IF NOT EXISTS issues_automatically boolean NOT NULL DEFAULT false;
+-- An award drafted before this was approved for staff to issue one at a time,
+-- and stays that way. Later ones issue themselves (section 5).
+ALTER TABLE public.credential_versions ALTER COLUMN issues_automatically SET DEFAULT true;
 ALTER TABLE public.credential_versions DROP CONSTRAINT IF EXISTS credential_versions_public_text;
 ALTER TABLE public.credential_versions ADD CONSTRAINT credential_versions_public_text
   CHECK ((summary IS NULL OR char_length(summary) BETWEEN 1 AND 600) AND (criteria IS NULL OR char_length(criteria) BETWEEN 1 AND 1000));
@@ -111233,12 +111238,14 @@ DROP FUNCTION becomuna_auth.class_award_versions(uuid,text,uuid,text,integer,uui
 CREATE FUNCTION becomuna_auth.class_award_versions(
   p_session uuid,p_digest text,p_class uuid,p_permission text,p_limit integer,p_after uuid
 ) RETURNS TABLE(version_id uuid,definition_id uuid,title text,kind text,revision integer,state text,author_id uuid,approver_id uuid,
- summary text,criteria text,skills text[],valid_months integer,expires_on text,signatory_name text,signatory_title text)
+ summary text,criteria text,skills text[],valid_months integer,expires_on text,signatory_name text,signatory_title text,
+ issues_automatically boolean)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
   PERFORM becomuna_auth.class_award_command_scope(p_session,p_digest,p_class,p_permission);
   RETURN QUERY SELECT v.id,d.id,d.title,v.award_kind,v.revision,v.state,v.award_author_id,v.award_approver_id,
-  v.summary,v.criteria,v.skills,v.valid_months,v.expires_on::text,v.signatory_name,v.signatory_title
+  v.summary,v.criteria,v.skills,v.valid_months,v.expires_on::text,v.signatory_name,v.signatory_title,
+  v.issues_automatically AND v.requires_completion
   FROM public.credential_versions v JOIN public.credential_definitions d ON d.id=v.definition_id
   WHERE v.award_class_id=p_class AND v.award_kind IS NOT NULL
     AND (p_after IS NULL OR v.id>p_after)
@@ -111253,7 +111260,7 @@ CREATE FUNCTION becomuna_auth.deployment_award_versions(
 ) RETURNS TABLE(version_id uuid,definition_id uuid,title text,kind text,revision integer,state text,author_id uuid,
  approver_id uuid,required_class_ids uuid[],minimum_minutes text,
  summary text,criteria text,skills text[],valid_months integer,expires_on text,signatory_name text,signatory_title text,
- named_issuer text)
+ issues_automatically boolean,named_issuer text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
  PERFORM becomuna_auth.deployment_award_command_scope(p_session,p_digest,p_deployment,p_permission);
@@ -111261,6 +111268,7 @@ BEGIN
   ARRAY(SELECT r.class_id FROM public.credential_version_class_requirements r WHERE r.credential_version_id=v.id ORDER BY r.class_id),
   v.minimum_verified_minutes::text,
   v.summary,v.criteria,v.skills,v.valid_months,v.expires_on::text,v.signatory_name,v.signatory_title,
+  v.issues_automatically AND v.requires_completion,
   (SELECT n.name FROM becomuna_auth.award_named_issuer(v.id) n)
  FROM public.credential_versions v JOIN public.credential_definitions d ON d.id=v.definition_id
  WHERE v.award_deployment_id=p_deployment AND v.award_kind IS NOT NULL AND (p_after IS NULL OR v.id>p_after)
@@ -111373,8 +111381,11 @@ REVOKE ALL ON FUNCTION becomuna_auth.may_choose_credential_name(uuid) FROM PUBLI
 -- A minor's own choice never counts, even one made before the school knew.
 CREATE FUNCTION becomuna_auth.credential_shows_name(p_issuance uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
-  SELECT coalesce((SELECT n.shows_name AND (n.decided_by<>i.person_id
-      OR NOT becomuna_auth.credential_recipient_minor(i.person_id))
+  SELECT coalesce((SELECT n.shows_name AND CASE WHEN n.decided_by=i.person_id
+      THEN NOT becomuna_auth.credential_recipient_minor(i.person_id)
+      ELSE EXISTS (SELECT 1 FROM guardian_authorities ga WHERE ga.guardian_id=n.decided_by
+        AND ga.dependent_id=i.person_id AND ga.revoked_at IS NULL AND ga.valid_from<=now()
+        AND (ga.valid_to IS NULL OR ga.valid_to>now()) AND ga.scope @> '{"credentials":true}') END
     FROM credential_name_choices n JOIN credential_issuances i ON i.id=n.issuance_id
     WHERE n.issuance_id=p_issuance),false)
 $$;
@@ -111587,5 +111598,102 @@ CREATE FUNCTION becomuna_auth.verify_credential(p_code text) RETURNS TABLE(
 $$;
 REVOKE ALL ON FUNCTION becomuna_auth.verify_credential(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.verify_credential(text) TO becomuna_app;
+
+-- 5. Issued as soon as it is earned ------------------------------------------
+-- Recording a completion issues every published award it earns, in the name of
+-- the person who approved that award. A corrected completion replaces the award
+-- made from the earlier one. An award somebody withdrew is never brought back.
+-- The conditions are those of issue_class_completion_award and
+-- issue_deployment_award; an award that cannot be issued is left to staff and
+-- never stops the completion from being recorded.
+CREATE FUNCTION becomuna_auth.issue_earned_award(p_version uuid,p_class_enrollment uuid) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE ver public.credential_versions%ROWTYPE; def public.credential_definitions%ROWTYPE;
+  ce public.class_enrollments%ROWTYPE; head record; outcomes uuid[]; decided timestamptz; required integer;
+  program uuid; issued timestamptz; award uuid:=gen_random_uuid();
+BEGIN
+  SELECT * INTO ver FROM public.credential_versions WHERE id=p_version;
+  -- Serializes with staff issuing the same award and with the completion of
+  -- another class the same program award needs.
+  SELECT * INTO def FROM public.credential_definitions WHERE id=ver.definition_id FOR UPDATE;
+  SELECT * INTO ver FROM public.credential_versions WHERE id=p_version FOR SHARE;
+  SELECT * INTO ce FROM public.class_enrollments WHERE id=p_class_enrollment;
+  IF ver.state<>'published' OR ver.award_approver_id IS NULL OR ver.award_approver_id=ce.person_id
+     OR def.issuer_id IS DISTINCT FROM (SELECT operator_id FROM public.operations WHERE id=ce.operation_id) THEN
+    RETURN NULL;
+  END IF;
+  IF ver.award_deployment_id IS NOT NULL THEN
+    SELECT e.id INTO program FROM public.enrollments e WHERE e.id=ce.enrollment_id AND e.person_id=ce.person_id
+      AND e.deployment_id=ver.award_deployment_id AND e.state IN ('active','completed');
+    IF program IS NULL THEN RETURN NULL; END IF;
+  END IF;
+  SELECT array_agg(x.id ORDER BY x.id),max(x.decided_at) INTO outcomes,decided FROM (
+    SELECT DISTINCT ON (c.class_id) o.id,o.decided_at FROM public.class_enrollments c
+    JOIN public.class_outcomes o ON o.class_enrollment_id=c.id
+    WHERE c.person_id=ce.person_id AND c.state='completed' AND o.kind='completion' AND o.is_current
+      AND o.completion_policy_version_id IS NOT NULL
+      AND CASE WHEN program IS NULL THEN c.id=ce.id ELSE c.enrollment_id=program AND EXISTS (
+        SELECT 1 FROM public.credential_version_class_requirements r WHERE r.credential_version_id=ver.id AND r.class_id=c.class_id) END
+    ORDER BY c.class_id,o.decided_at DESC,o.id
+  ) x;
+  SELECT CASE WHEN program IS NULL THEN 1 ELSE count(*) END INTO required
+    FROM public.credential_version_class_requirements r WHERE r.credential_version_id=ver.id;
+  IF required=0 OR coalesce(cardinality(outcomes),0)<>required THEN RETURN NULL; END IF;
+  SELECT i.id,becomuna_auth.credential_status(i.id) AS status INTO head FROM public.credential_issuances i
+    JOIN public.credential_versions v ON v.id=i.credential_version_id
+    WHERE v.definition_id=def.id AND i.person_id=ce.person_id
+      AND CASE WHEN program IS NULL THEN EXISTS (SELECT 1 FROM public.credential_outcome_evidence e
+          JOIN public.class_outcomes o ON o.id=e.outcome_id WHERE e.issuance_id=i.id AND o.class_enrollment_id=ce.id)
+        ELSE i.award_enrollment_id=program END
+      AND NOT EXISTS (SELECT 1 FROM public.credential_issuances n WHERE n.supersedes_id=i.id);
+  IF FOUND AND head.status<>'source_invalid' THEN RETURN NULL; END IF;
+  issued:=greatest(transaction_timestamp(),decided);
+  INSERT INTO public.credential_issuances(id,credential_version_id,person_id,issued_by,issued_at,snapshot,
+    issuer_id,verification_code,supersedes_id,award_enrollment_id)
+  VALUES(award,ver.id,ce.person_id,ver.award_approver_id,issued,
+    jsonb_build_object('kind',ver.award_kind,'title',def.title,'automatic',true,
+      'issuerName',(SELECT name FROM public.organizations WHERE id=def.issuer_id),
+      'recipientName',(SELECT concat_ws(' ',given_name,family_name) FROM public.persons WHERE id=ce.person_id))
+    ||CASE WHEN program IS NULL THEN jsonb_build_object('classId',ce.class_id,'outcomeId',outcomes[1],
+        'classTitle',(SELECT title FROM public.classes WHERE id=ce.class_id))
+      ELSE jsonb_build_object('deploymentId',ver.award_deployment_id,'source','program_completion',
+        'classTitle',(SELECT name FROM public.deployments WHERE id=ver.award_deployment_id)) END,
+    def.issuer_id,gen_random_uuid()::text,head.id,program);
+  INSERT INTO public.credential_outcome_evidence(id,issuance_id,outcome_id)
+  SELECT gen_random_uuid(),award,x FROM unnest(outcomes) x;
+  INSERT INTO public.audit_events(id,actor_id,action,object_type,object_id,occurred_at,details)
+  VALUES(gen_random_uuid(),ver.award_approver_id,'credential.issue','credential_issuance',award,issued,'{"automatic":true}');
+  RETURN award;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.issue_earned_award(uuid,uuid) FROM PUBLIC,becomuna_app;
+
+CREATE FUNCTION becomuna_auth.issue_awards_on_completion() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE version uuid;
+BEGIN
+  FOR version IN
+    SELECT v.id FROM public.credential_versions v
+    JOIN public.class_enrollments ce ON ce.id=NEW.class_enrollment_id
+    WHERE v.state='published' AND v.award_kind IS NOT NULL AND v.issues_automatically AND v.requires_completion
+      AND (v.award_class_id=ce.class_id OR EXISTS (SELECT 1 FROM public.credential_version_class_requirements r
+        WHERE r.credential_version_id=v.id AND r.class_id=ce.class_id AND v.award_deployment_id=ce.deployment_id))
+    ORDER BY v.definition_id
+  LOOP
+    BEGIN
+      PERFORM becomuna_auth.issue_earned_award(version,NEW.class_enrollment_id);
+    EXCEPTION WHEN check_violation THEN
+      -- The award's end date has passed or its named issuer is gone.
+      INSERT INTO public.audit_events(id,actor_id,action,object_type,object_id,occurred_at,details)
+      VALUES(gen_random_uuid(),NEW.actor_id,'credential.issue_skipped','credential_version',version,now(),
+        jsonb_build_object('reason',SQLERRM,'outcomeId',NEW.id));
+    END;
+  END LOOP;
+  RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.issue_awards_on_completion() FROM PUBLIC,becomuna_app;
+-- Deferred: the enrollment is marked complete after its decision is written.
+CREATE CONSTRAINT TRIGGER class_completion_issues_awards AFTER INSERT ON public.class_outcomes
+DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.kind='completion')
+EXECUTE FUNCTION becomuna_auth.issue_awards_on_completion();
 
 COMMIT;
