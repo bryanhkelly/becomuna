@@ -33,11 +33,20 @@ self.addEventListener('push', (event) => {
       ? message.title
       : 'New notification';
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body: typeof message.body === 'string' ? message.body : '',
-      tag: typeof message.tag === 'string' ? message.tag : undefined,
-      data: { url: sameOriginPath(message.url) },
-    }),
+    Promise.all([
+      // Open Becomuna tabs show it in the bell at once.
+      self.clients
+        .matchAll({ type: 'window', includeUncontrolled: true })
+        .then((windows) => {
+          for (const client of windows)
+            client.postMessage({ type: 'becomuna.notification' });
+        }),
+      self.registration.showNotification(title, {
+        body: typeof message.body === 'string' ? message.body : '',
+        tag: typeof message.tag === 'string' ? message.tag : undefined,
+        data: { url: sameOriginPath(message.url) },
+      }),
+    ]),
   );
 });
 

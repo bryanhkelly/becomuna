@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { itemCollection } from '../bundle/reference/render-components.mjs';
+import {
+  itemCollection,
+  renderComponent,
+} from '../bundle/reference/render-components.mjs';
 import { LIMITS } from '../bundle/reference/limits.mjs';
 import { loadReferenceRegistry } from '../bundle/reference/registry.mjs';
 import { createPageLinker } from '../bundle/reference/links.mjs';
@@ -153,4 +156,33 @@ test('related collections omit the current item and planned offerings stay uncon
   );
   assert.ok(planned.includes('Programs are being planned'));
   assert.ok(!planned.includes('No items listed'));
+});
+
+test('the spotlight links only to another authored detail page', () => {
+  const page = { id: 'collection', title: 'Explore', items: ['lesson'] };
+  const node = { component: 'item-spotlight', variant: 'default' };
+  const website = { ...base, items: [primary], pages: [page, detail] };
+  const ctx = {
+    website,
+    page,
+    pack,
+    pageHref: createPageLinker({ website, mode: 'static' }),
+  };
+  const html = renderComponent(node, ctx, { nodes: 1 });
+  assert.match(
+    html,
+    /href="lesson-detail.html"[^>]*>Learn &amp; practice<\/a>/,
+  );
+  assert.doesNotMatch(
+    renderComponent(node, { ...ctx, page: detail }, { nodes: 1 }),
+    /href=/,
+  );
+  assert.doesNotMatch(
+    renderComponent(
+      node,
+      { ...ctx, website: { ...website, pages: [page] } },
+      { nodes: 1 },
+    ),
+    /href=/,
+  );
 });

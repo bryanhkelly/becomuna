@@ -212,9 +212,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The parent's email a teenager gave at sign-up, until that parent agrees. Null for everyone else. */
+        /** @description The parent's email a teenager gave at sign-up, until that parent agrees, and again once that parent no longer acts for them; `declined` then means someone else can be asked. Null for everyone else. */
         get: operations["getMyParentRequest"];
-        /** @description A teenager corrects their parent's email, or asks another parent after a refusal. The new address is emailed and the earlier one can no longer answer. Refused once a parent has agreed. Repeating the same address sends nothing. */
+        /** @description A teenager corrects their parent's email, or asks another parent after a refusal or after removing one. The new address is emailed and the earlier one can no longer answer. Refused while a parent who agreed still acts for them. Repeating the same address sends nothing. */
         put: operations["changeMyParentEmail"];
         post?: never;
         delete?: never;
@@ -411,6 +411,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Ends a guardian's authority. Allowed to whoever verified it. For a guardian who added or approved the learner themselves, also to the learner until a school confirms it, unless that guardian set up the learner's sign-in, and to staff who may confirm it. When someone else removes such a guardian, programs they approved wait for a new answer and a sign-in they set up is turned off; enrollments already made stay. Repeating it changes nothing. */
         post: operations["revokeGuardianAuthority"];
         delete?: never;
         options?: never;
@@ -4287,9 +4288,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["listStudyGroupParticipationPolicies"];
         put?: never;
         post: operations["publishStudyGroupParticipationPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{classId}/study-group-consent-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listStudyGroupConsentHistory"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5613,6 +5630,23 @@ export interface paths {
         get?: never;
         /** @description Approves or declines being someone's parent or guardian. Approving a child under 13 adds the child, who then needs a sign-in. Declining a child's request deletes it. A school still confirms the relationship before the guardian sees any record. Repeating the same decision changes nothing. */
         put: operations["decideMyGuardianRequest"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/guardians": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The parent or guardian the reader named at sign-up, or who added the reader, while they act for them. A guardian the reader's school added is not listed. */
+        get: operations["listMyGuardians"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -10175,6 +10209,71 @@ export interface paths {
         put?: never;
         post: operations["markMyNotificationRead"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/notifications/{notificationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMyNotification"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/notifications/{notificationId}/snooze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Hides a notification until a moment within 31 days, or shows it again now when `until` is null. */
+        post: operations["snoozeMyNotification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/notification-mutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMyNotificationMutes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/notification-mutes/{kind}/{subjectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["muteMyNotifications"];
+        post?: never;
+        delete: operations["unmuteMyNotifications"];
         options?: never;
         head?: never;
         patch?: never;
@@ -15631,6 +15730,9 @@ export interface operations {
                         organizations: {
                             organizationId: string;
                             name: string;
+                            roles?: string[];
+                            experiences?: ("learner" | "family")[];
+                            operationIds?: string[];
                         }[];
                     };
                 };
@@ -15919,6 +16021,9 @@ export interface operations {
                         organizations: {
                             organizationId: string;
                             name: string;
+                            roles?: string[];
+                            experiences?: ("learner" | "family")[];
+                            operationIds?: string[];
                         }[];
                         site: {
                             organizationId: string;
@@ -16581,6 +16686,9 @@ export interface operations {
                         organizations: {
                             organizationId: string;
                             name: string;
+                            roles?: string[];
+                            experiences?: ("learner" | "family")[];
+                            operationIds?: string[];
                         }[];
                     };
                 };
@@ -17025,6 +17133,9 @@ export interface operations {
                         organizations: {
                             organizationId: string;
                             name: string;
+                            roles?: string[];
+                            experiences?: ("learner" | "family")[];
+                            operationIds?: string[];
                         }[];
                     };
                 };
@@ -17205,6 +17316,9 @@ export interface operations {
                         organizations: {
                             organizationId: string;
                             name: string;
+                            roles?: string[];
+                            experiences?: ("learner" | "family")[];
+                            operationIds?: string[];
                         }[];
                     };
                 };
@@ -17376,6 +17490,9 @@ export interface operations {
                         organizations: {
                             organizationId: string;
                             name: string;
+                            roles?: string[];
+                            experiences?: ("learner" | "family")[];
+                            operationIds?: string[];
                         }[];
                     };
                 };
@@ -17986,6 +18103,9 @@ export interface operations {
                         organizations: {
                             organizationId: string;
                             name: string;
+                            roles?: string[];
+                            experiences?: ("learner" | "family")[];
+                            operationIds?: string[];
                         }[];
                     };
                 };
@@ -18176,6 +18296,9 @@ export interface operations {
                         organizations: {
                             organizationId: string;
                             name: string;
+                            roles?: string[];
+                            experiences?: ("learner" | "family")[];
+                            operationIds?: string[];
                         }[];
                     };
                 };
@@ -59383,6 +59506,168 @@ export interface operations {
             };
         };
     };
+    listStudyGroupParticipationPolicies: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            policyId: string;
+                            policyVersion: string;
+                            policyText: string | null;
+                            policyDigest: string | null;
+                            /** Format: date-time */
+                            publishedAt: string;
+                            activeGroups: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     publishStudyGroupParticipationPolicy: {
         parameters: {
             query?: never;
@@ -59400,6 +59685,7 @@ export interface operations {
             content: {
                 "application/json": {
                     policyVersion: string;
+                    policyText: string;
                     idempotencyKey: string;
                 };
             };
@@ -59413,6 +59699,173 @@ export interface operations {
                 content: {
                     "application/json": {
                         policyId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    listStudyGroupConsentHistory: {
+        parameters: {
+            query: {
+                dependentId: string;
+            };
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            consentId: string;
+                            policyVersion: string;
+                            policyText: string | null;
+                            policyDigest: string | null;
+                            /** @enum {string} */
+                            decision: "granted" | "denied" | "revoked";
+                            /** Format: date-time */
+                            recordedAt: string;
+                            isCurrent: boolean;
+                            decidedByMe: boolean;
+                        }[];
                     };
                 };
             };
@@ -59726,6 +60179,8 @@ export interface operations {
                     enrollmentId: string;
                     expectedHead?: string;
                     policyVersion: string;
+                    /** @description The policyDigest of the text the guardian read. Required to grant permission. */
+                    policyDigest?: string;
                     /** @enum {string} */
                     decision: "granted" | "revoked";
                     idempotencyKey: string;
@@ -60904,6 +61359,10 @@ export interface operations {
                             /** @enum {string|null} */
                             decision: "granted" | "denied" | "revoked" | null;
                             participationAllowed: boolean;
+                            policyText: string | null;
+                            policyDigest: string | null;
+                            /** Format: date-time */
+                            policyPublishedAt: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -72536,6 +72995,8 @@ export interface operations {
                             birthDate: string;
                             /** @description Whether the reader may also grant health, custody and learning support. */
                             canGrantAll: boolean;
+                            /** @description The guardian's current authority, to end instead of confirming when they are not the learner's guardian. */
+                            authorityId: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -73077,6 +73538,152 @@ export interface operations {
                         personId: string | null;
                         /** @enum {string} */
                         decision: "approved" | "declined";
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    listMyGuardians: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            authorityId: string;
+                            givenName: string;
+                            familyName: string;
+                            /** @enum {string} */
+                            relationship: "parent" | "legal_guardian" | "foster_parent" | "grandparent" | "other";
+                            /** Format: date-time */
+                            since: string;
+                            /** @description Whether a school confirmed the relationship. */
+                            confirmed: boolean;
+                            /** @description Whether the reader may end the relationship. Not once a school has confirmed it, nor when this guardian set up their sign-in. */
+                            removable: boolean;
+                        }[];
                     };
                 };
             };
@@ -117132,7 +117739,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string;
-                state?: "unread";
+                state?: "unread" | "snoozed";
             };
             header?: {
                 "x-becomuna-organization"?: string;
@@ -117170,9 +117777,22 @@ export interface operations {
                                 day?: string;
                                 /** Format: date-time */
                                 startsAt?: string;
+                                /** @description The one learner whose page this opens. */
+                                learnerId?: string;
+                                /** @description The class this is read in, when it names none itself. */
+                                classId?: string;
+                                /** @description The session in a guardian's own calendar. */
+                                calendarRowId?: string;
                             };
                             /** Format: date-time */
                             createdAt: string;
+                            /**
+                             * Format: date-time
+                             * @description When the notification comes back, or came back, after being put off.
+                             */
+                            snoozedUntil: string | null;
+                            /** @description Its conversation or class is muted by this person. */
+                            muted: boolean;
                         }[];
                         nextCursor: string | null;
                     };
@@ -117447,6 +118067,741 @@ export interface operations {
                         notificationId: string;
                         /** @enum {string} */
                         state: "unread" | "read" | "archived";
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getMyNotification: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                notificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        kind: string;
+                        /** @enum {string} */
+                        state: "unread" | "read" | "archived";
+                        payload: {
+                            [key: string]: unknown;
+                        };
+                        /** @description Current names of what the notification is about, limited to what the reader can open. Empty when nothing can be named. */
+                        context?: {
+                            personName?: string;
+                            className?: string;
+                            title?: string;
+                            learnerName?: string;
+                            preview?: string;
+                            /** Format: date */
+                            day?: string;
+                            /** Format: date-time */
+                            startsAt?: string;
+                            /** @description The one learner whose page this opens. */
+                            learnerId?: string;
+                            /** @description The class this is read in, when it names none itself. */
+                            classId?: string;
+                            /** @description The session in a guardian's own calendar. */
+                            calendarRowId?: string;
+                        };
+                        /** Format: date-time */
+                        createdAt: string;
+                        /**
+                         * Format: date-time
+                         * @description When the notification comes back, or came back, after being put off.
+                         */
+                        snoozedUntil: string | null;
+                        /** @description Its conversation or class is muted by this person. */
+                        muted: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    snoozeMyNotification: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                notificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    until: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        notificationId: string;
+                        /** Format: date-time */
+                        snoozedUntil: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    listMyNotificationMutes: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            kind: "conversation" | "class";
+                            subjectId: string;
+                            title: string | null;
+                            /** Format: date-time */
+                            mutedAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    muteMyNotifications: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                kind: "conversation" | "class";
+                subjectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "conversation" | "class";
+                        subjectId: string;
+                        muted: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    unmuteMyNotifications: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                kind: "conversation" | "class";
+                subjectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "conversation" | "class";
+                        subjectId: string;
+                        muted: boolean;
                     };
                 };
             };
@@ -156422,6 +157777,8 @@ export interface operations {
                             url: string;
                             expiresInSeconds: number;
                         }[];
+                        /** @description Whether each page also has its own address, /public/websites/{hostname}/pages/{pageId} on the origin that shows the website. */
+                        hostPages: boolean;
                     };
                 };
             };

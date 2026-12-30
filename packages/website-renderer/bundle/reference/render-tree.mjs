@@ -46,7 +46,7 @@ export function renderNodes(nodes, ctx, budget, registry = null) {
       continue;
     }
     if (node.repeat === 'page-items') {
-      const items = pageItems(ctx.page, ctx.website);
+      const items = pageItems(ctx.page, ctx.website, ctx.websiteIndex);
       const childNodes =
         node.children ?? [{ component: 'item-row', variant: node.variant ?? 'default' }];
       for (const item of items) {
@@ -92,7 +92,7 @@ export function hasContentHeading(regions, ctx, registry) {
         if (!pick.length) throw new Error('Composition reference selects no regions: ' + node.ref);
         found = scanRegions(pick);
       } else if (node.repeat === 'page-items') {
-        if (pageItems(ctx.page, ctx.website).length) found = scanNodes(node.children ?? []);
+        if (pageItems(ctx.page, ctx.website, ctx.websiteIndex).length) found = scanNodes(node.children ?? []);
       } else {
         found = CONTENT_HEADING_COMPONENTS.has(node.component) || scanNodes(node.children ?? []);
       }

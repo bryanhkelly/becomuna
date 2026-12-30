@@ -11,7 +11,7 @@ Owner-authorized candidate preparation only; existing production renderer and Br
 ## Verification
 
 - Eight focused host delivery, form replay and media/schedule tests passed.
-- One exact offline host page rehearsal against the verified upstream `reference-1.24.0` manifest `eccd22d10a08a552e9d093def8c8b889a039edd5af799ffe859349383ab7b094` passed: canonical home, cache hit, public search, real schedule input, inquiry form, token-free preview and offering detail action. Reproduce with `BECOMUNA_HOST_CANDIDATE_ROOT` set to the independently verified extracted candidate and `node --import tsx --test apps/api/tests/host-page-candidate-rehearsal.test.ts`.
+- One exact offline host page rehearsal against the verified upstream `reference-1.24.0` manifest `eccd22d10a08a552e9d093def8c8b889a039edd5af799ffe859349383ab7b094` passed: canonical home, cache hit, public search, real schedule input, inquiry form, token-free preview and offering detail action. Reproduce with `BECOMUNA_HOST_CANDIDATE_ROOT` set to the independently verified extracted candidate and `node --import tsx --test apps/api/tests/website-host.test.ts`.
 - This is offline synthetic input and does not imply independent release, browser or persisted database acceptance.
 
 ## Remaining work
@@ -24,5 +24,5 @@ Owner-authorized candidate preparation only; existing production renderer and Br
 - [Host delivery](../../../../apps/api/src/modules/launch/host-page-delivery.ts)
 - [Launch service](../../../../apps/api/src/modules/launch/service.ts)
 - [Boundary tests](../../../../apps/api/tests/host-page-delivery.test.ts)
-- [Exact candidate rehearsal](../../../../apps/api/tests/host-page-candidate-rehearsal.test.ts)
+- [Exact candidate rehearsal](../../../../apps/api/tests/website-host.test.ts)
 - [Prior operational host handoff](2026-12-28-host-inquiry-candidate.md)

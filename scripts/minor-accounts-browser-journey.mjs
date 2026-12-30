@@ -133,10 +133,36 @@ export async function runMinorAccountsJourney({
       await register.isEnabled({ timeout: 1000 }).catch(() => false),
       false,
     );
-    // The teenager corrects the address they mistyped.
+    // Someone at the address the teenager mistyped says they are the parent.
+    const request = (page, name) =>
+      page.locator('section').filter({
+        has: page.getByRole('heading', { name: new RegExp(`^${name} named`) }),
+      });
+    const stranger = await open('/start/family');
+    await giveBirthday(stranger, yearsAgo(40));
+    await stranger.getByLabel(/^First name/).fill('Sam');
+    await stranger.getByLabel(/^Last name/).fill('Stranger');
+    await stranger.getByLabel(/^Email/).fill('rosa.typo@example.test');
+    await press(stranger, 'Email me a code');
+    await confirmEmail(stranger, 'rosa.typo@example.test');
+    await request(stranger, 'Teo')
+      .getByLabel(/relationship/)
+      .selectOption('parent');
+    await press(request(stranger, 'Teo'), 'Approve Teo');
+    await request(stranger, 'Teo').waitFor({ state: 'detached' });
+
+    // The teenager sees who it is in their settings and removes them.
+    await teen.goto(webUrl + '/me/settings/profile');
     await teen
-      .getByRole('button', { name: /^Your parent or guardian’s email/ })
-      .click();
+      .getByRole('button', { name: 'Remove Sam Stranger', exact: true })
+      .waitFor();
+    await capture(teen, 'teen wrong parent');
+    await press(teen, 'Remove Sam Stranger');
+    await press(teen.getByRole('dialog'), 'Remove');
+    await teen.getByText(/^Nobody at rosa\.typo@example\.test/).waitFor();
+
+    // Back at the class, the teenager asks the real parent.
+    await teen.goto(webUrl + classPath);
     await teen.getByLabel(/^Correct email/).fill('rosa.parent@example.test');
     await capture(teen, 'teen program approval');
     await press(teen, 'Send to this email');
@@ -150,28 +176,22 @@ export async function runMinorAccountsJourney({
     await parent.getByLabel(/^Email/).fill('rosa.parent@example.test');
     await press(parent, 'Email me a code');
     await confirmEmail(parent, 'rosa.parent@example.test');
-    const request = (name) =>
-      parent.locator('section').filter({
-        has: parent.getByRole('heading', {
-          name: new RegExp(`^${name} named`),
-        }),
-      });
-    await request('Mila').waitFor();
+    await request(parent, 'Mila').waitFor();
     await capture(parent, 'parent account requests');
-    await request('Mila')
+    await request(parent, 'Mila')
       .getByLabel(/last name/)
       .fill('Ortiz');
-    await request('Mila')
+    await request(parent, 'Mila')
       .getByLabel(/relationship/)
       .selectOption('parent');
-    await press(request('Mila'), 'Approve Mila');
-    await request('Mila').waitFor({ state: 'detached' });
+    await press(request(parent, 'Mila'), 'Approve Mila');
+    await request(parent, 'Mila').waitFor({ state: 'detached' });
     await parent.goto(webUrl + '/family');
-    await request('Teo')
+    await request(parent, 'Teo')
       .getByLabel(/relationship/)
       .selectOption('parent');
-    await press(request('Teo'), 'Approve Teo');
-    await request('Teo').waitFor({ state: 'detached' });
+    await press(request(parent, 'Teo'), 'Approve Teo');
+    await request(parent, 'Teo').waitFor({ state: 'detached' });
 
     const signIn = parent.locator('section').filter({
       has: parent.getByRole('heading', { name: 'Mila’s sign-in' }),

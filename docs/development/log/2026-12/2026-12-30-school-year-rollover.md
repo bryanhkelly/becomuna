@@ -8,7 +8,7 @@ Date: 2026-12-30 UTC. The second part of the school office work the product owne
 - **All or nothing.** The request names every student and the grade the registrar saw. If any has changed, nobody is moved.
 - **Graduating.** Ends the enrollment as completed. It opens on the year's last day, once the student's classes are finished, and does not issue a diploma.
 - **Undo.** Puts back every placement and enrollment, until the new year has attendance or a student has changed.
-- **Database.** Migration `0255-school-year-rollover` is a number for this branch. It starts using `academic_progression_decisions`, which existed but had no reader or writer.
+- **Database.** Migration `0260-school-year-rollover` is a number for this branch. It starts using `academic_progression_decisions`, which existed but had no reader or writer.
 
 The rules are in [Student information](../../../product/STUDENT-INFORMATION.md).
 

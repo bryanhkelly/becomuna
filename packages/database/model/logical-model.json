@@ -15338,9 +15338,16 @@
             "read",
             "archived"
           ]
+        },
+        {
+          "name": "snoozed_until",
+          "type": "timestamptz",
+          "nullable": true
         }
       ],
-      "constraints": [],
+      "constraints": [
+        "A notice with a future snoozed_until is hidden from its reader's list and count until then"
+      ],
       "index_candidates": [
         "person_id"
       ],
@@ -49434,9 +49441,6 @@
       ],
       "unique": [
         [
-          "dependent_id"
-        ],
-        [
           "authority_id"
         ]
       ],
@@ -49525,6 +49529,7 @@
       ],
       "constraints": [
         "Always names a person created by the declaration, never an existing one.",
+        "A learner has at most one in effect; an ended one is kept.",
         "The self-declared authority covers enrollment only; confirmation replaces it.",
         "The guardian cannot confirm their own declaration."
       ],
@@ -49533,6 +49538,11 @@
         {
           "columns": [
             "guardian_id"
+          ]
+        },
+        {
+          "columns": [
+            "dependent_id"
           ]
         }
       ],
@@ -51502,10 +51512,153 @@
       "history": "The current decision, who made it and when",
       "security": "No direct table access; written only by governed functions"
     },
+    "study_group_policy_texts": {
+      "domain": "03 LMS and participation",
+      "meaning": "Exact text of a study group participation policy",
+      "introduced_by_forward": "0253-study-group-policy-text.sql",
+      "columns": [
+        {
+          "name": "consent_scope_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "policy_text",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "text_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "published_by",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "study_group_policy_texts_consent_scope_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "consent_scope_id"
+          ],
+          "target_table": "consent_scopes",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "study_group_policy_texts_published_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "published_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "study_group_policy_texts_length",
+          "kind": "check",
+          "expression": "length(policy_text) BETWEEN 25 AND 10000"
+        },
+        {
+          "name": "study_group_policy_texts_digest",
+          "kind": "check",
+          "expression": "text_digest = encode(sha256(convert_to(policy_text, 'UTF8')), 'hex')"
+        }
+      ],
+      "constraints": [
+        "One text for each policy, written when the policy is published."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "published_by"
+          ]
+        }
+      ],
+      "verbs": "Publish, read",
+      "history": "Never changed or deleted; a decision names its policy and so its text",
+      "security": "No direct table access; read and written only by governed functions"
+    },
+    "notification_mutes": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "A conversation or class whose updates a person silenced",
+      "introduced_by_forward": "0256-notification-follow-through.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "subject_kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "conversation",
+            "class"
+          ]
+        },
+        {
+          "name": "subject_id",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "person_id",
+          "subject_kind",
+          "subject_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "notification_mutes_subject_kind_allowed",
+          "kind": "check",
+          "expression": "subject_kind IN ('conversation', 'class')"
+        }
+      ],
+      "constraints": [
+        "Only a conversation or class that has notified the person can be muted; only the activity class goes quiet."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Mute, list and unmute one's own conversations and classes",
+      "history": "Current setting only",
+      "security": "The person reads and writes their own rows through governed functions; no direct table access"
+    },
     "school_office_entries": {
       "domain": "04 SIS and operations",
       "meaning": "A student signed in late or out early at the school office",
-      "introduced_by_forward": "0253-school-office-front-desk.sql",
+      "introduced_by_forward": "0258-school-office-front-desk.sql",
       "columns": [
         {
           "name": "id",
@@ -51719,7 +51872,7 @@
     "absence_contacts": {
       "domain": "04 SIS and operations",
       "meaning": "An attempt to reach a family about a student's absence",
-      "introduced_by_forward": "0253-school-office-front-desk.sql",
+      "introduced_by_forward": "0258-school-office-front-desk.sql",
       "columns": [
         {
           "name": "id",
@@ -51854,7 +52007,7 @@
     "attendance_codes": {
       "domain": "04 SIS and operations",
       "meaning": "A school's own attendance code, standing for one attendance state",
-      "introduced_by_forward": "0253-school-office-front-desk.sql",
+      "introduced_by_forward": "0258-school-office-front-desk.sql",
       "columns": [
         {
           "name": "id",
@@ -51990,7 +52143,7 @@
     "attendance_code_marks": {
       "domain": "04 SIS and operations",
       "meaning": "The school's own code a daily attendance decision was given",
-      "introduced_by_forward": "0253-school-office-front-desk.sql",
+      "introduced_by_forward": "0258-school-office-front-desk.sql",
       "columns": [
         {
           "name": "id",
@@ -52047,7 +52200,7 @@
     "emergency_contacts": {
       "domain": "04 SIS and operations",
       "meaning": "Someone a program calls about a student when no guardian answers",
-      "introduced_by_forward": "0254-school-office-records.sql",
+      "introduced_by_forward": "0259-school-office-records.sql",
       "columns": [
         {
           "name": "id",
@@ -52226,7 +52379,7 @@
     "school_year_rollovers": {
       "domain": "04 SIS and operations",
       "meaning": "One year-end move of a program's students to the next school year",
-      "introduced_by_forward": "0255-school-year-rollover.sql",
+      "introduced_by_forward": "0260-school-year-rollover.sql",
       "columns": [
         {
           "name": "id",
@@ -52360,7 +52513,7 @@
     "health_alerts": {
       "domain": "04 SIS and operations",
       "meaning": "An allergy or condition staff must know about, and what to do",
-      "introduced_by_forward": "0256-student-care-records.sql",
+      "introduced_by_forward": "0261-student-care-records.sql",
       "columns": [
         {
           "name": "id",
@@ -52513,7 +52666,7 @@
     "incident_entries": {
       "domain": "04 SIS and operations",
       "meaning": "An action taken or a family contact about a behavior incident",
-      "introduced_by_forward": "0256-student-care-records.sql",
+      "introduced_by_forward": "0261-student-care-records.sql",
       "columns": [
         {
           "name": "id",
@@ -52659,7 +52812,7 @@
     "attendance_letter_levels": {
       "domain": "04 SIS and operations",
       "meaning": "The days missed at which a school sends a letter, and its words",
-      "introduced_by_forward": "0257-attendance-letters-and-exit-codes.sql",
+      "introduced_by_forward": "0262-attendance-letters-and-exit-codes.sql",
       "columns": [
         {
           "name": "id",
@@ -52795,7 +52948,7 @@
     "attendance_letters": {
       "domain": "04 SIS and operations",
       "meaning": "A letter about a student's absences, as it was worded when sent",
-      "introduced_by_forward": "0257-attendance-letters-and-exit-codes.sql",
+      "introduced_by_forward": "0262-attendance-letters-and-exit-codes.sql",
       "columns": [
         {
           "name": "id",
@@ -52959,7 +53112,7 @@
     "attendance_letter_deliveries": {
       "domain": "04 SIS and operations",
       "meaning": "Who a letter was sent to, how and when",
-      "introduced_by_forward": "0257-attendance-letters-and-exit-codes.sql",
+      "introduced_by_forward": "0262-attendance-letters-and-exit-codes.sql",
       "columns": [
         {
           "name": "id",
@@ -53070,7 +53223,7 @@
     "exit_codes": {
       "domain": "04 SIS and operations",
       "meaning": "A school's own state code for why a student left, tied to a standard reason",
-      "introduced_by_forward": "0257-attendance-letters-and-exit-codes.sql",
+      "introduced_by_forward": "0262-attendance-letters-and-exit-codes.sql",
       "columns": [
         {
           "name": "id",

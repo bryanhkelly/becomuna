@@ -11,7 +11,7 @@ Date: 2026-12-30 UTC. The product owner compared the school office with PowerSch
 - **Report card calendar.** It says official records are off instead of showing a "not found" error.
 - **Grades links.** A guardian whose relationship does not cover grades is not offered them.
 - **Attendance list.** Record links appear once for each student, so no two link groups share a name.
-- **Database.** Migration `0254-school-office-records` is a number for this branch; the real one is claimed on main before merging. It adds one table and four columns, and goes before the API release.
+- **Database.** Migration `0259-school-office-records` is a number for this branch; the real one is claimed on main before merging. It adds one table and four columns, and goes before the API release.
 
 The rules are in [Attendance](../../../product/ATTENDANCE.md).
 

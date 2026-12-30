@@ -32,13 +32,32 @@ export function itemMap(website) {
   return map;
 }
 
-export function pageItems(page, website) {
-  const map = itemMap(website);
+/** Index one validated snapshot. A render owns its index; mutable callers
+ * cannot accidentally reuse an index from a different snapshot. */
+export function websiteIndex(website) {
+  const items = itemMap(website);
+  const pages = new Map();
+  const destinations = new Map();
+  const containing = new Map();
+  for (const page of website.pages ?? []) {
+    pages.set(page.id, page);
+    for (const id of page.items ?? []) {
+      if (!containing.has(id)) containing.set(id, []);
+      containing.get(id).push(page);
+    }
+    if (['detail','editorial'].includes(page.intent) && page.items?.[0] && !destinations.has(page.items[0]))
+      destinations.set(page.items[0], page);
+  }
+  return {items,pages,destinations,containing};
+}
+
+export function pageItems(page, website, index) {
+  const map = index?.items ?? itemMap(website);
   return (page.items ?? []).map((id) => map.get(id)).filter(Boolean);
 }
 
-export function firstItem(page, website, kind = null) {
-  for (const item of pageItems(page, website)) {
+export function firstItem(page, website, kind = null, index) {
+  for (const item of pageItems(page, website, index)) {
     if (!kind || item.kind === kind) return item;
   }
   return null;

@@ -2572,59 +2572,113 @@
       "skippedMessage": "skipped 0252-parent-email-and-full-name-search; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0253-school-office-front-desk",
-      "sql": "0253-school-office-front-desk.sql",
-      "modelSha256": "0d400ba32a1ef22d500cbb5d01aa618940335ed96463bca73e82c6432019a207",
+      "version": "0253-study-group-policy-text",
+      "sql": "0253-study-group-policy-text.sql",
+      "modelSha256": "52c0baee357aee3efbd1b75e1a1559434a100736ca224fd73765de12fae7a505",
+      "schemaSha256": "3f6a2e1e6d36038bd039711db093df6a8a392847d6e716c014fc363da7d8e9c8",
+      "artifact": "../forward/0253-study-group-policy-text.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0253-study-group-policy-text and recorded its artifact checksum",
+      "skippedMessage": "skipped 0253-study-group-policy-text; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0254-website-renderer-1-25",
+      "sql": "0254-website-renderer-1-25.sql",
+      "modelSha256": "52c0baee357aee3efbd1b75e1a1559434a100736ca224fd73765de12fae7a505",
+      "schemaSha256": "c8576e750691f8eb2a38bb0d5072aad8d581a40e3a720c7d87136ac64b012d5c",
+      "artifact": "../forward/0254-website-renderer-1-25.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0254-website-renderer-1-25 and recorded its artifact checksum",
+      "skippedMessage": "skipped 0254-website-renderer-1-25; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0255-website-design-catalog-1-25",
+      "sql": "0255-website-design-catalog-1-25.sql",
+      "modelSha256": "52c0baee357aee3efbd1b75e1a1559434a100736ca224fd73765de12fae7a505",
+      "schemaSha256": "a08fbf5d48abb9014af3c08fad8fc826ba4af3f3b5e9aaedaddbf2c77461516e",
+      "artifact": "../forward/0255-website-design-catalog-1-25.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0255-website-design-catalog-1-25 and recorded its artifact checksum",
+      "skippedMessage": "skipped 0255-website-design-catalog-1-25; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0256-notification-follow-through",
+      "sql": "0256-notification-follow-through.sql",
+      "modelSha256": "41b4e6f96a447979029ede6310bc5cf9edd33adfc32b2e95744c57842a79f052",
+      "schemaSha256": "a65aa177d7008d7e383f5ec6489982312b05d21c69d5174b87b543d6897d5bcf",
+      "artifact": "../forward/0256-notification-follow-through.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0256-notification-follow-through and recorded its artifact checksum",
+      "skippedMessage": "skipped 0256-notification-follow-through; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0257-end-wrong-parent-link",
+      "sql": "0257-end-wrong-parent-link.sql",
+      "modelSha256": "8177b843cda50f00234120e663291fce4259c0a0235ae9615ad1c941c7d1e1fc",
+      "schemaSha256": "7ae78fbde87f4981f1dca9a08d1eb2c030d25c5c2a6b544ddf8c252681f8269e",
+      "artifact": "../forward/0257-end-wrong-parent-link.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0257-end-wrong-parent-link and recorded its artifact checksum",
+      "skippedMessage": "skipped 0257-end-wrong-parent-link; recorded checksum matches the forward artifact",
+      "releaseFirst": true
+    },
+    {
+      "version": "0258-school-office-front-desk",
+      "sql": "0258-school-office-front-desk.sql",
+      "modelSha256": "6afcfbf35169e9e326dc7e4f59c7dc208388b3ae3127c0276ba367623448d89f",
       "schemaSha256": "96d8b6cc7643d0b0a1e7273fbc1c941c85dc191eac8adfcea58191c673cec792",
-      "artifact": "../forward/0253-school-office-front-desk.sql",
+      "artifact": "../forward/0258-school-office-front-desk.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0253-school-office-front-desk and recorded its artifact checksum",
-      "skippedMessage": "skipped 0253-school-office-front-desk; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0258-school-office-front-desk and recorded its artifact checksum",
+      "skippedMessage": "skipped 0258-school-office-front-desk; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0254-school-office-records",
-      "sql": "0254-school-office-records.sql",
-      "modelSha256": "c3198a9d714f4a4b8477f53b5ace63fd77841eede9f14b4a384ba2c75a58d627",
+      "version": "0259-school-office-records",
+      "sql": "0259-school-office-records.sql",
+      "modelSha256": "2b12ae0e3e6120e0493a64b8b11fa6690cb0f0f618cbb8a7104854ce5c681f96",
       "schemaSha256": "c3058d7b73db2d1bb2df31ae4a6077d9726aabad511d8a2fc2ffdd3cc70041e7",
-      "artifact": "../forward/0254-school-office-records.sql",
+      "artifact": "../forward/0259-school-office-records.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0254-school-office-records and recorded its artifact checksum",
-      "skippedMessage": "skipped 0254-school-office-records; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0259-school-office-records and recorded its artifact checksum",
+      "skippedMessage": "skipped 0259-school-office-records; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0255-school-year-rollover",
-      "sql": "0255-school-year-rollover.sql",
-      "modelSha256": "c71cca3b01a239b3eb8fdc6b5c3a87476b7ef095b913bf7edf59a6c44ac6d92a",
+      "version": "0260-school-year-rollover",
+      "sql": "0260-school-year-rollover.sql",
+      "modelSha256": "26a189ad2f385cadcc0aef2f02b041814b8ce23c340fa6c212d4876abe0da64c",
       "schemaSha256": "64c6e0d3b4766365fcb7032ff5771d0a94b6404c4ff203b481f2c28e0f492f7d",
-      "artifact": "../forward/0255-school-year-rollover.sql",
+      "artifact": "../forward/0260-school-year-rollover.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0255-school-year-rollover and recorded its artifact checksum",
-      "skippedMessage": "skipped 0255-school-year-rollover; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0260-school-year-rollover and recorded its artifact checksum",
+      "skippedMessage": "skipped 0260-school-year-rollover; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0256-student-care-records",
-      "sql": "0256-student-care-records.sql",
-      "modelSha256": "14990a44c26a429155de7cae4ab6979886e3b297a043311cb8290edcefc5e650",
+      "version": "0261-student-care-records",
+      "sql": "0261-student-care-records.sql",
+      "modelSha256": "902b60fcad2133eedf4991105d0ecd7e3ea245067c095dfd4bb6f259f43c62c0",
       "schemaSha256": "3087350b8c88ebbed072d2a2a4c9949c6ef18e312b8723df506ac49cbfe8b455",
-      "artifact": "../forward/0256-student-care-records.sql",
+      "artifact": "../forward/0261-student-care-records.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0256-student-care-records and recorded its artifact checksum",
-      "skippedMessage": "skipped 0256-student-care-records; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0261-student-care-records and recorded its artifact checksum",
+      "skippedMessage": "skipped 0261-student-care-records; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0257-attendance-letters-and-exit-codes",
-      "sql": "0257-attendance-letters-and-exit-codes.sql",
-      "modelSha256": "733435e0fae7c794ed1dc33c8ed7c06f9107bbd376a8757d295f3db0987dc861",
+      "version": "0262-attendance-letters-and-exit-codes",
+      "sql": "0262-attendance-letters-and-exit-codes.sql",
+      "modelSha256": "dc90685b70c3f18c865b32dc5346d549dca3ef59a2046224b453bb36a0f2e01e",
       "schemaSha256": "ed90e9992cd7e7154078a0bc2fb04aba937bfd591d2856c987e0d8aee38573a9",
-      "artifact": "../forward/0257-attendance-letters-and-exit-codes.sql",
+      "artifact": "../forward/0262-attendance-letters-and-exit-codes.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0257-attendance-letters-and-exit-codes and recorded its artifact checksum",
-      "skippedMessage": "skipped 0257-attendance-letters-and-exit-codes; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0262-attendance-letters-and-exit-codes and recorded its artifact checksum",
+      "skippedMessage": "skipped 0262-attendance-letters-and-exit-codes; recorded checksum matches the forward artifact"
     }
   ]
 }

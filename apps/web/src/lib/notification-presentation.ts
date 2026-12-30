@@ -4,14 +4,16 @@ import {
   notificationTitle,
   notificationPriority,
   type NotificationSubject,
+  type WorkspaceExperience,
   type paths,
 } from '@becomuna/sdk';
 import type { NotificationItem } from '@becomuna/brentwood';
 import { learnerAssessmentPath, scoringPath } from './assessment-governance.js';
-import { custodyHoldsPath } from './child-release.js';
+import { custodyReleasePath } from './child-release.js';
 import { enrollmentQueuePath } from './enrollment-queues.js';
 import { familyPath } from './family.js';
 import { recordPath } from './record-routes.js';
+import { learnerSupportPath, supportCaseloadPath } from './student-support.js';
 
 export type StoredNotification =
   paths['/api/v1/me/notifications']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -24,11 +26,34 @@ export interface NotificationAudience {
   family: boolean;
 }
 
+/** A list opened at the one request the notification is about. */
+function atRequest(path: string, requestId: string): string {
+  return `${path}${path.includes('?') ? '&' : '?'}request=${encodeURIComponent(requestId)}`;
+}
+
+/** The day of an instant in the viewer's time zone, as the calendar takes it. */
+function calendarDate(instant: string): string {
+  const date = new Date(instant);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** A child's class session in the guardian's calendar, or the day it is on. */
+function familySessionPath(startsAt: string, rowId?: string): string {
+  const date = calendarDate(startsAt);
+  return rowId
+    ? `/calendar/family/${encodeURIComponent(rowId)}?date=${date}`
+    : `/calendar?view=day&date=${date}`;
+}
+
 /** Application route for a classified notification; the route itself enforces access. */
 export function notificationDestination(
   subject: NotificationSubject,
   audience: NotificationAudience,
+  context: NotificationContext = {},
 ): string {
+  const { learnerId } = context;
   switch (subject.type) {
     case 'conference_booking':
     case 'conference_class_clash':
@@ -54,20 +79,24 @@ export function notificationDestination(
       ) {
         return recordPath({ kind: 'personal-event', eventId: subject.eventId });
       }
-      if (subject.family) return '/family';
+      if (subject.family) {
+        return subject.context === 'class_session'
+          ? familySessionPath(subject.startsAt, context.calendarRowId)
+          : familyPath(learnerId);
+      }
       return subject.classId
         ? `/learning/classes/${encodeURIComponent(subject.classId)}?view=${subject.context === 'study_group' ? 'study-groups' : 'schedule'}`
         : '/learning';
     case 'attendance_excuse_reviewed':
     case 'attendance_notice_acknowledged':
-      return audience.family
-        ? familyPath(undefined, 'attendance')
+      return learnerId || audience.family
+        ? familyPath(learnerId, 'attendance')
         : '/learning/attendance';
     case 'attendance_absence_recorded':
     case 'attendance_letter_sent':
-      return familyPath(undefined, 'attendance');
+      return familyPath(learnerId, 'attendance');
     case 'enrollment_changed':
-      if (subject.family) return '/family';
+      if (subject.family) return familyPath(learnerId);
       return subject.state === 'active' && subject.classId
         ? recordPath({
             kind: 'class',
@@ -85,7 +114,7 @@ export function notificationDestination(
     case 'private_message':
       return `/messages?${new URLSearchParams({ thread: subject.threadId }).toString()}`;
     case 'message_reported':
-      return '/messages';
+      return atRequest('/messages', subject.reportId);
     case 'safety_alert':
       // Managers cannot open an alert; they can see who is on the team.
       if (subject.stage === 'unattended') return '/people';
@@ -93,7 +122,7 @@ export function notificationDestination(
     case 'health_update_submitted':
       return subject.stage === 'unattended'
         ? '/people'
-        : enrollmentQueuePath('health');
+        : atRequest(enrollmentQueuePath('health'), subject.itemId);
     case 'health_update_reviewed':
       return subject.family
         ? familyPath(subject.learnerId, 'health')
@@ -103,13 +132,20 @@ export function notificationDestination(
     case 'support_referral_submitted':
       return subject.stage === 'unattended'
         ? '/people'
-        : '/student-services?section=support';
+        : atRequest(supportCaseloadPath, subject.itemId);
     case 'support_referral_answered':
-      return '/work';
+      // A teacher opens the student in the class they share; a coordinator
+      // opens the student's support. Without access any more, their classes.
+      if (!learnerId) return '/teaching';
+      return context.classId
+        ? `/teaching/classes/${encodeURIComponent(context.classId)}/support/${encodeURIComponent(learnerId)}`
+        : learnerSupportPath(learnerId);
     case 'custody_release_requested':
-      return subject.stage === 'unattended' ? '/people' : custodyHoldsPath;
+      return subject.stage === 'unattended'
+        ? '/people'
+        : custodyReleasePath(subject.itemId);
     case 'custody_release_decided':
-      return custodyHoldsPath;
+      return custodyReleasePath(subject.itemId);
     case 'safety_alert_reply':
       return `/learning/support?${new URLSearchParams({ alert: subject.reportId }).toString()}`;
     case 'admission_submitted':
@@ -123,7 +159,7 @@ export function notificationDestination(
         : '/learning?section=applications';
     case 'requirement_changed':
       return subject.family
-        ? familyPath(undefined, 'programs')
+        ? familyPath(learnerId, 'programs')
         : '/learning?section=programs';
     case 'assessment_scorer_appointed':
       return scoringPath(subject.scoringAssignmentId, subject.classId);
@@ -134,15 +170,22 @@ export function notificationDestination(
       return '/me/settings/purchases';
     case 'report_card':
       return subject.family
-        ? familyPath(undefined, 'report-cards')
+        ? familyPath(learnerId, 'report-cards')
         : '/learning/report-cards';
     case 'learning_credential':
       return subject.family
-        ? familyPath(undefined, 'credentials')
+        ? familyPath(learnerId, 'credentials')
         : '/learning/credentials';
     case 'grade':
       return subject.family
-        ? `/family/classes/${encodeURIComponent(subject.classId)}/grades`
+        ? recordPath({
+            kind: 'class',
+            classId: subject.classId,
+            view: {
+              as: 'family-grades',
+              ...(learnerId ? { learnerId } : {}),
+            },
+          })
         : `/learning/classes/${encodeURIComponent(subject.classId)}?view=grades`;
     case 'account_new_sign_in':
       return `/me/settings/security?review=${encodeURIComponent(subject.sessionId)}`;
@@ -156,8 +199,43 @@ export function notificationDestination(
       // Managers cannot open the report; they can see who is on the team.
       return subject.stage === 'unattended'
         ? '/people'
-        : '/student-services/safeguarding';
+        : atRequest('/student-services/safeguarding', subject.reportId);
   }
+}
+
+/** The workspace a notification's page opens in, where it needs one. */
+export interface NotificationWorkspace {
+  organizationId?: string;
+  operationId?: string;
+  experience?: WorkspaceExperience;
+}
+
+/** Pages that open only in one kind of workspace; the routes enforce it. */
+const experiencePages: readonly [RegExp, WorkspaceExperience][] = [
+  [/^\/learning(?:[/?]|$)/, 'learner'],
+  [/^\/family(?:[/?]|$)/, 'family'],
+  [/^\/teaching\/classes\//, 'instructional'],
+  [/^\/teaching(?:[?]|$)/, 'teacher'],
+  [/^\/assessment-scoring\//, 'scorer'],
+];
+
+/** Read from the notification itself and the page it opens. */
+export function notificationWorkspace(
+  subject: NotificationSubject,
+  destination: string,
+): NotificationWorkspace {
+  // The person's own account and calendar open from every workspace.
+  if (/^\/(?:me|calendar)[/?]/.test(destination)) return {};
+  const experience = experiencePages.find(([page]) =>
+    page.test(destination),
+  )?.[1];
+  return {
+    ...('organizationId' in subject
+      ? { organizationId: subject.organizationId }
+      : {}),
+    ...('operationId' in subject ? { operationId: subject.operationId } : {}),
+    ...(experience ? { experience } : {}),
+  };
 }
 
 function calendarStart(startsAt: string): string {
@@ -522,7 +600,9 @@ function actionLabel(subject: NotificationSubject): string {
         : subject.context === 'organization_event'
           ? 'View event'
           : subject.family
-            ? 'Open family'
+            ? subject.context === 'class_session'
+              ? 'Open calendar'
+              : 'Open family'
             : subject.context === 'study_group'
               ? 'Open study groups'
               : 'Open class';
@@ -549,15 +629,15 @@ function actionLabel(subject: NotificationSubject): string {
         : subject.type === 'health_update_submitted'
           ? 'Review health update'
           : subject.type === 'support_referral_submitted'
-            ? 'Open support referrals'
+            ? 'Open referral'
             : 'Review request';
     case 'health_update_reviewed':
     case 'health_visit_recorded':
       return 'Open health information';
     case 'support_referral_answered':
-      return 'Open work queue';
+      return 'Open student support';
     case 'custody_release_decided':
-      return 'Open custody holds';
+      return 'Open custody hold';
     case 'message_reported':
       return 'Review report';
     case 'admission_submitted':
@@ -613,21 +693,79 @@ function groupOf(subject: NotificationSubject): string | undefined {
     : undefined;
 }
 
+/** The conversation or class whose updates the person can silence. */
+export interface MuteSubject {
+  kind: 'conversation' | 'class';
+  subjectId: string;
+}
+
+/** Only updates can be muted, as the API decides again for each one. */
+export function muteSubject(
+  subject: NotificationSubject,
+): MuteSubject | undefined {
+  switch (subject.type) {
+    case 'private_message':
+    case 'private_class_message':
+      return { kind: 'conversation', subjectId: subject.threadId };
+    case 'class_announcement':
+      return { kind: 'class', subjectId: subject.classId };
+    case 'grade':
+      return subject.event === 'missing'
+        ? undefined
+        : { kind: 'class', subjectId: subject.classId };
+    default:
+      return undefined;
+  }
+}
+
+/** The page that marks a notification read and opens what it is about. */
+export function notificationPath(notificationId: string): string {
+  return `/notifications/${encodeURIComponent(notificationId)}`;
+}
+
+/** Whether the workspace on screen can open a page that needs `workspace`. */
+export type OpensHere = (workspace: NotificationWorkspace) => boolean;
+
 /** Maps a stored notification to the Brentwood feed item it is presented as. */
 export function presentNotification(
   notification: StoredNotification,
   audience: NotificationAudience,
+  opensHere: OpensHere = () => true,
+  now: number = Date.now(),
 ): NotificationItem {
   const subject = classifyNotification(notification);
   const category = notificationCategory(subject);
-  // An API release before this field sends none.
   const context = notification.context ?? {};
   const groupKey = subject ? groupOf(subject) : undefined;
+  const destination = subject
+    ? notificationDestination(subject, audience, context)
+    : undefined;
+  const mute = subject ? muteSubject(subject) : undefined;
+  const returns = notification.snoozedUntil
+    ? new Date(notification.snoozedUntil).getTime()
+    : 0;
   return {
     id: notification.id,
     title: subject ? presentedTitle(subject, context) : 'Notification',
     body: notificationBody(subject, context),
-    occurredAt: notification.createdAt,
+    // One that was put off arrives again when it comes back.
+    occurredAt:
+      notification.snoozedUntil && returns <= now
+        ? notification.snoozedUntil
+        : notification.createdAt,
+    ...(notification.snoozedUntil && returns > now
+      ? { snoozedUntil: notification.snoozedUntil }
+      : {}),
+    ...(mute
+      ? {
+          topic: `${mute.kind}:${mute.subjectId}`,
+          topicName:
+            mute.kind === 'conversation'
+              ? 'this conversation'
+              : (context.className ?? 'this class'),
+          ...(notification.muted ? { topicState: 'muted' as const } : {}),
+        }
+      : {}),
     status:
       notification.state === 'archived' ? 'dismissed' : notification.state,
     ...(category ? { category } : {}),
@@ -635,9 +773,12 @@ export function presentNotification(
       ? { sender: { name: context.personName } }
       : {}),
     ...(groupKey ? { groupKey } : {}),
-    ...(subject
+    ...(subject && destination
       ? {
-          href: notificationDestination(subject, audience),
+          // From another workspace, the page that changes to the right one.
+          href: opensHere(notificationWorkspace(subject, destination))
+            ? destination
+            : notificationPath(notification.id),
           actionLabel: actionLabel(subject),
           priority: notificationPriority(subject),
         }

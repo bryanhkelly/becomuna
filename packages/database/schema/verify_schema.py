@@ -122,22 +122,26 @@ PRIVATE_EVIDENCE = {
     "admission_level_limits", "learner_requests", "lesson_teacher_guides", "class_missing_work_rules",
     # Forward 0239 official records and graduation: restricted commands only.
     "official_record_reviews", "person_home_sites", "graduation_confirmations",
-    # Forward 0256 student care records: restricted commands only.
+    # Forward 0261 student care records: restricted commands only.
     "health_alerts", "incident_entries",
     "attendance_letter_levels", "attendance_letters", "attendance_letter_deliveries", "exit_codes",
-    # Forward 0255 school year rollover: restricted commands only.
+    # Forward 0260 school year rollover: restricted commands only.
     "school_year_rollovers",
-    # Forward 0254 school office records: restricted commands only.
+    # Forward 0259 school office records: restricted commands only.
     "emergency_contacts",
-    # Forward 0253 school office front desk: restricted commands only.
+    # Forward 0258 school office front desk: restricted commands only.
     "school_office_entries", "absence_contacts", "attendance_codes", "attendance_code_marks",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }
 EXPECTED_TRIGGERS = {
+    # Forward 0256: muted notices arrive read, and reading a message reads its notice.
+    ("notifications", "notifications_apply_mute"),
+    ("communication_read_states", "communication_read_states_read_notifications"),
     # Forward 0242.
     ("study_groups", "study_groups_class_policy"),
     # Forward 0243 study group notices.
+    ("study_group_policy_texts", "study_group_policy_texts_immutable"),
     ("study_groups", "notify_study_group_change"),
     ("study_group_members", "notify_study_group_membership"),
     ("study_group_sessions", "notify_study_group_session_scheduled"),

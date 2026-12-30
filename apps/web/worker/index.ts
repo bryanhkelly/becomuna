@@ -1,0 +1,73 @@
+/** Serves the web app, and the pages of published websites.
+ *
+ * Website pages are drawn by the API but opened at the address the visitor
+ * knows, the web app's or the school's own. Only their exact paths are
+ * forwarded, with no cookie or credential. Everything else is a file of the
+ * web app, served as before. */
+interface Environment {
+  API_ORIGIN: string;
+  ASSETS: { fetch(request: Request): Promise<Response> };
+}
+
+const pagePath =
+  /^\/public\/websites\/[a-z0-9.-]{4,253}\/pages\/[a-z0-9-]{1,128}$/;
+const inquiryPath = /^\/public\/websites\/[a-z0-9.-]{4,253}\/inquiries$/;
+const maxFormBytes = 8192;
+
+export function forwardedRequest(
+  request: Request,
+  apiOrigin: string,
+): Request | undefined {
+  const url = new URL(request.url);
+  const page =
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    pagePath.test(url.pathname);
+  const inquiry = request.method === 'POST' && inquiryPath.test(url.pathname);
+  if (!page && !inquiry) return undefined;
+  const target = new URL(url.pathname, apiOrigin);
+  const query = page ? url.searchParams.get('q') : null;
+  if (query) target.searchParams.set('q', query.slice(0, 200));
+  return new Request(target, {
+    method: request.method,
+    headers: {
+      Accept: 'text/html',
+      ...(inquiry
+        ? { 'Content-Type': request.headers.get('content-type') ?? '' }
+        : {}),
+    },
+    redirect: 'manual',
+  });
+}
+
+function unavailable(status: number): Response {
+  return new Response(
+    '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><title>Website unavailable</title></head><body><main><h1>This website is unavailable right now</h1><p>Try again in a minute.</p></main></body></html>',
+    {
+      status,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Content-Security-Policy':
+          "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+        'X-Content-Type-Options': 'nosniff',
+      },
+    },
+  );
+}
+
+export default {
+  async fetch(request: Request, env: Environment): Promise<Response> {
+    const forwarded = forwardedRequest(request, env.API_ORIGIN);
+    if (!forwarded) return env.ASSETS.fetch(request);
+    try {
+      if (forwarded.method !== 'POST') return await fetch(forwarded);
+      if (Number(request.headers.get('content-length') ?? 0) > maxFormBytes)
+        return unavailable(413);
+      const body = await request.arrayBuffer();
+      if (body.byteLength > maxFormBytes) return unavailable(413);
+      return await fetch(forwarded, { body });
+    } catch {
+      return unavailable(502);
+    }
+  },
+};

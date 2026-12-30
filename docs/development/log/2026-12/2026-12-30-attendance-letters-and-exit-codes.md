@@ -9,7 +9,7 @@ Date: 2026-12-30 UTC. The last part of the school office work the product owner 
 - **Printing.** Staff download the letters shown as a spreadsheet for a mail merge.
 - **Withdrawals.** Ending an enrollment now asks for a standard reason or the school's own state code. The School year page lists who left and what is missing.
 - **API.** `POST /enrollments/{enrollmentId}/exit` takes a reason or code in place of `kind`. Requests that send only `kind` still work, and those students are listed as missing a reason.
-- **Database.** Migration `0257-attendance-letters-and-exit-codes` is a number for this branch.
+- **Database.** Migration `0262-attendance-letters-and-exit-codes` is a number for this branch.
 
 The rules are in [Attendance](../../../product/ATTENDANCE.md) and [Student information](../../../product/STUDENT-INFORMATION.md).
 

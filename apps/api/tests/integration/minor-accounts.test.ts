@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import {
   accountMailbox,
@@ -9,6 +10,7 @@ import {
 import { disposableRun, startDisposableApi } from './support/disposable-api.js';
 
 const HARBOR = 'f1000000-0000-4000-8000-000000000006';
+const HARBOR_ORGANIZATION = 'f1000000-0000-4000-8000-000000000001';
 const PARENT = 'rosa@example.test';
 
 function yearsAgo(years: number) {
@@ -117,7 +119,6 @@ void test(
       });
       assert.equal(await status(correct('Teo@example.test')), 422);
       assert.equal(await status(correct('Rosa@example.test')), 200);
-      assert.equal(await status(correct(PARENT)), 200);
       await mailbox.codeFor('');
       assert.equal(toParent(), 1);
       assert.equal((await parentRequest())?.guardianEmail, PARENT);
@@ -213,7 +214,14 @@ void test(
       assert.equal(await ofClass(), null);
       assert.equal(await status(requestProgram()), 422);
 
-      // The teenager asks someone who declines, then asks the parent again.
+      const guardians = async () =>
+        (await client.GET('/api/v1/me/guardians')).data?.items ?? [];
+      const remove = (authorityId: string) =>
+        client.POST('/api/v1/guardian-authorities/{authorityId}/revocation', {
+          params: { path: { authorityId } },
+        });
+
+      // The teenager asks someone who declines, then asks them again.
       as(teen);
       assert.equal(await status(correct('stranger@example.test')), 200);
       as(stranger);
@@ -225,7 +233,51 @@ void test(
       );
       as(teen);
       assert.equal((await parentRequest())?.declined, true);
+
+      // Asked again, the stranger approves and so becomes the parent. The
+      // teenager sees who it is and removes them; what they approved waits for
+      // a real parent, and their old answer gives nothing back.
+      assert.deepEqual(await guardians(), []);
+      assert.equal(await status(correct('stranger@example.test')), 200);
+      as(stranger);
+      const mistaken = (await requests())[0]?.requestId ?? '';
+      const claim = () =>
+        decide(mistaken, { decision: 'approved', relationship: 'parent' });
+      assert.equal(await status(claim()), 200);
+      assert.equal(await status(decideProgram(approvalId, 'approved')), 200);
+      as(teen);
+      const wrong = (await guardians())[0];
+      assert.equal(wrong?.familyName, 'Stranger');
+      assert.equal(wrong.confirmed, false);
+      assert.equal(wrong.removable, true);
+      assert.equal(await parentRequest(), null);
+      await signIn('outsider');
+      assert.equal(await status(remove(wrong.authorityId)), 404);
+      // The school has nothing to do with them until they apply.
+      await signIn('staff-a');
+      assert.equal(await status(remove(wrong.authorityId)), 404);
+      as(teen);
+      const removed = await remove(wrong.authorityId);
+      assert.equal(removed.response.status, 200);
+      assert.deepEqual((await remove(wrong.authorityId)).data, removed.data);
+      assert.deepEqual(await guardians(), []);
+      assert.equal((await approvals())?.guardianLinked, false);
+      assert.equal((await approvals())?.items[0]?.state, 'waiting');
+      assert.equal(await status(apply('teo-stranger')), 422);
+      assert.deepEqual(await parentRequest(), {
+        guardianEmail: 'stranger@example.test',
+        declined: true,
+      });
+      as(stranger);
+      assert.equal(await status(claim()), 200);
+      assert.equal(await status(decideProgram(approvalId, 'approved')), 404);
+      assert.deepEqual((await approvals())?.items, []);
+      // The teenager asks the parent again. Repeating it emails nobody.
+      as(teen);
       assert.equal(await status(correct(PARENT)), 200);
+      assert.equal(await status(correct(PARENT)), 200);
+      await mailbox.codeFor('');
+      assert.equal(toParent(), 2);
       assert.equal((await parentRequest())?.declined, false);
       as(stranger);
       assert.deepEqual(await requests(), []);
@@ -311,6 +363,11 @@ void test(
       as(child.data);
       assert.equal((await approvals())?.needsApproval, true);
       assert.equal(await status(decideProgram(approvalId, 'approved')), 404);
+      // Nor do they remove the parent who holds their sign-in.
+      const keeper = (await guardians())[0];
+      assert.equal(keeper?.givenName, 'Rosa');
+      assert.equal(keeper.removable, false);
+      assert.equal(await status(remove(keeper.authorityId)), 404);
 
       // A new password ends the child's session; turning it off blocks entry.
       as(parent);
@@ -367,12 +424,95 @@ void test(
         yearsAgo(15),
       );
 
+      // Now that the teenager applied, the school can end the link too. The
+      // teenager asks the same parent again, who is then listed once.
+      const queue = async () =>
+        (
+          await client.GET(
+            '/api/v1/organizations/{organizationId}/guardian-declarations',
+            { params: { path: { organizationId: HARBOR_ORGANIZATION } } },
+          )
+        ).data?.items ?? [];
+      await signIn('staff-a');
+      const declared = (await queue())[0];
+      assert.equal(declared?.learnerId, teen.personId);
+      assert.equal(await status(remove(declared.authorityId)), 200);
+      assert.deepEqual(await queue(), []);
+      as(teen);
+      assert.deepEqual(await guardians(), []);
+      assert.equal(await status(correct(PARENT)), 200);
+      as(parent);
+      const again = (await requests())[0]?.requestId ?? '';
+      assert.equal(
+        await status(
+          decide(again, { decision: 'approved', relationship: 'parent' }),
+        ),
+        200,
+      );
+      assert.equal(
+        (await client.GET('/api/v1/me/child-sign-ins')).data?.items.length,
+        2,
+      );
+
+      // Once the school confirms them, only the school removes them.
+      await signIn('staff-a');
+      const confirmedId = randomUUID();
+      const declarationId = (await queue())[0]?.declarationId ?? '';
+      assert.equal(
+        await status(
+          client.POST(
+            '/api/v1/organizations/{organizationId}/guardian-declarations/{declarationId}/confirmation',
+            {
+              params: {
+                path: { organizationId: HARBOR_ORGANIZATION, declarationId },
+              },
+              body: { authorityId: confirmedId, scope: { enrollment: true } },
+            },
+          ),
+        ),
+        200,
+      );
+      as(teen);
+      assert.deepEqual(
+        (await guardians()).map((item) => [item.confirmed, item.removable]),
+        [[true, false]],
+      );
+      assert.equal(await status(remove(confirmedId)), 404);
+
+      // The school removes the parent who holds a child's sign-in: the
+      // password that parent chose stops working.
+      as(parent);
+      assert.equal(
+        await status(setSignIn(childId, 'mia.ortiz', 'Mia-Third-2026!')),
+        200,
+      );
+      assert.equal(
+        await status(
+          client.POST('/api/v1/applications', {
+            body: {
+              deploymentId,
+              personId: childId,
+              idempotencyKey: 'mia-robotics',
+            },
+          }),
+        ),
+        200,
+      );
+      await signIn('staff-a');
+      const childLink = (await queue())[0];
+      assert.equal(childLink?.learnerId, childId);
+      assert.equal(await status(remove(childLink.authorityId)), 200);
+      api.credentials.replace('');
+      assert.equal(await status(enter('mia.ortiz', 'Mia-Third-2026!')), 401);
+
       // Signed out, every read and command is refused, and the app role reads
       // neither table.
       api.credentials.replace('');
       for (const sent of [
         client.GET('/api/v1/me/guardian-requests'),
         client.GET('/api/v1/me/parent-request'),
+        client.GET('/api/v1/me/guardians'),
+        remove(confirmedId),
         correct('other@example.test'),
         client.GET('/api/v1/me/child-sign-ins'),
         client.GET('/api/v1/me/program-approvals'),

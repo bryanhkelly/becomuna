@@ -95,11 +95,12 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "private_messages.sql",
     ROOT / "schema" / "scenarios" / "alerts_name_the_sender.sql",
     ROOT / "schema" / "scenarios" / "notifications_name_the_learner.sql",
+    ROOT / "schema" / "scenarios" / "notification_follow_through.sql",
     ROOT / "schema" / "scenarios" / "child_conversations.sql",
     ROOT / "schema" / "scenarios" / "safety_alerts.sql",
     ROOT / "schema" / "scenarios" / "child_safety_workflows.sql",
     ROOT / "schema" / "scenarios" / "safety_roles_and_reporting.sql",
-    ROOT / "schema" / "candidates" / "study-group-policy-text-scenario.sql",
+    ROOT / "schema" / "scenarios" / "study_group_policy_text.sql",
     ROOT / "schema" / "scenarios" / "organization_alert_administrators.sql",
     ROOT / "schema" / "scenarios" / "roles_created_when_needed.sql",
     ROOT / "schema" / "scenarios" / "safety_staff_messages.sql",
@@ -252,8 +253,6 @@ def run_migrated_media_acceptance(maintenance: str) -> None:
     run_curriculum_acceptance(database)
     # Rehearse the unregistered policy text only inside its rollback
     # transaction, on the fully migrated catalog as well as the fresh schema.
-    psql_file(ROOT / "schema" / "candidates" / "study-group-policy-text-scenario.sql", database)
-    print("study group policy text candidate on migrated chain passed (rolled back)")
     psql_file(ROOT / "schema" / "fixtures" / "api_foundation_seed.sql", database)
     psql_file(repository / "apps" / "api" / "tests" / "integration" / "fixtures" / "instruction_delivery.sql", database)
     psql_file(ROOT / "schema" / "closure" / "classroom-rehearsal-media-scenario.sql", database)

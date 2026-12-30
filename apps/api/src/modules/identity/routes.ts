@@ -418,7 +418,7 @@ export function registerIdentityRoutes(
         tags: ['Identity'],
         security: [{ bearerAuth: [] }],
         description:
-          "The parent's email a teenager gave at sign-up, until that parent agrees. Null for everyone else.",
+          "The parent's email a teenager gave at sign-up, until that parent agrees, and again once that parent no longer acts for them; `declined` then means someone else can be asked. Null for everyone else.",
         response: {
           200: {
             type: 'object',
@@ -452,7 +452,7 @@ export function registerIdentityRoutes(
         tags: ['Identity'],
         security: [{ bearerAuth: [] }],
         description:
-          "A teenager corrects their parent's email, or asks another parent after a refusal. The new address is emailed and the earlier one can no longer answer. Refused once a parent has agreed. Repeating the same address sends nothing.",
+          "A teenager corrects their parent's email, or asks another parent after a refusal or after removing one. The new address is emailed and the earlier one can no longer answer. Refused while a parent who agreed still acts for them. Repeating the same address sends nothing.",
         body: {
           type: 'object',
           additionalProperties: false,
@@ -921,6 +921,8 @@ export function registerIdentityRoutes(
         operationId: 'revokeGuardianAuthority',
         tags: ['Identity'],
         security: [{ bearerAuth: [] }],
+        description:
+          "Ends a guardian's authority. Allowed to whoever verified it. For a guardian who added or approved the learner themselves, also to the learner until a school confirms it, unless that guardian set up the learner's sign-in, and to staff who may confirm it. When someone else removes such a guardian, programs they approved wait for a new answer and a sign-in they set up is turned off; enrollments already made stay. Repeating it changes nothing.",
         params: {
           type: 'object',
           additionalProperties: false,

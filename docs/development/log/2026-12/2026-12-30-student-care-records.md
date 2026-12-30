@@ -10,7 +10,7 @@ Date: 2026-12-30 UTC. The third part of the school office work the product owner
 - **Allergies.** Health staff choose which alerts the front desk sees when it opens a student.
 - **Families.** A guardian with health authority reads their child's record on My Family.
 - **Access.** Behavior uses the student support permissions and the rest uses the student health permissions. Neither opens the other.
-- **Database.** Migration `0256-student-care-records` is a number for this branch. It starts using four tables that existed without a reader or writer.
+- **Database.** Migration `0261-student-care-records` is a number for this branch. It starts using four tables that existed without a reader or writer.
 
 The rules are in [Student information](../../../product/STUDENT-INFORMATION.md).
 

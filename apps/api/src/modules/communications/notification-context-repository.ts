@@ -11,22 +11,19 @@ const savepoint = 'notification_context';
 
 /** What an access function raises instead of returning nothing. */
 const insufficientPrivilege = '42501';
-/** A release that reaches the database before its migration does. */
-const undefinedFunction = '42883';
 
 function refused(error: unknown): boolean {
   return (
     typeof error === 'object' &&
     error !== null &&
     'code' in error &&
-    (error.code === insufficientPrivilege || error.code === undefinedFunction)
+    error.code === insufficientPrivilege
   );
 }
 
 /**
- * Runs a read that may refuse the reader, or that this database does not have
- * yet. Either leaves the notification unnamed; the feed itself is still theirs
- * to read.
+ * Runs a read that may refuse the reader. That leaves the notification unnamed;
+ * the feed itself is still theirs to read.
  */
 export async function readUnlessRefused<T extends QueryResultRow>(
   sql: Sql,
@@ -151,6 +148,9 @@ export function assignmentTitles(
   );
 }
 
+/** The learner a row is about, unless that is the reader. */
+const learnerId = `CASE WHEN learner.name IS NOT NULL THEN learner.id END AS learner_id`;
+
 /** The reader, unnamed, and each learner they support by first name. */
 const readerAndLearners = `(
        SELECT becomuna_auth.actor() AS id, NULL::text AS name
@@ -168,8 +168,10 @@ export function gradedWork(
     evaluation_id: string;
     title: string;
     learner_name: string | null;
+    learner_id: string | null;
   }>(
-    `SELECT DISTINCT work.evaluation_id, work.title, learner.name AS learner_name
+    `SELECT DISTINCT work.evaluation_id, work.title, learner.name AS learner_name,
+            ${learnerId}
      FROM ${readerAndLearners}
      CROSS JOIN unnest($1::uuid[]) AS wanted(id)
      CROSS JOIN LATERAL becomuna_auth.released_gradebook(
@@ -189,8 +191,12 @@ export function notificationLearners(sql: Sql, notificationIds: string[]) {
     learner_name: string | null;
     title: string | null;
     class_title: string | null;
+    learner_id: string | null;
+    class_id: string | null;
+    calendar_row_id: string | null;
   }>(
-    `SELECT notification_id, learner_name, title, class_title
+    `SELECT notification_id, learner_name, title, class_title, learner_id, class_id,
+            calendar_row_id
      FROM becomuna_auth.my_notification_learners($1)`,
     [notificationIds],
   );
@@ -209,9 +215,11 @@ export function enrollments(sql: Sql, enrollmentIds: string[]) {
   return sql.query<{
     enrollment_id: string;
     learner_name: string | null;
+    learner_id: string | null;
     program: string;
   }>(
     `SELECT enrollment_id, CASE WHEN is_self THEN NULL ELSE given_name END AS learner_name,
+            CASE WHEN is_self THEN NULL ELSE person_id END AS learner_id,
             deployment_name AS program
      FROM becomuna_auth.my_program_enrollments(100, NULL)
      WHERE enrollment_id = ANY($1::uuid[])`,
@@ -227,8 +235,13 @@ export function absences(
   sql: Sql,
   wanted: { attendanceId: string; before: string }[],
 ) {
-  return sql.query<{ attendance_id: string; learner_name: string | null }>(
-    `SELECT DISTINCT record.attendance_id, learner.name AS learner_name
+  return sql.query<{
+    attendance_id: string;
+    learner_name: string | null;
+    learner_id: string | null;
+  }>(
+    `SELECT DISTINCT record.attendance_id, learner.name AS learner_name,
+            ${learnerId}
      FROM ${readerAndLearners}
      CROSS JOIN unnest($1::uuid[], $2::uuid[]) AS wanted(id, before_id)
      CROSS JOIN LATERAL becomuna_auth.personal_daily_attendance(
@@ -243,15 +256,22 @@ export function absences(
 
 /** Excuse requests and absence notices the reader sent or are about them. */
 export function attendanceRequests(sql: Sql, ids: string[]) {
-  return sql.query<{ id: string; learner_name: string | null; day: string }>(
+  return sql.query<{
+    id: string;
+    learner_name: string | null;
+    learner_id: string | null;
+    day: string;
+  }>(
     `SELECT request.request_id AS id, learner.name AS learner_name,
+            ${learnerId},
             request.attendance_date::text AS day
      FROM ${readerAndLearners}
      CROSS JOIN LATERAL becomuna_auth.list_attendance_excuse_requests(
        learner.id, NULL, 100, NULL) AS request
      WHERE request.request_id = ANY($1::uuid[])
      UNION
-     SELECT notice.notice_id, learner.name, notice.attendance_date::text
+     SELECT notice.notice_id, learner.name, ${learnerId},
+            notice.attendance_date::text
      FROM ${readerAndLearners}
      CROSS JOIN LATERAL becomuna_auth.list_attendance_absence_notices(
        learner.id, NULL, 100, NULL) AS notice

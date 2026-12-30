@@ -18,6 +18,12 @@ export interface NotificationContext {
   /** The day an absence request is about. */
   day?: string;
   startsAt?: string;
+  /** The one learner whose page this opens. */
+  learnerId?: string;
+  /** The class it is read in, when the notice names none itself. */
+  classId?: string;
+  /** The session in the family's calendar, for one child. */
+  calendarRowId?: string;
 }
 
 /** The name a conversation shows for someone it does not name. */
@@ -261,7 +267,12 @@ export async function notificationContexts(
         )
       ).rows,
       (item) => item.evaluation_id,
-      (item) => known({ title: item.title, learnerName: item.learner_name }),
+      (item) =>
+        known({
+          title: item.title,
+          learnerName: item.learner_name,
+          learnerId: item.learner_id,
+        }),
     );
   }
 
@@ -308,6 +319,9 @@ export async function notificationContexts(
           learnerName: item.learner_name,
           title: item.title,
           className: item.class_title,
+          learnerId: item.learner_id,
+          classId: item.class_id,
+          calendarRowId: item.calendar_row_id,
         }),
       });
     }
@@ -328,7 +342,11 @@ export async function notificationContexts(
         )
       ).rows,
       (item) => item.attendance_id,
-      (item) => known({ learnerName: item.learner_name }),
+      (item) =>
+        known({
+          learnerName: item.learner_name,
+          learnerId: item.learner_id,
+        }),
     );
   }
 
@@ -339,7 +357,12 @@ export async function notificationContexts(
       'enrollmentId',
       (await read.enrollments(sql, idsOf(enrollments, 'enrollmentId'))).rows,
       (item) => item.enrollment_id,
-      (item) => known({ learnerName: item.learner_name, title: item.program }),
+      (item) =>
+        known({
+          learnerName: item.learner_name,
+          learnerId: item.learner_id,
+          title: item.program,
+        }),
     );
   }
 
@@ -359,7 +382,12 @@ export async function notificationContexts(
         key,
         requests,
         (item) => item.id,
-        (item) => known({ learnerName: item.learner_name, day: item.day }),
+        (item) =>
+          known({
+            learnerName: item.learner_name,
+            learnerId: item.learner_id,
+            day: item.day,
+          }),
       );
     }
   }
