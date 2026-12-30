@@ -11,19 +11,22 @@ const savepoint = 'notification_context';
 
 /** What an access function raises instead of returning nothing. */
 const insufficientPrivilege = '42501';
+/** A release that reaches the database before its migration does. */
+const undefinedFunction = '42883';
 
 function refused(error: unknown): boolean {
   return (
     typeof error === 'object' &&
     error !== null &&
     'code' in error &&
-    error.code === insufficientPrivilege
+    (error.code === insufficientPrivilege || error.code === undefinedFunction)
   );
 }
 
 /**
- * Runs a read that may refuse the reader. A refusal leaves the notification
- * unnamed; the feed itself is still theirs to read.
+ * Runs a read that may refuse the reader, or that this database does not have
+ * yet. Either leaves the notification unnamed; the feed itself is still theirs
+ * to read.
  */
 export async function readUnlessRefused<T extends QueryResultRow>(
   sql: Sql,
@@ -173,6 +176,23 @@ export function gradedWork(
        learner.id, wanted.id, 100, NULL) AS work
      WHERE work.evaluation_id = ANY($2::uuid[])`,
     [classIds, evaluationIds],
+  );
+}
+
+/**
+ * Whom and what the reader's own notices about report cards, credentials,
+ * support referrals, custody decisions and a child's class sessions concern.
+ */
+export function notificationLearners(sql: Sql, notificationIds: string[]) {
+  return sql.query<{
+    notification_id: string;
+    learner_name: string | null;
+    title: string | null;
+    class_title: string | null;
+  }>(
+    `SELECT notification_id, learner_name, title, class_title
+     FROM becomuna_auth.my_notification_learners($1)`,
+    [notificationIds],
   );
 }
 

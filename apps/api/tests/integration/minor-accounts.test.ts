@@ -213,14 +213,22 @@ void test(
       assert.equal(await ofClass(), null);
       assert.equal(await status(requestProgram()), 422);
 
-      // Whoever has the address declines, and the teenager asks again.
-      read(
-        `UPDATE guardian_requests SET decision='declined', decided_at=now(), decided_by='${stranger.personId}' WHERE given_name='Teo'`,
+      // The teenager asks someone who declines, then asks the parent again.
+      as(teen);
+      assert.equal(await status(correct('stranger@example.test')), 200);
+      as(stranger);
+      const misdirected = (await requests())[0];
+      assert.equal(misdirected?.givenName, 'Teo');
+      assert.equal(
+        await status(decide(misdirected.requestId, { decision: 'declined' })),
+        200,
       );
       as(teen);
       assert.equal((await parentRequest())?.declined, true);
       assert.equal(await status(correct(PARENT)), 200);
       assert.equal((await parentRequest())?.declined, false);
+      as(stranger);
+      assert.deepEqual(await requests(), []);
 
       // The parent signs up with that address and finds all three.
       const parent = await createAccount(api, mailbox, {
