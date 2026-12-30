@@ -13,19 +13,16 @@ import {
 } from '../components/home-panels.js';
 import { LearnerDailyAgenda } from '../components/learner-daily-agenda.js';
 import { useGuardedNavigate } from '../components/unsaved-changes-guard.js';
-import { useMyAdmissionApplications } from '../lib/admission-queries.js';
 import { queryFailure } from '../lib/collection-view.js';
 import { formatDateTime } from '../lib/format.js';
-import { applicationTasks, homeReads } from '../lib/home-tasks.js';
-import {
-  useAssignmentTasks,
-  useHomeFieldTrips,
-  usePersonalTasks,
-} from '../lib/home-work.js';
+import { homeReads } from '../lib/home-tasks.js';
+import { useHomeFieldTrips, usePersonalTasks } from '../lib/home-work.js';
 import { useMyLearningClasses } from '../lib/my-learning-queries.js';
 import { readableCode } from '../lib/person-record.js';
 import { useSession } from '../lib/session.js';
 import { useAddressNames } from '../lib/use-address-name.js';
+import { homeTask } from '../lib/work-items.js';
+import { useWorkItems } from '../lib/work-item-queries.js';
 
 /** A learner's Home: what needs them, today, then their classes. */
 export function LearnerHomePage() {
@@ -33,21 +30,11 @@ export function LearnerHomePage() {
   const navigate = useGuardedNavigate();
   const learning = useMyLearningClasses();
   useAddressNames(learning.data?.items);
-  const assignments = useAssignmentTasks();
+  const work = useWorkItems();
   const personal = usePersonalTasks();
-  const applications = useMyAdmissionApplications();
   const trips = useHomeFieldTrips();
-  const tasks = [
-    ...assignments.tasks,
-    ...applicationTasks(applications.data?.items ?? [], false),
-    ...personal.tasks,
-  ];
-  const reads = homeReads([
-    ...assignments.reads,
-    ...personal.reads,
-    applications,
-    trips,
-  ]);
+  const tasks = [...work.list.items.map(homeTask), ...personal.tasks];
+  const reads = homeReads([work, ...personal.reads, trips]);
   const failure = queryFailure(learning);
   const classes = (learning.data?.items ?? [])
     .filter((item) => item.status.category !== 'completed')
@@ -93,9 +80,7 @@ export function LearnerHomePage() {
         : {})}
       tasks={tasks}
       onTaskOpen={(id) => open(tasks, id)}
-      {...(assignments.tasks.length
-        ? { tasksHref: '/learning/assignments' }
-        : {})}
+      {...(work.list.items.length ? { tasksHref: '/work' } : {})}
       agenda={<LearnerDailyAgenda />}
       highlights={
         <>

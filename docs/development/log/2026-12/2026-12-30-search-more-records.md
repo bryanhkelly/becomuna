@@ -1,6 +1,6 @@
 # Search finds more records, and starts things
 
-Date: 2026-12-30. Base revision `08a424568`. Slice 2 of the [horizontal work](../../work/HORIZONTAL-PRODUCT-CAPABILITIES.md). It widens the existing search with migration `0273-record-search-more-kinds`, which changes no table or data. Not applied to primary.
+Date: 2026-12-30. Base revision `08a424568`. Slice 2 of the [horizontal work](../../work/HORIZONTAL-PRODUCT-CAPABILITIES.md). It widens the existing search with migration `0274-record-search-more-kinds`, which changes no table or data. Not applied to primary.
 
 ## Meaningful changes
 
@@ -37,7 +37,7 @@ Date: 2026-12-30. Base revision `08a424568`. Slice 2 of the [horizontal work](..
 
 ## Remaining work
 
-- Run both required checks, release the API, then apply `0273-record-search-more-kinds` to primary with the owner's authorization.
+- Run both required checks, release the API, then apply `0274-record-search-more-kinds` to primary with the owner's authorization.
 
 ## References
 

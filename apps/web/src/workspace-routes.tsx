@@ -22,11 +22,7 @@ import {
   hasWorkspaceExperience,
   type WorkspaceExperience,
 } from '@becomuna/sdk';
-import {
-  hasStaffWork,
-  navigationContext,
-  workspaceRoles,
-} from './navigation-model.js';
+import { navigationContext, workspaceRoles } from './navigation-model.js';
 import { marketplaceAccess, publisherHubPath } from './lib/publisher-hub.js';
 import { useSession } from './lib/session.js';
 import type { ActivityRoutePattern } from './lib/activity-route-policy.js';
@@ -304,10 +300,10 @@ function DashboardRoute() {
   }
 }
 
-/** The queue belongs to roles that act on others' requests and work. */
+/** The queue is the person's own; nobody opens it for someone else. */
 function WorkQueueRoute() {
   const { session } = useSession();
-  return session && hasStaffWork(navigationContext(session)) ? (
+  return isPersonalContext(session) ? (
     <WorkQueuePage />
   ) : (
     <UnavailableWorkspace />

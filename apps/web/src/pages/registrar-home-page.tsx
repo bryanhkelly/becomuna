@@ -17,19 +17,15 @@ import {
 } from '../components/home-panels.js';
 import { useGuardedNavigate } from '../components/unsaved-changes-guard.js';
 import { useRegistrarAdmissionQueue } from '../lib/admission-queries.js';
-import { admissionStatus } from '../lib/admission-workflow.js';
+import { admissionStatus, awaitingReview } from '../lib/admission-workflow.js';
 import { queryFailure } from '../lib/collection-view.js';
 import { formatDateTime } from '../lib/format.js';
 import { homeReads, scheduleEntries } from '../lib/home-tasks.js';
 import { useHomeCalendar, usePersonalTasks } from '../lib/home-work.js';
 import { isPersonalContext } from '../lib/personal-context.js';
-import {
-  awaitingReview,
-  boundedCount,
-  summarizeWork,
-} from '../lib/staff-work.js';
-import { useStaffWork } from '../lib/staff-work-queries.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { summarizeWork } from '../lib/work-items.js';
+import { useWorkItems } from '../lib/work-item-queries.js';
 
 /** A registrar's Home: what needs them, today, then applications to review. */
 export function RegistrarHomePage() {
@@ -42,10 +38,10 @@ export function RegistrarHomePage() {
   const reviews =
     own && !session?.workspace.siteScoped && can('write_enrollment');
   const queue = useRegistrarAdmissionQueue(operationId, null, reviews);
-  const work = useStaffWork();
+  const work = useWorkItems();
   const personal = usePersonalTasks();
   const calendar = useHomeCalendar(0, 0);
-  const reads = homeReads([...personal.reads, ...work.reads, calendar]);
+  const reads = homeReads([...personal.reads, work, calendar]);
   const waiting = awaitingReview(queue.data?.items ?? []);
   const complete = !queue.data?.nextCursor;
   const term = search.trim().toLocaleLowerCase();
@@ -56,9 +52,7 @@ export function RegistrarHomePage() {
   );
   // Applications have their own table on this page.
   const tasks = [
-    ...summarizeWork(
-      work.groups.filter((group) => group.id !== 'applications'),
-    ),
+    ...summarizeWork(work.list.items, work.list, ['applications']),
     ...personal.tasks,
   ];
   const failure = reviews ? queryFailure(queue) : undefined;
@@ -115,7 +109,9 @@ export function RegistrarHomePage() {
           ? [
               {
                 label: 'Applications awaiting review',
-                value: boundedCount(waiting.length, complete),
+                value: complete
+                  ? `${waiting.length}`
+                  : `At least ${waiting.length}`,
               },
             ]
           : []

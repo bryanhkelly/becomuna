@@ -255721,6 +255721,660 @@
         }
       }
     },
+    "/api/v1/me/work-items": {
+      "get": {
+        "operationId": "listMyWorkItems",
+        "summary": "What is waiting for the signed-in person",
+        "tags": [
+          "Workspaces"
+        ],
+        "description": "Staff work in the selected workspace, the person’s own assignments, applications and invitations, and decisions about the children they are guardian of. An item is listed only while its record needs this person, and goes when the record is done. Dated work comes first, soonest first; then work without a date, oldest first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "query",
+            "name": "operationId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "grade",
+                "release",
+                "grade-reviews",
+                "session-attendance",
+                "room-duties",
+                "tutoring-sessions",
+                "applications",
+                "absence-calls",
+                "absence-notices",
+                "excuses",
+                "course-changes",
+                "tutoring",
+                "transfers",
+                "record-corrections",
+                "guardians",
+                "site-setup",
+                "websites",
+                "attendance-gaps",
+                "learning-hours",
+                "launch-approvals",
+                "assignments",
+                "my-applications",
+                "field-trips",
+                "family-course-changes",
+                "guardian-requests",
+                "program-approvals",
+                "study-groups",
+                "role-invitations"
+              ]
+            },
+            "in": "query",
+            "name": "kind",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "description": "The reader’s own date."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "in": "query",
+            "name": "startsAt",
+            "required": true,
+            "description": "When that day starts for the reader."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "in": "query",
+            "name": "endsAt",
+            "required": true,
+            "description": "When that day ends for the reader."
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "in": "query",
+            "name": "cursor",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-organization",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-operation",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-site",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items",
+                    "counts",
+                    "kinds",
+                    "nextCursor"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "key",
+                          "kind",
+                          "role",
+                          "urgency",
+                          "recordId",
+                          "title",
+                          "context",
+                          "state",
+                          "count",
+                          "total",
+                          "dueAt",
+                          "dueOn",
+                          "since",
+                          "personId",
+                          "personName",
+                          "organizationId",
+                          "organizationName",
+                          "operationId",
+                          "classId",
+                          "deploymentId",
+                          "siteId",
+                          "launchId"
+                        ],
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "description": "The same for this work every time it is read."
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "grade",
+                              "release",
+                              "grade-reviews",
+                              "session-attendance",
+                              "room-duties",
+                              "tutoring-sessions",
+                              "applications",
+                              "absence-calls",
+                              "absence-notices",
+                              "excuses",
+                              "course-changes",
+                              "tutoring",
+                              "transfers",
+                              "record-corrections",
+                              "guardians",
+                              "site-setup",
+                              "websites",
+                              "attendance-gaps",
+                              "learning-hours",
+                              "launch-approvals",
+                              "assignments",
+                              "my-applications",
+                              "field-trips",
+                              "family-course-changes",
+                              "guardian-requests",
+                              "program-approvals",
+                              "study-groups",
+                              "role-invitations"
+                            ]
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "teacher",
+                              "facilitator",
+                              "tutor",
+                              "registrar",
+                              "site-leader",
+                              "platform",
+                              "learner",
+                              "guardian",
+                              "invitee"
+                            ],
+                            "description": "The part the person plays in this work."
+                          },
+                          "urgency": {
+                            "type": "string",
+                            "enum": [
+                              "overdue",
+                              "today",
+                              "upcoming",
+                              "waiting"
+                            ],
+                            "description": "Overdue, today and upcoming follow the due date and the day asked for. Work with no due date is waiting, however old it is."
+                          },
+                          "recordId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                            "description": "The record to open. Its type follows the kind."
+                          },
+                          "title": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "context": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "state": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "What the record needs, where a kind has several answers."
+                          },
+                          "count": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "description": "How many are waiting behind this item, such as learners without attendance."
+                          },
+                          "total": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "dueAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "dueOn": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date",
+                            "description": "The day this is about, when it has no time of day."
+                          },
+                          "since": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "personId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "personName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "organizationId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "organizationName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "operationId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "classId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "deploymentId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "siteId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "launchId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          }
+                        }
+                      }
+                    },
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "overdue",
+                        "today",
+                        "upcoming",
+                        "waiting"
+                      ],
+                      "properties": {
+                        "overdue": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "today": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "upcoming": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "waiting": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "description": "Everything waiting, of every kind and on every page."
+                    },
+                    "kinds": {
+                      "type": "array",
+                      "description": "How much of each kind is waiting, on every page.",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "count",
+                          "overdue",
+                          "today",
+                          "upcoming",
+                          "waiting"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "grade",
+                              "release",
+                              "grade-reviews",
+                              "session-attendance",
+                              "room-duties",
+                              "tutoring-sessions",
+                              "applications",
+                              "absence-calls",
+                              "absence-notices",
+                              "excuses",
+                              "course-changes",
+                              "tutoring",
+                              "transfers",
+                              "record-corrections",
+                              "guardians",
+                              "site-setup",
+                              "websites",
+                              "attendance-gaps",
+                              "learning-hours",
+                              "launch-approvals",
+                              "assignments",
+                              "my-applications",
+                              "field-trips",
+                              "family-course-changes",
+                              "guardian-requests",
+                              "program-approvals",
+                              "study-groups",
+                              "role-invitations"
+                            ]
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "overdue": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "today": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "upcoming": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "waiting": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        }
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/calendar/busy": {
       "get": {
         "operationId": "listMyCalendarBusy",

@@ -18,45 +18,50 @@ import { useSearchParams } from 'react-router-dom';
 import { TutoringArrangementDrawer } from '../components/tutoring-arrangement.js';
 import { useGuardedNavigate } from '../components/unsaved-changes-guard.js';
 import { unwrap } from '../lib/api.js';
-import { homeReads } from '../lib/home-tasks.js';
 import { navigationContext } from '../navigation-model.js';
 import { useOptionalSdkQuery } from '../lib/query.js';
 import { recordPath } from '../lib/record-routes.js';
-import { workByUrgency, workGroupTitle } from '../lib/staff-work.js';
-import { useStaffWork } from '../lib/staff-work-queries.js';
 import { useUrlChoice } from '../lib/url-state.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { recordWindow } from '../lib/window-state.js';
+import {
+  workByUrgency,
+  workKindChoices,
+  workKindIds,
+  workKindName,
+  type WorkKind,
+} from '../lib/work-items.js';
+import { useWorkItems } from '../lib/work-item-queries.js';
 import { setWorkRun } from '../lib/work-run.js';
 
 /**
- * Everything waiting for the person in their staff roles, the most urgent
- * first, narrowed to one kind of work when they choose. Each item opens where
- * it is done and leads on to the next one.
+ * Everything waiting for the person, as staff, a learner or a guardian: the
+ * most urgent first, narrowed to one kind of work when they choose. Each item
+ * opens where it is done and leads on to the next one.
  */
 export function WorkQueuePage() {
   const { client, headers, session, scopeKey } = useScopedSdk();
   const navigate = useGuardedNavigate();
-  const work = useStaffWork();
-  const { loading, failed } = homeReads(work.reads);
   const [search, setSearch] = useSearchParams();
-  const [type, setType] = useUrlChoice<string>(
+  const [type, setType] = useUrlChoice<WorkKind | ''>(
     'type',
-    ['', ...work.groups.map((group) => group.id)],
+    ['', ...workKindIds],
     '',
   );
-  const waiting = work.groups.filter((group) => group.items.length);
-  const chosen = work.groups.find((group) => group.id === type);
-  // Kinds that can still be chosen: those with work, and the one showing.
-  const kinds = work.groups.filter(
-    (group) => group.items.length || group === chosen,
+  const all = useWorkItems();
+  const narrowed = useWorkItems(type || undefined, type !== '');
+  const work = type ? narrowed : all;
+  const failed = work.error != null;
+  const loading = work.loading && !work.data;
+  const choices = workKindChoices(
+    work.data ?? all.data ?? work.list,
+    type || undefined,
   );
-  // Held back until every list has answered: a later one can hold more urgent
-  // work, and rows would otherwise move while the person is choosing.
-  const sections = loading
-    ? []
-    : workByUrgency(chosen ? [chosen] : work.groups);
-  const items = sections.flatMap((section) => section.items);
+  const sections = workByUrgency(work.list.items, work.list, type || undefined);
+  const items = sections.flatMap((section) => section.tasks);
+  const waiting = type
+    ? (work.list.kinds.find((entry) => entry.kind === type)?.count ?? 0)
+    : work.list.kinds.reduce((total, entry) => total + entry.count, 0);
   const open = (position: number) => {
     const item = items[position];
     if (!item) return;
@@ -92,10 +97,6 @@ export function WorkQueuePage() {
         { maxPages: 4, signal },
       ),
   );
-  const retry = () => {
-    for (const read of work.reads)
-      if (read.error != null) void read.refetch().catch(() => undefined);
-  };
   return (
     <WorkQueueView
       frameId="main-content"
@@ -108,26 +109,32 @@ export function WorkQueuePage() {
           {failed ? (
             <Stack>
               <Notice tone="attention">
-                Some lists could not be checked, so more may be waiting than
-                this page shows.
+                {work.data
+                  ? 'This list could not be updated, so it may be out of date.'
+                  : 'What is waiting for you could not be loaded.'}
               </Notice>
               <Inline>
-                <Button variant="secondary" onClick={retry}>
+                <Button
+                  variant="secondary"
+                  onClick={() => void work.refetch().catch(() => undefined)}
+                >
                   Try again
                 </Button>
               </Inline>
             </Stack>
           ) : null}
-          {!loading && (chosen || waiting.length > 1) ? (
+          {type || choices.length > 1 ? (
             <Field label="Show">
               <Select
                 value={type}
-                onChange={(event) => setType(event.target.value)}
+                onChange={(event) =>
+                  setType(event.target.value as WorkKind | '')
+                }
               >
                 <option value="">All work</option>
-                {kinds.map((group) => (
-                  <option key={group.id} value={group.id}>
-                    {workGroupTitle(group)}
+                {choices.map((choice) => (
+                  <option key={choice.id} value={choice.id}>
+                    {choice.label}
                   </option>
                 ))}
               </Select>
@@ -136,16 +143,20 @@ export function WorkQueuePage() {
           {sections.map((section) => (
             <PageSection
               key={section.id}
-              title={workGroupTitle(section)}
+              title={section.heading}
               headingLevel="h3"
               gap="compact"
             >
               <RecordList label={section.title} presentation="plain">
-                {section.items.map((item) => (
+                {section.tasks.map((item) => (
                   <RecordRow
                     key={item.id}
                     title={item.title}
-                    detail={[item.kind, item.description, item.dueLabel]
+                    detail={[
+                      workKindName(item.kind),
+                      item.description,
+                      item.dueLabel,
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                     status={
@@ -169,12 +180,28 @@ export function WorkQueuePage() {
               </RecordList>
             </PageSection>
           ))}
+          {work.list.more ? (
+            <Stack gap="compact">
+              <Notice tone="info">
+                {`Showing the first ${items.length} of ${waiting}.`}
+              </Notice>
+              <Inline>
+                <Button
+                  variant="secondary"
+                  disabled={work.loading}
+                  onClick={work.showMore}
+                >
+                  {work.loading ? 'Loading more' : 'Show more'}
+                </Button>
+              </Inline>
+            </Stack>
+          ) : null}
           {loading ? (
             <QueryState loading="Checking what is waiting." />
           ) : !sections.length && !failed ? (
             <EmptyState
               title={
-                chosen
+                type
                   ? 'Nothing of this kind is waiting for you'
                   : 'Nothing is waiting for you'
               }

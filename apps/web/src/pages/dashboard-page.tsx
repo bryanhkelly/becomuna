@@ -2,6 +2,7 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { WorkspaceHomePage as WorkspaceHomeView } from '@becomuna/brentwood/pages';
 import { unwrap } from '../lib/api.js';
 import { useUnreadNotificationCount } from '../lib/notifications.js';
+import { isPersonalContext } from '../lib/personal-context.js';
 import {
   readableState as readable,
   workspaceKindLabel,
@@ -74,7 +75,7 @@ export function DashboardPage() {
     ...(kinds.has('learning_classes')
       ? [{ href: '/learning/assignments', label: 'Check assignments' }]
       : []),
-    ...(kinds.has('teaching_classes')
+    ...(isPersonalContext(session)
       ? [{ href: '/work', label: 'Open Work queue' }]
       : []),
     ...(kinds.has('facilitation')

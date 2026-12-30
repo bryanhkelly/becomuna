@@ -9560,6 +9560,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/work-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is waiting for the signed-in person
+         * @description Staff work in the selected workspace, the person’s own assignments, applications and invitations, and decisions about the children they are guardian of. An item is listed only while its record needs this person, and goes when the record is done. Dated work comes first, soonest first; then work without a date, oldest first.
+         */
+        get: operations["listMyWorkItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/calendar/busy": {
         parameters: {
             query?: never;
@@ -113370,6 +113390,175 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    listMyWorkItems: {
+        parameters: {
+            query: {
+                operationId?: string;
+                kind?: "grade" | "release" | "grade-reviews" | "session-attendance" | "room-duties" | "tutoring-sessions" | "applications" | "absence-calls" | "absence-notices" | "excuses" | "course-changes" | "tutoring" | "transfers" | "record-corrections" | "guardians" | "site-setup" | "websites" | "attendance-gaps" | "learning-hours" | "launch-approvals" | "assignments" | "my-applications" | "field-trips" | "family-course-changes" | "guardian-requests" | "program-approvals" | "study-groups" | "role-invitations";
+                /** @description The reader’s own date. */
+                today: string;
+                /** @description When that day starts for the reader. */
+                startsAt: string;
+                /** @description When that day ends for the reader. */
+                endsAt: string;
+                limit?: number;
+                cursor?: string;
+            };
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @description The same for this work every time it is read. */
+                            key: string;
+                            /** @enum {string} */
+                            kind: "grade" | "release" | "grade-reviews" | "session-attendance" | "room-duties" | "tutoring-sessions" | "applications" | "absence-calls" | "absence-notices" | "excuses" | "course-changes" | "tutoring" | "transfers" | "record-corrections" | "guardians" | "site-setup" | "websites" | "attendance-gaps" | "learning-hours" | "launch-approvals" | "assignments" | "my-applications" | "field-trips" | "family-course-changes" | "guardian-requests" | "program-approvals" | "study-groups" | "role-invitations";
+                            /**
+                             * @description The part the person plays in this work.
+                             * @enum {string}
+                             */
+                            role: "teacher" | "facilitator" | "tutor" | "registrar" | "site-leader" | "platform" | "learner" | "guardian" | "invitee";
+                            /**
+                             * @description Overdue, today and upcoming follow the due date and the day asked for. Work with no due date is waiting, however old it is.
+                             * @enum {string}
+                             */
+                            urgency: "overdue" | "today" | "upcoming" | "waiting";
+                            /** @description The record to open. Its type follows the kind. */
+                            recordId: string | null;
+                            title: string | null;
+                            context: string | null;
+                            /** @description What the record needs, where a kind has several answers. */
+                            state: string | null;
+                            /** @description How many are waiting behind this item, such as learners without attendance. */
+                            count: number | null;
+                            total: number | null;
+                            /** Format: date-time */
+                            dueAt: string | null;
+                            /**
+                             * Format: date
+                             * @description The day this is about, when it has no time of day.
+                             */
+                            dueOn: string | null;
+                            /** Format: date-time */
+                            since: string | null;
+                            personId: string | null;
+                            personName: string | null;
+                            organizationId: string | null;
+                            organizationName: string | null;
+                            operationId: string | null;
+                            classId: string | null;
+                            deploymentId: string | null;
+                            siteId: string | null;
+                            launchId: string | null;
+                        }[];
+                        /** @description Everything waiting, of every kind and on every page. */
+                        counts: {
+                            overdue: number;
+                            today: number;
+                            upcoming: number;
+                            waiting: number;
+                        };
+                        /** @description How much of each kind is waiting, on every page. */
+                        kinds: {
+                            /** @enum {string} */
+                            kind: "grade" | "release" | "grade-reviews" | "session-attendance" | "room-duties" | "tutoring-sessions" | "applications" | "absence-calls" | "absence-notices" | "excuses" | "course-changes" | "tutoring" | "transfers" | "record-corrections" | "guardians" | "site-setup" | "websites" | "attendance-gaps" | "learning-hours" | "launch-approvals" | "assignments" | "my-applications" | "field-trips" | "family-course-changes" | "guardian-requests" | "program-approvals" | "study-groups" | "role-invitations";
+                            count: number;
+                            overdue: number;
+                            today: number;
+                            upcoming: number;
+                            waiting: number;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

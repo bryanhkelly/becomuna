@@ -88,6 +88,21 @@ CREATE FUNCTION pg_temp.plan(n integer, e integer, x integer, days integer) RETU
   SELECT session_id FROM becomuna_auth.schedule_tutoring_session(pg_temp.k(600+n),pg_temp.act(n),pg_temp.k(e),pg_temp.k(x),pg_temp.k(x+1),pg_temp.k(x+2),date_trunc('hour',now())+make_interval(days=>days)) $$;
 CREATE FUNCTION pg_temp.held(n integer, x integer) RETURNS text LANGUAGE sql AS $$
   SELECT state FROM becomuna_auth.mark_tutoring_session_held(pg_temp.k(600+n),pg_temp.act(n),pg_temp.k(x),pg_temp.k(x+3)) $$;
+-- What the Work queue shows person n about tutoring at the school.
+CREATE FUNCTION pg_temp.work(n integer) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v_seen text;
+BEGIN
+  PERFORM pg_temp.act(n), set_config('becomuna.workspace_organization_id',pg_temp.k(1)::text,true), set_config('becomuna.workspace_operation_ids',pg_temp.k(4)::text,true);
+  SELECT string_agg(concat_ws('/',i->>'kind',i->>'state',i->>'count'),' ' ORDER BY i->>'kind',i->>'state',i->>'count') INTO v_seen
+  FROM becomuna_auth.my_work_items(pg_temp.k(600+n),'fixture-message-'||n,pg_temp.k(4),false,current_date,current_date::timestamptz,(current_date+1)::timestamptz,NULL,100,NULL,NULL,NULL) w,
+    jsonb_array_elements(w.items) i WHERE i->>'kind' LIKE 'tutoring%';
+  PERFORM set_config('becomuna.workspace_organization_id','',true), set_config('becomuna.workspace_operation_ids','',true);
+  RETURN v_seen;
+END $$;
+CREATE FUNCTION pg_temp.waiting(n integer, wanted text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  IF pg_temp.work(n) IS DISTINCT FROM wanted THEN RAISE EXCEPTION 'work for %: % instead of %', n, pg_temp.work(n), wanted; END IF;
+END $$;
 
 SELECT set_config('becomuna.workspace_organization_id',pg_temp.k(1)::text,true), set_config('becomuna.workspace_organization_wide','true',true),
   set_config('becomuna.workspace_operation_ids',pg_temp.k(4)::text,true);
@@ -115,6 +130,8 @@ DO $$ BEGIN
   IF (SELECT count(*) FROM becomuna_auth.list_tutoring_to_arrange(pg_temp.k(614),'fixture-message-14',pg_temp.k(4),50,NULL)) <> 2 THEN RAISE EXCEPTION 'registrar list'; END IF;
   IF (SELECT string_agg(name,',') FROM becomuna_auth.list_tutors(pg_temp.k(614),'fixture-message-14',pg_temp.k(1005))) IS DISTINCT FROM 'Teacher Fixture' THEN RAISE EXCEPTION 'tutors for a child'; END IF;
   IF (SELECT string_agg(name,',') FROM becomuna_auth.list_tutors(pg_temp.k(614),'fixture-message-14',pg_temp.k(1105))) IS DISTINCT FROM 'Facilitator Fixture,Teacher Fixture' THEN RAISE EXCEPTION 'tutors for an adult'; END IF;
+  PERFORM pg_temp.waiting(14,'tutoring/needs_tutor tutoring/needs_tutor');
+  PERFORM pg_temp.waiting(12,NULL);
   PERFORM pg_temp.refused('SELECT pg_temp.plan(14,1005,1200,2)','23514','a time before a tutor');
   PERFORM pg_temp.refused('SELECT pg_temp.assign(14,1005,1300,13)','23514','a tutor of a child without a clearance');
   PERFORM pg_temp.refused('SELECT pg_temp.assign(14,1005,1300,11)','23514','a tutor who verified themself');
@@ -127,6 +144,7 @@ DO $$ BEGIN
   PERFORM pg_temp.plan(14,1005,1220,3);
   PERFORM pg_temp.refused('SELECT pg_temp.plan(14,1005,1230,4)','23514','more sessions than were bought');
   IF pg_temp.mine(22) <> 'self:0/2/2:Teacher Fixture' THEN RAISE EXCEPTION 'planned %', pg_temp.mine(22); END IF;
+  PERFORM pg_temp.waiting(14,'tutoring/needs_times/2');
   PERFORM pg_temp.refused('SELECT * FROM becomuna_auth.cancel_tutoring_session(pg_temp.k(630),pg_temp.act(30),pg_temp.k(1220))','42501','a guardian cancels');
   PERFORM * FROM becomuna_auth.cancel_tutoring_session(pg_temp.k(614),pg_temp.act(14),pg_temp.k(1220));
   IF pg_temp.mine(22) <> 'self:0/1/2:Teacher Fixture' THEN RAISE EXCEPTION 'a cancelled time is not given back'; END IF;
@@ -146,11 +164,15 @@ UPDATE calendar_events SET starts_at=now()-interval '2 hours', ends_at=now()-int
 SET LOCAL ROLE becomuna_app;
 DO $$ BEGIN
   PERFORM pg_temp.refused('SELECT pg_temp.held(22,1200)','42501','the learner says it was held');
+  PERFORM pg_temp.waiting(12,'tutoring-sessions');
   IF pg_temp.held(12,1200) <> 'held' OR pg_temp.held(12,1200) <> 'held' THEN RAISE EXCEPTION 'the tutor confirms their own pay'; END IF;
   IF (SELECT string_agg(state,',') FROM becomuna_auth.list_sessions_i_tutor(pg_temp.k(612),pg_temp.act(12),50,NULL)) <> 'held' THEN RAISE EXCEPTION 'tutor sessions'; END IF;
+  PERFORM pg_temp.waiting(12,NULL);
+  PERFORM pg_temp.waiting(14,'tutoring/confirm/1 tutoring/needs_times/2');
   IF pg_temp.held(14,1200) <> 'confirmed' OR pg_temp.held(14,1200) <> 'confirmed' THEN RAISE EXCEPTION 'confirm or repeat'; END IF;
   PERFORM pg_temp.refused('SELECT * FROM becomuna_auth.cancel_tutoring_session(pg_temp.k(614),pg_temp.act(14),pg_temp.k(1200))','23514','cancelling a held session');
   IF pg_temp.mine(30) <> 'Minor Fixture:1/0/2:Teacher Fixture' THEN RAISE EXCEPTION 'held %', pg_temp.mine(30); END IF;
+  PERFORM pg_temp.waiting(14,'tutoring/needs_times/1 tutoring/needs_times/2');
   PERFORM pg_temp.plan(14,1005,1240,5);
   PERFORM pg_temp.plan(14,1105,1250,6);
 END $$;

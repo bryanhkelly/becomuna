@@ -19,8 +19,8 @@ import { operationsAreas } from '../lib/operations-areas.js';
 import { queryView } from '../lib/page-state.js';
 import { useSession } from '../lib/session.js';
 import { siteSettingsHref } from '../lib/site-paths.js';
-import { summarizeWork } from '../lib/staff-work.js';
-import { useStaffWork } from '../lib/staff-work-queries.js';
+import { summarizeWork } from '../lib/work-items.js';
+import { useWorkItems } from '../lib/work-item-queries.js';
 import { navigationContext } from '../navigation-model.js';
 
 /**
@@ -33,7 +33,7 @@ export function OperationsPage() {
   const { session } = useSession();
   const sites = useMySites();
   const open = useOpenSite();
-  const work = useStaffWork();
+  const work = useWorkItems();
   const items = sites.data;
   const none = items?.length === 0;
   const [query, setQuery] = useState('');
@@ -49,11 +49,9 @@ export function OperationsPage() {
       </PageFrame>
     );
 
-  const attention = summarizeWork(work.groups);
-  const reading = work.reads.some(
-    (read) => queryView(read, '').kind === 'loading',
-  );
-  const unread = work.reads.some((read) => read.error != null);
+  const attention = summarizeWork(work.list.items, work.list);
+  const reading = queryView(work, '').kind === 'loading';
+  const unread = work.error != null;
   const current = session.workspace;
   const needle = query.trim().toLowerCase();
   const areas = operationsAreas(navigationContext(session), needle);

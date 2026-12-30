@@ -202,13 +202,41 @@ void test(
       as(guardian);
       const purchase = { params: { path: { entitlementId } } };
 
+      // What is waiting for the signed-in person, for one UTC day.
+      const waitingWork = async (operation?: string) => {
+        const today = new Date().toISOString().slice(0, 10);
+        const startsAt = `${today}T00:00:00.000Z`;
+        const read = await client.GET('/api/v1/me/work-items', {
+          params: {
+            query: {
+              today,
+              startsAt,
+              endsAt: new Date(Date.parse(startsAt) + 86_400_000).toISOString(),
+              limit: 1,
+              ...(operation ? { operationId: operation } : {}),
+            },
+          },
+        });
+        return { status: read.response.status, data: read.data };
+      };
+      const tutoringWork = async () => {
+        const { status, data } = await waitingWork(operationId);
+        assert.equal(status, 200);
+        const kind = data?.kinds.find((entry) => entry.kind === 'tutoring');
+        return kind?.count ?? 0;
+      };
+
       // The school finds a tutor. A child's tutor also needs a clearance.
       const toArrange = () =>
         client.GET('/api/v1/operations/{operationId}/tutoring-purchases', {
           params: { path: { operationId } },
         });
       assert.equal((await toArrange()).response.status, 404);
+      assert.notEqual((await waitingWork(operationId)).status, 200);
+      as({ credential: null });
+      assert.equal((await waitingWork()).status, 401);
       as(admin1);
+      assert.equal(await tutoringWork(), 1);
       const waiting = await toArrange();
       assert.equal(waiting.response.status, 200, JSON.stringify(waiting.error));
       assert.equal(waiting.data?.items[0]?.entitlementId, entitlementId);
@@ -266,6 +294,9 @@ void test(
       );
       assert.equal(cancelled.response.status, 200);
       assert.equal((await plan('third-session', 4)).response.status, 200);
+      // Both times are planned, so nothing is left to arrange.
+      as(admin1);
+      assert.equal(await tutoringWork(), 0);
 
       // It is on the calendars of the tutor, the child and the guardian.
       for (const person of [tutor, learner, guardian]) {

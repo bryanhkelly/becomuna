@@ -6,7 +6,12 @@ import {
   setCommandIntent,
   type CommandAttempt,
 } from '@becomuna/sdk';
-import { isQueryEpochCurrent, useQueryEpoch } from './query.js';
+import {
+  isQueryEpochCurrent,
+  refreshSdkResources,
+  useQueryEpoch,
+} from './query.js';
+import { workItemsResource } from './work-items-resource.js';
 
 export interface MutationOptions<TResult> {
   onAccepted?: ((result: TResult) => void | Promise<void>) | undefined;
@@ -138,6 +143,10 @@ export function useSdkMutation<TResult>(scope = '') {
           setState({ ...emptyState<TResult>(activation), error: cause });
         return undefined;
       }
+      // Any accepted command can finish waiting work. A failed refresh shows
+      // on the list itself, never as a failure of the command.
+      if (isQueryEpochCurrent(attempt.epoch))
+        void refreshSdkResources(workItemsResource);
       const refreshAll = () =>
         Promise.allSettled(
           (options.refresh ?? []).map((refresh) =>

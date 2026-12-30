@@ -16,24 +16,22 @@ import { SupervisionDutyActions } from '../components/supervision-duty-actions.j
 import { HomeTaskQueue, OpenWorkQueue } from '../components/home-panels.js';
 import { homeReads } from '../lib/home-tasks.js';
 import { usePersonalTasks } from '../lib/home-work.js';
-import { summarizeWork } from '../lib/staff-work.js';
-import { useStaffWork } from '../lib/staff-work-queries.js';
+import { summarizeWork } from '../lib/work-items.js';
+import { useWorkItems } from '../lib/work-item-queries.js';
 import { recordPath } from '../lib/record-routes.js';
 
 /** Work waiting for the person; duties have their own list on this page. */
 function StaffTasks() {
-  const work = useStaffWork();
+  const work = useWorkItems();
   const personal = usePersonalTasks();
   return (
     <HomeTaskQueue
       tasks={[
-        ...summarizeWork(
-          work.groups.filter((group) => group.id !== 'room-duties'),
-        ),
+        ...summarizeWork(work.list.items, work.list, ['room-duties']),
         ...personal.tasks,
       ]}
       action={<OpenWorkQueue />}
-      {...homeReads([...work.reads, ...personal.reads])}
+      {...homeReads([work, ...personal.reads])}
     />
   );
 }

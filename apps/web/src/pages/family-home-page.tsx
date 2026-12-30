@@ -4,49 +4,27 @@ import {
   HomeHighlights,
   HomeRecentPages,
   HomeTaskQueue,
+  OpenWorkQueue,
   ViewReporting,
 } from '../components/home-panels.js';
-import { useMyAdmissionApplications } from '../lib/admission-queries.js';
 import { familyChildren, familyPath } from '../lib/family.js';
 import { useDependents } from '../lib/family-queries.js';
-import {
-  applicationTasks,
-  homeReads,
-  scheduleEntries,
-  type HomeTask,
-} from '../lib/home-tasks.js';
-import {
-  useHomeCalendar,
-  useHomeFieldTrips,
-  usePersonalTasks,
-} from '../lib/home-work.js';
+import { homeReads, scheduleEntries } from '../lib/home-tasks.js';
+import { useHomeCalendar, usePersonalTasks } from '../lib/home-work.js';
 import { queryFailure } from '../lib/collection-view.js';
 import { useSession } from '../lib/session.js';
+import { homeTask } from '../lib/work-items.js';
+import { useWorkItems } from '../lib/work-item-queries.js';
 
 /** A guardian's Home: what needs them, the week ahead, then their learners. */
 export function FamilyHomePage() {
   const { session } = useSession();
   const dependents = useDependents();
   const personal = usePersonalTasks();
-  const applications = useMyAdmissionApplications();
-  const trips = useHomeFieldTrips();
+  const work = useWorkItems();
   const calendar = useHomeCalendar(0, 7);
-  const permissions: HomeTask[] = (trips.data?.items ?? [])
-    .filter((trip) => trip.canDecide)
-    .map((trip) => ({
-      id: `trip:${trip.participantId}`,
-      title: `Decide on a field trip: ${trip.title}`,
-      description: `${trip.givenName} ${trip.familyName} · ${trip.destination}`,
-      actionLabel: 'Review permission',
-      actionAllowed: true,
-      href: familyPath(trip.learnerId, 'field-trips'),
-    }));
-  const tasks = [
-    ...applicationTasks(applications.data?.items ?? [], true),
-    ...permissions,
-    ...personal.tasks,
-  ];
-  const reads = homeReads([...personal.reads, applications, trips, calendar]);
+  const tasks = [...work.list.items.map(homeTask), ...personal.tasks];
+  const reads = homeReads([...personal.reads, work, calendar]);
   const upcoming = scheduleEntries(
     (calendar.data?.items ?? []).filter(
       (item) => item.source === 'family' || item.source === 'conference',
@@ -76,7 +54,9 @@ export function FamilyHomePage() {
         href: familyPath(item.personId),
         upcoming: [],
       }))}
-      tasks={<HomeTaskQueue tasks={tasks} {...reads} />}
+      tasks={
+        <HomeTaskQueue tasks={tasks} action={<OpenWorkQueue />} {...reads} />
+      }
       metricsAction={<ViewReporting />}
       related={
         <Stack>
