@@ -120,6 +120,14 @@ jobs:
       - run: npm run db:scenarios
       - name: Reporting candidate fresh and upgrade acceptance
         run: python packages/database/schema/reporting/run_reporting_scenarios.py
+      - name: Graduation confirmation candidate integrity
+        # Keep the unregistered successor isolated from the canonical schema and
+        # business workflow suite; remove this step when the scenario is registered.
+        run: |
+          createdb becomuna_test_graduation_candidate
+          psql -v ON_ERROR_STOP=1 -X -d becomuna_test_graduation_candidate -f packages/database/schema/schema.sql > /tmp/graduation-schema.log
+          psql -v ON_ERROR_STOP=1 -X --single-transaction -d becomuna_test_graduation_candidate -f packages/database/schema/candidates/graduation-confirmation-version.sql
+          psql -v ON_ERROR_STOP=1 -X -d becomuna_test_graduation_candidate -f packages/database/schema/candidates/graduation-confirmation-version-scenario.sql
       - name: Apply and verify the initial migration
         env:
           MIGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/becomuna_test_migration

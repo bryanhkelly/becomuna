@@ -6,6 +6,7 @@
 -- A later return to earlier criteria never revives invalidated evidence.
 ALTER TABLE public.graduation_confirmations
   ADD COLUMN requirement_version_id uuid REFERENCES public.requirement_versions(id),
+  ADD COLUMN requirement_set_id uuid REFERENCES public.graduation_requirements(id),
   ADD COLUMN invalidated_at timestamptz;
 
 -- Historical title-only confirmations cannot prove which version was reviewed.
@@ -14,8 +15,10 @@ UPDATE public.graduation_confirmations SET invalidated_at = clock_timestamp()
 WHERE withdrawn_at IS NULL;
 
 ALTER TABLE public.graduation_confirmations ADD CONSTRAINT graduation_confirmations_version_evidence
-  CHECK (requirement_version_id IS NOT NULL OR invalidated_at IS NOT NULL OR withdrawn_at IS NOT NULL);
+  CHECK ((requirement_version_id IS NOT NULL AND requirement_set_id IS NOT NULL)
+    OR invalidated_at IS NOT NULL OR withdrawn_at IS NOT NULL);
 CREATE INDEX ix_graduation_confirmations_requirement_version ON public.graduation_confirmations(requirement_version_id);
+CREATE INDEX ix_graduation_confirmations_requirement_set ON public.graduation_confirmations(requirement_set_id);
 DROP INDEX public.graduation_confirmations_one_current;
 CREATE UNIQUE INDEX graduation_confirmations_one_current
   ON public.graduation_confirmations(operation_id, student_record_id, requirement_id)
@@ -24,7 +27,8 @@ CREATE UNIQUE INDEX graduation_confirmations_one_current
 -- Subject matching and numeric credits have the same semantics as graduation
 -- credit evaluation. The requirement's title (case-insensitive identity) and
 -- display position are not eligibility criteria. Unknown future fields remain
--- substantive by default. A rename to a different identity is a removal/add.
+-- substantive by default. An explicit, current requirement identity permits a
+-- presentation-only rename; without identity, do not guess a rename.
 CREATE FUNCTION becomuna_auth.graduation_criteria_equivalent(a jsonb, b jsonb)
 RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
   SELECT (a - ARRAY['title','position','subject','credits']) = (b - ARRAY['title','position','subject','credits'])
@@ -60,13 +64,36 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
   WHERE header.id = p_set
 $$;
 
+CREATE OR REPLACE FUNCTION becomuna_auth.list_graduation_requirements(p_operation uuid)
+RETURNS TABLE(requirement_set_id uuid, revision integer, state text, created_at timestamptz, lines jsonb)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+BEGIN
+  IF NOT becomuna_auth.keeps_official_records(p_operation) THEN
+    RAISE EXCEPTION 'graduation requirements not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN QUERY
+  SELECT g.id, g.revision, g.state, g.created_at,
+    (SELECT coalesce(jsonb_agg(jsonb_build_object('requirementId', r.id, 'title', coalesce(v.criteria->>'title', r.title),
+      'subject', v.criteria->>'subject', 'credits', v.criteria->>'credits')
+      ORDER BY coalesce((v.criteria->>'position')::integer, 0), r.title), '[]'::jsonb)
+     FROM graduation_requirement_lines line
+     JOIN requirement_versions v ON v.id = line.requirement_version_id
+     JOIN requirements r ON r.id = v.requirement_id
+     WHERE line.graduation_requirement_id = g.id)
+  FROM graduation_requirements g
+  WHERE g.operation_id = p_operation
+  ORDER BY g.revision DESC
+  LIMIT 50;
+END $$;
+
 CREATE OR REPLACE FUNCTION becomuna_auth.publish_graduation_requirements(
   p_session uuid, p_digest text, p_operation uuid, p_set uuid, p_lines jsonb
 ) RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
 DECLARE
   v_actor uuid := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'issue_academic_record');
-  v_owner uuid; v_existing graduation_requirements%ROWTYPE; v_revision integer;
+  v_owner uuid; v_existing graduation_requirements%ROWTYPE; v_revision integer; v_previous_set uuid;
   v_item record; v_criteria jsonb; v_lines jsonb := '[]'::jsonb; v_code text; v_requirement uuid; v_version uuid;
 BEGIN
   SELECT operator_id INTO v_owner FROM operations WHERE id = p_operation FOR UPDATE;
@@ -78,7 +105,7 @@ BEGIN
   END IF;
   FOR v_item IN
     SELECT btrim(l->>'title') AS title, nullif(btrim(l->>'subject'), '') AS subject,
-      nullif(l->>'credits', '')::numeric AS credits, ord::integer AS ord
+      nullif(l->>'credits', '')::numeric AS credits, nullif(l->>'requirementId', '')::uuid AS requirement_id, ord::integer AS ord
     FROM jsonb_array_elements(p_lines) WITH ORDINALITY AS u(l, ord) ORDER BY ord
   LOOP
     IF coalesce(char_length(v_item.title), 0) NOT BETWEEN 1 AND 200 OR char_length(coalesce(v_item.subject, '')) > 120
@@ -87,32 +114,85 @@ BEGIN
       RAISE EXCEPTION 'graduation requirement is invalid' USING ERRCODE = 'check_violation';
     END IF;
     v_lines := v_lines || jsonb_strip_nulls(jsonb_build_object('title', v_item.title, 'subject', v_item.subject,
-      'credits', trim_scale(v_item.credits)::text, 'position', v_item.ord));
+      'credits', trim_scale(v_item.credits)::text, 'position', v_item.ord,
+      'requirementId', v_item.requirement_id));
   END LOOP;
   -- The same name twice, or two counts of the same credits, would mislead.
   IF (SELECT count(DISTINCT lower(l->>'title')) <> count(*)
         OR count(DISTINCT lower(coalesce(l->>'subject', ''))) FILTER (WHERE l ? 'credits') <> count(*) FILTER (WHERE l ? 'credits')
+        OR count(DISTINCT l->>'requirementId') FILTER (WHERE l ? 'requirementId') <> count(*) FILTER (WHERE l ? 'requirementId')
       FROM jsonb_array_elements(v_lines) l) THEN
     RAISE EXCEPTION 'graduation requirement is repeated' USING ERRCODE = 'check_violation';
   END IF;
   SELECT * INTO v_existing FROM graduation_requirements WHERE id = p_set;
   IF FOUND THEN
-    IF v_existing.operation_id = p_operation AND v_lines = (
+    IF v_existing.operation_id = p_operation AND
+      (SELECT jsonb_agg(l - 'requirementId' ORDER BY (l->>'position')::integer) FROM jsonb_array_elements(v_lines) l) = (
       SELECT jsonb_agg(v.criteria ORDER BY (v.criteria->>'position')::integer)
       FROM graduation_requirement_lines line JOIN requirement_versions v ON v.id = line.requirement_version_id
-      WHERE line.graduation_requirement_id = p_set) THEN
+      WHERE line.graduation_requirement_id = p_set)
+      AND NOT EXISTS (
+        SELECT 1 FROM jsonb_array_elements(v_lines) l
+        WHERE l ? 'requirementId' AND NOT EXISTS (
+          SELECT 1 FROM graduation_requirement_lines line JOIN requirement_versions v ON v.id = line.requirement_version_id
+          WHERE line.graduation_requirement_id = p_set AND v.requirement_id = (l->>'requirementId')::uuid
+            AND v.criteria = l - 'requirementId'
+        )
+      ) THEN
       RETURN v_existing.revision;
     END IF;
     RAISE EXCEPTION 'graduation requirements payload conflict' USING ERRCODE = 'unique_violation';
   END IF;
+  SELECT id INTO v_previous_set FROM graduation_requirements WHERE operation_id = p_operation AND state = 'published';
   UPDATE graduation_requirements SET state = 'retired' WHERE operation_id = p_operation AND state = 'published';
   SELECT coalesce(max(g.revision), 0) + 1 INTO v_revision FROM graduation_requirements g WHERE g.operation_id = p_operation;
   INSERT INTO graduation_requirements(id, operation_id, revision, state) VALUES (p_set, p_operation, v_revision, 'published');
   FOR v_criteria IN SELECT l FROM jsonb_array_elements(v_lines) l LOOP
-    v_code := 'graduation:' || md5(p_operation::text || ':' || lower(v_criteria->>'title'));
-    INSERT INTO requirements(id, owner_id, code, title) VALUES (gen_random_uuid(), v_owner, v_code, v_criteria->>'title')
-    ON CONFLICT (owner_id, code) DO NOTHING;
-    SELECT id INTO STRICT v_requirement FROM requirements WHERE owner_id = v_owner AND code = v_code;
+    -- Explicit identity is valid only for a member of the immediately preceding
+    -- published list. An omitted identity keeps a same-title active member,
+    -- otherwise falls back to the historical title-keyed contract.
+    v_requirement := NULL;
+    IF v_criteria ? 'requirementId' THEN
+      SELECT v.requirement_id INTO v_requirement
+      FROM graduation_requirement_lines line JOIN requirement_versions v ON v.id = line.requirement_version_id
+      WHERE line.graduation_requirement_id = v_previous_set
+        AND v.requirement_id = (v_criteria->>'requirementId')::uuid;
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'requirement identity is not in the published list' USING ERRCODE = 'check_violation';
+      END IF;
+    ELSE
+      SELECT v.requirement_id INTO v_requirement
+      FROM graduation_requirement_lines line JOIN requirement_versions v ON v.id = line.requirement_version_id
+      WHERE line.graduation_requirement_id = v_previous_set
+        AND lower(v.criteria->>'title') = lower(v_criteria->>'title')
+        AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_lines) claimed
+          WHERE claimed->>'requirementId' = v.requirement_id::text);
+      IF NOT FOUND THEN
+        v_code := 'graduation:' || md5(p_operation::text || ':' || lower(v_criteria->>'title'));
+        SELECT id INTO v_requirement FROM requirements WHERE owner_id = v_owner AND code = v_code;
+        -- If the old title's identity is still in use under a different title,
+        -- a newly added requirement with the old title must be a different item.
+        IF EXISTS (
+          SELECT 1 FROM graduation_requirement_lines line JOIN requirement_versions v ON v.id = line.requirement_version_id
+          WHERE line.graduation_requirement_id = v_previous_set AND v.requirement_id = v_requirement
+        ) THEN
+          v_requirement := NULL;
+          v_code := 'graduation:' || md5(p_set::text || ':' || (v_criteria->>'position'));
+        END IF;
+        IF v_requirement IS NULL THEN
+          INSERT INTO requirements(id, owner_id, code, title) VALUES (gen_random_uuid(), v_owner, v_code, v_criteria->>'title')
+          ON CONFLICT (owner_id, code) DO NOTHING;
+          SELECT id INTO STRICT v_requirement FROM requirements WHERE owner_id = v_owner AND code = v_code;
+        END IF;
+      END IF;
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM graduation_requirement_lines line JOIN requirement_versions v ON v.id = line.requirement_version_id
+      WHERE line.graduation_requirement_id = p_set AND v.requirement_id = v_requirement
+    ) THEN
+      RAISE EXCEPTION 'graduation requirement identity is repeated' USING ERRCODE = 'check_violation';
+    END IF;
+    v_criteria := v_criteria - 'requirementId';
     SELECT v.id INTO v_version FROM requirement_versions v
     WHERE v.requirement_id = v_requirement AND v.state = 'published' AND v.criteria = v_criteria LIMIT 1;
     IF NOT FOUND THEN
@@ -171,8 +251,10 @@ BEGIN
   ORDER BY l.line_position, l.title;
 END $$;
 
-CREATE OR REPLACE FUNCTION becomuna_auth.confirm_graduation_requirement(
-  p_session uuid, p_digest text, p_confirmation uuid, p_operation uuid, p_student uuid, p_requirement uuid, p_note text
+-- The application must submit the published set actually reviewed by staff.
+-- Release the API and UI that send this value before registering this candidate.
+CREATE FUNCTION becomuna_auth.confirm_graduation_requirement(
+  p_session uuid, p_digest text, p_confirmation uuid, p_operation uuid, p_student uuid, p_requirement uuid, p_expected_set uuid, p_note text
 ) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
 DECLARE
@@ -189,7 +271,8 @@ BEGIN
   SELECT * INTO v_existing FROM graduation_confirmations WHERE id = p_confirmation;
   IF FOUND THEN
     IF v_existing.operation_id = p_operation AND v_existing.student_record_id = p_student
-      AND v_existing.requirement_id = p_requirement AND v_existing.note = v_note THEN
+      AND v_existing.requirement_id = p_requirement AND v_existing.requirement_set_id = p_expected_set
+      AND v_existing.note = v_note THEN
       RETURN v_existing.id;
     END IF;
     RAISE EXCEPTION 'confirmation payload conflict' USING ERRCODE = 'unique_violation';
@@ -198,17 +281,23 @@ BEGIN
     JOIN graduation_requirement_lines line ON line.graduation_requirement_id = g.id
     JOIN requirement_versions v ON v.id = line.requirement_version_id AND v.requirement_id = p_requirement
     CROSS JOIN LATERAL becomuna_auth.graduation_lines(p_student, g.id) l
-    WHERE g.operation_id = p_operation AND g.state = 'published' AND l.requirement_id = p_requirement AND NOT l.met;
+    WHERE g.operation_id = p_operation AND g.id = p_expected_set AND g.state = 'published'
+      AND l.requirement_id = p_requirement AND NOT l.met;
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'requirement is not open for this student' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'graduation requirement revision conflict or requirement is not open for this student' USING ERRCODE = 'check_violation';
   END IF;
-  INSERT INTO graduation_confirmations(id, operation_id, student_record_id, requirement_id, requirement_version_id, note, confirmed_by, confirmed_at)
-  VALUES (p_confirmation, p_operation, p_student, p_requirement, v_version, v_note, v_actor, clock_timestamp());
+  INSERT INTO graduation_confirmations(id, operation_id, student_record_id, requirement_id, requirement_version_id, requirement_set_id, note, confirmed_by, confirmed_at)
+  VALUES (p_confirmation, p_operation, p_student, p_requirement, v_version, p_expected_set, v_note, v_actor, clock_timestamp());
   INSERT INTO audit_events(id, actor_id, auth_session_id, action, object_type, object_id, occurred_at, details)
   VALUES (gen_random_uuid(), v_actor, p_session, 'graduation_requirement.confirmed', 'graduation_confirmation', p_confirmation,
-    clock_timestamp(), jsonb_build_object('studentRecordId', p_student, 'requirementId', p_requirement, 'requirementVersionId', v_version));
+    clock_timestamp(), jsonb_build_object('studentRecordId', p_student, 'requirementId', p_requirement, 'requirementVersionId', v_version, 'requirementSetId', p_expected_set));
   RETURN p_confirmation;
 END $$;
+
+-- Never let a caller bypass the observation guard using the 0239 signature.
+REVOKE ALL ON FUNCTION becomuna_auth.confirm_graduation_requirement(uuid, text, uuid, uuid, uuid, uuid, text) FROM PUBLIC, becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.confirm_graduation_requirement(uuid, text, uuid, uuid, uuid, uuid, uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.confirm_graduation_requirement(uuid, text, uuid, uuid, uuid, uuid, uuid, text) TO becomuna_app;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.withdraw_graduation_confirmation(p_session uuid, p_digest text, p_confirmation uuid)
 RETURNS uuid
