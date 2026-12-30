@@ -1,4 +1,5 @@
 import { LearningWorkspace } from './components/learning-workspace.js';
+import { NotificationOpen } from './components/notification-open.js';
 import type {
   OrganizationSection,
   OrganizationView,
@@ -588,6 +589,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   { path: '/calendar/:source/:eventId', element: <CalendarPage /> },
   { path: '/messages', element: <InternalMessagesPage /> },
   { path: '/notifications', element: <NotificationsPage /> },
+  { path: '/notifications/:notificationId', element: <NotificationOpen /> },
   { path: '/alerts/:alertId', element: <OrganizationAlertPage /> },
   {
     path: '/classes/:classId/announcements',

@@ -81,6 +81,8 @@ export function validateWebsiteSpec(website) {
     if(!text(page.intent)||!text(page.title))fail('Invalid page intent or title: '+page.id);
     if(page.compositionId!==undefined&&!slug(page.compositionId))fail('Invalid page composition: '+page.id);
     for(const key of ['query','description'])if(page[key]!==undefined&&typeof page[key]!=='string')fail('Invalid page '+key+': '+page.id);
+    if(page.footerNavigation!==undefined&&typeof page.footerNavigation!=='boolean')fail('Invalid footer navigation: '+page.id);
+    if(page.inquiryFormId!==undefined&&(page.intent!=='form'||typeof page.inquiryFormId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(page.inquiryFormId)))fail('Invalid inquiry form binding: '+page.id);
     if(!arrayOf(page.items,ref=>typeof ref==='string'&&itemMap.has(ref)))fail('page '+page.id+' references unknown item or invalid item list');
     const sessions=safeList(page.syntheticSessions);
     if(!Array.isArray(sessions)||sessions.length>WEBSITE_LIMITS.sessionsPerPage)fail('Invalid session inventory: '+page.id);

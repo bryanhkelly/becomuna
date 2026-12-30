@@ -18,7 +18,15 @@ import type { SchemaTypes } from '../../foundation/schema-types.js';
 const notificationSchema = {
   type: 'object',
   additionalProperties: false,
-  required: ['id', 'kind', 'state', 'payload', 'createdAt'],
+  required: [
+    'id',
+    'kind',
+    'state',
+    'payload',
+    'createdAt',
+    'snoozedUntil',
+    'muted',
+  ],
   properties: {
     id: uuidSchema,
     kind: { type: 'string' },
@@ -37,10 +45,68 @@ const notificationSchema = {
         preview: { type: 'string' },
         day: { type: 'string', format: 'date' },
         startsAt: { type: 'string', format: 'date-time' },
+        learnerId: {
+          ...uuidSchema,
+          description: 'The one learner whose page this opens.',
+        },
+        classId: {
+          ...uuidSchema,
+          description: 'The class this is read in, when it names none itself.',
+        },
+        calendarRowId: {
+          ...uuidSchema,
+          description: "The session in a guardian's own calendar.",
+        },
       },
     },
     createdAt: { type: 'string', format: 'date-time' },
+    snoozedUntil: {
+      type: 'string',
+      format: 'date-time',
+      nullable: true,
+      description:
+        'When the notification comes back, or came back, after being put off.',
+    },
+    muted: {
+      type: 'boolean',
+      description: 'Its conversation or class is muted by this person.',
+    },
   },
+} as const;
+
+const muteKind = { type: 'string', enum: ['conversation', 'class'] } as const;
+const muteFields = { kind: muteKind, subjectId: uuidSchema } as const;
+const muteParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['kind', 'subjectId'],
+  properties: muteFields,
+} as const;
+const mutesSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['items'],
+  properties: {
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['kind', 'subjectId', 'title', 'mutedAt'],
+        properties: {
+          ...muteFields,
+          title: { type: 'string', nullable: true },
+          mutedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+    },
+  },
+} as const;
+const muteOutcomeSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['kind', 'subjectId', 'muted'],
+  properties: { ...muteFields, muted: { type: 'boolean' } },
 } as const;
 
 const collectionSchema = collectionSchemaOf(notificationSchema);
@@ -48,7 +114,7 @@ const feedQuerySchema = {
   ...pageQuerySchema,
   properties: {
     ...pageQuerySchema.properties,
-    state: { type: 'string', enum: ['unread'] },
+    state: { type: 'string', enum: ['unread', 'snoozed'] },
   },
 } as const;
 const summarySchema = {
@@ -284,6 +350,112 @@ export function registerCommunicationsRoutes(
         request.params.notificationId,
       ),
   );
+
+  app.get(
+    '/api/v1/me/notifications/:notificationId',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'getMyNotification',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params,
+        response: { 200: notificationSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.get(
+        bearerCredential(request.headers.authorization),
+        request.params.notificationId,
+      ),
+  );
+
+  app.post(
+    '/api/v1/me/notifications/:notificationId/snooze',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'snoozeMyNotification',
+        tags: ['Communications'],
+        description:
+          'Hides a notification until a moment within 31 days, or shows it again now when `until` is null.',
+        security: [{ bearerAuth: [] }],
+        params,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['until'],
+          properties: {
+            until: { type: 'string', format: 'date-time', nullable: true },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['notificationId', 'snoozedUntil'],
+            properties: {
+              notificationId: uuidSchema,
+              snoozedUntil: {
+                type: 'string',
+                format: 'date-time',
+                nullable: true,
+              },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request) =>
+      service.snooze(
+        bearerCredential(request.headers.authorization),
+        request.params.notificationId,
+        request.body.until,
+      ),
+  );
+
+  // A muted conversation or class still lists its updates, already read. Only
+  // updates go quiet: what needs an answer is never muted.
+  app.get(
+    '/api/v1/me/notification-mutes',
+    {
+      onRequest: noStore,
+      schema: {
+        operationId: 'listMyNotificationMutes',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        response: { 200: mutesSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.mutes(bearerCredential(request.headers.authorization)),
+  );
+  for (const [method, operationId, muted] of [
+    ['put', 'muteMyNotifications', true],
+    ['delete', 'unmuteMyNotifications', false],
+  ] as const) {
+    app[method](
+      '/api/v1/me/notification-mutes/:kind/:subjectId',
+      {
+        onRequest: noStore,
+        schema: {
+          operationId,
+          tags: ['Communications'],
+          security: [{ bearerAuth: [] }],
+          params: muteParams,
+          response: { 200: muteOutcomeSchema, ...errors },
+        },
+      },
+      async (request) =>
+        service.setMute(
+          bearerCredential(request.headers.authorization),
+          request.params.kind,
+          request.params.subjectId,
+          muted,
+        ),
+    );
+  }
 
   for (const [action, operationId, state] of [
     ['unread', 'markMyNotificationUnread', 'unread'],

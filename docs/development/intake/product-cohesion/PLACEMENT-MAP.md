@@ -34,7 +34,7 @@ The only new address is the shared Work queue, which replaces `/teaching/gradebo
 | Family      | Home, My Family, Calendar, Messages, Discover                                               | Same                                                                          |
 | Teacher     | Home, Work queue, My Teaching, Calendar, Messages                                           | Same items                                                                    |
 | Facilitator | Home, My Sessions, People, Calendar, Messages                                               | Adds People                                                                   |
-| Registrar   | Home, Work queue, Enrollment, Student records, People, Calendar, Messages                   | Adds Work queue, Student records, People and Messages                         |
+| Registrar   | Home, Work queue, Front desk, Enrollment, Student records, People, Calendar, Messages       | Adds Work queue, Front desk, Student records, People and Messages             |
 | Site leader | Home, Work queue, People, Programs, Curriculum, Marketplace, Operations, Calendar, Messages | Adds Work queue, Curriculum and Marketplace; Messages replaces Communications |
 | Executive   | Home, Reports, Calendar, Messages                                                           | Adds Messages                                                                 |
 | Platform    | Home, Accounts, Launch approvals, Reports, Calendar, Messages                               | Adds Accounts and Messages                                                    |
@@ -79,12 +79,12 @@ The groups "Not yet placed", "Needs another role" and "Unassigned links" are rem
 
 One page, with the same name and layout for all four roles, showing only what the person is allowed to act on. Home shows the first few items and opens the full list.
 
-| Role        | Items                                                                        |
-| ----------- | ---------------------------------------------------------------------------- |
-| Teacher     | Work to grade, grades to release, attendance not recorded                    |
-| Facilitator | Attendance not recorded, room duties                                         |
-| Registrar   | Applications, absence excuses and notices, course changes, transfer requests |
-| Site leader | Approvals, unfinished setup, attendance gaps                                 |
+| Role        | Items                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------- |
+| Teacher     | Work to grade, grades to release, attendance not recorded                                   |
+| Facilitator | Attendance not recorded, room duties                                                        |
+| Registrar   | Absence calls, applications, absence excuses and notices, course changes, transfer requests |
+| Site leader | Approvals, unfinished setup, attendance gaps                                                |
 
 The list is ordered by urgency: Overdue, Today, then Waiting, oldest first, and can be narrowed to one type. Only work with a real date can be overdue: attendance for a past day, an absence notice for a past day, or records not sent by a learner's last day. Everything else is Waiting, because it has no deadline to miss. Each item opens the exact request, day or duty, and a line above the page offers the next item.
 

@@ -781,6 +781,13 @@
       "note": "Sender names and chosen previews in email and push, access and the notices that stay general; fixtures roll back."
     },
     {
+      "path": "packages/database/schema/scenarios/notification_follow_through.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Reading a message reads its notice; snoozed notices leave and return; muted ones arrive read; other people's stay concealed. Fixtures roll back."
+    },
+    {
       "path": "packages/database/schema/scenarios/notifications_name_the_learner.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -898,6 +905,13 @@
       "disposition": "keep",
       "dependents": [],
       "note": "Attendance authorization and lineage; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/school_office_front_desk.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Front desk room release, adult sign-out and absence thresholds; rolls back."
     },
     {
       "path": "packages/database/schema/candidates/attendance-operations-scenario.sql",
@@ -1197,6 +1211,13 @@
     },
     {
       "path": "apps/api/tests/integration/study-groups.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/school-office.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 0,
       "ownHarness": false,

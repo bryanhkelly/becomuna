@@ -126,6 +126,20 @@ export function formatDateTime(
 }
 
 /** A start and end; the date is said once when both fall on the same day. */
+/** The time of day alone, for records already listed under their date. */
+export function formatTime(
+  value: string | Date | null | undefined,
+  options: DateDisplayOptions = {},
+): string {
+  const date = parsedDate(value);
+  if (!date) return options.empty ?? 'Not scheduled';
+  return new Intl.DateTimeFormat(options.locale ?? display.locale, {
+    timeStyle: options.timeStyle ?? 'short',
+    timeZone: options.timeZone ?? display.timeZone,
+    ...hourCycleOption(),
+  }).format(date);
+}
+
 export function formatDateTimeRange(
   start: string | null | undefined,
   end: string | null | undefined,

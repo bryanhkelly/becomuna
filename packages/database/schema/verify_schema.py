@@ -122,10 +122,15 @@ PRIVATE_EVIDENCE = {
     "admission_level_limits", "learner_requests", "lesson_teacher_guides", "class_missing_work_rules",
     # Forward 0239 official records and graduation: restricted commands only.
     "official_record_reviews", "person_home_sites", "graduation_confirmations",
+    # Forward 0258 school office front desk: restricted commands only.
+    "school_office_entries", "absence_contacts", "attendance_codes", "attendance_code_marks",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }
 EXPECTED_TRIGGERS = {
+    # Forward 0256: muted notices arrive read, and reading a message reads its notice.
+    ("notifications", "notifications_apply_mute"),
+    ("communication_read_states", "communication_read_states_read_notifications"),
     # Forward 0242.
     ("study_groups", "study_groups_class_policy"),
     # Forward 0243 study group notices.

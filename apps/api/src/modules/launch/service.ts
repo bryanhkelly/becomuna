@@ -1,3 +1,4 @@
+import { installedSiteKind } from '../../../../../packages/website-renderer/site-renderer.mjs';
 import type { Database } from '../../foundation/database.js';
 import {
   requireResourceInWorkspace,
@@ -1826,6 +1827,9 @@ export function createLaunchService(
         brandTokens: row.brand_tokens,
         publishedAt: row.published_at.toISOString(),
         media,
+        hostPages:
+          row.template_contract['kind'] === installedSiteKind &&
+          (hostname.includes('.') || publicAppOrigin !== undefined),
       };
     },
     /** Public offering contract for a published website: presentation facts,

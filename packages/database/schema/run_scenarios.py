@@ -95,6 +95,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "private_messages.sql",
     ROOT / "schema" / "scenarios" / "alerts_name_the_sender.sql",
     ROOT / "schema" / "scenarios" / "notifications_name_the_learner.sql",
+    ROOT / "schema" / "scenarios" / "notification_follow_through.sql",
     ROOT / "schema" / "scenarios" / "child_conversations.sql",
     ROOT / "schema" / "scenarios" / "safety_alerts.sql",
     ROOT / "schema" / "scenarios" / "child_safety_workflows.sql",
@@ -112,6 +113,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "site_class_enrollments.sql",
     ROOT / "schema" / "scenarios" / "included_website_address.sql",
     ROOT / "schema" / "scenarios" / "site_owned_domains.sql",
+    ROOT / "schema" / "scenarios" / "school_office_front_desk.sql",
 ]
 
 

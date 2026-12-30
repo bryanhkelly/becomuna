@@ -216,6 +216,11 @@ export const activityRoutePolicies = {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },
+  // Goes on to the page it is about, which records the page view.
+  '/notifications/:notificationId': {
+    policy: 'redirect',
+    pageId: 'redirect.surface',
+  },
   '/alerts/:alertId': {
     policy: 'restricted',
     pageId: 'restricted.surface',

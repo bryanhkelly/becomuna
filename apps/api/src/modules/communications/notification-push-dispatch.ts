@@ -52,26 +52,13 @@ const bodyByClass: Record<string, string> = {
   activity: 'Open Becomuna to see it.',
 };
 
-/** In-app path a push opens. The route itself enforces access. */
-export function pushDestination(payload: Record<string, unknown>): string {
-  const text = (key: string) =>
-    typeof payload[key] === 'string' ? payload[key] : undefined;
-  const alertId = text('alertId');
-  if (payload['source'] === 'organization_alert' && alertId) {
-    return `/alerts/${encodeURIComponent(alertId)}`;
-  }
-  const classId = text('classId');
-  if (payload['source'] === 'class_announcement' && classId) {
-    return `/classes/${encodeURIComponent(classId)}/announcements`;
-  }
-  const threadId = text('threadId');
-  if (payload['source'] === 'private_message' && threadId) {
-    return `/messages?${new URLSearchParams({ thread: threadId }).toString()}`;
-  }
-  if (payload['source'] === 'private_class_message' && threadId && classId) {
-    return `/messages?${new URLSearchParams({ classId, thread: threadId }).toString()}`;
-  }
-  return '/notifications';
+/**
+ * The page that opens one notification: it marks it read, changes to the
+ * workspace it belongs to and goes to what it is about. The address says
+ * nothing, and it opens nothing for anyone else.
+ */
+export function notificationPath(notificationId: string): string {
+  return `/notifications/${encodeURIComponent(notificationId)}`;
 }
 
 /**
@@ -82,7 +69,6 @@ export function pushPayload(message: {
   notificationId: string;
   messageClass: string;
   title: string;
-  payload: Record<string, unknown>;
   preview?: string | null;
 }) {
   return {
@@ -91,7 +77,7 @@ export function pushPayload(message: {
     body:
       message.preview ||
       (bodyByClass[message.messageClass] ?? bodyByClass['activity']),
-    url: pushDestination(message.payload),
+    url: notificationPath(message.notificationId),
     tag: message.notificationId,
   };
 }
@@ -152,7 +138,6 @@ export async function dispatchNotificationPushes(
       notificationId: message.notification_id,
       messageClass: message.message_class,
       title: message.title,
-      payload: message.payload,
       preview: message.preview ?? null,
     });
     const outcomes: {

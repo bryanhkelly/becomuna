@@ -334,6 +334,7 @@ export function createPeopleService(database: Database) {
               learnerFamilyName: row.learner_family_name,
               birthDate: row.birth_date,
               canGrantAll: row.can_grant_all,
+              authorityId: row.authority_id,
             })),
             nextCursor: page.nextCursor,
           };

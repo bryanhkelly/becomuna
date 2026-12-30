@@ -10,7 +10,7 @@ const actions = new Set([
   'website.faq.toggle', 'website.filter.scope', 'website.filter.kind',
   'website.schedule.date', 'website.schedule.month', 'website.schedule.clear',
   'website.schedule.format', 'website.schedule.open', 'website.search.use',
-  'website.inquiry.validate', 'website.offer.purchase', 'website.offer.register',
+  'website.inquiry.validate', 'website.inquiry.submit', 'website.offer.purchase', 'website.offer.register',
 ]);
 
 const attr = (tag, name) => tag.match(new RegExp('\\s' + name + '="([^"]*)"','i'))?.[1];
@@ -38,6 +38,7 @@ export function validateActivityMarkup(html, { pageId, pageIds, label = pageId }
       (ignore === 'accessibility' && element === 'a' && attr(tag, 'href') === '#main') ||
       (ignore === 'form-field' && (element === 'textarea' ||
         (element === 'input' && [undefined, 'text', 'email'].includes(attr(tag, 'type'))))) ||
+      (ignore === 'form-token' && element === 'input' && attr(tag, 'type') === 'hidden' && attr(tag, 'name') === 'submissionToken') ||
       (ignore === 'form-submit-control' && element === 'button' && attr(tag, 'type') === 'submit');
     if (ignore !== undefined) {
       if (!permittedIgnore || action !== undefined || target !== undefined || trigger !== undefined) {

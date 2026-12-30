@@ -1,19 +1,26 @@
 import type { NotificationItem } from '@becomuna/brentwood';
 import { classifyNotification, hasWorkspaceExperience } from '@becomuna/sdk';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { unwrap } from './api.js';
 import {
   presentNotification,
   type NotificationAudience,
+  type MuteSubject,
+  type OpensHere,
 } from './notification-presentation.js';
 import { invalidateSdkQuery, useSdkQuery } from './query.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
+import { useVisibleRefresh } from './use-visible-refresh.js';
+import { snoozeUntil, type ManagementAction } from './notification-snooze.js';
+import { workspaceStep } from './notification-workspace.js';
 
 export type NotificationFilter = 'all' | 'unread';
+/** Snoozed notifications are in no other list until they come back. */
+type NotificationView = NotificationFilter | 'snoozed';
 
 function feedKey(
   scopeKey: string,
-  filter: NotificationFilter,
+  filter: NotificationView,
   limit: number,
   cursor = '',
 ) {
@@ -25,11 +32,20 @@ function summaryKey(scopeKey: string) {
 }
 
 /** First pages mounted by the shell link and the notifications page. */
-const mountedFirstPages: readonly [NotificationFilter, number][] = [
+const mountedFirstPages: readonly [NotificationView, number][] = [
   ['all', 50],
+  ['snoozed', 50],
   ['unread', 50],
   ['all', 8],
 ];
+
+async function refreshLists(scopeKey: string) {
+  await Promise.all(
+    mountedFirstPages.map(([filter, limit]) =>
+      invalidateSdkQuery(feedKey(scopeKey, filter, limit)),
+    ),
+  );
+}
 
 /** Audience flags derived from presentation eligibility, not authorization. */
 export function useNotificationAudience(): NotificationAudience {
@@ -37,28 +53,18 @@ export function useNotificationAudience(): NotificationAudience {
   return { family: hasWorkspaceExperience(session?.workspace, 'family') };
 }
 
-/** How often a visible shell rereads its notifications. */
-const liveRefreshMs = 120_000;
+/** How often a visible shell checks for something new. */
+const liveRefreshMs = 15_000;
 
-/**
- * Rereads when the page becomes visible or focused again and periodically
- * while it is visible, so notifications created elsewhere reach the shell.
- */
-function useLiveRefresh(live: boolean, refetch: () => Promise<void>) {
-  useEffect(() => {
-    if (!live) return;
-    const refresh = () => {
-      if (document.visibilityState === 'visible') void refetch();
-    };
-    const timer = window.setInterval(refresh, liveRefreshMs);
-    document.addEventListener('visibilitychange', refresh);
-    window.addEventListener('focus', refresh);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', refresh);
-      window.removeEventListener('focus', refresh);
-    };
-  }, [live, refetch]);
+/** Whether a page opens in the workspace that is selected now. */
+function useOpensHere(): OpensHere {
+  const { session, contexts, operations, operationId } = useScopedSdk();
+  return useCallback(
+    (wanted) =>
+      workspaceStep(wanted, { session, contexts, operations, operationId })
+        .kind === 'ready',
+    [session, contexts, operations, operationId],
+  );
 }
 
 /**
@@ -69,8 +75,8 @@ export function useNotificationFeed(
   options: {
     limit?: number;
     cursor?: string;
-    filter?: NotificationFilter;
-    /** Reread while the shell is open, keeping the list if a reread fails. */
+    filter?: NotificationView;
+    /** Keep the list on screen if a reread fails. */
     live?: boolean;
   } = {},
 ) {
@@ -88,31 +94,26 @@ export function useNotificationFeed(
             query: {
               limit,
               ...(cursor ? { cursor } : {}),
-              ...(filter === 'unread' ? { state: 'unread' as const } : {}),
+              ...(filter === 'all' ? {} : { state: filter }),
             },
           },
         }),
       ),
     { retainOnTransientError: live },
   );
-  useLiveRefresh(live, query.refetch);
+  const opensHere = useOpensHere();
   const items = useMemo(
     () =>
       (query.data?.items ?? []).map((item) =>
-        presentNotification(item, audience),
+        presentNotification(item, audience, opensHere),
       ),
-    [query.data, audience.family],
+    [query.data, audience.family, opensHere],
   );
   return { ...query, items, nextCursor: query.data?.nextCursor ?? null };
 }
 
-/**
- * The actor's authoritative unread count. Every consumer shares one cached
- * read; the one consumer that passes `live` (the shell notification link)
- * rereads it when the page becomes visible again and periodically while it is
- * visible, so notifications created elsewhere reach the badge.
- */
-export function useUnreadNotificationCount(options: { live?: boolean } = {}) {
+/** The actor's authoritative unread count, one cached read for every reader. */
+export function useUnreadNotificationCount() {
   const { client, organizationHeaders, scopeKey } = useScopedSdk();
   const query = useSdkQuery(summaryKey(scopeKey), async (signal) =>
     unwrap(
@@ -122,8 +123,40 @@ export function useUnreadNotificationCount(options: { live?: boolean } = {}) {
       }),
     ),
   );
-  useLiveRefresh(options.live === true, query.refetch);
   return { ...query, unread: query.data?.unread };
+}
+
+/**
+ * Keeps the bell, the urgent banner and an open notifications page current.
+ * The shell mounts it once. While the page is visible it rereads the count,
+ * which is one small query, and the lists only when the count changed: every
+ * few seconds, when the person returns to the page, and at once when a push
+ * reaches this browser.
+ */
+export function useLiveNotifications() {
+  const { scopeKey } = useScopedSdk();
+  const { unread, refetch } = useUnreadNotificationCount();
+  const seen = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (unread === undefined) return;
+    const changed = seen.current !== undefined && seen.current !== unread;
+    seen.current = unread;
+    if (changed) void refreshLists(scopeKey);
+  }, [unread, scopeKey]);
+  useVisibleRefresh(true, refetch, liveRefreshMs);
+  useEffect(() => {
+    const worker = navigator.serviceWorker as
+      ServiceWorkerContainer | undefined;
+    if (!worker) return;
+    const arrived = (event: MessageEvent<unknown>) => {
+      const message = event.data as { type?: unknown } | null;
+      if (message?.type !== 'becomuna.notification') return;
+      void refetch();
+      void refreshLists(scopeKey);
+    };
+    worker.addEventListener('message', arrived);
+    return () => worker.removeEventListener('message', arrived);
+  }, [refetch, scopeKey]);
 }
 
 /**
@@ -141,7 +174,6 @@ export function useUnreadUrgentAlert() {
   return undefined;
 }
 
-/** Marks a notification read and refreshes the mounted first pages. */
 /** The persisted state the API stores for each feed status. */
 const storedStatus = {
   read: 'read',
@@ -166,9 +198,7 @@ export function useNotificationActions() {
     try {
       await action();
       await Promise.all([
-        ...mountedFirstPages.map(([filter, limit]) =>
-          invalidateSdkQuery(feedKey(scopeKey, filter, limit)),
-        ),
+        refreshLists(scopeKey),
         invalidateSdkQuery(summaryKey(scopeKey)),
       ]);
     } catch (caught) {
@@ -227,7 +257,80 @@ export function useNotificationActions() {
     });
   }
 
-  return { setStatus, readAll, pending, error };
+  /** Snoozes a notification or its return, or mutes what it is from. */
+  function manage(
+    item: NotificationItem,
+    action: ManagementAction,
+    refresh?: () => unknown,
+  ) {
+    if (action === 'mute' || action === 'unmute') {
+      const [kind, subjectId] = item.topic?.split(':') ?? [];
+      if ((kind !== 'conversation' && kind !== 'class') || !subjectId)
+        return Promise.resolve();
+      return setMute({ kind, subjectId }, action === 'mute', refresh);
+    }
+    const until = snoozeUntil(action, new Date());
+    if (until === undefined) return Promise.resolve();
+    return run(item.id, async () => {
+      unwrap(
+        await client.POST('/api/v1/me/notifications/{notificationId}/snooze', {
+          headers: organizationHeaders,
+          params: { path: { notificationId: item.id } },
+          body: { until: until?.toISOString() ?? null },
+        }),
+      );
+      await refresh?.();
+    });
+  }
+
+  function setMute(
+    subject: MuteSubject,
+    muted: boolean,
+    refresh?: () => unknown,
+  ) {
+    const request = {
+      headers: organizationHeaders,
+      params: { path: subject },
+    };
+    return run(`${subject.kind}:${subject.subjectId}`, async () => {
+      unwrap(
+        muted
+          ? await client.PUT(
+              '/api/v1/me/notification-mutes/{kind}/{subjectId}',
+              request,
+            )
+          : await client.DELETE(
+              '/api/v1/me/notification-mutes/{kind}/{subjectId}',
+              request,
+            ),
+      );
+      await refresh?.();
+    });
+  }
+
+  return { setStatus, readAll, manage, setMute, pending, error };
+}
+
+/** What a person can do with a notification besides reading it. */
+export const notificationManageActions = [
+  'snooze',
+  'snooze-tomorrow',
+  'resume',
+  'mute',
+  'unmute',
+] as const satisfies readonly ManagementAction[];
+
+/** A clock for relative times, moving each minute. */
+export function useMinuteClock(): string {
+  const [now, setNow] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => setNow(new Date().toISOString()),
+      60_000,
+    );
+    return () => window.clearInterval(timer);
+  }, []);
+  return now;
 }
 
 /** Which feed status changes a person can make. Dismissal is final. */

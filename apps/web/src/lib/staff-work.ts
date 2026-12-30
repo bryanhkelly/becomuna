@@ -10,6 +10,7 @@ import {
 } from './site-paths.js';
 import { recordPath } from './record-routes.js';
 import { localDateKey } from './school-operations.js';
+import { officeStatus, type OfficeStudent } from './school-office.js';
 import type { SessionITutor, TutoringPurchase } from './tutoring.js';
 import { submissionNeedsReview } from './work-queues.js';
 
@@ -485,6 +486,26 @@ export function websiteTasks(
         href: `${siteSettingsHref(site)}/website`,
       })),
   );
+}
+
+/** Students away today whose family the front desk has not reached. */
+export function absenceCallTasks(items: readonly OfficeStudent[]): WorkTask[] {
+  return items.map((item) => ({
+    id: `absence-call:${item.enrollmentId}`,
+    title: `${item.givenName} ${item.familyName}`,
+    description: [
+      item.gradeLevel ? `Grade ${item.gradeLevel}` : '',
+      item.programName,
+      item.contactAttempts ? `Calls made: ${item.contactAttempts}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    status: officeStatus[item.status].label,
+    urgency: 'today' as const,
+    actionLabel: 'Call family',
+    actionAllowed: true,
+    href: `/attendance?student=${encodeURIComponent(item.enrollmentId)}`,
+  }));
 }
 
 /** School days with learners whose official attendance is missing. */

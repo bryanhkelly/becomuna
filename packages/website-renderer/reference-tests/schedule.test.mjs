@@ -92,3 +92,23 @@ test('agenda sorts actual records and does not invent dates for undated items', 
   assert.doesNotMatch(empty, /data-wt-calendar-month/);
   assert.doesNotThrow(() => new Function(scheduleInteractionScript()));
 });
+
+test('ambiguous and skipped wall times require an offset; ordered instants remain valid', () => {
+  assert.throws(
+    () => sessionWallTime('2026-03-08T02:30', 'America/Los_Angeles'),
+    /Nonexistent or ambiguous/,
+  );
+  assert.throws(
+    () => sessionWallTime('2026-11-01T01:30', 'America/Los_Angeles'),
+    /Nonexistent or ambiguous/,
+  );
+  const row = normalizeSession(
+    {
+      ...session,
+      start: '2026-11-01T01:45:00-07:00',
+      end: '2026-11-01T01:15:00-08:00',
+    },
+    new Map([['a', item]]),
+  );
+  assert.equal(row.endInstant - row.startInstant, 30 * 60 * 1000);
+});

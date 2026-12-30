@@ -10,6 +10,7 @@ import {
 } from '../lib/guardian-scopes.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { ConfirmedCommand } from './command-confirmation.js';
 import { OperationForm } from './operation-form.js';
 import { RecordList } from './school-operations.js';
 
@@ -43,7 +44,7 @@ export function GuardianConfirmations() {
   return (
     <Panel
       title="Guardians to confirm"
-      description="They added their child themselves. Until you confirm, they can only apply and register. Check the relationship the way your school does before you confirm it."
+      description="They added or approved their child themselves. Until you confirm, they can only apply and register. Check the relationship the way your school does before you confirm it."
     >
       <Stack>
         {waiting.data && !waiting.data.complete ? (
@@ -115,6 +116,29 @@ export function GuardianConfirmations() {
                         },
                       ),
                     );
+                  }}
+                />
+                <ConfirmedCommand
+                  label={`${guardian} is not their guardian`}
+                  spec={{
+                    title: `Remove ${guardian} as ${learner}’s guardian?`,
+                    description: `They can no longer act for ${learner}. Programs they approved need a new approval, and a sign-in they set up for ${learner} is turned off. Applications and enrollments stay.`,
+                    confirmLabel: 'Remove guardian',
+                    destructive: true,
+                    accepted: `${guardian} was removed.`,
+                    refresh: [waiting.refetch],
+                    run: async () =>
+                      unwrap(
+                        await client.POST(
+                          '/api/v1/guardian-authorities/{authorityId}/revocation',
+                          {
+                            headers: organizationHeaders,
+                            params: {
+                              path: { authorityId: item.authorityId },
+                            },
+                          },
+                        ),
+                      ),
                   }}
                 />
               </Stack>

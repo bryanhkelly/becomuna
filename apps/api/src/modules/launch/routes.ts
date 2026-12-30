@@ -1346,6 +1346,11 @@ export function registerLaunchRoutes(
             brandTokens: objectValue,
             publishedAt: { type: 'string', format: 'date-time' },
             media: deliveredMediaSchema,
+            hostPages: {
+              type: 'boolean',
+              description:
+                'Whether each page also has its own address, /public/websites/{hostname}/pages/{pageId} on the origin that shows the website.',
+            },
           }),
           ...errors,
           503: errorSchema,

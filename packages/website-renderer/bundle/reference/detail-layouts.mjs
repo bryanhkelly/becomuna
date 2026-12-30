@@ -3,8 +3,8 @@ import { offerHtml } from './offer.mjs';
 import { escapeHtml, pageItems } from './util.mjs';
 
 /** The first authored item identifies the detail destination, independent of its kind. */
-export function detailContent(page, website) {
-  const entries = pageItems(page, website);
+export function detailContent(page, website, index) {
+  const entries = pageItems(page, website, index);
   const primary = entries[0];
   const isRelatedPerson = item => item.kind === 'person' && item.id !== primary?.id;
   const person = typeof primary?.person === 'string'
@@ -29,7 +29,7 @@ export function detailInnerHtml(variant, ctx, blocks) {
   const heading = `<h1 class="wt-display">${escapeHtml(title)}</h1>`;
   const copy = `<div class="wt-detail__copy">${heading}${intro}${duration}${description}${offer}${cta}</div>`;
   const media = blocks.media ? `<figure class="wt-detail__media">${blocks.media}</figure>` : '';
-  const profile = person && person.id !== primary?.id ? itemDestination(ctx.website, person) : null;
+  const profile = person && person.id !== primary?.id ? itemDestination(ctx.website, person, ctx.websiteIndex) : null;
   const profileHref = profile && profile.id !== ctx.page.id && pageHref?.(profile.id);
   const personCard = person && person.id !== primary?.id
     ? `<div class="wt-detail__person"><h2 class="wt-display">${profileHref ? `<a href="${profileHref}" data-activity-action="website.directory.open" data-activity-target="${escapeHtml(profile.id)}">${escapeHtml(person.title)}</a>` : escapeHtml(person.title)}</h2>${person.summary?.trim() ? `<p>${escapeHtml(person.summary)}</p>` : ''}</div>` : '';

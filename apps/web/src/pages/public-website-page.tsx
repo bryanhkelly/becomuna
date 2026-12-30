@@ -23,6 +23,7 @@ import {
   normalizePublicHostname,
   publicOfferingDestination,
   publicOfferingPriceSummary,
+  publicWebsitePath,
   renderedSiteEmbedsOfferings,
 } from '../lib/public-website.js';
 
@@ -63,7 +64,15 @@ export function PublicWebsite({ hostname }: { hostname: string }) {
       >
         {!website.loading && !website.error && website.data ? (
           <>
-            <WebsiteContent fillScreen {...website.data} />
+            <WebsiteContent
+              fillScreen
+              {...website.data}
+              pageAddress={
+                website.data.hostPages
+                  ? publicWebsitePath(hostname) + '/pages/home'
+                  : undefined
+              }
+            />
             <PublicInquiry client={client} hostname={hostname} />
             <PublicEnrichment client={client} hostname={hostname} />
             <PublicEvents client={client} hostname={hostname} />

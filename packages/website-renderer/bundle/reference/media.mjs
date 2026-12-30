@@ -105,5 +105,5 @@ export function mediaHtml(ctx, role, item=null, options={}) {
   if(highPriority&&ctx.mediaBudget)ctx.mediaBudget.heroSeen=true;
   const priority=highPriority?' loading="eager" fetchpriority="high"':' loading="lazy"';
   const focus=asset.focalPoint;
-  return '<img class="wt-ph wt-media wt-media--'+role+'" src="'+asset.src+'" width="'+asset.width+'" height="'+asset.height+'" alt="'+escapeHtml(asset.alt)+'" style="object-position:'+Math.round(focus.x*100)+'% '+Math.round(focus.y*100)+'%"'+priority+' decoding="async"/>';
+  return '<img class="wt-ph wt-media wt-media--'+role+'" src="'+escapeHtml(asset.src)+'" width="'+asset.width+'" height="'+asset.height+'" alt="'+escapeHtml(asset.alt)+'" style="object-position:'+Math.round(focus.x*100)+'% '+Math.round(focus.y*100)+'%"'+priority+' decoding="async"/>';
 }

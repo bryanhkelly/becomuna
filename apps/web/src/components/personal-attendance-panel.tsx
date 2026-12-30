@@ -9,6 +9,7 @@ import {
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { PersonalAdvanceAttendance } from './advance-attendance-panel.js';
 import { OperationForm, formText } from './operation-form.js';
+import { attendanceDayLabel } from '../lib/attendance-states.js';
 import { formatDate } from '../lib/format.js';
 import { unwrap } from '../lib/api.js';
 import { currentAttendance } from '../lib/learner-records.js';
@@ -117,7 +118,7 @@ export function LearnerAttendance({
                 title={formatDate(item.attendanceDate)}
                 description={item.operationName}
               >
-                <StatusBadge>{item.state}</StatusBadge>
+                <StatusBadge>{attendanceDayLabel(item)}</StatusBadge>
                 {item.supersedesId ? <p>Corrected official record</p> : null}
                 {item.state === 'absent' &&
                 mayRequest &&

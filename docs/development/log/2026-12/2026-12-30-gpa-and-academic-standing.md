@@ -16,7 +16,7 @@ Six operations: `listGradePoints`, `publishGradePoints`, `listClassCredits`, `se
 
 ## Registering the migration
 
-The candidate is `packages/database/schema/candidates/gpa-and-academic-standing.sql`. It was rehearsed locally as 0254. Ids 0254 to 0259 are allocated and `verify/claim-0260-certificates` claims 0260, so 0261 is the first free one.
+The candidate is `packages/database/schema/candidates/gpa-and-academic-standing.sql`. It was rehearsed locally as 0254. Ids up to 0261 are allocated on main and `verify/claim-0262-gradebook` claims 0262. The product owner agreed to reserve 0263 for this work once 0262 is on main.
 
 1. Commit the allocation and the next manifest id to main, then register the artifact and its wrapper after the last manifest entry.
 2. Apply `gpa-and-academic-standing-model.json` to the logical model and compile the schema.
