@@ -43,11 +43,18 @@ import {
 import { useUrlChoice } from '../lib/url-state.js';
 import { useDebounced } from '../lib/use-debounced.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { LearnerName } from './learner-name.js';
 import { OperationForm, formText } from './operation-form.js';
 
 const PAGE = 50;
 const nameOf = (person: { givenName: string; familyName: string }) =>
   `${person.givenName} ${person.familyName}`;
+/** Opens the student's own page where the reader may open it. */
+const studentLink = (row: {
+  learnerId: string;
+  givenName: string;
+  familyName: string;
+}) => <LearnerName id={row.learnerId} name={nameOf(row)} />;
 const noteTooLong = (value: unknown) =>
   formText(value).trim().length > 500
     ? 'Use at most 500 characters.'
@@ -56,16 +63,19 @@ const noteTooLong = (value: unknown) =>
 /** Who is here today, late arrivals, early departures and absence calls. */
 export function FrontDesk({
   operationId,
+  initialDate,
   canWrite,
   onChange,
 }: {
   operationId: string;
+  /** The day a link named; empty is today at the school. */
+  initialDate: string;
   canWrite: boolean;
   onChange: () => void;
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
   // Empty is today at the school, which the server decides.
-  const [date, setDate] = useState('');
+  const [date, setDate] = useState(initialDate);
   const [view, setView] = useUrlChoice<OfficeView>(
     'desk',
     officeViews.map((option) => option.value),
@@ -111,7 +121,7 @@ export function FrontDesk({
   const totals = summary.data;
   const zone = totals?.timezone;
   const columns: DirectoryColumn<OfficeStudent>[] = [
-    { id: 'student', title: 'Student', render: nameOf },
+    { id: 'student', title: 'Student', render: studentLink },
     { id: 'grade', title: 'Grade', render: (row) => row.gradeLevel ?? '—' },
     { id: 'program', title: 'Program', render: (row) => row.programName },
     {
@@ -707,6 +717,7 @@ function DayLog({
 
 type Concern = {
   enrollmentId: string;
+  learnerId: string;
   givenName: string;
   familyName: string;
   gradeLevel: string | null;
@@ -718,7 +729,7 @@ type Concern = {
 };
 
 const concernColumns: DirectoryColumn<Concern>[] = [
-  { id: 'student', title: 'Student', render: nameOf },
+  { id: 'student', title: 'Student', render: studentLink },
   { id: 'grade', title: 'Grade', render: (row) => row.gradeLevel ?? '—' },
   {
     id: 'level',

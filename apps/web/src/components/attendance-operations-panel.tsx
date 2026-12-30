@@ -63,11 +63,11 @@ export function AttendanceOperationsPanel({
   const [params] = useSearchParams();
   // A Work queue item names the day, notice or excuse request it is about.
   const linkedDate = params.get('date') ?? '';
-  const [date, setDate] = useState(() =>
+  const namedDay =
     /^\d{4}-\d{2}-\d{2}$/.test(linkedDate) && linkedDate <= localDate()
       ? linkedDate
-      : localDate(),
-  );
+      : '';
+  const [date, setDate] = useState(() => namedDay || localDate());
   const noticeId = params.get('notice');
   const excuseId = params.get('excuse');
   const canWrite =
@@ -102,6 +102,7 @@ export function AttendanceOperationsPanel({
         <FrontDesk
           key={`${scopeKey}:${operationId}:desk`}
           operationId={operationId}
+          initialDate={namedDay}
           canWrite={Boolean(canWrite)}
           onChange={onChange}
         />
