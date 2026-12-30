@@ -2572,15 +2572,69 @@
       "skippedMessage": "skipped 0252-parent-email-and-full-name-search; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0253-school-office-front-desk",
-      "sql": "0253-school-office-front-desk.sql",
-      "modelSha256": "0d400ba32a1ef22d500cbb5d01aa618940335ed96463bca73e82c6432019a207",
-      "schemaSha256": "96d8b6cc7643d0b0a1e7273fbc1c941c85dc191eac8adfcea58191c673cec792",
-      "artifact": "../forward/0253-school-office-front-desk.sql",
+      "version": "0253-study-group-policy-text",
+      "sql": "0253-study-group-policy-text.sql",
+      "modelSha256": "52c0baee357aee3efbd1b75e1a1559434a100736ca224fd73765de12fae7a505",
+      "schemaSha256": "3f6a2e1e6d36038bd039711db093df6a8a392847d6e716c014fc363da7d8e9c8",
+      "artifact": "../forward/0253-study-group-policy-text.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0253-school-office-front-desk and recorded its artifact checksum",
-      "skippedMessage": "skipped 0253-school-office-front-desk; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0253-study-group-policy-text and recorded its artifact checksum",
+      "skippedMessage": "skipped 0253-study-group-policy-text; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0254-website-renderer-1-25",
+      "sql": "0254-website-renderer-1-25.sql",
+      "modelSha256": "52c0baee357aee3efbd1b75e1a1559434a100736ca224fd73765de12fae7a505",
+      "schemaSha256": "c8576e750691f8eb2a38bb0d5072aad8d581a40e3a720c7d87136ac64b012d5c",
+      "artifact": "../forward/0254-website-renderer-1-25.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0254-website-renderer-1-25 and recorded its artifact checksum",
+      "skippedMessage": "skipped 0254-website-renderer-1-25; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0255-website-design-catalog-1-25",
+      "sql": "0255-website-design-catalog-1-25.sql",
+      "modelSha256": "52c0baee357aee3efbd1b75e1a1559434a100736ca224fd73765de12fae7a505",
+      "schemaSha256": "a08fbf5d48abb9014af3c08fad8fc826ba4af3f3b5e9aaedaddbf2c77461516e",
+      "artifact": "../forward/0255-website-design-catalog-1-25.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0255-website-design-catalog-1-25 and recorded its artifact checksum",
+      "skippedMessage": "skipped 0255-website-design-catalog-1-25; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0256-notification-follow-through",
+      "sql": "0256-notification-follow-through.sql",
+      "modelSha256": "41b4e6f96a447979029ede6310bc5cf9edd33adfc32b2e95744c57842a79f052",
+      "schemaSha256": "a65aa177d7008d7e383f5ec6489982312b05d21c69d5174b87b543d6897d5bcf",
+      "artifact": "../forward/0256-notification-follow-through.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0256-notification-follow-through and recorded its artifact checksum",
+      "skippedMessage": "skipped 0256-notification-follow-through; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0257-end-wrong-parent-link",
+      "sql": "0257-end-wrong-parent-link.sql",
+      "modelSha256": "8177b843cda50f00234120e663291fce4259c0a0235ae9615ad1c941c7d1e1fc",
+      "schemaSha256": "7ae78fbde87f4981f1dca9a08d1eb2c030d25c5c2a6b544ddf8c252681f8269e",
+      "artifact": "../forward/0257-end-wrong-parent-link.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0257-end-wrong-parent-link and recorded its artifact checksum",
+      "skippedMessage": "skipped 0257-end-wrong-parent-link; recorded checksum matches the forward artifact",
+      "releaseFirst": true
+    },
+    {
+      "version": "0258-school-office-front-desk",
+      "sql": "0258-school-office-front-desk.sql",
+      "modelSha256": "6afcfbf35169e9e326dc7e4f59c7dc208388b3ae3127c0276ba367623448d89f",
+      "schemaSha256": "96d8b6cc7643d0b0a1e7273fbc1c941c85dc191eac8adfcea58191c673cec792",
+      "artifact": "../forward/0258-school-office-front-desk.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0258-school-office-front-desk and recorded its artifact checksum",
+      "skippedMessage": "skipped 0258-school-office-front-desk; recorded checksum matches the forward artifact"
     }
   ]
 }

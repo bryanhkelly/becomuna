@@ -1116,7 +1116,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       headers: harborHeaders,
     });
     assert.equal(templates.response.status, 200);
-    // The original seven templates and the eleven designs 0214 seeds.
+    // The original seven templates and the eleven designs 0255 seeds.
     assert.equal(templates.data?.length, 18);
     const template = templates.data?.find(
       (item) => item.code === 'community-center',

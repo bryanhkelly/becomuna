@@ -1,4 +1,4 @@
--- Unregistered candidate for a later coordinated forward migration.
+-- 0253-study-group-policy-text. Release the API first: it works without this.
 -- A guardian reads the policy they agree to. 0242 stored only its name.
 --
 -- A policy's text is written once, with the policy, and never changes. A

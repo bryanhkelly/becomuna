@@ -27,6 +27,12 @@ export interface SessionPrincipal {
 export interface OrganizationChoice {
   organizationId: string;
   name: string;
+  /** The actor's roles there, in every operation and site. */
+  roles: string[];
+  /** Whether a learner's or a guardian's workspace opens there. */
+  experiences: ('learner' | 'family')[];
+  /** Operations a role there is confined to; none for an organization role. */
+  operationIds: string[];
 }
 
 export interface Workspace {
@@ -150,10 +156,25 @@ export function projectWorkspace(
   selection?: string | RequestSelection,
 ): { workspace: Workspace; organizations: OrganizationChoice[] } {
   const organizations = unique(
-    rows.map((row) => ({
-      organizationId: row.organization_id,
-      name: row.organization_name,
-    })),
+    rows.map((row) => {
+      const own = rows.filter(
+        (item) => item.organization_id === row.organization_id,
+      );
+      const may = (permission: string) =>
+        own.some((item) => item.permission_code === permission);
+      return {
+        organizationId: row.organization_id,
+        name: row.organization_name,
+        roles: [...new Set(own.map((item) => item.role_code))],
+        experiences: [
+          ...(may('read_learner') ? (['learner'] as const) : []),
+          ...(may('guardian_relationship') ? (['family'] as const) : []),
+        ],
+        operationIds: [
+          ...new Set(own.flatMap((item) => item.operation_id ?? [])),
+        ],
+      };
+    }),
     'organizationId',
   );
   // An actor with no workspace at all (a learner or guardian without a staff

@@ -9,7 +9,7 @@ import { peopleGridInnerHtml } from './directory-layouts.mjs';
 import { landingInnerHtml } from './landing-layouts.mjs';
 import { contactInnerHtml, formInnerHtml } from './contact-form-layouts.mjs';
 import { comparisonInnerHtml } from './comparison-layouts.mjs';
-import { searchInnerHtml, hasSearchSection } from './search-layouts.mjs';
+import { searchInnerHtml, hasSearchSection, boundSearchResults } from './search-layouts.mjs';
 import { informationInnerHtml } from './information-layouts.mjs';
 import { campaignInnerHtml } from './campaign-layouts.mjs';
 import { scheduleInnerHtml } from './schedule.mjs';
@@ -95,7 +95,7 @@ function masthead(variant, _node, ctx) {
 }
 
 function footer(_variant, _node, ctx) {
-  const note = ctx.website.notice ?? 'Synthetic demonstration content.';
+  const note = ctx.website.notice ?? (ctx.linkMode === 'host' ? '' : 'Synthetic demonstration content.');
   const groups = [
     ['Explore', ['home','landing','category','collection','detail','search','comparison','schedule']],
     ['People and stories', ['directory','editorial','multimedia']],
@@ -104,19 +104,19 @@ function footer(_variant, _node, ctx) {
   const assigned = new Set(groups.flatMap(([, intents]) => intents));
   const all = [...groups, ['Other pages', null]];
   const columns = all.map(([label, intents]) => {
-    const pages = (ctx.website.pages ?? []).filter(p => intents ? intents.includes(p.intent) : !assigned.has(p.intent));
+    const pages = (ctx.website.pages ?? []).filter(p => p.footerNavigation !== false && (intents ? intents.includes(p.intent) : !assigned.has(p.intent)));
     if (!pages.length) return '';
     return `<section><h2>${label}</h2><ul>${pages.map(p => `<li><a href="${ctx.pageHref(p.id)}" data-activity-action="website.footer.navigate" data-activity-target="${escapeHtml(p.id)}"${p.id === ctx.activePageId ? ' aria-current="page"' : ''}>${escapeHtml(p.title ?? p.id)}</a></li>`).join('')}</ul></section>`;
   }).join('');
   return `<div class="wt-footer"><div class="wt-footer__inner">
   <nav class="wt-footer__nav" aria-label="All website pages">${columns}</nav>
-  <p class="wt-muted">${escapeHtml(note)}</p>
+  ${note ? `<p class="wt-muted">${escapeHtml(note)}</p>` : ''}
 </div></div>`;
 }
 
 function hero(variant, _node, ctx) {
   const { page, website } = ctx;
-  const items = pageItems(page, website);
+  const items = pageItems(page, website, ctx.websiteIndex);
   const lead = items[0];
   const secondary = items[1];
   const title = page.title ?? lead?.title ?? website.name;
@@ -146,7 +146,7 @@ function homeSupport(variant, _node, ctx) {
       : tone === 'hub'
         ? [['directory'],['schedule','collection'],['information','contact']]
         : [['editorial'],['collection','form'],['information','directory']];
-  const seen = new Set(variant === 'pillars' ? pageItems(ctx.page, ctx.website).map(item => itemDestination(ctx.website, item)?.id) : []);
+  const seen = new Set(variant === 'pillars' ? pageItems(ctx.page, ctx.website, ctx.websiteIndex).map(item => itemDestination(ctx.website, item, ctx.websiteIndex)?.id) : []);
   const pages = paths.map(intents => pageForIntent(ctx.website, intents, ctx.page.id)).filter(p => p && !seen.has(p.id) && seen.add(p.id));
   if (!pages.length) return '';
   if (arranged) {
@@ -171,8 +171,8 @@ function pageIntro(variant, _node, ctx) {
 </header>`;
 }
 
-function collectionScope(page, website, node, variant) {
-  const scoped = pageItems(page, website);
+function collectionScope(page, website, node, variant, index) {
+  const scoped = pageItems(page, website, index);
   if (node?.bind?.scope !== 'related' && variant !== 'editorial-related') return scoped;
   const primary = scoped[0];
   return scoped.filter((item) => item.id !== primary?.id);
@@ -181,7 +181,8 @@ function collectionScope(page, website, node, variant) {
 export function itemCollection(variant, node, ctx) {
   const { page, website } = ctx;
   const isSearch = variant === 'search-results';
-  let allItems = isSearch ? (website.items ?? []) : collectionScope(page, website, node, variant);
+  if (isSearch && ctx.boundSearch) return boundSearchResults(ctx);
+  let allItems = isSearch ? (website.items ?? []) : collectionScope(page, website, node, variant, ctx.websiteIndex);
   // A related list does not repeat an entry the page has already presented, such as a class's facilitator.
   if (node?.bind?.scope === 'related') allItems = allItems.filter((item) => !ctx.presentedItems?.has(item.id));
   const spotlighted = !isSearch && variant === 'editorial' && ctx.compositionId === 'collection-editorial' && allItems.length > 0;
@@ -199,7 +200,7 @@ export function itemCollection(variant, node, ctx) {
   const level = variant === 'kinds' ? 'h3' : 'h2';
   const cardList = items.map((item) => {
     const destination = itemLink(ctx, item);
-    const href = destination && itemDestination(website, item)?.id !== page.id ? destination : null;
+    const href = destination && itemDestination(website, item, ctx.websiteIndex)?.id !== page.id ? destination : null;
     const image = mediaHtml(ctx, 'card', item, {page:false});
     const summary = item.summary?.trim();
     const duration = Number.isFinite(item.durationMinutes) && item.durationMinutes > 0 ? item.durationMinutes + ' min' : '';
@@ -236,7 +237,7 @@ export function itemCollection(variant, node, ctx) {
 }
 
 function detailHero(variant, _node, ctx) {
-  const content = detailContent(ctx.page, ctx.website);
+  const content = detailContent(ctx.page, ctx.website, ctx.websiteIndex);
   if (content.person) ctx.presentedItems?.add(content.person.id);
   return detailInnerHtml(variant, ctx, {
     ...content,
@@ -247,14 +248,14 @@ function detailHero(variant, _node, ctx) {
 
 function article(variant, _node, ctx) {
   const { page, website } = ctx;
-  const art = firstItem(page, website, 'article') ?? firstItem(page, website);
+  const art = firstItem(page, website, 'article', ctx.websiteIndex) ?? firstItem(page, website, null, ctx.websiteIndex);
   const paras = (art?.body ?? [art?.summary ?? '']).flat();
   const media = mediaHtml(ctx, 'editorial', art);
   return articleInnerHtml(variant, { ...ctx, blocks: { media } }, { art, page, paras });
 }
 
 function peopleGrid(variant, _node, ctx) {
-  const entries = pageItems(ctx.page, ctx.website).slice(0, LIMITS.maxCollectionItems);
+  const entries = pageItems(ctx.page, ctx.website, ctx.websiteIndex).slice(0, LIMITS.maxCollectionItems);
   return peopleGridInnerHtml(variant, entries, item => mediaHtml(ctx, 'portrait', item, {page:false}), item => itemLink(ctx, item));
 }
 
@@ -278,7 +279,7 @@ function search(variant, _node, ctx) {
 
 function comparison(variant, _node, ctx) {
   const page = ctx.page;
-  const map = itemMap(ctx.website);
+  const map = (ctx.websiteIndex?.items ?? itemMap(ctx.website));
   const items = (page.items ?? []).map((id) => map.get(id)).filter(Boolean);
   const cols = items;
   const facts = page.facts ?? [];
@@ -315,14 +316,20 @@ function campaign(variant, _node, ctx) {
 }
 
 function itemSpotlight(_variant, _node, ctx) {
-  const item = firstItem(ctx.page, ctx.website);
-  return item ? `<aside class="wt-spotlight wt-card"><h2 class="wt-display">${escapeHtml(item.title)}</h2><p>${escapeHtml(item.summary ?? '')}</p>${offerHtml(item)}</aside>` : '';
+  const item = firstItem(ctx.page, ctx.website, null, ctx.websiteIndex);
+  if (!item) return '';
+  const destination = itemDestination(ctx.website, item, ctx.websiteIndex);
+  const href = destination && destination.id !== ctx.page.id ? itemLink(ctx, item) : null;
+  const title = escapeHtml(item.title);
+  const heading = href ? `<a href="${href}" data-activity-action="website.content.open">${title}</a>` : title;
+  return `<aside class="wt-spotlight wt-card"><h2 class="wt-display">${heading}</h2>${item.summary ? `<p>${escapeHtml(item.summary)}</p>` : ''}${offerHtml(item)}</aside>`;
 }
 
 function filterChips(variant, _node, ctx) {
+  if (ctx.boundSearch) return ''; // server-bound search has no client-side filters
   if (ctx.page.intent === 'schedule') return ''; // schedule owns its date/format controls
   const isSearch = ctx.page.intent === 'search';
-  const items = (isSearch ? ctx.website.items ?? [] : pageItems(ctx.page, ctx.website)).slice(0, LIMITS.maxCollectionItems);
+  const items = (isSearch ? ctx.website.items ?? [] : pageItems(ctx.page, ctx.website, ctx.websiteIndex)).slice(0, LIMITS.maxCollectionItems);
   const kinds = [...new Set(items.map(i => i.kind))].filter(Boolean).sort();
   if (variant === 'scope' && isSearch && !hasSearchSection(ctx)) return '';
   const choices = variant === 'scope' && isSearch
@@ -334,7 +341,7 @@ function filterChips(variant, _node, ctx) {
 }
 
 function mediaBand(variant, _node, ctx) {
-  const item = firstItem(ctx.page,ctx.website);
+  const item = firstItem(ctx.page,ctx.website,null,ctx.websiteIndex);
   const media = mediaHtml(ctx,'band',item);
   return media ? `<div class="wt-media-band wt-media-band--${escapeHtml(variant)}">${media}</div>` : '';
 }
@@ -376,7 +383,7 @@ function findPage(website, intent) {
 }
 
 function itemLink(ctx, item) {
-  const page = itemDestination(ctx.website, item);
+  const page = itemDestination(ctx.website, item, ctx.websiteIndex);
   if (!page) return null;
   return ctx.pageHref ? ctx.pageHref(page.id) : '?page=' + encodeURIComponent(page.id);
 }

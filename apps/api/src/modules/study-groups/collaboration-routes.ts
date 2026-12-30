@@ -17,7 +17,12 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
-import { command, withActor } from './commands.js';
+import {
+  command,
+  policyTextAvailable,
+  requirePolicyText,
+  withActor,
+} from './commands.js';
 
 type GroupPath = { classId: string; groupId: string };
 type OccurrencePath = GroupPath & { occurrenceId: string };
@@ -53,10 +58,15 @@ type GuardianConsent = {
   enrollmentId: string;
   expectedHead?: string;
   policyVersion: string;
+  policyDigest?: string;
   decision: 'granted' | 'revoked';
   idempotencyKey: string;
 };
-type PolicyPublication = { policyVersion: string; idempotencyKey: string };
+type PolicyPublication = {
+  policyVersion: string;
+  policyText: string;
+  idempotencyKey: string;
+};
 type PolicyBinding = { consentScopeId: string; idempotencyKey: string };
 
 interface SessionRow {
@@ -77,6 +87,24 @@ interface PostRow {
   body: string;
   created_at: Date;
   hidden: boolean;
+}
+interface PolicyRow {
+  policy_id: string;
+  title: string;
+  policy_text: string | null;
+  text_digest: string | null;
+  published_at: Date;
+  active_groups: number;
+}
+interface HistoryRow {
+  consent_id: string;
+  policy_version: string;
+  policy_text: string | null;
+  text_digest: string | null;
+  decision: 'granted' | 'denied' | 'revoked';
+  recorded_at: Date;
+  is_current: boolean;
+  decided_by_me: boolean;
 }
 interface AttendanceRow {
   attendance_id: string;
@@ -129,6 +157,24 @@ const attendanceProjection = recordSchemaOf({
   memberId: uuidSchema,
   state: { type: 'string', enum: ['present', 'absent', 'excused'] },
   revision: { type: 'integer', minimum: 1 },
+});
+const policyProjection = recordSchemaOf({
+  policyId: uuidSchema,
+  policyVersion: text,
+  policyText: nullableText,
+  policyDigest: nullableText,
+  publishedAt: timestamp,
+  activeGroups: { type: 'integer', minimum: 0 },
+});
+const historyProjection = recordSchemaOf({
+  consentId: uuidSchema,
+  policyVersion: text,
+  policyText: nullableText,
+  policyDigest: nullableText,
+  decision: { type: 'string', enum: ['granted', 'denied', 'revoked'] },
+  recordedAt: timestamp,
+  isCurrent: { type: 'boolean' },
+  decidedByMe: { type: 'boolean' },
 });
 const errors = {
   400: errorSchema,
@@ -366,6 +412,7 @@ export function createStudyGroupCollaborationService(database: Database) {
       body: PolicyPublication,
     ) {
       return withActor(database, credential, false, async (sql, principal) => {
+        await requirePolicyText(sql);
         const policyId = deterministicId([
           'study-group-participation-policy',
           principal.actorPersonId,
@@ -374,17 +421,60 @@ export function createStudyGroupCollaborationService(database: Database) {
         ]);
         await command(
           sql,
-          'SELECT becomuna_auth.publish_study_group_participation_policy($1,$2,$3,$4,$5) AS id',
+          'SELECT becomuna_auth.publish_study_group_policy($1,$2,$3,$4,$5,$6) AS id',
           [
             principal.sessionId,
             principal.digest,
             classId,
             policyId,
             body.policyVersion,
+            body.policyText,
           ],
           policyId,
         );
         return { policyId };
+      });
+    },
+    /** What a manager published for a class, newest first. */
+    policies(credential: string, classId: string) {
+      return withActor(database, credential, true, async (sql, principal) => {
+        await requirePolicyText(sql);
+        const result = await sql.query<PolicyRow>(
+          'SELECT * FROM becomuna_auth.list_study_group_policies($1,$2,$3)',
+          [principal.sessionId, principal.digest, classId],
+        );
+        return {
+          items: result.rows.map((row) => ({
+            policyId: row.policy_id,
+            policyVersion: row.title,
+            policyText: row.policy_text,
+            policyDigest: row.text_digest,
+            publishedAt: instant(row.published_at),
+            activeGroups: row.active_groups,
+          })),
+        };
+      });
+    },
+    /** A guardian's record of what was decided for a child in a class. */
+    consentHistory(credential: string, classId: string, dependentId: string) {
+      return withActor(database, credential, true, async (sql, principal) => {
+        await requirePolicyText(sql);
+        const result = await sql.query<HistoryRow>(
+          'SELECT * FROM becomuna_auth.list_study_group_consent_history($1,$2,$3,$4)',
+          [principal.sessionId, principal.digest, classId, dependentId],
+        );
+        return {
+          items: result.rows.map((row) => ({
+            consentId: row.consent_id,
+            policyVersion: row.policy_version,
+            policyText: row.policy_text,
+            policyDigest: row.text_digest,
+            decision: row.decision,
+            recordedAt: instant(row.recorded_at),
+            isCurrent: row.is_current,
+            decidedByMe: row.decided_by_me,
+          })),
+        };
       });
     },
     bindPolicy(credential: string, path: GroupPath, body: PolicyBinding) {
@@ -412,15 +502,17 @@ export function createStudyGroupCollaborationService(database: Database) {
           'study-group-guardian-consent',
           body.idempotencyKey,
         );
+        // Until 0253 is applied, a policy is only a name.
+        const agreesToText = await policyTextAvailable(sql);
         await command(
           sql,
-          'SELECT becomuna_auth.record_study_group_guardian_consent($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id',
+          `SELECT becomuna_auth.${agreesToText ? 'decide_study_group_participation' : 'record_study_group_guardian_consent'}($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id`,
           [
             ...args(principal, path),
             body.enrollmentId,
             consentId,
             body.expectedHead ?? null,
-            body.policyVersion,
+            agreesToText ? (body.policyDigest ?? null) : body.policyVersion,
             body.decision,
           ],
           consentId,
@@ -662,6 +754,7 @@ export function registerStudyGroupCollaborationRoutes(
             maxLength: 120,
             pattern: '\\S',
           },
+          policyText: { type: 'string', minLength: 25, maxLength: 10_000 },
           idempotencyKey: idempotencyKeySchema,
         }),
         response: { 200: recordSchemaOf({ policyId: uuidSchema }), ...errors },
@@ -672,6 +765,50 @@ export function registerStudyGroupCollaborationRoutes(
         bearerCredential(request.headers.authorization),
         request.params.classId,
         request.body,
+      ),
+  );
+  app.get(
+    '/api/v1/classes/:classId/study-group-participation-policies',
+    {
+      schema: {
+        ...shared,
+        operationId: 'listStudyGroupParticipationPolicies',
+        params: recordSchemaOf({ classId: uuidSchema }),
+        response: {
+          200: recordSchemaOf({
+            items: { type: 'array', items: policyProjection },
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request) =>
+      service.policies(
+        bearerCredential(request.headers.authorization),
+        request.params.classId,
+      ),
+  );
+  app.get(
+    '/api/v1/classes/:classId/study-group-consent-history',
+    {
+      schema: {
+        ...shared,
+        operationId: 'listStudyGroupConsentHistory',
+        params: recordSchemaOf({ classId: uuidSchema }),
+        querystring: recordSchemaOf({ dependentId: uuidSchema }),
+        response: {
+          200: recordSchemaOf({
+            items: { type: 'array', items: historyProjection },
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request) =>
+      service.consentHistory(
+        bearerCredential(request.headers.authorization),
+        request.params.classId,
+        request.query.dependentId,
       ),
   );
   app.post(
@@ -715,6 +852,12 @@ export function registerStudyGroupCollaborationRoutes(
             enrollmentId: uuidSchema,
             expectedHead: uuidSchema,
             policyVersion: { type: 'string', minLength: 1, maxLength: 256 },
+            policyDigest: {
+              type: 'string',
+              pattern: '^[a-f0-9]{64}$',
+              description:
+                'The policyDigest of the text the guardian read. Required to grant permission.',
+            },
             decision: { type: 'string', enum: ['granted', 'revoked'] },
             idempotencyKey: idempotencyKeySchema,
           },

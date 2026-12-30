@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 0d400ba32a1ef22d500cbb5d01aa618940335ed96463bca73e82c6432019a207
+-- SHA256: 6afcfbf35169e9e326dc7e4f59c7dc208388b3ae3127c0276ba367623448d89f
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -1964,6 +1964,7 @@ CREATE TABLE "notifications" (
   "kind" text NOT NULL,
   "payload" jsonb NOT NULL,
   "state" text NOT NULL,
+  "snoozed_until" timestamptz,
   CONSTRAINT "notifications_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "notifications_kind_allowed" CHECK (kind IN ('announcement', 'reminder', 'message', 'workflow', 'academic', 'safety', 'other')),
   CONSTRAINT "notifications_state_allowed" CHECK (state IN ('unread', 'read', 'archived')),
@@ -110873,7 +110874,1214 @@ END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.change_parent_email(uuid, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.change_parent_email(uuid, text, text) TO becomuna_app;
 
--- forward/0253-school-office-front-desk.sql
+-- forward/0253-study-group-policy-text.sql
+-- 0253-study-group-policy-text. Release the API first: it works without this.
+-- A guardian reads the policy they agree to. 0242 stored only its name.
+--
+-- A policy's text is written once, with the policy, and never changes. A
+-- decision already names its policy, so it names one exact text. The commands
+-- here are additions: the API moves to them, and a later migration then
+-- withdraws the two that work from a name alone,
+-- publish_study_group_participation_policy and
+-- record_study_group_guardian_consent.
+CREATE TABLE public.study_group_policy_texts (
+  consent_scope_id uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  policy_text text NOT NULL,
+  text_digest text NOT NULL,
+  published_by uuid NOT NULL,
+  CONSTRAINT study_group_policy_texts_pkey PRIMARY KEY (consent_scope_id),
+  CONSTRAINT study_group_policy_texts_consent_scope_id_fkey FOREIGN KEY (consent_scope_id) REFERENCES public.consent_scopes(id),
+  CONSTRAINT study_group_policy_texts_published_by_fkey FOREIGN KEY (published_by) REFERENCES public.persons(id),
+  CONSTRAINT study_group_policy_texts_length CHECK (length(policy_text) BETWEEN 25 AND 10000),
+  CONSTRAINT study_group_policy_texts_digest CHECK (text_digest = encode(sha256(convert_to(policy_text, 'UTF8')), 'hex'))
+);
+COMMENT ON TABLE public.study_group_policy_texts IS 'Exact text of a study group participation policy';
+CREATE INDEX ix_study_group_policy_texts_published_by ON public.study_group_policy_texts (published_by);
+REVOKE ALL ON public.study_group_policy_texts FROM PUBLIC, becomuna_app;
+CREATE TRIGGER study_group_policy_texts_immutable BEFORE UPDATE OR DELETE ON public.study_group_policy_texts
+  FOR EACH ROW EXECUTE FUNCTION public.preserve_issued_evidence();
+
+-- An organization manager publishes a policy together with its text.
+CREATE FUNCTION becomuna_auth.publish_study_group_policy(
+  p_session uuid, p_digest text, p_class uuid, p_policy uuid, p_title text, p_text text
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE
+  actor_id uuid := becomuna_auth.require_command_actor(p_session, p_digest);
+  wanted text := btrim(replace(p_text, E'\r\n', E'\n'), E' \t\n\r');
+  known boolean; kept text;
+BEGIN
+  -- The same lock 0242 takes, so the policy and its text are one step.
+  PERFORM pg_advisory_xact_lock(hashtextextended('study-group-policy:' || p_class::text, 0));
+  known := EXISTS (SELECT 1 FROM consent_scopes WHERE id = p_policy);
+  PERFORM becomuna_auth.publish_study_group_participation_policy(p_session, p_digest, p_class, p_policy, p_title);
+  IF wanted IS NULL OR length(wanted) NOT BETWEEN 25 AND 10000 THEN
+    RAISE EXCEPTION 'participation policy is not valid' USING ERRCODE='check_violation';
+  END IF;
+  IF known THEN
+    -- A repeat gets its first answer. Text is never added to a policy that
+    -- was published without it: guardians may have agreed to its name.
+    SELECT policy_text INTO kept FROM study_group_policy_texts WHERE consent_scope_id = p_policy;
+    IF kept IS DISTINCT FROM wanted THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN p_policy;
+  END IF;
+  INSERT INTO study_group_policy_texts(consent_scope_id, policy_text, text_digest, published_by)
+  VALUES (p_policy, wanted, encode(sha256(convert_to(wanted, 'UTF8')), 'hex'), actor_id);
+  -- A group whose policy has no text could never be agreed to, so it takes
+  -- this one, unless a guardian's permission already rests on the old one.
+  -- Locked first: a decision being recorded holds the group until it is kept.
+  PERFORM 1 FROM study_groups WHERE class_id = p_class AND state = 'active' ORDER BY id FOR UPDATE;
+  UPDATE study_groups g SET guardian_consent_scope_id = p_policy
+   WHERE g.class_id = p_class AND g.state = 'active' AND g.guardian_consent_scope_id <> p_policy
+     AND NOT EXISTS (SELECT 1 FROM study_group_policy_texts t WHERE t.consent_scope_id = g.guardian_consent_scope_id)
+     AND NOT EXISTS (SELECT 1 FROM consents c WHERE c.consent_scope_id = g.guardian_consent_scope_id
+       AND c.is_current AND c.decision = 'granted');
+  RETURN p_policy;
+END $$;
+
+-- What an organization manager published for a class, newest first.
+CREATE FUNCTION becomuna_auth.list_study_group_policies(p_session uuid, p_digest text, p_class uuid)
+RETURNS TABLE(policy_id uuid, title text, policy_text text, text_digest text, published_at timestamptz, active_groups integer)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE operation uuid; controller uuid;
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+  SELECT o.id, o.operator_id INTO operation, controller
+    FROM classes c JOIN deployments d ON d.id = c.deployment_id JOIN operations o ON o.id = d.operation_id
+   WHERE c.id = p_class;
+  IF controller IS NULL
+     OR NOT becomuna_auth.actor_has_organization_permission(controller, 'manage_organization') THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.require_workspace_operation(operation);
+  RETURN QUERY SELECT cs.id, cs.policy_version, t.policy_text, t.text_digest, cs.created_at,
+      (SELECT count(*)::integer FROM study_groups g WHERE g.guardian_consent_scope_id = cs.id AND g.state = 'active')
+    FROM consent_scopes cs JOIN entity_refs er ON er.id = cs.scope_id AND er.class_id = p_class
+    LEFT JOIN study_group_policy_texts t ON t.consent_scope_id = cs.id
+   WHERE cs.controller_id = controller AND cs.purpose = 'study_group_participation'
+   ORDER BY cs.created_at DESC, cs.id DESC;
+END $$;
+
+-- The guardian's existing queue, with the text each decision is about. Who may
+-- see a row is decided by that queue alone.
+CREATE FUNCTION becomuna_auth.list_study_group_guardian_policies(
+  p_session uuid, p_digest text, p_class uuid, p_limit integer DEFAULT 50, p_after uuid DEFAULT NULL
+) RETURNS TABLE(member_id uuid, group_id uuid, enrollment_id uuid, dependent_id uuid, group_title text,
+  policy_version text, consent_id uuid, decision text, participation_allowed boolean,
+  policy_text text, text_digest text, published_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT q.member_id, q.group_id, q.enrollment_id, q.dependent_id, q.group_title, q.policy_version,
+         q.consent_id, q.decision, q.participation_allowed, t.policy_text, t.text_digest, cs.created_at
+    FROM becomuna_auth.list_study_group_guardian_consents(p_session, p_digest, p_class, p_limit, p_after) q
+    JOIN public.study_groups g ON g.id = q.group_id
+    JOIN public.consent_scopes cs ON cs.id = g.guardian_consent_scope_id
+    LEFT JOIN public.study_group_policy_texts t ON t.consent_scope_id = cs.id
+   ORDER BY q.member_id
+$$;
+
+-- A guardian agrees to the text they were shown, by its digest. Withdrawing
+-- never depends on the text.
+CREATE FUNCTION becomuna_auth.decide_study_group_participation(
+  p_session uuid, p_digest text, p_class uuid, p_group uuid, p_enrollment uuid,
+  p_consent uuid, p_expected_head uuid, p_text_digest text, p_decision text
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE policy uuid; version text; shown text;
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+  -- Held until the decision is kept, so the policy cannot change meanwhile.
+  SELECT guardian_consent_scope_id INTO policy FROM study_groups
+   WHERE id = p_group AND class_id = p_class FOR SHARE;
+  SELECT cs.policy_version, t.text_digest INTO version, shown
+    FROM consent_scopes cs LEFT JOIN study_group_policy_texts t ON t.consent_scope_id = cs.id
+   WHERE cs.id = policy;
+  -- Checks who is asking first, so the answer below reaches guardians only.
+  PERFORM becomuna_auth.record_study_group_guardian_consent(
+    p_session, p_digest, p_class, p_group, p_enrollment, p_consent, p_expected_head, version, p_decision);
+  IF p_decision = 'granted' AND shown IS NULL THEN
+    RAISE EXCEPTION 'participation policy has no text' USING ERRCODE='check_violation';
+  END IF;
+  IF p_decision = 'granted' AND p_text_digest IS DISTINCT FROM shown THEN
+    RAISE EXCEPTION 'participation policy changed' USING ERRCODE='serialization_failure';
+  END IF;
+  RETURN p_consent;
+END $$;
+
+-- Every decision made for a child in this class, with the text it was about.
+CREATE FUNCTION becomuna_auth.list_study_group_consent_history(
+  p_session uuid, p_digest text, p_class uuid, p_dependent uuid
+) RETURNS TABLE(consent_id uuid, policy_version text, policy_text text, text_digest text,
+  decision text, recorded_at timestamptz, is_current boolean, decided_by_me boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_command_actor(p_session, p_digest); operation uuid;
+BEGIN
+  SELECT d.operation_id INTO operation FROM classes c JOIN deployments d ON d.id = c.deployment_id WHERE c.id = p_class;
+  IF operation IS NULL
+     OR NOT EXISTS (SELECT 1 FROM class_enrollments ce WHERE ce.class_id = p_class AND ce.person_id = p_dependent)
+     OR NOT EXISTS (SELECT 1 FROM guardian_authorities ga WHERE ga.guardian_id = v_actor AND ga.dependent_id = p_dependent
+       AND ga.scope @> '{"instruction":true}'::jsonb AND ga.valid_from <= now()
+       AND (ga.valid_to IS NULL OR ga.valid_to > now()) AND ga.revoked_at IS NULL) THEN
+    RAISE EXCEPTION 'guardian authority unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.require_workspace_operation(operation);
+  RETURN QUERY SELECT c.id, cs.policy_version, t.policy_text, t.text_digest, c.decision, c.recorded_at, c.is_current,
+      c.actor_id = v_actor
+    FROM consents c JOIN consent_scopes cs ON cs.id = c.consent_scope_id
+    JOIN entity_refs er ON er.id = cs.scope_id AND er.class_id = p_class
+    LEFT JOIN study_group_policy_texts t ON t.consent_scope_id = cs.id
+   WHERE c.subject_id = p_dependent AND cs.purpose = 'study_group_participation'
+   ORDER BY c.recorded_at DESC, c.is_current DESC, c.id;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.publish_study_group_policy(uuid,text,uuid,uuid,text,text),
+  becomuna_auth.list_study_group_policies(uuid,text,uuid),
+  becomuna_auth.list_study_group_guardian_policies(uuid,text,uuid,integer,uuid),
+  becomuna_auth.decide_study_group_participation(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text),
+  becomuna_auth.list_study_group_consent_history(uuid,text,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.publish_study_group_policy(uuid,text,uuid,uuid,text,text),
+  becomuna_auth.list_study_group_policies(uuid,text,uuid),
+  becomuna_auth.list_study_group_guardian_policies(uuid,text,uuid,integer,uuid),
+  becomuna_auth.decide_study_group_participation(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text),
+  becomuna_auth.list_study_group_consent_history(uuid,text,uuid,uuid) TO becomuna_app;
+
+-- forward/0254-website-renderer-1-25.sql
+-- Successor to 0213: trust the website-templates reference renderer 1.25.0.
+--
+-- Becomuna pins renderer 1.25.0 (website-templates 69524dbe, reference-1.25.0
+-- manifest d42fe116), which draws the host pages of published websites. The API
+-- installs packs only byte-identical to its pinned bundle; this function
+-- independently refuses any other release identity. The releases trusted before
+-- stay trusted, so an API still pinned to 1.23.0 keeps installing until the one
+-- that pins 1.25.0 is deployed. 1.24.0 was never pinned and is not trusted. It
+-- only widens the trusted set.
+
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_trusted_template_release(p_contract jsonb)
+RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path TO public, pg_temp
+AS $$
+  SELECT p_contract->>'kind' = 'becomuna-website-pack/v2'
+    AND (p_contract->'release'->>'id',
+         p_contract->'release'->>'version',
+         p_contract->'release'->>'sourceRevision',
+         p_contract->'release'->>'manifestSha256') IN (
+      ('website-templates-reference', '1.16.0',
+       '136004abd40d73dac6a9a5d7161ecd9b95c68056',
+       '6c2c37eb46eb1c7e17e0155fd171b12a2525c02234313d9f8aaa5604eea4415e'),
+      ('website-templates-reference', '1.17.0',
+       '2ccf1ac2ace1f0824f1a5d01f057e051bf7895c7',
+       '3aac4173fd40de622f1fbfe4cca10f99a9ce853a313db4da23c77809fcf00791'),
+      ('website-templates-reference', '1.20.0',
+       'f4b5cd7daabae4f3c84bc7f1a54b7feabf604a97',
+       '3df74a32a5c46ddfb59a3593e94586cd5353213fc63f80754194b9367b89e7de'),
+      ('website-templates-reference', '1.21.0',
+       '3026418718dab26fa213e72db58c9809946b1940',
+       '26ae29804e9cc7a88152aa78761808d1ef2ebb01e855c83bb88e2d574f57ffa3'),
+      ('website-templates-reference', '1.22.0',
+       '19eb501d21c74a76cf2f1bb914b1127518167657',
+       '85dfdf823bd04e02b7443b277988b38c4a699c7457baf1890afa64148eb983cf'),
+      ('website-templates-reference', '1.23.0',
+       '57b05ebbd3709ebe3d98f7087b194b39a1589e00',
+       'd6a158cc1dba9a9c57906a6ff1e10494c88a253a14cea505356e6857093c8cd5'),
+      ('website-templates-reference', '1.25.0',
+       '69524dbeaba31d94b905d6bcb967a100cf26050d',
+       'd42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2')
+    )
+    AND coalesce(p_contract->'release'->>'fileSha256', '') ~ '^[a-f0-9]{64}$'
+    AND coalesce(p_contract->>'packSha256', '') ~ '^[a-f0-9]{64}$'
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_trusted_template_release(jsonb) FROM PUBLIC;
+
+-- forward/0255-website-design-catalog-1-25.sql
+-- 0255-website-design-catalog-1-25: the website design catalog ships with the release.
+--
+-- Registers the 11 becomuna-website-pack/v2 design packs of the pinned
+-- website-templates-reference 1.25.0 release (manifest d42fe116,
+-- source 69524dbe) as published templates, so Launch Studio's
+-- Choose Wireframe step offers them without a separate install. Each pack is the
+-- contract the install route accepts, generated by scripts/website-design-catalog.mjs,
+-- and must pass ws06_trusted_template_release. As in ws06_register_installed_template_pack
+-- (0108), a pack already published for the same file, renderer and release is left as it
+-- is, so a later install of this release replays; a newly registered version retires
+-- the pack's other published becomuna-website-pack/v2 versions. Ids derive from the
+-- pack and its contract. No existing row is removed.
+
+DO $$
+DECLARE
+  pack record;
+  template uuid;
+  next_revision integer;
+BEGIN
+  FOR pack IN
+    SELECT * FROM jsonb_to_recordset($catalog$[{"code":"atlas","displayName":"Atlas","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.25.0","bundleManifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","adapterSha256":"db46b02bc516171612a9da0709a567aa65a3fbcb6c5d8ae932944c1dc944d49c","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.25.0","sourceRevision":"69524dbeaba31d94b905d6bcb967a100cf26050d","manifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","fileSha256":"a57ffc353a2805df54758d17dda25bb14c21ae00462185c5d83f23ca035ad8a5"},"pack":{"format":"website-templates-pack/v1","id":"atlas","version":"1.1.0","displayName":"Atlas","principle":"Discovery and retrieval","origin":"extension","patterns":{"home":"home-atlas","landing":"landing-conversion","category":"category-index","collection":"collection-list","detail":"detail-structured","editorial":"editorial-longform","directory":"directory-list","contact":"contact-directory","form":"form-single","schedule":"schedule-agenda","search":"search-scoped","comparison":"comparison-matrix","multimedia":"multimedia-library","information":"information-faq","campaign":"campaign-seasonal"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["practical","restrained"],"priorities":["discovery","wayfinding","decision"],"conversionGoals":["informational","enrollment"]},"presentation":{"fonts":["Inter","Inter"],"masthead":"search","heroTone":"discovery","card":"rows","radius":"6px","spacing":"1","displayScale":"1","variants":{"search":"prominent","heroHeading":"compact","list":"centered"}}},"packSha256":"f5dbdb57338faaf8ce622f2edb125845e459cd76875026d6ce0196897779a84a"}},{"code":"bright","displayName":"Bright Futures","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.25.0","bundleManifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","adapterSha256":"db46b02bc516171612a9da0709a567aa65a3fbcb6c5d8ae932944c1dc944d49c","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.25.0","sourceRevision":"69524dbeaba31d94b905d6bcb967a100cf26050d","manifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","fileSha256":"c164c78aae0125d05260fc728fa746abf13b4a461d89c99e8abebda70b593477"},"pack":{"format":"website-templates-pack/v1","id":"bright","version":"1.1.0","displayName":"Bright Futures","principle":"Expressive and approachable","origin":"incumbent-inspired","patterns":{"home":"home-bright","landing":"landing-split","category":"category-tiles","collection":"collection-grid","detail":"detail-split","editorial":"editorial-feature","directory":"directory-portrait","contact":"contact-split","form":"form-single","schedule":"schedule-agenda","search":"search-scoped","comparison":"comparison-cards","multimedia":"multimedia-library","information":"information-faq","campaign":"campaign-seasonal"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["welcoming","expressive","energetic"],"priorities":["participation","discovery"],"conversionGoals":["participation","enrollment","inquiry"]},"presentation":{"fonts":["Fredoka","Inter"],"masthead":"expressive","heroTone":"playful","card":"tiles","radius":"24px","spacing":"1.25","displayScale":"1.12","variants":{"button":"pill-accent","heroHeading":"large","cardSurface":"elevated"}}},"packSha256":"048fbb4b6df1b0a1b12a522820bac6fe398db1625e71840b17c650fe4b6a1575"}},{"code":"campus","displayName":"Campus","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.25.0","bundleManifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","adapterSha256":"db46b02bc516171612a9da0709a567aa65a3fbcb6c5d8ae932944c1dc944d49c","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.25.0","sourceRevision":"69524dbeaba31d94b905d6bcb967a100cf26050d","manifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","fileSha256":"9b41a8df550e6d49b7cf1e9b6ce208c4858d0d21fbbd3cbe2b7d6cdb15aa0581"},"pack":{"format":"website-templates-pack/v1","id":"campus","version":"1.1.0","displayName":"Campus","principle":"Visual journal","origin":"incumbent-inspired","patterns":{"home":"home-campus","landing":"landing-narrative","category":"category-editorial","collection":"collection-editorial","detail":"detail-editorial","editorial":"editorial-magazine","directory":"directory-portrait","contact":"contact-location","form":"form-single","schedule":"schedule-calendar","search":"search-unified","comparison":"comparison-cards","multimedia":"multimedia-library","information":"information-resource","campaign":"campaign-seasonal"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["welcoming","expressive"],"priorities":["storytelling","media","reading"],"conversionGoals":["informational","participation"]},"presentation":{"fonts":["Merriweather","Lato"],"masthead":"journal","heroTone":"mosaic","card":"mosaic","radius":"8px","spacing":"1.1","displayScale":"1.06","variants":{"width":"journal","heroGrid":"balanced","collection":"mosaic"}}},"packSha256":"28cd0b01e3e2604c09ff84f40961f639d2dbd544c8d361a25638914a5b3acde0"}},{"code":"classic","displayName":"Classic","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.25.0","bundleManifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","adapterSha256":"db46b02bc516171612a9da0709a567aa65a3fbcb6c5d8ae932944c1dc944d49c","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.25.0","sourceRevision":"69524dbeaba31d94b905d6bcb967a100cf26050d","manifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","fileSha256":"2e0dbab29e6ccfc1bdc14db0b45f5d76cfcb252ade11ccedbe148a3c756a1af6"},"pack":{"format":"website-templates-pack/v1","id":"classic","version":"1.1.0","displayName":"Classic","principle":"Formal and structured","origin":"incumbent-inspired","patterns":{"home":"home-classic","landing":"landing-conversion","category":"category-index","collection":"collection-grouped","detail":"detail-structured","editorial":"editorial-longform","directory":"directory-grouped","contact":"contact-directory","form":"form-single","schedule":"schedule-calendar","search":"search-scoped","comparison":"comparison-matrix","multimedia":"multimedia-library","information":"information-resource","campaign":"campaign-impact"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["formal","scholarly","restrained"],"priorities":["credibility","wayfinding"],"conversionGoals":["informational","inquiry","enrollment"]},"presentation":{"fonts":["Libre Baskerville","Libre Franklin"],"masthead":"classic","heroTone":"institutional","card":"pillars","radius":"4px","spacing":"1.05","displayScale":"1.02","variants":{"mastheadEdge":"accent","intro":"centered-ruled","pillar":"centered"}}},"packSha256":"c8c7c4b684264ca4da1a42ad4e442a7195af973b0a5ed80f14b79217db6e28fd"}},{"code":"commons","displayName":"Commons","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.25.0","bundleManifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","adapterSha256":"db46b02bc516171612a9da0709a567aa65a3fbcb6c5d8ae932944c1dc944d49c","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.25.0","sourceRevision":"69524dbeaba31d94b905d6bcb967a100cf26050d","manifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","fileSha256":"5169aeedb636035caf6bbbc9886877fd5b691bff315b0a2c902adbf7f14367d0"},"pack":{"format":"website-templates-pack/v1","id":"commons","version":"1.1.0","displayName":"Commons","principle":"Destinations and hierarchy","origin":"extension","patterns":{"home":"home-commons","landing":"landing-split","category":"category-index","collection":"collection-grouped","detail":"detail-structured","editorial":"editorial-magazine","directory":"directory-grouped","contact":"contact-location","form":"form-split","schedule":"schedule-calendar","search":"search-unified","comparison":"comparison-cards","multimedia":"multimedia-library","information":"information-resource","campaign":"campaign-impact"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["welcoming","practical"],"priorities":["wayfinding","discovery","participation"],"conversionGoals":["participation","inquiry","informational"]},"presentation":{"fonts":["Public Sans","Public Sans"],"masthead":"hub","heroTone":"hub","card":"destinations","radius":"12px","spacing":"1.15","displayScale":"1.03","variants":{"support":"destination","collection":"grouped-grid"}}},"packSha256":"e7d8f1edb256f15f174e386531e8b6c76f7f83a3a4f78c80c251df91a4bac011"}},{"code":"community","displayName":"Community","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.25.0","bundleManifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","adapterSha256":"db46b02bc516171612a9da0709a567aa65a3fbcb6c5d8ae932944c1dc944d49c","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.25.0","sourceRevision":"69524dbeaba31d94b905d6bcb967a100cf26050d","manifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","fileSha256":"6921a12d573e007be608b50da694ba052cc51b6a1216c27914ea78390d89ddce"},"pack":{"format":"website-templates-pack/v1","id":"community","version":"1.1.0","displayName":"Community","principle":"Relational and welcoming","origin":"incumbent-inspired","patterns":{"home":"home-community","landing":"landing-narrative","category":"category-featured","collection":"collection-grouped","detail":"detail-split","editorial":"editorial-feature","directory":"directory-featured","contact":"contact-split","form":"form-split","schedule":"schedule-agenda","search":"search-unified","comparison":"comparison-cards","multimedia":"multimedia-library","information":"information-faq","campaign":"campaign-impact"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["welcoming","expressive"],"priorities":["participation","storytelling"],"conversionGoals":["participation","inquiry","enrollment"]},"presentation":{"fonts":["Nunito Sans","Nunito"],"masthead":"community","heroTone":"warm","card":"soft","radius":"16px","spacing":"1.2","displayScale":"1.05","variants":{"alignment":"centered","cardSurface":"tinted"}}},"packSha256":"3d30fc4dbe69da5ed3556da959ba68b9ee2524b12473c3f64650b2b1aa17e096"}},{"code":"focus","displayName":"Focus","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.25.0","bundleManifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","adapterSha256":"db46b02bc516171612a9da0709a567aa65a3fbcb6c5d8ae932944c1dc944d49c","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.25.0","sourceRevision":"69524dbeaba31d94b905d6bcb967a100cf26050d","manifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","fileSha256":"434eb566c06212e5c918bf2e7f546609e6dc9be935836d485d69a6636dc1c2e0"},"pack":{"format":"website-templates-pack/v1","id":"focus","version":"1.1.0","displayName":"Focus","principle":"Decision and action","origin":"extension","patterns":{"home":"home-focus","landing":"landing-conversion","category":"category-tiles","collection":"collection-grid","detail":"detail-product","editorial":"editorial-multimedia","directory":"directory-featured","contact":"contact-split","form":"form-guided","schedule":"schedule-agenda","search":"search-scoped","comparison":"comparison-matrix","multimedia":"multimedia-player","information":"information-faq","campaign":"campaign-seasonal"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["practical","energetic"],"priorities":["decision","participation","discovery"],"conversionGoals":["enrollment","participation","inquiry"]},"presentation":{"fonts":["DM Sans","DM Sans"],"masthead":"action","heroTone":"offering","card":"product","radius":"8px","spacing":"1","displayScale":"1.04","variants":{"detail":"top-aligned","button":"block","factSurface":"accent"}}},"packSha256":"08543a5effdbb329cc917ab7c519d71e60596829f7f3f7f7d6ab2b8a643de228"}},{"code":"folio","displayName":"Folio","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.25.0","bundleManifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","adapterSha256":"db46b02bc516171612a9da0709a567aa65a3fbcb6c5d8ae932944c1dc944d49c","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.25.0","sourceRevision":"69524dbeaba31d94b905d6bcb967a100cf26050d","manifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","fileSha256":"52fa5d57c64f04f700c9eb75b06e809bb5475d2603f72cf6d23976b01c4d1209"},"pack":{"format":"website-templates-pack/v1","id":"folio","version":"1.1.0","displayName":"Folio","principle":"Reading and curation","origin":"extension","patterns":{"home":"home-folio","landing":"landing-narrative","category":"category-editorial","collection":"collection-editorial","detail":"detail-editorial","editorial":"editorial-longform","directory":"directory-list","contact":"contact-directory","form":"form-single","schedule":"schedule-agenda","search":"search-unified","comparison":"comparison-cards","multimedia":"multimedia-library","information":"information-resource","campaign":"campaign-impact"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["scholarly","restrained"],"priorities":["reading","storytelling","credibility"],"conversionGoals":["informational","inquiry"]},"presentation":{"fonts":["Newsreader","Inter"],"masthead":"minimal","heroTone":"typographic","card":"typographic","radius":"0","spacing":"1.2","displayScale":"1.1","variants":{"width":"reading","article":"reading","itemHeading":"display"}}},"packSha256":"862fe987c9d5316c82b314a288cfa284cf03505d48224f063c24109cdc5aa593"}},{"code":"heritage","displayName":"Heritage","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.25.0","bundleManifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","adapterSha256":"db46b02bc516171612a9da0709a567aa65a3fbcb6c5d8ae932944c1dc944d49c","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.25.0","sourceRevision":"69524dbeaba31d94b905d6bcb967a100cf26050d","manifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","fileSha256":"6cd02180e068f5609fcd477ccd1201899d72fd1d1205b6ba1bf08f1040959e57"},"pack":{"format":"website-templates-pack/v1","id":"heritage","version":"1.1.0","displayName":"Heritage","principle":"Editorial institutional","origin":"incumbent-inspired","patterns":{"home":"home-heritage","landing":"landing-split","category":"category-editorial","collection":"collection-editorial","detail":"detail-editorial","editorial":"editorial-longform","directory":"directory-featured","contact":"contact-split","form":"form-single","schedule":"schedule-agenda","search":"search-unified","comparison":"comparison-cards","multimedia":"multimedia-library","information":"information-resource","campaign":"campaign-impact"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["formal","scholarly","restrained"],"priorities":["credibility","storytelling","reading"],"conversionGoals":["informational","inquiry","enrollment"]},"presentation":{"fonts":["Lora","Source Sans 3"],"masthead":"heritage","heroTone":"editorial","card":"editorial","radius":"2px","spacing":"1.15","displayScale":"1.08","variants":{"width":"editorial","heroGrid":"ruled","display":"semibold","cardSurface":"accent-edge"}}},"packSha256":"f5554838df7089ce0eb224ff06637606c784f0a549122010c36501112fc4c40d"}},{"code":"modern","displayName":"Modern","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.25.0","bundleManifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","adapterSha256":"db46b02bc516171612a9da0709a567aa65a3fbcb6c5d8ae932944c1dc944d49c","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.25.0","sourceRevision":"69524dbeaba31d94b905d6bcb967a100cf26050d","manifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","fileSha256":"a7db1248ecb597fa074d8a0af74b0c1a3e6484d95f8f834524e6835c1a6604b1"},"pack":{"format":"website-templates-pack/v1","id":"modern","version":"1.1.0","displayName":"Modern","principle":"Task-first workspace","origin":"incumbent-inspired","patterns":{"home":"home-modern","landing":"landing-conversion","category":"category-index","collection":"collection-faceted","detail":"detail-structured","editorial":"editorial-multimedia","directory":"directory-list","contact":"contact-directory","form":"form-guided","schedule":"schedule-calendar","search":"search-scoped","comparison":"comparison-matrix","multimedia":"multimedia-player","information":"information-resource","campaign":"campaign-seasonal"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["practical","energetic"],"priorities":["discovery","decision","wayfinding"],"conversionGoals":["informational","enrollment"]},"presentation":{"fonts":["IBM Plex Sans","IBM Plex Sans"],"masthead":"compact","heroTone":"workspace","card":"dense","radius":"4px","spacing":"1","displayScale":"1","variants":{"width":"wide","heroGrid":"sidebar","support":"three-column","itemSurface":"outlined"}}},"packSha256":"7cd78f012517cbe758fca5c68641c34976d988bdba2ae640cbc8b2a4209995de"}},{"code":"summit","displayName":"Summit","contract":{"kind":"becomuna-website-pack/v2","renderer":{"version":"1.25.0","bundleManifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","adapterSha256":"db46b02bc516171612a9da0709a567aa65a3fbcb6c5d8ae932944c1dc944d49c","verifierSha256":"821adc79bc9bb874794e2821c6df9769e84eabb36e3f95c5bc1c1fe97fc8cb61","identitySha256":"a4f9b5ba953ccbfa412e9430fc1e32f805e440ef147a92ffadb38161e515c51d"},"release":{"id":"website-templates-reference","version":"1.25.0","sourceRevision":"69524dbeaba31d94b905d6bcb967a100cf26050d","manifestSha256":"d42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2","fileSha256":"f9258482c1dc9cf36e0c9aab5f1c45c8a2da46fcf2e435e00a5c7e7f29916544"},"pack":{"format":"website-templates-pack/v1","id":"summit","version":"1.1.0","displayName":"Summit","principle":"Immersive narrative","origin":"incumbent-inspired","patterns":{"home":"home-summit","landing":"landing-immersive","category":"category-featured","collection":"collection-cinematic","detail":"detail-immersive","editorial":"editorial-feature","directory":"directory-featured","contact":"contact-location","form":"form-split","schedule":"schedule-agenda","search":"search-unified","comparison":"comparison-cards","multimedia":"multimedia-player","information":"information-faq","campaign":"campaign-impact"},"contractVersion":"reference-1.1.0","recommendationMetadata":{"purpose":"recommendation-only","note":"Advisory DNA tags; does not control rendering or page dispatch.","personality":["aspirational","expressive"],"priorities":["storytelling","media","credibility"],"conversionGoals":["participation","enrollment"]},"presentation":{"fonts":["Playfair Display","Inter"],"masthead":"immersive","heroTone":"cinematic","card":"cinematic","radius":"0","spacing":"1.1","displayScale":"1.15","variants":{"width":"bleed","heroFrame":"immersive"}}},"packSha256":"7cbabc6856088923366cb7ad89d9df5b73a98ab17d93589d87046c2b5918176e"}}]$catalog$::jsonb)
+      AS p(code text, "displayName" text, contract jsonb)
+  LOOP
+    IF NOT becomuna_auth.ws06_trusted_template_release(pack.contract)
+      OR pack.contract->'pack'->>'id' IS DISTINCT FROM pack.code THEN
+      RAISE EXCEPTION 'untrusted design pack %', pack.code USING ERRCODE = '23514';
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM website_template_versions v
+      JOIN website_templates t ON t.id = v.template_id
+      WHERE t.code = pack.code AND v.state = 'published'
+        AND v.contract->'release'->>'fileSha256' = pack.contract->'release'->>'fileSha256'
+        AND v.contract->'renderer' = pack.contract->'renderer'
+        AND v.contract->'release' = pack.contract->'release'
+    ) THEN
+      CONTINUE;
+    END IF;
+    INSERT INTO website_templates(id, code, name)
+    VALUES (md5('becomuna-design:' || pack.code)::uuid, pack.code, pack."displayName")
+    ON CONFLICT (code) DO NOTHING;
+    SELECT id INTO template FROM website_templates WHERE code = pack.code;
+    SELECT coalesce(max(revision), 0) + 1 INTO next_revision
+    FROM website_template_versions WHERE template_id = template;
+    INSERT INTO website_template_versions(id, template_id, revision, contract, state)
+    VALUES (
+      md5('becomuna-design:' || pack.code || ':' || md5(pack.contract::text))::uuid,
+      template, next_revision, pack.contract, 'published'
+    );
+    UPDATE website_template_versions v
+    SET state = 'retired'
+    WHERE v.template_id = template
+      AND v.id <> md5('becomuna-design:' || pack.code || ':' || md5(pack.contract::text))::uuid
+      AND v.state = 'published'
+      AND v.contract->>'kind' = 'becomuna-website-pack/v2';
+  END LOOP;
+END
+$$;
+
+-- forward/0256-notification-follow-through.sql
+-- WS-COMMUNICATIONS notification follow-through (migration
+-- 0256-notification-follow-through). Applied after
+-- 0255-website-design-catalog-1-25.
+-- Opening a conversation reads its notices, so the bell and email stop
+-- reporting what a person has already seen. A person can put a notice off until
+-- later, and mute one conversation or one class. Neither changes who may open
+-- anything, and only updates (the activity class) can be muted.
+
+ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS snoozed_until timestamptz;
+COMMENT ON COLUMN public.notifications.snoozed_until IS
+  'Hidden from its reader until this moment, then listed as if it had just arrived';
+
+CREATE TABLE public.notification_mutes (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  person_id uuid NOT NULL REFERENCES public.persons(id),
+  subject_kind text NOT NULL,
+  subject_id uuid NOT NULL,
+  CONSTRAINT notification_mutes_subject_kind_allowed CHECK (subject_kind IN ('conversation', 'class')),
+  CONSTRAINT notification_mutes_person_subject_key UNIQUE (person_id, subject_kind, subject_id)
+);
+COMMENT ON TABLE public.notification_mutes IS 'A conversation or class whose updates a person silenced';
+REVOKE ALL ON public.notification_mutes FROM PUBLIC, becomuna_app;
+
+-- The conversation or class a notice can be muted by. Private messages belong
+-- to their conversation even inside a class; missing work is not an update, so
+-- it is never muted.
+CREATE FUNCTION becomuna_auth.notification_mute_subject(p_kind text, p_payload jsonb)
+RETURNS TABLE(subject_kind text, subject_id uuid)
+LANGUAGE sql IMMUTABLE SET search_path=pg_catalog, pg_temp AS $$
+  SELECT s.subject_kind, s.subject_id::uuid
+  FROM (SELECT
+    CASE WHEN p_kind = 'message' THEN 'conversation' ELSE 'class' END AS subject_kind,
+    CASE WHEN p_kind = 'message' THEN p_payload->>'threadId' ELSE p_payload->>'classId' END AS subject_id
+  ) s
+  WHERE s.subject_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    AND ((p_kind = 'message' AND p_payload->>'source' IN ('private_message', 'private_class_message'))
+      OR (p_kind = 'announcement' AND p_payload->>'source' = 'class_announcement')
+      OR (p_kind = 'academic' AND p_payload->>'source' = 'grade' AND p_payload->>'event' <> 'missing'))
+$$;
+
+CREATE FUNCTION becomuna_auth.notification_muted(p_person uuid, p_kind text, p_payload jsonb)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM becomuna_auth.notification_mute_subject(p_kind, p_payload) s
+    JOIN public.notification_mutes m ON m.person_id = p_person
+      AND m.subject_kind = s.subject_kind AND m.subject_id = s.subject_id)
+$$;
+
+-- A muted notice is kept, already read: it is in the list, but it is not
+-- counted, emailed or pushed.
+CREATE FUNCTION becomuna_auth.apply_notification_mute() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF becomuna_auth.notification_muted(NEW.person_id, NEW.kind, NEW.payload) THEN NEW.state := 'read'; END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER notifications_apply_mute BEFORE INSERT ON public.notifications
+  FOR EACH ROW WHEN (NEW.state = 'unread') EXECUTE FUNCTION becomuna_auth.apply_notification_mute();
+
+-- Reading a message anywhere reads its notice.
+CREATE FUNCTION becomuna_auth.read_message_notifications() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+BEGIN
+  UPDATE public.notifications n SET state = 'read', snoozed_until = NULL
+  FROM seen WHERE n.person_id = seen.person_id AND n.state = 'unread' AND n.kind = 'message'
+    AND n.payload->>'source' IN ('private_message', 'private_class_message')
+    AND n.payload->>'messageId' = seen.message_id::text;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER communication_read_states_read_notifications AFTER INSERT ON public.communication_read_states
+  REFERENCING NEW TABLE AS seen
+  FOR EACH STATEMENT EXECUTE FUNCTION becomuna_auth.read_message_notifications();
+
+-- Notices of messages people had read before this migration.
+UPDATE public.notifications n SET state = 'read'
+FROM public.communication_read_states r
+WHERE r.person_id = n.person_id AND n.state = 'unread' AND n.kind = 'message'
+  AND n.payload->>'source' IN ('private_message', 'private_class_message')
+  AND n.payload->>'messageId' = r.message_id::text;
+
+-- The feed gains when a notice was put off to and whether its conversation or
+-- class is muted. A notice that has come back is dated when it came back.
+DROP FUNCTION becomuna_auth.my_notification_feed(integer, uuid, boolean);
+CREATE FUNCTION becomuna_auth.my_notification_feed(
+  p_limit integer, p_before uuid DEFAULT NULL, p_unread_only boolean DEFAULT false,
+  p_snoozed boolean DEFAULT false, p_notification uuid DEFAULT NULL
+) RETURNS TABLE(id uuid, kind text, state text, payload jsonb, created_at timestamptz,
+  snoozed_until timestamptz, muted boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.actor(); v_before_at timestamptz;
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Authenticated person required' USING ERRCODE='42501';
+  END IF;
+  IF p_limit IS NULL OR p_limit < 1 OR p_limit > 100 THEN
+    RAISE EXCEPTION 'Invalid page size' USING ERRCODE='22023';
+  END IF;
+  IF p_before IS NOT NULL THEN
+    SELECT greatest(n.created_at, n.snoozed_until) INTO v_before_at FROM public.notifications n
+    WHERE n.id = p_before AND n.person_id = v_actor;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Invalid cursor' USING ERRCODE='22023'; END IF;
+  END IF;
+  RETURN QUERY
+    SELECT n.id, n.kind, n.state, n.payload, n.created_at, n.snoozed_until,
+      becomuna_auth.notification_muted(v_actor, n.kind, n.payload)
+    FROM public.notifications n
+    WHERE n.person_id = v_actor
+      AND (p_notification IS NULL OR n.id = p_notification)
+      AND (p_notification IS NOT NULL
+        OR (coalesce(n.snoozed_until > now(), false) AND n.state <> 'archived') = coalesce(p_snoozed, false))
+      AND (NOT coalesce(p_unread_only, false) OR n.state = 'unread')
+      AND (p_before IS NULL OR (greatest(n.created_at, n.snoozed_until), n.id) < (v_before_at, p_before))
+    ORDER BY greatest(n.created_at, n.snoozed_until) DESC, n.id DESC
+    LIMIT p_limit;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.my_notification_feed(integer, uuid, boolean, boolean, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_notification_feed(integer, uuid, boolean, boolean, uuid) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.my_unread_notification_count() RETURNS integer
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.actor();
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Authenticated person required' USING ERRCODE='42501';
+  END IF;
+  RETURN (SELECT count(*)::integer FROM public.notifications n
+    WHERE n.person_id = v_actor AND n.state = 'unread' AND NOT coalesce(n.snoozed_until > now(), false));
+END $$;
+
+-- Deciding about a notice ends its snooze; one that already came back keeps its
+-- place in the list.
+CREATE OR REPLACE FUNCTION becomuna_auth.mark_my_notification_read(p_notification uuid) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  IF becomuna_auth.actor() IS NULL THEN
+    RAISE EXCEPTION 'Authenticated person required' USING ERRCODE='42501';
+  END IF;
+  UPDATE public.notifications n
+  SET state = 'read', snoozed_until = CASE WHEN n.snoozed_until <= now() THEN n.snoozed_until END
+  WHERE n.id = p_notification AND n.person_id = becomuna_auth.actor() AND n.state IN ('read', 'unread');
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Notification unavailable' USING ERRCODE='42501';
+  END IF;
+  RETURN p_notification;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.set_my_notification_state(p_notification uuid, p_state text)
+RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.actor();
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Authenticated person required' USING ERRCODE='42501';
+  END IF;
+  IF p_state IS NULL OR p_state NOT IN ('read', 'unread', 'archived') THEN
+    RAISE EXCEPTION 'Invalid notification state' USING ERRCODE='22023';
+  END IF;
+  UPDATE public.notifications n
+  SET state = p_state, snoozed_until = CASE WHEN n.snoozed_until <= now() THEN n.snoozed_until END
+  WHERE n.id = p_notification AND n.person_id = v_actor AND n.state IN ('read', 'unread');
+  IF NOT FOUND THEN
+    -- Repeating a dismissal succeeds; anything else on an archived or
+    -- foreign notification is concealed.
+    IF p_state = 'archived' AND EXISTS (SELECT 1 FROM public.notifications n
+      WHERE n.id = p_notification AND n.person_id = v_actor AND n.state = 'archived') THEN
+      RETURN p_notification;
+    END IF;
+    RAISE EXCEPTION 'Notification unavailable' USING ERRCODE='42501';
+  END IF;
+  RETURN p_notification;
+END $$;
+
+-- "Mark all as read" covers what the person sees, so a snoozed notice stays.
+CREATE OR REPLACE FUNCTION becomuna_auth.mark_all_my_notifications_read(p_through uuid DEFAULT NULL)
+RETURNS integer LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.actor(); v_at timestamptz; v_count integer;
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Authenticated person required' USING ERRCODE='42501';
+  END IF;
+  IF p_through IS NOT NULL THEN
+    SELECT greatest(n.created_at, n.snoozed_until) INTO v_at FROM public.notifications n
+    WHERE n.id = p_through AND n.person_id = v_actor;
+    IF NOT FOUND THEN
+      -- Concealed like any notification the actor does not own.
+      RAISE EXCEPTION 'Notification unavailable' USING ERRCODE='42501';
+    END IF;
+  END IF;
+  UPDATE public.notifications n SET state = 'read'
+  WHERE n.person_id = v_actor AND n.state = 'unread' AND NOT coalesce(n.snoozed_until > now(), false)
+    AND (p_through IS NULL OR (greatest(n.created_at, n.snoozed_until), n.id) <= (v_at, p_through));
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  RETURN v_count;
+END $$;
+
+-- Puts a notice off until a later moment, or shows it again now without one.
+CREATE FUNCTION becomuna_auth.snooze_my_notification(p_notification uuid, p_until timestamptz)
+RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.actor();
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Authenticated person required' USING ERRCODE='42501';
+  END IF;
+  IF p_until <= now() OR p_until > now() + interval '31 days' THEN
+    RAISE EXCEPTION 'Invalid snooze' USING ERRCODE='22023';
+  END IF;
+  UPDATE public.notifications n SET state = 'unread', snoozed_until = p_until
+  WHERE n.id = p_notification AND n.person_id = v_actor AND n.state IN ('read', 'unread');
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Notification unavailable' USING ERRCODE='42501';
+  END IF;
+  -- They have seen it in the app, so what reading would have skipped is skipped.
+  UPDATE public.notification_deliveries d SET state = 'suppressed'
+  FROM public.notifications n
+  WHERE d.notification_id = p_notification AND n.id = d.notification_id AND d.state = 'queued'
+    AND p_until IS NOT NULL
+    AND becomuna_auth.notification_class(n.kind, n.payload) IN ('action_required', 'activity');
+  RETURN p_notification;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.snooze_my_notification(uuid, timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.snooze_my_notification(uuid, timestamptz) TO becomuna_app;
+
+-- A person may mute only what has notified them, so an id says nothing about
+-- whether a conversation or class exists.
+CREATE FUNCTION becomuna_auth.set_my_notification_mute(p_kind text, p_subject uuid, p_muted boolean)
+RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.actor();
+BEGIN
+  IF v_actor IS NULL THEN
+    RAISE EXCEPTION 'Authenticated person required' USING ERRCODE='42501';
+  END IF;
+  IF p_kind IS NULL OR p_kind NOT IN ('conversation', 'class') OR p_subject IS NULL OR p_muted IS NULL THEN
+    RAISE EXCEPTION 'Invalid mute' USING ERRCODE='22023';
+  END IF;
+  IF NOT p_muted THEN
+    DELETE FROM public.notification_mutes m
+    WHERE m.person_id = v_actor AND m.subject_kind = p_kind AND m.subject_id = p_subject;
+    RETURN false;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.notifications n
+    CROSS JOIN LATERAL becomuna_auth.notification_mute_subject(n.kind, n.payload) s
+    WHERE n.person_id = v_actor AND s.subject_kind = p_kind AND s.subject_id = p_subject
+  ) THEN
+    RAISE EXCEPTION 'Notification unavailable' USING ERRCODE='42501';
+  END IF;
+  INSERT INTO public.notification_mutes(id, person_id, subject_kind, subject_id)
+  VALUES (gen_random_uuid(), v_actor, p_kind, p_subject)
+  ON CONFLICT (person_id, subject_kind, subject_id) DO NOTHING;
+  -- What is already waiting goes quiet too.
+  UPDATE public.notifications n SET state = 'read'
+  WHERE n.person_id = v_actor AND n.state = 'unread' AND n.snoozed_until IS NULL
+    AND EXISTS (SELECT 1 FROM becomuna_auth.notification_mute_subject(n.kind, n.payload) s
+      WHERE s.subject_kind = p_kind AND s.subject_id = p_subject);
+  RETURN true;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.set_my_notification_mute(text, uuid, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.set_my_notification_mute(text, uuid, boolean) TO becomuna_app;
+
+-- What the person muted. A conversation is named only while they are in it.
+CREATE FUNCTION becomuna_auth.my_notification_mutes()
+RETURNS TABLE(subject_kind text, subject_id uuid, title text, created_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+  SELECT m.subject_kind, m.subject_id,
+    CASE m.subject_kind
+      WHEN 'class' THEN (SELECT c.title FROM public.classes c WHERE c.id = m.subject_id)
+      ELSE (SELECT concat_ws(': ',
+          (SELECT nullif(becomuna_auth.thread_person_name(t.id, peer.person_id), 'Participant')
+            FROM public.communication_participants peer
+            WHERE t.thread_kind = 'private' AND peer.thread_id = t.id AND peer.person_id <> m.person_id LIMIT 1),
+          t.subject)
+        FROM public.communication_threads t
+        WHERE t.id = m.subject_id AND EXISTS (SELECT 1 FROM public.communication_participants own
+          WHERE own.thread_id = t.id AND own.person_id = m.person_id AND own.revoked_at IS NULL))
+    END, m.created_at
+  FROM public.notification_mutes m
+  WHERE m.person_id = becomuna_auth.actor()
+  ORDER BY m.created_at DESC, m.id
+  LIMIT 200
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.my_notification_mutes() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_notification_mutes() TO becomuna_app;
+
+-- Which notice an email is about, for its link. The id opens nothing by itself.
+CREATE FUNCTION becomuna_auth.notification_of_delivery(p_delivery uuid) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog, public, pg_temp AS $$
+  SELECT d.notification_id FROM public.notification_deliveries d WHERE d.id = p_delivery
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.notification_of_delivery(uuid) FROM PUBLIC, becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.notification_of_delivery(uuid)
+  TO becomuna_communications_worker, becomuna_api_email;
+
+REVOKE ALL ON FUNCTION becomuna_auth.notification_mute_subject(text, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.notification_muted(uuid, text, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.apply_notification_mute() FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.read_message_notifications() FROM PUBLIC;
+
+-- 0251 told the bell whom a notice is about. It now also says whose page to
+-- open: the one child a guardian's notice concerns, or the student a referral
+-- was about with the class they are taught in, or the session in the family's
+-- calendar. The rules for whom it answers
+-- are unchanged.
+DROP FUNCTION becomuna_auth.my_notification_learners(uuid[]);
+CREATE FUNCTION becomuna_auth.my_notification_learners(p_notifications uuid[])
+RETURNS TABLE(notification_id uuid, learner_name text, title text, class_title text,
+  learner_id uuid, class_id uuid, calendar_row_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  WITH mine AS (
+    SELECT n.id, n.person_id, n.kind, n.payload
+    FROM public.notifications n
+    WHERE n.id = ANY(p_notifications[1:100]) AND n.person_id = becomuna_auth.actor()
+  ), learner AS (
+    SELECT becomuna_auth.actor() AS id, NULL::text AS name
+    UNION
+    SELECT p.id, p.given_name FROM public.guardian_authorities ga
+    JOIN public.persons p ON p.id = ga.dependent_id
+    WHERE ga.guardian_id = becomuna_auth.actor() AND ga.revoked_at IS NULL AND ga.valid_from <= now()
+      AND (ga.valid_to IS NULL OR ga.valid_to > now())
+  )
+  SELECT n.id, learner.name, NULL::text, c.title, CASE WHEN learner.name IS NOT NULL THEN learner.id END, NULL::uuid, NULL::uuid
+  FROM mine n
+  CROSS JOIN learner
+  JOIN public.academic_student_records sr ON sr.person_id = learner.id
+  JOIN public.official_academic_grades g ON g.student_record_id = sr.id
+    AND n.id = md5('achievement-notification:report_card:' || (n.payload->>'event') || ':'
+      || g.id::text || ':' || n.person_id::text)::uuid
+  JOIN public.class_enrollments ce ON ce.id = g.class_enrollment_id
+  JOIN public.classes c ON c.id = ce.class_id
+  WHERE n.kind = 'academic' AND n.payload->>'source' = 'report_card'
+    AND (becomuna_auth.can_read_student_record(sr.id, g.operation_id)
+      OR becomuna_auth.can_guardian_read_achievement(sr.person_id, g.operation_id, 'academic_records'))
+  UNION ALL
+  SELECT n.id, learner.name, nullif(i.snapshot->>'title', ''), NULL,
+    CASE WHEN learner.name IS NOT NULL THEN learner.id END, NULL, NULL
+  FROM mine n
+  CROSS JOIN learner
+  JOIN public.credential_issuances i ON i.person_id = learner.id
+    AND n.id = md5('achievement-notification:learning_credential:' || (n.payload->>'event') || ':'
+      || i.id::text || ':' || n.person_id::text)::uuid
+  JOIN public.credential_versions v ON v.id = i.credential_version_id
+  LEFT JOIN public.classes c ON c.id = v.award_class_id
+  JOIN public.deployments d ON d.id = coalesce(v.award_deployment_id, c.deployment_id)
+  WHERE n.kind = 'academic' AND n.payload->>'source' = 'learning_credential'
+    AND (i.person_id = n.person_id
+      OR becomuna_auth.can_guardian_read_achievement(i.person_id, d.operation_id, 'credentials'))
+  UNION ALL
+  -- Whoever made the referral, while they still work with student support or
+  -- still teach the student. A teacher opens the student in the class they
+  -- share; a coordinator opens the student's support.
+  SELECT n.id, concat_ws(' ', p.given_name, p.family_name), NULL, NULL, p.id,
+    CASE WHEN NOT coordinator.covers THEN taught.class_id END, NULL
+  FROM mine n
+  JOIN public.support_referrals r ON r.id::text = n.payload->>'itemId' AND r.referred_by = n.person_id
+  JOIN public.persons p ON p.id = r.person_id
+  CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM public.entity_refs ref WHERE ref.kind = 'operation'
+      AND ref.operation_id = r.operation_id
+      AND becomuna_auth.actor_covers(ref.id, 'write_student_support')) AS covers) coordinator
+  LEFT JOIN LATERAL (SELECT a.class_id FROM public.class_staff_assignments a
+    JOIN public.class_enrollments e ON e.class_id = a.class_id AND e.person_id = r.person_id
+      AND e.operation_id = r.operation_id AND e.state = 'active' AND e.starts_at <= now()
+      AND (e.ends_at IS NULL OR e.ends_at > now())
+    WHERE a.person_id = n.person_id
+      AND a.role IN ('teacher', 'instructor', 'tutor', 'assistant', 'facilitator')
+      AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+    ORDER BY e.starts_at DESC, a.class_id LIMIT 1) taught ON true
+  WHERE n.kind = 'workflow' AND n.payload->>'event' = 'support.referral.answered'
+    AND (coordinator.covers OR taught.class_id IS NOT NULL)
+  UNION ALL
+  -- Whoever asked to lift the hold, while they may still open custody holds.
+  SELECT n.id, concat_ws(' ', p.given_name, p.family_name), NULL, NULL, p.id, NULL, NULL
+  FROM mine n
+  JOIN public.custody_hold_releases r ON r.id::text = n.payload->>'itemId' AND r.requested_by = n.person_id
+  JOIN public.custody_holds ch ON ch.id = r.hold_id
+  JOIN public.persons p ON p.id = ch.dependent_id
+  JOIN public.operations o ON o.id = r.operation_id AND o.status = 'active'
+  WHERE n.kind = 'workflow' AND n.payload->>'event' = 'custody.release.decided'
+    AND (EXISTS (SELECT 1 FROM public.entity_refs ref WHERE ref.kind = 'operation'
+        AND ref.operation_id = o.id AND becomuna_auth.actor_covers(ref.id, 'write_safeguarding'))
+      OR becomuna_auth.has_role_permission(o.id, NULL, NULL, 'write_safeguarding')
+      OR becomuna_auth.actor_has_organization_permission(o.operator_id, 'write_safeguarding'))
+    AND NOT becomuna_auth.safeguarding_left_out(n.person_id, ch.dependent_id, NULL)
+  UNION ALL
+  -- Every child of this guardian in the class, by the rule that chose whom to
+  -- tell (calendar_notice_recipients).
+  SELECT n.id, string_agg(DISTINCT p.given_name, ' and '), NULL, c.title,
+    CASE WHEN count(DISTINCT p.id) = 1 THEN min(p.id::text)::uuid END, c.id,
+    -- The session as my_family_calendar lists it for that child.
+    CASE WHEN count(DISTINCT p.id) = 1
+      THEN md5('family-calendar:' || min(p.id::text) || ':' || e.id::text)::uuid END
+  FROM mine n
+  JOIN public.class_sessions s ON s.event_id::text = n.payload->>'eventId'
+  JOIN public.classes c ON c.id = s.class_id
+  JOIN public.calendar_events e ON e.id = s.event_id
+  JOIN public.calendars cal ON cal.id = e.calendar_id
+  JOIN public.class_enrollments ce ON ce.class_id = s.class_id AND ce.state = 'active'
+    AND ce.starts_at <= e.starts_at AND (ce.ends_at IS NULL OR ce.ends_at > e.starts_at)
+  JOIN learner ON learner.id = ce.person_id AND learner.name IS NOT NULL
+  JOIN public.persons p ON p.id = ce.person_id
+  WHERE n.payload->>'context' = 'class_session' AND (n.payload->>'family')::boolean
+    AND ((n.kind = 'workflow' AND n.payload->>'event' = 'calendar.event.changed')
+      OR (n.kind = 'reminder' AND n.payload->>'source' = 'calendar_reminder'))
+    AND n.person_id IN (
+      SELECT becomuna_auth.notification_guardians(ce.person_id, ce.operation_id, 'attendance')
+      UNION
+      SELECT becomuna_auth.notification_guardians(ce.person_id, ce.operation_id, 'enrollment'))
+    AND NOT becomuna_auth.calendar_person_is_adult(ce.person_id, ce.operation_id, e.starts_at, cal.timezone)
+  GROUP BY n.id, c.id, c.title, e.id
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.my_notification_learners(uuid[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_notification_learners(uuid[]) TO becomuna_app;
+
+-- forward/0257-end-wrong-parent-link.sql
+-- Removing a parent who is not the parent. Someone at a mistyped address could
+-- approve a teenager and only they could end it. Now the teenager can, until a
+-- school confirms the relationship, and so can staff who confirm guardians.
+
+-- A learner may have a new declared guardian once the earlier link has ended.
+ALTER TABLE guardian_declarations DROP CONSTRAINT guardian_declarations_dependent_id_key;
+CREATE INDEX guardian_declarations_dependent_id ON guardian_declarations (dependent_id);
+
+-- Whether someone a learner or guardian named themselves still acts for them.
+CREATE FUNCTION becomuna_auth.declared_guardian_linked(p_person uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM guardian_declarations d
+      JOIN guardian_authorities a ON a.id = COALESCE(d.confirmed_authority_id, d.authority_id)
+     WHERE d.dependent_id = p_person AND a.revoked_at IS NULL AND (a.valid_to IS NULL OR a.valid_to > now()))
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.declared_guardian_linked(uuid) FROM PUBLIC;
+
+-- Who may end a guardian's authority: whoever verified it; the learner, for a
+-- guardian no school has confirmed, unless that guardian holds the learner's
+-- sign-in; and staff who may confirm it, or who may confirm all it covers at
+-- the school that did.
+CREATE FUNCTION becomuna_auth.actor_ends_guardian_authority(p_authority uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $$
+  SELECT EXISTS (SELECT 1 FROM guardian_authorities a
+                  WHERE a.id = p_authority AND a.verified_by = becomuna_auth.actor())
+  OR EXISTS (
+    SELECT 1 FROM guardian_declarations d JOIN guardian_authorities a ON a.id = p_authority
+     WHERE COALESCE(d.confirmed_authority_id, d.authority_id) = a.id
+       AND CASE
+         WHEN d.dependent_id = becomuna_auth.actor() THEN d.confirmed_at IS NULL AND NOT EXISTS (
+           SELECT 1 FROM account_person_grants g JOIN native_access_credentials c ON c.account_id = g.account_id
+            WHERE g.person_id = d.dependent_id AND g.grant_kind = 'self' AND position('@' IN c.email) = 0)
+         WHEN d.confirmed_at IS NOT NULL THEN becomuna_auth.actor_confirms_guardian_of(
+           d.confirmed_organization_id, d.dependent_id,
+           a.scope @> '{"custody":true}' OR a.scope @> '{"health":true}' OR a.scope @> '{"support":true}')
+         ELSE EXISTS (
+           SELECT 1 FROM (SELECT deployment_id FROM applications WHERE person_id = d.dependent_id
+                          UNION SELECT deployment_id FROM enrollments WHERE person_id = d.dependent_id) joined
+             JOIN deployments dep ON dep.id = joined.deployment_id JOIN operations op ON op.id = dep.operation_id
+            WHERE becomuna_auth.actor_confirms_guardian_of(op.operator_id, d.dependent_id, false))
+       END)
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.actor_ends_guardian_authority(uuid) FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.revoke_guardian_authority(p_session uuid, p_digest text, p_authority uuid)
+ RETURNS TABLE(authority_id uuid, revoked_at timestamp with time zone)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $$
+DECLARE
+  actor_id uuid;
+  existing guardian_authorities%ROWTYPE;
+  sign_ins uuid[];
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  SELECT * INTO existing FROM guardian_authorities WHERE id = p_authority FOR UPDATE;
+  IF NOT FOUND OR NOT becomuna_auth.actor_ends_guardian_authority(existing.id) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF existing.revoked_at IS NULL THEN
+    UPDATE guardian_authorities
+       SET revoked_at = clock_timestamp()
+     WHERE id = existing.id
+    RETURNING guardian_authorities.revoked_at INTO existing.revoked_at;
+    -- Someone else removed a guardian the family named: a program they approved
+    -- waits for a new answer, and a password they chose no longer works.
+    IF existing.guardian_id <> actor_id AND EXISTS (SELECT 1 FROM guardian_declarations d
+        WHERE COALESCE(d.confirmed_authority_id, d.authority_id) = existing.id) THEN
+      UPDATE program_approvals SET decision = NULL, decided_at = NULL, decided_by = NULL
+       WHERE person_id = existing.dependent_id AND decided_by = existing.guardian_id AND decision = 'approved';
+      SELECT array_agg(c.account_id) INTO sign_ins
+        FROM native_access_credentials c JOIN account_person_grants g ON g.account_id = c.account_id
+       WHERE g.person_id = existing.dependent_id AND g.grant_kind = 'self' AND g.revoked_at IS NULL
+         AND position('@' IN c.email) = 0;
+      UPDATE native_access_credentials SET disabled_at = clock_timestamp(), updated_at = clock_timestamp()
+       WHERE account_id = ANY (sign_ins) AND disabled_at IS NULL;
+      UPDATE auth_sessions s SET revoked_at = clock_timestamp()
+       WHERE s.account_id = ANY (sign_ins) AND s.revoked_at IS NULL;
+    END IF;
+  END IF;
+  authority_id := existing.id;
+  revoked_at := existing.revoked_at;
+  RETURN NEXT;
+END $$;
+
+-- The person record offers the removal to everyone who may do it.
+CREATE OR REPLACE FUNCTION becomuna_auth.organization_person(p_organization uuid, p_person uuid)
+ RETURNS TABLE(person_id uuid, given_name text, family_name text, preferred_name text, person_status text, person_created_at timestamp with time zone, can_manage boolean, email text, account_id uuid, account_status text, account_disabled_at timestamp with time zone, roles jsonb, guardians jsonb, dependents jsonb, operation_staff jsonb, class_staff jsonb, program_enrollments jsonb, class_enrollments jsonb, academic_records jsonb, operation_profiles jsonb)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $$
+DECLARE
+  manages boolean;
+  org_ref uuid;
+  acct uuid;
+BEGIN
+  PERFORM becomuna_auth.require_directory(p_organization);
+  IF NOT becomuna_auth.actor_reads_learner(p_organization, p_person) AND NOT EXISTS (
+    SELECT 1 FROM role_assignments ra
+    WHERE ra.person_id = p_person
+      AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+      AND becomuna_auth.actor_reads_scope(ra.scope_id)
+  ) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
+  SELECT ref.id INTO org_ref
+  FROM entity_refs ref
+  WHERE ref.kind = 'organization' AND ref.organization_id = p_organization
+  LIMIT 1;
+
+  manages := EXISTS (
+    SELECT 1 FROM role_assignments ra
+    WHERE ra.person_id = p_person
+      AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+      AND becomuna_auth.actor_covers(ra.scope_id, 'manage_organization')
+  );
+
+  SELECT person.id, person.given_name, person.family_name, person.preferred_name,
+         person.status, person.created_at
+    INTO person_id, given_name, family_name, preferred_name, person_status, person_created_at
+  FROM persons person
+  WHERE person.id = p_person;
+
+  can_manage := manages;
+  IF manages THEN
+    SELECT contact.value INTO email
+    FROM person_contacts contact
+    WHERE contact.person_id = p_person AND contact.kind = 'email'
+    ORDER BY contact.verified_at DESC NULLS LAST, contact.created_at
+    LIMIT 1;
+    acct := becomuna_auth.account_for_person(p_person);
+    IF acct IS NOT NULL THEN
+      SELECT accounts.id, accounts.status, accounts.disabled_at
+        INTO account_id, account_status, account_disabled_at
+      FROM accounts WHERE accounts.id = acct;
+    END IF;
+  END IF;
+
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+           'assignmentId', ra.id,
+           'roleCode', role_row.code,
+           'scopeKind', scope.kind,
+           'scopeId', COALESCE(scope.organization_id, scope.operation_id, scope.site_id,
+                               scope.network_id, scope.class_id),
+           'state', CASE
+             WHEN ra.revoked_at IS NOT NULL THEN 'revoked'
+             WHEN ra.valid_from = 'infinity'::timestamptz THEN 'pending'
+             WHEN ra.valid_from <= now() AND (ra.valid_to IS NULL OR ra.valid_to > now()) THEN 'active'
+             ELSE 'inactive'
+           END,
+           'createdAt', ra.created_at,
+           'validFrom', CASE WHEN ra.valid_from = 'infinity'::timestamptz THEN NULL ELSE ra.valid_from END,
+           'validTo', ra.valid_to,
+           'revokedAt', ra.revoked_at
+         ) ORDER BY ra.created_at, ra.id), '[]'::jsonb)
+    INTO roles
+  FROM role_assignments ra
+  JOIN roles role_row ON role_row.id = ra.role_id
+  JOIN entity_refs scope ON scope.id = ra.scope_id
+  WHERE ra.person_id = p_person
+    AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+    AND becomuna_auth.actor_reads_scope(ra.scope_id);
+
+  -- Guardians who hold authority for this person. The dependent is readable here,
+  -- so the guardian's name is shown with the authority's scope and period.
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+           'authorityId', authority.id,
+           'personId', guardian.id,
+           'givenName', guardian.given_name,
+           'familyName', guardian.family_name,
+           'scope', authority.scope,
+           'state', CASE
+             WHEN authority.revoked_at IS NOT NULL THEN 'revoked'
+             WHEN authority.valid_from <= now()
+                  AND (authority.valid_to IS NULL OR authority.valid_to > now()) THEN 'active'
+             ELSE 'inactive'
+           END,
+           'validFrom', authority.valid_from,
+           'validTo', authority.valid_to,
+           'revokedAt', authority.revoked_at,
+           'revocable', authority.revoked_at IS NULL
+                        AND becomuna_auth.actor_ends_guardian_authority(authority.id)
+         ) ORDER BY authority.valid_from, authority.id), '[]'::jsonb)
+    INTO guardians
+  FROM guardian_authorities authority
+  JOIN persons guardian ON guardian.id = authority.guardian_id
+  WHERE authority.dependent_id = p_person;
+
+  -- Dependents only when the dependent is also readable in this organization.
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+           'authorityId', authority.id,
+           'personId', dependent.id,
+           'givenName', dependent.given_name,
+           'familyName', dependent.family_name,
+           'scope', authority.scope,
+           'state', CASE
+             WHEN authority.revoked_at IS NOT NULL THEN 'revoked'
+             WHEN authority.valid_from <= now()
+                  AND (authority.valid_to IS NULL OR authority.valid_to > now()) THEN 'active'
+             ELSE 'inactive'
+           END,
+           'validFrom', authority.valid_from,
+           'validTo', authority.valid_to,
+           'revokedAt', authority.revoked_at,
+           'revocable', authority.revoked_at IS NULL
+                        AND becomuna_auth.actor_ends_guardian_authority(authority.id)
+         ) ORDER BY authority.valid_from, authority.id), '[]'::jsonb)
+    INTO dependents
+  FROM guardian_authorities authority
+  JOIN persons dependent ON dependent.id = authority.dependent_id
+  WHERE authority.guardian_id = p_person
+    AND (becomuna_auth.actor_reads_learner(p_organization, dependent.id) OR EXISTS (
+      SELECT 1 FROM role_assignments dependent_role
+      WHERE dependent_role.person_id = dependent.id
+        AND becomuna_auth.organization_of_ref(dependent_role.scope_id) = p_organization
+        AND becomuna_auth.actor_reads_scope(dependent_role.scope_id)
+    ));
+
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+           'assignmentId', staff.id,
+           'operationId', operation.id,
+           'operationName', operation.name,
+           'role', staff.role,
+           'createdAt', staff.created_at,
+           'validFrom', staff.valid_from,
+           'validTo', staff.valid_to
+         ) ORDER BY staff.valid_from, staff.id), '[]'::jsonb)
+    INTO operation_staff
+  FROM staff_assignments staff
+  JOIN operations operation ON operation.id = staff.operation_id
+  WHERE staff.person_id = p_person
+    AND operation.operator_id = p_organization
+    AND becomuna_auth.person_record_reads(operation.id, NULL);
+
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+           'assignmentId', staff.id,
+           'classId', class_row.id,
+           'classTitle', class_row.title,
+           'classState', class_row.state,
+           'deliveryMode', class_row.delivery_mode,
+           'classStartsAt', class_row.starts_at,
+           'classEndsAt', class_row.ends_at,
+           'deploymentId', deployment.id,
+           'deploymentName', deployment.name,
+           'role', staff.role,
+           'createdAt', staff.created_at,
+           'validFrom', staff.valid_from,
+           'validTo', staff.valid_to
+         ) ORDER BY class_row.starts_at NULLS LAST, class_row.title, staff.id), '[]'::jsonb)
+    INTO class_staff
+  FROM class_staff_assignments staff
+  JOIN classes class_row ON class_row.id = staff.class_id
+  JOIN deployments deployment ON deployment.id = class_row.deployment_id
+  JOIN operations operation ON operation.id = deployment.operation_id
+  WHERE staff.person_id = p_person
+    AND operation.operator_id = p_organization
+    AND becomuna_auth.person_record_reads(operation.id, class_row.id);
+
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+           'enrollmentId', enrollment.id,
+           'deploymentId', deployment.id,
+           'deploymentName', deployment.name,
+           'operationId', operation.id,
+           'admissionOfferId', enrollment.admission_offer_id,
+           'state', enrollment.state,
+           'createdAt', enrollment.created_at,
+           'startsAt', enrollment.starts_at,
+           'endsAt', enrollment.ends_at
+         ) ORDER BY enrollment.starts_at, enrollment.id), '[]'::jsonb)
+    INTO program_enrollments
+  FROM enrollments enrollment
+  JOIN deployments deployment ON deployment.id = enrollment.deployment_id
+  JOIN operations operation ON operation.id = deployment.operation_id
+  WHERE enrollment.person_id = p_person
+    AND operation.operator_id = p_organization
+    AND (becomuna_auth.person_record_reads(operation.id, NULL)
+      OR operation.id IN (SELECT becomuna_auth.actor_enrollment_operations(p_organization)));
+
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+           'classEnrollmentId', placement.id,
+           'enrollmentId', placement.enrollment_id,
+           'classId', class_row.id,
+           'classTitle', class_row.title,
+           'classState', class_row.state,
+           'deliveryMode', class_row.delivery_mode,
+           'classStartsAt', class_row.starts_at,
+           'classEndsAt', class_row.ends_at,
+           'deploymentId', placement.deployment_id,
+           'operationId', placement.operation_id,
+           'state', placement.state,
+           'creditMode', placement.credit_mode,
+           'createdAt', placement.created_at,
+           'startsAt', placement.starts_at,
+           'endsAt', placement.ends_at
+         ) ORDER BY placement.starts_at, placement.id), '[]'::jsonb)
+    INTO class_enrollments
+  FROM class_enrollments placement
+  JOIN classes class_row ON class_row.id = placement.class_id
+  JOIN operations operation ON operation.id = placement.operation_id
+  WHERE placement.person_id = p_person
+    AND operation.operator_id = p_organization
+    AND (becomuna_auth.person_record_reads(operation.id, class_row.id)
+      OR operation.id IN (SELECT becomuna_auth.actor_enrollment_operations(p_organization)));
+
+  -- Academic standing is organization-level registrar information.
+  IF org_ref IS NOT NULL AND becomuna_auth.actor_reads_scope(org_ref) THEN
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+             'academicStudentId', record.id,
+             'studentNumber', record.student_number,
+             'status', record.status,
+             'createdAt', record.created_at
+           ) ORDER BY record.created_at, record.id), '[]'::jsonb)
+      INTO academic_records
+    FROM academic_student_records record
+    WHERE record.person_id = p_person AND record.institution_id = p_organization;
+  ELSE
+    academic_records := '[]'::jsonb;
+  END IF;
+
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+           'profileId', profile.id,
+           'operationId', operation.id,
+           'operationName', operation.name,
+           'displayName', profile.display_name,
+           'localIdentifier', profile.local_identifier,
+           'birthDate', CASE WHEN manages THEN profile.birth_date END,
+           'createdAt', profile.created_at
+         ) ORDER BY operation.name, profile.id), '[]'::jsonb)
+    INTO operation_profiles
+  FROM person_operation_profiles profile
+  JOIN operations operation ON operation.id = profile.operation_id
+  WHERE profile.person_id = p_person
+    AND operation.operator_id = p_organization
+    AND becomuna_auth.person_record_reads(operation.id, NULL);
+
+  RETURN NEXT;
+END $$;
+
+-- A guardian linked again after a removal lists the child once.
+CREATE OR REPLACE FUNCTION becomuna_auth.my_child_sign_ins()
+ RETURNS TABLE(person_id uuid, given_name text, family_name text, username text, manages_own boolean, active boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $$
+  SELECT p.id, p.given_name, p.family_name, CASE WHEN position('@' IN c.email) = 0 THEN c.email END,
+         COALESCE(position('@' IN c.email) > 0, false), c.id IS NOT NULL AND c.disabled_at IS NULL
+    FROM persons p
+    LEFT JOIN account_person_grants g ON g.person_id = p.id AND g.grant_kind = 'self' AND g.revoked_at IS NULL
+    LEFT JOIN native_access_credentials c ON c.account_id = g.account_id
+   WHERE p.id IN (SELECT d.dependent_id FROM guardian_declarations d WHERE d.guardian_id = becomuna_auth.actor())
+     AND becomuna_auth.actor_added_child(p.id)
+   ORDER BY p.given_name, p.id
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.decide_guardian_request(p_session uuid, p_digest text, p_request uuid, p_approve boolean, p_person uuid, p_authority uuid, p_family_name text, p_relationship text)
+ RETURNS TABLE(person_id uuid, decision text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid := becomuna_auth.require_command_actor(p_session, p_digest);
+  asked guardian_requests%ROWTYPE;
+  child uuid;
+BEGIN
+  SELECT * INTO asked FROM guardian_requests r WHERE r.id = p_request FOR UPDATE;
+  IF NOT FOUND OR asked.dependent_id IS NOT DISTINCT FROM actor_id OR becomuna_auth.declared_minor(actor_id)
+     OR NOT EXISTS (SELECT 1 FROM person_contacts c WHERE c.person_id = actor_id
+          AND c.kind = 'email' AND c.verified_at IS NOT NULL AND lower(c.value) = asked.guardian_email) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF asked.decision IS NOT NULL THEN
+    IF asked.decided_by <> actor_id OR (asked.decision = 'approved') IS DISTINCT FROM p_approve THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT asked.dependent_id, asked.decision;
+    RETURN;
+  END IF;
+  IF asked.expires_at <= now() OR p_approve IS NULL THEN
+    RAISE EXCEPTION 'guardian request has ended' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NOT p_approve THEN
+    -- Nothing about a child without an account is kept.
+    IF asked.dependent_id IS NULL THEN DELETE FROM guardian_requests WHERE id = asked.id;
+    ELSE UPDATE guardian_requests SET decision = 'declined', decided_at = clock_timestamp(), decided_by = actor_id WHERE id = asked.id;
+    END IF;
+    RETURN QUERY SELECT asked.dependent_id, 'declined'::text;
+    RETURN;
+  END IF;
+  IF asked.dependent_id IS NULL THEN
+    -- A child this parent already added is the same child.
+    SELECT d.dependent_id INTO child FROM guardian_declarations d
+      JOIN persons p ON p.id = d.dependent_id
+      JOIN guardian_authorities a ON a.id = COALESCE(d.confirmed_authority_id, d.authority_id) AND a.revoked_at IS NULL
+     WHERE d.guardian_id = actor_id AND d.birth_date = asked.birth_date
+       AND lower(p.given_name) = lower(asked.given_name) AND lower(p.family_name) = lower(btrim(p_family_name));
+    IF child IS NULL THEN
+      SELECT c.person_id INTO child FROM becomuna_auth.declare_child(p_session, p_digest, asked.id, p_person, p_authority,
+        asked.given_name, p_family_name, asked.birth_date, p_relationship) c;
+    END IF;
+  ELSE
+    child := asked.dependent_id;
+    IF p_authority IS NULL OR p_relationship IS NULL
+       OR becomuna_auth.declared_guardian_linked(child) THEN
+      RAISE EXCEPTION 'child details are not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    INSERT INTO guardian_authorities (id, guardian_id, dependent_id, scope, verified_by, valid_from)
+    VALUES (p_authority, actor_id, child, '{"enrollment":true}'::jsonb, actor_id, now());
+    INSERT INTO guardian_declarations (id, guardian_id, dependent_id, authority_id, relationship, birth_date)
+    VALUES (asked.id, actor_id, child, p_authority, p_relationship, asked.birth_date);
+  END IF;
+  UPDATE guardian_requests SET decision = 'approved', decided_at = clock_timestamp(), decided_by = actor_id, dependent_id = child
+   WHERE id = asked.id;
+  RETURN QUERY SELECT child, 'approved'::text;
+END $$;
+
+-- The latest request, unless the parent it named still acts for the teenager.
+CREATE OR REPLACE FUNCTION becomuna_auth.my_parent_request()
+RETURNS TABLE(request_id uuid, guardian_email text, declined boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $$
+  SELECT r.id, r.guardian_email, r.decision IS NOT NULL
+    FROM (SELECT * FROM guardian_requests WHERE dependent_id = becomuna_auth.actor()
+           ORDER BY created_at DESC, id LIMIT 1) r
+   WHERE becomuna_auth.declared_minor(r.dependent_id)
+     AND (r.decision IS DISTINCT FROM 'approved' OR NOT becomuna_auth.declared_guardian_linked(r.dependent_id))
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.change_parent_email(p_session uuid, p_digest text, p_email text)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $$
+DECLARE
+  actor_id uuid := becomuna_auth.require_command_actor(p_session, p_digest);
+  wanted text := lower(btrim(p_email));
+  asked guardian_requests%ROWTYPE;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('parent-email:' || actor_id::text, 0));
+  SELECT r.* INTO asked FROM guardian_requests r
+   WHERE r.id = (SELECT m.request_id FROM becomuna_auth.my_parent_request() m) FOR UPDATE;
+  IF NOT FOUND OR asked.id IS DISTINCT FROM (SELECT m.request_id FROM becomuna_auth.my_parent_request() m) THEN
+    RAISE EXCEPTION 'guardian request has ended' USING ERRCODE = 'check_violation';
+  END IF;
+  IF wanted IS NULL OR wanted !~ '^[^[:space:]@]+@[^[:space:]@]+$' OR length(wanted) > 254
+     OR EXISTS (SELECT 1 FROM person_contacts c WHERE c.person_id = actor_id AND c.kind = 'email' AND lower(c.value) = wanted)
+     OR EXISTS (SELECT 1 FROM account_person_grants g JOIN native_access_credentials c ON c.account_id = g.account_id
+                 WHERE g.person_id = actor_id AND g.grant_kind = 'self' AND lower(c.email) = wanted) THEN
+    RAISE EXCEPTION 'parent email is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+  IF asked.guardian_email = wanted AND asked.decision IS NULL AND asked.expires_at > now() THEN RETURN NULL; END IF;
+  -- The answer of a parent who has since been removed is kept.
+  IF asked.decision = 'approved' THEN
+    INSERT INTO guardian_requests (id, guardian_email, given_name, birth_date, dependent_id, expires_at)
+    VALUES (gen_random_uuid(), wanted, asked.given_name, asked.birth_date, actor_id, clock_timestamp() + interval '1 year');
+    RETURN asked.given_name;
+  END IF;
+  UPDATE guardian_requests SET guardian_email = wanted, decision = NULL, decided_at = NULL, decided_by = NULL,
+         expires_at = clock_timestamp() + interval '1 year' WHERE id = asked.id;
+  RETURN asked.given_name;
+END $$;
+
+-- The parent or guardian the signed-in learner named, or who added them.
+CREATE FUNCTION becomuna_auth.my_declared_guardians()
+RETURNS TABLE(authority_id uuid, given_name text, family_name text, relationship text,
+  since timestamptz, confirmed boolean, removable boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $$
+  SELECT a.id, g.given_name, g.family_name, d.relationship, d.created_at, d.confirmed_at IS NOT NULL,
+         becomuna_auth.actor_ends_guardian_authority(a.id)
+    FROM guardian_declarations d
+    JOIN guardian_authorities a ON a.id = COALESCE(d.confirmed_authority_id, d.authority_id)
+    JOIN persons g ON g.id = d.guardian_id
+   WHERE d.dependent_id = becomuna_auth.actor() AND a.revoked_at IS NULL
+     AND (a.valid_to IS NULL OR a.valid_to > now())
+   ORDER BY d.created_at, a.id
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.my_declared_guardians() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_declared_guardians() TO becomuna_app;
+
+-- The confirmation queue also carries the authority a school can end instead.
+DROP FUNCTION becomuna_auth.guardian_declarations_to_confirm(uuid, integer, uuid);
+CREATE FUNCTION becomuna_auth.guardian_declarations_to_confirm(p_organization uuid, p_limit integer, p_after uuid)
+ RETURNS TABLE(declaration_id uuid, declared_at timestamp with time zone, relationship text, guardian_id uuid, guardian_given_name text, guardian_family_name text, guardian_email text, learner_id uuid, learner_given_name text, learner_family_name text, birth_date date, can_grant_all boolean, authority_id uuid)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $$
+  SELECT d.id, d.created_at, d.relationship,
+         g.id, g.given_name, g.family_name,
+         (SELECT c.value FROM person_contacts c
+           WHERE c.person_id = g.id AND c.kind = 'email' AND c.verified_at IS NOT NULL
+           ORDER BY c.verified_at DESC, c.id LIMIT 1),
+         p.id, p.given_name, p.family_name, d.birth_date,
+         becomuna_auth.actor_confirms_guardian_of(p_organization, p.id, true), a.id
+    FROM guardian_declarations d
+    JOIN guardian_authorities a ON a.id = d.authority_id AND a.revoked_at IS NULL
+    JOIN persons g ON g.id = d.guardian_id
+    JOIN persons p ON p.id = d.dependent_id
+   WHERE d.confirmed_at IS NULL
+     AND d.guardian_id IS DISTINCT FROM becomuna_auth.actor()
+     AND (p_after IS NULL OR d.id > p_after)
+     AND becomuna_auth.actor_confirms_guardian_of(p_organization, d.dependent_id, false)
+   ORDER BY d.id
+   LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 101)
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.guardian_declarations_to_confirm(uuid, integer, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.guardian_declarations_to_confirm(uuid, integer, uuid) TO becomuna_app;
+
+-- forward/0258-school-office-front-desk.sql
 -- The school office front desk: late arrivals, early departures, absence calls
 -- and students who miss too much school. Product-owner directed, December 30.
 --

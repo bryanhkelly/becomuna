@@ -1,8 +1,7 @@
 -- A guardian reads the exact policy they agree to, and keeps its history.
--- Rehearses the unregistered candidate; everything here rolls back.
+-- Everything here rolls back.
 \set ON_ERROR_STOP on
 BEGIN;
-\ir study-group-policy-text.sql
 CREATE FUNCTION pg_temp.k(n integer) RETURNS uuid LANGUAGE sql IMMUTABLE AS
   $$ SELECT ('fb000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 CREATE FUNCTION pg_temp.rules(n integer) RETURNS text LANGUAGE sql IMMUTABLE AS

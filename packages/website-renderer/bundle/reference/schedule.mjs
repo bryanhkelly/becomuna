@@ -6,35 +6,56 @@ const labels = { local: 'In person', 'live-online': 'Live online', hybrid: 'Hybr
 
 // Offset-free values in the reference fixture contract are local wall-clock values,
 // not timestamps in the host machine's timezone. Offset-qualified values are instants.
-export function sessionWallTime(value, timezone) {
+function timeFormatter(timezone) {
   if (typeof timezone !== 'string' || !timezone) throw new Error('Missing session timezone');
-  const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone, year:'numeric', month:'2-digit', day:'2-digit',
+    hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23',
   });
+}
+
+function formattedLocal(formatter, instant) {
+  const p = Object.fromEntries(formatter.formatToParts(instant).map(part=>[part.type,part.value]));
+  return p.year.padStart(4,'0')+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute+':'+p.second;
+}
+function resolveSessionTime(value, timezone) {
+  const formatter = timeFormatter(timezone);
   const match = typeof value === 'string' && value.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::(\d{2}))?(Z|[+-]\d{2}:\d{2})?$/);
   if (!match) throw new Error('Invalid session datetime');
-  const local = match[1] + 'T' + match[2] + ':' + (match[3] ?? '00');
-  const probe = new Date(local + 'Z');
-  if (!Number.isFinite(probe.getTime()) || probe.toISOString().slice(0, 19) !== local) throw new Error('Invalid session datetime');
-  if (!match[4]) return local;
-  const instant = new Date(local + match[4]);
-  if (!Number.isFinite(instant.getTime())) throw new Error('Invalid session offset');
-  const p = Object.fromEntries(formatter.formatToParts(instant).map(part => [part.type, part.value]));
-  return p.year.padStart(4, '0') + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute + ':' + p.second;
+  const local = match[1]+'T'+match[2]+':'+(match[3]??'00');
+  const probe = new Date(local+'Z');
+  if (!Number.isFinite(probe.getTime()) || probe.toISOString().slice(0,19)!==local) throw new Error('Invalid session datetime');
+  if (match[4]) {
+    const instant = new Date(local+match[4]);
+    if (!Number.isFinite(instant.getTime())) throw new Error('Invalid session offset');
+    return {local:formattedLocal(formatter,instant),instant:instant.getTime()};
+  }
+  // Find all real instants corresponding to this wall time. Offsets on both
+  // sides of a transition must be considered, not the host's current offset.
+  const nominal = probe.getTime();
+  const offsets = new Set();
+  for (const hours of [-36,-24,-12,0,12,24,36]) {
+    const sample = nominal+hours*3600000;
+    offsets.add(Date.parse(formattedLocal(formatter,new Date(sample))+'Z')-sample);
+  }
+  const candidates = [...offsets].map(offset=>nominal-offset)
+    .filter(instant=>formattedLocal(formatter,new Date(instant))===local);
+  if (candidates.length!==1) throw new Error('Nonexistent or ambiguous session wall time; provide an explicit offset');
+  return {local,instant:candidates[0]};
+}
+export function sessionWallTime(value, timezone) {
+  return resolveSessionTime(value,timezone).local;
 }
 
 export function normalizeSession(session, items) {
   if (!session?.id || typeof session.id !== 'string') throw new Error('Missing session id');
-  if (!items.has(session.item)) throw new Error('Unknown session item: ' + session.item);
-  const start = sessionWallTime(session.start, session.timezone);
-  const end = sessionWallTime(session.end, session.timezone);
+  if (!items.has(session.item)) throw new Error('Unknown session item: '+session.item);
+  const start=resolveSessionTime(session.start,session.timezone);
+  const end=resolveSessionTime(session.end,session.timezone);
   const qualified = value => /(?:Z|[+-]\d{2}:\d{2})$/.test(value);
-  if (qualified(session.start) !== qualified(session.end)) throw new Error('Mixed timestamp conventions');
-  if (qualified(session.start) ? Date.parse(session.end) <= Date.parse(session.start) : end <= start) {
-    throw new Error('Session end must follow start');
-  }
-  return { ...session, localStart: start, localEnd: end, date: start.slice(0, 10), itemRecord: items.get(session.item) };
+  if (qualified(session.start)!==qualified(session.end)) throw new Error('Mixed timestamp conventions');
+  if (end.instant<=start.instant) throw new Error('Session end must follow start');
+  return {...session,localStart:start.local,localEnd:end.local,startInstant:start.instant,endInstant:end.instant,date:start.local.slice(0,10),itemRecord:items.get(session.item)};
 }
 
 export function calendarDays(month) {
@@ -67,8 +88,9 @@ function itemHref(ctx, item) {
 }
 
 export function scheduleInnerHtml(variant, ctx) {
-  const all = (ctx.page.syntheticSessions ?? []).map(s => normalizeSession(s, itemMap(ctx.website)))
-    .sort((a, b) => order(a.localStart, b.localStart) || order(a.id, b.id));
+  const hosted = ctx.linkMode === 'host';
+  const all = (hosted ? ctx.hostSchedule ?? [] : (ctx.page.syntheticSessions ?? []).map(s => normalizeSession(s, (ctx.websiteIndex?.items ?? itemMap(ctx.website)))))
+    .sort((a, b) => order(a.startInstant, b.startInstant) || order(a.id, b.id));
   const rows = all.slice(0, LIMITS.maxCollectionItems);
   const months = [...new Set(rows.map(s => s.date.slice(0, 7)))];
   const modes = [...new Set(rows.map(s => s.modality).filter(Boolean))].sort(order);
@@ -83,11 +105,11 @@ export function scheduleInnerHtml(variant, ctx) {
         if (!date) return '<span aria-hidden="true"></span>';
         const count = counts.get(date) ?? 0;
         const day = Number(date.slice(-2));
-        return count ? '<button type="button" disabled class="wt-calendar__day is-highlight" data-activity-action="website.schedule.date" data-wt-date="' + date + '" aria-pressed="false" aria-label="' + dateLabel(date) + ', ' + count + (count === 1 ? ' session' : ' sessions') + '">' + day + '<small>' + count + '</small></button>'
+        return count && hosted ? '<span class="wt-calendar__day is-highlight">' + day + '<small>' + count + '</small></span>' : count ? '<button type="button" disabled class="wt-calendar__day is-highlight" data-activity-action="website.schedule.date" data-wt-date="' + date + '" aria-pressed="false" aria-label="' + dateLabel(date) + ', ' + count + (count === 1 ? ' session' : ' sessions') + '">' + day + '<small>' + count + '</small></button>'
           : '<span class="wt-calendar__day">' + day + '</span>';
       }).join('') + '</div></div>';
   }).join('') : '';
-  const controls = rows.length ? '<div class="wt-schedule__controls" data-wt-schedule-controls hidden>'
+  const controls = !hosted && rows.length ? '<div class="wt-schedule__controls" data-wt-schedule-controls hidden>'
     + (isCalendar ? '<label>Month <select data-wt-month data-activity-action="website.schedule.month" data-activity-trigger="change">' + months.map(m => '<option value="' + m + '">' + monthLabel(m) + '</option>').join('') + '</select></label><button type="button" class="wt-btn wt-btn--ghost" data-wt-clear-date data-activity-action="website.schedule.clear">All dates in month</button>' : '')
     + (modes.length ? '<label>Format <select data-wt-mode data-activity-action="website.schedule.format" data-activity-trigger="change"><option value="">All formats</option>' + modes.map(m => '<option value="' + escapeHtml(m) + '">' + escapeHtml(Object.hasOwn(labels, m) ? labels[m] : m) + '</option>').join('') + '</select></label>' : '') + '</div>' : '';
   const list = rows.map(s => {
@@ -99,13 +121,13 @@ export function scheduleInnerHtml(variant, ctx) {
     return '<li class="wt-card wt-schedule__session" data-wt-session data-date="' + s.date + '" data-mode="' + escapeHtml(s.modality ?? '') + '"><strong>'
       + (href ? '<a href="' + href + '" data-activity-action="website.schedule.open">' + name + '</a>' : name) + '</strong><span>' + dateLabel(s.date) + ' · ' + clock(s.localStart) + ' – ' + end + '</span><span class="wt-muted">' + escapeHtml([s.timezone, mode, s.availability].filter(Boolean).join(' · ')) + '</span></li>';
   }).join('');
-  const undated = !rows.length ? pageItems(ctx.page, ctx.website).slice(0, LIMITS.maxCollectionItems).map(item =>
+  const undated = !hosted && !rows.length ? pageItems(ctx.page, ctx.website, ctx.websiteIndex).slice(0, LIMITS.maxCollectionItems).map(item =>
     '<li class="wt-card"><strong>' + escapeHtml(item.title) + '</strong><p>' + escapeHtml(item.summary ?? '') + '</p><span class="wt-muted">Date not scheduled</span></li>').join('') : '';
   return '<section class="wt-schedule wt-schedule--' + escapeHtml(variant) + '" data-wt-schedule><h1 class="wt-display">' + title + '</h1>'
     + controls + calendars + '<p role="status" aria-live="polite" data-wt-schedule-status>' + (rows.length ? rows.length + ' scheduled sessions' : 'No dated sessions listed.') + '</p>'
     + '<ol class="wt-schedule__list">' + list + undated + '</ol>'
     + (all.length > rows.length ? '<p class="wt-muted">Showing the first ' + rows.length + ' of ' + all.length + ' sessions.</p>' : '')
-    + '<p class="wt-muted">Times are local to each listed session. Sample schedule only; registration is not available.</p></section>';
+    + '<p class="wt-muted">Times are local to each listed session.' + (hosted ? '' : ' Sample schedule only; registration is not available.') + '</p></section>';
 }
 
 export function initializeSchedules(doc) {

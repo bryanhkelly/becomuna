@@ -10,6 +10,7 @@ import {
   collectionSchemaOf,
   errorSchema,
   idempotencyKeySchema,
+  instant,
   pageInput,
   pageOf,
   pageQuerySchema,
@@ -17,7 +18,7 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
-import { command, withActor } from './commands.js';
+import { command, policyTextAvailable, withActor } from './commands.js';
 
 type GroupKind =
   | 'study_circle'
@@ -82,6 +83,9 @@ interface GuardianRow {
   consent_id: string | null;
   decision: 'granted' | 'denied' | 'revoked' | null;
   participation_allowed: boolean;
+  policy_text?: string | null;
+  text_digest?: string | null;
+  published_at?: Date;
 }
 
 const text = { type: 'string' } as const;
@@ -156,6 +160,9 @@ const guardianProjection = recordSchemaOf({
     nullable: true,
   },
   participationAllowed: { type: 'boolean' },
+  policyText: { ...text, nullable: true },
+  policyDigest: { ...text, nullable: true },
+  policyPublishedAt: { ...text, format: 'date-time', nullable: true },
 });
 const errors = {
   400: errorSchema,
@@ -338,7 +345,7 @@ export function createStudyGroupProposalService(database: Database) {
       return withActor(database, credential, true, async (sql, principal) => {
         const { limit, fetchLimit, after } = pageInput(page);
         const result = await sql.query<GuardianRow>(
-          'SELECT * FROM becomuna_auth.list_study_group_guardian_consents($1,$2,$3,$4,$5)',
+          `SELECT * FROM becomuna_auth.${(await policyTextAvailable(sql)) ? 'list_study_group_guardian_policies' : 'list_study_group_guardian_consents'}($1,$2,$3,$4,$5)`,
           [...args(principal, classId), fetchLimit, after],
         );
         const rows = result.rows.map((row) => ({
@@ -351,6 +358,11 @@ export function createStudyGroupProposalService(database: Database) {
           consentId: row.consent_id,
           decision: row.decision,
           participationAllowed: row.participation_allowed,
+          policyText: row.policy_text ?? null,
+          policyDigest: row.text_digest ?? null,
+          policyPublishedAt: row.published_at
+            ? instant(row.published_at)
+            : null,
         }));
         return pageOf(rows, limit, (row) => row.memberId);
       });

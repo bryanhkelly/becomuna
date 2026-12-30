@@ -243,6 +243,11 @@ Worker. A `*/*` route also catches the zone's own proxied names, so give those
 their own routes with no Worker. The web build needs `VITE_APP_ORIGIN`, the
 application's HTTPS origin; without it no host is treated as a site's domain.
 
+`WEBSITE_INQUIRY_SECRET` (at least 32 characters) signs the inquiry forms open
+on published website pages. Unset, each API start makes its own, so a restart
+asks a visitor with an open form to reload it, and several API instances refuse
+each other's forms.
+
 `SITE_ADDRESS_DOMAIN` (a bare domain such as `example.com`) gives each
 published website a default address under it, such as `school.example.com`. It
 works without the three settings above and needs no custom hostnames. Unset,

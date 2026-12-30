@@ -22,6 +22,7 @@ import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { AccountAppearance } from '../components/account-appearance.js';
 import { NotificationPreferences } from '../components/notification-preferences.js';
 import { NotificationDigest } from '../components/notification-digest.js';
+import { NotificationMutes } from '../components/notification-mutes.js';
 import { NotificationQuietHours } from '../components/notification-quiet-hours.js';
 import { NotificationPushDevice } from '../components/notification-push-device.js';
 import { AccountDevicesPanel } from '../components/account-devices-panel.js';
@@ -45,6 +46,7 @@ import {
   PersonalInformationPanel,
   SignInEmailPanel,
 } from '../components/personal-information-panel.js';
+import { AccountGuardians } from '../components/program-approval.js';
 import { MyPurchases } from '../components/my-purchases.js';
 import { PersonalActivity } from '../components/personal-activity.js';
 import { RoleInvitationsPanel } from '../components/role-invitations-panel.js';
@@ -280,6 +282,7 @@ export function AccountSettingsPage({ section: fixed }: { section?: string }) {
       <Stack>
         <PersonalInformationPanel />
         <SignInEmailPanel />
+        <AccountGuardians />
         <AccountIdentityCard
           name={`${session.actor.givenName} ${session.actor.familyName}`}
           detail="Your own account"
@@ -338,6 +341,7 @@ export function AccountSettingsPage({ section: fixed }: { section?: string }) {
         <NotificationPushDevice />
         <NotificationDigest />
         <NotificationQuietHours />
+        <NotificationMutes />
       </Stack>
     ) : current === sections.language ? (
       <LanguageRegionPanel />

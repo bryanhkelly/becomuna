@@ -19,8 +19,8 @@
 
 ## References
 
-- [Candidate composition root](../../../../apps/api/src/website-host-candidate.ts)
-- [Canonical boundary test](../../../../apps/api/tests/website-host-candidate.test.ts)
+- [Candidate composition root](../../../../apps/api/src/website-host.ts)
+- [Canonical boundary test](../../../../apps/api/tests/website-host.test.ts)
 - [Host delivery](../../../../apps/api/src/modules/launch/host-page-delivery.ts)
 - [Prior host delivery rehearsal](2026-12-28-host-page-delivery-rehearsal.md)
 - [Brentwood candidate consumer check](../../../../scripts/check-brentwood-candidate.mjs)

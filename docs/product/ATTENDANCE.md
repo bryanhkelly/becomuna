@@ -14,7 +14,7 @@ Teachers, facilitators, registrars, site staff, learners and guardians.
 
 Official daily attendance, session attendance revisions, verification context, site roster and history; presence and participation are separate facts. The onsite school-day home shows today's official attendance and links to coverage, pickup and teaching.
 
-The front desk, first on the Attendance page and in the registrar's menu, lists who is here, away, gone early or needs a call; signs a student in late or out early; logs calls to families; and lists students who have missed too many days. It needs migration `0253-school-office-front-desk`.
+The front desk, first on the Attendance page and in the registrar's menu, lists who is here, away, gone early or needs a call; signs a student in late or out early; logs calls to families; and lists students who have missed too many days. It needs migration `0258-school-office-front-desk`.
 
 ## Business rules
 

@@ -47,3 +47,25 @@ export function renderSiteSnapshot(
   snapshot: SiteSnapshot,
   options?: { offerings?: SiteOfferingsInput },
 ): (RenderedWebsite & { offerings?: EmbeddedOfferings }) | null;
+export interface HostDefinition {
+  pack: Record<string, unknown>;
+  brand: Record<string, unknown>;
+  website: Record<string, unknown> & {
+    id: string;
+    pages: {
+      id: string;
+      intent: string;
+      title: string;
+      items?: string[];
+      offerings?: string;
+      inquiryFormId?: string;
+      footerNavigation?: boolean;
+    }[];
+    items?: { id: string; kind: string; title: string; summary?: string }[];
+  };
+}
+export function bindHostSnapshot(snapshot: SiteSnapshot): HostDefinition | null;
+export function bindHostOfferings(
+  offerings: SiteOfferingsInput,
+): { id: string; kind: string; title: string; summary?: string }[];
+export function renderHostPage(input: object): { html: string };

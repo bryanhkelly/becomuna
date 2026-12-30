@@ -525,6 +525,11 @@ export function registerPeopleRoutes(
                 description:
                   'Whether the reader may also grant health, custody and learning support.',
               },
+              authorityId: {
+                ...uuidSchema,
+                description:
+                  "The guardian's current authority, to end instead of confirming when they are not the learner's guardian.",
+              },
             }),
           ),
           400: errorSchema,

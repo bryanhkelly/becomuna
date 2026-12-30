@@ -4,6 +4,9 @@ import {
 } from '@becomuna/brentwood';
 import {
   canChangeNotificationStatus,
+  notificationManageActions,
+  useLiveNotifications,
+  useMinuteClock,
   useNotificationActions,
   useNotificationFeed,
   useUnreadNotificationCount,
@@ -17,8 +20,10 @@ const recentLimit = 8;
  */
 export function NotificationLink() {
   const recent = useNotificationFeed({ limit: recentLimit, live: true });
-  const unread = useUnreadNotificationCount({ live: true });
+  const unread = useUnreadNotificationCount();
   const actions = useNotificationActions();
+  const now = useMinuteClock();
+  useLiveNotifications();
   return (
     <ProductNotificationLink
       href="/notifications"
@@ -30,6 +35,9 @@ export function NotificationLink() {
         // A background reread keeps the list usable.
         busy: (recent.loading && !recent.data) || Boolean(actions.pending),
         compact: true,
+        now,
+        manageActions: notificationManageActions,
+        onManage: (item, action) => void actions.manage(item, action),
         limit: recentLimit,
         canChangeStatus: canChangeNotificationStatus,
         onStatusChange: (id: string, status: NotificationItem['status']) =>

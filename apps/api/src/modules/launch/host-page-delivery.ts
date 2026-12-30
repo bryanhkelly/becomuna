@@ -182,13 +182,13 @@ const headers = {
   'Content-Type': 'text/html; charset=utf-8',
   'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'SAMEORIGIN',
   'Referrer-Policy': 'no-referrer',
   'Content-Security-Policy':
     "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'",
 };
 
-/** Candidate host delivery, deliberately not registered or activated.
- * Every request resolves the authorized source before any render/cache call.
+/** Host delivery. Every request resolves the authorized source before any render/cache call.
  * Preview grants never issue live inquiry tokens or public media URLs.
  * Routes must enforce public rate limits and obtain hostOrigin from trusted
  * routing configuration, never a forwarded header or authorable website. */

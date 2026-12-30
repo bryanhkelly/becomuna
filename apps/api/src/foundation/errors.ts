@@ -227,6 +227,13 @@ const roleRefusals: readonly (readonly [string, string])[] = [
   ],
 ];
 
+const studyGroupPolicyRefusals: readonly (readonly [string, string])[] = [
+  [
+    'participation policy has no text',
+    'This policy has no text to read, so nobody can agree to it yet. Ask the school to publish one with its text.',
+  ],
+];
+
 const programRefusals: readonly (readonly [string, string])[] = [
   [
     'classes of this program meet at a site you left out',
@@ -446,6 +453,7 @@ function translateKnownDatabaseError(error: unknown): ApiError {
       ...officialRecordRefusals,
       ...programRefusals,
       ...roleRefusals,
+      ...studyGroupPolicyRefusals,
       ...minorRefusals,
       ...schoolOfficeRefusals,
       ...familySaleRefusals,

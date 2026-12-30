@@ -1,12 +1,18 @@
+import { Stack } from '@becomuna/brentwood';
 import {
   SafeguardingWorkspacePage as SafeguardingWorkspaceView,
   type SafeguardingCaseView,
   type SafeguardingIntakeQueue,
   type SafeguardingObservation,
 } from '@becomuna/brentwood/pages';
-import { decodeUuidPathParam, type paths } from '@becomuna/sdk';
+import {
+  decodeUuidPathParam,
+  iterateCollection,
+  type paths,
+} from '@becomuna/sdk';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { RequestScope } from '../components/request-scope.js';
 import { TeamSafetyAlerts } from '../components/safety-alerts.js';
 import {
   formErrors,
@@ -76,23 +82,41 @@ const reasonRequired = (draft: { reason: string }) =>
  * draft; one triage command runs at a time, and its idempotency key follows
  * the concern and rationale it was sent for.
  */
-function useIntakeQueue(operationId: string): SafeguardingIntakeQueue {
+function useIntakeQueue(
+  operationId: string,
+  requested: string | null,
+): SafeguardingIntakeQueue & { found: boolean | undefined } {
   const { client, headers, scopeKey } = useScopedSdk();
   const navigate = useNavigate();
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const cursor = cursors[cursors.length - 1];
   const queue = useSdkQuery(
-    scopeKey + ':safeguarding-intake:' + (cursor ?? 'first'),
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/safeguarding-intake', {
-          headers,
-          signal,
-          params: {
-            query: { operationId, limit: 30, ...(cursor ? { cursor } : {}) },
-          },
-        }),
-      ),
+    scopeKey +
+      ':safeguarding-intake:' +
+      (requested ? `request:${requested}` : (cursor ?? 'first')),
+    async (signal) => {
+      const page = async (from: string | null | undefined) =>
+        unwrap(
+          await client.GET('/api/v1/safeguarding-intake', {
+            headers,
+            signal,
+            params: {
+              query: {
+                operationId,
+                limit: 30,
+                ...(from ? { cursor: from } : {}),
+              },
+            },
+          }),
+        );
+      if (!requested) return page(cursor);
+      // The report a notification is about can be on any page of the queue.
+      const all = await iterateCollection(page, { signal });
+      return {
+        items: all.items.filter((item) => item.reportId === requested),
+        nextCursor: null,
+      };
+    },
   );
   const triage = useSdkMutation<{ caseId: string }>();
   const [reasons, setReasons] = useState<Record<string, string>>({});
@@ -105,6 +129,7 @@ function useIntakeQueue(operationId: string): SafeguardingIntakeQueue {
   const items = queue.data?.items ?? [];
   const view = queryView(queue, 'Loading restricted intake.');
   return {
+    found: queue.data ? items.length > 0 : undefined,
     state:
       view.kind === 'ready' ? { kind: 'ready', isEmpty: !items.length } : view,
     items: items.map((item) => {
@@ -273,19 +298,32 @@ function useCaseWorkspace(
 function IntakeQueue({ operationId }: { operationId: string }) {
   const [params] = useSearchParams();
   const alert = params.get('alert') ?? undefined;
+  const requested = params.get('request');
+  const { found, ...intake } = useIntakeQueue(operationId, requested);
   return (
     <SafeguardingWorkspaceView
       frameId="main-content"
       access="authorized"
       notice={
-        <TeamSafetyAlerts
-          key={alert ?? ''}
-          operationId={operationId}
-          {...(alert ? { initial: alert } : {})}
-        />
+        <Stack>
+          <TeamSafetyAlerts
+            key={alert ?? ''}
+            operationId={operationId}
+            {...(alert ? { initial: alert } : {})}
+          />
+          {requested ? (
+            <RequestScope
+              requested={requested}
+              ready={found !== undefined}
+              found={Boolean(found)}
+              allHref="/student-services/safeguarding"
+              allLabel="Show all safety reports"
+            />
+          ) : null}
+        </Stack>
       }
       {...links}
-      intake={useIntakeQueue(operationId)}
+      intake={intake}
     />
   );
 }

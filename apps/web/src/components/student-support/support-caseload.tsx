@@ -7,12 +7,15 @@ import {
   StatusBadge,
   Stack,
 } from '@becomuna/brentwood';
+import { useSearchParams } from 'react-router-dom';
+import { RequestScope } from '../request-scope.js';
 import { queryView } from '../../lib/page-state.js';
 import {
   learnerSupportPath,
   referralNextStep,
   supportStateLabel,
   supportStateTone,
+  supportCaseloadPath,
 } from '../../lib/student-support.js';
 import {
   useSupportReferrals,
@@ -68,58 +71,69 @@ export function SupportCaseload({
   const referrals = useSupportReferrals(operationId);
   const needle = query.trim().toLowerCase();
   const name = (personId: string) => names.get(personId) ?? 'Learner';
-  const rows = (referrals.data?.items ?? []).filter(
-    (item) =>
-      inView(view, item.state) &&
-      (!needle ||
-        name(item.personId).toLowerCase().includes(needle) ||
-        item.reason.toLowerCase().includes(needle)),
+  const [params] = useSearchParams();
+  const requested = params.get('request');
+  const rows = (referrals.data?.items ?? []).filter((item) =>
+    requested
+      ? item.referralId === requested
+      : inView(view, item.state) &&
+        (!needle ||
+          name(item.personId).toLowerCase().includes(needle) ||
+          item.reason.toLowerCase().includes(needle)),
   );
   return (
     <Stack>
-      <DirectoryTable<SupportReferral>
-        label="Support caseload"
-        caption={`${rows.length} ${rows.length === 1 ? 'referral' : 'referrals'} shown`}
-        rows={rows}
-        rowKey={(row) => row.referralId}
-        state={queryView(referrals, 'Loading support referrals.')}
-        onRetry={() => void referrals.refetch()}
-        empty="No referrals in this view."
-        columns={[
-          {
-            id: 'learner',
-            title: 'Learner',
-            render: (row) => (
-              <EntityIdentity
-                name={name(row.personId)}
-                kind="person"
-                href={learnerSupportPath(
-                  row.personId,
-                  row.supportPlanId ?? undefined,
-                )}
-              />
-            ),
-          },
-          { id: 'reason', title: 'Reason', render: (row) => row.reason },
-          {
-            id: 'state',
-            title: 'Status',
-            render: (row) => (
-              <StatusBadge tone={supportStateTone(row.state)}>
-                {supportStateLabel(row.state)}
-              </StatusBadge>
-            ),
-          },
-          {
-            id: 'next',
-            title: 'Next step',
-            render: (row) =>
-              row.state === 'in_progress'
-                ? 'Work the support plan, then complete the referral.'
-                : referralNextStep(row.state),
-          },
-        ]}
-      />
+      <RequestScope
+        requested={requested}
+        ready={Boolean(referrals.data)}
+        found={rows.length > 0}
+        allHref={supportCaseloadPath}
+        allLabel="Show all referrals"
+      >
+        <DirectoryTable<SupportReferral>
+          label="Support caseload"
+          caption={`${rows.length} ${rows.length === 1 ? 'referral' : 'referrals'} shown`}
+          rows={rows}
+          rowKey={(row) => row.referralId}
+          state={queryView(referrals, 'Loading support referrals.')}
+          onRetry={() => void referrals.refetch()}
+          empty="No referrals in this view."
+          columns={[
+            {
+              id: 'learner',
+              title: 'Learner',
+              render: (row) => (
+                <EntityIdentity
+                  name={name(row.personId)}
+                  kind="person"
+                  href={learnerSupportPath(
+                    row.personId,
+                    row.supportPlanId ?? undefined,
+                  )}
+                />
+              ),
+            },
+            { id: 'reason', title: 'Reason', render: (row) => row.reason },
+            {
+              id: 'state',
+              title: 'Status',
+              render: (row) => (
+                <StatusBadge tone={supportStateTone(row.state)}>
+                  {supportStateLabel(row.state)}
+                </StatusBadge>
+              ),
+            },
+            {
+              id: 'next',
+              title: 'Next step',
+              render: (row) =>
+                row.state === 'in_progress'
+                  ? 'Work the support plan, then complete the referral.'
+                  : referralNextStep(row.state),
+            },
+          ]}
+        />
+      </RequestScope>
       {referrals.data && !referrals.data.complete ? (
         <Notice tone="info">
           The caseload is larger than one read. Some referrals are not shown.
