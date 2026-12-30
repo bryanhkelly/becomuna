@@ -31,6 +31,7 @@ import {
   conferenceStatus,
   conferenceWhen,
   orderedConferences,
+  requestedConference,
   type ConferenceSlot,
 } from '../lib/conferences.js';
 import { familyChildren, holdsAuthority } from '../lib/family.js';
@@ -51,7 +52,6 @@ export function ConferencesPage() {
   const { session, operationId } = useSession();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
-  const [openId, setOpenId] = useState<string>();
   const [slot, setSlot] = useState<ConferenceSlot>();
   const self = isPersonalContext(session);
   const offers =
@@ -117,7 +117,15 @@ export function ConferencesPage() {
   };
 
   const organized = new Set(series.data?.items.map((item) => item.id));
-  const booking = bookings.data?.items.find((item) => item.id === openId);
+  // The open conference is in the address, so links and Back both work.
+  const requested = params.has('conference') || params.has('at');
+  const booking = requestedConference(bookings.data?.items ?? [], params);
+  const showConference = (id?: string) => {
+    const next = new URLSearchParams(params);
+    for (const name of ['conference', 'at', 'series']) next.delete(name);
+    if (id) next.set('conference', id);
+    setParams(next, { replace: !id });
+  };
   const failure = queryFailure(bookings);
   const refresh = [bookings.refetch, slots.refetch];
   const wanted = query.trim().toLowerCase();
@@ -151,7 +159,7 @@ export function ConferencesPage() {
         }
         query={query}
         onQueryChange={setQuery}
-        onOpen={setOpenId}
+        onOpen={showConference}
         onRetry={() => void bookings.refetch().catch(() => undefined)}
         state={
           failure !== undefined
@@ -165,6 +173,12 @@ export function ConferencesPage() {
             {bookings.data?.complete === false ? (
               <Notice tone="attention">
                 You may have more conferences than are shown.
+              </Notice>
+            ) : null}
+            {requested && bookings.data && !booking ? (
+              <Notice tone="attention">
+                That conference is not in your list. It may have been moved or
+                taken back.
               </Notice>
             ) : null}
             {self ? null : (
@@ -240,7 +254,7 @@ export function ConferencesPage() {
       <Drawer
         title={booking?.title ?? 'Conference'}
         open={booking !== undefined}
-        onClose={() => setOpenId(undefined)}
+        onClose={() => showConference()}
       >
         {booking ? (
           <ConferenceDetails
@@ -252,7 +266,7 @@ export function ConferencesPage() {
               (item) => item.personId === booking.learnerId,
             )}
             refresh={refresh}
-            onClose={() => setOpenId(undefined)}
+            onClose={() => showConference()}
           />
         ) : null}
       </Drawer>

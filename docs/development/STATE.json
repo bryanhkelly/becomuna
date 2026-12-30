@@ -273,6 +273,16 @@
       "evidence": "log/2026-12/2026-12-26-classroom-connect-sm-sc-02-08.md"
     },
     {
+      "id": "WS-HORIZONTAL-PRODUCT-CAPABILITIES-AND-COHESION",
+      "status": "in_progress",
+      "title": "Connect records, search, work, messages, files and approvals across the product",
+      "dependsOn": [],
+      "pullRequests": [],
+      "spec": "work/HORIZONTAL-PRODUCT-CAPABILITIES.md",
+      "owner": "Integration coordinator (owner dispatch 2026-12-30)",
+      "note": "Slice 1 opens the exact conference, assignment and person from calendars, notifications and Home. Search across more kinds of record and the Action Center are next."
+    },
+    {
       "id": "WS-PRODUCT-COHESION",
       "status": "in_progress",
       "title": "Connect existing product capabilities into one settings and navigation experience",

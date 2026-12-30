@@ -132,7 +132,11 @@ export function assignmentTasks(
               : {}),
           actionLabel: 'Open assignment',
           actionAllowed: true,
-          href: `/learning/classes/${item.sourceId}?view=assignments&assignment=${encodeURIComponent(item.id)}`,
+          href: recordPath({
+            kind: 'assignment',
+            classId: item.sourceId,
+            assignmentId: item.id,
+          }),
         },
       ];
     });

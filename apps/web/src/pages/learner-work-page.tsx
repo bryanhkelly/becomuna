@@ -22,6 +22,7 @@ import {
 } from '../lib/learner-data.js';
 import { queryFailure, windowState } from '../lib/collection-view.js';
 import { familyChildren, familyPath } from '../lib/family.js';
+import { recordPath } from '../lib/record-routes.js';
 import { useDependents, useFamilyClasses } from '../lib/family-queries.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useState } from 'react';
@@ -119,7 +120,11 @@ function AssignmentList({ item }: { item: LearningClass }) {
         {ordered.map((assignment) => (
           <li key={assignment.assignmentId}>
             <Link
-              to={`/learning/classes/${item.id}?view=assignments&assignment=${encodeURIComponent(assignment.assignmentId)}`}
+              to={recordPath({
+                kind: 'assignment',
+                classId: item.id,
+                assignmentId: assignment.assignmentId,
+              })}
             >
               <strong>{assignment.title}</strong>
             </Link>

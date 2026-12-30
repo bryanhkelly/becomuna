@@ -1,5 +1,5 @@
 import { formatMonth } from './format.js';
-import { recordPath } from './record-routes.js';
+import { recordLink, recordPath } from './record-routes.js';
 import { multiDaySpan } from './calendar-span.js';
 
 export type AccountCalendarSource =
@@ -32,6 +32,7 @@ export function accountCalendarDestination(item: {
   source: AccountCalendarSource;
   id: string;
   sourceId?: string | null;
+  startsAt?: string;
   participantId?: string | null;
 }): { href: string; label: string } | undefined {
   if (item.source === 'learning') {
@@ -50,13 +51,31 @@ export function accountCalendarDestination(item: {
       : { href: '/teaching', label: 'Teaching' };
   }
   if (item.source === 'conference') {
-    return { href: '/conferences', label: 'Conferences' };
+    return item.startsAt
+      ? recordLink(
+          {
+            kind: 'conference-at',
+            startsAt: item.startsAt,
+            ...(item.sourceId ? { seriesId: item.sourceId } : {}),
+          },
+          'Open conference',
+        )
+      : { href: '/conferences', label: 'Conferences' };
   }
   if (item.source === 'supervision') {
     return { href: '/teaching', label: 'Supervision duties' };
   }
   if (item.source === 'due') {
-    return { href: '/learning/assignments', label: 'Assignments' };
+    return item.sourceId
+      ? recordLink(
+          {
+            kind: 'assignment',
+            classId: item.sourceId,
+            assignmentId: item.id,
+          },
+          'Open assignment',
+        )
+      : { href: '/learning/assignments', label: 'Assignments' };
   }
   if (item.source === 'family') {
     return { href: '/family', label: 'Family' };

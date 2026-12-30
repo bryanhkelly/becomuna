@@ -1,5 +1,6 @@
 import { decodeUuidPathParam, type PersonalCalendarEvent } from '@becomuna/sdk';
 import { multiDaySpan } from './calendar-span.js';
+import { recordLink } from './record-routes.js';
 
 /**
  * Calendar entry ids are `source:id`, with `@date` added when one record
@@ -57,12 +58,24 @@ export function calendarEventDestination(
     return { href: '/sessions/' + event.id, label: 'Open session' };
   }
   if (event.source === 'conference') {
-    return { href: '/conferences', label: 'Open conferences' };
+    return recordLink(
+      { kind: 'conference', conferenceId: event.id },
+      'Open conference',
+    );
   }
   // Days with no classes have no record of their own.
   if (event.source === 'closure') return undefined;
   if (event.source === 'due') {
-    return { href: '/learning/assignments', label: 'Open assignments' };
+    return event.classId
+      ? recordLink(
+          {
+            kind: 'assignment',
+            classId: event.classId,
+            assignmentId: event.id,
+          },
+          'Open assignment',
+        )
+      : { href: '/learning/assignments', label: 'Open assignments' };
   }
   if (event.classId) {
     return { href: '/classes/' + event.classId, label: 'Open Class' };

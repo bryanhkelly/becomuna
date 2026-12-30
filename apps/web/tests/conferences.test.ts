@@ -7,6 +7,7 @@ import {
   conferenceWhen,
   orderedConferences,
   upcomingConferences,
+  requestedConference,
 } from '../src/lib/conferences.js';
 
 const now = Date.parse('2026-12-27T12:00:00Z');
@@ -76,4 +77,22 @@ void test('a time says its date once unless it ends on another day', () => {
     conferenceWhen({ startsAt: null, endsAt: null }),
     'Not scheduled',
   );
+});
+
+void test('an address opens one conference by id or by when it happens', () => {
+  const base = { title: 'Winter', learnerId: 'l', endsAt: null };
+  const at = '2026-12-31T17:00:00.000Z';
+  const items = [
+    { ...base, id: 'a', seriesId: 's1', state: 'cancelled', startsAt: at },
+    { ...base, id: 'b', seriesId: 's1', state: 'booked', startsAt: at },
+    { ...base, id: 'c', seriesId: 's2', state: 'booked', startsAt: at },
+  ];
+  const opened = (query: Record<string, string>) =>
+    requestedConference(items, new URLSearchParams(query))?.id;
+  assert.equal(opened({ conference: 'a' }), 'a');
+  assert.equal(opened({ at, series: 's1' }), 'b');
+  assert.equal(opened({ at, series: 's2' }), 'c');
+  assert.equal(opened({ at: '2026-12-31T09:00:00-08:00' }), 'b');
+  assert.equal(opened({ conference: 'gone' }), undefined);
+  assert.equal(opened({}), undefined);
 });

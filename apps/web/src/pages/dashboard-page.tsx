@@ -146,6 +146,7 @@ export function DashboardPage() {
             item.kind,
             item.details,
             capabilities,
+            item.id,
           );
           return action ? { action } : {};
         })(),

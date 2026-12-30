@@ -226,4 +226,19 @@ void test('every Home record kind has a direct action', () => {
   ])
     assert.ok(workspaceRecordAction(kind, {}, []), kind);
   assert.equal(workspaceRecordAction('unknown', {}, []), null);
+  // Each opens the record itself when the item names it.
+  assert.equal(
+    workspaceRecordAction('conferences', {}, [], 'booking')?.href,
+    '/conferences?conference=booking',
+  );
+  assert.equal(
+    workspaceRecordAction('dependents', { personId: 'child' }, [])?.href,
+    '/family?learnerId=child',
+  );
+  assert.equal(
+    workspaceRecordAction('academic_records', { personId: 'p' }, [
+      'read_academic_record',
+    ])?.href,
+    '/registrar?learnerId=p',
+  );
 });

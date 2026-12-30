@@ -67,6 +67,23 @@ void test('teaching, conferences and supervision open their workspace screens', 
     '/conferences',
   );
   assert.equal(
+    accountCalendarDestination({
+      source: 'conference',
+      id: 'event',
+      sourceId: 'series-1',
+      startsAt: '2026-12-31T17:00:00.000Z',
+    })?.href,
+    '/conferences?at=2026-12-31T17%3A00%3A00.000Z&series=series-1',
+  );
+  assert.equal(
+    accountCalendarDestination({
+      source: 'due',
+      id: 'assignment-1',
+      sourceId: 'class-1',
+    })?.href,
+    '/learning/classes/class-1?view=assignments&assignment=assignment-1',
+  );
+  assert.equal(
     accountCalendarDestination({ source: 'supervision', id: 'block' })?.href,
     '/teaching',
   );

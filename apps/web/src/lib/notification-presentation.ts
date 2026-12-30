@@ -56,12 +56,19 @@ export function notificationDestination(
   const { learnerId } = context;
   switch (subject.type) {
     case 'conference_booking':
+      return recordPath({
+        kind: 'conference',
+        conferenceId: subject.bookingId,
+      });
     case 'conference_class_clash':
-      return '/conferences';
+      return recordPath({ kind: 'conference-at', startsAt: subject.startsAt });
     case 'assignment_due':
-      return '/learning/assignments';
     case 'work_reopened':
-      return `/learning/classes/${encodeURIComponent(subject.classId)}?view=assignments&assignment=${encodeURIComponent(subject.assignmentId)}`;
+      return recordPath({
+        kind: 'assignment',
+        classId: subject.classId,
+        assignmentId: subject.assignmentId,
+      });
     case 'site_compliance':
       return `/organizations/${encodeURIComponent(subject.organizationId)}/sites/${encodeURIComponent(subject.siteId)}/settings/documents`;
     case 'launch_approval':

@@ -55,7 +55,11 @@ void test('event links use authorized record identity rather than inferred conte
   );
   assert.equal(
     calendarEventDestination({ ...event, source: 'conference' })?.href,
-    '/conferences',
+    '/conferences?conference=' + event.id,
+  );
+  assert.equal(
+    calendarEventDestination({ ...event, source: 'due' })?.href,
+    `/learning/classes/${event.classId}?view=assignments&assignment=${event.id}`,
   );
 });
 

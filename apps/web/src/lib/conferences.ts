@@ -1,3 +1,4 @@
+import { decodeUuidPathParam } from '@becomuna/sdk';
 import { formatDateTimeRange } from './format.js';
 
 export interface ConferenceBooking {
@@ -45,6 +46,31 @@ export function upcomingConferences<T extends ConferenceBooking>(
         Date.parse(item.startsAt) > now,
     )
     .sort(byStart);
+}
+
+/**
+ * The conference an address names: by its id, or by when it starts and, when
+ * known, the series it belongs to.
+ */
+export function requestedConference<T extends ConferenceBooking>(
+  items: readonly T[],
+  params: URLSearchParams,
+): T | undefined {
+  const named = params.get('conference');
+  const id = named && (decodeUuidPathParam(named) ?? named);
+  if (id) return items.find((item) => item.id === id);
+  const at = Date.parse(params.get('at') ?? '');
+  if (Number.isNaN(at)) return undefined;
+  const among = params.get('series');
+  const series = among && (decodeUuidPathParam(among) ?? among);
+  const matches = items.filter(
+    (item) =>
+      item.startsAt !== null &&
+      Date.parse(item.startsAt) === at &&
+      (!series || item.seriesId === series),
+  );
+  // A cancelled booking can share its time with the one that replaced it.
+  return matches.find((item) => item.state !== 'cancelled') ?? matches[0];
 }
 
 /** Conferences still to happen first, soonest first; then the latest past. */

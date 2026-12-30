@@ -1,3 +1,4 @@
+import { familyPath } from './family.js';
 import { recordPath } from './record-routes.js';
 
 /** Home dashboard actions for workspace projection records; presentation only. */
@@ -30,6 +31,7 @@ export function workspaceRecordAction(
   kind: string,
   details: Readonly<Record<string, unknown>>,
   capabilities: readonly string[],
+  itemId?: string,
 ): { href: string; label: string } | null {
   const id = (name: string) =>
     typeof details[name] === 'string' ? encodeURIComponent(details[name]) : '';
@@ -57,9 +59,21 @@ export function workspaceRecordAction(
           }
         : null;
     case 'conferences':
-      return { href: '/conferences', label: 'Open conference' };
+      return {
+        href: itemId
+          ? recordPath({ kind: 'conference', conferenceId: itemId })
+          : '/conferences',
+        label: 'Open conference',
+      };
     case 'dependents':
-      return { href: '/family', label: 'View family records' };
+      return {
+        href: familyPath(
+          typeof details['personId'] === 'string'
+            ? details['personId']
+            : undefined,
+        ),
+        label: 'View family records',
+      };
     case 'admissions':
       if (capabilities.includes('write_enrollment'))
         return {
@@ -79,7 +93,12 @@ export function workspaceRecordAction(
       return capabilities.some((capability) =>
         /^(read|write|issue)_academic_record$/.test(capability),
       )
-        ? { href: '/registrar', label: 'Open records' }
+        ? {
+            href: id('personId')
+              ? `/registrar?learnerId=${id('personId')}`
+              : '/registrar',
+            label: 'Open records',
+          }
         : { href: '/learning/records', label: 'View my records' };
     case 'facilitation':
       return { href: '/facilitation', label: 'Open session duties' };
