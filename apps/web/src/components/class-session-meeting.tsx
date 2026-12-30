@@ -1,13 +1,13 @@
-import { Button, Notice, QueryState } from '@becomuna/brentwood';
+import { Button, Notice, QueryState, Typography } from '@becomuna/brentwood';
 import { useCallback } from 'react';
 import { unwrap } from '../lib/api.js';
 import {
   meetingAvailability,
   type MeetingSchedule,
 } from '../lib/meeting-availability.js';
-import { useSdkQuery } from '../lib/query.js';
+import { roomNotOpen } from '../lib/online-class.js';
+import { useSessionMeeting } from '../lib/session-meeting.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
-import { useMeetingStatusRefresh } from '../lib/use-visible-refresh.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import type { RequestNativeMediaCredential } from '../lib/use-native-media-room.js';
 import { MeetingLaunchButton } from './meeting-launch-button.js';
@@ -57,20 +57,9 @@ function OnlineMeeting({
   schedule?: MeetingSchedule;
   audience: 'learner' | 'staff';
 }) {
-  const { client, headers, scopeKey } = useScopedSdk();
-  const status = useSdkQuery(
-    `${scopeKey}:class-session-meeting:${occurrenceId}`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/class-sessions/{occurrenceId}/meeting', {
-          headers,
-          signal,
-          params: { path: { occurrenceId } },
-        }),
-      ),
-  );
+  const { client, headers } = useScopedSdk();
+  const status = useSessionMeeting(occurrenceId, schedule);
   const change = useSdkMutation<unknown>(occurrenceId);
-  useMeetingStatusRefresh(true, status, schedule, 0);
   const requestCredential = useCallback<RequestNativeMediaCredential>(
     async (idempotencyKey, signal) =>
       unwrap(
@@ -150,6 +139,13 @@ function OnlineMeeting({
               {...(schedule ? { schedule } : {})}
               audience={audience}
             />
+          ) : null}
+          {audience === 'learner' && meeting.meetingKind === 'none' ? (
+            <Typography as="p" variant="caption" tone="muted" role="status">
+              {(schedule &&
+                meetingAvailability(schedule, Date.now(), audience).message) ||
+                roomNotOpen}
+            </Typography>
           ) : null}
           {meeting.canManage &&
           meeting.meetingKind === 'none' &&

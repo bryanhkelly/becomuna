@@ -79,7 +79,13 @@ import {
   personalCalendarMonth,
   personalCalendarWeek,
 } from '../lib/personal-calendar.js';
-import { meetingAvailability } from '../lib/meeting-availability.js';
+import {
+  meetingAvailability,
+  type MeetingAvailability,
+} from '../lib/meeting-availability.js';
+import { roomNotOpen } from '../lib/online-class.js';
+import { useSessionMeeting } from '../lib/session-meeting.js';
+import { recordPath } from '../lib/record-routes.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import {
@@ -726,6 +732,19 @@ export function CalendarPage() {
       ? (openedRecord.appointmentId ?? null)
       : null;
   const appointmentEditor = useAppointmentEditor(openedAppointmentId);
+  // A learner's own online class session, while its time is open.
+  const openedOnlineClass =
+    openedRecord?.kind === 'workspace' &&
+    openedRecord.event.source === 'learning' &&
+    (openedRecord.event.deliveryMode === 'online_live' ||
+      openedRecord.event.deliveryMode === 'blended') &&
+    meetingAvailability(openedRecord.event, Date.now(), 'learner').canJoin
+      ? openedRecord.event
+      : undefined;
+  const classMeeting = useSessionMeeting(
+    openedOnlineClass?.id,
+    openedOnlineClass,
+  );
   const openedOrganizationEventId =
     openedRecord?.kind === 'account'
       ? (openedRecord.organizationEventId ?? null)
@@ -944,6 +963,60 @@ export function CalendarPage() {
   const respond = useSdkMutation<unknown>();
   const meeting = useMeetingLaunch();
 
+  /** A learner is offered Join class only while the API says they can join. */
+  function joinClassDetail(
+    event: PersonalCalendarEvent,
+    availability: MeetingAvailability,
+  ): CalendarEntryDetail {
+    const room = classMeeting.data;
+    const { classId } = event;
+    if (!availability.canJoin || !room?.canJoin || room.meetingKind === 'none')
+      return {
+        facts: [
+          {
+            label: 'Online class',
+            value:
+              availability.message ??
+              (classMeeting.error != null
+                ? requestErrorMessage(
+                    classMeeting.error,
+                    'The online room could not be checked.',
+                  )
+                : room
+                  ? roomNotOpen
+                  : 'Checking the online room.'),
+          },
+        ],
+      };
+    // Becomuna video opens in the class, which holds the room.
+    if (room.meetingKind === 'native' && !classId) return {};
+    return {
+      actionsLabel: 'Online class',
+      actions: [
+        {
+          id: 'join',
+          label: 'Join class',
+          disabled: meeting.pending,
+          onSelect: () =>
+            room.meetingKind === 'native' && classId
+              ? void navigate(
+                  recordPath({
+                    kind: 'class',
+                    classId,
+                    view: { as: 'learner', tab: 'schedule' },
+                  }),
+                )
+              : void meeting.join(event.id),
+        },
+      ],
+      ...(meeting.pending
+        ? { command: { kind: 'pending' } }
+        : meeting.error
+          ? { command: { kind: 'failed', detail: meeting.error } }
+          : {}),
+    };
+  }
+
   /** Live and blended class sessions, teaching and facilitation can be joined from the calendar. */
   function meetingDetail(event: PersonalCalendarEvent): CalendarEntryDetail {
     const audience = event.source === 'learning' ? 'learner' : 'staff';
@@ -959,6 +1032,7 @@ export function CalendarPage() {
       availability.status === 'staff_only'
     )
       return {};
+    if (audience === 'learner') return joinClassDetail(event, availability);
     return {
       ...(availability.message
         ? { facts: [{ label: 'Online meeting', value: availability.message }] }
