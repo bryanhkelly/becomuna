@@ -24,7 +24,7 @@ Date: 2026-12-30. Product-owner directed: "Fix 1 and 2 in main". Base revision `
 
 ## Remaining work
 
-- Let a teenager, or their school, undo an approval given by a stranger at a mistyped address.
+- None. Undoing an approval given by a stranger is in [removing a wrong parent](2026-12-30-remove-a-wrong-parent.md).
 
 ## References
 

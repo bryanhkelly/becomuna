@@ -319,6 +319,23 @@ void test(
       );
       assert.equal((await add(declarationId)).data?.authorityId, authorityId);
 
+      // Another member of staff who leads there corrects a wrong confirmation;
+      // someone from another organization cannot.
+      const remove = async () =>
+        (
+          await client.POST(
+            '/api/v1/guardian-authorities/{authorityId}/revocation',
+            { params: { path: { authorityId } } },
+          )
+        ).response.status;
+      assert.equal(await remove(), 404);
+      await signIn('outsider');
+      assert.equal(await remove(), 404);
+      await signIn('staff-a');
+      assert.equal(await remove(), 200);
+      as(family);
+      assert.deepEqual(await authorities(), []);
+
       // Without an account nobody adds a child, and the app role reads
       // neither table directly.
       api.credentials.replace('');

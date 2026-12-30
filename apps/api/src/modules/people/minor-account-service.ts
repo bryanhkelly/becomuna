@@ -53,6 +53,18 @@ export function createMinorAccountService(database: Database) {
         );
         return { personId: row.person_id, decision: row.decision };
       }),
+    myGuardians: (credential: string) =>
+      read(credential, async (sql) => ({
+        items: (await repository.myGuardians(sql)).rows.map((row) => ({
+          authorityId: row.authority_id,
+          givenName: row.given_name,
+          familyName: row.family_name,
+          relationship: row.relationship,
+          since: instant(row.since),
+          confirmed: row.confirmed,
+          removable: row.removable,
+        })),
+      })),
     childSignIns: (credential: string) =>
       read(credential, async (sql) => ({
         items: (await repository.childSignIns(sql)).rows.map((row) => ({

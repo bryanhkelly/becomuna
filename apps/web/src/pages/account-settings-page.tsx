@@ -45,6 +45,7 @@ import {
   PersonalInformationPanel,
   SignInEmailPanel,
 } from '../components/personal-information-panel.js';
+import { AccountGuardians } from '../components/program-approval.js';
 import { MyPurchases } from '../components/my-purchases.js';
 import { PersonalActivity } from '../components/personal-activity.js';
 import { RoleInvitationsPanel } from '../components/role-invitations-panel.js';
@@ -280,6 +281,7 @@ export function AccountSettingsPage({ section: fixed }: { section?: string }) {
       <Stack>
         <PersonalInformationPanel />
         <SignInEmailPanel />
+        <AccountGuardians />
         <AccountIdentityCard
           name={`${session.actor.givenName} ${session.actor.familyName}`}
           detail="Your own account"

@@ -121,6 +121,44 @@ export function registerMinorAccountRoutes(
   );
 
   app.get(
+    '/api/v1/me/guardians',
+    {
+      schema: {
+        operationId: 'listMyGuardians',
+        tags,
+        security,
+        description:
+          "The parent or guardian the reader named at sign-up, or who added the reader, while they act for them. A guardian the reader's school added is not listed.",
+        response: {
+          200: recordSchemaOf({
+            items: {
+              type: 'array',
+              items: recordSchemaOf({
+                authorityId: uuidSchema,
+                givenName: text,
+                familyName: text,
+                relationship,
+                since: { type: 'string', format: 'date-time' },
+                confirmed: {
+                  type: 'boolean',
+                  description: 'Whether a school confirmed the relationship.',
+                },
+                removable: {
+                  type: 'boolean',
+                  description:
+                    'Whether the reader may end the relationship. Not once a school has confirmed it, nor when this guardian set up their sign-in.',
+                },
+              }),
+            },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) => service.myGuardians(credential(request)),
+  );
+
+  app.get(
     '/api/v1/me/child-sign-ins',
     {
       schema: {
