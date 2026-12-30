@@ -746,6 +746,13 @@
       "note": "Commands and projections under the application role; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/messages_about_records.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Who may start a conversation about each kind of record, and who sees its name; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/private_messages.sql",
       "layer": "database_function",
       "disposition": "keep",

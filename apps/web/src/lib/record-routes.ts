@@ -20,8 +20,13 @@ export type RecordRef =
       enrollmentId: string;
     }
   | { kind: 'class'; classId: string; view?: ClassView }
-  | { kind: 'assignment'; classId: string; assignmentId: string }
-  | { kind: 'class-assignment'; classId: string; assignmentId: string }
+  // The learner's own view, or with `as: 'teaching'` the teacher's.
+  | {
+      kind: 'assignment';
+      classId: string;
+      assignmentId: string;
+      as?: 'teaching';
+    }
   | { kind: 'session'; occurrenceId: string }
   | { kind: 'conference'; conferenceId: string }
   // Calendars and clash notices know a conference by when it happens.
@@ -66,14 +71,13 @@ const recordLabels: Record<RecordKind, string> = {
   'program-enrollment': 'Requirements and history',
   class: 'Class',
   assignment: 'Assignment',
-  'class-assignment': 'Assignment',
+  application: 'Application',
   session: 'Session',
   conference: 'Conference',
   'conference-at': 'Conference',
   deployment: 'Site program',
   program: 'Program',
   offering: 'Offering',
-  application: 'Application',
   'own-application': 'Application',
   conversation: 'Conversation',
   credential: 'Certificate or badge',
@@ -165,13 +169,10 @@ export function recordPath(ref: RecordRef): string {
       return classPath(ref.classId, ref.view);
     case 'assignment':
       return (
-        classPath(ref.classId, { as: 'learner', tab: 'assignments' }) +
-        `&assignment=${segment(ref.assignmentId)}`
-      );
-    case 'class-assignment':
-      return (
-        classPath(ref.classId, { as: 'teaching', tab: 'assignments' }) +
-        `&assignment=${segment(ref.assignmentId)}`
+        classPath(ref.classId, {
+          as: ref.as ?? 'learner',
+          tab: 'assignments',
+        }) + `&assignment=${segment(ref.assignmentId)}`
       );
     case 'conference':
       return (

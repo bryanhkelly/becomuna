@@ -68,7 +68,12 @@ export function matchPath(match: RecordMatch): string | null {
         : null;
     case 'class_assignment':
       return classId
-        ? recordPath({ kind: 'class-assignment', classId, assignmentId: id })
+        ? recordPath({
+            kind: 'assignment',
+            classId,
+            assignmentId: id,
+            as: 'teaching',
+          })
         : null;
     case 'application':
       return recordPath({ kind: 'application', applicationId: id });

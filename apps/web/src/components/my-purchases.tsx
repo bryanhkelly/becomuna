@@ -1,4 +1,10 @@
-import { Notice, Stack } from '@becomuna/brentwood';
+import {
+  DisclosureSection,
+  Notice,
+  RecordList,
+  RecordRow,
+  Stack,
+} from '@becomuna/brentwood';
 import { MyPurchasesContent } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { iterateCollection } from '@becomuna/sdk';
@@ -9,6 +15,7 @@ import { queryView } from '../lib/page-state.js';
 import { scopedResourceKey, useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { recordPath } from '../lib/record-routes.js';
+import { RecordMessageLink } from './messages/message-record.js';
 import { MyFunding } from './my-funding.js';
 import { MyMaterials } from './my-materials.js';
 import { MyTutoring } from './my-tutoring.js';
@@ -17,6 +24,7 @@ import { MyTutoring } from './my-tutoring.js';
 export function MyPurchases() {
   const { client, scopeKey } = useScopedSdk();
   const [cursor, setCursor] = useState<string>();
+  const [asking, setAsking] = useState(false);
   const invoices = useSdkQuery(
     scopedResourceKey(scopeKey, 'my-purchases', [cursor ?? null]),
     async (signal) =>
@@ -85,6 +93,36 @@ export function MyPurchases() {
         onFirstPage={() => setCursor(undefined)}
         onNextPage={() => setCursor(invoices.data?.nextCursor || undefined)}
       />
+      {invoices.data?.items.some((invoice) => invoice.issuedAt) ? (
+        <DisclosureSection
+          id="purchase-questions"
+          title="Ask about a purchase"
+          description="Choose a purchase to message the people who handle billing."
+          open={asking}
+          onOpenChange={setAsking}
+        >
+          {asking ? (
+            <RecordList label="Purchases to ask about" presentation="plain">
+              {invoices.data.items
+                .filter((invoice) => invoice.issuedAt)
+                .map((invoice) => (
+                  <RecordRow
+                    key={invoice.id}
+                    title={formatPrice(invoice.total, invoice.currency)}
+                    detail={`Issued ${formatDate(invoice.issuedAt)}`}
+                  >
+                    <RecordMessageLink
+                      record={{ kind: 'invoice', id: invoice.id }}
+                      unavailable="Messages to billing are not available for this purchase."
+                    >
+                      Message billing
+                    </RecordMessageLink>
+                  </RecordRow>
+                ))}
+            </RecordList>
+          ) : null}
+        </DisclosureSection>
+      ) : null}
     </Stack>
   );
 }

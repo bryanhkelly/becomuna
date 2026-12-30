@@ -26,6 +26,7 @@ import {
   conversationReadPlan,
 } from '../../lib/conversation-read-receipt.js';
 import { useConversationReadReceipt } from '../../lib/use-conversation-read-receipt.js';
+import { withRecord } from './conversation-notice.js';
 import { MessageReasonForm } from './message-reason-form.js';
 
 type Tool = 'report' | 'hide' | 'concern';
@@ -326,19 +327,22 @@ export function useConversation(input: {
             label: thread.state === 'locked' ? 'Locked' : 'Ended',
             tone: 'neutral' as const,
           },
-    notice: commandProblem
-      ? { tone: 'danger' as const, text: commandProblem }
-      : peer?.blocked
-        ? {
-            tone: 'info' as const,
-            text: `You blocked ${peer.peerName}. Neither of you can send messages to the other.`,
-          }
-        : history.data.complete
-          ? undefined
-          : {
+    notice: withRecord(
+      thread.about,
+      commandProblem
+        ? { tone: 'danger' as const, text: commandProblem }
+        : peer?.blocked
+          ? {
               tone: 'info' as const,
-              text: 'Only part of this conversation could be loaded.',
-            },
+              text: `You blocked ${peer.peerName}. Neither of you can send messages to the other.`,
+            }
+          : history.data.complete
+            ? undefined
+            : {
+                tone: 'info' as const,
+                text: 'Only part of this conversation could be loaded.',
+              },
+    ),
     messages: messages.map((message) => {
       const parent = message.replyToId
         ? messagesById.get(message.replyToId)

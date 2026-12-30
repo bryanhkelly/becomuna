@@ -28,6 +28,7 @@ function thread(value: Partial<MessageThread> = {}): MessageThread {
   const first = message('Which clay?', false, '2026-12-28T10:00:00Z');
   return {
     threadId: 'a',
+    about: null,
     subject: 'Clay',
     threadKind: 'private',
     classId: null,

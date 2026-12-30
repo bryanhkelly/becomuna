@@ -34,6 +34,7 @@ import {
   type MessageAnnouncement,
   type MessageThread,
 } from '../lib/messages.js';
+import { readMessageRecord } from '../lib/message-records.js';
 import { canUseMessages } from '../lib/private-messages.js';
 import { useSession } from '../lib/session.js';
 import {
@@ -176,6 +177,7 @@ function AuthorizedMessages() {
     const next = new URLSearchParams(params);
     next.delete('person');
     next.delete('new');
+    next.delete('about');
     return next;
   };
   const compose = useCompose({
@@ -183,6 +185,12 @@ function AuthorizedMessages() {
     personId: params.get('person') ?? undefined,
     classId: linkedClass,
     classes,
+    about: readMessageRecord(params.get('about')),
+    onRemoveAbout: () => {
+      const next = new URLSearchParams(params);
+      next.delete('about');
+      setParams(next, { replace: true });
+    },
     onClose: () => setParams(withoutCompose()),
     onSent: (sentId, recipient) => {
       void refresh();

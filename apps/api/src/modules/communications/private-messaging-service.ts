@@ -8,6 +8,11 @@ import { instant, pageInput, pageOf } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 import * as repository from './private-messaging-repository.js';
 import { receipt } from './message-receipt.js';
+import {
+  messageRecord,
+  recordsOfThreads,
+  type MessageRecordRef,
+} from './message-records.js';
 
 export type Page = { limit?: number; cursor?: string };
 export type ContactQuery = Page & { search?: string; personId?: string };
@@ -16,12 +21,25 @@ export type StartThread = {
   subject: string;
   body: string;
   idempotencyKey: string;
+  about?: MessageRecordRef;
 };
 export type ReportMessage = { reason: string };
 export type DecideReport = { remove: boolean; reason: string };
 
 function scoped(principal: Principal, id: string) {
   return [principal.sessionId, principal.digest, id] as const;
+}
+
+function contact(row: repository.ContactRow) {
+  return {
+    personId: row.person_id,
+    displayName: row.display_name,
+    relationship: row.relationship,
+    about: row.about,
+    organizationId: row.organization_id,
+    organizationName: row.organization_name,
+    guardiansCanRead: row.guardians_can_read ?? false,
+  };
 }
 
 /** Private conversations between two people of one organization, and the
@@ -43,19 +61,7 @@ export function createPrivateMessagingService(database: Database) {
           fetchLimit,
           after,
         );
-        return pageOf(
-          result.rows.map((row) => ({
-            personId: row.person_id,
-            displayName: row.display_name,
-            relationship: row.relationship,
-            about: row.about,
-            organizationId: row.organization_id,
-            organizationName: row.organization_name,
-            guardiansCanRead: row.guardians_can_read ?? false,
-          })),
-          limit,
-          (row) => row.personId,
-        );
+        return pageOf(result.rows.map(contact), limit, (row) => row.personId);
       });
     },
     start(credential: string, organizationId: string, body: StartThread) {
@@ -81,10 +87,25 @@ export function createPrivateMessagingService(database: Database) {
             eventId: id('private-thread-created'),
             subject: body.subject,
             body: body.body,
+            about: body.about ?? null,
           },
         );
         receipt(result.rows, threadId);
         return { threadId, messageId };
+      });
+    },
+    /** A record to write about, and whom this person may write to about it. */
+    record(credential: string, ref: MessageRecordRef) {
+      return withActor(database, credential, true, async (sql, principal) => {
+        const actor = [principal.sessionId, principal.digest] as const;
+        const row = (await repository.readRecord(sql, actor, ref)).rows[0];
+        if (!row)
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        const people = await repository.recordPeople(sql, actor, ref);
+        return {
+          about: messageRecord(ref, row),
+          people: people.rows.map(contact),
+        };
       });
     },
     thread(credential: string, threadId: string) {
@@ -94,7 +115,13 @@ export function createPrivateMessagingService(database: Database) {
         ).rows[0];
         if (!row)
           throw new ApiError(404, 'not_found', 'The resource was not found.');
+        const about = await recordsOfThreads(
+          sql,
+          [principal.sessionId, principal.digest],
+          [threadId],
+        );
         return {
+          about: about.get(threadId) ?? null,
           organizationId: row.organization_id,
           peerId: row.peer_id,
           peerName: row.peer_name,
@@ -150,9 +177,15 @@ export function createPrivateMessagingService(database: Database) {
           fetchLimit,
           after,
         );
+        const about = await recordsOfThreads(
+          sql,
+          [principal.sessionId, principal.digest],
+          result.rows.map((row) => row.thread_id),
+        );
         return pageOf(
           result.rows.map((row) => ({
             threadId: row.thread_id,
+            about: about.get(row.thread_id) ?? null,
             subject: row.subject,
             staffName: row.staff_name,
             organizationName: row.organization_name,

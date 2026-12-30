@@ -26,6 +26,7 @@ import { ApplicationDetailsPanel } from './application-details.js';
 import { ApplicationDocuments } from './application-documents.js';
 import { ConfirmedCommand } from './command-confirmation.js';
 import { AdmissionReviewItems } from './admission-review-items.js';
+import { RecordMessageLink } from './messages/message-record.js';
 
 /**
  * The registrar review of one application beside the admissions queue:
@@ -106,6 +107,12 @@ export function AdmissionReviewDrawer({
               Open {application.deploymentName}
             </Link>
           </Button>
+          <RecordMessageLink
+            record={{ kind: 'application', id: application.applicationId }}
+            unavailable={`You can message ${name} or their family here once they have an active enrollment. Until then, use the contact details on the application.`}
+          >
+            Message about this application
+          </RecordMessageLink>
         </Inline>
         <Notice tone="info">
           Accepting an offer does not enroll the learner in a class. Enroll them

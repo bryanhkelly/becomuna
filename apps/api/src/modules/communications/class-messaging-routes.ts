@@ -10,6 +10,7 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { createClassMessagingService } from './class-messaging-service.js';
+import { messageRecordRefSchema } from './message-records.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const text = { type: 'string' } as const;
@@ -54,6 +55,7 @@ const startPrivateSchema = {
     recipientId: uuidSchema,
     subject: { type: 'string', minLength: 1, maxLength: 120 },
     guardianAuthorityId: uuidSchema,
+    about: messageRecordRefSchema,
   },
 } as const;
 const createDiscussionSchema = {

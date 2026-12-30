@@ -56,6 +56,7 @@ export function StaffClassWorkspacePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const view = searchParams.get('view') || 'overview';
   const requestedSubmission = searchParams.get('submission');
+  // A link to one assignment shows it and the work handed in for it.
   const requestedAssignment = searchParams.get('assignment');
   const [gradeSearch, setGradeSearch] = useState('');
   const [gradeNotice, setGradeNotice] = useState<{
@@ -251,7 +252,14 @@ export function StaffClassWorkspacePage() {
 
   const visibleSubmissions =
     submissions.data?.items.filter(
-      (item) => !requestedSubmission || item.id === requestedSubmission,
+      (item) =>
+        (!requestedSubmission || item.id === requestedSubmission) &&
+        (!requestedAssignment || item.assignmentId === requestedAssignment),
+    ) ?? [];
+  const visibleAssignments =
+    assignments.data?.items.filter(
+      (item) =>
+        !requestedAssignment || item.assignmentId === requestedAssignment,
     ) ?? [];
   const visibleGrades =
     gradebook.data?.items.filter((item) =>
@@ -260,14 +268,6 @@ export function StaffClassWorkspacePage() {
   const selectedDraft = assignments.data?.items.find(
     (item) => item.assignmentId === draftSelection && item.state === 'draft',
   );
-  // A link can name one; when it is not in this list, all are shown.
-  const allAssignments = assignments.data?.items ?? [];
-  const namedAssignment = allAssignments.filter(
-    (item) => item.assignmentId === requestedAssignment,
-  );
-  const shownAssignments = namedAssignment.length
-    ? namedAssignment
-    : allAssignments;
   const selectedPublished = assignments.data?.items.find(
     (item) =>
       item.assignmentId === publishedSelection && item.state === 'published',
@@ -538,29 +538,35 @@ export function StaffClassWorkspacePage() {
                   title="Assignment revisions"
                   description="Review reads are authoritative. Draft authoring and publication controls are activated separately with exact server revision context."
                 >
-                  <CollectionState
-                    query={assignments}
-                    itemCount={assignments.data?.items.length ?? 0}
-                    loadingLabel="Loading assignments."
-                    emptyLabel="No assignments"
-                    incompleteLabel="More assignments may exist than are shown here."
-                  >
-                    {shownAssignments.length < allAssignments.length ? (
-                      <Button
-                        variant="secondary"
-                        onClick={() =>
+                  {requestedAssignment ? (
+                    <Button
+                      variant="secondary"
+                      onClick={() =>
+                        confirmLeave(() =>
                           setSearchParams((current) => {
                             const next = new URLSearchParams(current);
                             next.delete('assignment');
                             return next;
-                          })
-                        }
-                      >
-                        All assignments
-                      </Button>
-                    ) : null}
+                          }),
+                        )
+                      }
+                    >
+                      Show all assignments
+                    </Button>
+                  ) : null}
+                  <CollectionState
+                    query={assignments}
+                    itemCount={visibleAssignments.length}
+                    loadingLabel="Loading assignments."
+                    emptyLabel={
+                      requestedAssignment
+                        ? 'That assignment was not found'
+                        : 'No assignments'
+                    }
+                    incompleteLabel="More assignments may exist than are shown here."
+                  >
                     <ul className="workspace-list">
-                      {shownAssignments.map((item) => (
+                      {visibleAssignments.map((item) => (
                         <li key={item.assignmentId}>
                           <strong>{item.title}</strong>
                           <StatusBadge>{item.state}</StatusBadge>
@@ -664,6 +670,7 @@ export function StaffClassWorkspacePage() {
                         <SubmissionReviewItem
                           key={`${item.id}:${item.revisionId}:${item.expectedHead}:${item.releasedAt ?? ''}`}
                           classId={classId}
+                          assignmentId={item.assignmentId}
                           submissionRevisionId={item.revisionId}
                           assignmentTitle={item.assignmentTitle}
                           responseText={item.responseText}

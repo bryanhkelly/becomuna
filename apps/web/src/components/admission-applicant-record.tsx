@@ -23,6 +23,7 @@ import { ApplicationReferences } from './application-references.js';
 import { ApplicationDetailsPanel } from './application-details.js';
 import { ApplicationDocuments } from './application-documents.js';
 import { ConfirmedCommand } from './command-confirmation.js';
+import { RecordMessageLink } from './messages/message-record.js';
 
 /** One application as its applicant or their representative sees it. */
 export function AdmissionApplicantRecord({
@@ -50,6 +51,13 @@ export function AdmissionApplicantRecord({
       <Stack>
         <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
         <Notice tone="info">{applicantNextStep(application)}</Notice>
+        <span>
+          <RecordMessageLink
+            record={{ kind: 'application', id: applicationId }}
+          >
+            Message admissions
+          </RecordMessageLink>
+        </span>
         <RecordFacts
           items={[
             {

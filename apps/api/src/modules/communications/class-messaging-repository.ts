@@ -1,4 +1,5 @@
 import type { Sql } from '../../foundation/database.js';
+import type { MessageRecordRef } from './message-records.js';
 
 export type ClassContext = readonly [string, string, string];
 type ThreadContext = readonly [string, string, string, string];
@@ -94,10 +95,11 @@ export function startPrivate(
     eventId: string;
     subject: string;
     body: string;
+    about: MessageRecordRef | null;
   },
 ) {
   return sql.query<{ id: string }>(
-    'SELECT becomuna_auth.start_private_class_thread($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) AS id',
+    'SELECT becomuna_auth.start_private_class_thread_about($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) AS id',
     [
       ...context,
       input.recipientId,
@@ -109,6 +111,8 @@ export function startPrivate(
       input.subject,
       input.body,
       input.guardianAuthorityId,
+      input.about?.kind ?? null,
+      input.about?.id ?? null,
     ],
   );
 }

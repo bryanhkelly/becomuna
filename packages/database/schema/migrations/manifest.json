@@ -2798,6 +2798,16 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0274-record-search-more-kinds and recorded its artifact checksum",
       "skippedMessage": "skipped 0274-record-search-more-kinds; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0275-messages-about-records",
+      "sql": "0275-messages-about-records.sql",
+      "modelSha256": "d7fefa18deaad862c1dfea4be4dd1d2bca802b2da9fd0890ccdf8db0bda6cd0d",
+      "schemaSha256": "670b5a05dd94a245a072135d0f62004dbea647a06b7402d5a92d13b7c198b75b",
+      "artifact": "../forward/0275-messages-about-records.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0275-messages-about-records and recorded its artifact checksum",
+      "skippedMessage": "skipped 0275-messages-about-records; recorded checksum matches the forward artifact"
     }
   ]
 }
