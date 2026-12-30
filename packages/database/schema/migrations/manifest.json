@@ -2635,6 +2635,26 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0258-school-office-front-desk and recorded its artifact checksum",
       "skippedMessage": "skipped 0258-school-office-front-desk; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0259-gradebook-categories",
+      "sql": "0259-gradebook-categories.sql",
+      "modelSha256": "40edce744ed5dece106335db96551250943830b252e9c5930996045276539823",
+      "schemaSha256": "e68eeba6f84ff7f67ce1550b24090080f7aa6ef7939cb65e7f454ece3ba30fc1",
+      "artifact": "../forward/0259-gradebook-categories.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0259-gradebook-categories and recorded its artifact checksum",
+      "skippedMessage": "skipped 0259-gradebook-categories; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0260-gradebook-rubrics",
+      "sql": "0260-gradebook-rubrics.sql",
+      "modelSha256": "dc8b96d7b29240be3b10c7b95c0258f0878f581c8c6130c85d51ac217c894bbc",
+      "schemaSha256": "89293cc4a626f5887893fbea385412e3c727391c3ad28c50d75cb8a2e52b08b8",
+      "artifact": "../forward/0260-gradebook-rubrics.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0260-gradebook-rubrics and recorded its artifact checksum",
+      "skippedMessage": "skipped 0260-gradebook-rubrics; recorded checksum matches the forward artifact"
     }
   ]
 }
