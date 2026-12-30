@@ -10,6 +10,7 @@ import {
 } from '../../foundation/http.js';
 import { learningProjections } from './contracts.js';
 import { registerGradebookRoutes } from './gradebook-routes.js';
+import { rubricScoresSchema } from './rubric-scores.js';
 import { createLearningService } from './service.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
@@ -1591,6 +1592,7 @@ export function registerLearningRoutes(
             },
             feedback: { type: 'string', maxLength: 4000 },
             reason: { type: 'string', minLength: 1, maxLength: 1000 },
+            rubricScores: rubricScoresSchema,
             expectedHead: { type: 'integer', minimum: 0 },
             idempotencyKey: idempotency,
           },

@@ -38,6 +38,14 @@ A class, program or organization groups work into categories, weights them, and 
 
 The migration is an unregistered candidate: [forward SQL](../../../packages/database/schema/candidates/gradebook-categories.sql) and [acceptance scenario](../../../packages/database/schema/candidates/gradebook-categories-scenario.sql). It needs an id allocated on main by the product owner. Until it is registered, integration and browser tests that use categories fail on this branch. Like 0229 it goes before the API release that uses it, and the API already running keeps working.
 
-Not included: extra credit, rubrics, and a deduction for late work. Late work is accepted only when a teacher reopens it, so an automatic deduction would penalize an extension the teacher gave. The product owner asked for best practice here (December 30): an extension moves the due date, so extended work is not late, and a teacher lowers a score by hand when they mean to.
+Not included: extra credit and a deduction for late work. Late work is accepted only when a teacher reopens it, so an automatic deduction would penalize an extension the teacher gave. The product owner asked for best practice here (December 30): an extension moves the due date, so extended work is not late, and a teacher lowers a score by hand when they mean to.
 
 Evidence: [development log](../log/2026-12/2026-12-30-gradebook-categories-candidate.md).
+
+## Slice 4 in progress: rubrics
+
+A teacher gives assignments and offline work up to 20 criteria that add up to the work's points, or copies them from other work in the class. Criterion scores and comments save with the grade or not at all. Learners and guardians see the criteria with the work and the scores once released. Changed criteria start a new version, and earlier scores keep theirs.
+
+The migration is a second unregistered candidate, applied after categories: [forward SQL](../../../packages/database/schema/candidates/gradebook-rubrics.sql) and [acceptance scenario](../../../packages/database/schema/candidates/gradebook-rubrics-scenario.sql). It needs its own id from the product owner, and goes before the API release that uses it. When it is registered, add `rubric_criteria.description` to the logical model.
+
+Evidence: [development log](../log/2026-12/2026-12-30-gradebook-rubrics-candidate.md).

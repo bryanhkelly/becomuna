@@ -35,6 +35,7 @@ import { usePersonPageOrganization } from '../lib/person-names.js';
 import { useOptionalSdkQuery, useSdkQuery } from '../lib/query.js';
 import { matchesGradebookFilter } from '../lib/work-queues.js';
 import { useState } from 'react';
+import { useClassRubrics } from '../lib/use-rubrics.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { confirmLeave } from '../lib/unsaved-changes.js';
@@ -196,6 +197,7 @@ export function StaffClassWorkspacePage() {
         { maxPages: 4, signal },
       ),
   );
+  const rubrics = useClassRubrics(classId, canTeach && view === 'assignments');
   const submissions = useOptionalSdkQuery(
     canTeach && view === 'assignments',
     `${scopeKey}:staff-class:${classId}:submissions`,
@@ -579,7 +581,10 @@ export function StaffClassWorkspacePage() {
                   <CollectionState
                     query={{
                       ...submissions,
-                      loading: submissions.loading && !submissions.data,
+                      loading:
+                        (submissions.loading && !submissions.data) ||
+                        (rubrics.loading && !rubrics.data),
+                      error: submissions.error ?? rubrics.error,
                     }}
                     itemCount={visibleSubmissions.length}
                     loadingLabel="Loading submissions."
@@ -606,6 +611,10 @@ export function StaffClassWorkspacePage() {
                           }
                           submissionId={item.id}
                           evaluationId={item.evaluationId}
+                          learnerPersonId={item.learnerPersonId}
+                          rubric={rubrics.data?.items.find(
+                            (row) => row.assignmentId === item.assignmentId,
+                          )}
                           latest={
                             !(submissions.data?.items ?? []).some(
                               (other) =>

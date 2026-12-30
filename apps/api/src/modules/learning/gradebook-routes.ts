@@ -15,6 +15,7 @@ import {
 } from '../../foundation/grading-settings.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
+import { rubricScoresSchema } from './rubric-scores.js';
 import { createGradebookService } from './gradebook-service.js';
 
 const text = { type: 'string' } as const;
@@ -43,6 +44,29 @@ const bandSchema = {
     label: { type: 'string', minLength: 1, maxLength: 20 },
     minPercent: { type: 'number', minimum: 0, maximum: 100 },
   },
+} as const;
+
+const criterion = {
+  title: { type: 'string', minLength: 1, maxLength: 200 },
+  description: { type: 'string', maxLength: 2000 },
+  points,
+} as const;
+const criteriaView = {
+  type: 'array',
+  items: recordSchemaOf({
+    id: uuidSchema,
+    title: text,
+    description: nullableText,
+    points: text,
+  }),
+} as const;
+const rubricScoresView = {
+  type: 'array',
+  items: recordSchemaOf({
+    criterionId: uuidSchema,
+    points: text,
+    feedback: nullableText,
+  }),
 } as const;
 
 const currentGrade = {
@@ -257,6 +281,148 @@ export function registerGradebookRoutes(
   );
 
   app.get(
+    '/api/v1/classes/:classId/rubrics',
+    {
+      schema: {
+        operationId: 'listClassRubrics',
+        summary: 'The rubric of each piece of work that has one',
+        ...shared,
+        params: classParams,
+        querystring: pageQuerySchema,
+        response: {
+          200: collectionSchemaOf(
+            recordSchemaOf({
+              itemId: uuidSchema,
+              assignmentId: nullableUuid,
+              title: text,
+              versionId: uuidSchema,
+              criteria: criteriaView,
+            }),
+          ),
+          ...readErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.classRubrics(
+        bearerCredential(request.headers.authorization),
+        request.params.classId,
+        request.query,
+      ),
+  );
+
+  app.put(
+    '/api/v1/classes/:classId/gradebook-items/:itemId/rubric',
+    {
+      schema: {
+        operationId: 'setGradebookItemRubric',
+        summary: 'Set the criteria one piece of work is scored on',
+        description:
+          'The points must add up to the points of the work. No criteria takes the rubric off. Scores already given keep the criteria they were given on.',
+        ...shared,
+        params: itemParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['criteria', 'idempotencyKey'],
+          properties: {
+            criteria: {
+              type: 'array',
+              maxItems: 20,
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['title', 'points'],
+                properties: criterion,
+              },
+            },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          200: recordSchemaOf({ versionId: nullableUuid }),
+          ...commandErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.setItemRubric(
+        bearerCredential(request.headers.authorization),
+        request.params.classId,
+        request.params.itemId,
+        request.body,
+      ),
+  );
+
+  app.get(
+    '/api/v1/classes/:classId/gradebook-items/:itemId/rubric-scores',
+    {
+      schema: {
+        operationId: 'listGradebookItemRubricScores',
+        summary: 'Criterion scores of each learner’s latest result',
+        ...shared,
+        params: itemParams,
+        querystring: pageQuerySchema,
+        response: {
+          200: collectionSchemaOf(
+            recordSchemaOf({
+              classEnrollmentId: uuidSchema,
+              learnerPersonId: uuidSchema,
+              revisionId: uuidSchema,
+              scores: rubricScoresView,
+            }),
+          ),
+          ...readErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.itemRubricScores(
+        bearerCredential(request.headers.authorization),
+        request.params.classId,
+        request.params.itemId,
+        request.query,
+      ),
+  );
+
+  app.get(
+    '/api/v1/learners/:learnerId/classes/:classId/rubrics',
+    {
+      schema: {
+        operationId: 'listLearnerRubrics',
+        summary: 'What a learner’s work is scored on, and released scores',
+        ...shared,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['learnerId', 'classId'],
+          properties: { learnerId: uuidSchema, classId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: collectionSchemaOf(
+            recordSchemaOf({
+              itemId: uuidSchema,
+              assignmentId: nullableUuid,
+              title: text,
+              criteria: criteriaView,
+              scores: { ...rubricScoresView, nullable: true },
+            }),
+          ),
+          ...readErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.learnerRubrics(
+        bearerCredential(request.headers.authorization),
+        request.params.learnerId,
+        request.params.classId,
+        request.query,
+      ),
+  );
+
+  app.get(
     '/api/v1/classes/:classId/gradebook-items/:itemId/results',
     {
       schema: {
@@ -322,6 +488,7 @@ export function registerGradebookRoutes(
             feedback: { type: 'string', maxLength: 4000 },
             reason: { type: 'string', minLength: 1, maxLength: 1000 },
             release: flag,
+            rubricScores: rubricScoresSchema,
             expectedHead: { type: 'integer', minimum: 0 },
             idempotencyKey: idempotency,
           },

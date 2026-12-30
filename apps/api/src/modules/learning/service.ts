@@ -22,6 +22,7 @@ import {
   requireVisibleResult,
 } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
+import { recordRubricScores, type RubricScore } from './rubric-scores.js';
 import {
   instant,
   numericText,
@@ -1796,6 +1797,7 @@ export function createLearningService(database: Database) {
         points: string;
         feedback: string;
         reason?: string;
+        rubricScores?: RubricScore[];
         expectedHead: number;
         idempotencyKey: string;
       },
@@ -1839,6 +1841,13 @@ export function createLearningService(database: Database) {
             feedback: body.feedback,
             reason: body.reason ?? null,
           });
+          if (body.rubricScores)
+            await recordRubricScores(
+              sql,
+              principal,
+              revisionId,
+              body.rubricScores,
+            );
           const current =
             (await findTeacherSubmissionInClass(sql, classId, submissionId)) ??
             found;

@@ -844,3 +844,180 @@ void test(
     }
   },
 );
+
+void test(
+  'A teacher scores work on a rubric the learner can read',
+  disposableRun,
+  async (context) => {
+    const api = await startDisposableApi({
+      database: 'becomuna_test_grade_rubrics_api',
+    });
+    const { client } = api;
+    const rubrics = '/api/v1/classes/{classId}/rubrics' as const;
+    const rubric =
+      '/api/v1/classes/{classId}/gradebook-items/{itemId}/rubric' as const;
+    const rubricScores =
+      '/api/v1/classes/{classId}/gradebook-items/{itemId}/rubric-scores' as const;
+    const results =
+      '/api/v1/classes/{classId}/gradebook-items/{itemId}/results' as const;
+    const learnerRubrics =
+      '/api/v1/learners/{learnerId}/classes/{classId}/rubrics' as const;
+    const classPath = { params: { path: { classId: WRITING } } };
+    const learnerPath = {
+      params: { path: { learnerId: ADA, classId: WRITING } },
+    };
+    const as = async (subject: string) => {
+      await api.signIn(subject);
+      api.selectOrganization(HARBOR);
+    };
+    let itemId = '';
+    let criteria: { id: string; title: string }[] = [];
+    const itemPath = () => ({ params: { path: { classId: WRITING, itemId } } });
+    const set = (
+      key: string,
+      list: { title: string; description?: string; points: string }[],
+    ) =>
+      client.PUT(rubric, {
+        ...itemPath(),
+        body: { criteria: list, idempotencyKey: key },
+      });
+    const score = (
+      key: string,
+      points: string,
+      scores: string[] | undefined,
+      more: { expectedHead?: number; reason?: string } = {},
+    ) =>
+      client.POST(results, {
+        ...itemPath(),
+        body: {
+          classEnrollmentId: ADA_WRITING,
+          disposition: 'scored',
+          points,
+          release: true,
+          expectedHead: 0,
+          idempotencyKey: key,
+          ...(scores
+            ? {
+                rubricScores: scores.map((value, index) => ({
+                  criterionId: criteria[index]?.id ?? '',
+                  points: value,
+                  ...(index ? {} : { feedback: 'Clear' }),
+                })),
+              }
+            : {}),
+          ...more,
+        },
+      });
+    const two = [
+      { title: 'Content', description: 'A clear main point', points: '12' },
+      { title: 'Delivery', points: '8' },
+    ];
+
+    try {
+      await as('teacher-a');
+      const created = await client.POST(
+        '/api/v1/classes/{classId}/gradebook-items',
+        {
+          ...classPath,
+          body: {
+            title: 'Talk',
+            category: 'presentation',
+            maxPoints: '20',
+            countsAt: hoursAgo(3),
+            idempotencyKey: 'rubric-talk',
+          },
+        },
+      );
+      itemId = created.data?.itemId ?? '';
+
+      await context.test('criteria add up to the work', async () => {
+        assert.equal(
+          (await set('rubric-short', two.slice(0, 1))).response.status,
+          422,
+        );
+        const saved = await set('rubric-one', two);
+        assert.equal(saved.response.status, 200, JSON.stringify(saved.error));
+        const repeat = await set('rubric-one', two);
+        assert.equal(repeat.data?.versionId, saved.data?.versionId);
+        const changed = await set('rubric-one', [
+          { title: 'All', points: '20' },
+        ]);
+        assert.equal(changed.response.status, 409);
+        const read = await client.GET(rubrics, classPath);
+        const row = read.data?.items.find((item) => item.itemId === itemId);
+        assert.deepEqual(
+          row?.criteria.map(({ title, points }) => [title, points]),
+          [
+            ['Content', '12'],
+            ['Delivery', '8'],
+          ],
+        );
+        criteria = row?.criteria ?? [];
+      });
+
+      await context.test('a grade and its criteria are one save', async () => {
+        // The grade is refused with its criteria, so nothing is recorded.
+        const wrong = await score('rubric-wrong', '16', ['10', '5']);
+        assert.equal(wrong.response.status, 422);
+        const saved = await score('rubric-score', '16.5', ['10', '6.5']);
+        assert.equal(saved.response.status, 200, JSON.stringify(saved.error));
+        const repeat = await score('rubric-score', '16.5', ['10', '6.5']);
+        assert.equal(repeat.data?.revisionId, saved.data?.revisionId);
+        const changed = await score('rubric-score', '16.5', ['9', '7.5']);
+        assert.equal(changed.response.status, 409);
+        const staff = await client.GET(rubricScores, itemPath());
+        assert.deepEqual(
+          staff.data?.items[0]?.scores.map(({ points, feedback }) => [
+            points,
+            feedback,
+          ]),
+          [
+            ['10', 'Clear'],
+            ['6.5', null],
+          ],
+        );
+      });
+
+      await context.test('the learner reads their own', async () => {
+        assert.equal(
+          (await set('rubric-two', [{ title: 'Overall', points: '20' }]))
+            .response.status,
+          200,
+        );
+        await as('learner-a');
+        const read = await client.GET(learnerRubrics, learnerPath);
+        const row = read.data?.items.find((item) => item.itemId === itemId);
+        assert.deepEqual(
+          [row?.criteria[0]?.title, row?.scores?.[0]?.points],
+          ['Content', '10'],
+        );
+        for (const refused of [
+          await client.GET(rubrics, classPath),
+          await client.GET(rubricScores, itemPath()),
+          await set('rubric-learner', two),
+        ])
+          assert.ok([403, 404].includes(refused.response.status));
+        await api.signIn('teacher-b');
+        const stranger = await client.GET(learnerRubrics, learnerPath);
+        assert.ok([403, 404].includes(stranger.response.status));
+      });
+
+      await context.test('criteria cannot be added afterwards', async () => {
+        await as('teacher-a');
+        const correction = { expectedHead: 1, reason: 'Recount' };
+        const plain = await score('rubric-plain', '18', undefined, correction);
+        assert.equal(plain.response.status, 200, JSON.stringify(plain.error));
+        const read = await client.GET(rubrics, classPath);
+        criteria =
+          read.data?.items.find((item) => item.itemId === itemId)?.criteria ??
+          [];
+        const late = await score('rubric-plain', '18', ['18'], correction);
+        assert.equal(late.response.status, 409);
+        const removed = await set('rubric-none', []);
+        assert.equal(removed.data?.versionId, null);
+      });
+    } finally {
+      await api.close();
+    }
+  },
+);

@@ -22,6 +22,7 @@ import {
   pageOf,
 } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
+import { recordRubricScores, type RubricScore } from './rubric-scores.js';
 
 export interface GradeBand {
   label: string;
@@ -66,6 +67,37 @@ interface LearnerRow {
   learner_person_id: string;
   given_name: string;
   family_name: string;
+}
+
+interface RubricScoreRow {
+  criterionId: string;
+  points: number;
+  feedback: string | null;
+}
+
+interface RubricRow {
+  item_id: string;
+  assignment_id: string | null;
+  title: string;
+  criteria: {
+    id: string;
+    title: string;
+    description: string | null;
+    points: number;
+  }[];
+}
+
+function withPointsText<T extends { points: number }>(row: T) {
+  return { ...row, points: String(row.points) };
+}
+
+function rubricView(row: RubricRow) {
+  return {
+    itemId: row.item_id,
+    assignmentId: row.assignment_id,
+    title: row.title,
+    criteria: row.criteria.map(withPointsText),
+  };
 }
 
 function nullableNumeric(value: string | null) {
@@ -335,6 +367,121 @@ export function createGradebookService(database: Database) {
       });
     },
 
+    classRubrics(credential: string, classId: string, query: PageQuery) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return asTeacher(credential, classId, async (sql) => {
+        const rows = await sql.query<RubricRow & { version_id: string }>(
+          `SELECT item_id, assignment_id, title, version_id, criteria
+           FROM becomuna_auth.staff_class_rubrics($1, $2, $3)`,
+          [classId, fetchLimit, after],
+        );
+        const page = pageOf(rows.rows, limit, (row) => row.item_id);
+        return {
+          items: page.items.map((row) => ({
+            ...rubricView(row),
+            versionId: row.version_id,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+
+    setItemRubric(
+      credential: string,
+      classId: string,
+      itemId: string,
+      body: {
+        criteria: { title: string; description?: string; points: string }[];
+        idempotencyKey: string;
+      },
+    ) {
+      return teacherCommand(credential, classId, async (sql, principal) => {
+        const result = await sql.query<{ version_id: string | null }>(
+          `SELECT becomuna_auth.set_gradebook_item_rubric(
+             $1, $2, $3, $4, $5, $6::jsonb) AS version_id`,
+          [
+            principal.sessionId,
+            principal.digest,
+            classId,
+            itemId,
+            deterministicId([
+              'gradebook-rubric',
+              principal.actorPersonId,
+              itemId,
+              body.idempotencyKey,
+            ]),
+            JSON.stringify(body.criteria),
+          ],
+        );
+        return { versionId: requireVisibleResult(result.rows).version_id };
+      });
+    },
+
+    itemRubricScores(
+      credential: string,
+      classId: string,
+      itemId: string,
+      query: PageQuery,
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return asTeacher(credential, classId, async (sql) => {
+        const rows = await sql.query<{
+          class_enrollment_id: string;
+          learner_person_id: string;
+          revision_id: string;
+          scores: RubricScoreRow[];
+        }>(
+          `SELECT class_enrollment_id, learner_person_id, revision_id, scores
+           FROM becomuna_auth.staff_item_rubric_scores($1, $2, $3, $4)`,
+          [classId, itemId, fetchLimit, after],
+        );
+        const page = pageOf(rows.rows, limit, (row) => row.class_enrollment_id);
+        return {
+          items: page.items.map((row) => ({
+            classEnrollmentId: row.class_enrollment_id,
+            learnerPersonId: row.learner_person_id,
+            revisionId: row.revision_id,
+            scores: row.scores.map(withPointsText),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+
+    learnerRubrics(
+      credential: string,
+      learnerId: string,
+      classId: string,
+      query: PageQuery,
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withSessionSql(database, credential, true, async (sql) => {
+        requireVisibleResult(
+          (
+            await sql.query(
+              'SELECT class_enrollment_id FROM becomuna_auth.learner_class_current_grade($1, $2)',
+              [learnerId, classId],
+            )
+          ).rows,
+        );
+        const rows = await sql.query<
+          RubricRow & { scores: RubricScoreRow[] | null }
+        >(
+          `SELECT item_id, assignment_id, title, criteria, scores
+           FROM becomuna_auth.learner_class_rubrics($1, $2, $3, $4)`,
+          [learnerId, classId, fetchLimit, after],
+        );
+        const page = pageOf(rows.rows, limit, (row) => row.item_id);
+        return {
+          items: page.items.map((row) => ({
+            ...rubricView(row),
+            scores: row.scores?.map(withPointsText) ?? null,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+
     recordResult(
       credential: string,
       classId: string,
@@ -346,12 +493,13 @@ export function createGradebookService(database: Database) {
         feedback?: string;
         reason?: string;
         release?: boolean;
+        rubricScores?: RubricScore[];
         expectedHead: number;
         idempotencyKey: string;
       },
     ) {
       return teacherCommand(credential, classId, async (sql, principal) => {
-        const { idempotencyKey, ...result } = body;
+        const { idempotencyKey, rubricScores, ...result } = body;
         const [revisionId = ''] = await recordResults(
           sql,
           principal,
@@ -359,6 +507,8 @@ export function createGradebookService(database: Database) {
           idempotencyKey,
           [{ ...result, itemId }],
         );
+        if (rubricScores)
+          await recordRubricScores(sql, principal, revisionId, rubricScores);
         return {
           revisionId,
           disposition: body.disposition,

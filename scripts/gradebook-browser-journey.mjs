@@ -152,7 +152,38 @@ export async function runGradebookJourney({
     exact: true,
   });
   await openResult('Browser paper test');
-  await main.getByLabel(/^Points out of 50/).fill('40');
+  await main.getByLabel(/^Points out of 50/).waitFor();
+  // Its criteria must add up to its points, and then take the points box's place.
+  const setRubric = async (criteria) => {
+    for (const [index, name, points, description] of criteria) {
+      await main.getByRole('button', { name: 'Add criterion' }).click();
+      await main.getByLabel(new RegExp(`^Criterion ${index} name`)).fill(name);
+      await main
+        .getByLabel(new RegExp(`^Criterion ${index} points`))
+        .fill(points);
+      await main
+        .getByLabel(new RegExp(`^Criterion ${index} description`))
+        .fill(description);
+    }
+    await main.getByRole('button', { name: 'Save rubric' }).click();
+  };
+  await setRubric([
+    [1, 'Knowledge', '30', 'Full points for every fact, half for most'],
+    [2, 'Working', '15', 'Each step is shown'],
+  ]);
+  await main
+    .getByText(/The criteria add up to 45 points, and this work is worth 50/)
+    .first()
+    .waitFor();
+  await main.getByLabel(/^Criterion 2 points/).fill('20');
+  await main.getByRole('button', { name: 'Save rubric' }).click();
+  await main.getByText('Rubric saved.').waitFor();
+  await main.getByLabel(/^Knowledge \(0–30\)/).fill('25');
+  await main.getByLabel(/^Working \(0–20\)/).fill('21');
+  await main.getByText('Enter 0 to 20 points.').first().waitFor();
+  await main.getByLabel(/^Working \(0–20\)/).fill('15');
+  await main.getByLabel('Comment on Working').fill('Show the last step');
+  await capture(teacher, 'teacher', 'gradebook-rubric');
   await recordResult.click();
   await main.getByText('Result recorded.').waitFor();
   await openResult('Browser quiz');
@@ -276,6 +307,12 @@ export async function runGradebookJourney({
   );
   const breakdown = guardian.getByRole('table', { name: 'Grade categories' });
   await breakdown.getByRole('row', { name: /Tests.*80%.*80%/ }).waitFor();
+  const rubric = guardian.getByRole('table', {
+    name: 'Rubric for Browser paper test',
+  });
+  await rubric
+    .getByRole('row', { name: /Working.*15 \/ 20.*Show the last step/ })
+    .waitFor();
   // The excused item says so, in place of a score.
   await guardian
     .getByRole('main')
@@ -285,6 +322,59 @@ export async function runGradebookJourney({
     .waitFor();
   assert.equal(await guardian.getByText('Ada Learner').count(), 0);
   await capture(guardian, 'guardian', 'gradebook-guardian');
+
+  // A learner reads the rubric before handing work in, and their teacher
+  // scores what they sent on it.
+  await visit(teacher, `${teaching}?view=grades`);
+  await main
+    .getByRole('button', { name: 'Open results for Browser essay' })
+    .click();
+  await setRubric([
+    [1, 'Ideas', '6', 'One clear main point'],
+    [2, 'Style', '4', 'Easy to read'],
+  ]);
+  await main.getByText('Rubric saved.').waitFor();
+  const late = main
+    .getByRole('listitem')
+    .filter({ hasText: 'Browser essay · Ada Learner' });
+  await late.getByRole('button', { name: /^Accept late work/ }).click();
+  await late.getByLabel(/^Note to the learner/).fill('Send it this week.');
+  await late.getByLabel(/^Submit by/).fill(await localTime(teacher, 3));
+  await late
+    .getByRole('button', { name: 'Accept late work', exact: true })
+    .last()
+    .click();
+  await late.waitFor({ state: 'hidden' });
+  const learner = await openPage('learner-harbor');
+  const desk = learner.getByRole('main');
+  await visit(learner, `/learning/classes/${classId}?view=assignments`);
+  const essayRubric = desk.getByRole('table', {
+    name: 'Rubric for Browser essay',
+  });
+  await essayRubric
+    .getByRole('row', { name: /Ideas.*One clear main point.*6/ })
+    .waitFor();
+  await desk.getByLabel(/^Submission response/).fill('My essay.');
+  await desk.getByRole('button', { name: 'Submit assignment' }).click();
+  await desk.getByText('Assignment submitted.').waitFor();
+  await capture(learner, 'learner', 'gradebook-learner-rubric');
+  await visit(teacher, `${teaching}?view=assignments`);
+  await main.getByLabel(/^Ideas \(0–6\)/).fill('5');
+  await main.getByLabel(/^Style \(0–4\)/).fill('3.5');
+  await main.getByRole('button', { name: 'Save grade draft' }).click();
+  await main.getByText('Grade saved, ready for release.').waitFor();
+  assert.equal(await main.getByLabel(/^Style \(0–4\)/).inputValue(), '3.5');
+  await capture(teacher, 'teacher', 'gradebook-rubric-review');
+  await main.getByRole('button', { name: 'Release revision' }).click();
+  await teacher
+    .getByRole('dialog')
+    .or(teacher.getByRole('alertdialog'))
+    .getByRole('button', { name: /^(?!Cancel|Close)/ })
+    .first()
+    .click();
+  await main.getByText(/^The grade for Ada .* is released\./).waitFor();
+  await visit(learner, `/learning/classes/${classId}?view=grades`);
+  await essayRubric.getByRole('row', { name: /Style.*3\.5 \/ 4/ }).waitFor();
 
   // The registrar's own rules reach the policy list and close the teacher's.
   const registrar = await openPage('registrar');

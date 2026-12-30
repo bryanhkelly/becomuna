@@ -1,3 +1,5 @@
+import { AssignmentRubric } from './rubric.js';
+import { useLearnerRubrics } from '../lib/use-rubrics.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { iterateCollection } from '@becomuna/sdk';
 import { CollectionState } from './collection-state.js';
@@ -120,7 +122,11 @@ function AssignmentSubmission({
   submissionsComplete: boolean;
   refresh: () => Promise<void>;
 }) {
-  const { client, headers, scopeKey } = useScopedSdk();
+  const { client, headers, scopeKey, session } = useScopedSdk();
+  const rubrics = useLearnerRubrics(
+    classId,
+    session?.context.representedPersonId ?? '',
+  );
   const [response, setResponse] = useState('');
   const [file, setFile] = useState<File>();
   const [progress, setProgress] = useState<DocumentUploadProgress>({
@@ -211,6 +217,11 @@ function AssignmentSubmission({
       }
     >
       <p>{assignment.instructions}</p>
+      <AssignmentRubric
+        assignmentId={assignment.assignmentId}
+        title={assignment.title}
+        rubrics={rubrics}
+      />
       <AssignmentFiles
         classId={classId}
         assignmentId={assignment.assignmentId}

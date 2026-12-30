@@ -24,6 +24,8 @@ An appointed scorer may have choice and number answers scored from the key; blan
 
 A grade adds up total points or weighted categories. A category may drop its lowest scores and always keeps one; one with nothing graded leaves its weight to the others. In a weighted grade, scored work without a category is named and must be placed before a final grade. ([categories, not yet released](../development/log/2026-12/2026-12-30-gradebook-categories-candidate.md))
 
+A rubric's criteria add up to the points of the work, and a grade given on it is the sum of its criterion scores. Learners see the criteria before they hand work in. A rubric that changes never alters scores already given. ([rubrics, not yet released](../development/log/2026-12/2026-12-30-gradebook-rubrics-candidate.md))
+
 ## Lifecycle
 
 Author/publish, submit attempts, score and revise, finalize/review/adopt where required, release and read back.

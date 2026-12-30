@@ -26,11 +26,21 @@ import {
 } from '../lib/grading.js';
 import { localDateTimeInstant } from '../lib/personal-calendar.js';
 import { useSdkQuery } from '../lib/query.js';
+import {
+  addPoints,
+  scoreDrafts,
+  scoreProblems,
+  scoresBody,
+  type CriterionScore,
+  type ScoreDraft,
+} from '../lib/rubrics.js';
+import { useClassRubrics, useItemRubricScores } from '../lib/use-rubrics.js';
 import { pointsWork } from '../lib/score-grid.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { StaffLearnerRequests } from './learner-requests.js';
 import { UncategorizedNotice } from './grade-breakdown.js';
+import { RubricEditor, RubricScoring, type WorkRubric } from './rubric.js';
 import { MutationNotice } from './mutation-notice.js';
 import { ClassScoreGrid } from './class-score-grid.js';
 import {
@@ -98,11 +108,15 @@ function RecordResult({
   classId,
   item,
   row,
+  rubric,
+  scores,
   refresh,
 }: {
   classId: string;
   item: Item;
   row: Result;
+  rubric: WorkRubric | undefined;
+  scores: readonly CriterionScore[] | undefined;
   refresh: readonly (() => Promise<void>)[];
 }) {
   const { client, headers } = useScopedSdk();
@@ -111,6 +125,9 @@ function RecordResult({
   // Submitted work is scored in submission review, against what was handed in,
   // and an assessment from its result.
   const scored = !row.submitted && !assessment;
+  const criteria = rubric?.criteria;
+  const scoresOf = (value: unknown) =>
+    (Array.isArray(value) ? value : []) as readonly ScoreDraft[];
   const choices = options(dispositions).filter(
     ({ value }) =>
       scored ||
@@ -142,17 +159,48 @@ function RecordResult({
           ...(!scored
             ? []
             : ([
-                {
-                  name: 'points',
-                  label: item.maxPoints
-                    ? `Points out of ${gradeNumber(item.maxPoints)}`
-                    : 'Points',
-                  validate: (value, values) =>
-                    values['disposition'] !== 'scored' ||
-                    /^\d+(\.\d{1,6})?$/.test(formText(value).trim())
-                      ? undefined
-                      : 'Enter the points earned.',
-                },
+                criteria
+                  ? {
+                      name: 'rubric',
+                      label: 'Score on each criterion',
+                      wide: true,
+                      initialValue: scoreDrafts(criteria, scores),
+                      validate: (value, values) =>
+                        values['disposition'] === 'scored' &&
+                        Object.keys(scoreProblems(criteria, scoresOf(value)))
+                          .length
+                          ? 'Score every criterion within its points.'
+                          : undefined,
+                      renderControl: ({
+                        id,
+                        value,
+                        values,
+                        onChange,
+                        disabled,
+                      }) => (
+                        <div id={id}>
+                          <RubricScoring
+                            criteria={criteria}
+                            drafts={scoresOf(value)}
+                            disabled={
+                              disabled || values['disposition'] !== 'scored'
+                            }
+                            onChange={onChange}
+                          />
+                        </div>
+                      ),
+                    }
+                  : {
+                      name: 'points',
+                      label: item.maxPoints
+                        ? `Points out of ${gradeNumber(item.maxPoints)}`
+                        : 'Points',
+                      validate: (value, values) =>
+                        values['disposition'] !== 'scored' ||
+                        /^\d+(\.\d{1,6})?$/.test(formText(value).trim())
+                          ? undefined
+                          : 'Enter the points earned.',
+                    },
                 {
                   name: 'feedback',
                   label: 'Feedback for the learner',
@@ -195,7 +243,16 @@ function RecordResult({
                 classEnrollmentId: row.classEnrollmentId,
                 disposition,
                 ...(disposition === 'scored'
-                  ? { points: formText(values['points']).trim() }
+                  ? criteria
+                    ? {
+                        points: String(
+                          addPoints(
+                            scoresOf(values['rubric']).map((s) => s.points),
+                          ),
+                        ),
+                        rubricScores: scoresBody(scoresOf(values['rubric'])),
+                      }
+                    : { points: formText(values['points']).trim() }
                   : {}),
                 ...(feedback ? { feedback } : {}),
                 ...(reason ? { reason } : {}),
@@ -245,6 +302,14 @@ function ItemResults({
   );
   const rows = results.data?.items ?? [];
   const row = rows.find((entry) => entry.classEnrollmentId === chosen);
+  const rubrics = useClassRubrics(classId);
+  const rubric = rubrics.data?.items.find((entry) => entry.itemId === item.id);
+  const rubricScores = useItemRubricScores(
+    classId,
+    rubric ? item.id : undefined,
+  );
+  const rubricReady =
+    rubrics.data && (!rubric || rubricScores.data) ? true : false;
   const columns: DirectoryColumn<Result>[] = [
     {
       id: 'learner',
@@ -300,13 +365,46 @@ function ItemResults({
           <Notice tone="attention">More learners may exist.</Notice>
         ) : null}
       </Panel>
-      {row ? (
+      {rubrics.error || rubricScores.error ? (
+        <Notice tone="attention">
+          The rubric could not be loaded, so results cannot be recorded yet.{' '}
+          <Button
+            size="sm"
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              void rubrics.refetch().catch(() => undefined);
+              void rubricScores.refetch().catch(() => undefined);
+            }}
+          >
+            Retry
+          </Button>
+        </Notice>
+      ) : null}
+      {row && rubricReady ? (
         <RecordResult
-          key={row.classEnrollmentId}
+          key={`${row.classEnrollmentId}:${rubric?.versionId ?? ''}`}
           classId={classId}
           item={item}
           row={row}
-          refresh={[results.refetch, ...refresh]}
+          rubric={rubric}
+          scores={
+            rubricScores.data?.items.find(
+              (entry) => entry.classEnrollmentId === row.classEnrollmentId,
+            )?.scores
+          }
+          refresh={[results.refetch, rubricScores.refetch, ...refresh]}
+        />
+      ) : null}
+      {rubrics.data && item.maxPoints && item.source !== 'assessment' ? (
+        <RubricEditor
+          classId={classId}
+          item={{ id: item.id, title: item.title, maxPoints: item.maxPoints }}
+          rubric={rubric}
+          others={rubrics.data.items.filter(
+            (entry) => entry.itemId !== item.id,
+          )}
+          refresh={[rubrics.refetch]}
         />
       ) : null}
     </>
