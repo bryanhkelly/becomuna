@@ -42,6 +42,7 @@ export interface GradebookRow extends QueryResultRow {
   disposition: string;
   feedback: string | null;
   released_at: Date;
+  extra_credit: boolean;
 }
 
 export interface CurriculumActivityRow extends QueryResultRow {
@@ -243,7 +244,7 @@ export function gradebook(
 ) {
   return sql.query<GradebookRow>(
     `SELECT evaluation_id AS id, item_id, title, max_points::text, revision_id, points::text,
-            disposition, feedback, released_at
+            disposition, feedback, released_at, extra_credit
      FROM becomuna_auth.released_gradebook(becomuna_auth.actor(), $1, $2, $3)`,
     [classId, limit, after],
   );
@@ -258,7 +259,7 @@ export function guardianGradebook(
 ) {
   return sql.query<GradebookRow>(
     `SELECT evaluation_id AS id, item_id, title, max_points::text, revision_id, points::text,
-            disposition, feedback, released_at
+            disposition, feedback, released_at, extra_credit
      FROM becomuna_auth.released_gradebook($1, $2, $3, $4)`,
     [learnerId, classId, limit, after],
   );

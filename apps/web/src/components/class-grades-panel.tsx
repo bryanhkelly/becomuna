@@ -224,7 +224,7 @@ export function GradesPanel({
                   {
                     label: 'Maximum',
                     value: item.maxPoints
-                      ? gradeNumber(item.maxPoints)
+                      ? `${gradeNumber(item.maxPoints)}${item.extraCredit ? ' (extra credit)' : ''}`
                       : 'Not specified',
                   },
                   { label: 'Feedback', value: item.feedback || 'None' },

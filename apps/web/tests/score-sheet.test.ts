@@ -23,6 +23,7 @@ const item = (n: number, more: Partial<ScoreItem> = {}): ScoreItem => ({
   countsAt: null,
   source: 'manual',
   gradeCategory: null,
+  extraCredit: false,
   ...more,
 });
 const row = (

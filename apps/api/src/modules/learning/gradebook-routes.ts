@@ -190,6 +190,7 @@ export function registerGradebookRoutes(
               countsAt: nullableInstant,
               learnerCount: count,
               recordedCount: count,
+              extraCredit: flag,
             }),
           ),
           ...readErrors,
@@ -277,6 +278,37 @@ export function registerGradebookRoutes(
         request.params.classId,
         request.params.itemId,
         request.body.category,
+      ),
+  );
+
+  app.put(
+    '/api/v1/classes/:classId/gradebook-items/:itemId/extra-credit',
+    {
+      schema: {
+        operationId: 'setGradebookItemExtraCredit',
+        summary: 'Mark graded work as extra credit, or back',
+        description:
+          'Extra credit adds the points earned and nothing to the points possible. Not doing it costs nothing.',
+        ...shared,
+        params: itemParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['extraCredit'],
+          properties: { extraCredit: flag },
+        },
+        response: {
+          200: recordSchemaOf({ extraCredit: flag }),
+          ...commandErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.setItemExtraCredit(
+        bearerCredential(request.headers.authorization),
+        request.params.classId,
+        request.params.itemId,
+        request.body.extraCredit,
       ),
   );
 

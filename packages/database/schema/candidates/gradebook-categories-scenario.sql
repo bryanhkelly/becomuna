@@ -12,7 +12,7 @@ END $guard$;
 
 -- Settings, category choice and the calculation, without any class.
 DO $rules$
-DECLARE bad jsonb; g record; w jsonb; best numeric; n integer; trial integer;
+DECLARE bad jsonb; g record; w jsonb; best numeric; extra numeric; n integer; trial integer;
  weighted jsonb:='{"method":"weighted_categories","categories":[
   {"key":"homework","name":" Homework ","weight":40,"dropLowest":1,"kinds":["assignment"]},{"key":"tests","name":"Tests","weight":60}]}';
 BEGIN
@@ -63,15 +63,25 @@ BEGIN
  SELECT * INTO g FROM becomuna_auth.grade_totals(becomuna_auth.complete_grading_settings('{"categories":[{"key":"homework","name":"Homework","dropLowest":1}]}'),
   w||'[{"n":4,"title":"Loose","earned":5,"possible":10}]');
  IF g.earned<>54 OR g.possible<>70 OR g.dropped<>ARRAY[2] THEN RAISE EXCEPTION 'total points with a drop %',g; END IF;
+ -- Extra credit adds points and nothing possible, in its category or overall,
+ -- may pass 100, is not dropped, and waits for other work in its category.
+ SELECT * INTO g FROM becomuna_auth.grade_totals(weighted,w||'[{"n":4,"category":"tests","title":"Bonus","earned":5,"possible":0,"extra":true}]');
+ IF round(g.percentage,6)<>90 OR g.possible<>60 OR g.earned<>54 OR g.dropped<>ARRAY[2] THEN RAISE EXCEPTION 'extra credit in a category %',g; END IF;
+ SELECT * INTO g FROM becomuna_auth.grade_totals('{"method":"total_points"}','[{"n":1,"earned":10,"possible":10},{"n":2,"earned":2,"possible":0,"extra":true}]');
+ IF g.percentage<>120 THEN RAISE EXCEPTION 'extra credit over 100 %',g; END IF;
+ SELECT * INTO g FROM becomuna_auth.grade_totals(weighted,'[{"n":1,"category":"homework","title":"One","earned":7,"possible":10},{"n":2,"category":"tests","title":"Bonus","earned":5,"possible":0,"extra":true}]');
+ IF round(g.percentage,6)<>70 OR g.categories->1->'percentage'<>'null'::jsonb THEN RAISE EXCEPTION 'extra credit alone in a category %',g; END IF;
  -- The scores kept are the best possible choice, found here by trying them all.
  PERFORM setseed(0.42);
  FOR trial IN 1..60 LOOP
   n:=3+trial%5;
   SELECT jsonb_agg(jsonb_build_object('n',i,'category','quiz','title','Q'||i,'earned',floor(random()*(p+1)),'possible',p)) INTO w
   FROM (SELECT i,(ARRAY[5,10,20,50,100])[1+floor(random()*5)::integer] AS p FROM generate_series(1,n) i) s;
+  extra:=(trial%3)*4;
   FOR k IN 1..2 LOOP
-   SELECT * INTO g FROM becomuna_auth.grade_totals(jsonb_build_object('method','total_points','categories',jsonb_build_array(jsonb_build_object('key','quiz','name','Quiz','dropLowest',k))),w);
-   SELECT max(ratio) INTO best FROM (SELECT sum((e->>'earned')::numeric)/sum((e->>'possible')::numeric) AS ratio
+   SELECT * INTO g FROM becomuna_auth.grade_totals(jsonb_build_object('method','total_points','categories',jsonb_build_array(jsonb_build_object('key','quiz','name','Quiz','dropLowest',k))),
+    w||jsonb_build_array(jsonb_build_object('n',99,'category','quiz','title','Bonus','earned',extra,'possible',0,'extra',true)));
+   SELECT max(ratio) INTO best FROM (SELECT (extra+sum((e->>'earned')::numeric))/sum((e->>'possible')::numeric) AS ratio
     FROM generate_series(0,(1<<n)-1) mask JOIN jsonb_array_elements(w) e ON mask & (1<<((e->>'n')::integer-1))<>0 GROUP BY mask HAVING count(*)=n-k) all_choices;
    IF abs(g.percentage-100*best)>0.000001 OR cardinality(g.dropped)<>k THEN RAISE EXCEPTION 'dropping % of % gave %, best %',k,w,g,100*best; END IF;
   END LOOP;
@@ -203,6 +213,33 @@ BEGIN
   OR jsonb_array_length(r.result->'categories')<>2
   OR NOT r.result->'adjustments' @> '[{"title":"Essay","treatment":"missing_zero"},{"title":"Essay","treatment":"dropped_lowest"}]' THEN RAISE EXCEPTION 'weighted final %',r; END IF;
 
+ -- As extra credit the talk adds 18 points to no work of its own: written has
+ -- only the essay's zero left, so 40 * 18/100 + 60 * 80% = 55.2%.
+ PERFORM becomuna_auth.set_gradebook_item_extra_credit(tea,'gb-teacher',cls,talk,NULL,true);
+ PERFORM becomuna_auth.set_gradebook_item_extra_credit(tea,'gb-teacher',cls,talk,NULL,true);
+ SELECT * INTO STRICT r FROM becomuna_auth.preview_teacher_period_grades(tea,'gb-teacher',cls,cp,50,NULL);
+ IF r.state<>'ready' OR (r.result->>'percentage')::numeric<>55.2 OR NOT r.result->'adjustments' @> '[{"title":"Talk","treatment":"extra_credit"}]' THEN RAISE EXCEPTION 'extra credit final %',r; END IF;
+ -- The essay as extra credit is no longer missing, and holds nothing up.
+ PERFORM becomuna_auth.set_gradebook_item_extra_credit(tea,'gb-teacher',cls,talk,NULL,false);
+ PERFORM becomuna_auth.set_gradebook_item_extra_credit(tea,'gb-teacher',cls,essay,NULL,true);
+ SELECT * INTO STRICT r FROM becomuna_auth.preview_teacher_period_grades(tea,'gb-teacher',cls,cp,50,NULL);
+ IF r.state<>'ready' OR (r.result->>'percentage')::numeric<>84 OR r.result->'adjustments' @> '[{"title":"Essay"}]' THEN RAISE EXCEPTION 'extra credit not done %',r; END IF;
+ SELECT * INTO g FROM becomuna_auth.staff_class_current_grades(cls,50,NULL) x WHERE x.class_enrollment_id=ce;
+ IF g.missing_count<>0 OR g.waiting_count<>0 THEN RAISE EXCEPTION 'extra credit counted as missing %',g; END IF;
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.staff_gradebook_items(cls,50,NULL) i WHERE i.item_id=essay AND i.extra_credit)
+  OR EXISTS(SELECT 1 FROM becomuna_auth.staff_gradebook_items(cls,50,NULL) i WHERE i.item_id=talk AND i.extra_credit) THEN RAISE EXCEPTION 'extra credit readback'; END IF;
+ PERFORM set_config('becomuna.actor_person_id',learner::text,true);
+ IF EXISTS(SELECT 1 FROM becomuna_auth.learner_unrecorded_missing_work(learner,cls,50,NULL)) THEN RAISE EXCEPTION 'extra credit listed as missing'; END IF;
+ IF EXISTS(SELECT 1 FROM becomuna_auth.released_gradebook(learner,cls,50,NULL) x WHERE x.extra_credit) THEN RAISE EXCEPTION 'released extra credit flag'; END IF;
+ PERFORM set_config('becomuna.actor_person_id',out_p::text,true);
+ BEGIN PERFORM becomuna_auth.set_gradebook_item_extra_credit(out_s,'gb-outsider',cls,talk,NULL,true);
+  RAISE EXCEPTION 'outsider set extra credit'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('becomuna.actor_person_id',tea_p::text,true);
+ -- The teacher's own mark of missing does not count against them either.
+ PERFORM becomuna_auth.record_gradebook_result(tea,'gb-teacher',cls,essay,ce,NULL,gen_random_uuid(),gen_random_uuid(),0,'missing',NULL,NULL,NULL,true);
+ SELECT * INTO STRICT r FROM becomuna_auth.preview_teacher_period_grades(tea,'gb-teacher',cls,cp,50,NULL);
+ IF (r.result->>'percentage')::numeric<>84 THEN RAISE EXCEPTION 'missing extra credit counted %',r; END IF;
+
  -- New work may start in a category; an unknown one is refused.
  PERFORM becomuna_auth.create_gradebook_item(tea,'gb-teacher',cls,project,'Project','tests',10,held);
  BEGIN PERFORM becomuna_auth.create_gradebook_item(tea,'gb-teacher',cls,gen_random_uuid(),'Lab','labs',10,held);
@@ -230,7 +267,8 @@ BEGIN
  PERFORM becomuna_auth.set_gradebook_item_category(tea,'gb-teacher',cls,quiz,item,'written');
  PERFORM becomuna_auth.set_gradebook_item_category(tea,'gb-teacher',cls,quiz,item,'tests');
  PERFORM becomuna_auth.set_gradebook_item_category(tea,'gb-teacher',cls,quiz,item,'written');
- IF NOT EXISTS(SELECT 1 FROM becomuna_auth.staff_gradebook_items(cls,50,NULL) i WHERE i.item_id=quiz AND i.source='assessment' AND i.grade_category='written') THEN RAISE EXCEPTION 'assessment category'; END IF;
+ PERFORM becomuna_auth.set_gradebook_item_extra_credit(tea,'gb-teacher',cls,quiz,item,true);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.staff_gradebook_items(cls,50,NULL) i WHERE i.item_id=quiz AND i.source='assessment' AND i.grade_category='written' AND i.extra_credit) THEN RAISE EXCEPTION 'assessment category'; END IF;
 END $assessment$;
 RESET ROLE;
 DO $$

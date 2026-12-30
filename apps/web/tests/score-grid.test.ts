@@ -16,6 +16,7 @@ const item: ScoreItem = {
   countsAt: null,
   source: 'manual',
   gradeCategory: null,
+  extraCredit: false,
 };
 const row: ScoreRow = {
   itemId: 'i',

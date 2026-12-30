@@ -24,7 +24,7 @@ Run on PostgreSQL 16 and Node 22 with the candidate registered in a scratch copy
 ## Limitations
 
 - Integration and browser tests that use categories fail on the branch until the migration has an id and is registered.
-- Extra credit and rubrics are not included. Late work loses no points automatically: it is accepted only when a teacher reopens it, and the product owner asked for best practice, where an extension moves the due date.
+- Rubrics are not included. [Extra credit](2026-12-30-gradebook-extra-credit.md) was added to this candidate later. Late work loses no points automatically: it is accepted only when a teacher reopens it, and the product owner asked for best practice, where an extension moves the due date.
 
 ## Remaining work
 

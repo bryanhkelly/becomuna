@@ -1,5 +1,5 @@
--- Grade categories (WS-GRADEBOOK, slice 4): weighted categories and dropped
--- lowest scores.
+-- Grade categories (WS-GRADEBOOK, slice 4): weighted categories, dropped
+-- lowest scores and extra credit.
 --
 -- A grading policy may name categories, such as Homework 40 and Tests 60.
 -- Weighted, each category's percentage counts for its weight, and a category
@@ -9,8 +9,17 @@
 -- Categories live in the policy's versioned settings, so an organization or
 -- program may supply and lock them, and a final grade pins the ones it used.
 -- Work belongs to the category it was put in (gradebook_items.category), or
--- else to the one that takes its kind. No table changes. A policy without
--- categories is calculated exactly as before.
+-- else to the one that takes its kind.
+--
+-- Work marked as extra credit adds the points earned on it and nothing to the
+-- points possible, so a grade may pass 100%. Not doing it costs nothing: it is
+-- never missing, never waited for and never dropped.
+--
+-- A policy without categories, and a class without extra credit, is calculated
+-- exactly as before.
+
+ALTER TABLE public.gradebook_items ADD COLUMN extra_credit boolean NOT NULL DEFAULT false;
+COMMENT ON COLUMN public.gradebook_items.extra_credit IS 'Points earned are added to the grade; the points possible are not';
 
 -- ---------------------------------------------------------------------------
 -- 1. Settings
@@ -243,17 +252,22 @@ $$;
 -- The scores dropped from a category are the ones whose absence leaves the
 -- highest percentage, which with unequal points is not always the lowest
 -- percentages. At least one score always stays. dropped lists their "n".
+--
+-- Extra credit has "extra": true and nothing possible. It joins its category's
+-- points once other work there is scored, and is never one of the dropped.
 CREATE FUNCTION becomuna_auth.grade_totals(p_rules jsonb, p_work jsonb)
 RETURNS TABLE(earned numeric,possible numeric,percentage numeric,categories jsonb,dropped integer[])
 LANGUAGE plpgsql IMMUTABLE ROWS 1 SET search_path=pg_catalog,pg_temp AS $$
 DECLARE
   weighted boolean:=p_rules->>'method'='weighted_categories';
   c jsonb; keep integer; kept integer[]; next_kept integer[]; ratio numeric; next_ratio numeric;
-  c_earned numeric; c_possible numeric; c_count integer; score numeric:=0; weights numeric:=0;
+  c_earned numeric; c_possible numeric; c_extra numeric; c_count integer; score numeric:=0; weights numeric:=0;
 BEGIN
   categories:='[]'; dropped:='{}';
   FOR c IN SELECT value FROM jsonb_array_elements(p_rules->'categories') LOOP
-    SELECT count(*),array_agg(w.n),sum(w.earned)/sum(w.possible) INTO c_count,kept,ratio
+    SELECT coalesce(sum(w.earned),0) INTO c_extra
+    FROM jsonb_to_recordset(p_work) w(category text,earned numeric,extra boolean) WHERE w.category=c->>'key' AND w.extra;
+    SELECT count(*),array_agg(w.n),(c_extra+sum(w.earned))/sum(w.possible) INTO c_count,kept,ratio
     FROM jsonb_to_recordset(p_work) w(n integer,category text,earned numeric,possible numeric)
     WHERE w.category=c->>'key' AND w.possible>0;
     keep:=greatest(1,c_count-(c->>'dropLowest')::integer);
@@ -261,7 +275,7 @@ BEGIN
       -- Keep the scores furthest above the percentage reached so far, until
       -- that no longer raises it.
       FOR i IN 1..100 LOOP
-        SELECT array_agg(k.n),sum(k.earned)/sum(k.possible) INTO next_kept,next_ratio FROM (
+        SELECT array_agg(k.n),(c_extra+sum(k.earned))/sum(k.possible) INTO next_kept,next_ratio FROM (
           SELECT w.* FROM jsonb_to_recordset(p_work) w(n integer,category text,earned numeric,possible numeric)
           WHERE w.category=c->>'key' AND w.possible>0
           ORDER BY w.earned-ratio*w.possible DESC,w.n LIMIT keep) k;
@@ -271,7 +285,7 @@ BEGIN
       dropped:=dropped||ARRAY(SELECT w.n FROM jsonb_to_recordset(p_work) w(n integer,category text,possible numeric)
         WHERE w.category=c->>'key' AND w.possible>0 AND w.n<>ALL(kept) ORDER BY w.n);
     END IF;
-    SELECT coalesce(sum(w.earned),0),coalesce(sum(w.possible),0) INTO c_earned,c_possible
+    SELECT c_extra+coalesce(sum(w.earned),0),coalesce(sum(w.possible),0) INTO c_earned,c_possible
     FROM jsonb_to_recordset(p_work) w(n integer,earned numeric,possible numeric) WHERE w.n=ANY(kept);
     IF weighted AND c_possible>0 THEN
       weights:=weights+(c->>'weight')::numeric;
@@ -290,8 +304,115 @@ BEGIN
   RETURN NEXT;
 END $$;
 
+-- Whether the learner turned something in, for work whose result is not
+-- recorded yet. Offline work is only ever recorded.
+CREATE FUNCTION becomuna_auth.graded_work_was_handed_in(p_kind text, p_source uuid, p_enrollment uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT CASE p_kind
+    WHEN 'assignment' THEN EXISTS(SELECT 1 FROM public.assignment_recipients r
+      JOIN public.assignment_revisions ar ON ar.id=r.assignment_revision_id JOIN public.submissions s ON s.recipient_id=r.id
+      WHERE ar.assignment_id=p_source AND r.class_enrollment_id=p_enrollment AND s.state IN ('submitted','returned','reviewed'))
+    WHEN 'assessment' THEN EXISTS(SELECT 1 FROM public.assessment_attempts t WHERE t.administration_id=p_source
+      AND t.class_enrollment_id=p_enrollment AND t.state IN ('submitted','evaluated'))
+    ELSE false END
+$$;
+
+-- As before, except that extra credit is never missing, so nobody is told so.
+CREATE OR REPLACE FUNCTION becomuna_auth.assigned_work_is_missing(p_revision uuid, p_enrollment uuid, p_due timestamp with time zone, p_grace integer)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+  SELECT NOT EXISTS(SELECT 1 FROM public.gradebook_items i JOIN public.assignment_revisions x ON x.assignment_id=i.assignment_id
+      WHERE x.id=p_revision AND i.extra_credit)
+    AND p_due IS NOT NULL AND p_due+make_interval(days=>coalesce(p_grace,0))<now()
+    AND NOT EXISTS (
+      SELECT 1 FROM public.assignment_recipients r JOIN public.submissions s ON s.recipient_id=r.id
+      WHERE r.assignment_revision_id=p_revision AND r.class_enrollment_id=p_enrollment
+        AND s.state IN ('submitted','reviewed','returned'))
+    AND NOT EXISTS (
+      SELECT 1 FROM public.assignment_recipients r
+      WHERE r.assignment_revision_id=p_revision AND r.class_enrollment_id=p_enrollment
+        AND becomuna_auth.open_reopening(r.id) IS NOT NULL)
+$function$
+;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.assessment_is_missing(p_administration uuid, p_enrollment uuid, p_grace integer)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+  SELECT EXISTS(SELECT 1 FROM public.assessment_administrations ad WHERE ad.id=p_administration
+    AND ad.track_policy_id IS NULL AND ad.closes_at+make_interval(days=>coalesce(p_grace,0))<now()
+    AND NOT EXISTS(SELECT 1 FROM public.gradebook_items i WHERE i.administration_id=ad.id AND i.extra_credit)
+    AND NOT EXISTS(SELECT 1 FROM public.assessment_attempts t
+      WHERE t.administration_id=ad.id AND t.class_enrollment_id=p_enrollment AND t.state<>'voided'))
+$function$
+;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.record_due_missing_work(p_limit integer)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE v_row record; v_count integer := 0;
+BEGIN
+  IF p_limit IS NULL OR p_limit < 1 OR p_limit > 1000 THEN
+    RAISE EXCEPTION 'Invalid missing work batch' USING ERRCODE='22023';
+  END IF;
+  FOR v_row IN
+    SELECT e.id, e.class_enrollment_id, e.class_id, rule.set_by, ar.recipient_id
+      FROM class_missing_work_rules rule
+      JOIN classes c ON c.id = rule.class_id AND c.state = 'active'
+      JOIN evaluations e ON e.class_id = rule.class_id AND e.administration_key = 'none'
+      JOIN gradebook_items i ON i.id = e.item_id AND i.assignment_id IS NOT NULL AND NOT i.extra_credit
+      JOIN assignments a ON a.id = i.assignment_id AND a.state = 'published'
+      JOIN class_enrollments ce ON ce.id = e.class_enrollment_id AND ce.state = 'active'
+      JOIN LATERAL (
+        SELECT r.id AS recipient_id, rev.due_at FROM assignment_recipients r
+          JOIN assignment_revisions rev ON rev.id = r.assignment_revision_id
+         WHERE rev.assignment_id = i.assignment_id AND r.class_enrollment_id = ce.id
+           AND rev.published_at IS NOT NULL
+         ORDER BY rev.revision DESC LIMIT 1
+      ) ar ON true
+     WHERE rule.active AND ar.due_at > rule.since
+       AND ar.due_at + make_interval(hours => rule.after_hours) < now()
+       AND NOT EXISTS (SELECT 1 FROM evaluation_revisions v WHERE v.evaluation_id = e.id)
+       AND NOT EXISTS (
+         SELECT 1 FROM submissions s JOIN assignment_recipients r ON r.id = s.recipient_id
+           JOIN assignment_revisions rev ON rev.id = r.assignment_revision_id
+          WHERE rev.assignment_id = i.assignment_id AND r.class_enrollment_id = ce.id
+            AND s.state IN ('submitted', 'reviewed', 'returned'))
+       AND becomuna_auth.open_reopening(ar.recipient_id) IS NULL
+       AND EXISTS (
+         SELECT 1 FROM class_staff_assignments ca
+          WHERE ca.class_id = c.id AND ca.person_id = rule.set_by
+            AND ca.role IN ('teacher', 'instructor', 'grader')
+            AND ca.valid_from <= now() AND (ca.valid_to IS NULL OR ca.valid_to > now()))
+     ORDER BY e.id LIMIT p_limit
+     FOR UPDATE OF e SKIP LOCKED
+  LOOP
+    -- A submission holds the recipient: wait for it, then look again.
+    PERFORM 1 FROM assignment_recipients WHERE id = v_row.recipient_id FOR UPDATE;
+    CONTINUE WHEN EXISTS (SELECT 1 FROM submissions s WHERE s.recipient_id = v_row.recipient_id
+                            AND s.state IN ('submitted', 'reviewed', 'returned'))
+               OR EXISTS (SELECT 1 FROM evaluation_revisions v WHERE v.evaluation_id = v_row.id);
+    INSERT INTO evaluation_revisions(id, evaluation_id, class_enrollment_id, class_id,
+      administration_key, revision, state, evaluator_id, recorded_at, disposition, released_at)
+    VALUES (md5('missing-work-rule:' || v_row.id::text)::uuid, v_row.id, v_row.class_enrollment_id,
+      v_row.class_id, 'none', 1, 'finalized', v_row.set_by, now(), 'missing', now());
+    v_count := v_count + 1;
+  END LOOP;
+  RETURN v_count;
+END $function$
+;
+
 -- As before without categories. With them, the grade follows the categories,
 -- names each dropped score, and waits for work a weighted policy cannot place.
+-- Extra credit nobody handed in, or marked missing, holds nothing up.
 CREATE OR REPLACE FUNCTION becomuna_auth.period_grade_evidence(p_class uuid, p_checkpoint uuid, p_enrollment uuid)
  RETURNS TABLE(policy_id uuid, grade_result jsonb, pins uuid[], blockers jsonb, preview_token text, prior_id uuid)
  LANGUAGE plpgsql
@@ -331,7 +452,7 @@ BEGIN
  -- missing gradebook configuration is a blocker rather than silently dropped.
  FOR item IN
   SELECT a.id AS source_id,'assignment'::text AS source_kind,a.title,ar.id AS source_revision,
-    gi.id AS item_id,gi.category,gi.max_points,gi.weight,false AS ambiguous,ar.due_at IS NULL AS unscheduled,ar.due_at
+    gi.id AS item_id,gi.category,gi.extra_credit,gi.max_points,gi.weight,false AS ambiguous,ar.due_at IS NULL AS unscheduled,ar.due_at
   FROM public.assignments a
   JOIN LATERAL(SELECT x.* FROM public.assignment_revisions x
     WHERE x.assignment_id=a.id AND x.published_at<=transaction_timestamp()
@@ -342,7 +463,7 @@ BEGIN
    AND EXISTS(SELECT 1 FROM public.assignment_recipients r WHERE r.assignment_revision_id=ar.id AND r.class_enrollment_id=ce.id)
   UNION ALL
   SELECT ad.id,'assessment',coalesce(gi.title,(SELECT av.configuration->>'title' FROM public.assessment_versions av WHERE av.id=ad.assessment_version_id),'Assessed administration'),ad.assessment_version_id,
-   gi.id,gi.category,CASE WHEN gi.id IS NULL THEN becomuna_auth.assessment_total_points(ad.assessment_version_id) ELSE gi.max_points END,gi.weight,
+   gi.id,gi.category,gi.extra_credit,CASE WHEN gi.id IS NULL THEN becomuna_auth.assessment_total_points(ad.assessment_version_id) ELSE gi.max_points END,gi.weight,
    ad.track_policy_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.assessment_attempts at
       WHERE at.administration_id=ad.id AND at.class_enrollment_id=ce.id),ad.closes_at IS NULL,ad.closes_at
   FROM public.assessment_administrations ad
@@ -354,7 +475,7 @@ BEGIN
       AND g.valid_from<cp.window_end AND g.valid_to>cp.window_start)
      OR EXISTS(SELECT 1 FROM public.assessment_attempts at WHERE at.administration_id=ad.id AND at.class_enrollment_id=ce.id))
   UNION ALL
-  SELECT gi.id,'manual',gi.title,NULL::uuid,gi.id,gi.category,gi.max_points,gi.weight,false,false,gi.counts_at
+  SELECT gi.id,'manual',gi.title,NULL::uuid,gi.id,gi.category,gi.extra_credit,gi.max_points,gi.weight,false,false,gi.counts_at
   FROM public.gradebook_items gi
   WHERE gi.class_id=p_class AND gi.counts_at>=cp.window_start AND gi.counts_at<cp.window_end
    AND EXISTS(SELECT 1 FROM public.evaluations e WHERE e.item_id=gi.id AND e.class_enrollment_id=ce.id)
@@ -382,7 +503,9 @@ BEGIN
     WHEN 'assignment' THEN becomuna_auth.assigned_work_is_missing(item.source_revision,ce.id,item.due_at,(rules->>'missingGraceDays')::integer)
     WHEN 'assessment' THEN becomuna_auth.assessment_is_missing(item.source_id,ce.id,(rules->>'missingGraceDays')::integer)
     ELSE false END;
-   IF auto_missing THEN treatment:='missing_'||(rules->>'missing');
+   IF item.extra_credit AND (rev.disposition='missing' OR (rev.id IS NULL
+     AND NOT becomuna_auth.graded_work_was_handed_in(item.source_kind,item.source_id,ce.id))) THEN NULL;
+   ELSIF auto_missing THEN treatment:='missing_'||(rules->>'missing');
    ELSIF rev.id IS NULL THEN
     IF rules->>'ungraded'='exclude' THEN treatment:='ungraded_left_out'; ELSE reason:='not_graded'; END IF;
    ELSIF rev.state<>'finalized' OR rev.released_at IS NULL OR rev.released_at>transaction_timestamp() THEN reason:='not_released';
@@ -419,6 +542,7 @@ BEGIN
    entry:=CASE WHEN treatment='missing_zero' THEN jsonb_build_object('earned',0)
     WHEN treatment='missing_percent' THEN jsonb_build_object('earned',item.max_points*(rules->>'missingPercent')::numeric/100)
     WHEN treatment IS NULL AND rev.disposition='scored' THEN jsonb_build_object('earned',rev.points) END;
+   IF entry IS NOT NULL AND item.extra_credit THEN treatment:='extra_credit'; END IF;
    IF entry IS NOT NULL AND category_key IS NULL AND rules->>'method'='weighted_categories' THEN reason:='category_required'; END IF;
   END IF;
   fingerprint:=fingerprint||jsonb_build_array(jsonb_build_object('source',item.source_id,'revision',item.source_revision,
@@ -435,7 +559,7 @@ BEGIN
    END IF;
    IF entry IS NOT NULL THEN
     work:=work||jsonb_build_array(entry||jsonb_build_object('n',jsonb_array_length(work)+1,'itemId',item.item_id,'title',item.title,
-     'category',category_key,'possible',item.max_points));
+     'category',category_key,'possible',CASE WHEN item.extra_credit THEN 0 ELSE item.max_points END,'extra',coalesce(item.extra_credit,false)));
    END IF;
   END IF;
  END LOOP;
@@ -521,6 +645,37 @@ BEGIN
   RETURN p_category;
 END $$;
 
+-- Marks graded work as extra credit, or back. An assessment is named as above.
+CREATE FUNCTION becomuna_auth.set_gradebook_item_extra_credit(
+  p_session uuid, p_digest text, p_class uuid, p_item uuid, p_new_item uuid, p_extra boolean
+) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE actor_id uuid; item public.gradebook_items%ROWTYPE; ad public.assessment_administrations%ROWTYPE;
+BEGIN
+  actor_id:=becomuna_auth.require_learning_staff(p_session,p_digest,p_class);
+  IF p_extra IS NULL THEN RAISE EXCEPTION 'invalid gradebook item' USING ERRCODE='check_violation'; END IF;
+  SELECT * INTO item FROM public.gradebook_items WHERE id=p_item AND class_id=p_class AND administration_id IS NULL FOR UPDATE;
+  IF item.id IS NULL THEN
+    SELECT * INTO ad FROM public.assessment_administrations
+    WHERE id=p_item AND class_id=p_class AND purpose='assessed' AND state IN ('open','closed') FOR UPDATE;
+    IF ad.id IS NULL THEN RAISE EXCEPTION 'grading is not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+    SELECT * INTO item FROM public.gradebook_items WHERE administration_id=ad.id ORDER BY created_at,id LIMIT 1 FOR UPDATE;
+  END IF;
+  IF coalesce(item.extra_credit,false)=p_extra THEN RETURN p_extra; END IF;
+  IF item.id IS NULL THEN
+    INSERT INTO public.gradebook_items(id,class_id,administration_id,administration_purpose,administration_key,title,category,max_points,extra_credit)
+    SELECT p_new_item,p_class,ad.id,'assessed',ad.id::text,coalesce(av.configuration->>'title','Assessment'),
+      'assessment',becomuna_auth.assessment_total_points(av.id),p_extra
+    FROM public.assessment_versions av WHERE av.id=ad.assessment_version_id;
+  ELSE
+    UPDATE public.gradebook_items SET extra_credit=p_extra WHERE id=item.id;
+  END IF;
+  INSERT INTO public.audit_events(id,actor_id,action,object_type,object_id,occurred_at,details,auth_session_id)
+  VALUES(gen_random_uuid(),actor_id,'gradebook.item_extra_credit_changed','gradebook_item',coalesce(item.id,p_new_item),now(),
+    jsonb_build_object('extraCredit',p_extra),p_session);
+  RETURN p_extra;
+END $$;
+
 -- As before, and the work may start in one of the class's categories.
 CREATE OR REPLACE FUNCTION becomuna_auth.create_gradebook_item(
   p_session uuid, p_digest text, p_class uuid, p_item uuid,
@@ -560,24 +715,27 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------
--- 4. Reads. Each adds one last column; the API already running names the
+-- 4. Reads. Each adds its new columns last; the API already running names the
 --    columns it reads and is not affected.
 -- ---------------------------------------------------------------------------
 
--- As before, and the category each piece of work belongs to today.
+-- As before, with the category each piece of work belongs to today and whether
+-- it is extra credit.
 DROP FUNCTION becomuna_auth.staff_gradebook_items(uuid,integer,uuid);
 CREATE FUNCTION becomuna_auth.staff_gradebook_items(p_class uuid, p_limit integer, p_after uuid)
 RETURNS TABLE(item_id uuid,title text,category text,source text,max_points numeric,counts_at timestamptz,
-  learners integer,recorded integer,grade_category text)
+  learners integer,recorded integer,grade_category text,extra_credit boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-  SELECT x.*,becomuna_auth.grade_category_of((SELECT r.rules FROM becomuna_auth.class_grading_rules(p_class) r),x.category,x.source)
+  SELECT x.item_id,x.title,x.category,x.source,x.max_points,x.counts_at,x.learners,x.recorded,
+    becomuna_auth.grade_category_of((SELECT r.rules FROM becomuna_auth.class_grading_rules(p_class) r),x.category,x.source),x.extra_credit
   FROM (
     SELECT i.id AS item_id,i.title,i.category,CASE WHEN i.assignment_id IS NOT NULL THEN 'assignment' ELSE 'manual' END AS source,
       i.max_points,
       coalesce(i.counts_at,(SELECT ar.due_at FROM public.assignment_revisions ar
-        WHERE ar.assignment_id=i.assignment_id AND ar.published_at IS NOT NULL ORDER BY ar.revision DESC LIMIT 1)),
-      count(e.id)::integer,
-      count(e.id) FILTER (WHERE EXISTS(SELECT 1 FROM public.evaluation_revisions r WHERE r.evaluation_id=e.id))::integer
+        WHERE ar.assignment_id=i.assignment_id AND ar.published_at IS NOT NULL ORDER BY ar.revision DESC LIMIT 1)) AS counts_at,
+      count(e.id)::integer AS learners,
+      count(e.id) FILTER (WHERE EXISTS(SELECT 1 FROM public.evaluation_revisions r WHERE r.evaluation_id=e.id))::integer AS recorded,
+      i.extra_credit
     FROM public.gradebook_items i LEFT JOIN public.evaluations e ON e.item_id=i.id
     WHERE i.class_id=p_class AND i.administration_id IS NULL
     GROUP BY i.id
@@ -587,7 +745,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
       (SELECT count(*) FROM public.class_enrollments ce WHERE ce.class_id=p_class AND ce.credit_mode<>'audit'
         AND ce.state IN ('active','completed') AND becomuna_auth.assessment_applies(ad.id,ce.id))::integer,
       (SELECT count(*) FROM public.evaluations e WHERE e.item_id=i.id
-        AND EXISTS(SELECT 1 FROM public.evaluation_revisions r WHERE r.evaluation_id=e.id))::integer
+        AND EXISTS(SELECT 1 FROM public.evaluation_revisions r WHERE r.evaluation_id=e.id))::integer,
+      coalesce(i.extra_credit,false)
     FROM public.assessment_administrations ad JOIN public.assessment_versions av ON av.id=ad.assessment_version_id
     LEFT JOIN LATERAL(SELECT g.* FROM public.gradebook_items g WHERE g.administration_id=ad.id
       ORDER BY g.created_at,g.id LIMIT 1) i ON true
@@ -610,14 +769,17 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
   work AS (
     SELECT i.id AS source_id,i.title,becomuna_auth.grade_category_of(st.rules,i.category,
         CASE WHEN i.assignment_id IS NOT NULL THEN 'assignment' WHEN i.administration_id IS NOT NULL THEN 'assessment' ELSE 'manual' END) AS category,
-      i.max_points,v.id AS revision_id,v.disposition,v.points,
+      i.max_points,i.extra_credit AS extra,v.id AS revision_id,v.disposition,v.points,
       v.id IS NULL AND i.assignment_id IS NOT NULL
         AND NOT EXISTS(SELECT 1 FROM public.evaluation_revisions h WHERE h.evaluation_id=e.id)
         AND coalesce((SELECT becomuna_auth.assigned_work_is_missing(ar.id,ce.id,ar.due_at,(st.rules->>'missingGraceDays')::integer)
           FROM public.assignment_revisions ar WHERE ar.assignment_id=i.assignment_id AND ar.published_at IS NOT NULL
           ORDER BY ar.revision DESC LIMIT 1),false) AS overdue,
-      -- Work still ahead, with nothing handed in, is not waiting for anyone.
-      coalesce(i.counts_at>now(),false) OR (i.assignment_id IS NOT NULL
+      -- Work still ahead, or extra credit, with nothing handed in is not
+      -- waiting for anyone.
+      coalesce(i.counts_at>now(),false)
+        OR (i.extra_credit AND i.administration_id IS NULL
+          AND NOT becomuna_auth.graded_work_was_handed_in('assignment',i.assignment_id,ce.id)) OR (i.assignment_id IS NOT NULL
         AND coalesce((SELECT ar.due_at>now() FROM public.assignment_revisions ar
           WHERE ar.assignment_id=i.assignment_id AND ar.published_at IS NOT NULL ORDER BY ar.revision DESC LIMIT 1),true)
         AND NOT EXISTS(SELECT 1 FROM public.assignment_recipients r JOIN public.assignment_revisions ar ON ar.id=r.assignment_revision_id
@@ -631,18 +793,19 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
     -- Assessments with nothing in the gradebook for this learner yet.
     SELECT ad.id,(SELECT coalesce(av.configuration->>'title','Assessment') FROM public.assessment_versions av WHERE av.id=ad.assessment_version_id),
       becomuna_auth.grade_category_of(st.rules,'assessment','assessment'),
-      becomuna_auth.assessment_total_points(ad.assessment_version_id),NULL,NULL,NULL,
+      becomuna_auth.assessment_total_points(ad.assessment_version_id),x.extra,NULL,NULL,NULL,
       becomuna_auth.assessment_is_missing(ad.id,ce.id,(st.rules->>'missingGraceDays')::integer),
-      ad.state='open' AND (ad.closes_at IS NULL OR ad.closes_at>now())
+      (x.extra OR (ad.state='open' AND (ad.closes_at IS NULL OR ad.closes_at>now())))
         AND NOT EXISTS(SELECT 1 FROM public.assessment_attempts t WHERE t.administration_id=ad.id
           AND t.class_enrollment_id=ce.id AND t.state IN ('submitted','evaluated'))
     FROM ce CROSS JOIN settings st JOIN public.assessment_administrations ad ON ad.class_id=ce.class_id
+    CROSS JOIN LATERAL(SELECT EXISTS(SELECT 1 FROM public.gradebook_items i WHERE i.administration_id=ad.id AND i.extra_credit) AS extra) x
     WHERE ad.state IN ('open','closed') AND becomuna_auth.assessment_applies(ad.id,ce.id)
       AND NOT EXISTS(SELECT 1 FROM public.evaluations e JOIN public.gradebook_items i ON i.id=e.item_id
         WHERE i.administration_id=ad.id AND e.class_enrollment_id=ce.id)),
   marked AS (
-    SELECT w.*,(coalesce(w.disposition='missing',false) OR w.overdue) AS is_missing,
-      (coalesce(w.disposition='missing',false) OR w.overdue) AND st.rules->>'missing' IN ('zero','percent') AS counts_missing,
+    SELECT w.*,NOT w.extra AND (coalesce(w.disposition='missing',false) OR w.overdue) AS is_missing,
+      NOT w.extra AND (coalesce(w.disposition='missing',false) OR w.overdue) AND st.rules->>'missing' IN ('zero','percent') AS counts_missing,
       st.rules FROM work w CROSS JOIN settings st),
   counted AS (
     SELECT m.*,row_number() OVER (ORDER BY m.title,m.source_id) AS n,
@@ -662,7 +825,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
       'uncategorized',(SELECT coalesce(jsonb_agg(c.title ORDER BY c.n),'[]') FROM counted c WHERE c.category IS NULL)) END
   FROM totals t CROSS JOIN settings st
   CROSS JOIN LATERAL becomuna_auth.grade_totals(st.rules,(SELECT coalesce(jsonb_agg(jsonb_build_object('n',c.n,'title',c.title,
-    'category',c.category,'earned',coalesce(c.earned,0),'possible',coalesce(c.max_points,0)) ORDER BY c.n),'[]') FROM counted c)) g
+    'category',c.category,'earned',coalesce(c.earned,0),'possible',CASE WHEN c.extra THEN 0 ELSE coalesce(c.max_points,0) END,'extra',c.extra) ORDER BY c.n),'[]') FROM counted c)) g
   CROSS JOIN LATERAL(SELECT round(g.percentage,2) AS pct) p
 $$;
 
@@ -709,18 +872,35 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
   ORDER BY (ce.state='active') DESC,ce.starts_at DESC LIMIT 1
 $$;
 
+-- As before, and whether the work is extra credit.
+DROP FUNCTION becomuna_auth.released_gradebook(uuid,uuid,integer,uuid);
+CREATE FUNCTION becomuna_auth.released_gradebook(p_learner uuid, p_class uuid, p_limit integer, p_after uuid)
+RETURNS TABLE(evaluation_id uuid,item_id uuid,title text,max_points numeric,revision_id uuid,points numeric,
+  disposition text,feedback text,released_at timestamptz,extra_credit boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT g.evaluation_id,g.item_id,g.title,g.max_points,g.revision_id,g.points,r.disposition::text,g.feedback,g.released_at,i.extra_credit
+  FROM becomuna_auth.authorized_class_gradebook(p_learner,p_class,p_limit,p_after) g
+  JOIN public.evaluation_revisions r ON r.id=g.revision_id JOIN public.gradebook_items i ON i.id=g.item_id
+  ORDER BY g.evaluation_id
+$$;
+
 REVOKE ALL ON FUNCTION becomuna_auth.complete_grade_categories(jsonb,boolean),
   becomuna_auth.merge_grading_settings(jsonb,jsonb),
   becomuna_auth.grade_category_of(jsonb,text,text),
   becomuna_auth.grade_totals(jsonb,jsonb),
   becomuna_auth.class_grading_rules(uuid),
   becomuna_auth.class_has_grade_category(uuid,text),
+  becomuna_auth.graded_work_was_handed_in(text,uuid,uuid),
   becomuna_auth.class_current_grade(uuid,boolean) FROM PUBLIC,becomuna_app;
 REVOKE ALL ON FUNCTION becomuna_auth.set_gradebook_item_category(uuid,text,uuid,uuid,uuid,text),
+  becomuna_auth.set_gradebook_item_extra_credit(uuid,text,uuid,uuid,uuid,boolean),
+  becomuna_auth.released_gradebook(uuid,uuid,integer,uuid),
   becomuna_auth.staff_gradebook_items(uuid,integer,uuid),
   becomuna_auth.staff_class_current_grades(uuid,integer,uuid),
   becomuna_auth.learner_class_current_grade(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.set_gradebook_item_category(uuid,text,uuid,uuid,uuid,text),
+  becomuna_auth.set_gradebook_item_extra_credit(uuid,text,uuid,uuid,uuid,boolean),
+  becomuna_auth.released_gradebook(uuid,uuid,integer,uuid),
   becomuna_auth.staff_gradebook_items(uuid,integer,uuid),
   becomuna_auth.staff_class_current_grades(uuid,integer,uuid),
   becomuna_auth.learner_class_current_grade(uuid,uuid) TO becomuna_app;

@@ -1,5 +1,6 @@
 import {
   Button,
+  Checkbox,
   DirectoryTable,
   EmptyState,
   Notice,
@@ -54,6 +55,8 @@ const resultsPath =
   '/api/v1/classes/{classId}/gradebook-items/{itemId}/results';
 const categoryPath =
   '/api/v1/classes/{classId}/gradebook-items/{itemId}/category';
+const extraCreditPath =
+  '/api/v1/classes/{classId}/gradebook-items/{itemId}/extra-credit';
 const gradesPath = '/api/v1/classes/{classId}/current-grades';
 type Listed<P extends keyof paths> = paths[P] extends {
   get: {
@@ -466,6 +469,49 @@ function ItemCategory({
   );
 }
 
+/** Whether one piece of work is extra credit, changed in place. */
+function ItemExtraCredit({
+  classId,
+  item,
+  refresh,
+}: {
+  classId: string;
+  item: Item;
+  refresh: readonly (() => Promise<void>)[];
+}) {
+  const { client, headers } = useScopedSdk();
+  const mutation = useSdkMutation<{ extraCredit: boolean }>();
+  return (
+    <>
+      <Checkbox
+        aria-label={`Extra credit: ${item.title}`}
+        // Shows the new choice while it is being saved.
+        checked={item.extraCredit !== mutation.pending}
+        disabled={mutation.pending}
+        onChange={(event) => {
+          const extraCredit = event.target.checked;
+          void mutation.execute(
+            async () =>
+              unwrap(
+                await client.PUT(extraCreditPath, {
+                  headers,
+                  params: { path: { classId, itemId: item.id } },
+                  body: { extraCredit },
+                }),
+              ),
+            { intent: String(extraCredit), refresh },
+          );
+        }}
+      />
+      <MutationNotice
+        error={mutation.error}
+        refreshError={mutation.refreshError}
+        accepted={undefined}
+      />
+    </>
+  );
+}
+
 const gradeColumns: DirectoryColumn<Grade>[] = [
   {
     id: 'learner',
@@ -580,6 +626,16 @@ export function ClassGradebook({
         ]
       : []),
     {
+      id: 'extra',
+      title: 'Extra credit',
+      render: (row) =>
+        row.maxPoints ? (
+          <ItemExtraCredit classId={classId} item={row} refresh={settled} />
+        ) : (
+          ''
+        ),
+    },
+    {
       id: 'counts',
       title: 'Due or held',
       render: (row) =>
@@ -660,7 +716,7 @@ export function ClassGradebook({
       ) : null}
       <Panel
         title="Graded work"
-        description="Assignments, assessments, and work done outside Becomuna such as a paper test or a presentation."
+        description="Assignments, assessments, and work done outside Becomuna such as a paper test or a presentation. Extra credit adds points without raising the points possible, and not doing it costs nothing. In a weighted grade it counts once its category has other graded work."
       >
         <DirectoryTable
           label="Graded work"

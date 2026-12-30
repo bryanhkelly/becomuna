@@ -366,6 +366,7 @@ export function ClassScoreGrid({
                   item.maxPoints ? `Out of ${gradeNumber(item.maxPoints)}` : '',
                   categories.find(({ key }) => key === item.gradeCategory)
                     ?.name ?? '',
+                  item.extraCredit ? 'Extra credit' : '',
                   item.countsAt ? formatDate(item.countsAt) : '',
                 ]
                   .filter(Boolean)

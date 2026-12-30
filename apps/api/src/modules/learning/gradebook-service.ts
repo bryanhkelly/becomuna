@@ -239,9 +239,10 @@ export function createGradebookService(database: Database) {
           counts_at: Date | null;
           learners: number;
           recorded: number;
+          extra_credit: boolean;
         }>(
           `SELECT item_id, title, category, source, max_points::text, counts_at,
-                  learners, recorded, grade_category
+                  learners, recorded, grade_category, extra_credit
            FROM becomuna_auth.staff_gradebook_items($1, $2, $3)`,
           [classId, fetchLimit, after],
         );
@@ -257,6 +258,7 @@ export function createGradebookService(database: Database) {
             countsAt: instant(row.counts_at),
             learnerCount: row.learners,
             recordedCount: row.recorded,
+            extraCredit: row.extra_credit,
           })),
           nextCursor: page.nextCursor,
         };
@@ -319,6 +321,28 @@ export function createGradebookService(database: Database) {
           ],
         );
         return { category: requireVisibleResult(result.rows).category };
+      });
+    },
+
+    setItemExtraCredit(
+      credential: string,
+      classId: string,
+      itemId: string,
+      extraCredit: boolean,
+    ) {
+      return teacherCommand(credential, classId, async (sql, principal) => {
+        const result = await sql.query<{ extra_credit: boolean }>(
+          'SELECT becomuna_auth.set_gradebook_item_extra_credit($1, $2, $3, $4, $5, $6) AS extra_credit',
+          [
+            principal.sessionId,
+            principal.digest,
+            classId,
+            itemId,
+            deterministicId(['assessment-gradebook-item', itemId]),
+            extraCredit,
+          ],
+        );
+        return { extraCredit: requireVisibleResult(result.rows).extra_credit };
       });
     },
 

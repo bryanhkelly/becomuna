@@ -252,6 +252,20 @@ export async function runGradebookJourney({
     .getByRole('row', { name: /Theo Minor.*Pass \(74%\)/ })
     .first()
     .waitFor();
+  // As extra credit the missing essay stops counting against Theo.
+  const extra = main.getByRole('checkbox', {
+    name: 'Extra credit: Browser essay',
+  });
+  await extra.check();
+  await main
+    .getByRole('row', { name: /Theo Minor.*Pass \(80%\).*0 missing/ })
+    .first()
+    .waitFor();
+  await extra.uncheck();
+  await main
+    .getByRole('row', { name: /Theo Minor.*Pass \(74%\).*1 missing/ })
+    .first()
+    .waitFor();
   await main.getByLabel('Show work in').selectOption({ label: 'Tests' });
   const scores = main.getByRole('table', { name: 'Class scores' });
   await scores

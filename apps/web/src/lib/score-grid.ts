@@ -8,6 +8,7 @@ export interface ScoreItem {
   countsAt: string | null;
   source: 'assignment' | 'assessment' | 'manual';
   gradeCategory: string | null;
+  extraCredit: boolean;
 }
 export interface ScoreRow {
   itemId: string;

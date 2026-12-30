@@ -790,6 +790,48 @@ void test(
         assert.deepEqual(staff.data?.items[0]?.breakdown?.uncategorized, []);
       });
 
+      await context.test('extra credit only adds points', async () => {
+        const mark = (extraCredit: boolean) =>
+          client.PUT(
+            '/api/v1/classes/{classId}/gradebook-items/{itemId}/extra-credit',
+            {
+              params: {
+                path: { classId: WRITING, itemId: ids.get('Debate') ?? '' },
+              },
+              body: { extraCredit },
+            },
+          );
+        const marked = await mark(true);
+        assert.equal(
+          marked.data?.extraCredit,
+          true,
+          JSON.stringify(marked.error),
+        );
+        const listed = await client.GET(items, classPath);
+        assert.deepEqual(
+          listed.data?.items
+            .filter((row) => row.extraCredit)
+            .map((row) => row.title),
+          ['Debate'],
+        );
+        await as('learner-a');
+        // The debate's 10 points join the midterm's 40 of 50.
+        assert.equal((await learnerGrade())?.percentage, '96.00');
+        const released = await client.GET(
+          '/api/v1/learners/{learnerId}/classes/{classId}/gradebook',
+          { params: { path: { learnerId: ADA, classId: WRITING } } },
+        );
+        assert.equal(
+          released.data?.items.find((row) => row.title === 'Debate')
+            ?.extraCredit,
+          true,
+        );
+        const denied = await mark(false);
+        assert.ok([403, 404].includes(denied.response.status));
+        await as('teacher-a');
+        assert.equal((await mark(false)).data?.extraCredit, false);
+      });
+
       await context.test('the final grade follows the categories', async () => {
         const read = await client.GET(setup, classPath);
         const preview = await client.GET(

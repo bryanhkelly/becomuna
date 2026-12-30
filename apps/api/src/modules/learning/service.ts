@@ -57,6 +57,7 @@ function releasedGradeItem(row: repository.GradebookRow) {
     disposition: row.disposition,
     feedback: row.feedback,
     releasedAt: instant(row.released_at),
+    extraCredit: row.extra_credit,
   };
 }
 

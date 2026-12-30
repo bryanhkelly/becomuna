@@ -556,6 +556,7 @@ export const learningProjections = {
       },
       feedback: nullableText,
       releasedAt: nullableInstant,
+      extraCredit: { type: 'boolean' },
     }),
   ),
 } as const;
