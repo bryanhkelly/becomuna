@@ -359481,7 +359481,8 @@
                     "templateContract",
                     "brandTokens",
                     "publishedAt",
-                    "media"
+                    "media",
+                    "hostPages"
                   ],
                   "properties": {
                     "websiteId": {
@@ -359562,6 +359563,10 @@
                           }
                         }
                       }
+                    },
+                    "hostPages": {
+                      "type": "boolean",
+                      "description": "Whether each page also has its own address, /public/websites/{hostname}/pages/{pageId} on the origin that shows the website."
                     }
                   }
                 }

@@ -61,6 +61,12 @@ const configSchema = z
         .transform((value) => new URL(value).origin)
         .optional(),
     ),
+    // Signs open inquiry forms on public websites. Unset, each start makes its
+    // own, so a restart asks visitors with an open form to reload it.
+    WEBSITE_INQUIRY_SECRET: z.preprocess(
+      emptyToUndefined,
+      z.string().min(32).optional(),
+    ),
     // Domain whose subdomains are sites' default addresses, such as
     // school.example.com for example.com. Unset, sites have none.
     SITE_ADDRESS_DOMAIN: z.preprocess(

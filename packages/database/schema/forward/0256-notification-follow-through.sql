@@ -1,6 +1,6 @@
 -- WS-COMMUNICATIONS notification follow-through (migration
--- 0257-notification-follow-through). Applied after
--- 0256-school-office-front-desk.
+-- 0256-notification-follow-through). Applied after
+-- 0255-website-design-catalog-1-25.
 -- Opening a conversation reads its notices, so the bell and email stop
 -- reporting what a person has already seen. A person can put a notice off until
 -- later, and mute one conversation or one class. Neither changes who may open

@@ -51370,7 +51370,7 @@
     "notification_mutes": {
       "domain": "05 Websites CRM launch",
       "meaning": "A conversation or class whose updates a person silenced",
-      "introduced_by_forward": "0257-notification-follow-through.sql",
+      "introduced_by_forward": "0256-notification-follow-through.sql",
       "columns": [
         {
           "name": "id",

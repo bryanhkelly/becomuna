@@ -16,8 +16,8 @@ export function informationInnerHtml(variant, ctx) {
 </section>`;
   }
 
-  const resources = pageItems(page, ctx.website);
-  const resourceTitle = item => { const dest = itemDestination(ctx.website, item); return dest ? `<a href="${ctx.pageHref(dest.id)}" data-activity-action="website.resource.open" data-activity-target="${escapeHtml(dest.id)}">${escapeHtml(item.title)}</a>` : escapeHtml(item.title); };
+  const resources = pageItems(page, ctx.website, ctx.websiteIndex);
+  const resourceTitle = item => { const dest = itemDestination(ctx.website, item, ctx.websiteIndex); return dest ? `<a href="${ctx.pageHref(dest.id)}" data-activity-action="website.resource.open" data-activity-target="${escapeHtml(dest.id)}">${escapeHtml(item.title)}</a>` : escapeHtml(item.title); };
   const list =
     resources.length > 0
       ? `<ul class="wt-resource-list">${resources.map((r) => `<li><strong>${resourceTitle(r)}</strong><span class="wt-muted">${escapeHtml(r.summary ?? '')}</span></li>`).join('')}</ul>`

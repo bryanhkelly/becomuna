@@ -2581,6 +2581,38 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0253-study-group-policy-text and recorded its artifact checksum",
       "skippedMessage": "skipped 0253-study-group-policy-text; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0254-website-renderer-1-25",
+      "sql": "0254-website-renderer-1-25.sql",
+      "modelSha256": "52c0baee357aee3efbd1b75e1a1559434a100736ca224fd73765de12fae7a505",
+      "schemaSha256": "c8576e750691f8eb2a38bb0d5072aad8d581a40e3a720c7d87136ac64b012d5c",
+      "artifact": "../forward/0254-website-renderer-1-25.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0254-website-renderer-1-25 and recorded its artifact checksum",
+      "skippedMessage": "skipped 0254-website-renderer-1-25; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0255-website-design-catalog-1-25",
+      "sql": "0255-website-design-catalog-1-25.sql",
+      "modelSha256": "52c0baee357aee3efbd1b75e1a1559434a100736ca224fd73765de12fae7a505",
+      "schemaSha256": "a08fbf5d48abb9014af3c08fad8fc826ba4af3f3b5e9aaedaddbf2c77461516e",
+      "artifact": "../forward/0255-website-design-catalog-1-25.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0255-website-design-catalog-1-25 and recorded its artifact checksum",
+      "skippedMessage": "skipped 0255-website-design-catalog-1-25; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0256-notification-follow-through",
+      "sql": "0256-notification-follow-through.sql",
+      "modelSha256": "41b4e6f96a447979029ede6310bc5cf9edd33adfc32b2e95744c57842a79f052",
+      "schemaSha256": "a65aa177d7008d7e383f5ec6489982312b05d21c69d5174b87b543d6897d5bcf",
+      "artifact": "../forward/0256-notification-follow-through.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0256-notification-follow-through and recorded its artifact checksum",
+      "skippedMessage": "skipped 0256-notification-follow-through; recorded checksum matches the forward artifact"
     }
   ]
 }

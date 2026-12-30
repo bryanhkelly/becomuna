@@ -17,9 +17,11 @@ import {
   bundleManifestPath,
   bundleManifestSha256,
   bundleRoot,
+  bindHostSnapshot,
   buildInstalledSiteContract,
   installedSiteKind,
   listReleasePacks,
+  renderHostPage,
   renderSiteSnapshot,
   siteRendererIdentity,
   validateInstalledSiteContract,
@@ -33,7 +35,7 @@ const clone = (value) => globalThis.structuredClone(value);
 const evidence = JSON.parse(
   readFileSync(
     new URL(
-      './evidence/reference-1.23.0-consumer-evidence.json',
+      './evidence/reference-1.25.0-consumer-evidence.json',
       import.meta.url,
     ),
     'utf8',
@@ -188,7 +190,7 @@ test('vendored bundle is byte-identical to the pinned release manifest', () => {
     bundleManifestPath,
     bundleManifestSha256,
   );
-  assert.equal(result.manifest.version, 'reference-1.23.0');
+  assert.equal(result.manifest.version, 'reference-1.25.0');
   assert.equal(result.manifest.inventoryDigest, evidence.inventoryDigest);
   assert.equal(result.manifest.rendererDigest, evidence.rendererDigest);
 });
@@ -387,9 +389,6 @@ test('unknown, private, unsupported or incomplete definitions fail closed', () =
     (w) => (w.pages[1].items = ['missing']),
     (w) => (w.pages[1].compositionId = 'unknown-composition'),
     (w) => (w.items[1].person = 'missing'),
-    (w) => w.pages.push({ id: 'apply', intent: 'form', title: 'Apply' }),
-    (w) => w.pages.push({ id: 'find', intent: 'search', title: 'Find' }),
-    (w) => w.pages.push({ id: 'dates', intent: 'schedule', title: 'Dates' }),
   ];
   for (const mutate of cases) {
     const website = clone(harbor);
@@ -707,5 +706,40 @@ test('tenants cannot author offers, links or other bindings', () => {
         offerings: { ...liveOfferings, appOrigin },
       }),
     );
+  }
+});
+
+test('forms, search and calendars work on host pages and say so elsewhere', () => {
+  for (const pack of listReleasePacks()) {
+    const website = clone(harbor);
+    website.pages.push(
+      { id: 'apply', intent: 'form', title: 'Apply & ask' },
+      { id: 'find', intent: 'search', title: 'Find' },
+      { id: 'dates', intent: 'schedule', title: 'Dates' },
+    );
+    const { html } = renderSiteSnapshot(snapshot(pack, website));
+    assert.equal(
+      html.match(/This page works on the published website\./g)?.length,
+      3,
+      pack,
+    );
+    assert.ok(html.includes('>Apply &amp; ask</h1>'), pack);
+    assert.doesNotMatch(html, /<(?:form|input|textarea|select)\b/, pack);
+    const definition = bindHostSnapshot(snapshot(pack, website));
+    const render = (pageId, hostBindings) =>
+      renderHostPage({
+        ...definition,
+        visibility: 'published',
+        publicationId: 'publication-1',
+        pageId,
+        pageBase: '/public/websites/harbor--main/pages',
+        hostOrigin: 'https://app.example.test',
+        ...(hostBindings ? { hostBindings } : {}),
+      }).html;
+    assert.match(render('find'), /type="search"/, pack);
+    assert.doesNotMatch(render('apply'), /type="submit"/, pack);
+    const home = render('home');
+    assert.ok(home.includes('/public/websites/harbor--main/pages/find'), pack);
+    assert.doesNotMatch(home, /about:srcdoc|<script/, pack);
   }
 });

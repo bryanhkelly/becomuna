@@ -90,10 +90,12 @@ export function createRequestLimiter(
 }
 
 /** Health checks and signed provider messages are never limited: refusing
- * them would look like an outage, or lose a payment notice. */
+ * them would look like an outage, or lose a payment notice. Website pages
+ * have their own limits, because the web app forwards every visitor. */
 export function isLimited(method: string, url: string): boolean {
   return (
     method !== 'OPTIONS' &&
+    !url.startsWith('/public/websites/') &&
     !/^\/api\/v1\/(?:health|providers|provider-callbacks)\//.test(url)
   );
 }

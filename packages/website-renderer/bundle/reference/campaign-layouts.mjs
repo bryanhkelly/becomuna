@@ -1,7 +1,7 @@
 import { escapeHtml, pageItems } from './util.mjs';
 
 function campaignPoints(ctx) {
-  const points = pageItems(ctx.page, ctx.website)
+  const points = pageItems(ctx.page, ctx.website, ctx.websiteIndex)
     .map((item) => item.summary?.trim() || item.title?.trim())
     .filter(Boolean)
     .slice(0, 3);

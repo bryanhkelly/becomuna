@@ -6,13 +6,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
-import { fileURLToPath, URL } from 'node:url';
+import { fileURLToPath, URL, URLSearchParams } from 'node:url';
 import { chromium } from 'playwright';
 import { renderEmbeddedSite } from './renderer.mjs';
 import {
+  bindHostSnapshot,
   buildInstalledSiteContract,
   bundleRoot,
   listReleasePacks,
+  renderHostPage,
   renderSiteSnapshot,
 } from './site-renderer.mjs';
 
@@ -304,5 +306,125 @@ test('composition renderer site navigates in a sandboxed frame at every width', 
     );
   } finally {
     await browser.close();
+  }
+});
+
+test('host pages open in the visitor page frame and send a form without scripts', async () => {
+  const base = '/public/websites/harbor--main';
+  const website = {
+    format: 'website-templates-website/v1',
+    id: 'harbor',
+    version: '1.0.0',
+    name: 'Harbor School',
+    notice: 'Classes are confirmed each term.',
+    items: [{ id: 'welcome', kind: 'article', title: 'Welcome aboard' }],
+    pages: [
+      { id: 'home', intent: 'home', title: 'Welcome', items: ['welcome'] },
+      { id: 'team', intent: 'editorial', title: 'Our team' },
+      { id: 'ask', intent: 'form', title: 'Ask us' },
+    ],
+    nav: [{ id: 'home', children: [{ id: 'team' }] }, { id: 'ask' }],
+  };
+  const definition = bindHostSnapshot({
+    templateContract: buildInstalledSiteContract('community'),
+    brandTokens: {
+      format: 'website-templates-brand/v1',
+      id: 'harbor',
+      version: '1.0.0',
+      typography: 'humanist-sans',
+      colors: { ink: '#1b2a33', canvas: '#ffffff', accent: '#0b5c7a' },
+    },
+    content: { website },
+  });
+  const sent = [];
+  const server = createServer((request, response) => {
+    // The headers the API sends with these pages.
+    const html = (body) =>
+      response
+        .writeHead(200, {
+          'content-type': 'text/html; charset=utf-8',
+          'x-frame-options': 'SAMEORIGIN',
+          'content-security-policy':
+            "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'",
+        })
+        .end(body);
+    if (request.method === 'POST' && request.url === base + '/inquiries') {
+      let body = '';
+      request.on('data', (chunk) => (body += chunk));
+      request.on('end', () => {
+        sent.push(Object.fromEntries(new URLSearchParams(body)));
+        html('<!DOCTYPE html><h1>Your message was sent</h1>');
+      });
+      return;
+    }
+    const pageId = request.url.startsWith(base + '/pages/')
+      ? request.url.slice((base + '/pages/').length)
+      : undefined;
+    if (!pageId) {
+      response
+        .writeHead(200, { 'content-type': 'text/html' })
+        .end(
+          `<iframe style="width:100%;height:95vh" sandbox="allow-forms allow-top-navigation-by-user-activation" src="${base}/pages/home"></iframe>`,
+        );
+      return;
+    }
+    html(
+      renderHostPage({
+        ...definition,
+        visibility: 'published',
+        publicationId: 'publication-1',
+        pageId,
+        pageBase: base + '/pages',
+        hostOrigin: 'https://app.example.test',
+        ...(pageId === 'ask'
+          ? {
+              hostBindings: {
+                inquiries: [
+                  {
+                    pageId,
+                    action: base + '/inquiries',
+                    submissionToken: 'a'.repeat(43),
+                    consentText: 'We use this to reply.',
+                  },
+                ],
+              },
+            }
+          : {}),
+      }).html,
+    );
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 900 },
+    });
+    await page.goto('http://127.0.0.1:' + server.address().port);
+    const site = page.frameLocator('iframe');
+    const header = site.locator('[data-region="masthead"]');
+    const team = header.getByRole('link', { name: 'Our team' });
+    assert.equal(await team.isVisible(), false);
+    await header.getByRole('link', { name: 'Welcome', exact: true }).hover();
+    await team.click();
+    await site.getByRole('heading', { name: 'Our team', level: 1 }).waitFor();
+    await header.getByRole('link', { name: 'Ask us' }).click();
+    await site.getByLabel('Name').fill('Ana');
+    await site.getByLabel('Email').fill('ana@example.org');
+    await site.getByLabel('Message').fill('Hello');
+    await site.getByRole('button', { name: 'Send inquiry' }).click();
+    await site
+      .getByRole('heading', { name: 'Your message was sent' })
+      .waitFor();
+    assert.deepEqual(sent, [
+      {
+        submissionToken: 'a'.repeat(43),
+        name: 'Ana',
+        email: 'ana@example.org',
+        message: 'Hello',
+      },
+    ]);
+  } finally {
+    await browser.close();
+    server.close();
   }
 });
