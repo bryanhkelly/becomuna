@@ -277,13 +277,6 @@ void test(
         emails[0]?.text,
       );
       const one = { headers, params: { path: { notificationId: notice.id } } };
-      const openNotice = () =>
-        client.GET('/api/v1/me/notifications/{notificationId}', one);
-      assert.deepEqual((await openNotice()).data, notice);
-      as(teacher);
-      assert.equal((await openNotice()).response.status, 404);
-      as(learner);
-      // Snoozed, it leaves the list and the count until it is shown again.
       const snooze = async (until: string | null) =>
         (
           await client.POST(
@@ -291,6 +284,14 @@ void test(
             { ...one, body: { until } },
           )
         ).response.status;
+      const openNotice = () =>
+        client.GET('/api/v1/me/notifications/{notificationId}', one);
+      assert.deepEqual((await openNotice()).data, notice);
+      as(teacher);
+      assert.equal((await openNotice()).response.status, 404);
+      assert.equal(await snooze(null), 404);
+      as(learner);
+      // Snoozed, it leaves the list and the count until it is shown again.
       assert.equal(await snooze('2020-01-01T00:00:00.000Z'), 400);
       assert.equal(
         await snooze(new Date(Date.now() + 3_600_000).toISOString()),
@@ -335,6 +336,18 @@ void test(
         (await client.DELETE(mutePath, muteOf)).response.status,
         200,
       );
+      // Signed out, nobody reads or changes what is muted.
+      as({ credential: null });
+      assert.equal(
+        (await client.GET('/api/v1/me/notification-mutes', { headers }))
+          .response.status,
+        401,
+      );
+      assert.equal(
+        (await client.DELETE(mutePath, muteOf)).response.status,
+        401,
+      );
+      as(learner);
       const waiting = await readInbox();
       assert.equal(waiting?.peerId, teacherId);
       assert.equal(waiting?.peerName, 'Theo Lovelace');
