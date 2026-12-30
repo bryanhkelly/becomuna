@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
@@ -226,9 +227,17 @@ export async function runJoinAndShareJourney({
      VALUES('${runId}','${sessionId}','online_live','${teacherId}','running',now())`,
   );
   const connectPath = `/learning/classroom-connect?run=${runId}`;
+  // The app writes ids in its addresses in their short form.
+  const shortRunId = Buffer.from(runId.replaceAll('-', ''), 'hex').toString(
+    'base64url',
+  );
   const enter = own.getByRole('link', { name: 'Join class', exact: true });
   const atClassroom = () =>
-    learner.waitForURL((url) => url.pathname + url.search === connectPath);
+    learner.waitForURL(
+      (url) =>
+        url.pathname === '/learning/classroom-connect' &&
+        [runId, shortRunId].includes(url.searchParams.get('run')),
+    );
   const connections = (condition = '') =>
     count(
       `SELECT count(*) FROM session_device_connections
@@ -257,9 +266,9 @@ export async function runJoinAndShareJourney({
   await join.waitFor();
   assert.equal(connections(), '0');
 
-  // Someone who is not enrolled in the class is not offered it.
+  // A guardian has no learning workspace, so the address opens nothing.
   await visit(guardian, connectPath);
-  await family.getByText(/Classroom state could not be verified/).waitFor();
+  await family.getByText('Workspace unavailable').waitFor();
   assert.equal(
     await family.getByRole('button', { name: 'Join class' }).count(),
     0,
