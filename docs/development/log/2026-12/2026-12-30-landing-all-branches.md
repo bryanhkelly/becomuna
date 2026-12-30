@@ -34,6 +34,12 @@ Date: 2026-12-30. The product owner directed one session to land every open bran
 - A campaign cannot be sent to one person from the screen, because no read lists its recipients.
 - Badge signing needs `BECOMUNA_BADGE_SIGNING_KEYS` where the API runs.
 
+## Primary migrations and follow-up fixes
+
+- 0262 to 0270 were applied to primary `becomuna_v1` between 15:16 and 16:48 UTC with API release `859d52069` live, as the product owner authorized. The ledger was read back at 270 rows with checksums that match the manifest. Render readiness answered ready afterwards.
+- GitHub `verify` and `browser-regression` failed on `d465dc0b3`. The first was a mistyped closing quote in the recent message history scenario; the scenario suite passes locally with it fixed.
+- The second timed out accepting late work in the gradebook journey. The outstanding work list was replaced by its loading message on every refresh, which discarded an open form, so the list now stays during a refresh. This is the likely cause, not a confirmed one; the step now reports what the list shows if it fails again.
+
 ## Remaining work
 
 - Confirm the API and web app run the final revision once both GitHub checks pass.

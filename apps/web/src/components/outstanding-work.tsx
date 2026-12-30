@@ -93,7 +93,11 @@ export function OutstandingWork({ classId }: { classId: string }) {
         }
       />
       <CollectionState
-        query={outstanding}
+        query={{
+          ...outstanding,
+          // A refresh keeps the list, so an open form keeps what was typed.
+          loading: outstanding.loading && !outstanding.data,
+        }}
         itemCount={outstanding.data?.items.length ?? 0}
         loadingLabel="Loading outstanding work."
         emptyLabel="No outstanding work"

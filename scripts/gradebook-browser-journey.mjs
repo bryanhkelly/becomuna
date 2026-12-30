@@ -459,7 +459,11 @@ export async function runGradebookJourney({
     .getByRole('button', { name: 'Accept late work', exact: true })
     .last()
     .click();
-  await late.waitFor({ state: 'hidden' });
+  await late.waitFor({ state: 'hidden' }).catch(async (cause) => {
+    throw new Error(`Late work stayed listed: ${await late.innerText()}`, {
+      cause,
+    });
+  });
   const learner = await openPage('learner-harbor');
   const desk = learner.getByRole('main');
   await visit(learner, `/learning/classes/${classId}?view=assignments`);

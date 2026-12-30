@@ -197,5 +197,5 @@ BEGIN
       pg_temp.k(620),'fixture-message-20',pg_temp.k(1000),500,NULL,NULL))<>101 THEN
     RAISE EXCEPTION 'recent page lost the sentinel or exceeded its bound';
   END IF;
-END $;
+END $$;
 ROLLBACK;
