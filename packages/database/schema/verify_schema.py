@@ -124,6 +124,13 @@ PRIVATE_EVIDENCE = {
     "admission_level_limits", "learner_requests", "lesson_teacher_guides", "class_missing_work_rules",
     # Forward 0239 official records and graduation: restricted commands only.
     "official_record_reviews", "person_home_sites", "graduation_confirmations",
+    # Forward 0267 student care records: restricted commands only.
+    "health_alerts", "incident_entries",
+    "attendance_letter_levels", "attendance_letters", "attendance_letter_deliveries", "exit_codes",
+    # Forward 0266 school year rollover: restricted commands only.
+    "school_year_rollovers",
+    # Forward 0265 school office records: restricted commands only.
+    "emergency_contacts",
     # Forward 0258 school office front desk: restricted commands only.
     "school_office_entries", "absence_contacts", "attendance_codes", "attendance_code_marks",
     # Forward 0262 published work: restricted commands only.
@@ -728,6 +735,10 @@ WHERE extname = 'btree_gist';
                 expected_fks.append(
                     f"FOREIGN KEY ({column['name']}) REFERENCES {target_table}({target_column})"
                 )
+        # Forward 0266 adds this link to an earlier table, because the table it
+        # points to is created there. Require it exactly.
+        if name == "academic_progression_decisions":
+            expected_fks.append("FOREIGN KEY (rollover_id) REFERENCES school_year_rollovers(id)")
         expected_fks = sorted(expected_fks)
         if fks != expected_fks:
             raise SystemExit(f"foreign key mismatch on {name}:\n got {fks}\n want {expected_fks}")
@@ -786,6 +797,8 @@ WHERE extname = 'btree_gist';
         # about to expire without reading archived revisions.
         signature("on site_compliance_documents site_id where archived_at is null"),
         signature("on site_compliance_documents expires_on where archived_at is null and expires_on is not null"),
+        # Forward 0265 lists a student's current emergency contacts in call order.
+        signature("on emergency_contacts learner_id operation_id call_order where ended_at is null"),
     }
     got_scheduling = {signature(definition) for definition in scheduling_indexes}
     if got_scheduling != expected_scheduling:

@@ -228,7 +228,136 @@ const schoolOfficeRefusals: readonly (readonly [string, string])[] = [
   ['school office day has not come', 'Choose today or an earlier day.'],
   [
     'absence contact is invalid',
-    'Choose a guardian, or say in the note who you spoke to. Use a day from the last 30.',
+    'Choose a guardian or an emergency contact, or say in the note who you spoke to. Use a day from the last 30.',
+  ],
+  [
+    'emergency contact is invalid',
+    'Enter a first name, a last name and how they know the student.',
+  ],
+  [
+    'emergency contact phone is invalid',
+    'Enter a phone number, such as 555 010 0100.',
+  ],
+  [
+    'emergency contact limit reached',
+    'A student can have 10 emergency contacts. Remove one first.',
+  ],
+  [
+    'only a guardian names a collector',
+    'Only a guardian can say who may collect their child.',
+  ],
+  [
+    'emergency contacts have changed',
+    'These contacts have changed. Refresh and set the order again.',
+  ],
+  [
+    'household is invalid',
+    'Enter a household name, choose 1 to 20 people, and check the phone number.',
+  ],
+  [
+    'behavior record is about your own child',
+    'Someone else has to record an incident about your own child.',
+  ],
+  [
+    'behavior incident is not valid',
+    'Choose what kind of incident it was, say what happened, and use a time in the past year.',
+  ],
+  [
+    'behavior incident is finished',
+    'This incident is finished, so nothing more can be added.',
+  ],
+  [
+    'behavior entry is not valid',
+    'Check the entry. The last day cannot be before the first.',
+  ],
+  [
+    'behavior incident needs an action',
+    'Record what the school did first. Choose “No further action” if there was none.',
+  ],
+  [
+    'immunization requirement is not valid',
+    'Enter the immunization, 1 to 10 doses, and a last grade that is not before the first.',
+  ],
+  [
+    'immunization record is not valid',
+    'Use each dose date once and none in the future. A due date or exemption end must be today or later, and an exemption has no due date.',
+  ],
+  [
+    'medication needs a guardian permission',
+    'Choose the guardian who signed the permission, or enter their name.',
+  ],
+  [
+    'medication permission is not valid',
+    'Enter the medicine, dose and instructions, and dates that end today or later and cover at most a year.',
+  ],
+  [
+    'medication dose is not valid',
+    'Use a time in the last 7 days, and say why if the medicine was not given.',
+  ],
+  [
+    'medication permission does not cover this time',
+    'The permission does not cover this time. Check its dates, or whether it was stopped.',
+  ],
+  [
+    'medication dose is too soon',
+    'This is too soon after or before another dose. Check the doses already recorded.',
+  ],
+  [
+    'rollover years are not valid',
+    'Choose a next year that starts after this one ends and is not closed.',
+  ],
+  [
+    'rollover is not valid',
+    'Name each student once, and give a next grade to everyone you promote.',
+  ],
+  [
+    'rollover students have changed',
+    'Some students have changed. Nobody was moved. Refresh and review them again.',
+  ],
+  [
+    'the school year has not ended',
+    'Students can graduate from the last day of this school year. Leave them out for now, or wait until then.',
+  ],
+  [
+    'graduates still have open classes',
+    'Some graduating students still have open classes. Finish those classes first.',
+  ],
+  [
+    'the next school year has records',
+    'The new school year has attendance, so this can no longer be undone. Change students one at a time.',
+  ],
+  [
+    'rolled over students have changed',
+    'A student has changed since, so this can no longer be undone. Change students one at a time.',
+  ],
+  [
+    'attendance letter level is already in use',
+    'A letter for this number of days is already in use. Retire that one first.',
+  ],
+  [
+    'attendance letter level limit reached',
+    'A program can have 20 letters in use. Retire one first.',
+  ],
+  [
+    'attendance letter delivery is not valid',
+    'Use a day from the date of the letter up to today. A letter that was taken back cannot be sent.',
+  ],
+  [
+    'exit code is already in use',
+    'This code is already in use. Choose another, or retire that one first.',
+  ],
+  [
+    'exit code limit reached',
+    'A program can have 100 state codes. Retire one first.',
+  ],
+  [
+    'exit reason is not valid',
+    'Choose a reason or code in use. One for a transfer fits only a student who moved to another school.',
+  ],
+  ['exit report dates are not valid', 'Choose a period of at most 400 days.'],
+  [
+    'household member is not in this program',
+    'Choose students of this program, and guardians of the students you chose.',
   ],
 ];
 

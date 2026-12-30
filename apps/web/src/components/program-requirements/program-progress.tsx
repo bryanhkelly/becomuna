@@ -29,9 +29,12 @@ import { LearnerRequirementAction } from './learner-requirement-action.js';
  */
 export function ProgramProgress({
   learnerId,
+  mayReadGrades = false,
 }: {
   /** A guardian's child; without one, the signed-in learner. */
   learnerId?: string;
+  /** The guardian's relationship covers the child's grades. */
+  mayReadGrades?: boolean;
 }) {
   const family = learnerId !== undefined;
   const { client, context, scopeKey } = useScopedSdk();
@@ -79,6 +82,7 @@ export function ProgramProgress({
                 placementsByEnrollment.get(enrollment.enrollmentId) ?? []
               }
               family={family}
+              mayReadGrades={mayReadGrades}
             />
           ))}
         </Stack>
@@ -100,10 +104,12 @@ function EnrollmentProgress({
   enrollment,
   placements,
   family,
+  mayReadGrades,
 }: {
   enrollment: MyProgramEnrollment;
   placements: ProgramEnrollmentGroup['placements'];
   family: boolean;
+  mayReadGrades: boolean;
 }) {
   const name = enrollment.deploymentName;
   const outcomes = useEnrollmentOutcomeOptions(enrollment.enrollmentId, true);
@@ -124,7 +130,7 @@ function EnrollmentProgress({
           />
         )}
       />
-      {placements.length ? (
+      {placements.length && (!family || mayReadGrades) ? (
         <RecordLinks
           label={`Classes in ${name}`}
           links={placements.map((item) =>

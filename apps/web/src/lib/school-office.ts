@@ -1,5 +1,6 @@
 import type { StatusTone } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
+import { formatTime } from './format.js';
 
 type Json<T extends { content: { 'application/json': unknown } }> =
   T['content']['application/json'];
@@ -10,6 +11,13 @@ export type OfficeView = NonNullable<
 >;
 export type OfficeCard = Json<
   paths['/api/v1/school-office/students/{enrollmentId}']['get']['responses'][200]
+>;
+export type EmergencyContact = OfficeCard['emergencyContacts'][number];
+export type OfficeSibling = OfficeCard['siblings'][number];
+export type DeskNote = NonNullable<
+  Json<
+    paths['/api/v1/operations/{operationId}/sites/{siteId}/session-attendance']['get']['responses'][200]
+  >['items'][number]['desk']
 >;
 type EntryBody = Json<
   NonNullable<paths['/api/v1/school-office/entries']['post']['requestBody']>
@@ -118,4 +126,52 @@ export function schoolInstant(
     at += wanted - Date.parse(`${shown.date}T${shown.time}:00Z`);
   }
   return new Date(at).toISOString();
+}
+
+/** What the front desk recorded about a student during one class. */
+export function deskNote(desk: DeskNote, timeZone?: string): string {
+  const at = (value: string) => formatTime(value, timeZone ? { timeZone } : {});
+  const what =
+    desk.kind === 'arrival'
+      ? `Signed in at ${at(desk.at)}`
+      : desk.backAt
+        ? `Signed out at ${at(desk.at)}, back at ${at(desk.backAt)}`
+        : `Signed out at ${at(desk.at)}`;
+  return `${what}, ${desk.excused ? 'excused' : 'not excused'}`;
+}
+
+/** Siblings the desk can sign in or out along with this student. */
+export function siblingsFor(
+  kind: 'arrival' | 'departure',
+  siblings: readonly OfficeSibling[],
+): OfficeSibling[] {
+  return siblings.filter((sibling) =>
+    kind === 'departure'
+      ? sibling.status === 'here' && sibling.release.length > 0
+      : sibling.status !== 'here' && sibling.status !== 'left',
+  );
+}
+
+/** The same collector's permission for a sibling, if the guardian gave it. */
+export function siblingAuthorization(
+  sibling: OfficeSibling,
+  authorizationId: string,
+): string | undefined {
+  return sibling.release.find(
+    (item) => item.authorizationId === authorizationId,
+  )?.siblingAuthorizationId;
+}
+
+export function phoneProblem(value: string): string | undefined {
+  return /^\+?[0-9() .x-]{7,30}$/.test(value.trim())
+    ? undefined
+    : 'Enter a phone number, such as 555 010 0100.';
+}
+
+/** The list with one item moved a place towards the front. */
+export function moveEarlier(ids: readonly string[], index: number): string[] {
+  const next = [...ids];
+  const [moved] = next.splice(index, 1);
+  if (moved !== undefined) next.splice(Math.max(0, index - 1), 0, moved);
+  return next;
 }

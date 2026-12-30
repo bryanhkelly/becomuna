@@ -18,7 +18,13 @@ import { registerAttendanceRecordingRoutes } from './attendance-recording-routes
 import { registerStudentSupportLifecycleRoutes } from './student-support-lifecycle-routes.js';
 import { registerSchoolCalendarRoutes } from './school-calendar-routes.js';
 import { registerGradeAverageRoutes } from './grade-average-routes.js';
+import { registerSchoolOfficeRecordsRoutes } from './school-office-records-routes.js';
 import { registerSchoolOfficeRoutes } from './school-office-routes.js';
+import { registerSchoolYearRolloverRoutes } from './school-year-rollover-routes.js';
+import { registerBehaviorIncidentRoutes } from './behavior-incident-routes.js';
+import { registerAttendanceLetterRoutes } from './attendance-letter-routes.js';
+import { registerSchoolExitRoutes } from './school-exit-routes.js';
+import { registerStudentHealthRoutes } from './student-health-routes.js';
 import { registerOfficialRecordRoutes } from './official-record-routes.js';
 import { registerSchoolOperationsRoutes } from './school-operations-routes.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
@@ -48,6 +54,12 @@ export function registerSisRoutes(
   registerStudentSupportLifecycleRoutes(app, database);
   registerSchoolCalendarRoutes(app, database);
   registerSchoolOfficeRoutes(app, database);
+  registerSchoolOfficeRecordsRoutes(app, database);
+  registerSchoolYearRolloverRoutes(app, database);
+  registerBehaviorIncidentRoutes(app, database);
+  registerStudentHealthRoutes(app, database);
+  registerAttendanceLetterRoutes(app, database);
+  registerSchoolExitRoutes(app, database);
   registerSchoolOperationsRoutes(app, database);
   registerOfficialRecordRoutes(app, database);
   registerGradeAverageRoutes(app, database);

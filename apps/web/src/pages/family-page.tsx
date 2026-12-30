@@ -17,6 +17,8 @@ import { ChildClasses } from '../components/family/child-classes.js';
 import { ChildFunding } from '../components/my-funding.js';
 import { ChildTutoring } from '../components/my-tutoring.js';
 import { ChildConferences } from '../components/family/child-conferences.js';
+import { ChildEmergencyContacts } from '../components/family/child-emergency-contacts.js';
+import { ChildHealthRecord } from '../components/family/child-health-record.js';
 import { ChildPickup } from '../components/family/child-pickup.js';
 import { ChildMessages } from '../components/family/child-messages.js';
 import { ChildRecords } from '../components/family/child-records.js';
@@ -294,6 +296,7 @@ function ChildPage({ child }: { child: Child }) {
             childName={child.name}
             classes={items}
             query={classes.query}
+            mayReadGrades={acting || may('gradebook')}
             mayRequest={mayRequest}
             requestsOpen={self && section === 'course-changes'}
           />
@@ -328,7 +331,10 @@ function ChildPage({ child }: { child: Child }) {
               }
             >
               {section === 'programs' ? (
-                <ProgramProgress learnerId={child.personId} />
+                <ProgramProgress
+                  learnerId={child.personId}
+                  mayReadGrades={acting || may('gradebook')}
+                />
               ) : null}
             </DisclosureSection>
           </DashboardPanel>
@@ -345,8 +351,20 @@ function ChildPage({ child }: { child: Child }) {
               mayRequest={mayRequest}
             />
           ) : null}
+          {self && may('health') ? (
+            <ChildHealthRecord
+              learnerId={child.personId}
+              childName={child.name}
+            />
+          ) : null}
           {self ? (
             <ChildPickup learnerId={child.personId} childName={child.name} />
+          ) : null}
+          {self ? (
+            <ChildEmergencyContacts
+              learnerId={child.personId}
+              childName={child.name}
+            />
           ) : null}
           {self ? (
             <ChildAccess

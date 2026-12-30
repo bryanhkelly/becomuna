@@ -2696,6 +2696,46 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0264-admission-questions-and-references and recorded its artifact checksum",
       "skippedMessage": "skipped 0264-admission-questions-and-references; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0265-school-office-records",
+      "sql": "0265-school-office-records.sql",
+      "modelSha256": "bf97737e2ad187fbdffdb99b629e5c9e27c606e7299c6baa8b7116c1b45fa133",
+      "schemaSha256": "0c0ba4f74f611bc790968b5037b80e4784aac9e605085ecbbed515c61ff9cc4d",
+      "artifact": "../forward/0265-school-office-records.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0265-school-office-records and recorded its artifact checksum",
+      "skippedMessage": "skipped 0265-school-office-records; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0266-school-year-rollover",
+      "sql": "0266-school-year-rollover.sql",
+      "modelSha256": "bf97737e2ad187fbdffdb99b629e5c9e27c606e7299c6baa8b7116c1b45fa133",
+      "schemaSha256": "b5f0ec62b2aac5b5d1e80ddbb5aa87208322e2081a87e402261aef56f36b23ba",
+      "artifact": "../forward/0266-school-year-rollover.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0266-school-year-rollover and recorded its artifact checksum",
+      "skippedMessage": "skipped 0266-school-year-rollover; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0267-student-care-records",
+      "sql": "0267-student-care-records.sql",
+      "modelSha256": "bf97737e2ad187fbdffdb99b629e5c9e27c606e7299c6baa8b7116c1b45fa133",
+      "schemaSha256": "99f0169076c71a77c23e303b252840fc256efdea67a05bb5e96c72aeb5862a99",
+      "artifact": "../forward/0267-student-care-records.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0267-student-care-records and recorded its artifact checksum",
+      "skippedMessage": "skipped 0267-student-care-records; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0268-attendance-letters-and-exit-codes",
+      "sql": "0268-attendance-letters-and-exit-codes.sql",
+      "modelSha256": "bf97737e2ad187fbdffdb99b629e5c9e27c606e7299c6baa8b7116c1b45fa133",
+      "schemaSha256": "ed90e9992cd7e7154078a0bc2fb04aba937bfd591d2856c987e0d8aee38573a9",
+      "artifact": "../forward/0268-attendance-letters-and-exit-codes.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0268-attendance-letters-and-exit-codes and recorded its artifact checksum",
+      "skippedMessage": "skipped 0268-attendance-letters-and-exit-codes; recorded checksum matches the forward artifact"
     }
   ]
 }

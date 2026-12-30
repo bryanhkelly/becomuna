@@ -13,7 +13,13 @@ import {
   useAdministrationForm,
 } from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
+import { BehaviorIncidents } from '../components/behavior-incidents.js';
 import { CustodyHolds } from '../components/custody-holds.js';
+import { StudentHealth } from '../components/student-health.js';
+import {
+  behaviorPath,
+  healthRecordsPath,
+} from '../lib/student-care-records.js';
 import { custodyHoldsPath } from '../lib/child-release.js';
 import { SupportWorkspace } from '../components/student-support/support-workspace.js';
 import {
@@ -116,6 +122,8 @@ export function StudentServicesPage() {
   // place of the commands.
   if (params.get('section') === 'support') return <SupportWorkspace />;
   if (params.get('section') === 'custody-holds') return <CustodyHolds />;
+  if (params.get('section') === 'behavior') return <BehaviorIncidents />;
+  if (params.get('section') === 'health') return <StudentHealth />;
   if (!operationId || (!canRead && !canPickup)) {
     return <StudentServicesView frameId="main-content" access="unavailable" />;
   }
@@ -136,6 +144,9 @@ function StudentServices({
   const canHealth = capabilities.includes('write_student_health');
   const canSafeguard = capabilities.includes('write_safeguarding');
   const canPickup = capabilities.includes('write_presence');
+
+  const readsBehavior = capabilities.includes('read_student_support');
+  const readsHealth = capabilities.includes('read_student_health');
 
   const [lookup, setLookup] = useState<RestrictedRecordLookup>();
   const recordLookup = useAdministrationForm({
@@ -252,6 +263,8 @@ function StudentServices({
       access="operational"
       {...(canManageSupport(capabilities) ||
       reviewsHealth(capabilities) ||
+      readsBehavior ||
+      readsHealth ||
       canSafeguard
         ? {
             notice: (
@@ -260,6 +273,18 @@ function StudentServices({
                   <Link asChild>
                     <RouterLink to={supportCaseloadPath}>
                       Support caseload
+                    </RouterLink>
+                  </Link>
+                ) : null}
+                {readsBehavior ? (
+                  <Link asChild>
+                    <RouterLink to={behaviorPath}>Behavior</RouterLink>
+                  </Link>
+                ) : null}
+                {readsHealth ? (
+                  <Link asChild>
+                    <RouterLink to={healthRecordsPath}>
+                      Health records
                     </RouterLink>
                   </Link>
                 ) : null}

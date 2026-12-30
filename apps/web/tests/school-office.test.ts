@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  deskNote,
   likelyTask,
+  moveEarlier,
+  phoneProblem,
   schoolClock,
   schoolInstant,
+  siblingAuthorization,
+  siblingsFor,
+  type OfficeSibling,
 } from '../src/lib/school-office.js';
 
 const zone = 'America/Los_Angeles';
@@ -57,4 +63,61 @@ void test('the drawer opens on what the student most likely needs', () => {
     'arrival',
   );
   assert.equal(likelyTask({ status: 'left', needsFollowUp: false }), 'arrival');
+});
+
+const sibling = (
+  givenName: string,
+  status: OfficeSibling['status'],
+  release: OfficeSibling['release'] = [],
+): OfficeSibling => ({
+  enrollmentId: givenName,
+  givenName,
+  familyName: 'Learner',
+  gradeLevel: null,
+  status,
+  release,
+});
+
+void test('a sibling leaves only with someone who may collect them too', () => {
+  const aunt = { authorizationId: 'aunt', siblingAuthorizationId: 'aunt-2' };
+  const family = [
+    sibling('Ben', 'here', [aunt]),
+    sibling('Cara', 'here'),
+    sibling('Dev', 'missing', [aunt]),
+    sibling('Eli', 'left', [aunt]),
+  ];
+  const names = (kind: 'arrival' | 'departure') =>
+    siblingsFor(kind, family).map((item) => item.givenName);
+  assert.deepEqual(names('departure'), ['Ben']);
+  assert.deepEqual(names('arrival'), ['Dev']);
+  assert.equal(siblingAuthorization(family[0]!, 'aunt'), 'aunt-2');
+  assert.equal(siblingAuthorization(family[0]!, 'uncle'), undefined);
+});
+
+void test('a teacher reads when the desk signed a student out and back in', () => {
+  const at = '2026-12-30T19:00:00.000Z';
+  const note = {
+    kind: 'departure' as const,
+    at,
+    backAt: null,
+    excused: true,
+    suggested: 'excused' as const,
+  };
+  const plain = (text: string) => text.replaceAll('\u202f', ' ');
+  assert.equal(plain(deskNote(note, zone)), 'Signed out at 11:00 AM, excused');
+  assert.equal(
+    plain(deskNote({ ...note, backAt: '2026-12-30T21:00:00.000Z' }, zone)),
+    'Signed out at 11:00 AM, back at 1:00 PM, excused',
+  );
+  assert.equal(
+    plain(deskNote({ ...note, kind: 'arrival', excused: false }, zone)),
+    'Signed in at 11:00 AM, not excused',
+  );
+});
+
+void test('contacts move one place earlier, and a phone number has digits', () => {
+  assert.deepEqual(moveEarlier(['a', 'b', 'c'], 2), ['a', 'c', 'b']);
+  assert.deepEqual(moveEarlier(['a', 'b'], 0), ['a', 'b']);
+  assert.equal(phoneProblem(' +1 (555) 010-0100 '), undefined);
+  assert.ok(phoneProblem('ask for Nia'));
 });

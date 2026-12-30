@@ -131,6 +131,7 @@ export type NotificationSubject =
       attendanceId: string;
       attendanceDate: string;
     }
+  | { type: 'attendance_letter_sent'; letterId: string }
   | {
       type: 'enrollment_changed';
       enrollmentId: string;
@@ -490,6 +491,12 @@ export const notificationTypes: Readonly<
     producerKey: { field: 'event', value: 'attendance.absence.recorded' },
     category: 'Learning',
     messageClass: 'action_required',
+  },
+  attendance_letter_sent: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'attendance.letter.sent' },
+    category: 'Learning',
+    messageClass: 'transactional',
   },
   enrollment_changed: {
     kind: 'workflow',
@@ -1008,6 +1015,10 @@ export function classifyNotification(notification: {
       ? { type: 'attendance_absence_recorded', attendanceId, attendanceDate }
       : undefined;
   }
+  if (kind === 'workflow' && event === 'attendance.letter.sent') {
+    const letterId = text(payload['letterId']);
+    return letterId ? { type: 'attendance_letter_sent', letterId } : undefined;
+  }
   if (kind === 'workflow' && event === 'enrollment.changed') {
     const enrollmentId = text(payload['enrollmentId']);
     const classId = text(payload['classId']);
@@ -1419,6 +1430,8 @@ export function notificationTitle(subject: NotificationSubject): string {
       return 'Absence notice acknowledged';
     case 'attendance_absence_recorded':
       return 'Absence recorded';
+    case 'attendance_letter_sent':
+      return 'Attendance letter';
     case 'enrollment_changed':
       return enrollmentTitles[subject.state];
     case 'private_class_message':

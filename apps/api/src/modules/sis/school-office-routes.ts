@@ -1,15 +1,19 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import {
   collectionSchemaOf,
-  errorSchema,
   idempotencyKeySchema,
   pageQuerySchema,
   recordSchemaOf,
   uuidSchema,
 } from '../../foundation/http.js';
-import { bearerCredential } from '../../foundation/identity.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
+import {
+  emergencyContactSchema,
+  officeCredential as credential,
+  officeErrors as errors,
+  officeShared as shared,
+} from './school-office-schemas.js';
 import {
   attendanceStates,
   codeStates,
@@ -21,6 +25,7 @@ import {
   officeStatuses,
   officeViews,
 } from './school-office-service.js';
+import { alertKinds } from './student-care-records-service.js';
 
 const text = { type: 'string' } as const;
 const nullableText = { ...text, nullable: true } as const;
@@ -40,15 +45,6 @@ const nullableAttendance = {
   nullable: true,
 } as const;
 const codeReceipt = recordSchemaOf({ codeId: uuidSchema });
-const shared = { tags: ['SIS'], security: [{ bearerAuth: [] }] };
-const errors = {
-  400: errorSchema,
-  401: errorSchema,
-  403: errorSchema,
-  404: errorSchema,
-  409: errorSchema,
-  422: errorSchema,
-} as const;
 /** Without a date, the day it is at the school. */
 const dayQuery = {
   type: 'object',
@@ -60,12 +56,6 @@ const entryReceipt = recordSchemaOf({
   entryId: uuidSchema,
   attendanceState: nullableAttendance,
 });
-
-/** Student contact details are never cached outside the page showing them. */
-function credential(request: FastifyRequest, reply: FastifyReply) {
-  reply.header('Cache-Control', 'private, no-store');
-  return bearerCredential(request.headers.authorization);
-}
 
 export function registerSchoolOfficeRoutes(
   server: FastifyInstance,
@@ -157,6 +147,17 @@ export function registerSchoolOfficeRoutes(
         querystring: dayQuery,
         response: {
           200: recordSchemaOf({
+            /** Only the alerts health staff chose to show the desk. */
+            healthAlerts: {
+              type: 'array',
+              items: recordSchemaOf({
+                alertId: uuidSchema,
+                kind: { type: 'string', enum: alertKinds },
+                name: text,
+                instructions: nullableText,
+                severe: bool,
+              }),
+            },
             leavesAlone: bool,
             releaseStopped: bool,
             classTime: {
@@ -185,6 +186,42 @@ export function registerSchoolOfficeRoutes(
                 email: nullableText,
               }),
             },
+            emergencyContacts: { type: 'array', items: emergencyContactSchema },
+            households: {
+              type: 'array',
+              items: recordSchemaOf({
+                householdId: uuidSchema,
+                name: text,
+                address: nullableText,
+                phone: nullableText,
+                members: {
+                  type: 'array',
+                  items: recordSchemaOf({
+                    personId: uuidSchema,
+                    givenName: text,
+                    familyName: text,
+                  }),
+                },
+              }),
+            },
+            siblings: {
+              type: 'array',
+              items: recordSchemaOf({
+                enrollmentId: uuidSchema,
+                givenName: text,
+                familyName: text,
+                gradeLevel: nullableText,
+                status: { type: 'string', enum: officeStatuses },
+                /** Collectors of this student who may also take the sibling. */
+                release: {
+                  type: 'array',
+                  items: recordSchemaOf({
+                    authorizationId: uuidSchema,
+                    siblingAuthorizationId: uuidSchema,
+                  }),
+                },
+              }),
+            },
             entries: {
               type: 'array',
               items: recordSchemaOf({
@@ -205,6 +242,7 @@ export function registerSchoolOfficeRoutes(
                 contactId: uuidSchema,
                 recordedAt: timestamp,
                 guardianName: nullableText,
+                emergencyContactName: nullableText,
                 method,
                 outcome,
                 note: nullableText,
@@ -262,6 +300,67 @@ export function registerSchoolOfficeRoutes(
       service.recordEntry(credential(request, reply), request.body),
   );
   app.post(
+    '/api/v1/school-office/entries/group',
+    {
+      schema: {
+        ...shared,
+        operationId: 'recordSchoolOfficeGroup',
+        summary: 'Sign several students in or out together, or none of them',
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'students',
+            'kind',
+            'occurredAt',
+            'reason',
+            'excused',
+            'idempotencyKey',
+          ],
+          properties: {
+            students: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 10,
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['enrollmentId'],
+                properties: {
+                  enrollmentId: uuidSchema,
+                  /** Each student's own permission for the collector. */
+                  authorizationId: uuidSchema,
+                },
+              },
+            },
+            kind,
+            occurredAt: timestamp,
+            reason,
+            excused: bool,
+            note,
+            codeId: uuidSchema,
+            idempotencyKey: idempotencyKeySchema,
+          },
+        },
+        response: {
+          200: recordSchemaOf({
+            items: {
+              type: 'array',
+              items: recordSchemaOf({
+                enrollmentId: uuidSchema,
+                entryId: uuidSchema,
+                attendanceState: nullableAttendance,
+              }),
+            },
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) =>
+      service.recordGroup(credential(request, reply), request.body),
+  );
+  app.post(
     '/api/v1/school-office/entries/:entryId/void',
     {
       schema: {
@@ -302,6 +401,7 @@ export function registerSchoolOfficeRoutes(
             date,
             /** Left out for someone else, whom the note then names. */
             guardianId: uuidSchema,
+            emergencyContactId: uuidSchema,
             method,
             outcome,
             note,

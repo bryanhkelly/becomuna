@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 89ae8571744e003a3973c2249e9ff8cc5ce9b585d0b027da830fd0452b3f2ab5
+-- SHA256: bf97737e2ad187fbdffdb99b629e5c9e27c606e7299c6baa8b7116c1b45fa133
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -94,14 +94,6 @@ CREATE TABLE "geographic_relationships" (
   CONSTRAINT "geographic_relationships_target_id_fkey" FOREIGN KEY ("target_id") REFERENCES "geographic_areas" ("id")
 );
 COMMENT ON TABLE "geographic_relationships" IS 'Effective geographic containment or overlap';
-
-CREATE TABLE "households" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "name" text NOT NULL,
-  CONSTRAINT "households_pkey" PRIMARY KEY ("id")
-);
-COMMENT ON TABLE "households" IS 'Family grouping';
 
 CREATE TABLE "jurisdictions" (
   "id" uuid NOT NULL,
@@ -1112,6 +1104,20 @@ CREATE TABLE "graduation_requirements" (
 );
 COMMENT ON TABLE "graduation_requirements" IS 'Versioned graduation policy';
 
+CREATE TABLE "households" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "name" text NOT NULL,
+  "operation_id" uuid,
+  "address" text,
+  "phone" text,
+  CONSTRAINT "households_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "households_address_length" CHECK (address IS NULL OR char_length(btrim(address)) BETWEEN 1 AND 300),
+  CONSTRAINT "households_phone_format" CHECK (phone IS NULL OR phone ~ '^\+?[0-9() .x-]{7,30}$'),
+  CONSTRAINT "households_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id")
+);
+COMMENT ON TABLE "households" IS 'Family grouping';
+
 CREATE TABLE "operation_authorities" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -1695,11 +1701,19 @@ CREATE TABLE "incidents" (
   "occurred_at" timestamptz NOT NULL,
   "details" jsonb NOT NULL,
   "state" text NOT NULL,
+  "category" text,
+  "finished_at" timestamptz,
+  "finished_by" uuid,
+  "removal_reason" text,
+  "request_digest" text,
   CONSTRAINT "incidents_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "incidents_state_allowed" CHECK (state IN ('open', 'under_review', 'resolved', 'closed')),
+  CONSTRAINT "incidents_category_allowed" CHECK (category IS NULL OR category IN ('disruption', 'disrespect', 'bullying', 'fighting', 'property', 'substance', 'weapon', 'technology', 'attendance', 'other')),
+  CONSTRAINT "incidents_removal_reason_length" CHECK (removal_reason IS NULL OR char_length(removal_reason) BETWEEN 1 AND 500),
   CONSTRAINT "incidents_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
   CONSTRAINT "incidents_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
-  CONSTRAINT "incidents_reporter_id_fkey" FOREIGN KEY ("reporter_id") REFERENCES "persons" ("id")
+  CONSTRAINT "incidents_reporter_id_fkey" FOREIGN KEY ("reporter_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "incidents_finished_by_fkey" FOREIGN KEY ("finished_by") REFERENCES "persons" ("id")
 );
 COMMENT ON TABLE "incidents" IS 'Restricted incident record';
 
@@ -2892,8 +2906,12 @@ CREATE TABLE "academic_progression_decisions" (
   "decision" text NOT NULL,
   "decided_at" timestamptz NOT NULL,
   "evidence_id" uuid,
+  "rollover_id" uuid,
+  "next_grade_level" text,
+  "prior_placement_end" timestamptz,
+  "prior_enrollment_end" timestamptz,
   CONSTRAINT "academic_progression_decisions_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "academic_progression_decisions_decision_allowed" CHECK (decision IN ('promote', 'retain', 'advance', 'defer')),
+  CONSTRAINT "academic_progression_decisions_decision_allowed" CHECK (decision IN ('promote', 'retain', 'advance', 'defer', 'graduate')),
   CONSTRAINT "academic_progression_decisions_student_record_id_fkey" FOREIGN KEY ("student_record_id") REFERENCES "academic_student_records" ("id"),
   CONSTRAINT "academic_progression_decisions_placement_id_fkey" FOREIGN KEY ("placement_id") REFERENCES "academic_placements" ("id"),
   CONSTRAINT "academic_progression_decisions_decided_by_fkey" FOREIGN KEY ("decided_by") REFERENCES "persons" ("id"),
@@ -4008,8 +4026,13 @@ CREATE TABLE "health_compliance_records" (
   "due_on" date,
   "expires_on" date,
   "reviewed_at" timestamptz,
+  "dose_dates" text[],
+  "exemption" text,
+  "superseded_at" timestamptz,
+  "request_digest" text,
   CONSTRAINT "health_compliance_records_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "health_compliance_records_state_allowed" CHECK (state IN ('pending', 'verified', 'rejected', 'expired')),
+  CONSTRAINT "health_compliance_records_exemption_allowed" CHECK (exemption IS NULL OR exemption IN ('medical', 'religious', 'personal')),
   CONSTRAINT "health_compliance_records_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
   CONSTRAINT "health_compliance_records_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
   CONSTRAINT "health_compliance_records_requirement_version_id_fkey" FOREIGN KEY ("requirement_version_id") REFERENCES "requirement_versions" ("id"),
@@ -5382,14 +5405,28 @@ CREATE TABLE "medication_authorizations" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
   "person_id" uuid NOT NULL,
-  "consent_id" uuid NOT NULL,
+  "consent_id" uuid,
   "details" jsonb NOT NULL,
   "valid_from" timestamptz NOT NULL,
   "valid_to" timestamptz,
+  "operation_id" uuid,
+  "permitted_by" uuid,
+  "signed_by_name" text,
+  "min_hours_between" integer,
+  "recorded_by" uuid,
+  "ended_at" timestamptz,
+  "ended_by" uuid,
+  "request_digest" text,
   CONSTRAINT "medication_authorizations_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "medication_authorizations_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
+  CONSTRAINT "medication_authorizations_permission" CHECK (num_nonnulls(consent_id, permitted_by, signed_by_name) > 0),
+  CONSTRAINT "medication_authorizations_min_hours" CHECK (min_hours_between IS NULL OR min_hours_between BETWEEN 1 AND 168),
   CONSTRAINT "medication_authorizations_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
-  CONSTRAINT "medication_authorizations_consent_id_fkey" FOREIGN KEY ("consent_id") REFERENCES "consents" ("id")
+  CONSTRAINT "medication_authorizations_consent_id_fkey" FOREIGN KEY ("consent_id") REFERENCES "consents" ("id"),
+  CONSTRAINT "medication_authorizations_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
+  CONSTRAINT "medication_authorizations_permitted_by_fkey" FOREIGN KEY ("permitted_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "medication_authorizations_recorded_by_fkey" FOREIGN KEY ("recorded_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "medication_authorizations_ended_by_fkey" FOREIGN KEY ("ended_by") REFERENCES "persons" ("id")
 );
 COMMENT ON TABLE "medication_authorizations" IS 'Restricted consent and medication terms';
 
@@ -5400,9 +5437,16 @@ CREATE TABLE "medication_administrations" (
   "actor_id" uuid NOT NULL,
   "administered_at" timestamptz NOT NULL,
   "details" jsonb NOT NULL,
+  "outcome" text,
+  "removed_at" timestamptz,
+  "removed_by" uuid,
+  "removal_reason" text,
+  "request_digest" text,
   CONSTRAINT "medication_administrations_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "medication_administrations_outcome_allowed" CHECK (outcome IS NULL OR outcome IN ('given', 'refused', 'missed')),
   CONSTRAINT "medication_administrations_authorization_id_fkey" FOREIGN KEY ("authorization_id") REFERENCES "medication_authorizations" ("id"),
-  CONSTRAINT "medication_administrations_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "persons" ("id")
+  CONSTRAINT "medication_administrations_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "medication_administrations_removed_by_fkey" FOREIGN KEY ("removed_by") REFERENCES "persons" ("id")
 );
 COMMENT ON TABLE "medication_administrations" IS 'Actual medication record';
 
@@ -8658,6 +8702,7 @@ CREATE UNIQUE INDEX "calendars_person_timezone_key" ON "calendars" ("owner_perso
 CREATE UNIQUE INDEX "funding_budget_versions_one_approved" ON "funding_budget_versions" ("award_id") WHERE (state = 'approved');
 CREATE UNIQUE INDEX "graduation_decisions_one_root" ON "graduation_decisions" ("student_record_id", "requirement_id") WHERE (supersedes_id IS NULL);
 CREATE UNIQUE INDEX "graduation_decisions_one_current" ON "graduation_decisions" ("student_record_id", "requirement_id") WHERE (is_current);
+CREATE UNIQUE INDEX "household_memberships_live" ON "household_memberships" ("household_id", "person_id") WHERE (valid_to IS NULL);
 CREATE UNIQUE INDEX "knowledge_package_revision_sources_one_primary" ON "knowledge_package_revision_sources" ("revision_id") WHERE (role = 'primary');
 CREATE UNIQUE INDEX "learner_competency_decisions_one_root" ON "learner_competency_decisions" ("person_id", "competency_version_id", "issuer_id") WHERE (supersedes_id IS NULL);
 CREATE UNIQUE INDEX "learner_competency_decisions_one_current" ON "learner_competency_decisions" ("person_id", "competency_version_id", "issuer_id") WHERE (is_current);
@@ -8842,6 +8887,7 @@ CREATE INDEX "ix_academic_years_operation_id" ON "academic_years" ("operation_id
 CREATE INDEX "ix_academic_terms_year_id" ON "academic_terms" ("year_id");
 CREATE INDEX "ix_grading_periods_term_id" ON "grading_periods" ("term_id");
 CREATE INDEX "ix_graduation_requirements_operation_id" ON "graduation_requirements" ("operation_id");
+CREATE INDEX "ix_households_operation_id" ON "households" ("operation_id");
 CREATE INDEX "ix_operation_authorities_operation_id" ON "operation_authorities" ("operation_id");
 CREATE INDEX "ix_operation_authorities_organization_id" ON "operation_authorities" ("organization_id");
 CREATE INDEX "ix_operation_capabilities_operation_id" ON "operation_capabilities" ("operation_id");
@@ -9038,6 +9084,7 @@ CREATE INDEX "ix_academic_progression_decisions_student_record_id" ON "academic_
 CREATE INDEX "ix_academic_progression_decisions_placement_id" ON "academic_progression_decisions" ("placement_id");
 CREATE INDEX "ix_academic_progression_decisions_decided_by" ON "academic_progression_decisions" ("decided_by");
 CREATE INDEX "ix_academic_progression_decisions_evidence_id" ON "academic_progression_decisions" ("evidence_id");
+CREATE INDEX "ix_academic_progression_decisions_rollover_id" ON "academic_progression_decisions" ("rollover_id");
 CREATE INDEX "ix_cohort_members_cohort_id" ON "cohort_members" ("cohort_id");
 CREATE INDEX "ix_cohort_members_enrollment_id" ON "cohort_members" ("enrollment_id");
 CREATE INDEX "ix_credential_issuances_credential_version_id" ON "credential_issuances" ("credential_version_id");
@@ -117719,5 +117766,2210 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.admission_requirements_readback(uuid),
   becomuna_auth.application_reference_request(uuid),
   becomuna_auth.answer_application_reference(uuid, boolean, text, text, text, text, text)
 TO becomuna_app;
+
+-- forward/0265-school-office-records.sql
+-- School office records: emergency contacts, households with siblings, and what
+-- the front desk tells the teacher of a later class.
+--
+-- 1. A family names who to call when no guardian answers, in order. The school
+--    can add and order contacts too. A contact may collect the child only when
+--    a guardian who may say so asks for it, through the existing pickup record.
+-- 2. A household belongs to one program and holds its address and phone.
+--    Students of one household, or with a guardian in common, are siblings.
+-- 3. A class roster says when the desk signed a student in or out. The teacher
+--    still decides the class's own attendance.
+
+-- 1. Records ---------------------------------------------------------------
+
+CREATE TABLE public.emergency_contacts (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  operation_id uuid NOT NULL REFERENCES public.operations(id),
+  learner_id uuid NOT NULL REFERENCES public.persons(id),
+  given_name text NOT NULL,
+  family_name text NOT NULL,
+  relationship text NOT NULL,
+  phone text NOT NULL,
+  other_phone text,
+  call_order integer NOT NULL,
+  pickup_authorization_id uuid REFERENCES public.pickup_authorizations(id),
+  added_by uuid NOT NULL REFERENCES public.persons(id),
+  added_by_family boolean NOT NULL,
+  ended_at timestamptz,
+  ended_by uuid REFERENCES public.persons(id),
+  CONSTRAINT emergency_contacts_names CHECK (char_length(btrim(given_name)) BETWEEN 1 AND 100
+    AND char_length(btrim(family_name)) BETWEEN 1 AND 100 AND char_length(btrim(relationship)) BETWEEN 1 AND 60),
+  CONSTRAINT emergency_contacts_phones CHECK (phone ~ '^\+?[0-9() .x-]{7,30}$'
+    AND (other_phone IS NULL OR other_phone ~ '^\+?[0-9() .x-]{7,30}$')),
+  CONSTRAINT emergency_contacts_order CHECK (call_order > 0),
+  CONSTRAINT emergency_contacts_ended CHECK (num_nonnulls(ended_at, ended_by) IN (0, 2))
+);
+CREATE INDEX emergency_contacts_live ON public.emergency_contacts(learner_id, operation_id, call_order) WHERE ended_at IS NULL;
+
+ALTER TABLE public.absence_contacts
+  ADD COLUMN IF NOT EXISTS emergency_contact_id uuid REFERENCES public.emergency_contacts(id);
+ALTER TABLE public.households
+  ADD COLUMN IF NOT EXISTS operation_id uuid REFERENCES public.operations(id),
+  ADD COLUMN IF NOT EXISTS address text
+    CONSTRAINT households_address_length CHECK (address IS NULL OR char_length(btrim(address)) BETWEEN 1 AND 300),
+  ADD COLUMN IF NOT EXISTS phone text
+    CONSTRAINT households_phone_format CHECK (phone IS NULL OR phone ~ '^\+?[0-9() .x-]{7,30}$');
+CREATE INDEX IF NOT EXISTS ix_households_operation_id ON public.households(operation_id);
+CREATE UNIQUE INDEX IF NOT EXISTS household_memberships_live ON public.household_memberships(household_id, person_id) WHERE valid_to IS NULL;
+
+ALTER TABLE public.emergency_contacts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.emergency_contacts, public.households, public.household_memberships FROM PUBLIC, becomuna_app;
+
+-- 2. Emergency contacts ----------------------------------------------------
+
+-- A guardian the school recorded for this child, or an adult student for
+-- themselves, in a program the student is enrolled in now.
+CREATE FUNCTION becomuna_auth.emergency_contact_family(p_actor uuid, p_operation uuid, p_learner uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM enrollments e JOIN deployments d ON d.id = e.deployment_id
+      WHERE e.person_id = p_learner AND e.state = 'active' AND d.operation_id = p_operation)
+    AND (EXISTS (SELECT 1 FROM guardian_authorities ga
+        WHERE ga.guardian_id = p_actor AND ga.dependent_id = p_learner AND ga.guardian_id <> ga.dependent_id
+          AND ga.revoked_at IS NULL AND ga.valid_from <= now() AND (ga.valid_to IS NULL OR ga.valid_to > now())
+          AND (ga.scope @> '{"custody":true}'::jsonb OR ga.scope @> '{"enrollment":true}'::jsonb))
+      OR (p_actor = p_learner AND becomuna_auth.school_office_adult(p_learner, p_operation, current_date)))
+$$;
+
+-- Who is acting on a student's contacts: their family, or staff who record
+-- attendance in one of the student's current programs.
+CREATE FUNCTION becomuna_auth.emergency_contact_actor(
+  p_session uuid, p_digest text, p_operation uuid, p_learner uuid, p_family boolean
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid; v_deployment uuid;
+BEGIN
+  IF p_family THEN
+    v_actor := becomuna_auth.require_command_actor(p_session, p_digest);
+    IF NOT becomuna_auth.emergency_contact_family(v_actor, p_operation, p_learner) THEN
+      RAISE EXCEPTION 'emergency contact access denied' USING ERRCODE='insufficient_privilege';
+    END IF;
+    RETURN v_actor;
+  END IF;
+  SELECT d.id INTO v_deployment FROM enrollments e JOIN deployments d ON d.id = e.deployment_id
+   WHERE e.person_id = p_learner AND e.state = 'active' AND d.operation_id = p_operation
+   ORDER BY becomuna_auth.has_role_permission(p_operation, d.id, NULL, 'write_attendance') DESC, d.id LIMIT 1;
+  IF v_deployment IS NULL THEN
+    RAISE EXCEPTION 'emergency contact access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, v_deployment, NULL, 'write_attendance');
+END $$;
+
+CREATE FUNCTION becomuna_auth.add_emergency_contact(
+  p_session uuid, p_digest text, p_id uuid, p_operation uuid, p_learner uuid, p_family boolean,
+  p_given text, p_family_name text, p_relationship text, p_phone text, p_other_phone text,
+  p_may_collect boolean, p_authorization uuid, p_collector uuid
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.emergency_contact_actor(p_session, p_digest, p_operation, p_learner, p_family);
+  held emergency_contacts%ROWTYPE;
+  v_given text := regexp_replace(btrim(coalesce(p_given, '')), '\s+', ' ', 'g');
+  v_family text := regexp_replace(btrim(coalesce(p_family_name, '')), '\s+', ' ', 'g');
+  v_relationship text := regexp_replace(btrim(coalesce(p_relationship, '')), '\s+', ' ', 'g');
+  v_phone text := btrim(coalesce(p_phone, '')); v_other text := nullif(btrim(coalesce(p_other_phone, '')), '');
+  v_pickup uuid;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('emergency-contacts:' || p_operation::text || ':' || p_learner::text, 0));
+  SELECT * INTO held FROM emergency_contacts WHERE id = p_id;
+  IF FOUND THEN
+    IF held.added_by <> v_actor OR held.operation_id <> p_operation OR held.learner_id <> p_learner
+      OR held.added_by_family <> p_family OR held.given_name <> v_given OR held.family_name <> v_family
+      OR held.relationship <> v_relationship OR held.phone <> v_phone OR held.other_phone IS DISTINCT FROM v_other
+      OR (held.pickup_authorization_id IS NOT NULL) <> coalesce(p_may_collect, false) THEN
+      RAISE EXCEPTION 'emergency contact replay conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN held.id;
+  END IF;
+  IF p_id IS NULL OR char_length(v_given) NOT BETWEEN 1 AND 100 OR char_length(v_family) NOT BETWEEN 1 AND 100
+    OR char_length(v_relationship) NOT BETWEEN 1 AND 60 THEN
+    RAISE EXCEPTION 'emergency contact is invalid' USING ERRCODE='check_violation';
+  END IF;
+  IF v_phone !~ '^\+?[0-9() .x-]{7,30}$' OR v_other !~ '^\+?[0-9() .x-]{7,30}$' THEN
+    RAISE EXCEPTION 'emergency contact phone is invalid' USING ERRCODE='check_violation';
+  END IF;
+  IF (SELECT count(*) FROM emergency_contacts c WHERE c.operation_id = p_operation AND c.learner_id = p_learner
+      AND c.ended_at IS NULL) >= 10 THEN
+    RAISE EXCEPTION 'emergency contact limit reached' USING ERRCODE='check_violation';
+  END IF;
+  IF p_may_collect THEN
+    -- Only a guardian who may name collectors says this, and never the school.
+    IF NOT p_family THEN
+      RAISE EXCEPTION 'only a guardian names a collector' USING ERRCODE='check_violation';
+    END IF;
+    v_pickup := becomuna_auth.authorize_pickup_collector(p_session, p_digest, p_authorization, p_collector, p_learner,
+      false, v_given, v_family, v_relationship, NULL);
+  END IF;
+  INSERT INTO emergency_contacts(id, operation_id, learner_id, given_name, family_name, relationship, phone, other_phone,
+    call_order, pickup_authorization_id, added_by, added_by_family)
+  SELECT p_id, p_operation, p_learner, v_given, v_family, v_relationship, v_phone, v_other,
+    coalesce(max(c.call_order), 0) + 1, v_pickup, v_actor, p_family
+    FROM emergency_contacts c WHERE c.operation_id = p_operation AND c.learner_id = p_learner AND c.ended_at IS NULL;
+  INSERT INTO audit_events(id, actor_id, action, object_type, object_id, occurred_at, details, auth_session_id)
+  VALUES (md5('emergency-contact-added:' || p_id::text)::uuid, v_actor, 'emergency_contact.added', 'emergency_contact', p_id,
+    clock_timestamp(), jsonb_build_object('learnerId', p_learner, 'operationId', p_operation), p_session);
+  RETURN p_id;
+END $$;
+
+-- A guardian takes back the contacts they added; the school may end any.
+-- Ending a contact ends the pickup it asked for, when that guardian ends it.
+CREATE FUNCTION becomuna_auth.end_emergency_contact(p_session uuid, p_digest text, p_id uuid, p_family boolean)
+RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid; held emergency_contacts%ROWTYPE;
+BEGIN
+  SELECT * INTO held FROM emergency_contacts WHERE id = p_id;
+  v_actor := becomuna_auth.emergency_contact_actor(p_session, p_digest, held.operation_id, held.learner_id, p_family);
+  PERFORM pg_advisory_xact_lock(hashtextextended('emergency-contacts:' || held.operation_id::text || ':' || held.learner_id::text, 0));
+  SELECT * INTO held FROM emergency_contacts WHERE id = p_id FOR UPDATE;
+  IF p_family AND held.added_by <> v_actor THEN
+    RAISE EXCEPTION 'emergency contact access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF held.ended_at IS NULL THEN
+    UPDATE emergency_contacts SET ended_at = clock_timestamp(), ended_by = v_actor WHERE id = p_id;
+    IF p_family AND EXISTS (SELECT 1 FROM pickup_authorizations pa WHERE pa.id = held.pickup_authorization_id AND pa.revoked_at IS NULL) THEN
+      PERFORM becomuna_auth.revoke_pickup_collector(p_session, p_digest, held.pickup_authorization_id);
+    END IF;
+    INSERT INTO audit_events(id, actor_id, action, object_type, object_id, occurred_at, details, auth_session_id)
+    VALUES (md5('emergency-contact-ended:' || p_id::text)::uuid, v_actor, 'emergency_contact.ended', 'emergency_contact', p_id,
+      clock_timestamp(), jsonb_build_object('learnerId', held.learner_id, 'operationId', held.operation_id), p_session);
+  END IF;
+  RETURN p_id;
+END $$;
+
+-- The new order names every contact the person sees; a guardian's own keep
+-- the places they had among everyone's.
+CREATE FUNCTION becomuna_auth.order_emergency_contacts(
+  p_session uuid, p_digest text, p_operation uuid, p_learner uuid, p_family boolean, p_ids uuid[]
+) RETURNS uuid[]
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.emergency_contact_actor(p_session, p_digest, p_operation, p_learner, p_family);
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('emergency-contacts:' || p_operation::text || ':' || p_learner::text, 0));
+  IF (SELECT array_agg(c.id ORDER BY c.id) FROM emergency_contacts c WHERE c.operation_id = p_operation
+        AND c.learner_id = p_learner AND c.ended_at IS NULL AND (NOT p_family OR c.added_by = v_actor))
+    IS DISTINCT FROM (SELECT array_agg(x ORDER BY x) FROM unnest(p_ids) x) THEN
+    RAISE EXCEPTION 'emergency contacts have changed' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE emergency_contacts c SET call_order = slot.call_order
+    FROM (SELECT o.call_order, row_number() OVER (ORDER BY o.call_order, o.id) AS n FROM emergency_contacts o WHERE o.id = ANY (p_ids)) slot
+    JOIN unnest(p_ids) WITH ORDINALITY wanted(id, n) ON wanted.n = slot.n
+   WHERE c.id = wanted.id;
+  RETURN p_ids;
+END $$;
+
+CREATE FUNCTION becomuna_auth.emergency_contact_list(p_operation uuid, p_learner uuid, p_added_by uuid)
+RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT coalesce(jsonb_agg(jsonb_build_object('contactId', c.id, 'givenName', c.given_name, 'familyName', c.family_name,
+      'relationship', c.relationship, 'phone', c.phone, 'otherPhone', c.other_phone, 'addedByFamily', c.added_by_family,
+      'mayCollect', EXISTS (SELECT 1 FROM becomuna_auth.school_office_collectors(p_learner) k
+        WHERE k.authorization_id = c.pickup_authorization_id)) ORDER BY c.call_order, c.id), '[]'::jsonb)
+    FROM emergency_contacts c
+   WHERE c.operation_id = p_operation AND c.learner_id = p_learner AND c.ended_at IS NULL
+     AND (p_added_by IS NULL OR c.added_by = p_added_by)
+$$;
+
+-- One entry for each program the student is in, with the contacts this person
+-- added there and how many others the school holds.
+CREATE FUNCTION becomuna_auth.my_emergency_contacts(p_session uuid, p_digest text, p_learner uuid)
+RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_command_actor(p_session, p_digest);
+BEGIN
+  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('operationId', o.id, 'operationName', o.name,
+      'mayName', becomuna_auth.pickup_authority(v_actor, p_learner) IS NOT NULL AND NOT becomuna_auth.custody_hold_in_effect(p_learner),
+      'others', (SELECT count(*) FROM emergency_contacts c WHERE c.operation_id = o.id AND c.learner_id = p_learner
+        AND c.ended_at IS NULL AND c.added_by <> v_actor),
+      'items', becomuna_auth.emergency_contact_list(o.id, p_learner, v_actor)) ORDER BY o.name, o.id)
+    FROM operations o WHERE o.status = 'active' AND becomuna_auth.emergency_contact_family(v_actor, o.id, p_learner)
+      AND EXISTS (SELECT 1 FROM enrollments e JOIN deployments d ON d.id = e.deployment_id
+        WHERE e.person_id = p_learner AND e.state = 'active' AND d.operation_id = o.id)), '[]'::jsonb);
+END $$;
+
+-- As 0253, and the person reached can be one of the emergency contacts.
+DROP FUNCTION becomuna_auth.record_absence_contact(uuid, text, uuid, uuid, date, uuid, text, text, text);
+CREATE FUNCTION becomuna_auth.record_absence_contact(
+  p_session uuid, p_digest text, p_contact uuid, p_enrollment uuid, p_date date, p_guardian uuid,
+  p_method text, p_outcome text, p_note text, p_emergency uuid DEFAULT NULL
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid; e enrollments%ROWTYPE; d deployments%ROWTYPE; held absence_contacts%ROWTYPE;
+  today date; v_note text := nullif(btrim(coalesce(p_note, '')), '');
+BEGIN
+  SELECT * INTO e FROM enrollments WHERE id = p_enrollment;
+  SELECT * INTO d FROM deployments WHERE id = e.deployment_id;
+  v_actor := becomuna_auth.require_operation_actor(p_session, p_digest, d.operation_id, d.id, NULL, 'write_attendance');
+  PERFORM pg_advisory_xact_lock(hashtextextended('absence-contact:' || p_contact::text, 0));
+  SELECT * INTO held FROM absence_contacts WHERE id = p_contact;
+  IF FOUND THEN
+    IF held.recorded_by <> v_actor OR held.enrollment_id <> p_enrollment OR held.attendance_date <> p_date
+      OR held.guardian_id IS DISTINCT FROM p_guardian OR held.emergency_contact_id IS DISTINCT FROM p_emergency
+      OR held.method <> p_method OR held.outcome <> p_outcome OR held.note IS DISTINCT FROM v_note THEN
+      RAISE EXCEPTION 'absence contact replay conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN held.id;
+  END IF;
+  today := (clock_timestamp() AT TIME ZONE becomuna_auth.school_office_timezone(d.operation_id))::date;
+  IF e.id IS NULL OR p_contact IS NULL OR p_date IS NULL OR p_date > today OR p_date < today - 30
+    OR num_nonnulls(p_guardian, p_emergency) > 1
+    -- Someone who is on neither list is named in the note.
+    OR (num_nonnulls(p_guardian, p_emergency) = 0 AND v_note IS NULL)
+    OR (p_emergency IS NOT NULL AND NOT EXISTS (SELECT 1 FROM emergency_contacts c WHERE c.id = p_emergency
+      AND c.learner_id = e.person_id AND c.operation_id = d.operation_id AND c.ended_at IS NULL))
+    OR (p_guardian IS NOT NULL AND NOT EXISTS (SELECT 1 FROM guardian_authorities ga
+      WHERE ga.guardian_id = p_guardian AND ga.dependent_id = e.person_id AND ga.revoked_at IS NULL
+        AND ga.valid_from <= now() AND (ga.valid_to IS NULL OR ga.valid_to > now())
+        AND ga.scope @> '{"attendance":true}'::jsonb)) THEN
+    RAISE EXCEPTION 'absence contact is invalid' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO absence_contacts(id, enrollment_id, attendance_date, guardian_id, emergency_contact_id, method, outcome, note, recorded_by)
+  VALUES (p_contact, p_enrollment, p_date, p_guardian, p_emergency, p_method, p_outcome, v_note, v_actor);
+  RETURN p_contact;
+END $$;
+
+-- 3. Households and siblings -----------------------------------------------
+
+CREATE FUNCTION becomuna_auth.shares_guardian(p_one uuid, p_other uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM guardian_authorities a JOIN guardian_authorities b ON b.guardian_id = a.guardian_id
+    WHERE a.dependent_id = p_one AND b.dependent_id = p_other AND a.guardian_id NOT IN (p_one, p_other)
+      AND a.revoked_at IS NULL AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+      AND b.revoked_at IS NULL AND b.valid_from <= now() AND (b.valid_to IS NULL OR b.valid_to > now()))
+$$;
+
+CREATE FUNCTION becomuna_auth.shares_household(p_operation uuid, p_one uuid, p_other uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM household_memberships a JOIN household_memberships b ON b.household_id = a.household_id
+      JOIN households h ON h.id = a.household_id AND h.operation_id = p_operation
+    WHERE a.person_id = p_one AND b.person_id = p_other AND a.valid_to IS NULL AND b.valid_to IS NULL)
+$$;
+
+-- A program's household: who lives there, and how to reach it. Saving again
+-- replaces it; past members stay in its history.
+CREATE FUNCTION becomuna_auth.save_household(
+  p_session uuid, p_digest text, p_id uuid, p_operation uuid, p_name text, p_address text, p_phone text, p_members uuid[]
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_enrollment');
+  held households%ROWTYPE; v_members uuid[];
+  v_name text := regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g');
+  v_address text := nullif(btrim(coalesce(p_address, '')), ''); v_phone text := nullif(btrim(coalesce(p_phone, '')), '');
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('household:' || p_id::text, 0));
+  SELECT * INTO held FROM households WHERE id = p_id FOR UPDATE;
+  IF held.id IS NOT NULL AND held.operation_id IS DISTINCT FROM p_operation THEN
+    RAISE EXCEPTION 'household access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT coalesce(array_agg(DISTINCT x), ARRAY[]::uuid[]) INTO v_members FROM unnest(p_members) x WHERE x IS NOT NULL;
+  IF p_id IS NULL OR char_length(v_name) NOT BETWEEN 1 AND 100 OR char_length(v_address) > 300
+    OR v_phone !~ '^\+?[0-9() .x-]{7,30}$' OR cardinality(v_members) NOT BETWEEN 1 AND 20 THEN
+    RAISE EXCEPTION 'household is invalid' USING ERRCODE='check_violation';
+  END IF;
+  -- Everyone is a student here, or a guardian of one of the students listed.
+  IF EXISTS (SELECT 1 FROM unnest(v_members) x WHERE
+      NOT EXISTS (SELECT 1 FROM enrollments e JOIN deployments d ON d.id = e.deployment_id
+        WHERE e.person_id = x AND e.state = 'active' AND d.operation_id = p_operation)
+      AND NOT EXISTS (SELECT 1 FROM guardian_authorities ga
+        JOIN enrollments e ON e.person_id = ga.dependent_id AND e.state = 'active'
+        JOIN deployments d ON d.id = e.deployment_id AND d.operation_id = p_operation
+        WHERE ga.guardian_id = x AND ga.dependent_id = ANY (v_members) AND ga.revoked_at IS NULL
+          AND ga.valid_from <= now() AND (ga.valid_to IS NULL OR ga.valid_to > now()))) THEN
+    RAISE EXCEPTION 'household member is not in this program' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO households(id, name, operation_id, address, phone) VALUES (p_id, v_name, p_operation, v_address, v_phone)
+  ON CONFLICT (id) DO UPDATE SET name = excluded.name, address = excluded.address, phone = excluded.phone;
+  UPDATE household_memberships SET valid_to = clock_timestamp()
+   WHERE household_id = p_id AND valid_to IS NULL AND NOT person_id = ANY (v_members);
+  INSERT INTO household_memberships(id, household_id, person_id, valid_from)
+  SELECT gen_random_uuid(), p_id, x, clock_timestamp() FROM unnest(v_members) x
+   WHERE NOT EXISTS (SELECT 1 FROM household_memberships m WHERE m.household_id = p_id AND m.person_id = x AND m.valid_to IS NULL);
+  INSERT INTO audit_events(id, actor_id, action, object_type, object_id, occurred_at, details, auth_session_id)
+  VALUES (gen_random_uuid(), v_actor, 'household.saved', 'household', p_id, clock_timestamp(),
+    jsonb_build_object('operationId', p_operation, 'members', cardinality(v_members)), p_session);
+  RETURN p_id;
+END $$;
+
+-- The people a registrar can put in a student's household: its members now, the
+-- student's guardians, their siblings, and any student found by name.
+CREATE FUNCTION becomuna_auth.household_candidates(p_operation uuid, p_learner uuid, p_search text)
+RETURNS TABLE(person_id uuid, given_name text, family_name text, is_student boolean, is_member boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+DECLARE term text := lower(regexp_replace(btrim(coalesce(p_search, '')), '\s+', ' ', 'g'));
+BEGIN
+  PERFORM becomuna_auth.require_workspace_operation(p_operation);
+  IF NOT becomuna_auth.has_role_permission(p_operation, NULL, NULL, 'write_enrollment') THEN
+    RAISE EXCEPTION 'household access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN QUERY
+  WITH students AS (
+    SELECT DISTINCT e.person_id AS id FROM enrollments e JOIN deployments d ON d.id = e.deployment_id
+     WHERE d.operation_id = p_operation AND e.state = 'active'
+  ), found AS (
+    SELECT s.id FROM students s JOIN persons p ON p.id = s.id WHERE s.id = p_learner
+      OR becomuna_auth.shares_guardian(p_learner, s.id) OR becomuna_auth.shares_household(p_operation, p_learner, s.id)
+      OR (char_length(term) >= 2 AND strpos(lower(p.given_name || ' ' || p.family_name), term) > 0)
+    UNION
+    SELECT ga.guardian_id FROM guardian_authorities ga JOIN students s ON s.id = ga.dependent_id
+     WHERE ga.dependent_id = p_learner AND ga.guardian_id <> p_learner AND ga.revoked_at IS NULL
+       AND ga.valid_from <= now() AND (ga.valid_to IS NULL OR ga.valid_to > now())
+    UNION
+    SELECT b.person_id FROM household_memberships a JOIN household_memberships b ON b.household_id = a.household_id AND b.valid_to IS NULL
+      JOIN households h ON h.id = a.household_id AND h.operation_id = p_operation JOIN students s ON s.id = a.person_id
+     WHERE a.person_id = p_learner AND a.valid_to IS NULL
+  )
+  SELECT p.id, p.given_name, p.family_name, EXISTS (SELECT 1 FROM students s WHERE s.id = p.id),
+    becomuna_auth.shares_household(p_operation, p_learner, p.id)
+    FROM found f JOIN persons p ON p.id = f.id
+   ORDER BY p.id = p_learner DESC, becomuna_auth.shares_household(p_operation, p_learner, p.id) DESC, p.family_name, p.given_name, p.id LIMIT 50;
+END $$;
+
+-- As 0253, with the emergency contacts, the household, and the siblings here
+-- today whom the same adult may collect.
+ALTER FUNCTION becomuna_auth.school_office_student(uuid, uuid, date) RENAME TO school_office_student_day;
+CREATE FUNCTION becomuna_auth.school_office_student(p_operation uuid, p_enrollment uuid, p_date date)
+RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_card jsonb := becomuna_auth.school_office_student_day(p_operation, p_enrollment, p_date);
+  v_day date := becomuna_auth.school_office_date(p_operation, p_date); v_learner uuid;
+BEGIN
+  SELECT e.person_id INTO v_learner FROM enrollments e WHERE e.id = p_enrollment;
+  RETURN v_card || jsonb_build_object(
+    'emergencyContacts', becomuna_auth.emergency_contact_list(p_operation, v_learner, NULL),
+    'households', coalesce((SELECT jsonb_agg(jsonb_build_object('householdId', h.id, 'name', h.name, 'address', h.address,
+        'phone', h.phone, 'members', (SELECT jsonb_agg(jsonb_build_object('personId', p.id, 'givenName', p.given_name,
+          'familyName', p.family_name) ORDER BY p.family_name, p.given_name, p.id) FROM household_memberships o
+          JOIN persons p ON p.id = o.person_id WHERE o.household_id = h.id AND o.valid_to IS NULL)) ORDER BY h.name, h.id)
+      FROM household_memberships m JOIN households h ON h.id = m.household_id AND h.operation_id = p_operation
+      WHERE m.person_id = v_learner AND m.valid_to IS NULL), '[]'::jsonb),
+    'siblings', coalesce((SELECT jsonb_agg(jsonb_build_object('enrollmentId', r.enrollment_id, 'givenName', r.given_name,
+        'familyName', r.family_name, 'gradeLevel', r.grade_level, 'status', r.status,
+        -- Which of this student's collectors may also take the sibling.
+        'release', coalesce((SELECT jsonb_agg(jsonb_build_object('authorizationId', mine.authorization_id,
+            'siblingAuthorizationId', theirs.authorization_id))
+          FROM becomuna_auth.school_office_collectors(v_learner) mine
+          JOIN pickup_authorizations a ON a.id = mine.authorization_id
+          JOIN LATERAL (SELECT c.authorization_id FROM becomuna_auth.school_office_collectors(r.learner_id) c
+            JOIN pickup_authorizations b ON b.id = c.authorization_id AND b.collector_id = a.collector_id LIMIT 1) theirs ON true),
+          '[]'::jsonb)) ORDER BY r.given_name, r.family_name, r.enrollment_id)
+      FROM becomuna_auth.school_office_rows(p_operation, v_day) r
+      WHERE r.learner_id <> v_learner AND (becomuna_auth.shares_guardian(v_learner, r.learner_id)
+        OR becomuna_auth.shares_household(p_operation, v_learner, r.learner_id))), '[]'::jsonb),
+    'contacts', coalesce((SELECT jsonb_agg(c.item || jsonb_build_object('emergencyContactName',
+        (SELECT ec.given_name || ' ' || ec.family_name FROM absence_contacts a JOIN emergency_contacts ec
+          ON ec.id = a.emergency_contact_id WHERE a.id = (c.item->>'contactId')::uuid)) ORDER BY c.n)
+      FROM jsonb_array_elements(v_card->'contacts') WITH ORDINALITY c(item, n)), '[]'::jsonb));
+END $$;
+
+-- 4. What the desk tells a teacher -----------------------------------------
+
+-- Where the desk's live entries put a student during one class: signed out
+-- before or during it, or signed in during or after it. The state is only a
+-- suggestion; the teacher records what happened in the class.
+CREATE FUNCTION becomuna_auth.school_office_class_note(p_enrollment uuid, p_date date, p_starts timestamptz, p_ends timestamptz)
+RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  WITH entries AS (
+    SELECT o.kind, o.reason, o.excused, o.occurred_at, row_number() OVER day = 1 AS is_first,
+      lead(o.occurred_at) OVER day AS next_at
+      FROM school_office_entries o
+     WHERE o.enrollment_id = p_enrollment AND o.attendance_date = p_date AND o.voided_at IS NULL
+    WINDOW day AS (ORDER BY o.occurred_at, o.created_at)
+  ), away AS (
+    -- Each stretch away that touches the class: until a first arrival, or from
+    -- a departure until they are back.
+    SELECT kind, excused OR reason = 'school_activity' AS excused, occurred_at,
+      CASE kind WHEN 'departure' THEN occurred_at ELSE '-infinity'::timestamptz END AS from_at,
+      CASE kind WHEN 'departure' THEN coalesce(next_at, 'infinity'::timestamptz) ELSE occurred_at END AS until_at
+      FROM entries WHERE kind = 'departure' OR is_first
+  )
+  SELECT jsonb_build_object('kind', kind, 'at', occurred_at, 'backAt', CASE WHEN kind = 'departure' AND until_at < 'infinity' THEN until_at END,
+      'excused', excused, 'suggested', CASE
+        WHEN from_at <= p_starts AND until_at >= p_ends THEN CASE WHEN excused THEN 'excused' ELSE 'absent' END
+        WHEN from_at <= p_starts THEN 'late' ELSE 'partial' END)
+    FROM away WHERE from_at < p_ends AND until_at > p_starts ORDER BY occurred_at DESC LIMIT 1
+$$;
+
+ALTER FUNCTION becomuna_auth.site_session_attendance_roster(uuid, uuid, date, integer, uuid) RENAME TO site_session_attendance_rows;
+CREATE FUNCTION becomuna_auth.site_session_attendance_roster(
+  p_operation uuid, p_site uuid, p_date date, p_limit integer DEFAULT 50, p_after uuid DEFAULT NULL
+) RETURNS TABLE(participant_id uuid, occurrence_id uuid, class_id uuid, class_title text, enrollment_id uuid, learner_id uuid,
+  given_name text, family_name text, starts_at timestamptz, ends_at timestamptz, session_state text, revision_id uuid,
+  attendance_state text, run_id uuid, verification_closes_at timestamptz, can_record boolean, desk jsonb)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT r.*, becomuna_auth.school_office_class_note(r.enrollment_id, p_date, r.starts_at, r.ends_at)
+    FROM becomuna_auth.site_session_attendance_rows(p_operation, p_site, p_date, p_limit, p_after) r
+   ORDER BY r.participant_id
+$$;
+
+-- 5. Access ----------------------------------------------------------------
+
+REVOKE ALL ON FUNCTION becomuna_auth.emergency_contact_family(uuid, uuid, uuid),
+  becomuna_auth.emergency_contact_actor(uuid, text, uuid, uuid, boolean),
+  becomuna_auth.add_emergency_contact(uuid, text, uuid, uuid, uuid, boolean, text, text, text, text, text, boolean, uuid, uuid),
+  becomuna_auth.end_emergency_contact(uuid, text, uuid, boolean),
+  becomuna_auth.order_emergency_contacts(uuid, text, uuid, uuid, boolean, uuid[]),
+  becomuna_auth.emergency_contact_list(uuid, uuid, uuid), becomuna_auth.my_emergency_contacts(uuid, text, uuid),
+  becomuna_auth.record_absence_contact(uuid, text, uuid, uuid, date, uuid, text, text, text, uuid),
+  becomuna_auth.shares_guardian(uuid, uuid), becomuna_auth.shares_household(uuid, uuid, uuid),
+  becomuna_auth.save_household(uuid, text, uuid, uuid, text, text, text, uuid[]),
+  becomuna_auth.household_candidates(uuid, uuid, text),
+  becomuna_auth.school_office_student_day(uuid, uuid, date), becomuna_auth.school_office_student(uuid, uuid, date),
+  becomuna_auth.school_office_class_note(uuid, date, timestamptz, timestamptz),
+  becomuna_auth.site_session_attendance_rows(uuid, uuid, date, integer, uuid),
+  becomuna_auth.site_session_attendance_roster(uuid, uuid, date, integer, uuid) FROM PUBLIC, becomuna_app;
+GRANT EXECUTE ON FUNCTION
+  becomuna_auth.add_emergency_contact(uuid, text, uuid, uuid, uuid, boolean, text, text, text, text, text, boolean, uuid, uuid),
+  becomuna_auth.end_emergency_contact(uuid, text, uuid, boolean),
+  becomuna_auth.order_emergency_contacts(uuid, text, uuid, uuid, boolean, uuid[]),
+  becomuna_auth.my_emergency_contacts(uuid, text, uuid),
+  becomuna_auth.record_absence_contact(uuid, text, uuid, uuid, date, uuid, text, text, text, uuid),
+  becomuna_auth.save_household(uuid, text, uuid, uuid, text, text, text, uuid[]),
+  becomuna_auth.household_candidates(uuid, uuid, text),
+  becomuna_auth.school_office_student(uuid, uuid, date),
+  becomuna_auth.site_session_attendance_roster(uuid, uuid, date, integer, uuid) TO becomuna_app;
+
+-- forward/0266-school-year-rollover.sql
+-- Year-end rollover: whole grades move to next year's grade, stay in theirs or
+-- graduate, in one step that can be undone until next year has records.
+--
+-- Each student keeps a progression decision, made before their placement
+-- changes. Promoting and retaining place the student in the next year on the
+-- same enrollment. Graduating completes the enrollment once the year is over;
+-- it does not decide graduation requirements or issue a diploma.
+
+CREATE TABLE public.school_year_rollovers (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  operation_id uuid NOT NULL REFERENCES public.operations(id),
+  from_year_id uuid NOT NULL REFERENCES public.academic_years(id),
+  to_year_id uuid NOT NULL REFERENCES public.academic_years(id),
+  request_digest text NOT NULL,
+  recorded_by uuid NOT NULL REFERENCES public.persons(id),
+  undone_at timestamptz,
+  undone_by uuid REFERENCES public.persons(id),
+  CONSTRAINT school_year_rollovers_years CHECK (from_year_id <> to_year_id),
+  CONSTRAINT school_year_rollovers_undone CHECK (num_nonnulls(undone_at, undone_by) IN (0, 2))
+);
+CREATE INDEX school_year_rollovers_operation ON public.school_year_rollovers(operation_id, created_at);
+
+ALTER TABLE public.academic_progression_decisions DROP CONSTRAINT IF EXISTS academic_progression_decisions_decision_allowed;
+ALTER TABLE public.academic_progression_decisions
+  ADD CONSTRAINT academic_progression_decisions_decision_allowed CHECK (decision IN ('promote', 'retain', 'advance', 'defer', 'graduate')),
+  ADD COLUMN IF NOT EXISTS rollover_id uuid,
+  ADD COLUMN IF NOT EXISTS next_grade_level text,
+  ADD COLUMN IF NOT EXISTS prior_placement_end timestamptz,
+  ADD COLUMN IF NOT EXISTS prior_enrollment_end timestamptz,
+  ADD CONSTRAINT academic_progression_decisions_rollover_id_fkey FOREIGN KEY (rollover_id) REFERENCES public.school_year_rollovers(id);
+CREATE INDEX IF NOT EXISTS ix_academic_progression_decisions_rollover_id ON public.academic_progression_decisions(rollover_id);
+
+ALTER TABLE public.school_year_rollovers ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.school_year_rollovers, public.academic_progression_decisions FROM PUBLIC, becomuna_app;
+
+-- The students a rollover starts from: enrolled now, with their latest
+-- placement in the year that is ending.
+CREATE FUNCTION becomuna_auth.school_rollover_rows(p_operation uuid, p_from uuid, p_to uuid)
+RETURNS TABLE(enrollment_id uuid, learner_id uuid, given_name text, family_name text, student_number text,
+  student_record_id uuid, placement_id uuid, program_name text, grade_level text, already_placed boolean,
+  open_classes integer, graduation_approved boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT e.id, e.person_id, p.given_name, p.family_name, sr.student_number, sr.id, pl.id, d.name, pl.grade_level,
+    EXISTS (SELECT 1 FROM academic_placements n WHERE n.enrollment_id = e.id AND n.year_id = p_to
+      AND (n.valid_to IS NULL OR n.valid_to > n.valid_from + interval '1 second')),
+    (SELECT count(*)::integer FROM class_enrollments ce WHERE ce.enrollment_id = e.id AND ce.state IN ('pending', 'active')),
+    EXISTS (SELECT 1 FROM graduation_decisions g WHERE g.student_record_id = sr.id AND g.decision = 'approved' AND g.is_current)
+    FROM enrollments e
+    JOIN deployments d ON d.id = e.deployment_id AND d.operation_id = p_operation
+    JOIN persons p ON p.id = e.person_id
+    JOIN LATERAL (SELECT ap.id, ap.grade_level, ap.student_record_id FROM academic_placements ap
+      WHERE ap.enrollment_id = e.id AND ap.year_id = p_from
+        AND (ap.valid_to IS NULL OR ap.valid_to > ap.valid_from + interval '1 second')
+      ORDER BY ap.valid_from DESC, ap.id LIMIT 1) pl ON true
+    JOIN academic_student_records sr ON sr.id = pl.student_record_id
+   WHERE e.state = 'active'
+$$;
+
+CREATE FUNCTION becomuna_auth.school_rollover_preview(p_operation uuid, p_from uuid, p_to uuid)
+RETURNS TABLE(enrollment_id uuid, learner_id uuid, given_name text, family_name text, student_number text,
+  program_name text, grade_level text, already_placed boolean, open_classes integer, graduation_approved boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+BEGIN
+  PERFORM becomuna_auth.require_workspace_operation(p_operation);
+  IF NOT becomuna_auth.has_role_permission(p_operation, NULL, NULL, 'write_enrollment') THEN
+    RAISE EXCEPTION 'rollover access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF (SELECT count(*) FROM academic_years y WHERE y.id IN (p_from, p_to) AND y.operation_id = p_operation) <> 2 THEN
+    RAISE EXCEPTION 'rollover years are not valid' USING ERRCODE='check_violation';
+  END IF;
+  RETURN QUERY SELECT r.enrollment_id, r.learner_id, r.given_name, r.family_name, r.student_number, r.program_name,
+      r.grade_level, r.already_placed, r.open_classes, r.graduation_approved
+    FROM becomuna_auth.school_rollover_rows(p_operation, p_from, p_to) r
+   ORDER BY r.grade_level, r.family_name, r.given_name, r.enrollment_id;
+END $$;
+
+-- Entries name every student and what happens to each, so nothing is done that
+-- the person did not see. If anyone has changed since, nothing is done at all.
+CREATE FUNCTION becomuna_auth.record_school_rollover(
+  p_session uuid, p_digest text, p_id uuid, p_operation uuid, p_from uuid, p_to uuid, p_entries jsonb
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_enrollment');
+  held school_year_rollovers%ROWTYPE; y_from academic_years%ROWTYPE; y_to academic_years%ROWTYPE;
+  v_zone text := becomuna_auth.school_office_timezone(p_operation); v_today date; v_start timestamptz;
+  v_now timestamptz := clock_timestamp(); v_request text := md5(p_entries::text); v_count integer;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('school-rollover:' || p_operation::text, 0));
+  SELECT * INTO held FROM school_year_rollovers WHERE id = p_id;
+  IF FOUND THEN
+    IF held.recorded_by <> v_actor OR held.operation_id <> p_operation OR held.from_year_id <> p_from
+      OR held.to_year_id <> p_to OR held.request_digest <> v_request THEN
+      RAISE EXCEPTION 'rollover replay conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN held.id;
+  END IF;
+  SELECT * INTO y_from FROM academic_years WHERE id = p_from AND operation_id = p_operation FOR SHARE;
+  SELECT * INTO y_to FROM academic_years WHERE id = p_to AND operation_id = p_operation FOR SHARE;
+  IF y_from.id IS NULL OR y_to.id IS NULL OR y_to.starts_on <= y_from.ends_on OR y_to.state = 'closed' THEN
+    RAISE EXCEPTION 'rollover years are not valid' USING ERRCODE='check_violation';
+  END IF;
+  v_today := (v_now AT TIME ZONE v_zone)::date;
+  v_start := y_to.starts_on::timestamp AT TIME ZONE v_zone;
+
+  CREATE TEMP TABLE rollover_entries ON COMMIT DROP AS
+    SELECT x."enrollmentId" AS enrollment_id, x."gradeLevel" AS seen_grade, x.action, nullif(btrim(coalesce(x."toGradeLevel", '')), '') AS grade
+      FROM jsonb_to_recordset(p_entries) x("enrollmentId" uuid, "gradeLevel" text, action text, "toGradeLevel" text);
+  SELECT count(*) INTO v_count FROM rollover_entries;
+  IF p_id IS NULL OR v_count NOT BETWEEN 1 AND 5000
+    OR v_count <> (SELECT count(DISTINCT enrollment_id) FROM rollover_entries)
+    OR EXISTS (SELECT 1 FROM rollover_entries WHERE action IS NULL OR action NOT IN ('promote', 'retain', 'graduate')
+      OR (action = 'promote' AND (grade IS NULL OR char_length(grade) > 40))) THEN
+    RAISE EXCEPTION 'rollover is not valid' USING ERRCODE='check_violation';
+  END IF;
+  -- Held first, so nobody withdraws or finishes a class while this runs.
+  PERFORM e.id FROM enrollments e WHERE e.id IN (SELECT enrollment_id FROM rollover_entries) ORDER BY e.id FOR UPDATE;
+  CREATE TEMP TABLE rollover_students ON COMMIT DROP AS
+    SELECT r.*, x.action, x.grade, x.seen_grade FROM rollover_entries x
+      JOIN becomuna_auth.school_rollover_rows(p_operation, p_from, p_to) r ON r.enrollment_id = x.enrollment_id;
+  IF v_count <> (SELECT count(*) FROM rollover_students)
+    OR EXISTS (SELECT 1 FROM rollover_students WHERE already_placed OR seen_grade IS DISTINCT FROM grade_level OR (action = 'promote' AND grade = grade_level)) THEN
+    RAISE EXCEPTION 'rollover students have changed' USING ERRCODE='check_violation';
+  END IF;
+  IF EXISTS (SELECT 1 FROM rollover_students WHERE action = 'graduate') THEN
+    IF v_today < y_from.ends_on THEN
+      RAISE EXCEPTION 'the school year has not ended' USING ERRCODE='check_violation';
+    END IF;
+    IF EXISTS (SELECT 1 FROM rollover_students WHERE action = 'graduate' AND open_classes > 0) THEN
+      RAISE EXCEPTION 'graduates still have open classes' USING ERRCODE='check_violation';
+    END IF;
+  END IF;
+
+  INSERT INTO school_year_rollovers(id, operation_id, from_year_id, to_year_id, request_digest, recorded_by)
+  VALUES (p_id, p_operation, p_from, p_to, v_request, v_actor);
+  INSERT INTO academic_progression_decisions(id, student_record_id, placement_id, decided_by, decision, decided_at,
+    rollover_id, next_grade_level, prior_placement_end, prior_enrollment_end)
+  SELECT gen_random_uuid(), s.student_record_id, s.placement_id, v_actor, s.action, v_now, p_id,
+    CASE s.action WHEN 'promote' THEN s.grade WHEN 'retain' THEN s.grade_level END, pl.valid_to, e.ends_at
+    FROM rollover_students s JOIN academic_placements pl ON pl.id = s.placement_id JOIN enrollments e ON e.id = s.enrollment_id;
+  -- This year's placement ends where next year's begins, or now for a graduate.
+  UPDATE academic_placements pl
+     SET valid_to = GREATEST(CASE s.action WHEN 'graduate' THEN v_now ELSE v_start END, pl.valid_from + interval '1 microsecond')
+    FROM rollover_students s
+   WHERE pl.id = s.placement_id AND (pl.valid_to IS NULL OR pl.valid_to > CASE s.action WHEN 'graduate' THEN v_now ELSE v_start END);
+  INSERT INTO academic_placements(id, student_record_id, enrollment_id, year_id, grade_level, valid_from)
+  SELECT gen_random_uuid(), s.student_record_id, s.enrollment_id, p_to, CASE s.action WHEN 'promote' THEN s.grade ELSE s.grade_level END, v_start
+    FROM rollover_students s WHERE s.action <> 'graduate';
+  UPDATE enrollments e SET state = 'completed', ends_at = v_now
+    FROM rollover_students s WHERE s.action = 'graduate' AND e.id = s.enrollment_id;
+  INSERT INTO audit_events(id, actor_id, action, object_type, object_id, occurred_at, details, auth_session_id)
+  VALUES (md5('school-rollover:' || p_id::text)::uuid, v_actor, 'school_rollover.recorded', 'school_year_rollover', p_id, v_now,
+    jsonb_build_object('operationId', p_operation, 'students', v_count), p_session);
+  DROP TABLE rollover_students, rollover_entries;
+  RETURN p_id;
+END $$;
+
+-- Why a rollover cannot be undone now; null when it can.
+CREATE FUNCTION becomuna_auth.school_rollover_undo_problem(p_id uuid)
+RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT CASE
+    WHEN r.undone_at IS NOT NULL THEN 'undone'
+    WHEN EXISTS (SELECT 1 FROM academic_progression_decisions x JOIN academic_placements pl ON pl.id = x.placement_id
+        JOIN daily_attendance a ON a.enrollment_id = pl.enrollment_id AND a.attendance_date >= y.starts_on
+        WHERE x.rollover_id = r.id) THEN 'started'
+    WHEN EXISTS (SELECT 1 FROM academic_progression_decisions x JOIN academic_placements pl ON pl.id = x.placement_id
+        JOIN enrollments e ON e.id = pl.enrollment_id
+        WHERE x.rollover_id = r.id AND CASE WHEN x.decision = 'graduate' THEN e.state <> 'completed'
+          ELSE e.state <> 'active' OR 1 <> (SELECT count(*) FROM academic_placements n WHERE n.enrollment_id = e.id
+              AND n.year_id = r.to_year_id AND n.valid_to IS NULL AND n.grade_level = x.next_grade_level
+              AND NOT EXISTS (SELECT 1 FROM academic_progression_decisions later WHERE later.placement_id = n.id))
+            OR 1 <> (SELECT count(*) FROM academic_placements n WHERE n.enrollment_id = e.id AND n.year_id = r.to_year_id) END)
+      THEN 'changed' END
+    FROM school_year_rollovers r JOIN academic_years y ON y.id = r.to_year_id WHERE r.id = p_id
+$$;
+
+-- Puts every student back as they were. Next year's placements never took
+-- effect, so they go; the decisions stay with the undone rollover.
+CREATE FUNCTION becomuna_auth.undo_school_rollover(p_session uuid, p_digest text, p_id uuid)
+RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid; held school_year_rollovers%ROWTYPE; v_problem text;
+BEGIN
+  SELECT * INTO held FROM school_year_rollovers WHERE id = p_id;
+  IF held.id IS NULL THEN RAISE EXCEPTION 'rollover access denied' USING ERRCODE='insufficient_privilege'; END IF;
+  v_actor := becomuna_auth.require_operation_actor(p_session, p_digest, held.operation_id, NULL, NULL, 'write_enrollment');
+  PERFORM pg_advisory_xact_lock(hashtextextended('school-rollover:' || held.operation_id::text, 0));
+  PERFORM e.id FROM enrollments e WHERE e.id IN (SELECT pl.enrollment_id FROM academic_progression_decisions x
+    JOIN academic_placements pl ON pl.id = x.placement_id WHERE x.rollover_id = p_id) ORDER BY e.id FOR UPDATE;
+  v_problem := becomuna_auth.school_rollover_undo_problem(p_id);
+  IF v_problem = 'undone' THEN RETURN p_id;
+  ELSIF v_problem = 'started' THEN RAISE EXCEPTION 'the next school year has records' USING ERRCODE='check_violation';
+  ELSIF v_problem = 'changed' THEN RAISE EXCEPTION 'rolled over students have changed' USING ERRCODE='check_violation';
+  END IF;
+  DELETE FROM academic_placements n USING academic_progression_decisions x, academic_placements pl
+   WHERE x.rollover_id = p_id AND x.decision <> 'graduate' AND pl.id = x.placement_id
+     AND n.enrollment_id = pl.enrollment_id AND n.year_id = held.to_year_id;
+  UPDATE academic_placements pl SET valid_to = x.prior_placement_end
+    FROM academic_progression_decisions x WHERE x.rollover_id = p_id AND pl.id = x.placement_id;
+  UPDATE enrollments e SET state = 'active', ends_at = x.prior_enrollment_end
+    FROM academic_progression_decisions x JOIN academic_placements pl ON pl.id = x.placement_id
+   WHERE x.rollover_id = p_id AND x.decision = 'graduate' AND e.id = pl.enrollment_id;
+  UPDATE school_year_rollovers SET undone_at = clock_timestamp(), undone_by = v_actor WHERE id = p_id;
+  INSERT INTO audit_events(id, actor_id, action, object_type, object_id, occurred_at, details, auth_session_id)
+  VALUES (md5('school-rollover-undone:' || p_id::text)::uuid, v_actor, 'school_rollover.undone', 'school_year_rollover', p_id,
+    clock_timestamp(), jsonb_build_object('operationId', held.operation_id), p_session);
+  RETURN p_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.school_rollovers(p_operation uuid)
+RETURNS TABLE(id uuid, recorded_at timestamptz, recorded_by_name text, from_year text, to_year text,
+  promoted integer, retained integer, graduated integer, undone_at timestamptz, undo_problem text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+BEGIN
+  PERFORM becomuna_auth.require_workspace_operation(p_operation);
+  IF NOT becomuna_auth.has_role_permission(p_operation, NULL, NULL, 'write_enrollment') THEN
+    RAISE EXCEPTION 'rollover access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN QUERY SELECT r.id, r.created_at, p.given_name || ' ' || p.family_name, f.name, t.name,
+      n.promoted, n.retained, n.graduated, r.undone_at, becomuna_auth.school_rollover_undo_problem(r.id)
+    FROM school_year_rollovers r JOIN persons p ON p.id = r.recorded_by
+    JOIN academic_years f ON f.id = r.from_year_id JOIN academic_years t ON t.id = r.to_year_id
+    CROSS JOIN LATERAL (SELECT count(*) FILTER (WHERE x.decision = 'promote')::integer AS promoted,
+      count(*) FILTER (WHERE x.decision = 'retain')::integer AS retained,
+      count(*) FILTER (WHERE x.decision = 'graduate')::integer AS graduated
+      FROM academic_progression_decisions x WHERE x.rollover_id = r.id) n
+   WHERE r.operation_id = p_operation ORDER BY r.created_at DESC, r.id LIMIT 20;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.school_rollover_rows(uuid, uuid, uuid), becomuna_auth.school_rollover_preview(uuid, uuid, uuid),
+  becomuna_auth.record_school_rollover(uuid, text, uuid, uuid, uuid, uuid, jsonb), becomuna_auth.school_rollover_undo_problem(uuid),
+  becomuna_auth.undo_school_rollover(uuid, text, uuid), becomuna_auth.school_rollovers(uuid) FROM PUBLIC, becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.school_rollover_preview(uuid, uuid, uuid),
+  becomuna_auth.record_school_rollover(uuid, text, uuid, uuid, uuid, uuid, jsonb),
+  becomuna_auth.undo_school_rollover(uuid, text, uuid), becomuna_auth.school_rollovers(uuid) TO becomuna_app;
+
+-- forward/0267-student-care-records.sql
+-- Student care records: behavior incidents, health alerts, immunizations and
+-- medication. Support staff keep behavior and health staff keep the rest; each
+-- opens only with its own permission. The front desk sees only the alerts that
+-- health staff chose to show it.
+
+CREATE TABLE public.health_alerts (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  operation_id uuid NOT NULL REFERENCES public.operations(id),
+  learner_id uuid NOT NULL REFERENCES public.persons(id),
+  kind text NOT NULL,
+  name text NOT NULL,
+  instructions text,
+  severe boolean NOT NULL,
+  shown_at_desk boolean NOT NULL,
+  request_digest text NOT NULL,
+  recorded_by uuid NOT NULL REFERENCES public.persons(id),
+  ended_at timestamptz,
+  ended_by uuid REFERENCES public.persons(id),
+  CONSTRAINT health_alerts_kind_allowed CHECK (kind IN ('allergy', 'condition', 'other')),
+  CONSTRAINT health_alerts_name_length CHECK (char_length(btrim(name)) BETWEEN 1 AND 120),
+  CONSTRAINT health_alerts_instructions_length CHECK (instructions IS NULL OR char_length(btrim(instructions)) BETWEEN 1 AND 500),
+  CONSTRAINT health_alerts_ended CHECK (num_nonnulls(ended_at, ended_by) IN (0, 2))
+);
+CREATE INDEX health_alerts_learner ON public.health_alerts(operation_id, learner_id);
+
+CREATE TABLE public.incident_entries (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  incident_id uuid NOT NULL REFERENCES public.incidents(id),
+  kind text NOT NULL,
+  action text,
+  starts_on date,
+  ends_on date,
+  contact_name text,
+  method text,
+  outcome text,
+  note text,
+  request_digest text NOT NULL,
+  recorded_by uuid NOT NULL REFERENCES public.persons(id),
+  CONSTRAINT incident_entries_shape CHECK (
+    (kind = 'action' AND action IS NOT NULL AND num_nonnulls(contact_name, method, outcome) = 0)
+    OR (kind = 'contact' AND num_nonnulls(contact_name, method, outcome) = 3 AND num_nonnulls(action, starts_on, ends_on) = 0)),
+  CONSTRAINT incident_entries_action_allowed CHECK (action IS NULL OR action IN ('conversation', 'warning', 'restorative', 'loss_of_privilege', 'detention', 'in_school_suspension', 'out_of_school_suspension', 'expulsion', 'referral', 'none', 'other')),
+  CONSTRAINT incident_entries_method_allowed CHECK (method IS NULL OR method IN ('phone', 'email', 'in_person')),
+  CONSTRAINT incident_entries_outcome_allowed CHECK (outcome IS NULL OR outcome IN ('reached', 'left_message', 'no_answer', 'wrong_details')),
+  CONSTRAINT incident_entries_days CHECK (ends_on IS NULL OR ends_on >= starts_on),
+  CONSTRAINT incident_entries_contact_length CHECK (contact_name IS NULL OR char_length(btrim(contact_name)) BETWEEN 1 AND 200),
+  CONSTRAINT incident_entries_note_length CHECK (note IS NULL OR char_length(btrim(note)) BETWEEN 1 AND 2000)
+);
+CREATE INDEX incident_entries_incident ON public.incident_entries(incident_id, created_at);
+
+ALTER TABLE public.incidents DROP CONSTRAINT IF EXISTS incidents_category_allowed;
+ALTER TABLE public.incidents DROP CONSTRAINT IF EXISTS incidents_removal_reason_length;
+ALTER TABLE public.incidents
+  ADD COLUMN IF NOT EXISTS category text,
+  ADD COLUMN IF NOT EXISTS finished_at timestamptz,
+  ADD COLUMN IF NOT EXISTS finished_by uuid REFERENCES public.persons(id),
+  ADD COLUMN IF NOT EXISTS removal_reason text,
+  ADD COLUMN IF NOT EXISTS request_digest text,
+  ADD CONSTRAINT incidents_category_allowed CHECK (category IS NULL OR category IN ('disruption', 'disrespect', 'bullying', 'fighting', 'property', 'substance', 'weapon', 'technology', 'attendance', 'other')),
+  ADD CONSTRAINT incidents_removal_reason_length CHECK (removal_reason IS NULL OR char_length(removal_reason) BETWEEN 1 AND 500);
+ALTER TABLE public.health_compliance_records DROP CONSTRAINT IF EXISTS health_compliance_records_exemption_allowed;
+ALTER TABLE public.health_compliance_records
+  ADD COLUMN IF NOT EXISTS dose_dates text[],
+  ADD COLUMN IF NOT EXISTS exemption text,
+  ADD COLUMN IF NOT EXISTS superseded_at timestamptz,
+  ADD COLUMN IF NOT EXISTS request_digest text,
+  ADD CONSTRAINT health_compliance_records_exemption_allowed CHECK (exemption IS NULL OR exemption IN ('medical', 'religious', 'personal'));
+ALTER TABLE public.medication_authorizations DROP CONSTRAINT IF EXISTS medication_authorizations_permission;
+ALTER TABLE public.medication_authorizations DROP CONSTRAINT IF EXISTS medication_authorizations_min_hours;
+ALTER TABLE public.medication_authorizations
+  ADD COLUMN IF NOT EXISTS operation_id uuid REFERENCES public.operations(id),
+  ADD COLUMN IF NOT EXISTS permitted_by uuid REFERENCES public.persons(id),
+  ADD COLUMN IF NOT EXISTS signed_by_name text,
+  ADD COLUMN IF NOT EXISTS min_hours_between integer,
+  ADD COLUMN IF NOT EXISTS recorded_by uuid REFERENCES public.persons(id),
+  ADD COLUMN IF NOT EXISTS ended_at timestamptz,
+  ADD COLUMN IF NOT EXISTS ended_by uuid REFERENCES public.persons(id),
+  ADD COLUMN IF NOT EXISTS request_digest text,
+  ADD CONSTRAINT medication_authorizations_permission CHECK (num_nonnulls(consent_id, permitted_by, signed_by_name) > 0),
+  ADD CONSTRAINT medication_authorizations_min_hours CHECK (min_hours_between IS NULL OR min_hours_between BETWEEN 1 AND 168);
+ALTER TABLE public.medication_administrations DROP CONSTRAINT IF EXISTS medication_administrations_outcome_allowed;
+ALTER TABLE public.medication_administrations
+  ADD COLUMN IF NOT EXISTS outcome text,
+  ADD COLUMN IF NOT EXISTS removed_at timestamptz,
+  ADD COLUMN IF NOT EXISTS removed_by uuid REFERENCES public.persons(id),
+  ADD COLUMN IF NOT EXISTS removal_reason text,
+  ADD COLUMN IF NOT EXISTS request_digest text,
+  ADD CONSTRAINT medication_administrations_outcome_allowed CHECK (outcome IS NULL OR outcome IN ('given', 'refused', 'missed'));
+
+ALTER TABLE public.medication_authorizations ALTER COLUMN consent_id DROP NOT NULL;
+
+ALTER TABLE public.health_alerts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.incident_entries ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.health_alerts, public.incident_entries, public.incidents, public.medication_authorizations,
+  public.medication_administrations, public.health_compliance_records FROM PUBLIC, becomuna_app;
+
+-- Shared checks -------------------------------------------------------------
+
+CREATE FUNCTION becomuna_auth.require_care_reader(p_operation uuid, p_permission text)
+RETURNS void LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_workspace_operation(p_operation);
+  IF becomuna_auth.actor() IS NULL OR NOT becomuna_auth.has_role_permission(p_operation, NULL, NULL, p_permission) THEN
+    RAISE EXCEPTION 'student care access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+END $$;
+
+-- Every student enrolled now, once, with their grade.
+CREATE FUNCTION becomuna_auth.care_learners(p_operation uuid)
+RETURNS TABLE(learner_id uuid, given_name text, family_name text, grade_level text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT DISTINCT ON (e.person_id) e.person_id, p.given_name, p.family_name, pl.grade_level
+    FROM enrollments e JOIN deployments d ON d.id = e.deployment_id AND d.operation_id = p_operation
+    JOIN persons p ON p.id = e.person_id
+    LEFT JOIN LATERAL (SELECT ap.grade_level FROM academic_placements ap WHERE ap.enrollment_id = e.id
+      AND ap.valid_from <= now() AND (ap.valid_to IS NULL OR ap.valid_to > now()) ORDER BY ap.valid_from DESC, ap.id LIMIT 1) pl ON true
+   WHERE e.state = 'active' ORDER BY e.person_id, pl.grade_level NULLS LAST, e.id
+$$;
+
+CREATE FUNCTION becomuna_auth.care_writer(p_session uuid, p_digest text, p_operation uuid, p_learner uuid, p_permission text)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, p_permission);
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM enrollments e JOIN deployments d ON d.id = e.deployment_id
+      WHERE e.person_id = p_learner AND e.state = 'active' AND d.operation_id = p_operation) THEN
+    RAISE EXCEPTION 'student care access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN v_actor;
+END $$;
+
+-- True when this exact request was already accepted; a different one is refused.
+CREATE FUNCTION becomuna_auth.care_replayed(p_held text, p_request text)
+RETURNS boolean LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog, pg_temp AS $$
+BEGIN
+  IF p_held IS NOT NULL AND p_held <> p_request THEN
+    RAISE EXCEPTION 'student care replay conflict' USING ERRCODE='unique_violation';
+  END IF;
+  RETURN p_held IS NOT NULL;
+END $$;
+
+CREATE FUNCTION becomuna_auth.care_audit(p_session uuid, p_actor uuid, p_action text, p_type text, p_id uuid, p_operation uuid, p_learner uuid)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  INSERT INTO audit_events(id, actor_id, action, object_type, object_id, occurred_at, details, auth_session_id)
+  VALUES (gen_random_uuid(), p_actor, p_action, p_type, p_id, clock_timestamp(),
+    jsonb_strip_nulls(jsonb_build_object('operationId', p_operation, 'learnerId', p_learner)), p_session)
+$$;
+
+-- Staff never keep behavior records about their own child.
+CREATE FUNCTION becomuna_auth.care_own_child(p_learner uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT p_learner = becomuna_auth.actor() OR EXISTS (SELECT 1 FROM guardian_authorities g
+    WHERE g.dependent_id = p_learner AND g.guardian_id = becomuna_auth.actor())
+$$;
+
+CREATE FUNCTION becomuna_auth.care_guardians(p_learner uuid, p_scope jsonb)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT coalesce(jsonb_agg(jsonb_build_object('personId', g.id, 'name', g.given_name || ' ' || g.family_name,
+      'phone', (SELECT c.value FROM person_contacts c WHERE c.person_id = g.id AND c.kind = 'phone'
+        ORDER BY c.verified_at DESC NULLS LAST, c.created_at DESC, c.id LIMIT 1)) ORDER BY g.family_name, g.given_name, g.id), '[]'::jsonb)
+    FROM persons g WHERE g.id IN (SELECT ga.guardian_id FROM guardian_authorities ga WHERE ga.dependent_id = p_learner
+      AND ga.guardian_id <> p_learner AND ga.revoked_at IS NULL AND ga.valid_from <= now()
+      AND (ga.valid_to IS NULL OR ga.valid_to > now()) AND ga.scope @> p_scope)
+$$;
+
+-- Behavior ------------------------------------------------------------------
+
+CREATE FUNCTION becomuna_auth.behavior_students(p_operation uuid, p_search text)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_care_reader(p_operation, 'write_student_support');
+  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('learnerId', s.learner_id, 'givenName', s.given_name,
+      'familyName', s.family_name, 'gradeLevel', s.grade_level) ORDER BY s.family_name, s.given_name, s.learner_id), '[]'::jsonb)
+    FROM (SELECT * FROM becomuna_auth.care_learners(p_operation) l
+      WHERE strpos(lower(l.given_name || ' ' || l.family_name), lower(btrim(coalesce(p_search, '')))) > 0
+        AND NOT becomuna_auth.care_own_child(l.learner_id)
+      ORDER BY l.family_name, l.given_name, l.learner_id LIMIT 20) s);
+END $$;
+
+CREATE FUNCTION becomuna_auth.record_behavior_incident(p_session uuid, p_digest text, p_id uuid, p_operation uuid, p_learner uuid,
+  p_occurred timestamptz, p_category text, p_place text, p_description text)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.care_writer(p_session, p_digest, p_operation, p_learner, 'write_student_support');
+  v_request text := md5(jsonb_build_array(v_actor, p_operation, p_learner, p_occurred, p_category, p_place, p_description)::text);
+BEGIN
+  IF becomuna_auth.care_own_child(p_learner) THEN
+    RAISE EXCEPTION 'behavior record is about your own child' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('care:' || p_id::text, 0));
+  IF becomuna_auth.care_replayed((SELECT request_digest FROM incidents WHERE id = p_id), v_request) THEN RETURN p_id; END IF;
+  IF p_occurred IS NULL OR p_occurred > clock_timestamp() + interval '1 minute' OR p_occurred < clock_timestamp() - interval '400 days'
+    OR p_category IS NULL OR char_length(btrim(coalesce(p_description, ''))) NOT BETWEEN 1 AND 4000
+    OR char_length(btrim(coalesce(p_place, ''))) > 120 THEN
+    RAISE EXCEPTION 'behavior incident is not valid' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO incidents(id, operation_id, person_id, reporter_id, occurred_at, details, state, category, request_digest)
+  VALUES (p_id, p_operation, p_learner, v_actor, p_occurred, jsonb_strip_nulls(jsonb_build_object('description', btrim(p_description),
+    'place', nullif(btrim(coalesce(p_place, '')), ''))), 'open', p_category, v_request);
+  PERFORM becomuna_auth.care_audit(p_session, v_actor, 'behavior_incident.recorded', 'incident', p_id, p_operation, p_learner);
+  RETURN p_id;
+END $$;
+
+-- Holds an incident for one change by someone who may make it.
+CREATE FUNCTION becomuna_auth.behavior_incident_writer(p_session uuid, p_digest text, p_id uuid)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE held incidents%ROWTYPE; v_actor uuid;
+BEGIN
+  SELECT * INTO held FROM incidents WHERE id = p_id AND category IS NOT NULL FOR UPDATE;
+  IF held.id IS NULL THEN RAISE EXCEPTION 'student care access denied' USING ERRCODE='insufficient_privilege'; END IF;
+  v_actor := becomuna_auth.require_operation_actor(p_session, p_digest, held.operation_id, NULL, NULL, 'write_student_support');
+  IF becomuna_auth.care_own_child(held.person_id) THEN
+    RAISE EXCEPTION 'student care access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN v_actor;
+END $$;
+
+CREATE FUNCTION becomuna_auth.add_incident_entry(p_session uuid, p_digest text, p_id uuid, p_incident uuid, p_kind text,
+  p_action text, p_starts date, p_ends date, p_contact text, p_method text, p_outcome text, p_note text)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.behavior_incident_writer(p_session, p_digest, p_incident); held incidents%ROWTYPE;
+  v_request text := md5(jsonb_build_array(v_actor, p_incident, p_kind, p_action, p_starts, p_ends, p_contact, p_method, p_outcome, p_note)::text);
+BEGIN
+  IF becomuna_auth.care_replayed((SELECT request_digest FROM incident_entries WHERE id = p_id), v_request) THEN RETURN p_id; END IF;
+  SELECT * INTO held FROM incidents WHERE id = p_incident;
+  IF held.state <> 'open' THEN
+    RAISE EXCEPTION 'behavior incident is finished' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO incident_entries(id, incident_id, kind, action, starts_on, ends_on, contact_name, method, outcome, note, request_digest, recorded_by)
+  VALUES (p_id, p_incident, p_kind, p_action, p_starts, coalesce(p_ends, p_starts), nullif(btrim(coalesce(p_contact, '')), ''), p_method,
+    p_outcome, nullif(btrim(coalesce(p_note, '')), ''), v_request, v_actor);
+  PERFORM becomuna_auth.care_audit(p_session, v_actor, 'behavior_incident.' || p_kind, 'incident', p_incident, held.operation_id, held.person_id);
+  RETURN p_id;
+EXCEPTION WHEN check_violation THEN
+  IF SQLERRM = 'behavior incident is finished' THEN RAISE; END IF;
+  RAISE EXCEPTION 'behavior entry is not valid' USING ERRCODE='check_violation';
+END $$;
+
+-- Finishes an incident once an action is recorded, or removes one recorded by
+-- mistake with the reason. Neither deletes anything.
+CREATE FUNCTION becomuna_auth.finish_behavior_incident(p_session uuid, p_digest text, p_id uuid, p_state text, p_reason text)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.behavior_incident_writer(p_session, p_digest, p_id); held incidents%ROWTYPE;
+  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+BEGIN
+  SELECT * INTO held FROM incidents WHERE id = p_id;
+  IF held.state = p_state THEN RETURN p_id; END IF;
+  IF p_state IS NULL OR p_state NOT IN ('resolved', 'closed') OR held.state = 'closed'
+    OR (p_state = 'closed' AND char_length(coalesce(v_reason, '')) NOT BETWEEN 1 AND 500) THEN
+    RAISE EXCEPTION 'behavior entry is not valid' USING ERRCODE='check_violation';
+  END IF;
+  IF p_state = 'resolved' AND NOT EXISTS (SELECT 1 FROM incident_entries x WHERE x.incident_id = p_id AND x.kind = 'action') THEN
+    RAISE EXCEPTION 'behavior incident needs an action' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE incidents SET state = p_state, finished_at = clock_timestamp(), finished_by = v_actor,
+    removal_reason = CASE p_state WHEN 'closed' THEN v_reason END WHERE id = p_id;
+  PERFORM becomuna_auth.care_audit(p_session, v_actor, CASE p_state WHEN 'closed' THEN 'behavior_incident.removed' ELSE 'behavior_incident.resolved' END,
+    'incident', p_id, held.operation_id, held.person_id);
+  RETURN p_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.behavior_incidents(p_operation uuid, p_view text, p_search text, p_limit integer, p_offset integer)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_care_reader(p_operation, 'read_student_support');
+  RETURN (WITH found AS (
+    SELECT i.*, p.given_name, p.family_name, r.given_name || ' ' || r.family_name AS reporter,
+      (SELECT x.action FROM incident_entries x WHERE x.incident_id = i.id AND x.kind = 'action' ORDER BY x.created_at DESC, x.id LIMIT 1) AS last_action,
+      EXISTS (SELECT 1 FROM incident_entries x WHERE x.incident_id = i.id AND x.outcome = 'reached') AS family_reached
+      FROM incidents i JOIN persons p ON p.id = i.person_id JOIN persons r ON r.id = i.reporter_id
+     WHERE i.operation_id = p_operation AND i.category IS NOT NULL AND i.state <> 'closed' AND (p_view = 'all' OR i.state = 'open')
+       AND strpos(lower(p.given_name || ' ' || p.family_name), lower(btrim(coalesce(p_search, '')))) > 0
+       AND NOT becomuna_auth.care_own_child(i.person_id)
+  ) SELECT jsonb_build_object('total', (SELECT count(*) FROM found), 'items', coalesce((SELECT jsonb_agg(jsonb_build_object(
+      'incidentId', s.id, 'learnerId', s.person_id, 'givenName', s.given_name, 'familyName', s.family_name, 'occurredAt', s.occurred_at,
+      'category', s.category, 'state', s.state, 'lastAction', s.last_action, 'familyReached', s.family_reached,
+      'reportedByName', s.reporter) ORDER BY s.occurred_at DESC, s.id)
+    FROM (SELECT * FROM found ORDER BY occurred_at DESC, id LIMIT least(greatest(coalesce(p_limit, 50), 1), 100) OFFSET greatest(coalesce(p_offset, 0), 0)) s), '[]'::jsonb)));
+END $$;
+
+CREATE FUNCTION becomuna_auth.behavior_incident(p_id uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE held incidents%ROWTYPE;
+BEGIN
+  SELECT * INTO held FROM incidents WHERE id = p_id AND category IS NOT NULL;
+  IF held.id IS NULL OR becomuna_auth.care_own_child(held.person_id) THEN
+    RAISE EXCEPTION 'student care access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.require_care_reader(held.operation_id, 'read_student_support');
+  RETURN jsonb_build_object('incidentId', held.id, 'learnerId', held.person_id, 'occurredAt', held.occurred_at, 'category', held.category,
+    'state', held.state, 'description', held.details->>'description', 'place', held.details->>'place',
+    'earlier', (SELECT count(*) FROM incidents o WHERE o.person_id = held.person_id AND o.operation_id = held.operation_id
+      AND o.category IS NOT NULL AND o.state <> 'closed' AND o.occurred_at < held.occurred_at),
+    'guardians', becomuna_auth.care_guardians(held.person_id, '{}'::jsonb),
+    'entries', coalesce((SELECT jsonb_agg(jsonb_build_object('entryId', x.id, 'recordedAt', x.created_at, 'kind', x.kind, 'action', x.action,
+        'startsOn', x.starts_on, 'endsOn', x.ends_on, 'contactName', x.contact_name, 'method', x.method, 'outcome', x.outcome, 'note', x.note,
+        'recordedByName', r.given_name || ' ' || r.family_name) ORDER BY x.created_at, x.id)
+      FROM incident_entries x JOIN persons r ON r.id = x.recorded_by WHERE x.incident_id = held.id), '[]'::jsonb));
+END $$;
+
+-- Health alerts -------------------------------------------------------------
+
+CREATE FUNCTION becomuna_auth.add_health_alert(p_session uuid, p_digest text, p_id uuid, p_operation uuid, p_learner uuid,
+  p_kind text, p_name text, p_instructions text, p_severe boolean, p_desk boolean)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.care_writer(p_session, p_digest, p_operation, p_learner, 'write_student_health');
+  v_request text := md5(jsonb_build_array(v_actor, p_operation, p_learner, p_kind, p_name, p_instructions, p_severe, p_desk)::text);
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('care:' || p_id::text, 0));
+  IF becomuna_auth.care_replayed((SELECT request_digest FROM health_alerts WHERE id = p_id), v_request) THEN RETURN p_id; END IF;
+  INSERT INTO health_alerts(id, operation_id, learner_id, kind, name, instructions, severe, shown_at_desk, request_digest, recorded_by)
+  VALUES (p_id, p_operation, p_learner, p_kind, btrim(p_name), nullif(btrim(coalesce(p_instructions, '')), ''), p_severe, p_desk, v_request, v_actor);
+  PERFORM becomuna_auth.care_audit(p_session, v_actor, 'health_alert.added', 'health_alert', p_id, p_operation, p_learner);
+  RETURN p_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.end_health_alert(p_session uuid, p_digest text, p_id uuid)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE held health_alerts%ROWTYPE; v_actor uuid;
+BEGIN
+  SELECT * INTO held FROM health_alerts WHERE id = p_id FOR UPDATE;
+  IF held.id IS NULL THEN RAISE EXCEPTION 'student care access denied' USING ERRCODE='insufficient_privilege'; END IF;
+  v_actor := becomuna_auth.require_operation_actor(p_session, p_digest, held.operation_id, NULL, NULL, 'write_student_health');
+  IF held.ended_at IS NULL THEN
+    UPDATE health_alerts SET ended_at = clock_timestamp(), ended_by = v_actor WHERE id = p_id;
+    PERFORM becomuna_auth.care_audit(p_session, v_actor, 'health_alert.ended', 'health_alert', p_id, held.operation_id, held.learner_id);
+  END IF;
+  RETURN p_id;
+END $$;
+
+-- Immunizations -------------------------------------------------------------
+-- The school enters its own state's list. A requirement is a published version
+-- of a shared requirement, so a later change keeps what was true before.
+
+CREATE FUNCTION becomuna_auth.immunization_requirement_rows(p_operation uuid)
+RETURNS TABLE(requirement_id uuid, version_id uuid, title text, doses integer, from_grade integer, to_grade integer)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT r.id, v.id, r.title, (v.criteria->>'doses')::integer, (v.criteria->>'fromGrade')::integer, (v.criteria->>'toGrade')::integer
+    FROM operations o JOIN requirements r ON r.owner_id = o.operator_id AND r.code LIKE 'immunization:' || o.id::text || ':%'
+    JOIN requirement_versions v ON v.requirement_id = r.id AND v.state = 'published'
+   WHERE o.id = p_operation
+$$;
+
+CREATE FUNCTION becomuna_auth.immunization_requirements(p_operation uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_care_reader(p_operation, 'read_student_health');
+  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('requirementId', q.requirement_id, 'title', q.title, 'doses', q.doses,
+    'fromGrade', q.from_grade, 'toGrade', q.to_grade) ORDER BY q.title, q.requirement_id), '[]'::jsonb)
+    FROM becomuna_auth.immunization_requirement_rows(p_operation) q);
+END $$;
+
+-- Grades are -1 for pre-kindergarten, 0 for kindergarten and 1 to 12.
+CREATE FUNCTION becomuna_auth.save_immunization_requirement(p_session uuid, p_digest text, p_operation uuid, p_title text,
+  p_doses integer, p_from integer, p_to integer)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_student_health');
+  v_title text := regexp_replace(btrim(coalesce(p_title, '')), '\s+', ' ', 'g'); v_requirement uuid; v_owner uuid;
+  v_code text := 'immunization:' || p_operation::text || ':' || md5(lower(v_title));
+  v_criteria jsonb := jsonb_build_object('kind', 'immunization', 'doses', p_doses, 'fromGrade', p_from, 'toGrade', p_to);
+BEGIN
+  IF char_length(v_title) NOT BETWEEN 1 AND 120 OR p_doses IS NULL OR p_doses NOT BETWEEN 1 AND 10
+    OR p_from NOT BETWEEN -1 AND 12 OR p_to NOT BETWEEN -1 AND 12 OR p_to < p_from THEN
+    RAISE EXCEPTION 'immunization requirement is not valid' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('immunizations:' || p_operation::text, 0));
+  SELECT operator_id INTO v_owner FROM operations WHERE id = p_operation;
+  INSERT INTO requirements(id, owner_id, code, title) VALUES (gen_random_uuid(), v_owner, v_code, v_title) ON CONFLICT (owner_id, code) DO NOTHING;
+  SELECT id INTO STRICT v_requirement FROM requirements WHERE owner_id = v_owner AND code = v_code;
+  IF EXISTS (SELECT 1 FROM requirement_versions v WHERE v.requirement_id = v_requirement AND v.state = 'published' AND v.criteria = v_criteria) THEN
+    RETURN v_requirement;
+  END IF;
+  UPDATE requirement_versions SET state = 'retired' WHERE requirement_id = v_requirement AND state = 'published';
+  INSERT INTO requirement_versions(id, requirement_id, revision, criteria, state)
+  SELECT gen_random_uuid(), v_requirement, coalesce(max(v.revision), 0) + 1, v_criteria, 'published' FROM requirement_versions v WHERE v.requirement_id = v_requirement;
+  PERFORM becomuna_auth.care_audit(p_session, v_actor, 'immunization_requirement.saved', 'requirement', v_requirement, p_operation, NULL);
+  RETURN v_requirement;
+END $$;
+
+CREATE FUNCTION becomuna_auth.retire_immunization_requirement(p_session uuid, p_digest text, p_operation uuid, p_requirement uuid)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_student_health');
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('immunizations:' || p_operation::text, 0));
+  IF NOT EXISTS (SELECT 1 FROM requirements r JOIN operations o ON o.operator_id = r.owner_id
+      WHERE r.id = p_requirement AND o.id = p_operation AND r.code LIKE 'immunization:' || p_operation::text || ':%') THEN
+    RAISE EXCEPTION 'student care access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  UPDATE requirement_versions SET state = 'retired' WHERE requirement_id = p_requirement AND state = 'published';
+  IF FOUND THEN
+    PERFORM becomuna_auth.care_audit(p_session, v_actor, 'immunization_requirement.retired', 'requirement', p_requirement, p_operation, NULL);
+  END IF;
+  RETURN p_requirement;
+END $$;
+
+CREATE FUNCTION becomuna_auth.record_immunization(p_session uuid, p_digest text, p_id uuid, p_operation uuid, p_learner uuid, p_requirement uuid,
+  p_doses date[], p_exemption text, p_exempt_until date, p_due date)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.care_writer(p_session, p_digest, p_operation, p_learner, 'write_student_health');
+  v_doses date[] := coalesce((SELECT array_agg(DISTINCT x ORDER BY x) FROM unnest(p_doses) x), '{}');
+  v_request text := md5(jsonb_build_array(v_actor, p_operation, p_learner, p_requirement, v_doses, p_exemption, p_exempt_until, p_due)::text);
+  v_today date := (clock_timestamp() AT TIME ZONE becomuna_auth.school_office_timezone(p_operation))::date; v_version uuid;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('immunization:' || p_operation::text || p_learner::text, 0));
+  IF becomuna_auth.care_replayed((SELECT request_digest FROM health_compliance_records WHERE id = p_id), v_request) THEN RETURN p_id; END IF;
+  SELECT q.version_id INTO v_version FROM becomuna_auth.immunization_requirement_rows(p_operation) q WHERE q.requirement_id = p_requirement;
+  IF v_version IS NULL THEN
+    RAISE EXCEPTION 'student care access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF cardinality(v_doses) > 10 OR cardinality(v_doses) <> cardinality(coalesce(p_doses, '{}'))
+    OR EXISTS (SELECT 1 FROM unnest(v_doses) x WHERE x > v_today OR x < v_today - 36525)
+    OR (p_exempt_until IS NOT NULL AND (p_exemption IS NULL OR p_exempt_until < v_today))
+    OR (p_due IS NOT NULL AND (p_due < v_today OR p_exemption IS NOT NULL)) THEN
+    RAISE EXCEPTION 'immunization record is not valid' USING ERRCODE='check_violation';
+  END IF;
+  -- One current answer for each student and requirement; earlier ones stay.
+  UPDATE health_compliance_records h SET superseded_at = clock_timestamp() FROM requirement_versions v
+   WHERE v.id = h.requirement_version_id AND v.requirement_id = p_requirement AND h.person_id = p_learner
+     AND h.operation_id = p_operation AND h.superseded_at IS NULL;
+  INSERT INTO health_compliance_records(id, person_id, operation_id, requirement_version_id, reviewer_id, state, due_on, expires_on, reviewed_at,
+    dose_dates, exemption, request_digest)
+  VALUES (p_id, p_learner, p_operation, v_version, v_actor, 'verified', p_due, p_exempt_until, clock_timestamp(),
+    ARRAY(SELECT to_char(x, 'YYYY-MM-DD') FROM unnest(v_doses) x ORDER BY x), p_exemption, v_request);
+  PERFORM becomuna_auth.care_audit(p_session, v_actor, 'immunization.recorded', 'health_compliance_record', p_id, p_operation, p_learner);
+  RETURN p_id;
+END $$;
+
+-- Where each enrolled student stands on each requirement for their grade. A
+-- student whose grade is unknown is held to every requirement, not to none.
+CREATE FUNCTION becomuna_auth.immunization_rows(p_operation uuid)
+RETURNS TABLE(learner_id uuid, requirement_id uuid, title text, doses_needed integer, dose_dates text[], exemption text,
+  exempt_until date, due_on date, status text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  WITH today AS (SELECT (now() AT TIME ZONE becomuna_auth.school_office_timezone(p_operation))::date AS d)
+  SELECT l.learner_id, q.requirement_id, q.title, q.doses, coalesce(h.dose_dates, '{}'), h.exemption, h.expires_on, h.due_on,
+    CASE WHEN cardinality(h.dose_dates) >= q.doses THEN 'met'
+      WHEN h.exemption IS NOT NULL AND (h.expires_on IS NULL OR h.expires_on >= t.d) THEN 'exempt'
+      WHEN h.due_on >= t.d THEN 'due' ELSE 'missing' END
+    FROM today t CROSS JOIN becomuna_auth.care_learners(p_operation) l
+    JOIN becomuna_auth.immunization_requirement_rows(p_operation) q
+      ON becomuna_auth.program_grade_number(l.grade_level) IS NULL
+        OR becomuna_auth.program_grade_number(l.grade_level) BETWEEN coalesce(q.from_grade, -1) AND coalesce(q.to_grade, 12)
+    LEFT JOIN (SELECT c.*, v.requirement_id FROM health_compliance_records c JOIN requirement_versions v ON v.id = c.requirement_version_id
+      WHERE c.operation_id = p_operation AND c.superseded_at IS NULL) h
+      ON h.person_id = l.learner_id AND h.requirement_id = q.requirement_id
+$$;
+
+-- Medication ----------------------------------------------------------------
+
+CREATE FUNCTION becomuna_auth.permit_medication(p_session uuid, p_digest text, p_id uuid, p_operation uuid, p_learner uuid, p_medicine text,
+  p_dose text, p_instructions text, p_prescriber text, p_guardian uuid, p_signed_by text, p_from date, p_until date, p_hours integer)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.care_writer(p_session, p_digest, p_operation, p_learner, 'write_student_health');
+  v_zone text := becomuna_auth.school_office_timezone(p_operation); v_today date := (clock_timestamp() AT TIME ZONE v_zone)::date;
+  v_signed text := nullif(btrim(coalesce(p_signed_by, '')), '');
+  v_request text := md5(jsonb_build_array(v_actor, p_operation, p_learner, p_medicine, p_dose, p_instructions, p_prescriber, p_guardian,
+    p_signed_by, p_from, p_until, p_hours)::text);
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('care:' || p_id::text, 0));
+  IF becomuna_auth.care_replayed((SELECT request_digest FROM medication_authorizations WHERE id = p_id), v_request) THEN RETURN p_id; END IF;
+  IF p_guardian IS NOT NULL THEN
+    SELECT p.given_name || ' ' || p.family_name INTO v_signed FROM persons p WHERE p.id = p_guardian
+      AND EXISTS (SELECT 1 FROM jsonb_array_elements(becomuna_auth.care_guardians(p_learner, '{"health":true}'::jsonb)) g
+        WHERE g->>'personId' = p_guardian::text);
+  END IF;
+  IF v_signed IS NULL THEN
+    RAISE EXCEPTION 'medication needs a guardian permission' USING ERRCODE='check_violation';
+  END IF;
+  IF char_length(btrim(coalesce(p_medicine, ''))) NOT BETWEEN 1 AND 120 OR char_length(btrim(coalesce(p_dose, ''))) NOT BETWEEN 1 AND 120
+    OR char_length(btrim(coalesce(p_instructions, ''))) NOT BETWEEN 1 AND 1000 OR char_length(coalesce(p_prescriber, '')) > 200
+    OR char_length(v_signed) > 200 OR p_from IS NULL OR p_from < v_today - 400 OR p_from > v_today + 400
+    OR p_until IS NULL OR p_until < p_from OR p_until < v_today OR p_until > p_from + 400 OR p_hours NOT BETWEEN 1 AND 168 THEN
+    RAISE EXCEPTION 'medication permission is not valid' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO medication_authorizations(id, person_id, details, valid_from, valid_to, operation_id, permitted_by, signed_by_name,
+    min_hours_between, recorded_by, request_digest)
+  VALUES (p_id, p_learner, jsonb_strip_nulls(jsonb_build_object('medicine', btrim(p_medicine), 'dose', btrim(p_dose),
+      'instructions', btrim(p_instructions), 'prescriber', nullif(btrim(coalesce(p_prescriber, '')), ''))),
+    p_from::timestamp AT TIME ZONE v_zone, (p_until + 1)::timestamp AT TIME ZONE v_zone, p_operation, p_guardian, v_signed, p_hours, v_actor, v_request);
+  PERFORM becomuna_auth.care_audit(p_session, v_actor, 'medication.permitted', 'medication_authorization', p_id, p_operation, p_learner);
+  RETURN p_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.medication_writer(p_session uuid, p_digest text, p_id uuid)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_operation uuid;
+BEGIN
+  SELECT operation_id INTO v_operation FROM medication_authorizations WHERE id = p_id FOR UPDATE;
+  IF v_operation IS NULL THEN RAISE EXCEPTION 'student care access denied' USING ERRCODE='insufficient_privilege'; END IF;
+  RETURN becomuna_auth.require_operation_actor(p_session, p_digest, v_operation, NULL, NULL, 'write_student_health');
+END $$;
+
+CREATE FUNCTION becomuna_auth.end_medication(p_session uuid, p_digest text, p_id uuid)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.medication_writer(p_session, p_digest, p_id); held medication_authorizations%ROWTYPE;
+BEGIN
+  SELECT * INTO held FROM medication_authorizations WHERE id = p_id;
+  IF held.ended_at IS NULL THEN
+    UPDATE medication_authorizations SET ended_at = clock_timestamp(), ended_by = v_actor WHERE id = p_id;
+    PERFORM becomuna_auth.care_audit(p_session, v_actor, 'medication.ended', 'medication_authorization', p_id, held.operation_id, held.person_id);
+  END IF;
+  RETURN p_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.record_medication_dose(p_session uuid, p_digest text, p_id uuid, p_authorization uuid, p_at timestamptz,
+  p_outcome text, p_note text)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.medication_writer(p_session, p_digest, p_authorization); held medication_authorizations%ROWTYPE;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  v_request text := md5(jsonb_build_array(v_actor, p_authorization, p_at, p_outcome, p_note)::text);
+BEGIN
+  IF becomuna_auth.care_replayed((SELECT request_digest FROM medication_administrations WHERE id = p_id), v_request) THEN RETURN p_id; END IF;
+  SELECT * INTO held FROM medication_authorizations WHERE id = p_authorization;
+  IF p_at IS NULL OR p_at > clock_timestamp() + interval '1 minute' OR p_at < clock_timestamp() - interval '7 days'
+    OR p_outcome IS NULL OR p_outcome NOT IN ('given', 'refused', 'missed') OR char_length(v_note) > 500
+    OR (p_outcome <> 'given' AND v_note IS NULL) THEN
+    RAISE EXCEPTION 'medication dose is not valid' USING ERRCODE='check_violation';
+  END IF;
+  -- What was given is the fact; but nobody gives a dose without permission.
+  IF p_at < held.valid_from OR p_at >= held.valid_to OR p_at > held.ended_at THEN
+    RAISE EXCEPTION 'medication permission does not cover this time' USING ERRCODE='check_violation';
+  END IF;
+  IF p_outcome = 'given' AND EXISTS (SELECT 1 FROM medication_administrations a WHERE a.authorization_id = p_authorization
+      AND a.outcome = 'given' AND a.removed_at IS NULL
+      AND abs(extract(epoch FROM a.administered_at - p_at)) < coalesce(held.min_hours_between * 3600, 60)) THEN
+    RAISE EXCEPTION 'medication dose is too soon' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO medication_administrations(id, authorization_id, actor_id, administered_at, details, outcome, request_digest)
+  VALUES (p_id, p_authorization, v_actor, p_at, jsonb_strip_nulls(jsonb_build_object('note', v_note)), p_outcome, v_request);
+  PERFORM becomuna_auth.care_audit(p_session, v_actor, 'medication.dose_recorded', 'medication_administration', p_id, held.operation_id, held.person_id);
+  RETURN p_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.remove_medication_dose(p_session uuid, p_digest text, p_id uuid, p_reason text)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE held medication_administrations%ROWTYPE; v_actor uuid; v_reason text := btrim(coalesce(p_reason, ''));
+BEGIN
+  SELECT * INTO held FROM medication_administrations WHERE id = p_id;
+  IF held.id IS NULL THEN RAISE EXCEPTION 'student care access denied' USING ERRCODE='insufficient_privilege'; END IF;
+  v_actor := becomuna_auth.medication_writer(p_session, p_digest, held.authorization_id);
+  IF char_length(v_reason) NOT BETWEEN 1 AND 500 THEN
+    RAISE EXCEPTION 'medication dose is not valid' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE medication_administrations SET removed_at = clock_timestamp(), removed_by = v_actor, removal_reason = v_reason
+   WHERE id = p_id AND removed_at IS NULL;
+  IF FOUND THEN
+    PERFORM becomuna_auth.care_audit(p_session, v_actor, 'medication.dose_removed', 'medication_administration', p_id,
+      (SELECT operation_id FROM medication_authorizations WHERE id = held.authorization_id),
+      (SELECT person_id FROM medication_authorizations WHERE id = held.authorization_id));
+  END IF;
+  RETURN p_id;
+END $$;
+
+-- Reads ---------------------------------------------------------------------
+
+CREATE FUNCTION becomuna_auth.student_health_list(p_operation uuid, p_view text, p_search text, p_limit integer, p_offset integer)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_care_reader(p_operation, 'read_student_health');
+  RETURN (WITH shots AS (
+    SELECT i.learner_id, count(*) FILTER (WHERE i.status = 'missing') AS missing, count(*) FILTER (WHERE i.status = 'due') AS due,
+      min(i.due_on) FILTER (WHERE i.status = 'due') AS next_due,
+      array_agg(i.title ORDER BY i.title) FILTER (WHERE i.status IN ('missing', 'due')) AS titles
+      FROM becomuna_auth.immunization_rows(p_operation) i GROUP BY i.learner_id
+  ), rows AS (
+    SELECT l.*, coalesce(s.missing, 0) AS missing, coalesce(s.due, 0) AS due, s.next_due, s.titles,
+      (SELECT count(*) FROM health_alerts a WHERE a.operation_id = p_operation AND a.learner_id = l.learner_id AND a.ended_at IS NULL) AS alerts,
+      (SELECT count(*) FROM medication_authorizations m WHERE m.operation_id = p_operation AND m.person_id = l.learner_id
+        AND m.ended_at IS NULL AND m.valid_from <= now() AND m.valid_to > now()) AS medications
+      FROM becomuna_auth.care_learners(p_operation) l LEFT JOIN shots s ON s.learner_id = l.learner_id
+  ), found AS (
+    SELECT * FROM rows r WHERE strpos(lower(r.given_name || ' ' || r.family_name), lower(btrim(coalesce(p_search, '')))) > 0
+      AND CASE p_view WHEN 'missing' THEN r.missing > 0 WHEN 'due' THEN r.due > 0 WHEN 'alerts' THEN r.alerts > 0
+        WHEN 'medication' THEN r.medications > 0 ELSE true END
+  ) SELECT jsonb_build_object('total', (SELECT count(*) FROM found), 'enrolled', (SELECT count(*) FROM rows),
+      'missing', (SELECT count(*) FROM rows WHERE missing > 0), 'due', (SELECT count(*) FROM rows WHERE due > 0 AND missing = 0),
+      'items', coalesce((SELECT jsonb_agg(jsonb_build_object('learnerId', s.learner_id, 'givenName', s.given_name, 'familyName', s.family_name,
+        'gradeLevel', s.grade_level, 'missing', s.missing, 'due', s.due, 'nextDueOn', s.next_due, 'needed', coalesce(to_jsonb(s.titles), '[]'::jsonb),
+        'alerts', s.alerts, 'medications', s.medications) ORDER BY s.family_name, s.given_name, s.learner_id)
+      FROM (SELECT * FROM found ORDER BY family_name, given_name, learner_id
+        LIMIT least(greatest(coalesce(p_limit, 50), 1), 100) OFFSET greatest(coalesce(p_offset, 0), 0)) s), '[]'::jsonb)));
+END $$;
+
+CREATE FUNCTION becomuna_auth.student_health_record(p_operation uuid, p_learner uuid)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT jsonb_build_object(
+    'alerts', coalesce((SELECT jsonb_agg(jsonb_build_object('alertId', a.id, 'kind', a.kind, 'name', a.name, 'instructions', a.instructions,
+        'severe', a.severe, 'shownAtDesk', a.shown_at_desk) ORDER BY a.severe DESC, a.name, a.id)
+      FROM health_alerts a WHERE a.operation_id = p_operation AND a.learner_id = p_learner AND a.ended_at IS NULL), '[]'::jsonb),
+    'immunizations', coalesce((SELECT jsonb_agg(jsonb_build_object('requirementId', i.requirement_id, 'title', i.title, 'dosesNeeded', i.doses_needed,
+        'doseDates', to_jsonb(i.dose_dates), 'exemption', i.exemption, 'exemptUntil', i.exempt_until, 'dueOn', i.due_on, 'status', i.status)
+        ORDER BY i.title, i.requirement_id)
+      FROM becomuna_auth.immunization_rows(p_operation) i WHERE i.learner_id = p_learner), '[]'::jsonb),
+    'medications', coalesce((SELECT jsonb_agg(jsonb_build_object('medicationId', m.id, 'medicine', m.details->>'medicine', 'dose', m.details->>'dose',
+        'instructions', m.details->>'instructions', 'prescriber', m.details->>'prescriber', 'signedByName', m.signed_by_name,
+        'startsOn', (m.valid_from AT TIME ZONE z.zone)::date, 'endsOn', (m.valid_to AT TIME ZONE z.zone)::date - 1,
+        'minHoursBetween', m.min_hours_between,
+        'state', CASE WHEN m.ended_at IS NOT NULL THEN 'stopped' WHEN m.valid_to <= now() THEN 'expired' WHEN m.valid_from > now() THEN 'upcoming' ELSE 'current' END,
+        'doses', coalesce((SELECT jsonb_agg(jsonb_build_object('doseId', a.id, 'at', a.administered_at, 'outcome', a.outcome,
+            'note', a.details->>'note', 'recordedByName', r.given_name || ' ' || r.family_name) ORDER BY a.administered_at DESC, a.id)
+          FROM (SELECT * FROM medication_administrations x WHERE x.authorization_id = m.id AND x.removed_at IS NULL
+            ORDER BY x.administered_at DESC, x.id LIMIT 30) a JOIN persons r ON r.id = a.actor_id), '[]'::jsonb))
+        ORDER BY (m.ended_at IS NULL AND m.valid_to > now()) DESC, m.created_at DESC, m.id)
+      FROM medication_authorizations m WHERE m.operation_id = p_operation AND m.person_id = p_learner), '[]'::jsonb))
+    FROM (SELECT becomuna_auth.school_office_timezone(p_operation) AS zone) z
+$$;
+
+CREATE FUNCTION becomuna_auth.student_health(p_operation uuid, p_learner uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_learner record;
+BEGIN
+  PERFORM becomuna_auth.require_care_reader(p_operation, 'read_student_health');
+  SELECT * INTO v_learner FROM becomuna_auth.care_learners(p_operation) l WHERE l.learner_id = p_learner;
+  IF v_learner.learner_id IS NULL THEN RAISE EXCEPTION 'student care access denied' USING ERRCODE='insufficient_privilege'; END IF;
+  RETURN becomuna_auth.student_health_record(p_operation, p_learner) || jsonb_build_object('learnerId', p_learner,
+    'givenName', v_learner.given_name, 'familyName', v_learner.family_name, 'gradeLevel', v_learner.grade_level,
+    'timezone', becomuna_auth.school_office_timezone(p_operation),
+    'guardians', becomuna_auth.care_guardians(p_learner, '{"health":true}'::jsonb));
+END $$;
+
+-- What each school holds about a child, for a guardian whose authority covers
+-- health. Read only.
+CREATE FUNCTION becomuna_auth.my_student_health(p_session uuid, p_digest text, p_learner uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_command_actor(p_session, p_digest);
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM guardian_authorities g WHERE g.guardian_id = v_actor AND g.dependent_id = p_learner AND g.revoked_at IS NULL
+      AND g.valid_from <= now() AND (g.valid_to IS NULL OR g.valid_to > now()) AND g.scope @> '{"health":true}'::jsonb) THEN
+    RAISE EXCEPTION 'student care access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN (SELECT coalesce(jsonb_agg(becomuna_auth.student_health_record(o.id, p_learner)
+      || jsonb_build_object('operationId', o.id, 'operationName', o.name, 'timezone', becomuna_auth.school_office_timezone(o.id)) ORDER BY o.name, o.id), '[]'::jsonb)
+    FROM operations o WHERE o.status = 'active' AND EXISTS (SELECT 1 FROM enrollments e JOIN deployments d ON d.id = e.deployment_id
+      WHERE e.person_id = p_learner AND e.state = 'active' AND d.operation_id = o.id));
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.school_office_student(p_operation uuid, p_enrollment uuid, p_date date)
+RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_card jsonb := becomuna_auth.school_office_student_day(p_operation, p_enrollment, p_date);
+  v_day date := becomuna_auth.school_office_date(p_operation, p_date); v_learner uuid;
+BEGIN
+  SELECT e.person_id INTO v_learner FROM enrollments e WHERE e.id = p_enrollment;
+  RETURN v_card || jsonb_build_object(
+    -- Only what health staff chose to show the desk: a name and what to do.
+    'healthAlerts', coalesce((SELECT jsonb_agg(jsonb_build_object('alertId', a.id, 'kind', a.kind, 'name', a.name,
+        'instructions', a.instructions, 'severe', a.severe) ORDER BY a.severe DESC, a.name, a.id)
+      FROM health_alerts a WHERE a.operation_id = p_operation AND a.learner_id = v_learner AND a.shown_at_desk
+        AND a.ended_at IS NULL), '[]'::jsonb),
+    'emergencyContacts', becomuna_auth.emergency_contact_list(p_operation, v_learner, NULL),
+    'households', coalesce((SELECT jsonb_agg(jsonb_build_object('householdId', h.id, 'name', h.name, 'address', h.address,
+        'phone', h.phone, 'members', (SELECT jsonb_agg(jsonb_build_object('personId', p.id, 'givenName', p.given_name,
+          'familyName', p.family_name) ORDER BY p.family_name, p.given_name, p.id) FROM household_memberships o
+          JOIN persons p ON p.id = o.person_id WHERE o.household_id = h.id AND o.valid_to IS NULL)) ORDER BY h.name, h.id)
+      FROM household_memberships m JOIN households h ON h.id = m.household_id AND h.operation_id = p_operation
+      WHERE m.person_id = v_learner AND m.valid_to IS NULL), '[]'::jsonb),
+    'siblings', coalesce((SELECT jsonb_agg(jsonb_build_object('enrollmentId', r.enrollment_id, 'givenName', r.given_name,
+        'familyName', r.family_name, 'gradeLevel', r.grade_level, 'status', r.status,
+        -- Which of this student's collectors may also take the sibling.
+        'release', coalesce((SELECT jsonb_agg(jsonb_build_object('authorizationId', mine.authorization_id,
+            'siblingAuthorizationId', theirs.authorization_id))
+          FROM becomuna_auth.school_office_collectors(v_learner) mine
+          JOIN pickup_authorizations a ON a.id = mine.authorization_id
+          JOIN LATERAL (SELECT c.authorization_id FROM becomuna_auth.school_office_collectors(r.learner_id) c
+            JOIN pickup_authorizations b ON b.id = c.authorization_id AND b.collector_id = a.collector_id LIMIT 1) theirs ON true),
+          '[]'::jsonb)) ORDER BY r.given_name, r.family_name, r.enrollment_id)
+      FROM becomuna_auth.school_office_rows(p_operation, v_day) r
+      WHERE r.learner_id <> v_learner AND (becomuna_auth.shares_guardian(v_learner, r.learner_id)
+        OR becomuna_auth.shares_household(p_operation, v_learner, r.learner_id))), '[]'::jsonb),
+    'contacts', coalesce((SELECT jsonb_agg(c.item || jsonb_build_object('emergencyContactName',
+        (SELECT ec.given_name || ' ' || ec.family_name FROM absence_contacts a JOIN emergency_contacts ec
+          ON ec.id = a.emergency_contact_id WHERE a.id = (c.item->>'contactId')::uuid)) ORDER BY c.n)
+      FROM jsonb_array_elements(v_card->'contacts') WITH ORDINALITY c(item, n)), '[]'::jsonb));
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.require_care_reader(uuid, text),
+  becomuna_auth.care_learners(uuid),
+  becomuna_auth.care_writer(uuid, text, uuid, uuid, text),
+  becomuna_auth.care_replayed(text, text),
+  becomuna_auth.care_audit(uuid, uuid, text, text, uuid, uuid, uuid),
+  becomuna_auth.care_own_child(uuid),
+  becomuna_auth.care_guardians(uuid, jsonb),
+  becomuna_auth.behavior_students(uuid, text),
+  becomuna_auth.record_behavior_incident(uuid, text, uuid, uuid, uuid, timestamptz, text, text, text),
+  becomuna_auth.behavior_incident_writer(uuid, text, uuid),
+  becomuna_auth.add_incident_entry(uuid, text, uuid, uuid, text, text, date, date, text, text, text, text),
+  becomuna_auth.finish_behavior_incident(uuid, text, uuid, text, text),
+  becomuna_auth.behavior_incidents(uuid, text, text, integer, integer),
+  becomuna_auth.behavior_incident(uuid),
+  becomuna_auth.add_health_alert(uuid, text, uuid, uuid, uuid, text, text, text, boolean, boolean),
+  becomuna_auth.end_health_alert(uuid, text, uuid),
+  becomuna_auth.immunization_requirement_rows(uuid),
+  becomuna_auth.immunization_requirements(uuid),
+  becomuna_auth.save_immunization_requirement(uuid, text, uuid, text, integer, integer, integer),
+  becomuna_auth.retire_immunization_requirement(uuid, text, uuid, uuid),
+  becomuna_auth.record_immunization(uuid, text, uuid, uuid, uuid, uuid, date[], text, date, date),
+  becomuna_auth.immunization_rows(uuid),
+  becomuna_auth.permit_medication(uuid, text, uuid, uuid, uuid, text, text, text, text, uuid, text, date, date, integer),
+  becomuna_auth.medication_writer(uuid, text, uuid),
+  becomuna_auth.end_medication(uuid, text, uuid),
+  becomuna_auth.record_medication_dose(uuid, text, uuid, uuid, timestamptz, text, text),
+  becomuna_auth.remove_medication_dose(uuid, text, uuid, text),
+  becomuna_auth.student_health_list(uuid, text, text, integer, integer),
+  becomuna_auth.student_health_record(uuid, uuid),
+  becomuna_auth.student_health(uuid, uuid),
+  becomuna_auth.my_student_health(uuid, text, uuid)
+  FROM PUBLIC, becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.behavior_students(uuid, text),
+  becomuna_auth.record_behavior_incident(uuid, text, uuid, uuid, uuid, timestamptz, text, text, text),
+  becomuna_auth.add_incident_entry(uuid, text, uuid, uuid, text, text, date, date, text, text, text, text),
+  becomuna_auth.finish_behavior_incident(uuid, text, uuid, text, text),
+  becomuna_auth.behavior_incidents(uuid, text, text, integer, integer),
+  becomuna_auth.behavior_incident(uuid),
+  becomuna_auth.add_health_alert(uuid, text, uuid, uuid, uuid, text, text, text, boolean, boolean),
+  becomuna_auth.end_health_alert(uuid, text, uuid),
+  becomuna_auth.immunization_requirements(uuid),
+  becomuna_auth.save_immunization_requirement(uuid, text, uuid, text, integer, integer, integer),
+  becomuna_auth.retire_immunization_requirement(uuid, text, uuid, uuid),
+  becomuna_auth.record_immunization(uuid, text, uuid, uuid, uuid, uuid, date[], text, date, date),
+  becomuna_auth.permit_medication(uuid, text, uuid, uuid, uuid, text, text, text, text, uuid, text, date, date, integer),
+  becomuna_auth.end_medication(uuid, text, uuid),
+  becomuna_auth.record_medication_dose(uuid, text, uuid, uuid, timestamptz, text, text),
+  becomuna_auth.remove_medication_dose(uuid, text, uuid, text),
+  becomuna_auth.student_health_list(uuid, text, text, integer, integer),
+  becomuna_auth.student_health(uuid, uuid),
+  becomuna_auth.my_student_health(uuid, text, uuid)
+  TO becomuna_app;
+
+-- forward/0268-attendance-letters-and-exit-codes.sql
+-- Attendance letters a school sends when a student misses a set number of days,
+-- with what was sent and to whom; and why a student left, in standard reasons
+-- and the school's own state codes.
+
+CREATE TABLE public.attendance_letter_levels (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  operation_id uuid NOT NULL REFERENCES public.operations(id),
+  name text NOT NULL,
+  counts text NOT NULL,
+  days integer NOT NULL,
+  body text NOT NULL,
+  created_by uuid NOT NULL REFERENCES public.persons(id),
+  retired_at timestamptz,
+  retired_by uuid REFERENCES public.persons(id),
+  CONSTRAINT attendance_letter_levels_name_length CHECK (char_length(btrim(name)) BETWEEN 1 AND 80),
+  CONSTRAINT attendance_letter_levels_counts_allowed CHECK (counts IN ('missed', 'unexcused')),
+  CONSTRAINT attendance_letter_levels_days_range CHECK (days BETWEEN 1 AND 180),
+  CONSTRAINT attendance_letter_levels_body_length CHECK (char_length(btrim(body)) BETWEEN 1 AND 4000),
+  CONSTRAINT attendance_letter_levels_retired CHECK (num_nonnulls(retired_at, retired_by) IN (0, 2))
+);
+CREATE UNIQUE INDEX attendance_letter_levels_in_use ON public.attendance_letter_levels(operation_id, counts, days) WHERE retired_at IS NULL;
+
+CREATE TABLE public.attendance_letters (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  operation_id uuid NOT NULL REFERENCES public.operations(id),
+  enrollment_id uuid NOT NULL REFERENCES public.enrollments(id),
+  level_id uuid NOT NULL REFERENCES public.attendance_letter_levels(id),
+  letter_date date NOT NULL,
+  from_date date NOT NULL,
+  missed_days integer NOT NULL,
+  excused_days integer NOT NULL,
+  body text NOT NULL,
+  recorded_by uuid NOT NULL REFERENCES public.persons(id),
+  removed_at timestamptz,
+  removed_by uuid REFERENCES public.persons(id),
+  removal_reason text,
+  CONSTRAINT attendance_letters_removed CHECK (num_nonnulls(removed_at, removed_by, removal_reason) IN (0, 3)),
+  CONSTRAINT attendance_letters_reason_length CHECK (removal_reason IS NULL OR char_length(removal_reason) BETWEEN 1 AND 500)
+);
+CREATE INDEX attendance_letters_operation ON public.attendance_letters(operation_id, created_at);
+CREATE INDEX attendance_letters_enrollment ON public.attendance_letters(enrollment_id);
+
+CREATE TABLE public.attendance_letter_deliveries (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  letter_id uuid NOT NULL REFERENCES public.attendance_letters(id),
+  method text NOT NULL,
+  recipient_id uuid REFERENCES public.persons(id),
+  recipient_name text NOT NULL,
+  sent_on date NOT NULL,
+  recorded_by uuid NOT NULL REFERENCES public.persons(id),
+  CONSTRAINT attendance_letter_deliveries_method_allowed CHECK (method IN ('account', 'mail', 'email', 'in_person')),
+  CONSTRAINT attendance_letter_deliveries_account CHECK ((method = 'account') = (recipient_id IS NOT NULL)),
+  CONSTRAINT attendance_letter_deliveries_name_length CHECK (char_length(btrim(recipient_name)) BETWEEN 1 AND 200)
+);
+CREATE INDEX attendance_letter_deliveries_letter ON public.attendance_letter_deliveries(letter_id);
+
+CREATE TABLE public.exit_codes (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  operation_id uuid NOT NULL REFERENCES public.operations(id),
+  code text NOT NULL,
+  name text NOT NULL,
+  standard_reason text NOT NULL,
+  created_by uuid NOT NULL REFERENCES public.persons(id),
+  retired_at timestamptz,
+  retired_by uuid REFERENCES public.persons(id),
+  CONSTRAINT exit_codes_code_shape CHECK (code ~ '^[A-Z0-9][A-Z0-9.-]{0,9}$'),
+  CONSTRAINT exit_codes_name_length CHECK (char_length(btrim(name)) BETWEEN 1 AND 120),
+  CONSTRAINT exit_codes_reason_allowed CHECK (standard_reason IN ('transfer_district', 'transfer_state', 'transfer_other_state', 'transfer_private', 'home_school', 'left_country', 'dropped_out', 'illness', 'expelled', 'aged_out', 'deceased', 'other', 'unknown')),
+  CONSTRAINT exit_codes_retired CHECK (num_nonnulls(retired_at, retired_by) IN (0, 2))
+);
+CREATE UNIQUE INDEX exit_codes_in_use ON public.exit_codes(operation_id, code) WHERE retired_at IS NULL;
+
+ALTER TABLE public.enrollment_exits DROP CONSTRAINT IF EXISTS enrollment_exits_reason_allowed;
+ALTER TABLE public.enrollment_exits
+  ADD COLUMN IF NOT EXISTS standard_reason text,
+  ADD COLUMN IF NOT EXISTS exit_code_id uuid REFERENCES public.exit_codes(id),
+  ADD CONSTRAINT enrollment_exits_reason_allowed CHECK (standard_reason IS NULL OR standard_reason IN ('transfer_district', 'transfer_state', 'transfer_other_state', 'transfer_private', 'home_school', 'left_country', 'dropped_out', 'illness', 'expelled', 'aged_out', 'deceased', 'other', 'unknown'));
+
+ALTER TABLE public.attendance_letter_levels ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_letters ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_letter_deliveries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.exit_codes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.attendance_letter_levels, public.attendance_letters, public.attendance_letter_deliveries, public.exit_codes
+  FROM PUBLIC, becomuna_app;
+
+CREATE FUNCTION becomuna_auth.office_audit(p_session uuid, p_actor uuid, p_action text, p_type text, p_id uuid, p_details jsonb)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  INSERT INTO audit_events(id, actor_id, action, object_type, object_id, occurred_at, details, auth_session_id)
+  VALUES (gen_random_uuid(), p_actor, p_action, p_type, p_id, clock_timestamp(), p_details, p_session);
+$$;
+
+-- One count of days missed, shared by the concerns list and the letters.
+CREATE FUNCTION becomuna_auth.school_attendance_counts(p_operation uuid)
+ RETURNS TABLE(id uuid, person_id uuid, enrolled bigint, unmarked bigint, missed bigint, excused bigint, late bigint, late_unexcused bigint, from_date date, to_date date)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+DECLARE v_to date := becomuna_auth.school_office_date(p_operation, NULL); v_from date;
+BEGIN
+  SELECT max(y.starts_on) INTO v_from FROM academic_years y
+   WHERE y.operation_id = p_operation AND y.state IN ('ready', 'active') AND v_to BETWEEN y.starts_on AND y.ends_on;
+  v_from := coalesce(v_from, v_to - 180);
+  RETURN QUERY
+  WITH decided AS (
+    SELECT e.id, e.person_id, a.state, a.attendance_date,
+      a.state IN ('absent', 'excused') OR (a.state IN ('late', 'partial') AND coalesce((
+        SELECT o.missed_minutes * 2 >= o.scheduled_minutes FROM school_office_entries o
+         WHERE o.enrollment_id = e.id AND o.attendance_date = a.attendance_date AND o.voided_at IS NULL
+         ORDER BY o.occurred_at DESC, o.created_at DESC LIMIT 1), false)) AS missed,
+      CASE WHEN a.state IN ('late', 'partial')
+        THEN becomuna_auth.attendance_day_excused(a.id) END AS day_excused
+    FROM daily_attendance a JOIN enrollments e ON e.id = a.enrollment_id AND e.state = 'active'
+    JOIN deployments d ON d.id = e.deployment_id AND d.operation_id = p_operation
+    WHERE a.is_current AND a.attendance_date BETWEEN v_from AND v_to
+      AND becomuna_auth.has_role_permission(p_operation, d.id, NULL, 'read_attendance')
+  ), unmarked AS (
+    -- Today is still being marked, so it counts once it is.
+    SELECT s.enrollment_id AS id, count(*) AS days
+      FROM becomuna_auth.school_office_enrolled_days(p_operation, v_from, v_to - 1) s
+     WHERE NOT EXISTS (SELECT 1 FROM decided q WHERE q.id = s.enrollment_id AND q.attendance_date = s.school_date)
+     GROUP BY s.enrollment_id
+  ), counted AS (
+    SELECT q.id, q.person_id, count(*) + coalesce(max(u.days), 0) AS enrolled, coalesce(max(u.days), 0) AS unmarked, count(*) FILTER (WHERE q.missed) AS missed,
+      count(*) FILTER (WHERE q.missed AND (q.state = 'excused' OR q.day_excused)) AS excused,
+      count(*) FILTER (WHERE NOT q.missed AND q.state IN ('late', 'partial')) AS late,
+      count(*) FILTER (WHERE NOT q.missed AND NOT q.day_excused) AS late_unexcused
+    FROM decided q LEFT JOIN unmarked u ON u.id = q.id GROUP BY q.id, q.person_id
+  )
+  SELECT c.*, v_from, v_to FROM counted c;
+END $function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.school_attendance_concerns(p_operation uuid, p_limit integer)
+ RETURNS TABLE(enrollment_id uuid, learner_id uuid, given_name text, family_name text, grade_level text, enrolled_days bigint, unmarked_days bigint, missed_days bigint, excused_days bigint, late_days bigint, unexcused_late_days bigint, level text, from_date date, to_date date, total bigint)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+BEGIN
+  RETURN QUERY
+  SELECT c.id, c.person_id, p.given_name, p.family_name,
+    (SELECT ap.grade_level FROM academic_placements ap WHERE ap.enrollment_id = c.id
+      AND ap.valid_from <= now() AND (ap.valid_to IS NULL OR ap.valid_to > now()) ORDER BY ap.valid_from DESC, ap.id LIMIT 1),
+    c.enrolled, c.unmarked, c.missed, c.excused, c.late, c.late_unexcused,
+    CASE WHEN c.missed * 5 >= c.enrolled THEN 'severe' WHEN c.missed * 10 >= c.enrolled THEN 'chronic' ELSE 'at_risk' END,
+    c.from_date, c.to_date, count(*) OVER ()
+  FROM becomuna_auth.school_attendance_counts(p_operation) c JOIN persons p ON p.id = c.person_id
+  WHERE c.enrolled >= 10 AND c.missed * 20 >= c.enrolled
+  ORDER BY c.missed::numeric / c.enrolled DESC, c.missed DESC, c.id
+  LIMIT greatest(1, least(coalesce(p_limit, 50), 100));
+END $function$;
+
+CREATE FUNCTION becomuna_auth.attendance_letter_levels(p_operation uuid)
+RETURNS TABLE(id uuid, name text, counts text, days integer, body text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+BEGIN
+  PERFORM becomuna_auth.school_office_date(p_operation, NULL);
+  RETURN QUERY SELECT l.id, l.name, l.counts, l.days, l.body FROM attendance_letter_levels l
+    WHERE l.operation_id = p_operation AND l.retired_at IS NULL ORDER BY l.days, l.counts, l.id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.create_attendance_letter_level(p_session uuid, p_digest text, p_id uuid, p_operation uuid, p_name text, p_counts text, p_days integer, p_body text)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
+  held attendance_letter_levels%ROWTYPE; v_name text := btrim(p_name); v_body text := btrim(p_body);
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('attendance-letters:' || p_operation::text, 0));
+  SELECT * INTO held FROM attendance_letter_levels WHERE id = p_id;
+  IF FOUND THEN
+    IF (held.operation_id, held.name, held.counts, held.days, held.body) IS DISTINCT FROM (p_operation, v_name, p_counts, p_days, v_body) THEN
+      RAISE EXCEPTION 'attendance letter replay conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN held.id;
+  END IF;
+  IF EXISTS (SELECT 1 FROM attendance_letter_levels l WHERE l.operation_id = p_operation AND l.retired_at IS NULL AND l.counts = p_counts AND l.days = p_days) THEN
+    RAISE EXCEPTION 'attendance letter level is already in use' USING ERRCODE='check_violation';
+  END IF;
+  IF (SELECT count(*) FROM attendance_letter_levels l WHERE l.operation_id = p_operation AND l.retired_at IS NULL) >= 20 THEN
+    RAISE EXCEPTION 'attendance letter level limit reached' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO attendance_letter_levels(id, operation_id, name, counts, days, body, created_by)
+  VALUES (p_id, p_operation, v_name, p_counts, p_days, v_body, v_actor);
+  PERFORM becomuna_auth.office_audit(p_session, v_actor, 'attendance_letter_level.created', 'attendance_letter_level', p_id,
+    jsonb_build_object('counts', p_counts, 'days', p_days));
+  RETURN p_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.retire_attendance_letter_level(p_session uuid, p_digest text, p_id uuid)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid; v_operation uuid;
+BEGIN
+  SELECT l.operation_id INTO v_operation FROM attendance_letter_levels l WHERE l.id = p_id;
+  v_actor := becomuna_auth.require_operation_actor(p_session, p_digest, v_operation, NULL, NULL, 'write_catalog');
+  UPDATE attendance_letter_levels SET retired_at = clock_timestamp(), retired_by = v_actor WHERE id = p_id AND retired_at IS NULL;
+  IF FOUND THEN
+    PERFORM becomuna_auth.office_audit(p_session, v_actor, 'attendance_letter_level.retired', 'attendance_letter_level', p_id, '{}');
+  END IF;
+  RETURN p_id;
+END $$;
+
+-- Each student's highest level reached this year that no letter answers yet.
+-- A letter for a higher level answers the lower ones too.
+CREATE FUNCTION becomuna_auth.attendance_letters_due_rows(p_operation uuid)
+RETURNS TABLE(enrollment_id uuid, learner_id uuid, level_id uuid, level_name text, counts text, level_days integer,
+  missed bigint, excused bigint, from_date date, to_date date)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT DISTINCT ON (c.id, l.counts) c.id, c.person_id, l.id, l.name, l.counts, l.days, c.missed, c.excused, c.from_date, c.to_date
+    FROM becomuna_auth.school_attendance_counts(p_operation) c
+    JOIN attendance_letter_levels l ON l.operation_id = p_operation AND l.retired_at IS NULL
+      AND CASE l.counts WHEN 'unexcused' THEN c.missed - c.excused ELSE c.missed END >= l.days
+   WHERE NOT EXISTS (SELECT 1 FROM attendance_letters s JOIN attendance_letter_levels sl ON sl.id = s.level_id
+      WHERE s.enrollment_id = c.id AND s.removed_at IS NULL AND s.letter_date >= c.from_date
+        AND sl.counts = l.counts AND sl.days >= l.days)
+   ORDER BY c.id, l.counts, l.days DESC
+$$;
+
+CREATE FUNCTION becomuna_auth.attendance_letters_due(p_operation uuid, p_limit integer, p_offset integer)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.school_office_date(p_operation, NULL);
+  RETURN (WITH due AS (
+      SELECT r.*, p.given_name, p.family_name FROM becomuna_auth.attendance_letters_due_rows(p_operation) r JOIN persons p ON p.id = r.learner_id
+    ), page AS (
+      SELECT * FROM due ORDER BY level_days DESC, family_name, given_name, enrollment_id, counts
+       LIMIT greatest(1, least(p_limit, 100)) OFFSET greatest(0, p_offset))
+    SELECT jsonb_build_object('total', (SELECT count(*) FROM due), 'items', coalesce(jsonb_agg(jsonb_build_object(
+      'enrollmentId', d.enrollment_id, 'learnerId', d.learner_id, 'givenName', d.given_name, 'familyName', d.family_name,
+      'gradeLevel', (SELECT ap.grade_level FROM academic_placements ap WHERE ap.enrollment_id = d.enrollment_id AND ap.valid_from <= now()
+        AND (ap.valid_to IS NULL OR ap.valid_to > now()) ORDER BY ap.valid_from DESC, ap.id LIMIT 1),
+      'levelId', d.level_id, 'levelName', d.level_name, 'missedDays', d.missed, 'excusedDays', d.excused)
+      ORDER BY d.level_days DESC, d.family_name, d.given_name, d.enrollment_id, d.counts), '[]'::jsonb)) FROM page d);
+END $$;
+
+CREATE FUNCTION becomuna_auth.send_attendance_letters(p_session uuid, p_digest text, p_operation uuid, p_ids uuid[], p_enrollments uuid[], p_levels uuid[])
+RETURNS TABLE(letter_id uuid, enrollment_id uuid, guardians_told integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+DECLARE v_actor uuid := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_attendance');
+  v_today date := becomuna_auth.school_office_date(p_operation, NULL); v_school text; item record; adult uuid; told integer;
+BEGIN
+  IF cardinality(p_ids) IS NULL OR cardinality(p_ids) NOT BETWEEN 1 AND 100 OR cardinality(p_ids) <> cardinality(p_enrollments)
+     OR cardinality(p_ids) <> cardinality(p_levels) THEN
+    RAISE EXCEPTION 'attendance letters are not valid' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('attendance-letters:' || p_operation::text, 0));
+  IF EXISTS (SELECT 1 FROM unnest(p_ids, p_enrollments, p_levels) w(id, enrollment, level) JOIN attendance_letters s ON s.id = w.id
+      WHERE (s.operation_id, s.enrollment_id, s.level_id) IS DISTINCT FROM (p_operation, w.enrollment, w.level)) THEN
+    RAISE EXCEPTION 'attendance letter replay conflict' USING ERRCODE='unique_violation';
+  END IF;
+  SELECT o.name INTO v_school FROM operations o WHERE o.id = p_operation;
+  FOR item IN
+    SELECT w.id, r.*, l.body, p.given_name || ' ' || p.family_name AS learner
+      FROM unnest(p_ids, p_enrollments, p_levels) w(id, enrollment, level)
+      JOIN becomuna_auth.attendance_letters_due_rows(p_operation) r ON r.enrollment_id = w.enrollment AND r.level_id = w.level
+      JOIN attendance_letter_levels l ON l.id = r.level_id JOIN persons p ON p.id = r.learner_id
+     WHERE NOT EXISTS (SELECT 1 FROM attendance_letters s WHERE s.id = w.id)
+     ORDER BY w.id
+  LOOP
+    INSERT INTO attendance_letters(id, operation_id, enrollment_id, level_id, letter_date, from_date, missed_days, excused_days, body, recorded_by)
+    VALUES (item.id, p_operation, item.enrollment_id, item.level_id, v_today, item.from_date, item.missed, item.excused,
+      replace(replace(replace(replace(item.body, '{days}', CASE item.counts WHEN 'unexcused' THEN item.missed - item.excused ELSE item.missed END::text),
+        '{date}', to_char(v_today, 'FMMonth FMDD, YYYY')), '{school}', v_school), '{student}', item.learner), v_actor);
+    FOR adult IN SELECT becomuna_auth.notification_guardians(item.learner_id, p_operation, 'attendance') LOOP
+      INSERT INTO attendance_letter_deliveries(id, letter_id, method, recipient_id, recipient_name, sent_on, recorded_by)
+      SELECT gen_random_uuid(), item.id, 'account', p.id, p.given_name || ' ' || p.family_name, v_today, v_actor FROM persons p WHERE p.id = adult;
+      INSERT INTO notifications(id, person_id, kind, payload, state)
+      VALUES (md5('attendance-letter:' || item.id::text || ':' || adult::text)::uuid, adult, 'workflow', jsonb_build_object(
+        'event', 'attendance.letter.sent', 'letterId', item.id::text, 'learnerId', item.learner_id::text, 'family', true), 'unread');
+    END LOOP;
+    PERFORM becomuna_auth.office_audit(p_session, v_actor, 'attendance_letter.sent', 'attendance_letter', item.id,
+      jsonb_build_object('enrollmentId', item.enrollment_id, 'levelId', item.level_id));
+  END LOOP;
+  -- What is missing here was no longer due.
+  RETURN QUERY SELECT s.id, s.enrollment_id, (SELECT count(*)::integer FROM attendance_letter_deliveries d WHERE d.letter_id = s.id AND d.method = 'account')
+    FROM attendance_letters s WHERE s.id = ANY(p_ids) ORDER BY s.id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.attendance_letters(p_operation uuid, p_view text, p_search text, p_limit integer, p_offset integer)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_like text := '%' || replace(replace(replace(btrim(coalesce(p_search, '')), '\', '\\'), '%', '\%'), '_', '\_') || '%';
+BEGIN
+  PERFORM becomuna_auth.school_office_date(p_operation, NULL);
+  RETURN (WITH kept AS (
+      SELECT s.*, l.name AS level_name, p.id AS learner_id, p.given_name, p.family_name,
+        EXISTS (SELECT 1 FROM attendance_letter_deliveries d WHERE d.letter_id = s.id) AS reached
+        FROM attendance_letters s JOIN attendance_letter_levels l ON l.id = s.level_id JOIN enrollments e ON e.id = s.enrollment_id JOIN persons p ON p.id = e.person_id
+       WHERE s.operation_id = p_operation AND s.removed_at IS NULL
+    ), shown AS (
+      SELECT * FROM kept WHERE (p_view <> 'not_sent' OR NOT reached) AND given_name || ' ' || family_name ILIKE v_like
+    ), page AS (SELECT * FROM shown ORDER BY created_at DESC, id LIMIT greatest(1, least(p_limit, 100)) OFFSET greatest(0, p_offset))
+    SELECT jsonb_build_object('total', (SELECT count(*) FROM shown), 'notSent', (SELECT count(*) FROM kept WHERE NOT reached),
+      'items', coalesce(jsonb_agg(jsonb_build_object('letterId', s.id, 'enrollmentId', s.enrollment_id, 'learnerId', s.learner_id,
+        'givenName', s.given_name, 'familyName', s.family_name, 'levelName', s.level_name, 'letterDate', s.letter_date,
+        'missedDays', s.missed_days, 'excusedDays', s.excused_days, 'body', s.body,
+        'deliveries', (SELECT coalesce(jsonb_agg(jsonb_build_object('deliveryId', d.id, 'method', d.method, 'recipientName', d.recipient_name,
+          'sentOn', d.sent_on) ORDER BY d.sent_on, d.created_at, d.id), '[]'::jsonb) FROM attendance_letter_deliveries d WHERE d.letter_id = s.id))
+        ORDER BY s.created_at DESC, s.id), '[]'::jsonb)) FROM page s);
+END $$;
+
+CREATE FUNCTION becomuna_auth.attendance_letter_writer(p_session uuid, p_digest text, p_id uuid)
+RETURNS attendance_letters LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_letter attendance_letters%ROWTYPE;
+BEGIN
+  SELECT * INTO v_letter FROM attendance_letters s WHERE s.id = p_id;
+  v_letter.recorded_by := becomuna_auth.require_operation_actor(p_session, p_digest, v_letter.operation_id, NULL, NULL, 'write_attendance');
+  SELECT s.removed_at INTO v_letter.removed_at FROM attendance_letters s WHERE s.id = p_id FOR UPDATE;
+  -- recorded_by carries the person acting now.
+  RETURN v_letter;
+END $$;
+
+CREATE FUNCTION becomuna_auth.record_attendance_letter_delivery(p_session uuid, p_digest text, p_id uuid, p_letter uuid, p_method text, p_name text, p_on date)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_letter attendance_letters%ROWTYPE := becomuna_auth.attendance_letter_writer(p_session, p_digest, p_letter);
+  held attendance_letter_deliveries%ROWTYPE; v_name text := btrim(p_name);
+BEGIN
+  SELECT * INTO held FROM attendance_letter_deliveries d WHERE d.id = p_id;
+  IF FOUND THEN
+    IF (held.letter_id, held.method, held.recipient_name, held.sent_on) IS DISTINCT FROM (p_letter, p_method, v_name, p_on) THEN
+      RAISE EXCEPTION 'attendance letter replay conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN held.id;
+  END IF;
+  IF v_letter.removed_at IS NOT NULL OR p_method IS NULL OR p_method NOT IN ('mail', 'email', 'in_person') OR p_on IS NULL
+     OR p_on < v_letter.letter_date OR p_on > becomuna_auth.school_office_date(v_letter.operation_id, NULL) THEN
+    RAISE EXCEPTION 'attendance letter delivery is not valid' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO attendance_letter_deliveries(id, letter_id, method, recipient_name, sent_on, recorded_by)
+  VALUES (p_id, p_letter, p_method, v_name, p_on, v_letter.recorded_by);
+  PERFORM becomuna_auth.office_audit(p_session, v_letter.recorded_by, 'attendance_letter.delivered', 'attendance_letter', p_letter, jsonb_build_object('method', p_method));
+  RETURN p_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.remove_attendance_letter(p_session uuid, p_digest text, p_id uuid, p_reason text)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_letter attendance_letters%ROWTYPE := becomuna_auth.attendance_letter_writer(p_session, p_digest, p_id);
+BEGIN
+  IF v_letter.removed_at IS NOT NULL THEN RETURN p_id; END IF;
+  UPDATE attendance_letters SET removed_at = clock_timestamp(), removed_by = v_letter.recorded_by, removal_reason = btrim(p_reason) WHERE id = p_id;
+  UPDATE notifications n SET state = 'archived' WHERE n.kind = 'workflow' AND n.state IN ('unread', 'read')
+    AND n.id IN (SELECT md5('attendance-letter:' || p_id::text || ':' || d.recipient_id::text)::uuid FROM attendance_letter_deliveries d WHERE d.letter_id = p_id);
+  PERFORM becomuna_auth.office_audit(p_session, v_letter.recorded_by, 'attendance_letter.removed', 'attendance_letter', p_id, '{}');
+  RETURN p_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.my_attendance_letters(p_session uuid, p_digest text, p_learner uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_command_actor(p_session, p_digest);
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM guardian_authorities g WHERE g.guardian_id = v_actor AND g.dependent_id = p_learner AND g.revoked_at IS NULL
+      AND g.valid_from <= now() AND (g.valid_to IS NULL OR g.valid_to > now()) AND g.scope @> '{"attendance":true}'::jsonb) THEN
+    RAISE EXCEPTION 'school office access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('letterId', s.id, 'schoolName', s.school, 'title', s.title, 'letterDate', s.letter_date, 'body', s.body)
+      ORDER BY s.created_at DESC, s.id), '[]'::jsonb)
+    FROM (SELECT l.*, o.name AS school, v.name AS title FROM attendance_letters l JOIN enrollments e ON e.id = l.enrollment_id
+      JOIN operations o ON o.id = l.operation_id JOIN attendance_letter_levels v ON v.id = l.level_id
+      WHERE e.person_id = p_learner AND l.removed_at IS NULL ORDER BY l.created_at DESC, l.id LIMIT 50) s);
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_email_title(p_kind text, p_payload jsonb)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+  SELECT CASE
+    WHEN p_kind='other' AND p_payload->>'event'='account.sign_in.new_device' THEN 'New sign-in to your account'
+    WHEN p_kind='other' AND p_payload->>'event'='account.sessions.revoked_by_administrator' THEN 'Signed out by an administrator'
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'Conference booked'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN CASE p_payload->>'context'
+      WHEN 'appointment' THEN 'Upcoming appointment'
+      WHEN 'class_session' THEN 'Upcoming class session'
+      WHEN 'study_group' THEN 'Upcoming study group session'
+      WHEN 'organization_event' THEN 'Upcoming event' END
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'Assignment due tomorrow'
+    WHEN p_kind='academic' AND p_payload->>'source'='work_reopened' THEN 'Your teacher reopened an assignment'
+    WHEN p_kind='reminder' AND p_payload->>'source'='launch_approval' THEN CASE p_payload->>'stage'
+      WHEN 'ending' THEN 'Launch approval ending soon'
+      WHEN 'ended' THEN 'Launch approval ended'
+      WHEN 'withdrawn' THEN 'Launch approval withdrawn' END
+    WHEN p_kind='reminder' AND p_payload->>'source'='site_compliance' THEN CASE p_payload->>'stage'
+      WHEN 'expiring' THEN 'Site document expiring soon'
+      WHEN 'expired' THEN 'Site document expired' END
+    WHEN p_kind='message' AND p_payload->>'source' IN ('private_class_message','private_message','safety_alert_reply') THEN 'New message'
+    WHEN p_kind='workflow' AND p_payload->>'event'='message.reported' THEN 'Message reported'
+    WHEN p_kind='announcement' AND p_payload->>'source'='class_announcement' THEN 'New class announcement'
+    WHEN p_kind='safety' AND p_payload->>'source'='safety_alert' AND p_payload->>'stage'='overdue' THEN 'Safety alert still waiting'
+    WHEN p_kind='safety' AND p_payload->>'source'='safety_alert' AND p_payload->>'stage'='unattended' THEN 'Safety alert not answered'
+    WHEN p_kind='safety' AND p_payload->>'source'='safety_alert' THEN 'Safety alert needs attention'
+    WHEN p_kind='safety' AND p_payload->>'source'='organization_alert' THEN 'Urgent notice'
+    WHEN p_kind='safety' AND p_payload->>'source'='safeguarding_report' AND p_payload->>'stage'='overdue' THEN 'Safety report still waiting'
+    WHEN p_kind='safety' AND p_payload->>'source'='safeguarding_report' AND p_payload->>'stage'='unattended' THEN 'Safety report not taken up'
+    WHEN p_kind='safety' AND p_payload->>'source'='safeguarding_report' THEN 'New safety report to review'
+    WHEN p_kind='workflow' AND p_payload->>'event'='purchase.fulfilled' THEN 'Purchase complete'
+    WHEN p_kind='workflow' AND p_payload->>'event'='purchase.refunded' THEN 'Refund issued'
+    WHEN p_kind='workflow' THEN CASE p_payload->>'event'
+      WHEN 'calendar.event.changed' THEN CASE p_payload->>'context'||'.'||(p_payload->>'change')
+        WHEN 'appointment.rescheduled' THEN 'Appointment rescheduled'
+        WHEN 'appointment.cancelled' THEN 'Appointment cancelled'
+        WHEN 'class_session.rescheduled' THEN 'Class session rescheduled'
+        WHEN 'class_session.cancelled' THEN 'Class session cancelled'
+        WHEN 'study_group.scheduled' THEN 'Study group session scheduled'
+        WHEN 'study_group.rescheduled' THEN 'Study group session rescheduled'
+        WHEN 'study_group.cancelled' THEN 'Study group session cancelled'
+        WHEN 'organization_event.rescheduled' THEN 'Event rescheduled'
+        WHEN 'organization_event.cancelled' THEN 'Event cancelled'
+        WHEN 'organization_event.invited' THEN 'Event invitation' END
+      WHEN 'conference.class.clash' THEN 'Class clashes with your conference'
+      WHEN 'study_group.invited' THEN 'Study group invitation'
+      WHEN 'study_group.permission.requested' THEN 'Your permission is needed for a study group'
+      WHEN 'study_group.permission.granted' THEN 'You can take part in a study group'
+      WHEN 'attendance.excuse.reviewed' THEN CASE p_payload->>'decision'
+        WHEN 'approved' THEN 'Absence excuse approved'
+        WHEN 'denied' THEN 'Absence excuse declined' END
+      WHEN 'attendance.notice.acknowledged' THEN 'Absence notice acknowledged'
+      WHEN 'attendance.absence.recorded' THEN 'Absence recorded'
+      WHEN 'attendance.letter.sent' THEN 'Attendance letter'
+      WHEN 'enrollment.changed' THEN CASE p_payload->>'state'
+        WHEN 'active' THEN 'Enrollment confirmed'
+        WHEN 'withdrawn' THEN 'Enrollment withdrawn'
+        WHEN 'transferred' THEN 'Enrollment transferred'
+        WHEN 'completed' THEN 'Enrollment completed'
+        WHEN 'cancelled' THEN 'Enrollment cancelled' END
+      WHEN 'admission.application.submitted' THEN 'New application to review'
+      WHEN 'admission.decided' THEN 'Admission decision'
+      WHEN 'admission.offer.responded' THEN CASE p_payload->>'state'
+        WHEN 'accepted' THEN 'Admission offer accepted'
+        WHEN 'declined' THEN 'Admission offer declined' END
+      WHEN 'admission.offer.changed' THEN CASE p_payload->>'state'
+        WHEN 'expired' THEN 'Admission offer expired'
+        WHEN 'withdrawn' THEN 'Admission offer withdrawn' END
+      WHEN 'admission.information.requested' THEN 'More information needed for an application'
+      WHEN 'requirement.changed' THEN CASE p_payload->>'state'
+        WHEN 'satisfied' THEN 'Program requirement met'
+        WHEN 'waived' THEN 'Program requirement waived'
+        WHEN 'cancelled' THEN 'Program requirement removed'
+        WHEN 'expired' THEN 'Program requirement expired' END
+      WHEN 'assessment.scorer.appointed' THEN 'You were asked to score an assessment'
+      WHEN 'assessment.access.granted' THEN 'An assessment is open to you'
+      WHEN 'health.update.submitted' THEN CASE p_payload->>'stage'
+        WHEN 'overdue' THEN 'Health update still waiting'
+        WHEN 'unattended' THEN 'Health update not reviewed'
+        ELSE 'Health update to review' END
+      WHEN 'health.update.reviewed' THEN CASE p_payload->>'state'
+        WHEN 'accepted' THEN 'Health update accepted'
+        WHEN 'returned' THEN 'Health update returned' END
+      WHEN 'health.visit.recorded' THEN 'Health visit recorded'
+      WHEN 'support.referral.submitted' THEN CASE p_payload->>'stage'
+        WHEN 'overdue' THEN 'Support referral still waiting'
+        WHEN 'unattended' THEN 'Support referral not taken up'
+        ELSE 'New support referral' END
+      WHEN 'support.referral.answered' THEN CASE p_payload->>'state'
+        WHEN 'accepted' THEN 'Support referral accepted'
+        WHEN 'declined' THEN 'Support referral declined'
+        WHEN 'completed' THEN 'Support referral completed' END
+      WHEN 'custody.release.requested' THEN CASE p_payload->>'stage'
+        WHEN 'overdue' THEN 'Custody hold request still waiting'
+        WHEN 'unattended' THEN 'Custody hold request not reviewed'
+        ELSE 'Custody hold request to review' END
+      WHEN 'custody.release.decided' THEN CASE p_payload->>'state'
+        WHEN 'approved' THEN 'Custody hold lifted'
+        WHEN 'declined' THEN 'Custody hold kept' END
+      END
+    WHEN p_kind='academic' THEN CASE p_payload->>'source'
+      WHEN 'report_card' THEN CASE p_payload->>'event'
+        WHEN 'published' THEN 'Report card published'
+        WHEN 'corrected' THEN 'Report card corrected' END
+      WHEN 'learning_credential' THEN CASE p_payload->>'event'
+        WHEN 'issued' THEN 'Credential issued'
+        WHEN 'reissued' THEN 'Credential replaced'
+        WHEN 'revoked' THEN 'Credential revoked' END
+      WHEN 'grade' THEN CASE p_payload->>'event'
+        WHEN 'feedback' THEN 'New feedback'
+        WHEN 'missing' THEN 'Missing work'
+        WHEN 'corrected' THEN 'Grade updated'
+        WHEN 'released' THEN CASE WHEN p_payload->>'hasFeedback'='true'
+          THEN 'Grade and feedback released' ELSE 'Grade released' END
+        END
+      END
+  END
+$function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_class(p_kind text, p_payload jsonb)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+  SELECT CASE
+    WHEN p_kind='other' AND p_payload->>'event' IN (
+      'account.sign_in.new_device','account.sessions.revoked_by_administrator')
+      THEN 'security'
+    WHEN p_kind='academic' AND p_payload->>'source'='grade' THEN
+      CASE WHEN p_payload->>'event'='missing' THEN 'action_required' ELSE 'activity' END
+    WHEN p_kind='academic' AND p_payload->>'source' IN ('report_card','learning_credential')
+      THEN 'transactional'
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'transactional'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN 'action_required'
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'action_required'
+    WHEN p_kind='academic' AND p_payload->>'source'='work_reopened' THEN 'action_required'
+    WHEN p_kind='reminder' AND p_payload->>'source'='launch_approval' THEN 'action_required'
+    WHEN p_kind='reminder' AND p_payload->>'source'='site_compliance' THEN 'action_required'
+    WHEN p_kind='message' AND p_payload->>'source' IN ('private_class_message','private_message','safety_alert_reply') THEN 'activity'
+    WHEN p_kind='workflow' AND p_payload->>'event'='message.reported' THEN 'action_required'
+    WHEN p_kind='announcement' AND p_payload->>'source'='class_announcement' THEN 'activity'
+    WHEN p_kind='safety' AND p_payload->>'source' IN ('organization_alert','safety_alert','safeguarding_report') THEN 'emergency'
+    WHEN p_kind='workflow' THEN CASE p_payload->>'event'
+      WHEN 'calendar.event.changed' THEN 'action_required'
+      WHEN 'conference.class.clash' THEN 'action_required'
+      WHEN 'study_group.invited' THEN 'action_required'
+      WHEN 'study_group.permission.requested' THEN 'action_required'
+      WHEN 'study_group.permission.granted' THEN 'action_required'
+      WHEN 'attendance.absence.recorded' THEN 'action_required'
+      WHEN 'attendance.letter.sent' THEN 'transactional'
+      WHEN 'attendance.excuse.reviewed' THEN 'transactional'
+      WHEN 'attendance.notice.acknowledged' THEN 'transactional'
+      WHEN 'enrollment.changed' THEN 'transactional'
+      WHEN 'purchase.fulfilled' THEN 'transactional'
+      WHEN 'purchase.refunded' THEN 'transactional'
+      WHEN 'admission.application.submitted' THEN 'action_required'
+      WHEN 'admission.decided' THEN 'transactional'
+      WHEN 'admission.offer.responded' THEN 'action_required'
+      WHEN 'admission.offer.changed' THEN 'transactional'
+      WHEN 'admission.information.requested' THEN 'action_required'
+      WHEN 'requirement.changed' THEN 'transactional'
+      WHEN 'assessment.scorer.appointed' THEN 'action_required'
+      WHEN 'assessment.access.granted' THEN 'action_required'
+      WHEN 'health.update.submitted' THEN 'action_required'
+      WHEN 'health.visit.recorded' THEN 'action_required'
+      WHEN 'support.referral.submitted' THEN 'action_required'
+      WHEN 'custody.release.requested' THEN 'action_required'
+      WHEN 'health.update.reviewed' THEN 'transactional'
+      WHEN 'support.referral.answered' THEN 'transactional'
+      WHEN 'custody.release.decided' THEN 'transactional'
+      END
+  END
+$function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_email_purpose(p_kind text, p_payload jsonb)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+  SELECT CASE
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'learning'
+    WHEN p_kind='academic' AND p_payload->>'source'='work_reopened' THEN 'learning'
+    WHEN p_kind='reminder' AND p_payload->>'source'='launch_approval' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='site_compliance' THEN 'schedule'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN ('calendar.event.changed','conference.class.clash') THEN 'schedule'
+    WHEN p_kind='message' AND p_payload->>'source' IN ('private_class_message','private_message','safety_alert_reply') THEN 'communications'
+    WHEN p_kind='workflow' AND p_payload->>'event'='message.reported' THEN 'communications'
+    WHEN p_kind='announcement' AND p_payload->>'source'='class_announcement' THEN 'communications'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN ('purchase.fulfilled','purchase.refunded') THEN 'purchases'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN (
+      'attendance.excuse.reviewed','attendance.notice.acknowledged',
+      'attendance.absence.recorded','attendance.letter.sent','enrollment.changed',
+      'admission.application.submitted','admission.decided','admission.offer.responded',
+      'admission.offer.changed','admission.information.requested','requirement.changed',
+      'assessment.scorer.appointed','assessment.access.granted',
+      'health.update.submitted','health.update.reviewed','health.visit.recorded',
+      'support.referral.submitted','support.referral.answered',
+      'custody.release.requested','custody.release.decided',
+      'study_group.invited','study_group.permission.requested','study_group.permission.granted') THEN 'learning'
+    WHEN p_kind='academic' AND p_payload->>'source' IN (
+      'report_card','learning_credential','grade') THEN 'learning'
+  END
+$function$;
+
+CREATE FUNCTION becomuna_auth.exit_reason_kind(p_reason text)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog, pg_temp AS $$
+  SELECT CASE WHEN p_reason IN ('transfer_district', 'transfer_state', 'transfer_other_state', 'transfer_private') THEN 'transferred'
+    WHEN p_reason IN ('home_school', 'left_country', 'dropped_out', 'illness', 'expelled', 'aged_out', 'deceased', 'other', 'unknown') THEN 'withdrawn' END
+$$;
+
+CREATE FUNCTION becomuna_auth.require_exit_reader(p_operation uuid)
+RETURNS void LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_workspace_operation(p_operation);
+  IF NOT becomuna_auth.has_role_permission(p_operation, NULL, NULL, 'write_enrollment') THEN
+    RAISE EXCEPTION 'enrollment access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+END $$;
+
+CREATE FUNCTION becomuna_auth.exit_codes(p_operation uuid)
+RETURNS TABLE(id uuid, code text, name text, standard_reason text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+BEGIN
+  IF NOT becomuna_auth.has_role_permission(p_operation, NULL, NULL, 'write_catalog') THEN
+    PERFORM becomuna_auth.require_exit_reader(p_operation);
+  END IF;
+  PERFORM becomuna_auth.require_workspace_operation(p_operation);
+  RETURN QUERY SELECT c.id, c.code, c.name, c.standard_reason FROM exit_codes c
+    WHERE c.operation_id = p_operation AND c.retired_at IS NULL ORDER BY c.code, c.id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.create_exit_code(p_session uuid, p_digest text, p_id uuid, p_operation uuid, p_code text, p_name text, p_reason text)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
+  held exit_codes%ROWTYPE; v_code text := upper(btrim(p_code)); v_name text := btrim(p_name);
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('exit-codes:' || p_operation::text, 0));
+  SELECT * INTO held FROM exit_codes WHERE id = p_id;
+  IF FOUND THEN
+    IF (held.operation_id, held.code, held.name, held.standard_reason) IS DISTINCT FROM (p_operation, v_code, v_name, p_reason) THEN
+      RAISE EXCEPTION 'exit code replay conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN held.id;
+  END IF;
+  IF EXISTS (SELECT 1 FROM exit_codes c WHERE c.operation_id = p_operation AND c.code = v_code AND c.retired_at IS NULL) THEN
+    RAISE EXCEPTION 'exit code is already in use' USING ERRCODE='check_violation';
+  END IF;
+  IF (SELECT count(*) FROM exit_codes c WHERE c.operation_id = p_operation AND c.retired_at IS NULL) >= 100 THEN
+    RAISE EXCEPTION 'exit code limit reached' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO exit_codes(id, operation_id, code, name, standard_reason, created_by) VALUES (p_id, p_operation, v_code, v_name, p_reason, v_actor);
+  PERFORM becomuna_auth.office_audit(p_session, v_actor, 'exit_code.created', 'exit_code', p_id, jsonb_build_object('code', v_code, 'reason', p_reason));
+  RETURN p_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.retire_exit_code(p_session uuid, p_digest text, p_id uuid)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid; v_operation uuid;
+BEGIN
+  SELECT c.operation_id INTO v_operation FROM exit_codes c WHERE c.id = p_id;
+  v_actor := becomuna_auth.require_operation_actor(p_session, p_digest, v_operation, NULL, NULL, 'write_catalog');
+  UPDATE exit_codes SET retired_at = clock_timestamp(), retired_by = v_actor WHERE id = p_id AND retired_at IS NULL;
+  IF FOUND THEN
+    PERFORM becomuna_auth.office_audit(p_session, v_actor, 'exit_code.retired', 'exit_code', p_id, '{}');
+  END IF;
+  RETURN p_id;
+END $$;
+
+-- Sets or corrects why someone left. A code brings its own standard reason.
+CREATE FUNCTION becomuna_auth.set_enrollment_exit_reason(p_session uuid, p_digest text, p_enrollment uuid, p_reason text, p_code uuid)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid; dep deployments%ROWTYPE; held enrollment_exits%ROWTYPE; v_code exit_codes%ROWTYPE; v_reason text := p_reason;
+BEGIN
+  SELECT d.* INTO dep FROM enrollments e JOIN deployments d ON d.id = e.deployment_id WHERE e.id = p_enrollment;
+  v_actor := becomuna_auth.require_operation_actor(p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_enrollment');
+  SELECT * INTO held FROM enrollment_exits x WHERE x.enrollment_id = p_enrollment FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'enrollment access denied' USING ERRCODE='insufficient_privilege'; END IF;
+  IF p_code IS NOT NULL THEN
+    SELECT * INTO v_code FROM exit_codes c WHERE c.id = p_code AND c.operation_id = dep.operation_id;
+    v_reason := v_code.standard_reason;
+  END IF;
+  IF v_reason IS NOT NULL AND (held.standard_reason, held.exit_code_id) IS NOT DISTINCT FROM (v_reason, p_code) THEN RETURN held.id; END IF;
+  IF v_reason IS NULL OR v_code.retired_at IS NOT NULL OR becomuna_auth.exit_reason_kind(v_reason) IS DISTINCT FROM held.kind THEN
+    RAISE EXCEPTION 'exit reason is not valid' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE enrollment_exits x SET standard_reason = v_reason, exit_code_id = p_code WHERE x.id = held.id;
+  PERFORM becomuna_auth.office_audit(p_session, v_actor, 'enrollment_exit.reason_set', 'enrollment_exit', held.id, jsonb_build_object(
+    'from', held.standard_reason, 'fromCodeId', held.exit_code_id, 'to', v_reason, 'toCodeId', p_code));
+  RETURN held.id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.end_program_enrollment_with_reason(p_session uuid, p_digest text, p_enrollment uuid, p_exit uuid, p_reason text, p_code uuid, p_note text, p_destination text)
+RETURNS TABLE(exit_id uuid, enrollment_id uuid, state text, classes_ended integer, ended_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+DECLARE done record; held enrollment_exits%ROWTYPE; v_reason text := p_reason; v_operation uuid; before boolean;
+BEGIN
+  IF p_code IS NOT NULL THEN
+    SELECT d.operation_id INTO v_operation FROM enrollments e JOIN deployments d ON d.id = e.deployment_id WHERE e.id = p_enrollment;
+    SELECT c.standard_reason INTO v_reason FROM exit_codes c WHERE c.id = p_code AND c.operation_id = v_operation;
+  END IF;
+  before := EXISTS (SELECT 1 FROM enrollment_exits x WHERE x.id = p_exit);
+  -- Refuses anyone who may not end it, before saying anything about the reason.
+  PERFORM becomuna_auth.require_operation_actor(p_session, p_digest, d.operation_id, d.id, NULL, 'write_enrollment')
+    FROM enrollments e JOIN deployments d ON d.id = e.deployment_id WHERE e.id = p_enrollment;
+  IF becomuna_auth.exit_reason_kind(v_reason) IS NULL THEN
+    RAISE EXCEPTION 'exit reason is not valid' USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO done FROM becomuna_auth.end_program_enrollment(p_session, p_digest, p_enrollment, p_exit,
+    becomuna_auth.exit_reason_kind(v_reason), p_note, p_destination);
+  -- A retry never undoes a later correction.
+  SELECT * INTO held FROM enrollment_exits x WHERE x.id = p_exit;
+  IF NOT before AND held.standard_reason IS NULL THEN
+    PERFORM becomuna_auth.set_enrollment_exit_reason(p_session, p_digest, p_enrollment, v_reason, p_code);
+  END IF;
+  RETURN QUERY SELECT done.exit_id, done.enrollment_id, done.state, done.classes_ended, done.ended_at;
+END $$;
+
+CREATE FUNCTION becomuna_auth.enrollment_exit_reason(p_enrollment uuid)
+RETURNS TABLE(standard_reason text, exit_code_id uuid, code text, code_name text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT x.standard_reason, c.id, c.code, c.name FROM becomuna_auth.enrollment_exit_readback(p_enrollment) r
+    JOIN enrollment_exits x ON x.enrollment_id = r.enrollment_id LEFT JOIN exit_codes c ON c.id = x.exit_code_id
+$$;
+
+CREATE FUNCTION becomuna_auth.school_exits(p_operation uuid, p_from date, p_to date, p_view text, p_limit integer, p_offset integer)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_zone text := becomuna_auth.school_office_timezone(p_operation); v_coded boolean;
+BEGIN
+  PERFORM becomuna_auth.require_exit_reader(p_operation);
+  IF p_from IS NULL OR p_to IS NULL OR p_to < p_from OR p_to - p_from > 400 THEN
+    RAISE EXCEPTION 'exit report dates are not valid' USING ERRCODE='check_violation';
+  END IF;
+  v_coded := EXISTS (SELECT 1 FROM exit_codes c WHERE c.operation_id = p_operation AND c.retired_at IS NULL);
+  RETURN (WITH gone AS (
+      SELECT x.*, e.person_id, d.id AS deployment_id, d.name AS program, p.given_name, p.family_name, (e.ends_at AT TIME ZONE v_zone)::date AS left_on,
+        c.code, c.name AS code_name, x.standard_reason IS NULL OR (v_coded AND x.exit_code_id IS NULL) AS needs_reason,
+        (SELECT ap.grade_level FROM academic_placements ap WHERE ap.enrollment_id = e.id ORDER BY ap.valid_from DESC, ap.id LIMIT 1) AS grade
+        FROM enrollment_exits x JOIN enrollments e ON e.id = x.enrollment_id JOIN deployments d ON d.id = e.deployment_id AND d.operation_id = p_operation
+        JOIN persons p ON p.id = e.person_id LEFT JOIN exit_codes c ON c.id = x.exit_code_id
+       WHERE (e.ends_at AT TIME ZONE v_zone)::date BETWEEN p_from AND p_to
+    ), shown AS (SELECT * FROM gone WHERE p_view <> 'needs_reason' OR needs_reason
+    ), page AS (SELECT * FROM shown ORDER BY left_on DESC, family_name, given_name, id LIMIT greatest(1, least(p_limit, 100)) OFFSET greatest(0, p_offset))
+    SELECT jsonb_build_object('total', (SELECT count(*) FROM shown), 'needsReason', (SELECT count(*) FROM gone WHERE needs_reason),
+      'items', coalesce(jsonb_agg(jsonb_build_object('enrollmentId', g.enrollment_id, 'learnerId', g.person_id, 'givenName', g.given_name,
+        'familyName', g.family_name, 'gradeLevel', g.grade, 'programName', g.program, 'leftOn', g.left_on, 'kind', g.kind,
+        'standardReason', g.standard_reason, 'code', g.code, 'codeName', g.code_name, 'destination', g.destination, 'needsReason', g.needs_reason)
+        ORDER BY g.left_on DESC, g.family_name, g.given_name, g.id), '[]'::jsonb)) FROM page g);
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.office_audit(uuid, uuid, text, text, uuid, jsonb),
+  becomuna_auth.school_attendance_counts(uuid),
+  becomuna_auth.attendance_letter_levels(uuid),
+  becomuna_auth.create_attendance_letter_level(uuid, text, uuid, uuid, text, text, integer, text),
+  becomuna_auth.retire_attendance_letter_level(uuid, text, uuid),
+  becomuna_auth.attendance_letters_due_rows(uuid),
+  becomuna_auth.attendance_letters_due(uuid, integer, integer),
+  becomuna_auth.send_attendance_letters(uuid, text, uuid, uuid[], uuid[], uuid[]),
+  becomuna_auth.attendance_letters(uuid, text, text, integer, integer),
+  becomuna_auth.attendance_letter_writer(uuid, text, uuid),
+  becomuna_auth.record_attendance_letter_delivery(uuid, text, uuid, uuid, text, text, date),
+  becomuna_auth.remove_attendance_letter(uuid, text, uuid, text),
+  becomuna_auth.my_attendance_letters(uuid, text, uuid),
+  becomuna_auth.exit_reason_kind(text),
+  becomuna_auth.require_exit_reader(uuid),
+  becomuna_auth.exit_codes(uuid),
+  becomuna_auth.create_exit_code(uuid, text, uuid, uuid, text, text, text),
+  becomuna_auth.retire_exit_code(uuid, text, uuid),
+  becomuna_auth.set_enrollment_exit_reason(uuid, text, uuid, text, uuid),
+  becomuna_auth.end_program_enrollment_with_reason(uuid, text, uuid, uuid, text, uuid, text, text),
+  becomuna_auth.enrollment_exit_reason(uuid),
+  becomuna_auth.school_exits(uuid, date, date, text, integer, integer)
+  FROM PUBLIC, becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.attendance_letter_levels(uuid),
+  becomuna_auth.create_attendance_letter_level(uuid, text, uuid, uuid, text, text, integer, text),
+  becomuna_auth.retire_attendance_letter_level(uuid, text, uuid),
+  becomuna_auth.attendance_letters_due(uuid, integer, integer),
+  becomuna_auth.send_attendance_letters(uuid, text, uuid, uuid[], uuid[], uuid[]),
+  becomuna_auth.attendance_letters(uuid, text, text, integer, integer),
+  becomuna_auth.record_attendance_letter_delivery(uuid, text, uuid, uuid, text, text, date),
+  becomuna_auth.remove_attendance_letter(uuid, text, uuid, text),
+  becomuna_auth.my_attendance_letters(uuid, text, uuid),
+  becomuna_auth.exit_codes(uuid),
+  becomuna_auth.create_exit_code(uuid, text, uuid, uuid, text, text, text),
+  becomuna_auth.retire_exit_code(uuid, text, uuid),
+  becomuna_auth.set_enrollment_exit_reason(uuid, text, uuid, text, uuid),
+  becomuna_auth.end_program_enrollment_with_reason(uuid, text, uuid, uuid, text, uuid, text, text),
+  becomuna_auth.enrollment_exit_reason(uuid),
+  becomuna_auth.school_exits(uuid, date, date, text, integer, integer)
+  TO becomuna_app;
 
 COMMIT;

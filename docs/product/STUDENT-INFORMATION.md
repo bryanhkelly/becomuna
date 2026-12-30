@@ -32,9 +32,26 @@ The next rules need migration `0230-safety-roles-and-reporting` ([log](../develo
 - A manager of the organization gives three roles, for the whole organization or one program: safeguarding team (safety reports, cases and custody holds), health staff (health updates and visits) and support coordinator (support referrals and plans). Each opens only its own records. These and the finance role go only to adults: a birth date in one of the organization's program profiles must show it, and dates that disagree, a date held only by another organization or no date at all are refused. Who gave the role is kept.
 - A program takes safety reports only while safety reporting is on. A manager of the organization turns it on once two people who can sign in are on the program's safeguarding team, recording who reviewed its reporting duties and emergency procedures, in which role and when. Turning it off stops new reports; the team keeps the ones it has.
 
+The next rules need migration `0267-student-care-records` ([log](../development/log/2026-12/2026-12-30-student-care-records.md)):
+
+- **Behavior.** Support staff record what one student did, what the school did about it, and each family contact. An incident is finished only after an action is recorded, and "No further action" is one. Nothing is added to a finished incident. One recorded by mistake comes off the record with a reason. Nobody sees or records incidents about their own child. Families do not see incidents on their pages; the school tells them.
+- **Allergies and conditions.** Health staff add each alert, say what to do, and choose whether the front desk sees it. The desk sees only those alerts, never the rest of the health record.
+- **Immunizations.** Each school enters the immunizations its own state requires, with the number of doses and the grades. A student is complete, exempt, due by a date, or missing. An exemption or due date stops counting the day after it ends. A student whose grade is unknown is held to every requirement. Correcting a record keeps the earlier one.
+- **Medicine.** Health staff record a signed permission: the medicine, dose, instructions, who signed and its dates, for at most 400 days. A dose needs a permission that covers its time, and is refused if it is sooner than the hours allowed between doses. A dose refused or missed needs a reason. A mistaken dose comes off the record with a reason.
+- **Families.** A guardian whose current authority covers health reads the alerts, immunizations and medicine each school holds for their child. They cannot change them; they send a health update instead.
+
+Leaving a program needs migration `0268-attendance-letters-and-exit-codes` ([log](../development/log/2026-12/2026-12-30-attendance-letters-and-exit-codes.md)) for these rules:
+
+- Staff choose why a student left from a standard list, the same at every school. The reason says whether the student transferred, and a transfer names the new school.
+- A school enters its own state's withdrawal codes and the standard reason each one means. Becomuna supplies no state's codes. Staff then choose the code, which brings its reason.
+- Codes are retired, not edited, and a student who left keeps the code used. A reason or code can be corrected later, but a transfer cannot become a withdrawal.
+- The School year page lists who left in a period and who has no reason, or no code when the school has codes.
+
 ## Lifecycle
 
 Create academic context and student placement; manage authorized corrections, conference booking/preparation/completion and restricted care lifecycle. A registrar proposes, authorizes, invites and records a field trip; a guardian signs or declines; a learner sees assigned trips. A guardian sends a health update for registrar review. A guardian requests a records transfer to a named destination; the registrar records the secure handoff. A registrar issues a diploma from an approved graduation decision and may revoke it with a reason.
+
+At year end a registrar moves whole grades to the next school year: promote, keep in the same grade, graduate or leave out, with exceptions for single students. The request names each student and the grade the registrar saw; if any has changed, nobody is moved. Promoting and keeping place the student in the next year on the same enrollment from its first day. Graduating completes the enrollment, from the year's last day and once the student has no open class; it does not approve graduation or issue a diploma. The whole rollover can be undone until the new year has attendance or one of its students has changed. This needs migration `0266-school-year-rollover`.
 
 ## Authorization
 

@@ -277,6 +277,7 @@ export async function notificationContexts(
   }
 
   const aboutChild = from(
+    'attendance.letter.sent',
     'health.update.reviewed',
     'health.visit.recorded',
     'study_group.permission.requested',

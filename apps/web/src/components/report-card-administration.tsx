@@ -14,7 +14,7 @@ import { useMemo, useState } from 'react';
 import { gradeCategoryFields } from './grade-category-fields.js';
 import { OperationForm, formText } from './operation-form.js';
 import { ScopeSelector } from './record-selectors.js';
-import { createApi, unwrap } from '../lib/api.js';
+import { createApi, unwrap, unwrapOptional } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { schoolCalendarRange } from '../lib/school-calendar.js';
@@ -579,6 +579,9 @@ function ClassCheckpoints({
   );
 }
 
+/** The program does not keep official student records. */
+class OfficialRecordsOff extends Error {}
+
 export function ReportCardAdministration({
   operationId,
   organizationId,
@@ -615,8 +618,8 @@ export function ReportCardAdministration({
       if (!allowed)
         return Promise.resolve({ items: [] as Period[], complete: true });
       return iterateCollection<Period>(
-        async (cursor) =>
-          unwrap(
+        async (cursor) => {
+          const page = unwrapOptional(
             await client.GET('/api/v1/grading-periods', {
               headers,
               signal,
@@ -628,12 +631,25 @@ export function ReportCardAdministration({
                 },
               },
             }),
-          ),
+          );
+          // Nothing to find: official records are off for this program.
+          if (!page) throw new OfficialRecordsOff();
+          return page;
+        },
         { maxPages: 20, signal },
       );
     },
   );
   if (!allowed) return null;
+  if (periods.error instanceof OfficialRecordsOff)
+    return (
+      <Panel title="Report card grading calendar">
+        <EmptyState
+          title="Official records are off"
+          description="Report cards need official student records. An organization administrator can turn them on in the organization settings."
+        />
+      </Panel>
+    );
   const rows = periods.data?.items ?? [];
   const optionalInstant = (value: unknown) =>
     formText(value) ? new Date(formText(value)).toISOString() : null;

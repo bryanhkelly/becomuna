@@ -33,6 +33,20 @@ const siteRoster = collectionSchemaOf(
       nullable: true,
     },
     canRecord: { type: 'boolean' },
+    /** What the front desk recorded that touches this class, if anything. */
+    desk: {
+      ...recordSchemaOf({
+        kind: { type: 'string', enum: ['arrival', 'departure'] },
+        at: { type: 'string', format: 'date-time' },
+        backAt: { type: 'string', format: 'date-time', nullable: true },
+        excused: { type: 'boolean' },
+        suggested: {
+          type: 'string',
+          enum: ['absent', 'excused', 'late', 'partial'],
+        },
+      }),
+      nullable: true,
+    },
   }),
 );
 

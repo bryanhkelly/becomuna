@@ -9,6 +9,13 @@ import { ApiRequestError } from '../../lib/api-error.js';
 import { unwrap } from '../../lib/api.js';
 import { formatDateTime } from '../../lib/format.js';
 import { useSdkQuery } from '../../lib/query.js';
+import {
+  exitChoices,
+  exitReasons,
+  isTransfer,
+  readExitChoice,
+} from '../../lib/school-letters.js';
+import { useExitCodes } from '../../lib/use-exit-codes.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from '../operation-form.js';
 
@@ -24,7 +31,8 @@ export function EndEnrollment({
   programName: string;
   refresh: () => Promise<void>;
 }) {
-  const { client, headers } = useScopedSdk();
+  const { client, headers, session } = useScopedSdk();
+  const codes = useExitCodes(session?.workspace.operationId || '');
   return (
     <DisclosureSection
       title="End this enrollment"
@@ -38,17 +46,23 @@ export function EndEnrollment({
           other records are kept. It cannot be undone: to return, {learner}{' '}
           enrolls again.
         </Notice>
+        {codes.error ? (
+          <Notice tone="attention">
+            Your state’s codes could not be read, so only standard reasons are
+            offered. Reload the page to try again.
+          </Notice>
+        ) : null}
         <OperationForm
           fields={[
             {
-              name: 'kind',
-              label: 'What happened',
+              name: 'why',
+              label: 'Why they are leaving',
+              description: codes.data?.length
+                ? 'Your state’s codes are first.'
+                : 'A standard reason, used in reports.',
               type: 'select',
               required: true,
-              options: [
-                { value: 'withdrawn', label: 'Withdrew' },
-                { value: 'transferred', label: 'Moved to another school' },
-              ],
+              options: exitChoices(codes.data ?? []),
             },
             {
               name: 'destination',
@@ -57,14 +71,18 @@ export function EndEnrollment({
               validate: (value, values) => {
                 const text = formText(value).trim();
                 if (text.length > 200) return 'Use 200 characters or fewer.';
-                return values['kind'] === 'transferred' && !text
+                const why = readExitChoice(
+                  formText(values['why']),
+                  codes.data ?? [],
+                );
+                return why && isTransfer(why.reason) && !text
                   ? 'Enter the new school.'
                   : undefined;
               },
             },
             {
               name: 'reason',
-              label: 'Reason',
+              label: 'Notes',
               type: 'textarea',
               required: true,
               description: 'Kept on the enrollment. Families do not see it.',
@@ -79,20 +97,18 @@ export function EndEnrollment({
           successLabel="Enrollment ended."
           refresh={[refresh]}
           onSubmit={async (values) => {
-            const kind = formText(values.kind);
-            if (kind !== 'withdrawn' && kind !== 'transferred')
-              throw new Error('Choose what happened.');
+            const why = readExitChoice(formText(values.why), codes.data ?? []);
+            if (!why) throw new Error('Choose why they are leaving.');
             return unwrap(
               await client.POST('/api/v1/enrollments/{enrollmentId}/exit', {
                 headers,
                 params: { path: { enrollmentId } },
                 body: {
-                  kind,
+                  ...why.body,
                   reason: formText(values.reason).trim(),
-                  destination:
-                    kind === 'transferred'
-                      ? formText(values.destination).trim()
-                      : null,
+                  destination: isTransfer(why.reason)
+                    ? formText(values.destination).trim()
+                    : null,
                   idempotencyKey: values.idempotencyKey,
                 },
               }),
@@ -112,7 +128,8 @@ export function EnrollmentExit({
   enrollmentId: string;
   ended: boolean;
 }) {
-  const { client, headers, scopeKey } = useScopedSdk();
+  const { client, headers, scopeKey, session } = useScopedSdk();
+  const codes = useExitCodes(ended ? session?.workspace.operationId || '' : '');
   const exit = useSdkQuery(
     `${scopeKey}:enrollment-exit:${enrollmentId}:${ended}`,
     async (signal) => {
@@ -156,7 +173,15 @@ export function EnrollmentExit({
                 ? `Moved to ${exit.data.destination ?? 'another school'}`
                 : 'Withdrew',
           },
-          { label: 'Reason', value: exit.data.reason },
+          {
+            label: 'Reason',
+            value: exit.data.code
+              ? `${exit.data.code.code}: ${exit.data.code.name}`
+              : exit.data.standardReason
+                ? exitReasons[exit.data.standardReason]
+                : 'Missing',
+          },
+          { label: 'Notes', value: exit.data.reason },
           { label: 'Classes ended', value: String(exit.data.classesEnded) },
           {
             label: 'Recorded',
@@ -164,6 +189,40 @@ export function EnrollmentExit({
           },
         ]}
       />
+      <DisclosureSection
+        title={exit.data.standardReason ? 'Correct the reason' : 'Add a reason'}
+        headingLevel="h4"
+      >
+        <OperationForm
+          compact
+          fields={[
+            {
+              name: 'why',
+              label: 'Why they left',
+              type: 'select',
+              required: true,
+              options: exitChoices(codes.data ?? [], exit.data.kind),
+            },
+          ]}
+          submitLabel="Save reason"
+          successLabel="Reason saved."
+          refresh={[exit.refetch]}
+          onSubmit={async (values) => {
+            const why = readExitChoice(formText(values.why), codes.data ?? []);
+            if (!why) throw new Error('Choose why they left.');
+            return unwrap(
+              await client.PUT(
+                '/api/v1/enrollments/{enrollmentId}/exit/reason',
+                {
+                  headers,
+                  params: { path: { enrollmentId } },
+                  body: why.body,
+                },
+              ),
+            );
+          }}
+        />
+      </DisclosureSection>
     </Panel>
   );
 }

@@ -781,13 +781,43 @@
           "name": "name",
           "type": "text",
           "nullable": false
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "operations.id"
+        },
+        {
+          "name": "address",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "phone",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [],
-      "index_candidates": [],
+      "index_candidates": [
+        "operation_id"
+      ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "households_address_length",
+          "kind": "check",
+          "expression": "address IS NULL OR char_length(btrim(address)) BETWEEN 1 AND 300"
+        },
+        {
+          "name": "households_phone_format",
+          "kind": "check",
+          "expression": "phone IS NULL OR phone ~ '^\\+?[0-9() .x-]{7,30}$'"
+        }
+      ]
     },
     "household_memberships": {
       "domain": "01 Foundation",
@@ -843,6 +873,15 @@
           "name": "household_memberships_positive_validity",
           "kind": "check",
           "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        },
+        {
+          "name": "household_memberships_live",
+          "kind": "partial_unique",
+          "columns": [
+            "household_id",
+            "person_id"
+          ],
+          "predicate": "valid_to IS NULL"
         }
       ]
     },
@@ -12951,7 +12990,7 @@
         {
           "name": "consent_id",
           "type": "uuid",
-          "nullable": false,
+          "nullable": true,
           "references": "consents.id"
         },
         {
@@ -12967,6 +13006,50 @@
         {
           "name": "valid_to",
           "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "operations.id"
+        },
+        {
+          "name": "permitted_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "signed_by_name",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "min_hours_between",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "ended_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "ended_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "request_digest",
+          "type": "text",
           "nullable": true
         }
       ],
@@ -12985,6 +13068,16 @@
           "name": "medication_authorizations_positive_validity",
           "kind": "check",
           "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        },
+        {
+          "name": "medication_authorizations_permission",
+          "kind": "check",
+          "expression": "num_nonnulls(consent_id, permitted_by, signed_by_name) > 0"
+        },
+        {
+          "name": "medication_authorizations_min_hours",
+          "kind": "check",
+          "expression": "min_hours_between IS NULL OR min_hours_between BETWEEN 1 AND 168"
         }
       ]
     },
@@ -13025,6 +13118,32 @@
           "name": "details",
           "type": "jsonb",
           "nullable": false
+        },
+        {
+          "name": "outcome",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "removed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "removed_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "removal_reason",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "request_digest",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [],
@@ -13034,7 +13153,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Restricted: explicit need-to-know, scoped access and audited reads"
+      "security": "Restricted: explicit need-to-know, scoped access and audited reads",
+      "structured_constraints": [
+        {
+          "name": "medication_administrations_outcome_allowed",
+          "kind": "check",
+          "expression": "outcome IS NULL OR outcome IN ('given', 'refused', 'missed')"
+        }
+      ]
     },
     "field_trips": {
       "domain": "04 SIS and operations",
@@ -16097,6 +16223,32 @@
             "resolved",
             "closed"
           ]
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "finished_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "finished_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "removal_reason",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "request_digest",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [],
@@ -16113,6 +16265,16 @@
           "name": "incidents_state_allowed",
           "kind": "check",
           "expression": "state IN ('open', 'under_review', 'resolved', 'closed')"
+        },
+        {
+          "name": "incidents_category_allowed",
+          "kind": "check",
+          "expression": "category IS NULL OR category IN ('disruption', 'disrespect', 'bullying', 'fighting', 'property', 'substance', 'weapon', 'technology', 'attendance', 'other')"
+        },
+        {
+          "name": "incidents_removal_reason_length",
+          "kind": "check",
+          "expression": "removal_reason IS NULL OR char_length(removal_reason) BETWEEN 1 AND 500"
         }
       ]
     },
@@ -21746,7 +21908,8 @@
             "promote",
             "retain",
             "advance",
-            "defer"
+            "defer",
+            "graduate"
           ]
         },
         {
@@ -21759,16 +21922,38 @@
           "type": "uuid",
           "nullable": true,
           "references": "document_versions.id"
+        },
+        {
+          "name": "rollover_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "next_grade_level",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "prior_placement_end",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "prior_enrollment_end",
+          "type": "timestamptz",
+          "nullable": true
         }
       ],
       "constraints": [
-        "Same student placement; preserve decision before updating placement."
+        "Same student placement; preserve decision before updating placement.",
+        "rollover_id references school_year_rollovers, added by its forward because that table is created there."
       ],
       "index_candidates": [
         "student_record_id",
         "placement_id",
         "decided_by",
-        "evidence_id"
+        "evidence_id",
+        "rollover_id"
       ],
       "verbs": "decide",
       "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
@@ -21777,7 +21962,7 @@
         {
           "name": "academic_progression_decisions_decision_allowed",
           "kind": "check",
-          "expression": "decision IN ('promote', 'retain', 'advance', 'defer')"
+          "expression": "decision IN ('promote', 'retain', 'advance', 'defer', 'graduate')"
         }
       ]
     },
@@ -27490,6 +27675,26 @@
           "name": "reviewed_at",
           "type": "timestamptz",
           "nullable": true
+        },
+        {
+          "name": "dose_dates",
+          "type": "text[]",
+          "nullable": true
+        },
+        {
+          "name": "exemption",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "superseded_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "request_digest",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [
@@ -27510,6 +27715,11 @@
           "name": "health_compliance_records_state_allowed",
           "kind": "check",
           "expression": "state IN ('pending', 'verified', 'rejected', 'expired')"
+        },
+        {
+          "name": "health_compliance_records_exemption_allowed",
+          "kind": "check",
+          "expression": "exemption IS NULL OR exemption IN ('medical', 'religious', 'personal')"
         }
       ]
     },
@@ -49977,6 +50187,16 @@
           "name": "classes_ended",
           "type": "integer",
           "nullable": false
+        },
+        {
+          "name": "standard_reason",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "exit_code_id",
+          "type": "uuid",
+          "nullable": true
         }
       ],
       "unique": [
@@ -50018,6 +50238,22 @@
             "recorded_by"
           ],
           "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "enrollment_exits_reason_allowed",
+          "kind": "check",
+          "expression": "standard_reason IS NULL OR standard_reason IN ('transfer_district', 'transfer_state', 'transfer_other_state', 'transfer_private', 'home_school', 'left_country', 'dropped_out', 'illness', 'expelled', 'aged_out', 'deceased', 'other', 'unknown')"
+        },
+        {
+          "name": "enrollment_exits_exit_code_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "exit_code_id"
+          ],
+          "target_table": "exit_codes",
           "target_columns": [
             "id"
           ]
@@ -51979,6 +52215,11 @@
           "name": "recorded_by",
           "type": "uuid",
           "nullable": false
+        },
+        {
+          "name": "emergency_contact_id",
+          "type": "uuid",
+          "nullable": true
         }
       ],
       "structured_constraints": [
@@ -52026,6 +52267,17 @@
             "recorded_by"
           ],
           "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "absence_contacts_emergency_contact_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "emergency_contact_id"
+          ],
+          "target_table": "emergency_contacts",
           "target_columns": [
             "id"
           ]
@@ -53053,6 +53305,1139 @@
       "verbs": "Request, remind, withdraw, answer, decline",
       "history": "An answer never changes; a withdrawn request is kept",
       "security": "No direct table access; written only by governed functions"
+    },
+    "emergency_contacts": {
+      "domain": "04 SIS and operations",
+      "meaning": "Someone a program calls about a student when no guardian answers",
+      "introduced_by_forward": "0265-school-office-records.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "learner_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "given_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "family_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "relationship",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "phone",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "other_phone",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "call_order",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "pickup_authorization_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "added_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "added_by_family",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "ended_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "ended_by",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "emergency_contacts_names",
+          "kind": "check",
+          "expression": "char_length(btrim(given_name)) BETWEEN 1 AND 100 AND char_length(btrim(family_name)) BETWEEN 1 AND 100 AND char_length(btrim(relationship)) BETWEEN 1 AND 60"
+        },
+        {
+          "name": "emergency_contacts_phones",
+          "kind": "check",
+          "expression": "phone ~ '^\\+?[0-9() .x-]{7,30}$' AND (other_phone IS NULL OR other_phone ~ '^\\+?[0-9() .x-]{7,30}$')"
+        },
+        {
+          "name": "emergency_contacts_order",
+          "kind": "check",
+          "expression": "call_order > 0"
+        },
+        {
+          "name": "emergency_contacts_ended",
+          "kind": "check",
+          "expression": "num_nonnulls(ended_at, ended_by) IN (0, 2)"
+        },
+        {
+          "name": "emergency_contacts_operation_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "operation_id"
+          ],
+          "target_table": "operations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "emergency_contacts_learner_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "learner_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "emergency_contacts_pickup_authorization_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "pickup_authorization_id"
+          ],
+          "target_table": "pickup_authorizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "emergency_contacts_added_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "added_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "emergency_contacts_ended_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "ended_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "A contact may collect the student only through a pickup authorization a guardian made."
+      ],
+      "index_candidates": [],
+      "verbs": "Record, end",
+      "history": "Ended, never deleted",
+      "security": "No direct table access; written and read only by governed functions"
+    },
+    "school_year_rollovers": {
+      "domain": "04 SIS and operations",
+      "meaning": "One year-end move of a program's students to the next school year",
+      "introduced_by_forward": "0266-school-year-rollover.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "from_year_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "to_year_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "request_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "undone_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "undone_by",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "school_year_rollovers_years",
+          "kind": "check",
+          "expression": "from_year_id <> to_year_id"
+        },
+        {
+          "name": "school_year_rollovers_undone",
+          "kind": "check",
+          "expression": "num_nonnulls(undone_at, undone_by) IN (0, 2)"
+        },
+        {
+          "name": "school_year_rollovers_operation_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "operation_id"
+          ],
+          "target_table": "operations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "school_year_rollovers_from_year_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "from_year_id"
+          ],
+          "target_table": "academic_years",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "school_year_rollovers_to_year_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "to_year_id"
+          ],
+          "target_table": "academic_years",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "school_year_rollovers_recorded_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "recorded_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "school_year_rollovers_undone_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "undone_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "operation_id",
+            "created_at"
+          ]
+        }
+      ],
+      "verbs": "Record, undo",
+      "history": "Undone, never deleted; each student's decision is kept",
+      "security": "No direct table access; written and read only by governed functions"
+    },
+    "health_alerts": {
+      "domain": "04 SIS and operations",
+      "meaning": "An allergy or condition staff must know about, and what to do",
+      "introduced_by_forward": "0267-student-care-records.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "learner_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "instructions",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "severe",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "shown_at_desk",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "request_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "ended_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "ended_by",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "health_alerts_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('allergy', 'condition', 'other')"
+        },
+        {
+          "name": "health_alerts_name_length",
+          "kind": "check",
+          "expression": "char_length(btrim(name)) BETWEEN 1 AND 120"
+        },
+        {
+          "name": "health_alerts_instructions_length",
+          "kind": "check",
+          "expression": "instructions IS NULL OR char_length(btrim(instructions)) BETWEEN 1 AND 500"
+        },
+        {
+          "name": "health_alerts_ended",
+          "kind": "check",
+          "expression": "num_nonnulls(ended_at, ended_by) IN (0, 2)"
+        },
+        {
+          "name": "health_alerts_operation_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "operation_id"
+          ],
+          "target_table": "operations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "health_alerts_learner_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "learner_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "health_alerts_recorded_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "recorded_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "health_alerts_ended_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "ended_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "operation_id",
+            "learner_id"
+          ]
+        }
+      ],
+      "verbs": "Record, end",
+      "history": "Ended, never deleted",
+      "security": "No direct table access; written and read only by governed functions"
+    },
+    "incident_entries": {
+      "domain": "04 SIS and operations",
+      "meaning": "An action taken or a family contact about a behavior incident",
+      "introduced_by_forward": "0267-student-care-records.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "incident_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "starts_on",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "ends_on",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "contact_name",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "method",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "outcome",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "request_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "incident_entries_shape",
+          "kind": "check",
+          "expression": "(kind = 'action' AND action IS NOT NULL AND num_nonnulls(contact_name, method, outcome) = 0) OR (kind = 'contact' AND num_nonnulls(contact_name, method, outcome) = 3 AND num_nonnulls(action, starts_on, ends_on) = 0)"
+        },
+        {
+          "name": "incident_entries_action_allowed",
+          "kind": "check",
+          "expression": "action IS NULL OR action IN ('conversation', 'warning', 'restorative', 'loss_of_privilege', 'detention', 'in_school_suspension', 'out_of_school_suspension', 'expulsion', 'referral', 'none', 'other')"
+        },
+        {
+          "name": "incident_entries_method_allowed",
+          "kind": "check",
+          "expression": "method IS NULL OR method IN ('phone', 'email', 'in_person')"
+        },
+        {
+          "name": "incident_entries_outcome_allowed",
+          "kind": "check",
+          "expression": "outcome IS NULL OR outcome IN ('reached', 'left_message', 'no_answer', 'wrong_details')"
+        },
+        {
+          "name": "incident_entries_days",
+          "kind": "check",
+          "expression": "ends_on IS NULL OR ends_on >= starts_on"
+        },
+        {
+          "name": "incident_entries_contact_length",
+          "kind": "check",
+          "expression": "contact_name IS NULL OR char_length(btrim(contact_name)) BETWEEN 1 AND 200"
+        },
+        {
+          "name": "incident_entries_note_length",
+          "kind": "check",
+          "expression": "note IS NULL OR char_length(btrim(note)) BETWEEN 1 AND 2000"
+        },
+        {
+          "name": "incident_entries_incident_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "incident_id"
+          ],
+          "target_table": "incidents",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "incident_entries_recorded_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "recorded_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "incident_id",
+            "created_at"
+          ]
+        }
+      ],
+      "verbs": "Record",
+      "history": "Append only",
+      "security": "No direct table access; written and read only by governed functions"
+    },
+    "attendance_letter_levels": {
+      "domain": "04 SIS and operations",
+      "meaning": "The days missed at which a school sends a letter, and its words",
+      "introduced_by_forward": "0268-attendance-letters-and-exit-codes.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "counts",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "days",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "retired_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "retired_by",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "attendance_letter_levels_name_length",
+          "kind": "check",
+          "expression": "char_length(btrim(name)) BETWEEN 1 AND 80"
+        },
+        {
+          "name": "attendance_letter_levels_counts_allowed",
+          "kind": "check",
+          "expression": "counts IN ('missed', 'unexcused')"
+        },
+        {
+          "name": "attendance_letter_levels_days_range",
+          "kind": "check",
+          "expression": "days BETWEEN 1 AND 180"
+        },
+        {
+          "name": "attendance_letter_levels_body_length",
+          "kind": "check",
+          "expression": "char_length(btrim(body)) BETWEEN 1 AND 4000"
+        },
+        {
+          "name": "attendance_letter_levels_retired",
+          "kind": "check",
+          "expression": "num_nonnulls(retired_at, retired_by) IN (0, 2)"
+        },
+        {
+          "name": "attendance_letter_levels_operation_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "operation_id"
+          ],
+          "target_table": "operations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_letter_levels_created_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "created_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_letter_levels_retired_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "retired_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_letter_levels_in_use",
+          "kind": "partial_unique",
+          "columns": [
+            "operation_id",
+            "counts",
+            "days"
+          ],
+          "predicate": "retired_at IS NULL"
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "verbs": "Add, retire",
+      "history": "Never edited; retired and replaced",
+      "security": "No direct table access; written and read only by governed functions"
+    },
+    "attendance_letters": {
+      "domain": "04 SIS and operations",
+      "meaning": "A letter about a student's absences, as it was worded when sent",
+      "introduced_by_forward": "0268-attendance-letters-and-exit-codes.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "level_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "letter_date",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "from_date",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "missed_days",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "excused_days",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "removed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "removed_by",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "removal_reason",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "attendance_letters_removed",
+          "kind": "check",
+          "expression": "num_nonnulls(removed_at, removed_by, removal_reason) IN (0, 3)"
+        },
+        {
+          "name": "attendance_letters_reason_length",
+          "kind": "check",
+          "expression": "removal_reason IS NULL OR char_length(removal_reason) BETWEEN 1 AND 500"
+        },
+        {
+          "name": "attendance_letters_operation_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "operation_id"
+          ],
+          "target_table": "operations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_letters_enrollment_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "enrollment_id"
+          ],
+          "target_table": "enrollments",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_letters_level_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "level_id"
+          ],
+          "target_table": "attendance_letter_levels",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_letters_recorded_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "recorded_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_letters_removed_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "removed_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "operation_id",
+            "created_at"
+          ]
+        },
+        {
+          "columns": [
+            "enrollment_id"
+          ]
+        }
+      ],
+      "verbs": "Send, remove with a reason",
+      "history": "Kept; removal is recorded",
+      "security": "No direct table access; written and read only by governed functions"
+    },
+    "attendance_letter_deliveries": {
+      "domain": "04 SIS and operations",
+      "meaning": "Who a letter was sent to, how and when",
+      "introduced_by_forward": "0268-attendance-letters-and-exit-codes.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "letter_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "method",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recipient_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "recipient_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "sent_on",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "attendance_letter_deliveries_method_allowed",
+          "kind": "check",
+          "expression": "method IN ('account', 'mail', 'email', 'in_person')"
+        },
+        {
+          "name": "attendance_letter_deliveries_account",
+          "kind": "check",
+          "expression": "(method = 'account') = (recipient_id IS NOT NULL)"
+        },
+        {
+          "name": "attendance_letter_deliveries_name_length",
+          "kind": "check",
+          "expression": "char_length(btrim(recipient_name)) BETWEEN 1 AND 200"
+        },
+        {
+          "name": "attendance_letter_deliveries_letter_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "letter_id"
+          ],
+          "target_table": "attendance_letters",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_letter_deliveries_recipient_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "recipient_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_letter_deliveries_recorded_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "recorded_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "letter_id"
+          ]
+        }
+      ],
+      "verbs": "Record",
+      "history": "Append only",
+      "security": "No direct table access; written and read only by governed functions"
+    },
+    "exit_codes": {
+      "domain": "04 SIS and operations",
+      "meaning": "A school's own state code for why a student left, tied to a standard reason",
+      "introduced_by_forward": "0268-attendance-letters-and-exit-codes.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "standard_reason",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "retired_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "retired_by",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "exit_codes_code_shape",
+          "kind": "check",
+          "expression": "code ~ '^[A-Z0-9][A-Z0-9.-]{0,9}$'"
+        },
+        {
+          "name": "exit_codes_name_length",
+          "kind": "check",
+          "expression": "char_length(btrim(name)) BETWEEN 1 AND 120"
+        },
+        {
+          "name": "exit_codes_reason_allowed",
+          "kind": "check",
+          "expression": "standard_reason IN ('transfer_district', 'transfer_state', 'transfer_other_state', 'transfer_private', 'home_school', 'left_country', 'dropped_out', 'illness', 'expelled', 'aged_out', 'deceased', 'other', 'unknown')"
+        },
+        {
+          "name": "exit_codes_retired",
+          "kind": "check",
+          "expression": "num_nonnulls(retired_at, retired_by) IN (0, 2)"
+        },
+        {
+          "name": "exit_codes_operation_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "operation_id"
+          ],
+          "target_table": "operations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "exit_codes_created_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "created_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "exit_codes_retired_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "retired_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "exit_codes_in_use",
+          "kind": "partial_unique",
+          "columns": [
+            "operation_id",
+            "code"
+          ],
+          "predicate": "retired_at IS NULL"
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "verbs": "Add, retire",
+      "history": "Never edited; retired and replaced",
+      "security": "No direct table access; written and read only by governed functions"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -53514,6 +54899,14 @@
     "admission_requirements": "module",
     "admission_questions": "module",
     "application_question_answers": "module",
-    "application_references": "module"
+    "application_references": "module",
+    "emergency_contacts": "module",
+    "school_year_rollovers": "module",
+    "health_alerts": "module",
+    "incident_entries": "module",
+    "attendance_letter_levels": "module",
+    "attendance_letters": "module",
+    "attendance_letter_deliveries": "module",
+    "exit_codes": "module"
   }
 }

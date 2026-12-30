@@ -76,6 +76,7 @@ export function ChildClasses({
   childName,
   classes,
   query,
+  mayReadGrades,
   mayRequest,
   requestsOpen,
 }: {
@@ -88,6 +89,8 @@ export function ChildClasses({
     data: unknown;
     refetch: () => Promise<void>;
   };
+  /** The guardian's relationship covers grades. */
+  mayReadGrades: boolean;
   /** The guardian's relationship covers enrollment requests. */
   mayRequest: boolean;
   requestsOpen: boolean;
@@ -160,18 +163,20 @@ export function ChildClasses({
                   }
                 >
                   <Inline>
-                    <Link asChild>
-                      <RouterLink
-                        aria-label={`Grades in ${item.title}`}
-                        to={recordPath({
-                          kind: 'class',
-                          classId: item.classId,
-                          view: { as: 'family-grades', learnerId },
-                        })}
-                      >
-                        Grades
-                      </RouterLink>
-                    </Link>
+                    {mayReadGrades ? (
+                      <Link asChild>
+                        <RouterLink
+                          aria-label={`Grades in ${item.title}`}
+                          to={recordPath({
+                            kind: 'class',
+                            classId: item.classId,
+                            view: { as: 'family-grades', learnerId },
+                          })}
+                        >
+                          Grades
+                        </RouterLink>
+                      </Link>
+                    ) : null}
                     {permission ? (
                       <Link asChild>
                         <RouterLink

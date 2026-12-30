@@ -956,6 +956,34 @@
       "note": "Front desk room release, adult sign-out and absence thresholds; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/school_office_records.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Emergency contacts, households, siblings and the desk's note on a class; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/school_year_rollover.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Promoting, keeping and graduating students at year end, and undoing it; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/student_care_records.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Behavior, immunizations, medication and the desk's alerts across several students; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/attendance_letters_and_exit_codes.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Which letter each student is due, who is told, and coding why a student left; rolls back."
+    },
+    {
       "path": "packages/database/schema/candidates/attendance-operations-scenario.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1267,6 +1295,34 @@
     },
     {
       "path": "apps/api/tests/integration/school-office.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/school-office-records.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/school-year-rollover.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/student-care-records.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/attendance-letters.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 0,
       "ownHarness": false,
