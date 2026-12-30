@@ -13,7 +13,7 @@ No API, database, migration, package pin, new route, or template changes. API au
 - Five focused enrollment projection tests pass locally, including two learners with the same name, exact ID matching, intersecting selections and no match.
 - Focused ESLint and Prettier formatting pass for the modified web code. The browser script passes syntax check and focused ESLint.
 - A full local web typecheck used a prior checkout and installed Brentwood archive; it failed on pre-existing messaging exports missing from that archive, not the modified enrollment files. Exact-revision typecheck is therefore deferred to CI.
-- Extended the established disposable age-exception enrollment browser journey: the registrar follows the newly enrolled learner's actual person-record link, checks the selected learner's table, reloads and clears the selection. Canonical browser execution and independent acceptance remain outstanding until the exact candidate revision passes CI.
+- Extended the established disposable age-exception enrollment browser journey: the registrar follows the newly enrolled learner's actual person-record link, checks the selected learner's table, reloads and clears the selection. The first candidate (`3e175f79`, Actions run 52665254291) reached the new handoff but timed out on the raw UUID URL comparison. The browser uses display-friendly resource segments; the corrected assertion uses the runner's existing `appPath` and `recordId` decoders and still requires the exact learner identity. Exact-revision CI and independent acceptance remain outstanding.
 - Main baseline inspected: `a60195755f91ddf67661875d6bf4bf2dc1df4423`. No changes to the production database.
 
 ## Next

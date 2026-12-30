@@ -1425,8 +1425,8 @@ try {
         .click();
       await requester.waitForURL(
         (url) =>
-          url.pathname === '/enrollments' &&
-          url.searchParams.get('personId') === jordanId,
+          appPath(url) === '/enrollments' &&
+          recordId(url.searchParams.get('personId') ?? '') === jordanId,
       );
       const filteredTable = requester.getByRole('table', {
         name: 'Class enrollments',
@@ -1455,7 +1455,7 @@ try {
         .getByRole('link', { name: 'Show all enrollments', exact: true })
         .click();
       await requester.waitForURL(
-        (url) => url.pathname === '/enrollments' && !url.search,
+        (url) => appPath(url) === '/enrollments' && !url.search,
       );
       await requester
         .getByText(
