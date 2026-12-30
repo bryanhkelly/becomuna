@@ -7,11 +7,11 @@ DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.becomuna_migration_history
-    WHERE version='0250-child-and-teen-accounts'
+    WHERE version='0251-notifications-name-the-learner'
       AND model_sha256='87a430c76fd5c28d148096b5ce9fa6452571fd4777ed34af60f1728ade31a540'
-      AND schema_sha256='94e444f4b409ac5195b7eaca97df3f1c438a41db794e4e5a88b54cba676b8ae2'
+      AND schema_sha256='53ddff3330406edf4c9e2ae0e499afc137cc020441578917847621fe99ef2de2'
   ) THEN
-    RAISE EXCEPTION '0252-study-group-policy-text requires the 0250-child-and-teen-accounts ledger row';
+    RAISE EXCEPTION '0252-study-group-policy-text requires the 0251-notifications-name-the-learner ledger row';
   END IF;
   IF EXISTS (
     SELECT 1 FROM public.becomuna_migration_history WHERE version='0252-study-group-policy-text'

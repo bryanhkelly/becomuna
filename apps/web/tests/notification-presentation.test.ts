@@ -170,3 +170,64 @@ void test('a reply to a child who asked for help does not say so', () => {
     body: 'You have a new reply.',
   });
 });
+
+void test('a notice about a learner names them, and stays general without a name', () => {
+  const named = (
+    kind: string,
+    payload: Record<string, unknown>,
+    context: StoredNotification['context'],
+  ) => [present(kind, payload, context), present(kind, payload)];
+  const learnerName = 'Ada';
+  const [report, plainReport] = named(
+    'academic',
+    { source: 'report_card', event: 'published', family: true },
+    { learnerName, className: 'Pottery' },
+  );
+  assert.equal(report?.title, 'Report card published for Ada');
+  assert.equal(report?.body, 'A report card for Ada changed in Pottery.');
+  assert.equal(plainReport?.title, 'Report card published');
+  const [credential] = named(
+    'academic',
+    { source: 'learning_credential', event: 'issued', family: true },
+    { learnerName, title: 'Kiln safety' },
+  );
+  assert.equal(credential?.title, 'Credential issued for Ada: Kiln safety');
+  const [referral, plainReferral] = named(
+    'workflow',
+    { event: 'support.referral.answered', itemId: 'r', state: 'completed' },
+    { learnerName },
+  );
+  assert.equal(referral?.title, 'Support referral completed: Ada');
+  assert.equal(
+    plainReferral?.body,
+    'The support you referred a student for is complete.',
+  );
+  const [custody] = named(
+    'workflow',
+    { event: 'custody.release.decided', itemId: 'r', state: 'declined' },
+    { learnerName },
+  );
+  assert.equal(custody?.title, 'Custody hold kept: Ada');
+  assert.equal(
+    custody?.body,
+    'A colleague declined. The custody hold on Ada stays in effect.',
+  );
+  const [session, plainSession] = named(
+    'workflow',
+    {
+      event: 'calendar.event.changed',
+      change: 'cancelled',
+      context: 'class_session',
+      eventId: 'e',
+      classId: 'c',
+      startsAt: '2026-12-31T15:00:00Z',
+      family: true,
+    },
+    { learnerName, className: 'Pottery' },
+  );
+  assert.equal(session?.body, 'A Pottery session for Ada was cancelled.');
+  assert.equal(
+    plainSession?.body,
+    'A class session for a learner you support was cancelled.',
+  );
+});

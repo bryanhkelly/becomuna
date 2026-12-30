@@ -2550,6 +2550,17 @@
       "skippedMessage": "skipped 0250-child-and-teen-accounts; recorded checksum matches the forward artifact"
     },
     {
+      "version": "0251-notifications-name-the-learner",
+      "sql": "0251-notifications-name-the-learner.sql",
+      "modelSha256": "87a430c76fd5c28d148096b5ce9fa6452571fd4777ed34af60f1728ade31a540",
+      "schemaSha256": "53ddff3330406edf4c9e2ae0e499afc137cc020441578917847621fe99ef2de2",
+      "artifact": "../forward/0251-notifications-name-the-learner.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0251-notifications-name-the-learner and recorded its artifact checksum",
+      "skippedMessage": "skipped 0251-notifications-name-the-learner; recorded checksum matches the forward artifact"
+    },
+    {
       "version": "0252-study-group-policy-text",
       "sql": "0252-study-group-policy-text.sql",
       "modelSha256": "20236b0b3ccf4f230c0822e1cca48e7faae025bf92c6e0e9a2f7a572318fad40",
