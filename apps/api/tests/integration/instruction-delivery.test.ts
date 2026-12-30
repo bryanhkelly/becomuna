@@ -945,6 +945,11 @@ void test(
       );
       assert.equal(onlineRun.response.status, 200);
       assert.equal(onlineRun.data?.run, null);
+      // Someone signed out is refused, not told there is no session.
+      const signedOut = await fetch(
+        `${api.baseUrl}/api/v1/class-sessions/${occurrenceId}/online-run`,
+      );
+      assert.equal(signedOut.status, 401);
       const responseBody = {
         participantId,
         responseId: 'f3000000-0000-4000-8000-000000000015',
