@@ -120,6 +120,8 @@ void test(
         occurredAt: string;
         reason?: 'appointment' | 'transport' | 'illness';
         authorizationId?: string;
+        codeId?: string;
+        excused?: boolean;
         enrollmentId?: string;
         idempotencyKey?: string;
       }) =>
@@ -175,6 +177,7 @@ void test(
         date: string,
         state: 'absent' | 'excused' | 'late',
         priorAttendanceId?: string,
+        extra: { codeId?: string; idempotencyKey?: string } = {},
       ) =>
         client.POST('/api/v1/daily-attendance', {
           headers,
@@ -185,8 +188,47 @@ void test(
             presenceIds: [],
             idempotencyKey: randomUUID(),
             ...(priorAttendanceId ? { priorAttendanceId } : {}),
+            ...extra,
           },
         });
+      const codes = () =>
+        client.GET('/api/v1/school-office/attendance-codes', {
+          headers,
+          params: { query: { operationId } },
+        });
+      const addCode = (
+        code: string,
+        state: 'absent' | 'late' | 'partial',
+        excused: boolean,
+        idempotencyKey: string = randomUUID(),
+      ) =>
+        client.POST('/api/v1/school-office/attendance-codes', {
+          headers,
+          body: {
+            operationId,
+            code,
+            name: `Code ${code}`,
+            state,
+            excused,
+            idempotencyKey,
+          },
+        });
+      const retireCode = (codeId: string) =>
+        client.POST('/api/v1/school-office/attendance-codes/{codeId}/retire', {
+          headers,
+          params: { path: { codeId } },
+        });
+      /** What official attendance shows for a day's current record. */
+      const official = async (date: string) => {
+        const list = await client.GET('/api/v1/daily-attendance', {
+          headers,
+          params: { query: { operationId, limit: 50 } },
+        });
+        const row = list.data?.items.find(
+          (item) => item.attendanceDate === date && item.isCurrent,
+        );
+        return [row?.state, row?.excused, row?.code];
+      };
       const attendanceState = () =>
         database.read(
           `SELECT id || '|' || state FROM daily_attendance
@@ -204,6 +246,9 @@ void test(
           await enter({ kind: 'arrival', occurredAt: at(0) }),
           await contact({ guardianId }),
           await remove(randomUUID()),
+          await codes(),
+          await addCode('X', 'late', false),
+          await retireCode(randomUUID()),
         ]) {
           assert.ok(
             [403, 404].includes(answer.response.status),
@@ -417,17 +462,7 @@ void test(
         ],
       );
       // The unexcused arrival makes the whole day's lateness unexcused.
-      const official = await client.GET('/api/v1/daily-attendance', {
-        headers,
-        params: { query: { operationId, limit: 50 } },
-      });
-      assert.deepEqual(
-        official.data?.items
-          .filter((row) => row.attendanceDate === day)
-          .map((row) => [row.state, row.isCurrent, row.excused])
-          .filter(([, current]) => current),
-        [['partial', true, false]],
-      );
+      assert.deepEqual(await official(day), ['partial', false, null]);
       const gone = await summary(day);
       assert.deepEqual(
         [gone.data?.here, gone.data?.leftEarly, gone.data?.away],
@@ -476,6 +511,120 @@ void test(
           row.level,
         ]),
         [['Ada', 10, 3, 1, 7, 7, 'severe']],
+      );
+
+      // The school's own codes. One is added once, stands for one state, and
+      // cannot share its letters with another in use.
+      const codeKey = randomUUID();
+      const tardy = await addCode('te', 'late', true, codeKey);
+      assert.equal(tardy.response.status, 200, JSON.stringify(tardy.error));
+      const tardyId = tardy.data?.codeId ?? '';
+      assert.deepEqual(
+        (await addCode('te', 'late', true, codeKey)).data,
+        tardy.data,
+      );
+      assert.equal(
+        (await addCode('te', 'late', false, codeKey)).response.status,
+        409,
+      );
+      const taken = await addCode('TE', 'absent', false);
+      assert.equal(taken.response.status, 422);
+      assert.match(taken.error?.message ?? '', /already in use/);
+      assert.equal((await addCode('AX', 'absent', true)).response.status, 422);
+      const skip = await addCode('SK', 'absent', false);
+      const skipId = skip.data?.codeId ?? '';
+      assert.deepEqual(
+        (await codes()).data?.items.map((row) => [
+          row.code,
+          row.state,
+          row.excused,
+        ]),
+        [
+          ['SK', 'absent', false],
+          ['TE', 'late', true],
+        ],
+      );
+
+      // A marked day carries its code; a code for another state is refused and
+      // the day is not marked at all.
+      const coded = schoolDay(11);
+      const codedKey = randomUUID();
+      assert.equal(
+        (await mark(coded, 'excused', undefined, { codeId: skipId })).response
+          .status,
+        422,
+      );
+      assert.deepEqual(await official(coded), [
+        undefined,
+        undefined,
+        undefined,
+      ]);
+      const skipped = { codeId: skipId, idempotencyKey: codedKey };
+      const first = await mark(coded, 'absent', undefined, skipped);
+      assert.ok(first.response.ok, JSON.stringify(first.error));
+      const again = await mark(coded, 'absent', undefined, skipped);
+      assert.deepEqual(again.data, first.data);
+      assert.equal(
+        (
+          await mark(coded, 'absent', undefined, {
+            ...skipped,
+            codeId: tardyId,
+          })
+        ).response.status,
+        409,
+      );
+      assert.deepEqual(await official(coded), ['absent', null, 'SK']);
+      const batch = await client.POST('/api/v1/daily-attendance/batches', {
+        headers,
+        body: {
+          operationId,
+          date: schoolDay(12),
+          idempotencyKey: randomUUID(),
+          entries: [
+            { enrollmentId, state: 'absent', codeId: skipId, presenceIds: [] },
+          ],
+        },
+      });
+      assert.equal(batch.response.status, 200, JSON.stringify(batch.error));
+      assert.deepEqual(await official(schoolDay(12)), ['absent', null, 'SK']);
+
+      // At the desk the code decides the excuse, and taking the entry back
+      // returns the code the day had.
+      const today0 = schoolDay(0);
+      const now = new Date(Date.now() - 60_000).toISOString();
+      const before = await mark(today0, 'absent', undefined, {
+        codeId: skipId,
+      });
+      assert.ok(before.response.ok, JSON.stringify(before.error));
+      await refused(
+        { kind: 'arrival', occurredAt: now, codeId: tardyId, excused: false },
+        422,
+        /attendance code/,
+      );
+      const late = await enter({
+        kind: 'arrival',
+        occurredAt: now,
+        codeId: tardyId,
+        excused: true,
+      });
+      assert.equal(late.response.status, 200, JSON.stringify(late.error));
+      assert.deepEqual(await official(today0), ['late', true, 'TE']);
+      const undone = await remove(late.data?.entryId ?? '');
+      assert.equal(undone.response.status, 200, JSON.stringify(undone.error));
+      assert.deepEqual(await official(today0), ['absent', null, 'SK']);
+
+      // A retired code stays on its days and is no longer offered.
+      assert.equal((await retireCode(skipId)).response.status, 200);
+      assert.equal((await retireCode(skipId)).response.status, 200);
+      assert.deepEqual(await official(coded), ['absent', null, 'SK']);
+      assert.deepEqual(
+        (await codes()).data?.items.map((row) => row.code),
+        ['TE'],
+      );
+      assert.equal(
+        (await mark(schoolDay(13), 'absent', undefined, { codeId: skipId }))
+          .response.status,
+        422,
       );
     } finally {
       await api?.close();

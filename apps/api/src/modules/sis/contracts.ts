@@ -186,6 +186,8 @@ export const sisProjections = {
       attendanceDate: { type: 'string', format: 'date' },
       state: text,
       excused: { ...boolean, nullable: true },
+      code: { ...text, nullable: true },
+      codeName: { ...text, nullable: true },
       recordedBy: uuidSchema,
       isCurrent: boolean,
       supersedesId: nullableUuid,

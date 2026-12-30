@@ -123,7 +123,7 @@ PRIVATE_EVIDENCE = {
     # Forward 0239 official records and graduation: restricted commands only.
     "official_record_reviews", "person_home_sites", "graduation_confirmations",
     # Forward 0253 school office front desk: restricted commands only.
-    "school_office_entries", "absence_contacts",
+    "school_office_entries", "absence_contacts", "attendance_codes", "attendance_code_marks",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }

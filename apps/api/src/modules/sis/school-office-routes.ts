@@ -12,6 +12,7 @@ import { bearerCredential } from '../../foundation/identity.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 import {
   attendanceStates,
+  codeStates,
   contactMethods,
   contactOutcomes,
   createSchoolOfficeService,
@@ -38,6 +39,7 @@ const nullableAttendance = {
   enum: [...attendanceStates, null],
   nullable: true,
 } as const;
+const codeReceipt = recordSchemaOf({ codeId: uuidSchema });
 const shared = { tags: ['SIS'], security: [{ bearerAuth: [] }] };
 const errors = {
   400: errorSchema,
@@ -190,6 +192,7 @@ export function registerSchoolOfficeRoutes(
                 occurredAt: timestamp,
                 reason,
                 excused: bool,
+                code: nullableText,
                 note: nullableText,
                 collectorName: nullableText,
                 recordedByName: text,
@@ -246,6 +249,8 @@ export function registerSchoolOfficeRoutes(
             note,
             /** Who collects the student; needed unless they are an adult. */
             authorizationId: uuidSchema,
+            /** The school's own code; it must agree with `excused`. */
+            codeId: uuidSchema,
             idempotencyKey: idempotencyKeySchema,
           },
         },
@@ -307,6 +312,69 @@ export function registerSchoolOfficeRoutes(
     },
     async (request, reply) =>
       service.recordContact(credential(request, reply), request.body),
+  );
+  app.get(
+    '/api/v1/school-office/attendance-codes',
+    {
+      schema: {
+        ...shared,
+        operationId: 'listAttendanceCodes',
+        summary: "The school's own attendance codes in use",
+        querystring: recordSchemaOf({ operationId: uuidSchema }),
+        response: {
+          200: recordSchemaOf({
+            items: {
+              type: 'array',
+              items: recordSchemaOf({
+                codeId: uuidSchema,
+                code: text,
+                name: text,
+                state: { type: 'string', enum: codeStates },
+                excused: bool,
+              }),
+            },
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) =>
+      service.codes(credential(request, reply), request.query.operationId),
+  );
+  app.post(
+    '/api/v1/school-office/attendance-codes',
+    {
+      schema: {
+        ...shared,
+        operationId: 'createAttendanceCode',
+        summary: 'Add an attendance code',
+        body: recordSchemaOf({
+          operationId: uuidSchema,
+          code: { type: 'string', pattern: '^[A-Za-z0-9]{1,4}$' },
+          name: { type: 'string', minLength: 1, maxLength: 60, pattern: '\\S' },
+          state: { type: 'string', enum: codeStates },
+          excused: bool,
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: codeReceipt, ...errors },
+      },
+    },
+    async (request, reply) =>
+      service.createCode(credential(request, reply), request.body),
+  );
+  app.post(
+    '/api/v1/school-office/attendance-codes/:codeId/retire',
+    {
+      schema: {
+        ...shared,
+        operationId: 'retireAttendanceCode',
+        summary: 'Stop offering an attendance code; past days keep it',
+        params: codeReceipt,
+        response: { 200: codeReceipt, ...errors },
+      },
+    },
+    async (request, reply) =>
+      service.retireCode(credential(request, reply), request.params.codeId),
   );
   app.get(
     '/api/v1/school-office/attendance-concerns',

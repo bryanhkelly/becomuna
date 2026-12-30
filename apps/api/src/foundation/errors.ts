@@ -171,6 +171,18 @@ const schoolOfficeRefusals: readonly (readonly [string, string])[] = [
     'office student is not enrolled',
     'This student is no longer enrolled in this program.',
   ],
+  [
+    'attendance code is not available',
+    'This attendance code is no longer in use, or does not fit. Refresh and choose again.',
+  ],
+  [
+    'attendance code is already in use',
+    'This code is already in use. Choose another, or retire that one first.',
+  ],
+  [
+    'attendance code limit reached',
+    'A program can have 40 attendance codes. Retire one first.',
+  ],
   ['school office day has not come', 'Choose today or an earlier day.'],
   [
     'absence contact is invalid',

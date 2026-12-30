@@ -20,6 +20,7 @@ import {
   AttendancePeriodSummary,
   StaffAdvanceAttendance,
 } from './advance-attendance-panel.js';
+import { AttendanceCodesPanel } from './attendance-codes-panel.js';
 import { AttendanceConcerns, FrontDesk } from './school-office-desk.js';
 import { OperationForm, formText } from './operation-form.js';
 import { LearnerName } from './learner-name.js';
@@ -27,9 +28,10 @@ import { RequestScope } from './request-scope.js';
 import { unwrap } from '../lib/api.js';
 import {
   attendanceStateLabel,
-  attendanceStates as states,
   requiresEvidence,
 } from '../lib/attendance-states.js';
+import { attendanceChoices } from '../lib/attendance-codes.js';
+import { useAttendanceCodes } from '../lib/use-attendance-codes.js';
 import { formatDate } from '../lib/format.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
@@ -75,6 +77,10 @@ export function AttendanceOperationsPanel({
     session.context.representedPersonId === session.actor.personId &&
     session.workspace.capabilities.includes('write_attendance');
   const canRead = session?.workspace.capabilities.includes('read_attendance');
+  const managesCodes =
+    canRead &&
+    session?.context.grantKind === 'self' &&
+    session.workspace.capabilities.includes('write_catalog');
   if (!operationId || session?.workspace.siteScoped) {
     return (
       <Notice tone="info">
@@ -133,6 +139,7 @@ export function AttendanceOperationsPanel({
       {canRead ? <AttendanceConcerns operationId={operationId} /> : null}
       {canRead ? <AttendancePeriodSummary operationId={operationId} /> : null}
       {canWrite ? <StaffAdvanceAttendance operationId={operationId} /> : null}
+      {managesCodes ? <AttendanceCodes operationId={operationId} /> : null}
       {canWrite ? (
         <ExcuseQueue
           key={`${scopeKey}:${operationId}:excuses`}
@@ -142,6 +149,11 @@ export function AttendanceOperationsPanel({
       ) : null}
     </Stack>
   );
+}
+
+function AttendanceCodes({ operationId }: { operationId: string }) {
+  const codes = useAttendanceCodes(operationId);
+  return <AttendanceCodesPanel operationId={operationId} codes={codes} />;
 }
 
 function RecordingRoster({
@@ -156,6 +168,7 @@ function RecordingRoster({
   onChange: () => void;
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
+  const choices = attendanceChoices(useAttendanceCodes(operationId).data ?? []);
   const [onlyExpected, setOnlyExpected] = useState(true);
   const [draft, setDraft] = useState<Record<string, Entry>>({});
   const [attempt, setAttempt] = useState<Batch>();
@@ -239,16 +252,17 @@ function RecordingRoster({
     setFailure(undefined);
     setDraft((previous) => {
       const changed = { ...previous };
-      const state = states.find((entry) => entry.value === next)?.value;
-      if (!state) {
+      const choice = choices.find((entry) => entry.value === next);
+      if (!choice) {
         delete changed[row.enrollmentId];
         return changed;
       }
       changed[row.enrollmentId] = {
         enrollmentId: row.enrollmentId,
-        state,
+        state: choice.state,
+        ...(choice.codeId ? { codeId: choice.codeId } : {}),
         priorAttendanceId: row.attendanceId,
-        presenceIds: requiresEvidence(state) ? row.presenceIds : [],
+        presenceIds: requiresEvidence(choice.state) ? row.presenceIds : [],
       };
       return changed;
     });
@@ -335,21 +349,25 @@ function RecordingRoster({
         canWrite ? (
           <Field label={`Mark ${row.givenName} ${row.familyName}`}>
             <Select
-              value={draft[row.enrollmentId]?.state ?? ''}
+              value={
+                draft[row.enrollmentId]?.codeId ??
+                draft[row.enrollmentId]?.state ??
+                ''
+              }
               disabled={pending || Boolean(attempt)}
               onChange={(event) => choose(row, event.target.value)}
             >
               <option value="">No change</option>
-              {states.map((state) => (
+              {choices.map((choice) => (
                 <option
-                  key={state.value}
-                  value={state.value}
+                  key={choice.value}
+                  value={choice.value}
                   disabled={
-                    requiresEvidence(state.value) &&
+                    requiresEvidence(choice.state) &&
                     row.presenceIds.length === 0
                   }
                 >
-                  {state.label}
+                  {choice.label}
                 </option>
               ))}
             </Select>

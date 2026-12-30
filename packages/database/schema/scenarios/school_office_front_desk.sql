@@ -104,7 +104,7 @@ BEGIN
 
  -- Leaving at the desk closes the room and records who took the child.
  SELECT r.attendance_state INTO state FROM becomuna_auth.record_school_office_entry(sid,digest,leaving,gen_random_uuid(),
-  en_child,'departure',morning+interval '2 hours','appointment',true,NULL,pickup) r;
+  en_child,'departure',morning+interval '2 hours','appointment',true,NULL,pickup,NULL) r;
  IF state<>'partial' THEN RAISE EXCEPTION 'early departure left %',state; END IF;
  RESET ROLE;
  IF NOT EXISTS(SELECT 1 FROM physical_presence p JOIN pickup_events e ON e.presence_id=p.id
@@ -123,11 +123,11 @@ BEGIN
 
  -- An adult student signs out alone; a child in the same program cannot.
  SELECT r.attendance_state INTO state FROM becomuna_auth.record_school_office_entry(sid,digest,gen_random_uuid(),gen_random_uuid(),
-  en_adult,'departure',morning+interval '1 hour','appointment',true,NULL,NULL) r;
+  en_adult,'departure',morning+interval '1 hour','appointment',true,NULL,NULL,NULL) r;
  IF state<>'partial' THEN RAISE EXCEPTION 'an adult could not sign out'; END IF;
  BEGIN
   PERFORM becomuna_auth.record_school_office_entry(sid,digest,gen_random_uuid(),gen_random_uuid(),
-   en_child,'departure',morning+interval '3 hours','appointment',true,NULL,NULL);
+   en_child,'departure',morning+interval '3 hours','appointment',true,NULL,NULL,NULL);
   RAISE EXCEPTION 'a child signed out alone';
  EXCEPTION WHEN check_violation THEN
   IF SQLERRM<>'office release needs an authorized collector' THEN RAISE; END IF;
@@ -151,7 +151,7 @@ BEGIN
  FOR gone IN SELECT * FROM (VALUES(150,'family',true),(151,'family',false),(60,'school_activity',false)) v(minutes,why,counts) LOOP
   entry:=gen_random_uuid();
   PERFORM becomuna_auth.record_school_office_entry(sid,digest,entry,gen_random_uuid(),en_child,'departure',
-   morning+gone.minutes*interval '1 minute',gone.why,false,NULL,pickup);
+   morning+gone.minutes*interval '1 minute',gone.why,false,NULL,pickup,NULL);
   SELECT c.missed_days INTO missed FROM becomuna_auth.school_attendance_concerns(op,100) c WHERE c.enrollment_id=en_child;
   IF missed IS DISTINCT FROM (CASE WHEN gone.counts THEN 2 END) THEN
    RAISE EXCEPTION 'leaving after % minutes for % gives % missed days',gone.minutes,gone.why,missed; END IF;
@@ -159,9 +159,9 @@ BEGIN
  END LOOP;
  -- Away for the middle of the day and back again: only the hours away count.
  PERFORM becomuna_auth.record_school_office_entry(sid,digest,gen_random_uuid(),gen_random_uuid(),en_child,'departure',
-  morning+interval '1 hour','appointment',true,NULL,pickup);
+  morning+interval '1 hour','appointment',true,NULL,pickup,NULL);
  PERFORM becomuna_auth.record_school_office_entry(sid,digest,gen_random_uuid(),gen_random_uuid(),en_child,'arrival',
-  morning+interval '3 hours','appointment',false,NULL,NULL);
+  morning+interval '3 hours','appointment',false,NULL,NULL,NULL);
  IF (becomuna_auth.school_office_student(op,en_child,day)->'classTime'->>'missedMinutes')<>'120'
  THEN RAISE EXCEPTION 'coming back did not end the time away'; END IF;
  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.my_daily_attendance(op,100,NULL) a

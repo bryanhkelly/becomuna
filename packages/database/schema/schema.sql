@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 87907e50fde42f6c60c3c06b9daab729730e61c5027f691fc46e59f8e28988ca
+-- SHA256: 0d400ba32a1ef22d500cbb5d01aa618940335ed96463bca73e82c6432019a207
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -110885,8 +110885,37 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.change_parent_email(uuid, text, text) TO
 -- 4. Students who miss a tenth of their days are listed early in the year. A day
 --    counts as missed when a student misses half of their class time or more.
 -- 5. Official attendance says whether a late or partial day was excused.
+-- 6. A school names its own attendance codes. Each stands for one of the states
+--    attendance already has, so every record and report keeps its meaning.
 
 -- 1. Records ---------------------------------------------------------------
+
+-- A code is never edited, because past days carry it: retire it and add another.
+CREATE TABLE public.attendance_codes (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  operation_id uuid NOT NULL REFERENCES public.operations(id),
+  code text NOT NULL,
+  name text NOT NULL,
+  state text NOT NULL,
+  excused boolean NOT NULL,
+  created_by uuid NOT NULL REFERENCES public.persons(id),
+  retired_at timestamptz,
+  retired_by uuid REFERENCES public.persons(id),
+  CONSTRAINT attendance_codes_code_format CHECK (code ~ '^[A-Z0-9]{1,4}$'),
+  CONSTRAINT attendance_codes_name_length CHECK (name = btrim(name) AND char_length(name) BETWEEN 1 AND 60),
+  CONSTRAINT attendance_codes_state_allowed CHECK (state IN ('absent', 'excused', 'late', 'partial')),
+  CONSTRAINT attendance_codes_excused_matches CHECK (state IN ('late', 'partial') OR excused = (state = 'excused')),
+  CONSTRAINT attendance_codes_retired CHECK (num_nonnulls(retired_at, retired_by) IN (0, 2))
+);
+CREATE UNIQUE INDEX attendance_codes_live ON public.attendance_codes(operation_id, code) WHERE retired_at IS NULL;
+
+-- The code a decision was given; the id is the decision's own.
+CREATE TABLE public.attendance_code_marks (
+  id uuid PRIMARY KEY REFERENCES public.daily_attendance(id),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  code_id uuid NOT NULL REFERENCES public.attendance_codes(id)
+);
 
 CREATE TABLE public.school_office_entries (
   id uuid PRIMARY KEY,
@@ -110899,6 +110928,7 @@ CREATE TABLE public.school_office_entries (
   excused boolean NOT NULL,
   note text,
   pickup_authorization_id uuid REFERENCES public.pickup_authorizations(id),
+  code_id uuid REFERENCES public.attendance_codes(id),
   -- The attendance decision this entry made, when it changed the day.
   attendance_id uuid REFERENCES public.daily_attendance(id),
   -- The student's class time that day, and how much of it they missed, as the
@@ -110936,9 +110966,12 @@ CREATE TABLE public.absence_contacts (
 );
 CREATE INDEX absence_contacts_day ON public.absence_contacts(enrollment_id, attendance_date);
 
+ALTER TABLE public.attendance_codes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendance_code_marks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.school_office_entries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.absence_contacts ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.school_office_entries, public.absence_contacts FROM PUBLIC, becomuna_app;
+REVOKE ALL ON public.attendance_codes, public.attendance_code_marks, public.school_office_entries,
+  public.absence_contacts FROM PUBLIC, becomuna_app;
 
 -- 2. Shared rules ----------------------------------------------------------
 
@@ -111022,6 +111055,129 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
      WHERE o.enrollment_id = p_enrollment AND o.attendance_date = p_date AND o.voided_at IS NULL) d
    WHERE d.kind = 'departure' OR d.is_first
 $$;
+
+-- The code a day carries: the one its decision was given, else, for a late or
+-- partial day, the one the desk gave the last time the student was away.
+CREATE FUNCTION becomuna_auth.attendance_day_code(p_attendance uuid)
+RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT coalesce(
+    (SELECT m.code_id FROM attendance_code_marks m WHERE m.id = p_attendance),
+    (SELECT g.code_id FROM (
+      SELECT o.kind, o.code_id, o.occurred_at, o.created_at, a.state,
+        lag(o.id) OVER (ORDER BY o.occurred_at, o.created_at) IS NULL AS is_first
+        FROM daily_attendance a JOIN school_office_entries o ON o.enrollment_id = a.enrollment_id
+          AND o.attendance_date = a.attendance_date AND o.voided_at IS NULL
+       WHERE a.id = p_attendance AND a.is_current AND a.state IN ('late', 'partial')) g
+      JOIN attendance_codes c ON c.id = g.code_id AND c.state = g.state
+     WHERE g.kind = 'departure' OR g.is_first
+     ORDER BY g.occurred_at DESC, g.created_at DESC LIMIT 1))
+$$;
+
+-- Whether a current late or partial day was excused: its own code says, else
+-- the desk's entries do.
+CREATE FUNCTION becomuna_auth.attendance_day_excused(p_attendance uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT coalesce(
+    (SELECT c.excused FROM attendance_code_marks m JOIN attendance_codes c ON c.id = m.code_id WHERE m.id = a.id),
+    becomuna_auth.school_office_excused(a.enrollment_id, a.attendance_date))
+    FROM daily_attendance a WHERE a.id = p_attendance AND a.is_current AND a.state IN ('late', 'partial')
+$$;
+
+-- Whoever sets up the school's programs and calendar sets up its codes.
+CREATE FUNCTION becomuna_auth.create_attendance_code(
+  p_session uuid, p_digest text, p_id uuid, p_operation uuid, p_code text, p_name text, p_state text, p_excused boolean
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
+  held attendance_codes%ROWTYPE; v_code text := upper(btrim(p_code)); v_name text := btrim(p_name);
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('attendance-codes:' || p_operation::text, 0));
+  SELECT * INTO held FROM attendance_codes WHERE id = p_id;
+  IF FOUND THEN
+    IF (held.operation_id, held.created_by, held.code, held.name, held.state, held.excused)
+      IS DISTINCT FROM (p_operation, v_actor, v_code, v_name, p_state, p_excused) THEN
+      RAISE EXCEPTION 'attendance code replay conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN held.id;
+  END IF;
+  IF EXISTS (SELECT 1 FROM attendance_codes c WHERE c.operation_id = p_operation AND c.code = v_code AND c.retired_at IS NULL) THEN
+    RAISE EXCEPTION 'attendance code is already in use' USING ERRCODE='check_violation';
+  END IF;
+  IF (SELECT count(*) FROM attendance_codes c WHERE c.operation_id = p_operation AND c.retired_at IS NULL) >= 40 THEN
+    RAISE EXCEPTION 'attendance code limit reached' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO attendance_codes(id, operation_id, code, name, state, excused, created_by)
+  VALUES (p_id, p_operation, v_code, v_name, p_state, p_excused, v_actor);
+  INSERT INTO audit_events(id, actor_id, action, object_type, object_id, occurred_at, details, auth_session_id)
+  VALUES (md5('attendance-code:' || p_id::text)::uuid, v_actor, 'attendance_code.created', 'attendance_code', p_id,
+    clock_timestamp(), jsonb_build_object('code', v_code, 'state', p_state, 'excused', p_excused), p_session);
+  RETURN p_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.retire_attendance_code(p_session uuid, p_digest text, p_id uuid)
+RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid; v_operation uuid;
+BEGIN
+  SELECT c.operation_id INTO v_operation FROM attendance_codes c WHERE c.id = p_id;
+  v_actor := becomuna_auth.require_operation_actor(p_session, p_digest, v_operation, NULL, NULL, 'write_catalog');
+  UPDATE attendance_codes SET retired_at = clock_timestamp(), retired_by = v_actor WHERE id = p_id AND retired_at IS NULL;
+  IF FOUND THEN
+    INSERT INTO audit_events(id, actor_id, action, object_type, object_id, occurred_at, details, auth_session_id)
+    VALUES (md5('attendance-code-retired:' || p_id::text)::uuid, v_actor, 'attendance_code.retired', 'attendance_code',
+      p_id, clock_timestamp(), '{}', p_session);
+  END IF;
+  RETURN p_id;
+END $$;
+
+-- The codes in use, for staff who read attendance.
+CREATE FUNCTION becomuna_auth.list_attendance_codes(p_operation uuid)
+RETURNS TABLE(id uuid, code text, name text, state text, excused boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+#variable_conflict use_column
+BEGIN
+  PERFORM becomuna_auth.require_workspace_operation(p_operation);
+  IF NOT becomuna_auth.has_role_permission(p_operation, NULL, NULL, 'read_attendance') THEN
+    RAISE EXCEPTION 'attendance code access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN QUERY SELECT c.id, c.code, c.name, c.state, c.excused FROM attendance_codes c
+   WHERE c.operation_id = p_operation AND c.retired_at IS NULL ORDER BY c.code;
+END $$;
+
+-- Gives decisions their codes, in the transaction that made them. A repeat of
+-- the same command finds the same codes there and changes nothing.
+CREATE FUNCTION becomuna_auth.mark_attendance_codes(p_session uuid, p_digest text, p_attendances uuid[], p_codes uuid[])
+RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE v_actor uuid; mark record; decision record; held uuid; done integer := 0;
+BEGIN
+  IF cardinality(p_attendances) IS DISTINCT FROM cardinality(p_codes) OR coalesce(cardinality(p_codes), 0) NOT BETWEEN 1 AND 50 THEN
+    RAISE EXCEPTION 'attendance code is not available' USING ERRCODE='check_violation';
+  END IF;
+  FOR mark IN SELECT * FROM unnest(p_attendances, p_codes) AS m(attendance_id, code_id) LOOP
+    SELECT a.state, a.recorded_by, a.created_at, d.operation_id, d.id AS deployment_id INTO decision
+      FROM daily_attendance a JOIN enrollments e ON e.id = a.enrollment_id JOIN deployments d ON d.id = e.deployment_id
+     WHERE a.id = mark.attendance_id;
+    v_actor := becomuna_auth.require_operation_actor(p_session, p_digest, decision.operation_id, decision.deployment_id, NULL, 'write_attendance');
+    SELECT m.code_id INTO held FROM attendance_code_marks m WHERE m.id = mark.attendance_id;
+    IF held IS NULL THEN
+      IF decision.recorded_by <> v_actor OR decision.created_at <> now() THEN
+        RAISE EXCEPTION 'attendance code replay conflict' USING ERRCODE='unique_violation';
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM attendance_codes c WHERE c.id = mark.code_id AND c.operation_id = decision.operation_id
+        AND c.retired_at IS NULL AND c.state = decision.state) THEN
+        RAISE EXCEPTION 'attendance code is not available' USING ERRCODE='check_violation';
+      END IF;
+      INSERT INTO attendance_code_marks(id, code_id) VALUES (mark.attendance_id, mark.code_id);
+    ELSIF held <> mark.code_id THEN
+      RAISE EXCEPTION 'attendance code replay conflict' USING ERRCODE='unique_violation';
+    END IF;
+    done := done + 1;
+  END LOOP;
+  RETURN done;
+END $$;
 
 -- 3. Official attendance accepts the office record as evidence -------------
 
@@ -111150,7 +111306,7 @@ $$;
 CREATE FUNCTION becomuna_auth.record_school_office_entry(
   p_session uuid, p_digest text, p_entry uuid, p_attendance uuid, p_enrollment uuid,
   p_kind text, p_occurred_at timestamptz, p_reason text, p_excused boolean, p_note text,
-  p_authorization uuid
+  p_authorization uuid, p_code uuid
 ) RETURNS TABLE(entry_id uuid, attendance_state text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
 DECLARE
@@ -111177,7 +111333,8 @@ BEGIN
   IF FOUND THEN
     IF held.recorded_by <> v_actor OR held.enrollment_id <> p_enrollment OR held.kind <> p_kind
       OR held.occurred_at <> p_occurred_at OR held.reason <> p_reason OR held.excused <> p_excused
-      OR held.note IS DISTINCT FROM v_note OR held.pickup_authorization_id IS DISTINCT FROM p_authorization THEN
+      OR held.note IS DISTINCT FROM v_note OR held.pickup_authorization_id IS DISTINCT FROM p_authorization
+      OR held.code_id IS DISTINCT FROM p_code THEN
       RAISE EXCEPTION 'office entry replay conflict' USING ERRCODE='unique_violation';
     END IF;
     RETURN QUERY SELECT held.id, (SELECT a.state FROM daily_attendance a
@@ -111203,6 +111360,13 @@ BEGIN
     RAISE EXCEPTION 'office entry is before the last one' USING ERRCODE='check_violation';
   END IF;
 
+  -- A code decides whether the entry is excused.
+  IF p_code IS NOT NULL AND NOT EXISTS (SELECT 1 FROM attendance_codes c WHERE c.id = p_code
+    AND c.operation_id = d.operation_id AND c.retired_at IS NULL AND c.excused = p_excused
+    AND c.state = CASE p_kind WHEN 'arrival' THEN 'late' ELSE 'partial' END) THEN
+    RAISE EXCEPTION 'attendance code is not available' USING ERRCODE='check_violation';
+  END IF;
+
   IF p_kind = 'departure' THEN
     IF p_authorization IS NULL THEN
       IF NOT becomuna_auth.school_office_adult(e.person_id, d.operation_id, day) THEN
@@ -111219,8 +111383,8 @@ BEGIN
   END IF;
 
   INSERT INTO school_office_entries(id, enrollment_id, attendance_date, kind, occurred_at, reason, excused,
-    note, pickup_authorization_id, recorded_by)
-  VALUES (p_entry, p_enrollment, day, p_kind, p_occurred_at, p_reason, p_excused, v_note, p_authorization, v_actor);
+    note, pickup_authorization_id, code_id, recorded_by)
+  VALUES (p_entry, p_enrollment, day, p_kind, p_occurred_at, p_reason, p_excused, v_note, p_authorization, p_code, v_actor);
 
   UPDATE school_office_entries o SET scheduled_minutes = t.scheduled, missed_minutes = t.missed
     FROM becomuna_auth.school_office_class_time(d.operation_id, p_enrollment, day) t WHERE o.id = p_entry;
@@ -111296,6 +111460,9 @@ BEGIN
          AND (pp.arrived_at AT TIME ZONE s.timezone)::date = o.attendance_date;
       PERFORM becomuna_auth.record_daily_attendance_decision(p_session, p_digest,
         md5('school-office-restored:' || p_entry::text)::uuid, o.enrollment_id, o.attendance_date, earlier, made.id, evidence);
+      INSERT INTO attendance_code_marks(id, code_id)
+      SELECT md5('school-office-restored:' || p_entry::text)::uuid, m.code_id
+        FROM attendance_code_marks m WHERE m.id = made.supersedes_id;
     END IF;
     INSERT INTO audit_events(id, actor_id, action, object_type, object_id, occurred_at, details, auth_session_id)
     VALUES (md5('school-office-void:' || p_entry::text)::uuid, v_actor, 'school_office.voided', 'school_office_entry',
@@ -111343,7 +111510,8 @@ BEGIN
   RETURN p_contact;
 END $$;
 
--- As 0207, and says whether a current late or partial day was excused.
+-- As 0207, and says whether a current late or partial day was excused, and the
+-- school's own code for the day.
 DROP FUNCTION becomuna_auth.my_daily_attendance(uuid,integer,uuid);
 CREATE FUNCTION becomuna_auth.my_daily_attendance(
   p_operation uuid,
@@ -111359,15 +111527,17 @@ CREATE FUNCTION becomuna_auth.my_daily_attendance(
   is_current boolean,
   supersedes_id uuid,
   learner_name text,
-  excused boolean
+  excused boolean,
+  code text,
+  code_name text
 )
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   SELECT a.id, a.enrollment_id, e.person_id, a.attendance_date, a.state,
     a.recorded_by, a.is_current, a.supersedes_id,
     concat_ws(' ', learner.given_name, learner.family_name),
-    CASE WHEN a.is_current AND a.state IN ('late', 'partial')
-      THEN becomuna_auth.school_office_excused(a.enrollment_id, a.attendance_date) END
+    becomuna_auth.attendance_day_excused(a.id), given.code, given.name
   FROM daily_attendance a
+  LEFT JOIN attendance_codes given ON given.id = becomuna_auth.attendance_day_code(a.id)
   JOIN enrollments e ON e.id = a.enrollment_id
   JOIN deployments d ON d.id = e.deployment_id
   JOIN persons learner ON learner.id = e.person_id
@@ -111557,6 +111727,7 @@ BEGIN
           AND ga.scope @> '{"attendance":true}'::jsonb)), '[]'::jsonb),
     'entries', coalesce((SELECT jsonb_agg(jsonb_build_object('entryId', o.id, 'kind', o.kind, 'occurredAt', o.occurred_at,
         'reason', o.reason, 'excused', o.excused, 'note', o.note,
+        'code', (SELECT k.code || ' · ' || k.name FROM attendance_codes k WHERE k.id = o.code_id),
         'collectorName', (SELECT c.given_name || ' ' || c.family_name FROM pickup_authorizations pa
           JOIN persons c ON c.id = pa.collector_id WHERE pa.id = o.pickup_authorization_id),
         'recordedByName', r.given_name || ' ' || r.family_name) ORDER BY o.occurred_at, o.created_at)
@@ -111597,16 +111768,16 @@ BEGIN
          WHERE o.enrollment_id = e.id AND o.attendance_date = a.attendance_date AND o.voided_at IS NULL
          ORDER BY o.occurred_at DESC, o.created_at DESC LIMIT 1), false)) AS missed,
       CASE WHEN a.state IN ('late', 'partial')
-        THEN becomuna_auth.school_office_excused(e.id, a.attendance_date) END AS office_excused
+        THEN becomuna_auth.attendance_day_excused(a.id) END AS day_excused
     FROM daily_attendance a JOIN enrollments e ON e.id = a.enrollment_id AND e.state = 'active'
     JOIN deployments d ON d.id = e.deployment_id AND d.operation_id = p_operation
     WHERE a.is_current AND a.attendance_date BETWEEN v_from AND v_to
       AND becomuna_auth.has_role_permission(p_operation, d.id, NULL, 'read_attendance')
   ), counted AS (
     SELECT q.id, q.person_id, count(*) AS recorded, count(*) FILTER (WHERE q.missed) AS missed,
-      count(*) FILTER (WHERE q.missed AND (q.state = 'excused' OR q.office_excused)) AS excused,
+      count(*) FILTER (WHERE q.missed AND (q.state = 'excused' OR q.day_excused)) AS excused,
       count(*) FILTER (WHERE NOT q.missed AND q.state IN ('late', 'partial')) AS late,
-      count(*) FILTER (WHERE NOT q.missed AND NOT q.office_excused) AS late_unexcused
+      count(*) FILTER (WHERE NOT q.missed AND NOT q.day_excused) AS late_unexcused
     FROM decided q GROUP BY q.id, q.person_id
   )
   SELECT c.id, c.person_id, p.given_name, p.family_name,
@@ -111622,10 +111793,14 @@ END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.school_office_timezone(uuid),
   becomuna_auth.school_office_class_time(uuid, uuid, date), becomuna_auth.school_office_excused(uuid, date),
+  becomuna_auth.attendance_day_code(uuid), becomuna_auth.attendance_day_excused(uuid),
+  becomuna_auth.create_attendance_code(uuid, text, uuid, uuid, text, text, text, boolean),
+  becomuna_auth.retire_attendance_code(uuid, text, uuid), becomuna_auth.list_attendance_codes(uuid),
+  becomuna_auth.mark_attendance_codes(uuid, text, uuid[], uuid[]),
   becomuna_auth.my_daily_attendance(uuid, integer, uuid),
   becomuna_auth.school_office_collectors(uuid), becomuna_auth.school_office_adult(uuid, uuid, date),
   becomuna_auth.school_office_rows(uuid, date), becomuna_auth.school_office_date(uuid, date),
-  becomuna_auth.record_school_office_entry(uuid, text, uuid, uuid, uuid, text, timestamptz, text, boolean, text, uuid),
+  becomuna_auth.record_school_office_entry(uuid, text, uuid, uuid, uuid, text, timestamptz, text, boolean, text, uuid, uuid),
   becomuna_auth.void_school_office_entry(uuid, text, uuid, text),
   becomuna_auth.record_absence_contact(uuid, text, uuid, uuid, date, uuid, text, text, text),
   becomuna_auth.school_office_summary(uuid, date),
@@ -111633,8 +111808,11 @@ REVOKE ALL ON FUNCTION becomuna_auth.school_office_timezone(uuid),
   becomuna_auth.school_office_student(uuid, uuid, date),
   becomuna_auth.school_attendance_concerns(uuid, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION
+  becomuna_auth.create_attendance_code(uuid, text, uuid, uuid, text, text, text, boolean),
+  becomuna_auth.retire_attendance_code(uuid, text, uuid), becomuna_auth.list_attendance_codes(uuid),
+  becomuna_auth.mark_attendance_codes(uuid, text, uuid[], uuid[]),
   becomuna_auth.my_daily_attendance(uuid, integer, uuid),
-  becomuna_auth.record_school_office_entry(uuid, text, uuid, uuid, uuid, text, timestamptz, text, boolean, text, uuid),
+  becomuna_auth.record_school_office_entry(uuid, text, uuid, uuid, uuid, text, timestamptz, text, boolean, text, uuid, uuid),
   becomuna_auth.void_school_office_entry(uuid, text, uuid, text),
   becomuna_auth.record_absence_contact(uuid, text, uuid, uuid, date, uuid, text, text, text),
   becomuna_auth.school_office_summary(uuid, date),

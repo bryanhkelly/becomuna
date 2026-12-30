@@ -49,6 +49,18 @@ export const attendanceStates = [
   'partial',
 ] as const;
 
+/** The states a school's own code can stand for; present needs none. */
+export const codeStates = ['absent', 'excused', 'late', 'partial'] as const;
+type CodeState = (typeof codeStates)[number];
+export type AttendanceCodeInput = {
+  operationId: string;
+  code: string;
+  name: string;
+  state: CodeState;
+  excused: boolean;
+  idempotencyKey: string;
+};
+
 type EntryKind = (typeof officeEntryKinds)[number];
 type AttendanceState = (typeof attendanceStates)[number];
 
@@ -60,6 +72,7 @@ export type OfficeEntryInput = {
   excused: boolean;
   note?: string;
   authorizationId?: string;
+  codeId?: string;
   idempotencyKey: string;
 };
 export type AbsenceContactInput = {
@@ -99,6 +112,7 @@ type OfficeStudent = {
     reason: (typeof officeReasons)[number];
     excused: boolean;
     note: string | null;
+    code: string | null;
     collectorName: string | null;
     recordedByName: string;
   }[];
@@ -240,7 +254,7 @@ export function createSchoolOfficeService(database: Database) {
         const entryId = id('school-office-entry');
         const result = await sql.query<EntryReceipt>(
           `SELECT * FROM becomuna_auth.record_school_office_entry(
-             $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+             $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
           [
             principal.sessionId,
             principal.digest,
@@ -253,6 +267,7 @@ export function createSchoolOfficeService(database: Database) {
             body.excused,
             body.note ?? null,
             body.authorizationId ?? null,
+            body.codeId ?? null,
           ],
         );
         const row = requireMutationRowReceipt(
@@ -302,6 +317,61 @@ export function createSchoolOfficeService(database: Database) {
         );
         requireMutationRowReceipt(result.rows, contactId, (row) => row.id);
         return { contactId };
+      });
+    },
+    codes(credential: string, operationId: string) {
+      return withActor(database, credential, true, async (sql) => {
+        const result = await sql.query<{
+          id: string;
+          code: string;
+          name: string;
+          state: CodeState;
+          excused: boolean;
+        }>('SELECT * FROM becomuna_auth.list_attendance_codes($1)', [
+          operationId,
+        ]);
+        return {
+          items: result.rows.map(({ id, ...code }) => ({
+            codeId: id,
+            ...code,
+          })),
+        };
+      });
+    },
+    createCode(credential: string, body: AttendanceCodeInput) {
+      return withActor(database, credential, false, async (sql, principal) => {
+        const codeId = commandId(
+          principal,
+          'attendance-code',
+          body.operationId,
+          body.idempotencyKey,
+        );
+        const result = await sql.query<{ id: string }>(
+          `SELECT becomuna_auth.create_attendance_code(
+             $1,$2,$3,$4,$5,$6,$7,$8) AS id`,
+          [
+            principal.sessionId,
+            principal.digest,
+            codeId,
+            body.operationId,
+            body.code,
+            body.name,
+            body.state,
+            body.excused,
+          ],
+        );
+        requireMutationRowReceipt(result.rows, codeId, (row) => row.id);
+        return { codeId };
+      });
+    },
+    retireCode(credential: string, codeId: string) {
+      return withActor(database, credential, false, async (sql, principal) => {
+        const result = await sql.query<{ id: string }>(
+          'SELECT becomuna_auth.retire_attendance_code($1,$2,$3) AS id',
+          [principal.sessionId, principal.digest, codeId],
+        );
+        requireMutationRowReceipt(result.rows, codeId, (row) => row.id);
+        return { codeId };
       });
     },
     concerns(

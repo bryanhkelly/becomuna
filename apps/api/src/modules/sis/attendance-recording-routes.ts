@@ -379,6 +379,7 @@ export function registerAttendanceRecordingRoutes(
                 enrollmentId: uuidSchema,
                 state: attendanceState,
                 priorAttendanceId: nullableId,
+                codeId: uuidSchema,
                 presenceIds: {
                   type: 'array',
                   maxItems: 99,

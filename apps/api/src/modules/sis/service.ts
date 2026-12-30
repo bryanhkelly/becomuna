@@ -180,6 +180,7 @@ export function createSisService(database: Database) {
         state: string;
         priorAttendanceId?: string | null;
         presenceIds: string[];
+        codeId?: string;
         idempotencyKey: string;
       },
     ) {
@@ -211,6 +212,13 @@ export function createSisService(database: Database) {
             presenceIds: body.presenceIds,
           });
           receipt(result.rows[0]?.id, attendanceId);
+          if (body.codeId)
+            await repository.markAttendanceCodes(
+              sql,
+              principal.sessionId,
+              principal.digest,
+              [{ attendanceId, codeId: body.codeId }],
+            );
           // The persisted receipt projection is promoted with the forward migration.
           return {
             attendanceId,
@@ -896,7 +904,9 @@ export function createSisService(database: Database) {
         operationId: string;
         date: string;
         idempotencyKey: string;
-        entries: Omit<repository.AttendanceBatchEntry, 'attendanceId'>[];
+        entries: (Omit<repository.AttendanceBatchEntry, 'attendanceId'> & {
+          codeId?: string;
+        })[];
       },
     ) {
       return withCommandAttributionBoundary(
@@ -917,14 +927,16 @@ export function createSisService(database: Database) {
             'daily-attendance-batch',
             body.idempotencyKey,
           );
-          const entries = body.entries.map((entry) => ({
-            ...entry,
-            attendanceId: deterministicId([
+          const marks: { attendanceId: string; codeId: string }[] = [];
+          const entries = body.entries.map(({ codeId, ...entry }) => {
+            const attendanceId = deterministicId([
               'daily-attendance-batch-entry',
               batchId,
               entry.enrollmentId,
-            ]),
-          }));
+            ]);
+            if (codeId) marks.push({ attendanceId, codeId });
+            return { ...entry, attendanceId };
+          });
           const rows = await repository.recordAttendanceBatch(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -943,6 +955,13 @@ export function createSisService(database: Database) {
               'Attendance batch receipt unavailable.',
             ),
           );
+          if (marks.length)
+            await repository.markAttendanceCodes(
+              sql,
+              principal.sessionId,
+              principal.digest,
+              marks,
+            );
           return {
             batchId,
             items: entries.map((entry) => ({
@@ -1034,6 +1053,8 @@ export function createSisService(database: Database) {
               attendanceDate: row.attendance_date,
               state: row.state,
               excused: row.excused,
+              code: row.code,
+              codeName: row.code_name,
               recordedBy: row.recorded_by,
               isCurrent: row.is_current,
               supersedesId: row.supersedes_id,

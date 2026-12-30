@@ -20,6 +20,8 @@ import {
 import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { attendanceStateLabel } from '../lib/attendance-states.js';
+import { codeLabel } from '../lib/attendance-codes.js';
+import { useAttendanceCodes } from '../lib/use-attendance-codes.js';
 import { formatDate, formatTime } from '../lib/format.js';
 import { useSdkQuery } from '../lib/query.js';
 import {
@@ -430,6 +432,7 @@ function StudentDrawer({
 }
 
 function EntryForm({
+  operationId,
   student,
   date,
   zone,
@@ -439,6 +442,12 @@ function EntryForm({
 }: DeskDay & { kind: 'arrival' | 'departure'; card: OfficeCard }) {
   const { client, headers } = useScopedSdk();
   const leaving = kind === 'departure';
+  const codes = (useAttendanceCodes(operationId).data ?? []).filter(
+    // Coming back ends the time away; leaving already said why.
+    (code) =>
+      code.state === (leaving ? 'partial' : 'late') &&
+      (leaving || card.entries.length === 0),
+  );
   const now = schoolClock(new Date(), zone);
   if (leaving && card.releaseStopped) return null;
   if (leaving && !card.leavesAlone && card.collectors.length === 0)
@@ -496,12 +505,23 @@ function EntryForm({
           required: true,
           options: options(officeReasons),
         },
-        {
-          name: 'excused',
-          label: 'Excused',
-          description: 'The reason meets the school’s attendance policy.',
-          type: 'checkbox',
-        },
+        codes.length
+          ? {
+              name: 'codeId',
+              label: 'Attendance code',
+              type: 'select' as const,
+              required: true,
+              options: codes.map((code) => ({
+                value: code.codeId,
+                label: `${codeLabel(code)} (${code.excused ? 'excused' : 'unexcused'})`,
+              })),
+            }
+          : {
+              name: 'excused',
+              label: 'Excused',
+              description: 'The reason meets the school’s attendance policy.',
+              type: 'checkbox' as const,
+            },
         {
           name: 'note',
           label: 'Note',
@@ -518,6 +538,7 @@ function EntryForm({
           throw new Error('Enter the time as hours and minutes.');
         const note = formText(values['note']).trim();
         const authorizationId = formText(values['authorizationId']);
+        const code = codes.find((item) => item.codeId === values['codeId']);
         return unwrap(
           await client.POST('/api/v1/school-office/entries', {
             headers,
@@ -526,7 +547,8 @@ function EntryForm({
               kind,
               occurredAt,
               reason: formText(values['reason']) as OfficeReason,
-              excused: values['excused'] === true,
+              excused: code ? code.excused : values['excused'] === true,
+              ...(code ? { codeId: code.codeId } : {}),
               ...(note ? { note } : {}),
               ...(authorizationId ? { authorizationId } : {}),
               idempotencyKey: values.idempotencyKey,
@@ -654,7 +676,7 @@ function DayLog({
                   ? `Signed out with ${entry.collectorName}`
                   : 'Signed out alone'
             }
-            detail={`${officeReasons[entry.reason]}, ${entry.excused ? 'excused' : 'not excused'}. Recorded by ${entry.recordedByName}.${entry.note ? ` ${entry.note}` : ''}`}
+            detail={`${officeReasons[entry.reason]}, ${entry.excused ? 'excused' : 'not excused'}.${entry.code ? ` ${entry.code}.` : ''} Recorded by ${entry.recordedByName}.${entry.note ? ` ${entry.note}` : ''}`}
             {...(entry === last && !removing
               ? {
                   actions: (

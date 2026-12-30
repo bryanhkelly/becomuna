@@ -271,6 +271,7 @@ export function registerSisRoutes(
               uniqueItems: true,
               items: uuidSchema,
             },
+            codeId: uuidSchema,
             idempotencyKey: idempotency,
           },
         },

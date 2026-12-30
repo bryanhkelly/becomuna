@@ -21,6 +21,8 @@ export interface AttendanceRow extends QueryResultRow {
   supersedes_id: string | null;
   /** Whether a late or partial day was excused; null when nobody has said. */
   excused: boolean | null;
+  code: string | null;
+  code_name: string | null;
 }
 
 export interface TranscriptRow extends QueryResultRow {
@@ -292,8 +294,8 @@ export function students(
   );
 }
 
-/** `excused` is read through JSON so this release also runs before the front
- * desk migration adds it. */
+/** The excusal and code are read through JSON so this release also runs before
+ * the front desk migration adds them. */
 export function attendance(
   sql: Sql,
   operationId: string,
@@ -303,7 +305,8 @@ export function attendance(
   return sql.query<AttendanceRow>(
     `SELECT attendance_id AS id, enrollment_id, learner_id, learner_name,
             attendance_date::text, state, recorded_by, is_current, supersedes_id,
-            (to_jsonb(d)->>'excused')::boolean AS excused
+            (to_jsonb(d)->>'excused')::boolean AS excused,
+            to_jsonb(d)->>'code' AS code, to_jsonb(d)->>'code_name' AS code_name
      FROM becomuna_auth.my_daily_attendance($1,$2,$3) d`,
     [operationId, limit, after],
   );
@@ -647,6 +650,24 @@ export function expectedAttendance(
             attendance_id, attendance_state
      FROM becomuna_auth.expected_daily_attendance($1,$2,$3,$4)`,
     [operationId, date, limit, after],
+  );
+}
+
+/** Gives decisions made in this transaction the school's own codes. */
+export function markAttendanceCodes(
+  sql: Sql,
+  sessionId: string,
+  digest: string,
+  marks: readonly { attendanceId: string; codeId: string }[],
+) {
+  return sql.query(
+    'SELECT becomuna_auth.mark_attendance_codes($1,$2,$3::uuid[],$4::uuid[])',
+    [
+      sessionId,
+      digest,
+      marks.map((mark) => mark.attendanceId),
+      marks.map((mark) => mark.codeId),
+    ],
   );
 }
 

@@ -51336,6 +51336,11 @@
           "nullable": true
         },
         {
+          "name": "code_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
           "name": "attendance_id",
           "type": "uuid",
           "nullable": true
@@ -51453,6 +51458,17 @@
             "voided_by"
           ],
           "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "school_office_entries_code_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "code_id"
+          ],
+          "target_table": "attendance_codes",
           "target_columns": [
             "id"
           ]
@@ -51591,6 +51607,199 @@
           ]
         }
       ],
+      "verbs": "Record",
+      "history": "Append only",
+      "security": "No direct table access; written and read only by governed functions"
+    },
+    "attendance_codes": {
+      "domain": "04 SIS and operations",
+      "meaning": "A school's own attendance code, standing for one attendance state",
+      "introduced_by_forward": "0253-school-office-front-desk.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "excused",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "retired_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "retired_by",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "attendance_codes_code_format",
+          "kind": "check",
+          "expression": "code ~ '^[A-Z0-9]{1,4}$'"
+        },
+        {
+          "name": "attendance_codes_name_length",
+          "kind": "check",
+          "expression": "name = btrim(name) AND char_length(name) BETWEEN 1 AND 60"
+        },
+        {
+          "name": "attendance_codes_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('absent', 'excused', 'late', 'partial')"
+        },
+        {
+          "name": "attendance_codes_excused_matches",
+          "kind": "check",
+          "expression": "state IN ('late', 'partial') OR excused = (state = 'excused')"
+        },
+        {
+          "name": "attendance_codes_retired",
+          "kind": "check",
+          "expression": "num_nonnulls(retired_at, retired_by) IN (0, 2)"
+        },
+        {
+          "name": "attendance_codes_live",
+          "kind": "partial_unique",
+          "columns": [
+            "operation_id",
+            "code"
+          ],
+          "predicate": "retired_at IS NULL"
+        },
+        {
+          "name": "attendance_codes_operation_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "operation_id"
+          ],
+          "target_table": "operations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_codes_created_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "created_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_codes_retired_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "retired_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "A code is never edited, because past days carry it."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Add, retire",
+      "history": "Retired codes are kept",
+      "security": "No direct table access; written and read only by governed functions"
+    },
+    "attendance_code_marks": {
+      "domain": "04 SIS and operations",
+      "meaning": "The school's own code a daily attendance decision was given",
+      "introduced_by_forward": "0253-school-office-front-desk.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "code_id",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "attendance_code_marks_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "id"
+          ],
+          "target_table": "daily_attendance",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_code_marks_code_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "code_id"
+          ],
+          "target_table": "attendance_codes",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "The id is the attendance decision's own.",
+        "Written only in the transaction that made the decision."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
       "verbs": "Record",
       "history": "Append only",
       "security": "No direct table access; written and read only by governed functions"
@@ -52046,6 +52255,8 @@
     "material_purchase_retry_keys": "module",
     "communication_thread_marks": "module",
     "school_office_entries": "module",
-    "absence_contacts": "module"
+    "absence_contacts": "module",
+    "attendance_codes": "module",
+    "attendance_code_marks": "module"
   }
 }
