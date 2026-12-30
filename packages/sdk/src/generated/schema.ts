@@ -5869,6 +5869,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The documents the signed-in person may open
+         * @description The person’s own documents, those of a child they are guardian of or released to them, files of their classes, and those of the organization they are working in. Each is listed only while its own download would give it to this person. Newest first. Guardianship and custody papers, and anything from health, safeguarding or support, are never listed.
+         */
+        get: operations["listMyDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dependents": {
         parameters: {
             query?: never;
@@ -76042,6 +76062,165 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    listMyDocuments: {
+        parameters: {
+            query?: {
+                group?: "mine" | "shared" | "classes" | "organization";
+                /** @description Words of the title, file name, class, program or person. */
+                query?: string;
+                limit?: number;
+                cursor?: string;
+            };
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @description The same for this file every time it is read. */
+                            key: string;
+                            /** @enum {string} */
+                            group: "mine" | "shared" | "classes" | "organization";
+                            /**
+                             * @description The kind of record the file belongs to. It decides which download route to call.
+                             * @enum {string}
+                             */
+                            source: "application-document" | "submission" | "official-record" | "released-record" | "credential" | "material" | "assignment-file" | "class-material" | "student-work" | "site-document";
+                            title: string;
+                            /** @description The name it was sent with, where one was kept. */
+                            fileName: string | null;
+                            /** @description The class, program, site or issuer it belongs to. */
+                            context: string | null;
+                            contentType: string;
+                            /** @description In bytes. Null when the file is made as it is downloaded. */
+                            size: number | null;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** @description How many versions there are, for work that can be sent again and records that can be issued again. The latest is listed. */
+                            versions: number | null;
+                            /** @description The id its download route takes for the file. */
+                            documentId: string;
+                            /** @description The record it belongs to: the application, assignment, activity or material; otherwise the document itself. */
+                            recordId: string;
+                            /** @description Whose document it is, when it is not the reader’s own. */
+                            personId: string | null;
+                            personName: string | null;
+                            organizationId: string | null;
+                            operationId: string | null;
+                            deploymentId: string | null;
+                            classId: string | null;
+                            siteId: string | null;
+                            /** @description The version of a learner’s work the file was sent with. */
+                            revisionId: string | null;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -122,6 +122,10 @@ These conveniences change presentation only. They never create, widen or substit
 - **Empty states.** When a successful, complete read is empty and the viewer is already permitted to act, pass one next step through Brentwood `EmptyState` `actions` (or `CollectionState` `emptyAction`). Never offer an action the page would not otherwise show.
 - **Refusals.** Use `requestErrorMessage` for request and command errors. Forbidden, unauthenticated and missing-context refusals explain what the person can do next and keep the server's reference ID. Record pages that support it present `isAccessRefusal` as Brentwood's `restricted` state. Server authorization remains the authority.
 
+### Documents
+
+`/documents` lists the files a person may already open, from one read, `GET /api/v1/me/documents`. It is an index, not a file store: `becomuna_auth.my_documents` repeats the rule of each file's own download, and `openDocument` (`lib/my-documents.ts`) calls that download, which checks again. To add a source, add it in the database function with the rule of its download, in the response contract, and in `lib/my-documents.ts` for its words, record address and download. Never list guardianship or custody papers, or anything from health, safeguarding, student support or accommodations.
+
 ### Learner and teacher work queues
 
 Waiting work comes from one read, `GET /api/v1/me/work-items`, through `useWorkItems` (`lib/work-item-queries.ts`). The database decides what is waiting and who may act on it (`becomuna_auth.my_work_items`); `lib/work-items.ts` only gives each kind its words and its address. The Work queue (`/work`, for staff, learners and guardians), every Home and Site settings use this read, so they cannot disagree. Add a new kind in the database function, the response contract and `lib/work-items.ts`, never on a page. Items are grouped as overdue, today, upcoming, and waiting for work without a date. Counts cover every page, and the queue says how many of them it shows. Each item opens the page where the work is done; the queue itself has no commands. An accepted `useSdkMutation` command refreshes every mounted list.

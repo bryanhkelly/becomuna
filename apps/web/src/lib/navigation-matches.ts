@@ -30,6 +30,12 @@ const quickActions: readonly {
     allowed: (context) => context.personal,
   },
   {
+    label: 'Find a document',
+    also: 'documents file files download transcript certificate',
+    href: '/documents',
+    allowed: (context) => context.personal,
+  },
+  {
     label: 'Create a program',
     also: 'new add',
     href: '/programs/new',

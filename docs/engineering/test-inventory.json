@@ -427,6 +427,13 @@
       "note": "The sharing and online session reads offer exactly what the 0270 commands accept; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/my_documents.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "A person's list holds only files whose own download they may use, for each source, and pages completely; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/my_work_items.sql",
       "layer": "database_integrity",
       "disposition": "keep",

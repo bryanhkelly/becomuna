@@ -148,6 +148,10 @@ export const activityRoutePolicies = {
     policy: 'workspace',
     pageId: 'teaching',
   },
+  '/documents': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
   '/work': {
     policy: 'restricted',
     pageId: 'restricted.surface',

@@ -99,6 +99,7 @@ import {
   PersonalStudentCarePage,
   StaffStudentCarePage,
   TeachingDashboardPage,
+  DocumentsPage,
   WorkQueuePage,
   PersonalCalendarEventPage,
   OrganizationEventPage,
@@ -305,6 +306,16 @@ function WorkQueueRoute() {
   const { session } = useSession();
   return isPersonalContext(session) ? (
     <WorkQueuePage />
+  ) : (
+    <UnavailableWorkspace />
+  );
+}
+
+/** The person's own documents; nobody opens the list for someone else. */
+function DocumentsRoute() {
+  const { session } = useSession();
+  return isPersonalContext(session) ? (
+    <DocumentsPage />
   ) : (
     <UnavailableWorkspace />
   );
@@ -550,6 +561,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     experience: 'teacher',
   },
   { path: '/work', element: <WorkQueueRoute /> },
+  { path: '/documents', element: <DocumentsRoute /> },
   { path: '/teaching/gradebook', element: <Navigate to="/work" replace /> },
   {
     path: '/teaching/classes/:classId',

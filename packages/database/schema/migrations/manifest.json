@@ -2808,6 +2808,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0275-messages-about-records and recorded its artifact checksum",
       "skippedMessage": "skipped 0275-messages-about-records; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0276-my-documents",
+      "sql": "0276-my-documents.sql",
+      "modelSha256": "d7fefa18deaad862c1dfea4be4dd1d2bca802b2da9fd0890ccdf8db0bda6cd0d",
+      "schemaSha256": "41f1f6c41e32425ef4aca98a943631421f23503cb6889b99b174a2bc9b793dab",
+      "artifact": "../forward/0276-my-documents.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0276-my-documents and recorded its artifact checksum",
+      "skippedMessage": "skipped 0276-my-documents; recorded checksum matches the forward artifact"
     }
   ]
 }
