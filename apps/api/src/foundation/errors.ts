@@ -154,6 +154,10 @@ const minorRefusals: readonly (readonly [string, string])[] = [
   ['this role requires an adult', 'This role is only for adults.'],
   ['guardian request has ended', 'This request has ended.'],
   [
+    'parent email is not valid',
+    "Enter your parent's or guardian's email, not your own.",
+  ],
+  [
     'username is not valid',
     'Use 3 to 30 letters, numbers, dots, dashes or underscores.',
   ],

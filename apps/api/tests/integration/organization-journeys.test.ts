@@ -1891,6 +1891,38 @@ void test(
           );
           return read;
         };
+        // A whole name finds a person in either order, however it is spaced.
+        const [given, family] = adminPsql(
+          DATABASE,
+          `SELECT given_name || '|' || family_name FROM persons WHERE id = '${IDS.learner}'`,
+        )
+          .trim()
+          .split('|') as [string, string];
+        for (const name of [
+          given,
+          family,
+          `${given} ${family}`,
+          ` ${given.toLowerCase()}  ${family.slice(0, 2)}`,
+          `${family} ${given}`,
+          `${family}, ${given}`,
+        ])
+          for (const path of [
+            '/api/v1/organizations/{organizationId}/people-view',
+            '/api/v1/organizations/{organizationId}/person-directory',
+          ] as const) {
+            const found = await client.GET(path, {
+              params: { path: orgPath, query: { name } },
+            });
+            assert.ok(
+              found.data?.items.some((item) => item.personId === IDS.learner),
+              `${path} ${name}`,
+            );
+          }
+        const wrongName = await client.GET(
+          '/api/v1/organizations/{organizationId}/people-view',
+          { params: { path: orgPath, query: { name: `${given} Zzz` } } },
+        );
+        assert.deepEqual(wrongName.data?.items, []);
         // Without circles the view lists the same people as the directory.
         const everyone = await peopleView({ limit: 99 });
         assert.equal(everyone.response.status, 200);
