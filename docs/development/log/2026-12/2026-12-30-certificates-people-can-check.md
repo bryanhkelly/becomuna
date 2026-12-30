@@ -16,7 +16,8 @@ Base revision: `c82318f`, main with `0253-study-group-policy-text`.
 - Recording a completion issues every published award it earns, at the product owner's direction (December 30). The approver of the award is recorded as issuing it. Awards drafted earlier stay manual.
 - An organization's manager sets a certificate logo in organization settings. New certificates carry the named issuer's logo, and issued ones keep theirs.
 - A downloaded badge is an Open Badges 3.0 file: a signed VC-JWT baked into the SVG, with public addresses for its key, issuer and withdrawal status. It names the learner only when allowed.
-- Verified time issues the awards it earns, by the same rules as staff issuing them. Nothing writes `verified_learning_time` yet, so this has no effect until slice 2 of the brief records it.
+- Verified time issues the awards it earns, by the same rules as staff issuing them. Learning hours, below, records that time.
+- **Learning hours** (`/learning-hours`, linked from Site settings and the Work queue) records verified time. The leader of a session's site, or whoever manages the organization running the class, confirms, adjusts or voids a whole session from the attendance the teacher took. A repeat adds nothing, a change needs a reason, and a corrected attendance brings the session back.
 - A name a guardian allowed is hidden once that guardian's authority ends.
 - Brentwood `50f73295` widens the wallet and administration pages. It is on Brentwood main through `32bb464`.
 
@@ -35,18 +36,21 @@ For the logo, the HTTP journey uploads a picture, refuses a file that is not one
 
 For Open Badges, the HTTP journey earns a badge, checks its signature and status as a signed-out stranger, allows the name, then withdraws the badge and sees that in its status. The format follows the specification's source (1EdTech/openbadges-specification, December 22, 2026). 1EdTech's validator has not checked a badge: it needs a public address, and it could not be built here. No badge was imported into an outside wallet. The unit tests in `open-badge.test.ts` were written but not run locally.
 
+For learning hours, the instruction HTTP journey confirms, repeats, changes and voids a session's time, and refuses its teacher, another site's leader and another organization's manager. In a browser, a site leader found a session in the Work queue and confirmed it at desktop and phone widths; that check is not in the browser suite. Not tested: a session confirmed again after its attendance was corrected, an online class, and an award issued from time confirmed on this page (the scenario covers awards from verified time by writing it directly).
+
 `verify` and `browser-regression` have not run in CI on this revision.
 
 ## Limitations
 
 - The number 0254 is a stand-in. 0261 is expected for this migration, which is renumbered once the ones before it are on main. It has not reached primary, and primary application needs the product owner's authorization.
 - Until it is applied, the wallet works as before for a person in a school workspace; checking a code, choosing a name and saving a statement do not. The logo panel in organization settings shows an error.
+- CEUs are not calculated from verified time.
 - An award file made before 0254 keeps its earlier design, without the link.
 - The browser suite has no file storage, so no certificate is downloaded there.
 
 ## Remaining work
 
-Set the signing key where the API runs, then check a real badge with 1EdTech's public validator. Recording verified time (slice 2) and Open Badges files for certificates are not built.
+Set the signing key where the API runs, then check a real badge with 1EdTech's public validator. CEUs from verified time (slice 2) and Open Badges files for certificates are not built.
 
 ## References
 

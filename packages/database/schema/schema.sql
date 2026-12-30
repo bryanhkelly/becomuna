@@ -111917,4 +111917,181 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.badge_issuer_name(uuid) TO becomuna_app;
 CREATE INDEX credential_issuances_award_issuer ON public.credential_issuances(
   (coalesce(snapshot->>'issuerOrganizationId',issuer_id::text)));
 
+-- 7. Verified hours ------------------------------------------------------------
+-- The site delivering a session: the one its rooms belong to. Without a room, an
+-- in-person session belongs to its program's only physical site.
+CREATE FUNCTION becomuna_auth.session_learning_site(p_occurrence uuid) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH occurrence AS (
+    SELECT cs.event_id,cs.delivery_mode,c.deployment_id FROM class_sessions cs JOIN classes c ON c.id=cs.class_id WHERE cs.id=p_occurrence
+  ), rooms AS (
+    SELECT DISTINCT s.site_id FROM occurrence o JOIN resource_reservations rr ON rr.event_id=o.event_id
+    JOIN spaces s ON s.id=rr.space_id WHERE rr.state IN ('confirmed','released') AND s.kind<>'virtual'
+  ), planned AS (
+    SELECT ds.site_id FROM occurrence o JOIN deployment_sites ds ON ds.deployment_id=o.deployment_id
+    JOIN sites s ON s.id=ds.site_id AND s.kind='physical' WHERE o.delivery_mode<>'online_live'
+  )
+  SELECT CASE (SELECT count(*) FROM rooms)
+    WHEN 1 THEN (SELECT site_id FROM rooms)
+    WHEN 0 THEN (SELECT min(site_id::text)::uuid FROM planned HAVING count(*)=1) END
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.session_learning_site(uuid) FROM PUBLIC;
+
+-- The leader of that site, or whoever manages the organization running the class.
+-- A leader's role may cover the site alone, so the selected workspace has to be
+-- the organization that runs the class or owns the site, not the operation.
+CREATE FUNCTION becomuna_auth.may_confirm_learning_hours(p_operation uuid,p_site uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH workspace AS (SELECT nullif(current_setting('becomuna.workspace_organization_id',true),'')::uuid AS id)
+  SELECT EXISTS (SELECT 1 FROM entity_refs r WHERE r.kind='site' AND r.site_id=p_site
+      AND becomuna_auth.actor_covers(r.id,'manage_organization')
+      AND EXISTS (SELECT 1 FROM workspace w WHERE w.id IS NULL OR w.id IN (
+        (SELECT o.operator_id FROM operations o WHERE o.id=p_operation),(SELECT s.owner_id FROM sites s WHERE s.id=p_site))))
+    OR EXISTS (SELECT 1 FROM operations o CROSS JOIN workspace w WHERE o.id=p_operation AND (w.id IS NULL OR w.id=o.operator_id)
+      AND becomuna_auth.actor_has_organization_permission(o.operator_id,'manage_organization'))
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.may_confirm_learning_hours(uuid,uuid) FROM PUBLIC;
+
+-- Each learner's attendance beside the time standing for it. Someone present is
+-- proposed the scheduled length; late and partial attendance needs a person to
+-- say how long. Attendance a learner recorded for themself proposes nothing.
+CREATE FUNCTION becomuna_auth.session_learning_time(p_occurrence uuid) RETURNS TABLE(
+  participant_id uuid,class_enrollment_id uuid,enrollment_id uuid,learner_id uuid,learner_name text,
+  attendance_id uuid,attendance_state text,attended boolean,proposed_minutes integer,
+  time_id uuid,source_key text,decision text,minutes numeric,note text,confirmed_by uuid,confirmed_at timestamptz,waiting boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT sp.id,ce.id,ce.enrollment_id,ce.person_id,concat_ws(' ',p.given_name,p.family_name),
+    a.id,a.state,x.attended,
+    CASE WHEN NOT x.attended THEN 0
+      WHEN a.state='present' THEN greatest(1,round(extract(epoch FROM ev.ends_at-ev.starts_at)/60))::integer END,
+    t.id,t.source_key,t.decision,t.minutes,t.methodology,t.verified_by,t.verified_at,
+    CASE WHEN x.attended THEN t.attendance_id IS DISTINCT FROM a.id ELSE coalesce(t.decision='verified',false) END
+  FROM session_participants sp
+  JOIN class_sessions cs ON cs.id=sp.session_id
+  JOIN calendar_events ev ON ev.id=cs.event_id
+  JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
+  JOIN persons p ON p.id=ce.person_id
+  JOIN session_attendance a ON a.participant_id=sp.id AND a.is_current
+  CROSS JOIN LATERAL (SELECT a.state IN ('present','late','partial') AND a.recorded_by<>ce.person_id AS attended) x
+  LEFT JOIN LATERAL (
+    SELECT v.* FROM verified_learning_time v JOIN session_attendance prior ON prior.id=v.attendance_id
+    WHERE v.enrollment_id=ce.enrollment_id AND v.is_current AND prior.participant_id=sp.id
+    ORDER BY v.verified_at DESC,v.id LIMIT 1
+  ) t ON true
+  WHERE sp.session_id=p_occurrence
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.session_learning_time(uuid) FROM PUBLIC;
+
+CREATE FUNCTION becomuna_auth.learning_hours_sessions(
+  p_operation uuid,p_site uuid,p_waiting boolean,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL
+) RETURNS TABLE(occurrence_id uuid,class_title text,starts_at timestamptz,ends_at timestamptz,site_name text,
+  attended integer,waiting integer,confirmed_minutes integer)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE selected uuid:=nullif(current_setting('becomuna.workspace_organization_id',true),'')::uuid;
+BEGIN
+  IF p_operation IS NOT NULL THEN PERFORM becomuna_auth.require_workspace_operation(p_operation); END IF;
+  RETURN QUERY
+  SELECT cs.id,c.title,ev.starts_at,ev.ends_at,s.name,n.attended,n.waiting,n.minutes
+  FROM class_sessions cs JOIN classes c ON c.id=cs.class_id JOIN deployments d ON d.id=c.deployment_id
+  JOIN calendar_events ev ON ev.id=cs.event_id
+  CROSS JOIN LATERAL (SELECT becomuna_auth.session_learning_site(cs.id) AS id) place
+  LEFT JOIN sites s ON s.id=place.id
+  CROSS JOIN LATERAL (
+    SELECT count(*) FILTER (WHERE t.attended)::integer AS attended,count(*) FILTER (WHERE t.waiting)::integer AS waiting,
+      coalesce(sum(t.minutes),0)::integer AS minutes,count(t.time_id) AS decided
+    FROM becomuna_auth.session_learning_time(cs.id) t) n
+  WHERE (p_operation IS NULL OR d.operation_id=p_operation) AND cs.state IN ('in_progress','completed')
+    AND (selected IS NULL OR EXISTS (SELECT 1 FROM operations o WHERE o.id=d.operation_id AND o.operator_id=selected)
+      OR EXISTS (SELECT 1 FROM sites own WHERE own.id=place.id AND own.owner_id=selected))
+    AND (cs.state='completed' OR ev.ends_at<=now())
+    AND (p_site IS NULL OR place.id=p_site)
+    AND becomuna_auth.may_confirm_learning_hours(d.operation_id,place.id)
+    AND CASE WHEN p_waiting THEN n.waiting>0 ELSE n.waiting=0 AND n.decided>0 END
+    AND (p_after IS NULL OR (ev.starts_at,cs.id)<(SELECT e.starts_at,x.id FROM class_sessions x JOIN calendar_events e ON e.id=x.event_id WHERE x.id=p_after))
+  ORDER BY ev.starts_at DESC,cs.id DESC LIMIT greatest(1,least(coalesce(p_limit,50),100));
+END $$;
+
+-- One gate for reading and confirming a session.
+CREATE FUNCTION becomuna_auth.require_learning_hours_session(p_occurrence uuid) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE operation uuid;
+BEGIN
+  SELECT d.operation_id INTO operation FROM class_sessions cs JOIN classes c ON c.id=cs.class_id
+  JOIN deployments d ON d.id=c.deployment_id WHERE cs.id=p_occurrence;
+  IF operation IS NULL OR NOT becomuna_auth.may_confirm_learning_hours(operation,becomuna_auth.session_learning_site(p_occurrence))
+  THEN RAISE EXCEPTION 'learning hours unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.require_learning_hours_session(uuid) FROM PUBLIC;
+
+CREATE FUNCTION becomuna_auth.learning_hours_roster(p_occurrence uuid) RETURNS TABLE(
+  participant_id uuid,learner_id uuid,learner_name text,attendance_id uuid,attendance_state text,
+  proposed_minutes integer,time_id uuid,minutes integer,note text,confirmed_by text,confirmed_at timestamptz,
+  waiting boolean,may_confirm boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+BEGIN
+  PERFORM becomuna_auth.require_learning_hours_session(p_occurrence);
+  RETURN QUERY SELECT t.participant_id,t.learner_id,t.learner_name,t.attendance_id,t.attendance_state,t.proposed_minutes,
+    t.time_id,t.minutes::integer,t.note,(SELECT concat_ws(' ',p.given_name,p.family_name) FROM persons p WHERE p.id=t.confirmed_by),
+    t.confirmed_at,t.waiting,t.learner_id<>becomuna_auth.actor()
+  FROM becomuna_auth.session_learning_time(p_occurrence) t ORDER BY t.learner_name,t.participant_id;
+END $$;
+
+-- Decides a whole session at once. Repeating a decision adds nothing, changing
+-- one supersedes it, and zero minutes voids it. The deferred trigger in 5 then
+-- issues what the time earns.
+CREATE FUNCTION becomuna_auth.confirm_learning_hours(p_session uuid,p_digest text,p_occurrence uuid,p_entries jsonb)
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid:=becomuna_auth.require_command_actor(p_session,p_digest); entry record; t record;
+  held_on date; new_id uuid; written integer:=0;
+BEGIN
+  PERFORM becomuna_auth.require_learning_hours_session(p_occurrence);
+  PERFORM 1 FROM class_sessions WHERE id=p_occurrence FOR UPDATE;
+  SELECT (ev.starts_at AT TIME ZONE coalesce(s.timezone,cal.timezone))::date INTO held_on
+  FROM class_sessions cs JOIN calendar_events ev ON ev.id=cs.event_id JOIN calendars cal ON cal.id=ev.calendar_id
+  LEFT JOIN sites s ON s.id=becomuna_auth.session_learning_site(cs.id)
+  WHERE cs.id=p_occurrence AND (cs.state='completed' OR (cs.state='in_progress' AND ev.ends_at<=now()));
+  IF held_on IS NULL THEN RAISE EXCEPTION 'learning hours need a finished session' USING ERRCODE='check_violation'; END IF;
+  IF EXISTS (SELECT 1 FROM becomuna_auth.session_learning_time(p_occurrence) x WHERE x.waiting AND x.learner_id<>actor_id
+    AND NOT EXISTS (SELECT 1 FROM jsonb_to_recordset(p_entries) AS e("participantId" uuid) WHERE e."participantId"=x.participant_id))
+  THEN RAISE EXCEPTION 'learning hours need every learner' USING ERRCODE='check_violation'; END IF;
+  FOR entry IN SELECT * FROM jsonb_to_recordset(p_entries)
+    AS e("participantId" uuid,"attendanceId" uuid,"previousId" uuid,minutes integer,reason text) ORDER BY e."participantId"
+  LOOP
+    SELECT * INTO t FROM becomuna_auth.session_learning_time(p_occurrence) x WHERE x.participant_id=entry."participantId";
+    IF NOT FOUND THEN RAISE EXCEPTION 'learning hours unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+    IF t.learner_id=actor_id THEN RAISE EXCEPTION 'learning hours are your own' USING ERRCODE='check_violation'; END IF;
+    IF entry."attendanceId" IS DISTINCT FROM t.attendance_id THEN
+      RAISE EXCEPTION 'learning hours revision conflict' USING ERRCODE='serialization_failure'; END IF;
+    IF entry.minutes IS NULL OR entry.minutes NOT BETWEEN 0 AND 1440 OR char_length(entry.reason)>500
+      OR (entry.minutes>0 AND NOT t.attended)
+    THEN RAISE EXCEPTION 'learning hours do not match attendance' USING ERRCODE='check_violation'; END IF;
+    entry.reason:=nullif(btrim(entry.reason),'');
+    CONTINUE WHEN NOT t.waiting AND coalesce(t.minutes,0)=entry.minutes AND (entry.reason IS NULL OR entry.reason=t.note);
+    IF entry."previousId" IS DISTINCT FROM t.time_id THEN
+      RAISE EXCEPTION 'learning hours revision conflict' USING ERRCODE='serialization_failure'; END IF;
+    IF entry.reason IS NULL AND (NOT t.waiting OR (t.proposed_minutes IS NOT NULL AND entry.minutes<>t.proposed_minutes))
+    THEN RAISE EXCEPTION 'learning hours change needs a reason' USING ERRCODE='check_violation'; END IF;
+    UPDATE verified_learning_time SET is_current=false WHERE id=t.time_id;
+    new_id:=gen_random_uuid();
+    INSERT INTO verified_learning_time(id,enrollment_id,class_enrollment_id,source_key,occurred_on,minutes,methodology,
+      attendance_id,verified_by,verified_at,decision,supersedes_id)
+    VALUES(new_id,t.enrollment_id,t.class_enrollment_id,coalesce(t.source_key,'session-participant:'||t.participant_id),held_on,entry.minutes,
+      coalesce(entry.reason,CASE WHEN NOT t.attended THEN 'Attendance corrected' WHEN t.proposed_minutes IS NULL THEN 'Set from attendance'
+        ELSE 'Scheduled class time' END),
+      t.attendance_id,actor_id,clock_timestamp(),CASE WHEN entry.minutes>0 THEN 'verified' ELSE 'voided' END,t.time_id);
+    written:=written+1;
+  END LOOP;
+  IF written>0 THEN
+    INSERT INTO audit_events(id,actor_id,action,object_type,object_id,occurred_at,details,auth_session_id)
+    VALUES(gen_random_uuid(),actor_id,'learning_hours.confirm','class_session',p_occurrence,now(),jsonb_build_object('decisions',written),p_session);
+  END IF;
+  RETURN written;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.learning_hours_sessions(uuid,uuid,boolean,integer,uuid),
+  becomuna_auth.learning_hours_roster(uuid),becomuna_auth.confirm_learning_hours(uuid,text,uuid,jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.learning_hours_sessions(uuid,uuid,boolean,integer,uuid),
+  becomuna_auth.learning_hours_roster(uuid),becomuna_auth.confirm_learning_hours(uuid,text,uuid,jsonb) TO becomuna_app;
+
 COMMIT;

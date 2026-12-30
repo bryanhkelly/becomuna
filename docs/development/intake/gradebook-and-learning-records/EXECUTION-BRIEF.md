@@ -75,7 +75,7 @@ Today the period calculation accepts one policy: total points, missing blocks, e
 
 - Implement the issuer rules above for certificates and badges.
 - Learning hours are the time a learner spent in class or another verified learning activity. They are not staff office hours.
-- Create verified time in the existing `verified_learning_time` table, which nothing in the product writes. Propose minutes from the attendance the teacher takes. The leader of the site delivering the class confirms them, adjusts them with a reason, or voids them, for a whole session at once. Never count the same session twice.
+- Create verified time in the existing `verified_learning_time` table. Propose minutes from the attendance the teacher takes. The leader of the site delivering the class confirms them, adjusts them with a reason, or voids them, for a whole session at once. Never count the same session twice.
 - A site leader confirms only their own site's sessions. For a class with no site, such as an online class, an administrator of the operating organization confirms.
 - Calculate CEUs from verified hours using the program's published contact hours. The program outcome already fixes 1 CEU at 10 contact hours.
 - Attendance reported by the learner alone is not verified time.

@@ -212,6 +212,26 @@ const programRefusals: readonly (readonly [string, string])[] = [
   ['this request is closed', 'This request is closed.'],
 ];
 
+const learningHoursRefusals: readonly (readonly [string, string])[] = [
+  [
+    'learning hours need a finished session',
+    'Hours can be confirmed once the session is over.',
+  ],
+  [
+    'learning hours need every learner',
+    'Decide the time for every learner who attended.',
+  ],
+  ['learning hours are your own', 'Someone else must confirm your own time.'],
+  [
+    'learning hours do not match attendance',
+    'Time can only be given to a learner who attended. Correct the attendance first.',
+  ],
+  [
+    'learning hours change needs a reason',
+    'Say why the time differs from what was proposed or confirmed.',
+  ],
+];
+
 const completionRefusals: readonly (readonly [string, string])[] = [
   [
     'verified learning time requirement unmet',
@@ -410,6 +430,7 @@ function translateKnownDatabaseError(error: unknown): ApiError {
     }
     const completionRefusal = [
       ...completionRefusals,
+      ...learningHoursRefusals,
       ...officialRecordRefusals,
       ...programRefusals,
       ...roleRefusals,

@@ -16,6 +16,7 @@ import {
   courseChangeTasks,
   endedSessions,
   excuseTasks,
+  learningHoursTasks,
   roomDutyTasks,
   sessionAttendanceTasks,
   siteSetupTasks,
@@ -28,6 +29,7 @@ import {
   type ClassSubmission,
   type Excuse,
   type FacilitatedSession,
+  type HoursSession,
   type RoomDuty,
   type WorkGroup,
 } from './staff-work.js';
@@ -402,6 +404,26 @@ function useSiteWork(enabled: boolean) {
         }),
       ),
   );
+  const hours = useOptionalSdkQuery(
+    enabled,
+    `${scopeKey}:work:learning-hours:${operationId}`,
+    (signal) =>
+      pages<HoursSession>(signal, async (query) =>
+        unwrap(
+          await client.GET('/api/v1/learning-hours', {
+            headers,
+            signal,
+            params: {
+              query: {
+                ...(operationId ? { operationId } : {}),
+                state: 'waiting',
+                ...query,
+              },
+            },
+          }),
+        ),
+      ),
+  );
   const groups: WorkGroup[] = [
     {
       id: 'site-setup',
@@ -424,8 +446,15 @@ function useSiteWork(enabled: boolean) {
       items: attendanceGapTasks(attendance.data?.items ?? [], to),
       complete: true,
     },
+    {
+      id: 'learning-hours',
+      title: 'Learning hours to confirm',
+      noun: ['session of hours to confirm', 'sessions of hours to confirm'],
+      items: learningHoursTasks(hours.data?.items ?? []),
+      complete: hours.data?.complete !== false,
+    },
   ];
-  return { groups, reads: [sites, websites, attendance] as const };
+  return { groups, reads: [sites, websites, attendance, hours] as const };
 }
 
 /**

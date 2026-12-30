@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +16,7 @@ import {
   listen,
   startDisposableApi,
 } from './support/disposable-api.js';
+import { grantAndAcceptRoles } from './support/builders.js';
 import { createR2Storage } from '../../src/modules/files/storage.js';
 
 const DATABASE = 'becomuna_test_ws03_http';
@@ -2254,6 +2255,178 @@ void test(
           })
         ).response.status,
         422,
+      );
+
+      // Learning hours: a teacher takes attendance, but only the site's leader
+      // or the organization's manager confirms the time.
+      const hoursPath =
+        '/api/v1/class-sessions/{occurrenceId}/learning-hours' as const;
+      const hoursParams = { path: { occurrenceId } };
+      const hoursList = (state: 'waiting' | 'confirmed') =>
+        client.GET('/api/v1/learning-hours', {
+          params: { query: { operationId: IDS.operation, state } },
+        });
+      const readHours = () => client.GET(hoursPath, { params: hoursParams });
+      const listedIn = async (state: 'waiting' | 'confirmed') =>
+        (await hoursList(state)).data?.items.find(
+          (item) => item.occurrenceId === occurrenceId,
+        );
+      await signIn('staff-a', true);
+      const waitingSession = await listedIn('waiting');
+      assert.equal(waitingSession?.waiting, 1);
+      const proposed = (await readHours()).data?.items[0];
+      assert.equal(proposed?.attendanceState, 'late');
+      assert.equal(proposed?.proposedMinutes, null);
+      const confirmHours = (
+        minutes: number,
+        previousId: string | null,
+        reason?: string,
+      ) =>
+        client.POST(hoursPath, {
+          params: hoursParams,
+          body: {
+            entries: [
+              {
+                participantId,
+                attendanceId: proposed?.attendanceId ?? '',
+                previousId,
+                minutes,
+                ...(reason ? { reason } : {}),
+              },
+            ],
+          },
+        });
+      // Neither the teacher, a leader of another site, nor a manager of
+      // another organization may.
+      const refusedHours = async () => {
+        assert.equal((await readHours()).response.status, 404);
+        assert.equal((await confirmHours(40, null)).response.status, 404);
+      };
+      const otherSite = randomUUID();
+      const siteCreated = await client.POST(
+        '/api/v1/organizations/{organizationId}/sites',
+        {
+          params: { path: { organizationId: IDS.organization } },
+          body: {
+            id: otherSite,
+            operationId: IDS.operation,
+            name: 'Second campus',
+            kind: 'physical',
+            timezone: 'UTC',
+          },
+        },
+      );
+      assert.equal(
+        siteCreated.response.ok,
+        true,
+        JSON.stringify(siteCreated.error),
+      );
+      await signIn('teacher-a', true);
+      assert.equal(await listedIn('waiting'), undefined);
+      await refusedHours();
+      const lead = (siteId: string) => {
+        const assignmentId = randomUUID();
+        return grantAndAcceptRoles(api, {
+          organizationId: IDS.organization,
+          operationId: IDS.operation,
+          grantor: 'staff-a',
+          grantee: 'teacher-a',
+          personId: IDS.teacher,
+          grants: [
+            {
+              assignmentId,
+              roleCode: 'site_leader',
+              scopeKind: 'site',
+              scopeId: siteId,
+            },
+          ],
+        });
+      };
+      await lead(otherSite);
+      await signIn('teacher-a', true);
+      assert.equal(await listedIn('waiting'), undefined);
+      await refusedHours();
+      await signIn('outsider');
+      assert.notEqual((await hoursList('waiting')).response.status, 200);
+      await refusedHours();
+
+      // A leader whose only role here is at the site has no operation of their
+      // own, and still finds its sessions.
+      const siteOnly = randomUUID();
+      await grantAndAcceptRoles(api, {
+        organizationId: IDS.organization,
+        grantor: 'staff-a',
+        grantee: 'outsider',
+        personId: IDS.outsider,
+        grants: [
+          {
+            assignmentId: siteOnly,
+            roleCode: 'site_leader',
+            scopeKind: 'site',
+            scopeId: IDS.site,
+          },
+        ],
+      });
+      const atSite = { 'x-becomuna-organization': IDS.organization };
+      const theirs = await client.GET('/api/v1/learning-hours', {
+        headers: atSite,
+        params: { query: { state: 'waiting' } },
+      });
+      assert.ok(
+        theirs.data?.items.some((item) => item.occurrenceId === occurrenceId),
+        JSON.stringify(theirs.error),
+      );
+      const theirRoster = await client.GET(hoursPath, {
+        headers: atSite,
+        params: hoursParams,
+      });
+      assert.equal(theirRoster.response.status, 200);
+
+      // The leader of this site confirms; the same decision again adds nothing,
+      // a change needs a reason, and a stale one is refused.
+      await lead(IDS.site);
+      await signIn('teacher-a', true);
+      const confirmedHours = await confirmHours(40, null);
+      assert.equal(
+        confirmedHours.response.status,
+        200,
+        JSON.stringify(confirmedHours.error),
+      );
+      assert.equal(confirmedHours.data?.decisions, 1);
+      assert.equal((await confirmHours(40, null)).data?.decisions, 0);
+      const firstTime = (await readHours()).data?.items[0];
+      assert.equal(firstTime?.minutes, 40);
+      assert.equal(firstTime?.waiting, false);
+      assert.equal(
+        (await confirmHours(45, firstTime?.timeId ?? null)).response.status,
+        422,
+      );
+      assert.equal(
+        (await confirmHours(45, null, 'Stayed on')).response.status,
+        409,
+      );
+      assert.equal(
+        (await confirmHours(45, firstTime?.timeId ?? null, 'Stayed on')).data
+          ?.decisions,
+        1,
+      );
+      assert.equal((await listedIn('confirmed'))?.confirmedMinutes, 45);
+      assert.equal(await listedIn('waiting'), undefined);
+      const secondTime = (await readHours()).data?.items[0];
+      assert.equal(secondTime?.note, 'Stayed on');
+      assert.equal(
+        (await confirmHours(0, secondTime?.timeId ?? null, 'Entered in error'))
+          .data?.decisions,
+        1,
+      );
+      assert.equal(
+        adminRead(
+          DATABASE,
+          `SELECT string_agg(minutes::integer || ':' || decision || ':' || is_current, ',' ORDER BY verified_at)
+             FROM verified_learning_time WHERE enrollment_id='${IDS.enrollment}'
+              AND class_enrollment_id='f2000000-0000-4000-8000-000000000003'`,
+        ),
+        '40:verified:false,45:verified:false,0:voided:true',
       );
     } finally {
       await api.close();

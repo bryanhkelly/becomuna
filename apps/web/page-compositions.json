@@ -346,6 +346,10 @@
       "status": "canonical",
       "brentwood": "TeachingDashboardPage"
     },
+    "learning-hours-page.tsx": {
+      "status": "canonical",
+      "brentwood": "DirectoryPage"
+    },
     "learner-home-page.tsx": {
       "status": "canonical",
       "brentwood": "LearnerDashboardPage"

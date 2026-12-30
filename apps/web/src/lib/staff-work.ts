@@ -32,6 +32,7 @@ export type CourseChange = Item<'/api/v1/course-change-requests'>;
 export type RecordsTransfer = Item<'/api/v1/records-transfer-requests'>;
 export type SiteWebsite =
   Item<'/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites'>;
+export type HoursSession = Item<'/api/v1/learning-hours'>;
 export type AttendanceDay = Item<'/api/v1/daily-attendance/period-summary'>;
 
 /**
@@ -485,6 +486,23 @@ export function websiteTasks(
         href: `${siteSettingsHref(site)}/website`,
       })),
   );
+}
+
+/** Finished sessions whose learning time nobody has confirmed. */
+export function learningHoursTasks(
+  sessions: readonly HoursSession[],
+): WorkTask[] {
+  return sessions.map((item) => ({
+    id: `learning-hours:${item.occurrenceId}`,
+    title: item.classTitle,
+    description: `Learners to confirm: ${item.waiting}`,
+    dueLabel: `Ended ${formatDateTime(item.endsAt)}`,
+    urgency: 'waiting' as const,
+    since: item.endsAt,
+    actionLabel: 'Review hours',
+    actionAllowed: true,
+    href: `/learning-hours?session=${encodeURIComponent(item.occurrenceId)}`,
+  }));
 }
 
 /** School days with learners whose official attendance is missing. */

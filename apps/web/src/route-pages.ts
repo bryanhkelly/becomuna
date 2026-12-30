@@ -137,6 +137,11 @@ export const OrganizationInvoicePage = lazy(() =>
   })),
 );
 
+export const LearningHoursPage = lazy(() =>
+  import('./pages/learning-hours-page.js').then((module) => ({
+    default: module.LearningHoursPage,
+  })),
+);
 export const AttendancePage = lazy(() =>
   import('./pages/attendance-page.js').then((module) => ({
     default: module.AttendancePage,

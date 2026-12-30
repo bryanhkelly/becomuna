@@ -520,6 +520,10 @@ export const activityRoutePolicies = {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },
+  '/learning-hours': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
   '/attendance': {
     policy: 'restricted',
     pageId: 'restricted.surface',

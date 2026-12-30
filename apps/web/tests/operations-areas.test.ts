@@ -27,6 +27,7 @@ const titles = (capabilities: string[], needle?: string) =>
 
 void test('Site settings groups the jobs a site leader may open', () => {
   assert.deepEqual(titles(['manage_organization', 'read_finance']), [
+    ['Students', ['Learning hours']],
     ['Communications', ['Urgent alerts', 'Campaigns', 'Surveys']],
     ['Money', ['Finance', 'Funding', 'Marketplace']],
     [
