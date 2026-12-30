@@ -1,0 +1,348 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Database } from '../../foundation/database.js';
+import {
+  collectionSchemaOf,
+  errorSchema,
+  idempotencyKeySchema,
+  pageQuerySchema,
+  recordSchemaOf,
+  uuidSchema,
+} from '../../foundation/http.js';
+import { bearerCredential } from '../../foundation/identity.js';
+import type { SchemaTypes } from '../../foundation/schema-types.js';
+import {
+  attendanceStates,
+  contactMethods,
+  contactOutcomes,
+  createSchoolOfficeService,
+  officeEntryKinds,
+  officeReasons,
+  officeStatuses,
+  officeViews,
+} from './school-office-service.js';
+
+const text = { type: 'string' } as const;
+const nullableText = { ...text, nullable: true } as const;
+const bool = { type: 'boolean' } as const;
+const count = { type: 'integer' } as const;
+const date = { type: 'string', format: 'date' } as const;
+const nullableDate = { ...date, nullable: true } as const;
+const timestamp = { type: 'string', format: 'date-time' } as const;
+const note = { type: 'string', minLength: 1, maxLength: 500 } as const;
+const kind = { type: 'string', enum: officeEntryKinds } as const;
+const reason = { type: 'string', enum: officeReasons } as const;
+const method = { type: 'string', enum: contactMethods } as const;
+const outcome = { type: 'string', enum: contactOutcomes } as const;
+const nullableAttendance = {
+  type: 'string',
+  enum: [...attendanceStates, null],
+  nullable: true,
+} as const;
+const shared = { tags: ['SIS'], security: [{ bearerAuth: [] }] };
+const errors = {
+  400: errorSchema,
+  401: errorSchema,
+  403: errorSchema,
+  404: errorSchema,
+  409: errorSchema,
+  422: errorSchema,
+} as const;
+/** Without a date, the day it is at the school. */
+const dayQuery = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['operationId'],
+  properties: { operationId: uuidSchema, date },
+} as const;
+const entryReceipt = recordSchemaOf({
+  entryId: uuidSchema,
+  attendanceState: nullableAttendance,
+});
+
+/** Student contact details are never cached outside the page showing them. */
+function credential(request: FastifyRequest, reply: FastifyReply) {
+  reply.header('Cache-Control', 'private, no-store');
+  return bearerCredential(request.headers.authorization);
+}
+
+export function registerSchoolOfficeRoutes(
+  server: FastifyInstance,
+  database: Database,
+): void {
+  const app = server.withTypeProvider<SchemaTypes>();
+  const service = createSchoolOfficeService(database);
+  app.get(
+    '/api/v1/school-office/summary',
+    {
+      schema: {
+        ...shared,
+        operationId: 'getSchoolOfficeSummary',
+        summary: 'How many students are here, away or need a call on one day',
+        querystring: dayQuery,
+        response: {
+          200: recordSchemaOf({
+            date,
+            timezone: text,
+            enrolled: count,
+            here: count,
+            leftEarly: count,
+            away: count,
+            followUp: count,
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) =>
+      service.summary(credential(request, reply), request.query),
+  );
+  app.get(
+    '/api/v1/school-office/students',
+    {
+      schema: {
+        ...shared,
+        operationId: 'listSchoolOfficeStudents',
+        summary: 'Find enrolled students and where each one is on one day',
+        querystring: {
+          ...pageQuerySchema,
+          required: ['operationId'],
+          properties: {
+            ...pageQuerySchema.properties,
+            operationId: uuidSchema,
+            date,
+            view: { type: 'string', enum: officeViews },
+            search: { type: 'string', maxLength: 100 },
+          },
+        },
+        response: {
+          200: collectionSchemaOf(
+            recordSchemaOf({
+              enrollmentId: uuidSchema,
+              learnerId: uuidSchema,
+              givenName: text,
+              familyName: text,
+              studentNumber: nullableText,
+              gradeLevel: nullableText,
+              programName: text,
+              attendanceState: nullableAttendance,
+              status: { type: 'string', enum: officeStatuses },
+              needsFollowUp: bool,
+              lastEntryKind: {
+                type: 'string',
+                enum: [...officeEntryKinds, null],
+                nullable: true,
+              },
+              lastEntryAt: { ...timestamp, nullable: true },
+              contactAttempts: count,
+            }),
+          ),
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) =>
+      service.students(credential(request, reply), request.query),
+  );
+  app.get(
+    '/api/v1/school-office/students/:enrollmentId',
+    {
+      schema: {
+        ...shared,
+        operationId: 'getSchoolOfficeStudent',
+        summary: 'Who to call, who may collect the student, and the day so far',
+        params: recordSchemaOf({ enrollmentId: uuidSchema }),
+        querystring: dayQuery,
+        response: {
+          200: recordSchemaOf({
+            leavesAlone: bool,
+            releaseStopped: bool,
+            collectors: {
+              type: 'array',
+              items: recordSchemaOf({
+                authorizationId: uuidSchema,
+                givenName: text,
+                familyName: text,
+                relationship: nullableText,
+              }),
+            },
+            guardians: {
+              type: 'array',
+              items: recordSchemaOf({
+                personId: uuidSchema,
+                givenName: text,
+                familyName: text,
+                phone: nullableText,
+                email: nullableText,
+              }),
+            },
+            entries: {
+              type: 'array',
+              items: recordSchemaOf({
+                entryId: uuidSchema,
+                kind,
+                occurredAt: timestamp,
+                reason,
+                excused: bool,
+                note: nullableText,
+                collectorName: nullableText,
+                recordedByName: text,
+              }),
+            },
+            contacts: {
+              type: 'array',
+              items: recordSchemaOf({
+                contactId: uuidSchema,
+                recordedAt: timestamp,
+                guardianName: nullableText,
+                method,
+                outcome,
+                note: nullableText,
+                recordedByName: text,
+              }),
+            },
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) =>
+      service.student(
+        credential(request, reply),
+        request.params.enrollmentId,
+        request.query,
+      ),
+  );
+  app.post(
+    '/api/v1/school-office/entries',
+    {
+      schema: {
+        ...shared,
+        operationId: 'recordSchoolOfficeEntry',
+        summary: 'Sign a student in late or out early',
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'enrollmentId',
+            'kind',
+            'occurredAt',
+            'reason',
+            'excused',
+            'idempotencyKey',
+          ],
+          properties: {
+            enrollmentId: uuidSchema,
+            kind,
+            occurredAt: timestamp,
+            reason,
+            excused: bool,
+            note,
+            /** Who collects the student; needed unless they are an adult. */
+            authorizationId: uuidSchema,
+            idempotencyKey: idempotencyKeySchema,
+          },
+        },
+        response: { 200: entryReceipt, ...errors },
+      },
+    },
+    async (request, reply) =>
+      service.recordEntry(credential(request, reply), request.body),
+  );
+  app.post(
+    '/api/v1/school-office/entries/:entryId/void',
+    {
+      schema: {
+        ...shared,
+        operationId: 'voidSchoolOfficeEntry',
+        summary: 'Remove the last sign-in or sign-out of a day',
+        params: recordSchemaOf({ entryId: uuidSchema }),
+        body: recordSchemaOf({ reason: note }),
+        response: { 200: entryReceipt, ...errors },
+      },
+    },
+    async (request, reply) =>
+      service.voidEntry(
+        credential(request, reply),
+        request.params.entryId,
+        request.body.reason,
+      ),
+  );
+  app.post(
+    '/api/v1/school-office/absence-contacts',
+    {
+      schema: {
+        ...shared,
+        operationId: 'recordAbsenceContact',
+        summary: 'Record an attempt to reach a family about an absence',
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'enrollmentId',
+            'date',
+            'method',
+            'outcome',
+            'idempotencyKey',
+          ],
+          properties: {
+            enrollmentId: uuidSchema,
+            date,
+            /** Left out for someone else, whom the note then names. */
+            guardianId: uuidSchema,
+            method,
+            outcome,
+            note,
+            idempotencyKey: idempotencyKeySchema,
+          },
+        },
+        response: { 200: recordSchemaOf({ contactId: uuidSchema }), ...errors },
+      },
+    },
+    async (request, reply) =>
+      service.recordContact(credential(request, reply), request.body),
+  );
+  app.get(
+    '/api/v1/school-office/attendance-concerns',
+    {
+      schema: {
+        ...shared,
+        operationId: 'listAttendanceConcerns',
+        summary: 'Students who have missed a twentieth or more of their days',
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['operationId'],
+          properties: {
+            operationId: uuidSchema,
+            limit: pageQuerySchema.properties.limit,
+          },
+        },
+        response: {
+          200: recordSchemaOf({
+            from: nullableDate,
+            to: nullableDate,
+            total: count,
+            items: {
+              type: 'array',
+              items: recordSchemaOf({
+                enrollmentId: uuidSchema,
+                learnerId: uuidSchema,
+                givenName: text,
+                familyName: text,
+                gradeLevel: nullableText,
+                recordedDays: count,
+                missedDays: count,
+                excusedDays: count,
+                lateDays: count,
+                level: { type: 'string', enum: ['chronic', 'at_risk'] },
+              }),
+            },
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) =>
+      service.concerns(credential(request, reply), request.query),
+  );
+}

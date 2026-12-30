@@ -7,6 +7,7 @@ import {
   Input,
   QueryState,
   Select,
+  Stack,
   StatusBadge,
   Notice,
   Panel,
@@ -19,6 +20,7 @@ import {
   AttendancePeriodSummary,
   StaffAdvanceAttendance,
 } from './advance-attendance-panel.js';
+import { AttendanceConcerns, FrontDesk } from './school-office-desk.js';
 import { OperationForm, formText } from './operation-form.js';
 import { LearnerName } from './learner-name.js';
 import { RequestScope } from './request-scope.js';
@@ -72,6 +74,7 @@ export function AttendanceOperationsPanel({
     session?.context.grantKind === 'self' &&
     session.context.representedPersonId === session.actor.personId &&
     session.workspace.capabilities.includes('write_attendance');
+  const canRead = session?.workspace.capabilities.includes('read_attendance');
   if (!operationId || session?.workspace.siteScoped) {
     return (
       <Notice tone="info">
@@ -94,10 +97,18 @@ export function AttendanceOperationsPanel({
       <StaffAdvanceAttendance operationId={operationId} requested={noticeId} />
     );
   return (
-    <div className="page-stack">
+    <Stack>
+      {canRead ? (
+        <FrontDesk
+          key={`${scopeKey}:${operationId}:desk`}
+          operationId={operationId}
+          canWrite={Boolean(canWrite)}
+          onChange={onChange}
+        />
+      ) : null}
       <Panel
         title="Attendance roster"
-        description="Choose the day, then mark each learner. Room arrivals are attached for you. A learner left unmarked is not counted as absent."
+        description="Choose the day, then mark each learner. Room arrivals are attached for you, and the front desk records late arrivals and early departures. A learner left unmarked is not counted as absent."
       >
         <Field label="Attendance date">
           <Input
@@ -118,9 +129,8 @@ export function AttendanceOperationsPanel({
           />
         ) : null}
       </Panel>
-      {session?.workspace.capabilities.includes('read_attendance') ? (
-        <AttendancePeriodSummary operationId={operationId} />
-      ) : null}
+      {canRead ? <AttendanceConcerns operationId={operationId} /> : null}
+      {canRead ? <AttendancePeriodSummary operationId={operationId} /> : null}
       {canWrite ? <StaffAdvanceAttendance operationId={operationId} /> : null}
       {canWrite ? (
         <ExcuseQueue
@@ -129,7 +139,7 @@ export function AttendanceOperationsPanel({
           onChange={onChange}
         />
       ) : null}
-    </div>
+    </Stack>
   );
 }
 

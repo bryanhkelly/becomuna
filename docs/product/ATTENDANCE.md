@@ -14,9 +14,19 @@ Teachers, facilitators, registrars, site staff, learners and guardians.
 
 Official daily attendance, session attendance revisions, verification context, site roster and history; presence and participation are separate facts. The onsite school-day home shows today's official attendance and links to coverage, pickup and teaching.
 
+The front desk, on the Attendance page, lists who is here, away, gone early or needs a call; signs a student in late or out early; logs calls to families; and lists students who have missed too many days. Its database functions are a [candidate](../../packages/database/schema/candidates/school-office-front-desk.sql) without a migration number, so it does not work in any environment yet.
+
 ## Business rules
 
 No record is not absence. Facilitated attendance requires exact authorized run and independent verification explanation. Corrections require current head; preserve original revisions and replay identity. A device connection is not independent verification.
+
+Front desk rules:
+
+- Signing in makes an unmarked, absent or excused day late. Signing out makes it partial and closes the room the student was in. Either counts as evidence for present, late or partial, as a room arrival does.
+- A student leaves only with someone their guardian named, and with nobody while a custody hold is in effect; the desk sees "do not release", never why. Only a student whose birth date in this program shows an adult leaves alone.
+- Entries go back 7 days, in school time. Only the day's last entry can be removed. The attendance it replaced returns, unless someone has decided the day since.
+- A student needs a call when marked absent, or not seen after their first class has started, with no family notice and nobody reached. A day nobody has marked is still not an absence.
+- Missing 5% of recorded days is at risk and 10% is chronic absence, excused or not, once 10 days are recorded in the school year.
 
 ## Lifecycle
 

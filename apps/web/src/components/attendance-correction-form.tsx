@@ -77,7 +77,7 @@ export function AttendanceCorrectionForm({
         <Notice tone="info">
           {arrivals.length
             ? `Room arrivals recorded that day: ${arrivals.length}. They are attached when you choose present, late or partial.`
-            : 'No room arrival is recorded for that day, so only absent or excused can be chosen.'}
+            : 'No room arrival is recorded for that day, so only absent or excused can be chosen. To record a late arrival or early departure, use the front desk.'}
         </Notice>
         <OperationForm
           fields={[
