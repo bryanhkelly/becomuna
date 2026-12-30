@@ -12,6 +12,8 @@ interface Environment {
 const pagePath =
   /^\/public\/websites\/[a-z0-9.-]{4,253}\/pages\/[a-z0-9-]{1,128}$/;
 const inquiryPath = /^\/public\/websites\/[a-z0-9.-]{4,253}\/inquiries$/;
+const mediaPath =
+  /^\/public\/websites\/[a-z0-9.-]{4,253}\/media\/[a-f0-9-]{36}\/[a-f0-9]{64}$/;
 const maxFormBytes = 8192;
 
 export function forwardedRequest(
@@ -19,18 +21,18 @@ export function forwardedRequest(
   apiOrigin: string,
 ): Request | undefined {
   const url = new URL(request.url);
-  const page =
-    (request.method === 'GET' || request.method === 'HEAD') &&
-    pagePath.test(url.pathname);
+  const read = request.method === 'GET' || request.method === 'HEAD';
+  const page = read && pagePath.test(url.pathname);
+  const media = read && mediaPath.test(url.pathname);
   const inquiry = request.method === 'POST' && inquiryPath.test(url.pathname);
-  if (!page && !inquiry) return undefined;
+  if (!page && !media && !inquiry) return undefined;
   const target = new URL(url.pathname, apiOrigin);
   const query = page ? url.searchParams.get('q') : null;
   if (query) target.searchParams.set('q', query.slice(0, 200));
   return new Request(target, {
     method: request.method,
     headers: {
-      Accept: 'text/html',
+      Accept: media ? 'image/*' : 'text/html',
       ...(inquiry
         ? { 'Content-Type': request.headers.get('content-type') ?? '' }
         : {}),

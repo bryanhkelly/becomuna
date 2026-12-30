@@ -252,7 +252,19 @@ application's HTTPS origin; without it no host is treated as a site's domain.
 `WEBSITE_INQUIRY_SECRET` (at least 32 characters) signs the inquiry forms open
 on published website pages. Unset, each API start makes its own, so a restart
 asks a visitor with an open form to reload it, and several API instances refuse
-each other's forms.
+each other's forms. Set it in production, to the same random value on every
+instance. Forms stay open for 15 minutes; changing the value closes the ones
+open then. Without it the API still starts: it logs one warning, and
+`GET /api/v1/health/ready` reports `website_inquiry_secret` as
+`not_configured` without failing. Neither ever shows the value.
+
+Pictures on these pages come from the private file storage, through
+`/public/websites/{address}/media/{asset}/{sha256}`. The API checks the
+current publication for every picture and never gives out a storage address.
+Without file storage the pages open with no pictures and every
+picture address is not found. The web Worker, Netlify and `vite preview`
+forward that address with the page addresses, so release the API and the web
+app together.
 
 `SITE_ADDRESS_DOMAIN` (a bare domain such as `example.com`) gives each
 published website a default address under it, such as `school.example.com`. It

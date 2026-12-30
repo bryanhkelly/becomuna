@@ -62,6 +62,7 @@ void test('reports readiness as unavailable until database and identity are conf
       { name: 'external_identity', state: 'not_configured' },
       { name: 'native_media', state: 'not_configured' },
       { name: 'document_files', state: 'not_configured' },
+      { name: 'website_inquiry_secret', state: 'not_configured' },
     ],
   });
   assert.match(String(response.headers['x-request-id']), /^[0-9a-f-]{36}$/);
@@ -126,6 +127,7 @@ void test('invalid optional media settings do not block readiness or accept call
           { name: 'external_identity', state: 'not_configured' },
           { name: 'native_media', state },
           { name: 'document_files', state: 'not_configured' },
+          { name: 'website_inquiry_secret', state: 'not_configured' },
         ],
       });
       assert.ok(!ready.body.includes('example.test'));

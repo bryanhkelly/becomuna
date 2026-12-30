@@ -4,7 +4,10 @@ import { createRequestLimiter } from '../../foundation/request-limits.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 import type { createHostPageDelivery } from './host-page-delivery.js';
 
-type Host = Pick<ReturnType<typeof createHostPageDelivery>, 'publicPage'> & {
+type Host = Pick<
+  ReturnType<typeof createHostPageDelivery>,
+  'publicPage' | 'publicMedia'
+> & {
   submitInquiry: (hostname: string, body: string) => Promise<unknown>;
 };
 
@@ -15,11 +18,17 @@ export interface WebsiteHostLimits {
   pages: number;
   inquiries: number;
   total: number;
+  /** Pictures have their own limits, so a page full of them never closes the
+   * website's pages or forms. */
+  media: number;
+  mediaTotal: number;
 }
 const defaultLimits: WebsiteHostLimits = {
   pages: 1_200,
   inquiries: 30,
   total: 6_000,
+  media: 3_000,
+  mediaTotal: 12_000,
 };
 
 /** A visitor's browser shows these answers, so they are pages and not JSON. */
@@ -59,12 +68,18 @@ export async function registerWebsiteHostRoutes(
     address: limits.inquiries,
   });
   const total = createRequestLimiter({ session: 1, address: limits.total });
+  const media = createRequestLimiter({ session: 1, address: limits.media });
+  const mediaTotal = createRequestLimiter({
+    session: 1,
+    address: limits.mediaTotal,
+  });
   const admit = (
     limiter: ReturnType<typeof createRequestLimiter>,
     hostname: string,
+    all = total,
   ) => {
     const seconds =
-      total.admit({ address: 'all', authorization: undefined }) ??
+      all.admit({ address: 'all', authorization: undefined }) ??
       limiter.admit({ address: hostname, authorization: undefined });
     if (seconds !== undefined)
       throw new ApiError(
@@ -148,6 +163,27 @@ export async function registerWebsiteHostRoutes(
           q,
         );
         return reply.headers(page.headers).send(page.html);
+      },
+    );
+    // The published revision is resolved again for every picture, so one that
+    // was replaced or withdrawn is refused at once.
+    pagesApp.get(
+      '/public/websites/:hostname/media/:assetId/:digest',
+      {
+        schema: {
+          hide: true,
+          params: {
+            type: 'object',
+            required: ['hostname', 'assetId', 'digest'],
+            properties: { hostname: text, assetId: text, digest: text },
+          },
+        },
+      },
+      async (request, reply) => {
+        const { hostname, assetId, digest } = request.params;
+        admit(media, hostname, mediaTotal);
+        const picture = await host.publicMedia(hostname, assetId, digest);
+        return reply.headers(picture.headers).send(picture.bytes);
       },
     );
     pagesApp.post(
