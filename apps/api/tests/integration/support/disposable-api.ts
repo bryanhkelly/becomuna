@@ -383,12 +383,21 @@ export async function startDisposableApi(options: {
   poolMax?: number;
   /** App options, or a function that builds them once the database exists. */
   app?: AppOptions | ((database: DisposableDatabase) => AppOptions);
+  /** The web app's origin, which public website pages are built for. */
+  publicAppOrigin?: string;
 }): Promise<DisposableApi> {
   const database = resetDisposableDatabase(options.database);
   const appOptions =
     typeof options.app === 'function' ? options.app(database) : options.app;
   const identity = await startIdentityProvider();
-  return launch(database, identity, options.poolMax ?? 4, appOptions, true);
+  return launch(
+    database,
+    identity,
+    options.poolMax ?? 4,
+    appOptions,
+    true,
+    options.publicAppOrigin,
+  );
 }
 
 async function launch(
@@ -397,6 +406,7 @@ async function launch(
   poolMax: number,
   appOptions: AppOptions | undefined,
   ownsIdentity: boolean,
+  publicAppOrigin?: string,
 ): Promise<DisposableApi> {
   const app = await createApp(
     loadConfig({
@@ -410,6 +420,7 @@ async function launch(
       OIDC_ISSUER: ISSUER,
       OIDC_AUDIENCE: AUDIENCE,
       OIDC_JWKS_URI: identity.jwksUri,
+      ...(publicAppOrigin ? { PUBLIC_APP_ORIGIN: publicAppOrigin } : {}),
     }),
     appOptions,
   );
@@ -457,10 +468,18 @@ async function launch(
     selectOrganization(organizationId) {
       organization = organizationId;
     },
-    spawn: (options) => launch(database, identity, poolMax, options, false),
+    spawn: (options) =>
+      launch(database, identity, poolMax, options, false, publicAppOrigin),
     async restart() {
       await app.close();
-      return launch(database, identity, poolMax, appOptions, ownsIdentity);
+      return launch(
+        database,
+        identity,
+        poolMax,
+        appOptions,
+        ownsIdentity,
+        publicAppOrigin,
+      );
     },
     async close() {
       await app.close();

@@ -112,11 +112,12 @@ function field(row: unknown, key: string): string {
   return String(value);
 }
 
-async function session() {
+async function session(publicAppOrigin?: string) {
   const files = fileStore();
   const api = await startDisposableApi({
     database: DATABASE,
     app: { ...files.options, siteAddressDomain: 'platform.example' },
+    ...(publicAppOrigin ? { publicAppOrigin } : {}),
   });
   const signIn = async (subject: string) => {
     await api.signIn(subject);
@@ -904,7 +905,9 @@ void test(
   'a published picture is served from private storage until it is replaced or withdrawn',
   disposableRun,
   async (t) => {
-    const { api, files, client, signIn, close } = await session();
+    const { api, files, client, signIn, close } = await session(
+      'https://app.platform.example',
+    );
     try {
       await signIn('staff-a');
       const evidence = await uploadDocument(api, files, {
