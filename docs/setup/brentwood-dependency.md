@@ -2,18 +2,18 @@
 
 The web app consumes the immutable tarball `apps/web/vendor/becomuna-brentwood-1.0.0-alpha.1.tgz`. The application gate checks the package manifest, lock, artifact, provenance and catalog against each other.
 
-| Evidence     | Current pin                                                                                                                         |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Package      | `@becomuna/brentwood@1.0.0-alpha.1`                                                                                                 |
-| Source       | [`8378f8ec`](https://github.com/bryanhkelly/brentwood/commit/8378f8eca5a1b7f9a52fdbd8263a0752cb0e7f21)                              |
-| Verified run | None. This archive was packed locally from a clean commit on the Brentwood branch `claude/blissful-mayer-vfiuah`. `ciRunId` is null |
-| SHA-256      | `0d04668c8fd841d16a9dc3997e6d85718236bf2bfe5d38c76c393626145d0ca2`                                                                  |
-| Integrity    | `sha512-Z4FduTIlTERCCBKxIAmDEuKwMJWsgQX0W0u5TJMnnnecl1hjYQXYbpvcAKQjVClptQTyP6prz1rvstz4N1Z/qA==`                                   |
-| Node         | `v22.24.0`                                                                                                                          |
+| Evidence     | Current pin                                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------------------ |
+| Package      | `@becomuna/brentwood@1.0.0-alpha.1`                                                                    |
+| Source       | [`76e98164`](https://github.com/bryanhkelly/brentwood/commit/76e981648c8b133bcc685e4965204c743eba9851) |
+| Verified run | None. This archive was packed locally from a clean commit on Brentwood main. `ciRunId` is null         |
+| SHA-256      | `d95f3206a5774e4f332238395ba804150f2142df627b4ba819885fbd0e412591`                                     |
+| Integrity    | `sha512-ObZqNxKSc/d+bqoiLsN1n8BwXwvxVfKl+hP9+9ccUuZMZvyX8AcfMyVGMUPql4drvKS3HELBaaT3Ku/mYH/u3g==`      |
+| Node         | `v22.24.0`                                                                                             |
 
 Pattern-layer page compositions ship from `@becomuna/brentwood/pages`. The package root re-exports `@becomuna/brentwood/core`, `@becomuna/brentwood/patterns`, `@becomuna/brentwood/domain` and `@becomuna/brentwood/analytics`. Becomuna imports those page exports and their types from `/pages`.
 
-This pin is a local pack of a commit that is on Brentwood main. It adds `MessagesPage`. It is not a Brentwood CI integration-candidate artifact, and it is not whole-system locked. Promoting it to main stays with the integration coordinator. Brentwood size budgets for the whole library, domain and analytics remain open.
+This pin is a local pack of a commit that is on Brentwood main. It adds the birth date and parent request steps and username sign-in to `AccountAccessPage`. It is not a Brentwood CI integration-candidate artifact, and it is not whole-system locked. Promoting it to main stays with the integration coordinator. Brentwood size budgets for the whole library, domain and analytics remain open.
 
 ## Subsequent consumer acceptance
 

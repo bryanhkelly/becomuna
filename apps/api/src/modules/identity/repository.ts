@@ -423,10 +423,12 @@ export async function requestAccountSignup(
     familyName: string;
     purpose: 'personal' | 'family';
     tokenDigest: string;
+    birthDate: string;
+    guardianEmail: string | null;
   },
 ) {
   const result = await sql.query<{ issued: boolean }>(
-    'SELECT becomuna_auth.request_account_signup($1,$2,$3,$4,$5,$6) AS issued',
+    'SELECT becomuna_auth.request_account_signup($1,$2,$3,$4,$5,$6,$7::date,$8) AS issued',
     [
       input.id,
       input.email,
@@ -434,9 +436,45 @@ export async function requestAccountSignup(
       input.familyName,
       input.purpose,
       input.tokenDigest,
+      input.birthDate,
+      input.guardianEmail,
     ],
   );
   return result.rows[0]?.issued === true;
+}
+
+/** The parent a teenager named at sign-up, for the sign-up just completed. */
+export async function signupGuardian(
+  sql: Sql,
+  signupId: string,
+  accountId: string,
+) {
+  const result = await sql.query<{
+    guardian_email: string;
+    given_name: string;
+  }>(
+    `SELECT guardian_email, given_name
+     FROM becomuna_auth.signup_guardian_request($1,$2)`,
+    [signupId, accountId],
+  );
+  return result.rows[0];
+}
+
+/** Keeps a child's request to a parent; false when there is nothing to send. */
+export async function requestChildAccount(
+  sql: Sql,
+  input: {
+    id: string;
+    givenName: string;
+    birthDate: string;
+    guardianEmail: string;
+  },
+) {
+  const result = await sql.query<{ asked: boolean }>(
+    'SELECT becomuna_auth.request_child_account($1,$2,$3::date,$4) AS asked',
+    [input.id, input.givenName, input.birthDate, input.guardianEmail],
+  );
+  return result.rows[0]?.asked === true;
 }
 
 export function completeAccountSignup(

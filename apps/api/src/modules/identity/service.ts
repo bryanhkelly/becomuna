@@ -3,6 +3,7 @@ import {
   challengeMac,
   createCode,
   deliverCode,
+  deliverGuardianRequest,
   type EmailPurpose,
   type EmailProof,
   maskEmail,
@@ -29,6 +30,7 @@ import {
   accessAttemptLimits,
   hashAccessCode,
   normalizeAccessEmail,
+  normalizeSignInName,
   usesEarlierAccessSetting,
   verifyAccessCode,
 } from '../../foundation/native-access.js';
@@ -74,6 +76,15 @@ export type AccountSignupRequest = {
   familyName: string;
   /** Why they came: to take part themself, or for their children. */
   purpose: 'personal' | 'family';
+  birthDate: string;
+  /** Someone 13 to 17 names the parent who approves what they join. */
+  guardianEmail?: string;
+};
+
+export type ChildAccountRequest = {
+  givenName: string;
+  birthDate: string;
+  guardianEmail: string;
 };
 
 export interface IdentityService {
@@ -104,6 +115,10 @@ export interface IdentityService {
     input: AccountSignupRequest,
     address: string,
   ): Promise<{ challengeId: string }>;
+  requestChildAccount(
+    input: ChildAccountRequest,
+    address: string,
+  ): Promise<{ asked: true }>;
   completeAccountSignup(
     input: EmailProof & { accessCode: string },
     address: string,
@@ -568,6 +583,9 @@ export function createIdentityService(
     async requestAccountSignup(input, address) {
       const sender = requireDelivery(delivery);
       const email = normalizedEmail(input.email);
+      const guardianEmail = input.guardianEmail
+        ? normalizedEmail(input.guardianEmail)
+        : null;
       await claimAttempts('account-signup', email, address);
       const proof = { email, challengeId: newId(), code: createCode() };
       const issued = await database.run({ readOnly: false }, (sql) =>
@@ -578,14 +596,34 @@ export function createIdentityService(
           familyName: input.familyName,
           purpose: input.purpose,
           tokenDigest: challengeMac(sender.key, 'account-signup', proof),
+          birthDate: input.birthDate,
+          guardianEmail,
         }),
       );
       // As for a site: the answer never reveals that an account exists.
       if (issued) void deliverCode(sender, 'account-signup', proof);
       return { challengeId: proof.challengeId };
     },
+    async requestChildAccount(input, address) {
+      const sender = requireDelivery(delivery);
+      const guardianEmail = normalizedEmail(input.guardianEmail);
+      await claimAttempts('account-signup', guardianEmail, address);
+      const id = newId();
+      const asked = await database.run({ readOnly: false }, (sql) =>
+        repository.requestChildAccount(sql, { ...input, guardianEmail, id }),
+      );
+      if (asked)
+        void deliverGuardianRequest(sender, {
+          id,
+          to: guardianEmail,
+          givenName: input.givenName,
+          hasAccount: false,
+        });
+      return { asked: true };
+    },
     async completeAccountSignup(input, address, deviceMarker) {
-      const { key } = requireDelivery(delivery);
+      const sender = requireDelivery(delivery);
+      const { key } = sender;
       const email = normalizedEmail(input.email);
       const attempts = await claimAttempts('check-code', email, address);
       const credentialHash = await newAccessCodeHash(input.accessCode);
@@ -593,6 +631,8 @@ export function createIdentityService(
         ...input,
         email,
       });
+      const accountId = newId();
+      let guardian: { guardian_email: string; given_name: string } | undefined;
       const session = await database.run({ readOnly: false }, async (sql) => {
         const created = (
           await repository.completeAccountSignup(sql, {
@@ -600,7 +640,7 @@ export function createIdentityService(
             email,
             tokenDigest,
             personId: newId(),
-            accountId: newId(),
+            accountId,
             grantId: newId(),
             contactId: newId(),
             credentialId: newId(),
@@ -609,6 +649,11 @@ export function createIdentityService(
           })
         ).rows[0];
         if (!created) return null;
+        guardian = await repository.signupGuardian(
+          sql,
+          input.challengeId,
+          accountId,
+        );
         return openSessionOnSql(sql, {
           issuer: created.issuer,
           subject: created.subject,
@@ -626,6 +671,13 @@ export function createIdentityService(
           'This code is invalid or expired. Request a new code.',
         );
       await releaseAttempts(attempts);
+      if (guardian)
+        void deliverGuardianRequest(sender, {
+          id: input.challengeId,
+          to: guardian.guardian_email,
+          givenName: guardian.given_name,
+          hasAccount: true,
+        });
       return session;
     },
     async authenticate(
@@ -657,7 +709,7 @@ export function createIdentityService(
       const input = credentials;
       let email: string;
       try {
-        email = normalizeAccessEmail(input.email);
+        email = normalizeSignInName(input.email);
       } catch {
         throw invalidNativeCredentials();
       }

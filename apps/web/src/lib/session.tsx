@@ -92,6 +92,8 @@ export interface AuthenticationValue {
   requestSiteSignup: (input: SiteSignupRequest) => Promise<string>;
   /** Emails a code to an adult creating a family account. */
   requestAccountSignup: (input: AccountSignupRequest) => Promise<string>;
+  /** Asks a parent to open an account for a child under 13. */
+  requestChildAccount: (input: ChildAccountRequest) => Promise<void>;
   /** Redeems the code: creates the account and signs in. */
   completeAccountSignup: (
     challengeId: string,
@@ -108,6 +110,8 @@ export type SiteSignupRequest =
   paths['/api/v1/site-signups']['post']['requestBody']['content']['application/json'];
 export type AccountSignupRequest =
   paths['/api/v1/account-signups']['post']['requestBody']['content']['application/json'];
+export type ChildAccountRequest =
+  paths['/api/v1/child-account-requests']['post']['requestBody']['content']['application/json'];
 export type SitePlacement =
   paths['/api/v1/site-signups/{challengeId}/completion']['post']['responses'][201]['content']['application/json']['site'];
 
@@ -622,6 +626,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return unwrap(
           await client.POST('/api/v1/account-signups', { body: input }),
         ).challengeId;
+      },
+      async requestChildAccount(input) {
+        setError(undefined);
+        unwrap(
+          await client.POST('/api/v1/child-account-requests', { body: input }),
+        );
       },
       async completeAccountSignup(challengeId, proof) {
         setError(undefined);

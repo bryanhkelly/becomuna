@@ -23,7 +23,7 @@ export const publicDocuments: Record<PublicDocumentKind, PublicDocument> = {
     title: 'Privacy notice',
     subtitle:
       'What personal information Becomuna collects, how it is used and the choices you have.',
-    updated: 'December 18, 2026',
+    updated: 'December 30, 2026',
     sections: [
       {
         id: 'scope',
@@ -61,6 +61,7 @@ export const publicDocuments: Record<PublicDocumentKind, PublicDocument> = {
         heading: 'When information is shared',
         paragraphs: [
           'Information is visible to the people your organization authorizes, according to their role. We use service providers to host the service and to deliver email; they may use the information only to provide that service to us.',
+          'An organization sees your birth date when you apply or register for one of its programs, not before.',
           'We disclose information when the law requires it, or to protect the safety of a person.',
         ],
       },
@@ -68,6 +69,8 @@ export const publicDocuments: Record<PublicDocumentKind, PublicDocument> = {
         id: 'children',
         heading: 'Learners under 18',
         paragraphs: [
+          'A child under 13 cannot open an account alone. We ask for a birth date, a first name and a parent’s or guardian’s email, use them only to ask that adult, and delete them if the adult declines. An unanswered request ends after two weeks. The adult chooses the child’s username and password and can turn the sign-in off.',
+          'Someone aged 13 to 17 can have their own account. They name a parent or guardian, who approves each program before they join it themselves.',
           'Organizations may record information about minors in their care. A parent or guardian can ask the organization to review, correct or remove that information. A person must be an adult to create a site.',
         ],
       },
@@ -108,7 +111,7 @@ export const publicDocuments: Record<PublicDocumentKind, PublicDocument> = {
     label: 'Terms',
     title: 'Terms of use',
     subtitle: 'The rules for using Becomuna.',
-    updated: 'December 18, 2026',
+    updated: 'December 30, 2026',
     sections: [
       {
         id: 'agreement',
@@ -123,7 +126,7 @@ export const publicDocuments: Record<PublicDocumentKind, PublicDocument> = {
         items: [
           'Give accurate information and keep your email address current.',
           'Keep your password and sign-in codes private. You are responsible for what happens under your account.',
-          'You must be an adult to create a site. Learners under 18 use Becomuna through an organization and with a parent or guardian’s involvement where required.',
+          'You must be an adult to create a site. A parent or guardian opens the account of a child under 13. Someone aged 13 to 17 names a parent or guardian, who approves each program they join themselves.',
         ],
       },
       {

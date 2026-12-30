@@ -45,6 +45,17 @@ export function normalizeAccessEmail(value: string): string {
   return normalized;
 }
 
+/** The username a parent chose for a child: 3 to 30 characters, never an email. */
+export const CHILD_USERNAME = '^[A-Za-z0-9][A-Za-z0-9._\\-]{1,28}[A-Za-z0-9]$';
+
+/** What someone signs in with: an email address, or a child's username. */
+export function normalizeSignInName(value: string): string {
+  const name = value.trim().toLowerCase();
+  return new RegExp(CHILD_USERNAME).test(name)
+    ? name
+    : normalizeAccessEmail(value);
+}
+
 export function validateAccessCode(value: string): string {
   if (
     value.length < ACCESS_CODE_MINIMUM ||

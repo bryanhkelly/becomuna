@@ -18,6 +18,8 @@ const bootstrap = new Map([
     'completeAccountSignup',
     ['post', '/api/v1/account-signups/{challengeId}/completion'],
   ],
+  // A child under 13 has no account; a parent decides from theirs.
+  ['requestChildAccount', ['post', '/api/v1/child-account-requests']],
   // Two-step sign-in: the password was verified; the emailed code is the proof.
   ['createTwoStepSession', ['post', '/api/v1/auth/two-step-sessions']],
 ]);

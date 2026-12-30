@@ -19,6 +19,8 @@ const contract = new URL(
 const methods = ['get', 'put', 'post', 'patch', 'delete'];
 
 export function contractOperations(openapi) {
+  const isPublic = (operation) =>
+    (operation.security ?? openapi.security ?? []).length === 0;
   return Object.values(openapi.paths).flatMap((path) =>
     methods.flatMap((method) =>
       path[method]
@@ -27,9 +29,10 @@ export function contractOperations(openapi) {
               id: path[method].operationId,
               module: path[method].tags?.[0] ?? 'Other',
               // A public read has nobody to refuse.
-              open:
-                method === 'get' &&
-                (path[method].security ?? openapi.security ?? []).length === 0,
+              open: method === 'get' && isPublic(path[method]),
+              // A public command has nobody to refuse either; it refuses what
+              // was sent, for a reason the API states.
+              publicCommand: method !== 'get' && isPublic(path[method]),
             },
           ]
         : [],
@@ -39,11 +42,16 @@ export function contractOperations(openapi) {
 
 /** Lines are `<operationId> <status>`. */
 export function answeredOperations(lines) {
-  const answered = { accepted: new Set(), refused: new Set() };
+  const answered = {
+    accepted: new Set(),
+    refused: new Set(),
+    unprocessable: new Set(),
+  };
   for (const line of lines) {
     const [id, status] = line.split(' ');
     if (/^2\d\d$/.test(status)) answered.accepted.add(id);
     if (/^40[134]$/.test(status)) answered.refused.add(id);
+    if (status === '422') answered.unprocessable.add(id);
   }
   return answered;
 }
@@ -51,10 +59,12 @@ export function answeredOperations(lines) {
 /** Operation ids by module that lack an accepted or a refused request. */
 export function evidenceGaps(operations, answered) {
   const gaps = { accepted: {}, refused: {} };
-  for (const { id, module, open } of operations) {
+  for (const { id, module, open, publicCommand } of operations) {
     if (!answered.accepted.has(id)) (gaps.accepted[module] ??= []).push(id);
-    if (!open && !answered.refused.has(id))
-      (gaps.refused[module] ??= []).push(id);
+    const refused =
+      answered.refused.has(id) ||
+      (publicCommand && answered.unprocessable.has(id));
+    if (!open && !refused) (gaps.refused[module] ??= []).push(id);
   }
   for (const kind of Object.keys(gaps)) {
     gaps[kind] = Object.fromEntries(

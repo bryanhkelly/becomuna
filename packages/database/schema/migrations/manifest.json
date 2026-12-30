@@ -2537,6 +2537,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0249-alerts-name-the-sender and recorded its artifact checksum",
       "skippedMessage": "skipped 0249-alerts-name-the-sender; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0250-child-and-teen-accounts",
+      "sql": "0250-child-and-teen-accounts.sql",
+      "modelSha256": "87a430c76fd5c28d148096b5ce9fa6452571fd4777ed34af60f1728ade31a540",
+      "schemaSha256": "94e444f4b409ac5195b7eaca97df3f1c438a41db794e4e5a88b54cba676b8ae2",
+      "artifact": "../forward/0250-child-and-teen-accounts.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0250-child-and-teen-accounts and recorded its artifact checksum",
+      "skippedMessage": "skipped 0250-child-and-teen-accounts; recorded checksum matches the forward artifact"
     }
   ]
 }

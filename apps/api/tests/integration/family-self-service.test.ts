@@ -39,6 +39,7 @@ void test(
             givenName: 'Grace',
             familyName: 'Hopper',
             purpose: 'family',
+            birthDate: '1985-12-09',
           },
         });
       const completeAccount = (

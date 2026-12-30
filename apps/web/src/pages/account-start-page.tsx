@@ -1,4 +1,4 @@
-import { Notice } from '@becomuna/brentwood';
+import { Notice, Stack } from '@becomuna/brentwood';
 import {
   AccountAccessPage,
   GuardianDashboardPage as GuardianDashboardView,
@@ -7,6 +7,7 @@ import { hasWorkspaceExperience } from '@becomuna/sdk';
 import { useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { AddChild } from '../components/family/add-child.js';
+import { MinorAccountRequests } from '../components/family/minor-accounts.js';
 import { publicDocumentLinks } from '../content/public-documents.js';
 import { accountStartHref, programPath } from '../lib/account-start.js';
 import { problemText } from '../lib/api-error.js';
@@ -16,6 +17,11 @@ import {
   passwordChecklist,
   type NewPasswordErrors,
 } from '../lib/new-password.js';
+import {
+  rememberBirthDate,
+  rememberedBirthDate,
+  signUpAge,
+} from '../lib/sign-up-age.js';
 import { useAuthentication, useSession } from '../lib/session.js';
 
 type Purpose = 'personal' | 'family';
@@ -25,20 +31,21 @@ const copy: Record<Purpose, { title: string; subtitle: string; have: string }> =
     personal: {
       title: 'Create your account',
       subtitle:
-        'For adults aged 18 or older. One account works at every school, church and organization here. Creating an account does not enroll you.',
+        'One account works at every school, church and organization here. Creating an account does not enroll you.',
       have: 'Already have an account? Sign in instead.',
     },
     family: {
       title: 'Create your family account',
       subtitle:
-        'For parents and guardians aged 18 or older. Next, you add your children and find a school or program. Creating an account does not enroll anyone.',
+        'For parents and guardians. Next, you add your children and find a school or program. Creating an account does not enroll anyone.',
       have: 'Already have an account? Sign in, then add your children in My Family.',
     },
   };
 
 /**
- * Where an adult starts without an invitation: they confirm their email with a
- * code, choose a password and return to the program they came from.
+ * Where someone starts without an invitation: they give their birthday, confirm
+ * their email with a code, choose a password and return to the program they came
+ * from. A child under 13 asks a parent instead.
  */
 export function AccountStartPage() {
   const { session } = useSession();
@@ -66,13 +73,16 @@ export function FamilyStartPage() {
       heading="My Family"
       directory
       quickActions={
-        <AddChild
-          open
-          onAdded={async () => {
-            await reload();
-            if (next) await navigate(next, { replace: true });
-          }}
-        />
+        <Stack gap="relaxed">
+          <MinorAccountRequests refresh={reload} />
+          <AddChild
+            open
+            onAdded={async () => {
+              await reload();
+              if (next) await navigate(next, { replace: true });
+            }}
+          />
+        </Stack>
       }
       state={{ kind: 'ready', learner: { name: 'Your family', upcoming: [] } }}
       learners={[]}
@@ -84,7 +94,15 @@ function AccountSignupForm({ purpose }: { purpose: Purpose }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = programPath(params.get('next'));
-  const { requestAccountSignup, completeAccountSignup } = useAuthentication();
+  const { requestAccountSignup, requestChildAccount, completeAccountSignup } =
+    useAuthentication();
+  const today = new Date().toISOString().slice(0, 10);
+  const [birthDate, setBirthDate] = useState(rememberedBirthDate);
+  const [birthDateError, setBirthDateError] = useState('');
+  const [age, setAge] = useState(() => signUpAge(birthDate, today));
+  const [guardianEmail, setGuardianEmail] = useState('');
+  const [guardianError, setGuardianError] = useState('');
+  const [askedGuardian, setAskedGuardian] = useState(false);
   const [givenName, setGivenName] = useState('');
   const [familyName, setFamilyName] = useState('');
   const [email, setEmail] = useState('');
@@ -107,14 +125,25 @@ function AccountSignupForm({ purpose }: { purpose: Purpose }) {
       ...(familyName.trim() ? {} : { lastNameError: 'Enter your last name.' }),
     };
     setNameErrors(missing);
-    if (Object.keys(missing).length) return;
+    const guardianProblem =
+      age !== 'teen'
+        ? ''
+        : !guardianEmail.trim()
+          ? "Enter a parent's or guardian's email."
+          : guardianEmail.trim().toLowerCase() === email.trim().toLowerCase()
+            ? "Enter your parent's or guardian's email, not your own."
+            : '';
+    setGuardianError(guardianProblem);
+    if (Object.keys(missing).length || guardianProblem) return;
     setPending(true);
     try {
       const id = await requestAccountSignup({
         email: email.trim(),
         givenName: givenName.trim(),
         familyName: familyName.trim(),
-        purpose,
+        purpose: age === 'teen' ? 'personal' : purpose,
+        birthDate,
+        ...(age === 'teen' ? { guardianEmail: guardianEmail.trim() } : {}),
       });
       setCode('');
       setChallengeId(id);
@@ -140,7 +169,7 @@ function AccountSignupForm({ purpose }: { purpose: Purpose }) {
         accessCode,
       });
       await navigate(
-        purpose === 'family'
+        purpose === 'family' && age === 'adult'
           ? next
             ? accountStartHref('family', next)
             : '/family'
@@ -156,12 +185,114 @@ function AccountSignupForm({ purpose }: { purpose: Purpose }) {
     }
   }
 
+  function checkAge() {
+    const next = signUpAge(birthDate, today);
+    setBirthDateError(next ? '' : 'Enter your birth date.');
+    if (next === 'child') rememberBirthDate(birthDate);
+    setAge(next);
+  }
+
+  async function askGuardian() {
+    setProblem('');
+    const missing = givenName.trim()
+      ? {}
+      : { firstNameError: 'Enter your first name.' };
+    setNameErrors(missing);
+    if ('firstNameError' in missing) return;
+    setPending(true);
+    try {
+      await requestChildAccount({
+        givenName: givenName.trim(),
+        birthDate,
+        guardianEmail: email.trim(),
+      });
+      setAskedGuardian(true);
+    } catch (cause) {
+      setProblem(problemText(cause, 'Could not ask them. Try again.'));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const problemNotice = problem ? (
+    <Notice tone="danger" announcement="assertive">
+      {problem}
+    </Notice>
+  ) : null;
+  const signInEntry = {
+    id: 'sign-in',
+    prompt: 'Already have an account?',
+    label: 'Sign in',
+    href: next ?? (purpose === 'family' ? '/family' : '/'),
+  };
+
+  if (!age)
+    return (
+      <AccountAccessPage
+        footerLinks={publicDocumentLinks}
+        frameId="main-content"
+        title={copy[purpose].title}
+        subtitle="First, when is your birthday?"
+        method="age-check"
+        birthDate={{
+          value: birthDate,
+          onChange: setBirthDate,
+          ...(birthDateError ? { error: birthDateError } : {}),
+        }}
+        email=""
+        onEmailChange={() => undefined}
+        onSubmit={checkAge}
+        entryPoints={[signInEntry]}
+      />
+    );
+  if (age === 'child')
+    return (
+      <AccountAccessPage
+        footerLinks={publicDocumentLinks}
+        frameId="main-content"
+        title="Ask a parent or guardian"
+        subtitle="They set up your account with you. We email them your first name and nothing opens until they say yes."
+        method="guardian-request"
+        registration={{
+          firstName: givenName,
+          lastName: '',
+          onFirstNameChange: setGivenName,
+          onLastNameChange: () => undefined,
+          ...nameErrors,
+        }}
+        email={email}
+        onEmailChange={(value) => {
+          setEmail(value);
+          setAskedGuardian(false);
+        }}
+        onSubmit={() => void askGuardian()}
+        pending={pending}
+        pendingLabel="Asking"
+        feedback={
+          <>
+            {askedGuardian && (
+              <Notice tone="success" announcement="polite">
+                We asked them. When they say yes, they choose a username and
+                password with you.
+              </Notice>
+            )}
+            {problemNotice}
+          </>
+        }
+        entryPoints={[signInEntry]}
+      />
+    );
+
   return (
     <AccountAccessPage
       footerLinks={publicDocumentLinks}
       frameId="main-content"
-      title={copy[purpose].title}
-      subtitle={copy[purpose].subtitle}
+      title={age === 'teen' ? copy.personal.title : copy[purpose].title}
+      subtitle={
+        age === 'teen'
+          ? 'One account works at every school, church and organization here. A parent or guardian approves each program before you join it.'
+          : copy[purpose].subtitle
+      }
       method="site-registration"
       submitLabel={challengeId ? 'Create account' : 'Email me a code'}
       pendingLabel={challengeId ? 'Creating account' : 'Sending a code'}
@@ -171,6 +302,15 @@ function AccountSignupForm({ purpose }: { purpose: Purpose }) {
         onFirstNameChange: setGivenName,
         onLastNameChange: setFamilyName,
         ...nameErrors,
+        ...(age === 'teen'
+          ? {
+              guardianEmail: {
+                value: guardianEmail,
+                onChange: setGuardianEmail,
+                ...(guardianError ? { error: guardianError } : {}),
+              },
+            }
+          : {}),
       }}
       email={email}
       onEmailChange={setEmail}
@@ -208,11 +348,7 @@ function AccountSignupForm({ purpose }: { purpose: Purpose }) {
               {copy[purpose].have}
             </Notice>
           )}
-          {problem && (
-            <Notice tone="danger" announcement="assertive">
-              {problem}
-            </Notice>
-          )}
+          {problemNotice}
         </>
       }
       {...(challengeId
@@ -229,14 +365,7 @@ function AccountSignupForm({ purpose }: { purpose: Purpose }) {
             ],
           }
         : {
-            entryPoints: [
-              {
-                id: 'sign-in',
-                prompt: 'Already have an account?',
-                label: 'Sign in',
-                href: next ?? (purpose === 'family' ? '/family' : '/'),
-              },
-            ],
+            entryPoints: [signInEntry],
           })}
     />
   );

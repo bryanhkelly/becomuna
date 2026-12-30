@@ -142,6 +142,32 @@ const officialRecordRefusals = [
   ],
 ] as const;
 
+const minorRefusals: readonly (readonly [string, string])[] = [
+  [
+    'a parent must approve this program first',
+    'A parent or guardian must approve this program before you join it.',
+  ],
+  [
+    'a parent manages this sign-in',
+    'A parent or guardian manages this sign-in.',
+  ],
+  ['this role requires an adult', 'This role is only for adults.'],
+  ['guardian request has ended', 'This request has ended.'],
+  [
+    'username is not valid',
+    'Use 3 to 30 letters, numbers, dots, dashes or underscores.',
+  ],
+];
+
+const minorConflicts: readonly (readonly [string, string])[] = [
+  ['username is taken', 'That username is taken. Choose another.'],
+  [
+    'this child already has a sign-in',
+    'This child already has a sign-in. Keep the same username.',
+  ],
+  ['child already added', 'You already added this child.'],
+];
+
 const roleRefusals: readonly (readonly [string, string])[] = [
   [
     'adult eligibility is not established',
@@ -304,6 +330,11 @@ function translateKnownDatabaseError(error: unknown): ApiError {
     return new ApiError(409, 'conflict', conferenceConflict[1]);
   }
 
+  const minorConflict = minorConflicts.find(([text]) => message.includes(text));
+  if (code === '23505' && minorConflict) {
+    return new ApiError(409, 'conflict', minorConflict[1]);
+  }
+
   if (
     code === '23505' ||
     code === '23P01' ||
@@ -363,6 +394,7 @@ function translateKnownDatabaseError(error: unknown): ApiError {
       ...officialRecordRefusals,
       ...programRefusals,
       ...roleRefusals,
+      ...minorRefusals,
       ...familySaleRefusals,
     ].find(([text]) => message.includes(text));
     if (completionRefusal) {

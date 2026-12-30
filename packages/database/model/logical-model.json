@@ -48992,7 +48992,7 @@
     },
     "account_signups": {
       "domain": "01 Foundation",
-      "meaning": "A pending or redeemed request by an adult to create an account, for themself or their children, verified by a one-time email code",
+      "meaning": "A pending or redeemed request to create an account, by an adult for themself or their children or by a teenager who names a parent, verified by a one-time email code",
       "introduced_by_forward": "0225-family-self-service.sql",
       "columns": [
         {
@@ -49062,6 +49062,16 @@
           "name": "person_id",
           "type": "uuid",
           "nullable": true
+        },
+        {
+          "name": "birth_date",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "guardian_email",
+          "type": "text",
+          "nullable": true
         }
       ],
       "structured_constraints": [
@@ -49126,12 +49136,18 @@
           "target_columns": [
             "id"
           ]
+        },
+        {
+          "name": "account_signups_guardian_email_check",
+          "kind": "check",
+          "expression": "guardian_email IS NULL OR (birth_date IS NOT NULL AND guardian_email = lower(btrim(guardian_email)) AND guardian_email <> email AND length(guardian_email) BETWEEN 3 AND 254)"
         }
       ],
       "constraints": [
         "Stores only an HMAC of the emailed code, never the code.",
         "Nothing is created until the code is redeemed.",
-        "A request for an email that already has an account is not recorded."
+        "A request for an email that already has an account is not recorded.",
+        "Someone under 13 cannot sign up; someone 13 to 17 names a parent or guardian."
       ],
       "index_candidates": [],
       "structured_indexes": [
@@ -49918,7 +49934,7 @@
     },
     "declared_birth_dates": {
       "domain": "01 Foundation",
-      "meaning": "The birth date an adult gave for themself, passed to a school when they apply or register there",
+      "meaning": "The birth date a person gave for themself, passed to a school when they apply or register there",
       "introduced_by_forward": "0228-program-joining-and-my-sites.sql",
       "columns": [
         {
@@ -49964,7 +49980,7 @@
         }
       ],
       "constraints": [
-        "Only an adult's date is accepted, given by that adult.",
+        "An adult gives their own date; a teenager's comes from their sign-up and cannot be changed by them.",
         "A school receives it only from an application or enrollment and never has its own record replaced."
       ],
       "index_candidates": [],
@@ -51018,6 +51034,248 @@
       ],
       "verbs": "Choose, change, clear",
       "history": "Ended rows are kept so a change never alters an earlier report",
+      "security": "No direct table access; written only by governed functions"
+    },
+    "guardian_requests": {
+      "domain": "01 Foundation",
+      "meaning": "A child's or teenager's request that a parent or guardian approve their account, sent to the email they gave",
+      "introduced_by_forward": "0250-child-and-teen-accounts.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "guardian_email",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "given_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "birth_date",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "dependent_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "decision",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "decided_by",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "guardian_requests_guardian_email_check",
+          "kind": "check",
+          "expression": "guardian_email = lower(btrim(guardian_email)) AND length(guardian_email) BETWEEN 3 AND 254"
+        },
+        {
+          "name": "guardian_requests_given_name_check",
+          "kind": "check",
+          "expression": "given_name = btrim(given_name) AND length(given_name) BETWEEN 1 AND 80"
+        },
+        {
+          "name": "guardian_requests_decision_check",
+          "kind": "check",
+          "expression": "decision IN ('approved', 'declined')"
+        },
+        {
+          "name": "guardian_requests_decided_check",
+          "kind": "check",
+          "expression": "(decision IS NULL) = (decided_at IS NULL) AND (decision IS NULL) = (decided_by IS NULL)"
+        },
+        {
+          "name": "guardian_requests_dependent_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "dependent_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "guardian_requests_decided_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "decided_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Read and decided only by someone who confirmed that email address.",
+        "A child under 13 is only a first name, a birth date and a parent's email until the parent approves."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "guardian_email"
+          ]
+        },
+        {
+          "columns": [
+            "dependent_id"
+          ]
+        },
+        {
+          "columns": [
+            "decided_by"
+          ]
+        }
+      ],
+      "verbs": "Ask, approve, decline",
+      "history": "Decisions are kept; a child's declined or expired request is deleted",
+      "security": "No direct table access; written only by governed functions"
+    },
+    "program_approvals": {
+      "domain": "03 LMS and participation",
+      "meaning": "A parent's or guardian's decision on one program a minor asks to join",
+      "introduced_by_forward": "0250-child-and-teen-accounts.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "decision",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "decided_by",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "program_approvals_decision_check",
+          "kind": "check",
+          "expression": "decision IN ('approved', 'declined')"
+        },
+        {
+          "name": "program_approvals_decided_check",
+          "kind": "check",
+          "expression": "(decision IS NULL) = (decided_at IS NULL) AND (decision IS NULL) = (decided_by IS NULL) AND decided_by IS DISTINCT FROM person_id"
+        },
+        {
+          "name": "program_approvals_person_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "person_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_approvals_deployment_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "deployment_id"
+          ],
+          "target_table": "deployments",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "program_approvals_decided_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "decided_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "A minor acting for themself needs an approval before applying to or enrolling in a program."
+      ],
+      "unique": [
+        [
+          "person_id",
+          "deployment_id"
+        ]
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "deployment_id"
+          ]
+        },
+        {
+          "columns": [
+            "decided_by"
+          ]
+        }
+      ],
+      "verbs": "Ask, approve, decline, ask again after a refusal",
+      "history": "The current decision, who made it and when",
       "security": "No direct table access; written only by governed functions"
     }
   },
