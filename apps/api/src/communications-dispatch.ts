@@ -1,6 +1,7 @@
 import { createDatabase } from './foundation/database.js';
 import { loadEmailProvider } from './modules/communications/configuration.js';
 import {
+  communicationsLaneFailures,
   dispatchPassInterrupted,
   runDispatchPass,
 } from './modules/communications/dispatch-pass.js';
@@ -42,7 +43,12 @@ async function run() {
 
 try {
   await run();
-} catch {
-  process.stderr.write('Communications dispatch pass failed.\n');
+} catch (error) {
+  const lanes = communicationsLaneFailures(error).map(({ lane }) => lane);
+  process.stderr.write(
+    lanes.length
+      ? `Communications dispatch pass failed: ${lanes.join(', ')}.\n`
+      : 'Communications dispatch pass failed.\n',
+  );
   process.exitCode = 1;
 }

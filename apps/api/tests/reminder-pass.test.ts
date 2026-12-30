@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Database } from '../src/foundation/database.js';
 import {
+  communicationsLaneFailures,
   runReminderPass,
   runDispatchPass,
 } from '../src/modules/communications/dispatch-pass.js';
@@ -36,7 +37,9 @@ void test('independent reminder transactions continue after a failure without an
       statement.includes('issue_site_compliance_reminders'),
     ),
   );
-  await assert.rejects(runDispatchPass(database, { limit: 20 }));
+  await assert.rejects(runDispatchPass(database, { limit: 20 }), {
+    message: 'Communications lanes failed: assignment reminders',
+  });
   assert.equal(transactions, 12);
 });
 void test('production reminders are provider-independent and development is opt-in', () => {
@@ -56,4 +59,60 @@ void test('production reminders are provider-independent and development is opt-
     apiReminderEnabled(loadConfig({ ...env, NODE_ENV: 'development' }), {}),
     false,
   );
+});
+
+void test('a campaign database failure is named and other email still goes out', async () => {
+  const sent: string[] = [];
+  const claimed: string[] = [];
+  const database = {
+    run: (_options: unknown, work: (sql: unknown) => Promise<unknown>) =>
+      work({
+        query: (statement: string) => {
+          claimed.push(statement);
+          return statement.includes('campaign')
+            ? Promise.reject(
+                Object.assign(new Error('permission denied'), {
+                  code: '42501',
+                }),
+              )
+            : Promise.resolve({ rows: [] });
+        },
+      }),
+  } as unknown as Database;
+  const failure: unknown = await runDispatchPass(database, {
+    limit: 1,
+    reminders: false,
+    origin: 'https://app.example.test',
+    notifications: {
+      sender: 'notices@example.test',
+      origin: 'https://app.example.test',
+    },
+    provider: {
+      name: 'test',
+      send: (message) => {
+        sent.push(message.deliveryId);
+        return Promise.resolve({
+          state: 'accepted',
+          provider: 'test',
+          reference: 'r',
+          retryable: false,
+          stopBatch: false,
+        });
+      },
+    },
+  }).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  const lanes = communicationsLaneFailures(failure);
+  assert.deepEqual(
+    lanes.map(({ lane }) => lane),
+    ['campaign email'],
+  );
+  assert.partialDeepStrictEqual(lanes[0]?.err, { sqlState: '42501' });
+  assert.ok(
+    claimed.some((statement) => statement.includes('notification')),
+    'notification email had its turn',
+  );
+  assert.deepEqual(sent, []);
 });

@@ -5,7 +5,10 @@ import type {
   DispatchPassOptions,
   DispatchPassResult,
 } from './dispatch-pass.js';
-import { dispatchPassInterrupted } from './dispatch-pass.js';
+import {
+  communicationsLaneFailures,
+  dispatchPassInterrupted,
+} from './dispatch-pass.js';
 import {
   notificationEmailSettings,
   webOriginSetting,
@@ -150,7 +153,7 @@ export function startEmailLoop(
   let running: Promise<void> | undefined;
   let woken = false;
   let stopped = false;
-  let failing = false;
+  let failing: string | undefined;
   let notBefore = 0;
 
   const schedule = (delay: number) => {
@@ -183,17 +186,19 @@ export function startEmailLoop(
       ) {
         next = 0;
       }
-      failing = false;
+      failing = undefined;
     } catch (error) {
-      // Once per outage, not on every attempt.
-      if (!failing) {
-        const cause = error instanceof Error ? (error.cause ?? error) : error;
+      const cause = error instanceof Error ? (error.cause ?? error) : error;
+      const failure = failureForLog(cause);
+      // Once per outage, not on every attempt; again when other parts fail.
+      if (failing !== failure.message) {
+        const lanes = communicationsLaneFailures(error);
         log.warn(
-          { err: failureForLog(cause) },
+          lanes.length ? { lanes } : { err: failure },
           'Queued email: the pass failed.',
         );
       }
-      failing = true;
+      failing = failure.message;
       next = timing.retry;
     }
     notBefore = Date.now() + timing.gap;

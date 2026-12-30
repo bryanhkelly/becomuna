@@ -1,4 +1,5 @@
 import type { Database } from '../../foundation/database.js';
+import { failureForLog } from '../../foundation/errors.js';
 import { createCampaignDispatchRepository } from './dispatch-repository.js';
 import {
   dispatchCampaignEmails,
@@ -25,6 +26,25 @@ const calendarReminderBatch = 500;
 /** Upper bound on notification summaries assembled in one pass. */
 const digestAssemblyBatch = 200;
 
+/** The part of a pass that failed, so an outage names what is not going out. */
+export class CommunicationsLaneError extends Error {
+  constructor(
+    readonly lane: string,
+    cause: unknown,
+  ) {
+    super(`Communications lane failed: ${lane}`, { cause });
+    this.name = 'CommunicationsLaneError';
+  }
+}
+
+/** Each failed part of a pass with its own cause, for the log. */
+export function communicationsLaneFailures(error: unknown) {
+  if (!(error instanceof AggregateError)) return [];
+  return error.errors
+    .filter((item) => item instanceof CommunicationsLaneError)
+    .map(({ lane, cause }) => ({ lane, err: failureForLog(cause) }));
+}
+
 export interface DispatchPassOptions {
   provider?: EmailProvider;
   /** The web origin campaign unsubscribe links use. */
@@ -48,29 +68,43 @@ export async function runReminderPass(
   database: Database,
   stopping?: () => boolean,
 ) {
-  const failures: unknown[] = [];
-  const attempt = async (job: () => Promise<number>) => {
+  const failures: CommunicationsLaneError[] = [];
+  const attempt = async (lane: string, job: () => Promise<number>) => {
     if (stopping?.()) return 0;
     try {
       return await job();
     } catch (error) {
-      failures.push(error);
+      failures.push(new CommunicationsLaneError(lane, error));
       return 0;
     }
   };
-  const safeguardingOverdue = await attempt(() =>
+  const safeguardingOverdue = await attempt('safeguarding notices', () =>
     issueSafeguardingOverdueNotices(database),
   );
-  const careOverdue = await attempt(() => issueCareOverdueNotices(database));
+  const careOverdue = await attempt('care notices', () =>
+    issueCareOverdueNotices(database),
+  );
   const counts = [];
-  for (const statement of [
-    'SELECT becomuna_auth.issue_calendar_reminders($1) AS issued',
-    'SELECT becomuna_auth.issue_assignment_due_reminders($1) AS issued',
-    'SELECT becomuna_auth.record_due_missing_work($1) AS issued',
-    'SELECT becomuna_auth.issue_site_compliance_reminders($1) AS issued',
-  ])
+  for (const [lane, statement] of [
+    [
+      'calendar reminders',
+      'SELECT becomuna_auth.issue_calendar_reminders($1) AS issued',
+    ],
+    [
+      'assignment reminders',
+      'SELECT becomuna_auth.issue_assignment_due_reminders($1) AS issued',
+    ],
+    [
+      'missing work',
+      'SELECT becomuna_auth.record_due_missing_work($1) AS issued',
+    ],
+    [
+      'site compliance reminders',
+      'SELECT becomuna_auth.issue_site_compliance_reminders($1) AS issued',
+    ],
+  ] as const)
     counts.push(
-      await attempt(() =>
+      await attempt(lane, () =>
         database.run({ readOnly: false }, async (sql) => {
           const result = await sql.query<{ issued: number }>(statement, [
             calendarReminderBatch,
@@ -120,6 +154,14 @@ export async function runDispatchPass(
         }
       : await runReminderPass(database, options.stopping);
   const failures = [...reminder.failures];
+  const attempt = async <T>(lane: string, job: () => Promise<T>) => {
+    try {
+      return await job();
+    } catch (error) {
+      failures.push(new CommunicationsLaneError(lane, error));
+      return undefined;
+    }
+  };
   let campaigns = emptyEmailPass();
   let notificationResult: ReturnType<typeof emptyEmailPass> | undefined;
   let digestResult: ReturnType<typeof emptyEmailPass> | undefined;
@@ -127,68 +169,69 @@ export async function runDispatchPass(
   let digestsAssembled = 0;
   // Push is independent from email and runs first so a large campaign cannot
   // delay safety/security delivery.
-  let pushResult:
-    Awaited<ReturnType<typeof dispatchNotificationPushes>> | undefined;
-  if (push && !options.stopping?.()) {
-    try {
-      pushResult = await dispatchNotificationPushes(
-        database,
-        push,
-        options.limit,
-      );
-    } catch (error) {
-      failures.push(error);
-    }
-  }
+  const pushResult =
+    push && !options.stopping?.()
+      ? await attempt('push', () =>
+          dispatchNotificationPushes(database, push, options.limit),
+        )
+      : undefined;
   // A stopping pass claims nothing, yet each configured lane still reports its
   // empty result; null means the lane is not configured or was not reached.
   if (provider && origin) {
-    const send = (repository: CampaignDispatchRepository) =>
-      dispatchCampaignEmails(
-        {
-          claimNext: (claimId, name) =>
-            options.stopping?.()
-              ? Promise.resolve(undefined)
-              : repository.claimNext(claimId, name),
-          beginAttempt: (claim, name) => repository.beginAttempt(claim, name),
-          recordOutcome: (claim, attemptId, outcome) =>
-            repository.recordOutcome(claim, attemptId, outcome),
-        },
-        provider,
-        options.limit,
+    const send = (lane: string, repository: CampaignDispatchRepository) =>
+      attempt(lane, () =>
+        dispatchCampaignEmails(
+          {
+            claimNext: (claimId, name) =>
+              options.stopping?.()
+                ? Promise.resolve(undefined)
+                : repository.claimNext(claimId, name),
+            beginAttempt: (claim, name) => repository.beginAttempt(claim, name),
+            recordOutcome: (claim, attemptId, outcome) =>
+              repository.recordOutcome(claim, attemptId, outcome),
+          },
+          provider,
+          options.limit,
+        ),
       );
-    try {
-      campaigns = await send(
+    // A lane that failed leaves the next one its turn; only a provider that
+    // stopped the batch ends email for this pass.
+    campaigns =
+      (await send(
+        'campaign email',
         createCampaignDispatchRepository(database, {
           origin,
           ...(unsubscribeOrigin ? { unsubscribeOrigin } : {}),
         }),
+      )) ?? campaigns;
+    if (notifications && !campaigns.stopped) {
+      notificationResult = await send(
+        'notification email',
+        createNotificationDispatchRepository(database, notifications),
       );
-      if (notifications && !campaigns.stopped) {
-        notificationResult = await send(
-          createNotificationDispatchRepository(database, notifications),
+      if (!notificationResult?.stopped) {
+        if (!options.stopping?.())
+          digestsAssembled =
+            (await attempt('notification summaries', () =>
+              assembleNotificationDigests(database, digestAssemblyBatch),
+            )) ?? 0;
+        digestResult = await send(
+          'summary email',
+          createNotificationDigestRepository(database, notifications),
         );
-        if (!notificationResult.stopped) {
-          if (!options.stopping?.())
-            digestsAssembled = await assembleNotificationDigests(
-              database,
-              digestAssemblyBatch,
-            );
-          digestResult = await send(
-            createNotificationDigestRepository(database, notifications),
+        if (!digestResult?.stopped)
+          guestResult = await send(
+            'guest email',
+            createGuestInvitationDispatchRepository(database, notifications),
           );
-          if (!digestResult.stopped)
-            guestResult = await send(
-              createGuestInvitationDispatchRepository(database, notifications),
-            );
-        }
       }
-    } catch (error) {
-      failures.push(error);
     }
   }
   if (failures.length)
-    throw new AggregateError(failures, 'Communications lanes failed');
+    throw new AggregateError(
+      failures,
+      `Communications lanes failed: ${failures.map(({ lane }) => lane).join(', ')}`,
+    );
   return {
     safeguardingOverdue: reminder.safeguardingOverdue,
     careOverdue: reminder.careOverdue,
