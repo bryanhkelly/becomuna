@@ -89105,7 +89105,7 @@
                           },
                           "issuesAutomatically": {
                             "type": "boolean",
-                            "description": "Issued to each learner as their completion is recorded."
+                            "description": "Issued to each learner as soon as they earn it."
                           },
                           "summary": {
                             "type": [
@@ -91904,7 +91904,7 @@
                           },
                           "issuesAutomatically": {
                             "type": "boolean",
-                            "description": "Issued to each learner as their completion is recorded."
+                            "description": "Issued to each learner as soon as they earn it."
                           },
                           "summary": {
                             "type": [

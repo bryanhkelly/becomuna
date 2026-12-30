@@ -16,6 +16,7 @@ Base revision: `c82318f`, main with `0253-study-group-policy-text`.
 - Recording a completion issues every published award it earns, at the product owner's direction (December 30). The approver of the award is recorded as issuing it. Awards drafted earlier stay manual.
 - An organization's manager sets a certificate logo in organization settings. New certificates carry the named issuer's logo, and issued ones keep theirs.
 - A downloaded badge is an Open Badges 3.0 file: a signed VC-JWT baked into the SVG, with public addresses for its key, issuer and withdrawal status. It names the learner only when allowed.
+- Verified time issues the awards it earns, by the same rules as staff issuing them. Nothing writes `verified_learning_time` yet, so this has no effect until slice 2 of the brief records it.
 - A name a guardian allowed is hidden once that guardian's authority ends.
 - Brentwood `50f73295` widens the wallet and administration pages. It is on Brentwood main through `32bb464`.
 
@@ -28,7 +29,7 @@ Run locally on this change merged with the base revision:
 - Web: unit tests, typecheck, lint, format, architecture, page compositions, Brentwood, bundle and release checks. The full browser suite passed: 55 destinations, 206 checks, with a new credential journey for a teacher, registrar, learner, guardian and signed-out visitor at 390 and 1440 pixels, and no blocking accessibility findings.
 - Brentwood: 1,148 Storybook tests and its other checks passed. Its size budgets fail, as they did before this change.
 
-The named issuer, automatic awards, the guardian rule, the logo and Open Badges were added after those runs. Their database scenario, this change's own HTTP journey, the typecheck and the pre-push checks ran on them; the other integration tests and the browser suite did not.
+The named issuer, automatic awards, the guardian rule, the logo, Open Badges and awards for verified time were added after those runs. Their database scenario, this change's own HTTP journey, the typecheck and the pre-push checks ran on them; the other integration tests and the browser suite did not.
 
 For the logo, the HTTP journey uploads a picture, refuses a file that is not one, issues a certificate, removes the logo and finds a picture in the certificate made afterwards. A sample certificate was inspected by eye. The settings panel has no test and was not opened in a browser, and a named partner's logo has no scenario of its own.
 
@@ -45,7 +46,7 @@ For Open Badges, the HTTP journey earns a badge, checks its signature and status
 
 ## Remaining work
 
-Set the signing key where the API runs, then check a real badge with 1EdTech's public validator. Automatic awards for verified time and Open Badges files for certificates are not built.
+Set the signing key where the API runs, then check a real badge with 1EdTech's public validator. Recording verified time (slice 2) and Open Badges files for certificates are not built.
 
 ## References
 

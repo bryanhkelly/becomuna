@@ -65,7 +65,9 @@ function statementLine(row: CredentialVersion) {
         ? `Ends ${formatDate(row.expiresOn)}`
         : null,
     row.issuesAutomatically
-      ? 'Issued automatically when a completion is recorded'
+      ? 'minimumVerifiedMinutes' in row && row.minimumVerifiedMinutes !== null
+        ? 'Issued automatically once enough time is verified'
+        : 'Issued automatically when a completion is recorded'
       : null,
   ]
     .filter(Boolean)

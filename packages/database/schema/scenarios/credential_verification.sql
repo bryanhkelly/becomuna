@@ -245,6 +245,57 @@ BEGIN
  PERFORM pg_temp.complete('ad000000-0000-4000-8000-000000000072');
  IF (SELECT total FROM pg_temp.held('ce000000-0000-4000-8000-000000000031'))<>2 THEN RAISE EXCEPTION 'a withdrawn award was issued again'; END IF;
 END $$;
+-- Verified time issues an award once enough of it comes from someone other than
+-- the approver. A correction replaces the award or leaves it invalid.
+INSERT INTO credential_definitions(id,issuer_id,title)
+SELECT 'ce000000-0000-4000-8000-000000000036',issuer_id,'Earned hours' FROM credential_definitions WHERE id='ce000000-0000-4000-8000-000000000010';
+INSERT INTO credential_versions(id,definition_id,revision,requires_completion,requirements,state,award_kind,award_deployment_id,award_author_id,minimum_verified_minutes)
+SELECT 'ce000000-0000-4000-8000-000000000037','ce000000-0000-4000-8000-000000000036',1,false,'{}','draft','completion_certificate',
+ deployment_id,'00000000-0000-4000-8000-00000000000c',500 FROM classes WHERE id='00000000-0000-4000-8000-000000000010';
+INSERT INTO credential_version_class_requirements(credential_version_id,class_id)
+VALUES('ce000000-0000-4000-8000-000000000037','00000000-0000-4000-8000-000000000010');
+UPDATE credential_versions SET state='published',award_approver_id='00000000-0000-4000-8000-000000001800' WHERE id='ce000000-0000-4000-8000-000000000037';
+INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
+SELECT 'ad000000-0000-4000-8000-000000000087',issuer_id,'synthetic/hours','application/pdf',repeat('a',64),'restricted' FROM credential_definitions WHERE id='ce000000-0000-4000-8000-000000000036';
+INSERT INTO documents(id,owner_id,title,classification)
+SELECT 'ad000000-0000-4000-8000-000000000088',issuer_id,'Sign-in sheet','internal' FROM credential_definitions WHERE id='ce000000-0000-4000-8000-000000000036';
+INSERT INTO document_versions(id,document_id,revision,asset_id,digest)
+VALUES('ad000000-0000-4000-8000-000000000089','ad000000-0000-4000-8000-000000000088',1,'ad000000-0000-4000-8000-000000000087',repeat('a',64));
+CREATE FUNCTION pg_temp.hours(p uuid,p_source text,p_minutes numeric,p_by uuid) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE prior uuid;
+BEGIN
+ UPDATE verified_learning_time SET is_current=false WHERE enrollment_id='00000000-0000-4000-8000-000000000011' AND source_key=p_source AND is_current RETURNING id INTO prior;
+ INSERT INTO verified_learning_time(id,enrollment_id,class_enrollment_id,source_key,occurred_on,minutes,methodology,evidence_id,verified_by,verified_at,decision,supersedes_id)
+ VALUES(p,'00000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000012',p_source,current_date,p_minutes,'Synthetic review','ad000000-0000-4000-8000-000000000089',p_by,now(),
+  CASE WHEN p_minutes>0 THEN 'verified' ELSE 'voided' END,prior);
+ SET CONSTRAINTS ALL IMMEDIATE; SET CONSTRAINTS ALL DEFERRED;
+END $$;
+DO $$
+DECLARE r record; first uuid; v uuid:='ce000000-0000-4000-8000-000000000037';
+ teacher uuid:='00000000-0000-4000-8000-00000000000c'; approver uuid:='00000000-0000-4000-8000-000000001800';
+BEGIN
+ PERFORM pg_temp.hours('ad000000-0000-4000-8000-000000000080','hours-a',300,teacher);
+ PERFORM pg_temp.hours('ad000000-0000-4000-8000-000000000081','hours-b',900,approver);
+ IF EXISTS(SELECT 1 FROM pg_temp.held(v)) THEN RAISE EXCEPTION 'too few hours, or the approver''s own, issued an award'; END IF;
+ PERFORM pg_temp.hours('ad000000-0000-4000-8000-000000000082','hours-c',300,teacher);
+ SELECT * INTO r FROM pg_temp.held(v);
+ IF r.status IS DISTINCT FROM 'current' OR r.total<>1 OR (SELECT (snapshot->>'verifiedMinutes')::numeric FROM credential_issuances WHERE id=r.id)
+  IS DISTINCT FROM (SELECT sum(t.minutes) FROM credential_time_pins p JOIN verified_learning_time t ON t.id=p.verified_time_id WHERE p.issuance_id=r.id)
+ THEN RAISE EXCEPTION 'enough hours did not issue the award: %',r; END IF;
+ first:=r.id;
+ PERFORM pg_temp.hours('ad000000-0000-4000-8000-000000000083','hours-d',60,teacher);
+ IF (SELECT total FROM pg_temp.held(v))<>1 THEN RAISE EXCEPTION 'more hours issued a second award'; END IF;
+ PERFORM pg_temp.hours('ad000000-0000-4000-8000-000000000084','hours-c',0,teacher);
+ SELECT * INTO r FROM pg_temp.held(v);
+ IF r.status<>'source_invalid' OR r.total<>1 THEN RAISE EXCEPTION 'voided hours left the award standing: %',r; END IF;
+ PERFORM pg_temp.hours('ad000000-0000-4000-8000-000000000085','hours-c',240,teacher);
+ SELECT * INTO r FROM pg_temp.held(v);
+ IF r.status<>'current' OR r.total<>2 OR (SELECT supersedes_id FROM credential_issuances WHERE id=r.id) IS DISTINCT FROM first
+ THEN RAISE EXCEPTION 'corrected hours did not replace the award: %',r; END IF;
+ UPDATE credential_issuances SET revoked_at=clock_timestamp(),revoked_by=approver,revocation_reason='Synthetic' WHERE id=r.id;
+ PERFORM pg_temp.hours('ad000000-0000-4000-8000-000000000086','hours-e',600,teacher);
+ IF (SELECT total FROM pg_temp.held(v))<>2 THEN RAISE EXCEPTION 'a withdrawn award for hours was issued again'; END IF;
+END $$;
 -- A program award carries the related organization its program names, says who
 -- delivered it, and is refused once that relationship ends.
 INSERT INTO organizations(id,name,status) VALUES('ad000000-0000-4000-8000-000000000060','Synthetic national body','active');

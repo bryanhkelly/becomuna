@@ -188,7 +188,7 @@ export const learningProjections = {
       approverId: nullableUuid,
       issuesAutomatically: {
         type: 'boolean',
-        description: 'Issued to each learner as their completion is recorded.',
+        description: 'Issued to each learner as soon as they earn it.',
       },
       ...awardTerms,
     }),
@@ -205,7 +205,7 @@ export const learningProjections = {
       approverId: nullableUuid,
       issuesAutomatically: {
         type: 'boolean',
-        description: 'Issued to each learner as their completion is recorded.',
+        description: 'Issued to each learner as soon as they earn it.',
       },
       ...awardTerms,
       requiredClassIds: { type: 'array', items: uuidSchema },

@@ -47824,7 +47824,7 @@ export interface operations {
                             state: "draft" | "published" | "retired";
                             authorId: string;
                             approverId: string | null;
-                            /** @description Issued to each learner as their completion is recorded. */
+                            /** @description Issued to each learner as soon as they earn it. */
                             issuesAutomatically: boolean;
                             summary: string | null;
                             criteria: string | null;
@@ -48883,7 +48883,7 @@ export interface operations {
                             state: "draft" | "published" | "retired";
                             authorId: string;
                             approverId: string | null;
-                            /** @description Issued to each learner as their completion is recorded. */
+                            /** @description Issued to each learner as soon as they earn it. */
                             issuesAutomatically: boolean;
                             summary: string | null;
                             criteria: string | null;

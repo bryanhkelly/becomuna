@@ -63,7 +63,7 @@ Start with [reference-workflows integration scenarios](../../apps/api/tests/inte
 
 ## Limitations
 
-Awards for verified time are issued by staff. Publishing an award does not issue it to learners who had already finished; staff issue those. A class award is always issued by the organization that runs the class. Certificates have no Open Badges file.
+An award for verified time is issued the same way, once a learner's current verified minutes in its classes reach its minimum. Minutes verified by the learner or by the person who approved the award do not count. A corrected or voided decision invalidates the award, and it is replaced if enough minutes remain. Nothing in the product records verified time yet, so these awards cannot be issued until that is built. Publishing an award does not issue it to learners who had already finished; staff issue those. A class award is always issued by the organization that runs the class. Certificates have no Open Badges file.
 
 A manager of the whole organization adds, replaces or removes its certificate logo in organization settings: a PNG or JPEG up to 1 MB and 4,000 pixels a side, used once its stored bytes are verified and cleared by the malware scanner. A completion certificate carries the logo its named issuer had when it was issued. Later changes do not alter it. Badges, the public page and the wallet do not show the logo.
 
