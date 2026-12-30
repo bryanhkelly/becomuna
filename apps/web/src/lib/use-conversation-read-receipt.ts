@@ -1,6 +1,9 @@
 import { useEffect, useEffectEvent, useMemo } from 'react';
 import { isTransientReadFailure } from './api-error.js';
-import type { ConversationReadPlan } from './conversation-read-receipt.js';
+import {
+  createConversationReceiptDrain,
+  type ConversationReadPlan,
+} from './conversation-read-receipt.js';
 import { useQueryEpoch } from './query.js';
 
 /** Scope read acknowledgments to an open conversation and authenticated epoch.
@@ -14,14 +17,11 @@ export function useConversationReadReceipt(
   refresh: () => Promise<void>,
 ) {
   const epoch = useQueryEpoch();
-  const lifecycle = useMemo(
-    () => ({
-      paused: false,
-      pending: new Set<Promise<void>>(),
-      run: undefined as (() => void) | undefined,
-    }),
-    [epoch, scope, threadId],
-  );
+  const lifecycle = useMemo(createConversationReceiptDrain, [
+    epoch,
+    scope,
+    threadId,
+  ]);
   const key = plan.ids.length || plan.clearMark ? JSON.stringify(plan) : '';
   const identity = JSON.stringify([epoch, scope, threadId]);
   const acknowledge = useEffectEvent(
@@ -41,24 +41,27 @@ export function useConversationReadReceipt(
     let accepted = false;
     let refused = false;
     let attempts = 0;
-    let pending = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     function run() {
       if (
         disposed ||
         lifecycle.paused ||
-        pending ||
         accepted ||
         refused ||
         document.hidden ||
         !navigator.onLine
       )
         return;
-      if (timer !== undefined) clearTimeout(timer);
-      pending = true;
-      const work = (async () => {
+      const remaining = lifecycle.outstanding(snapshot);
+      if (remaining.ids.length === 0 && !remaining.clearMark) {
+        accepted = true;
+        return;
+      }
+      lifecycle.start(run, async () => {
+        if (timer !== undefined) clearTimeout(timer);
         try {
-          await acknowledge(identity, snapshot);
+          await acknowledge(identity, remaining);
+          lifecycle.accept(remaining);
           accepted = true;
         } catch (cause) {
           attempts += 1;
@@ -70,8 +73,6 @@ export function useConversationReadReceipt(
           } else if (!disposed && !lifecycle.paused) {
             timer = setTimeout(run, 1000 * 2 ** (attempts - 1));
           }
-        } finally {
-          pending = false;
         }
         if (accepted && !disposed && !lifecycle.paused) {
           // A readback failure must never turn an accepted receipt into a retry.
@@ -79,18 +80,16 @@ export function useConversationReadReceipt(
             .then(() => reload(identity))
             .catch(() => undefined);
         }
-      })();
-      lifecycle.pending.add(work);
-      void work.finally(() => lifecycle.pending.delete(work));
+      });
     }
-    lifecycle.run = run;
+    const detach = lifecycle.attach(run);
     run();
     document.addEventListener('visibilitychange', run);
     window.addEventListener('online', run);
     return () => {
       disposed = true;
       if (timer !== undefined) clearTimeout(timer);
-      if (lifecycle.run === run) lifecycle.run = undefined;
+      detach();
       document.removeEventListener('visibilitychange', run);
       window.removeEventListener('online', run);
     };
@@ -98,13 +97,7 @@ export function useConversationReadReceipt(
 
   return {
     /** A manual unread command must follow, never race, automatic receipts. */
-    pause: async () => {
-      lifecycle.paused = true;
-      await Promise.all(lifecycle.pending);
-    },
-    resume: () => {
-      lifecycle.paused = false;
-      lifecycle.run?.();
-    },
+    pause: lifecycle.pause,
+    resume: lifecycle.resume,
   };
 }

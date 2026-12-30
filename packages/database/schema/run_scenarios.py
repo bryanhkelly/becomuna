@@ -154,6 +154,7 @@ def main() -> None:
                 database,
             )
             print("restricted indexed learning lookup rehearsal passed (rolled back)")
+    run_recent_message_history_acceptance(database)
     run_concurrency(database)
     psql_file(ROOT / "schema" / "candidates" / "professional-profile-publication-scenario.sql", database)
     print("professional profile publication scenarios passed")
@@ -188,6 +189,28 @@ def main() -> None:
         + " files=" + ",".join(str(p.relative_to(ROOT)) for p in SCENARIOS)
         + " production_ready=false"
     )
+
+
+def run_recent_message_history_acceptance(database: str) -> None:
+    """Rehearse recent paging on this catalog and prove the candidate rolls back."""
+    assert_disposable(database)
+    if not database.startswith("becomuna_test_"):
+        raise SystemExit("recent history acceptance requires becomuna_test_*")
+    catalog = (
+        "SELECT pg_get_functiondef("
+        "'becomuna_auth.list_internal_thread_messages(uuid,text,uuid,integer,uuid)'::regprocedure), "
+        "to_regprocedure('becomuna_auth.list_recent_message_history(uuid,text,uuid,integer,timestamptz,uuid)') "
+        "IS NULL, "
+        "to_regprocedure('becomuna_auth.list_internal_thread_message_page(uuid,text,uuid,integer,uuid,timestamptz,boolean)') "
+        "IS NULL;\n"
+    )
+    before = run(catalog, database)
+    if not before.rstrip().endswith("|t|t"):
+        raise SystemExit("recent history candidate is already installed")
+    psql_file(ROOT / "schema" / "candidates" / "recent-message-history-scenario.sql", database)
+    if run(catalog, database) != before:
+        raise SystemExit("recent history candidate changed the installed catalog")
+    print(f"{database}: chronological message history candidate passed (rolled back)")
 
 
 def run_self_role_invitation_acceptance(maintenance: str) -> None:
@@ -259,6 +282,11 @@ def run_migrated_media_acceptance(maintenance: str) -> None:
     run_curriculum_acceptance(database)
     # Rehearse the unregistered policy text only inside its rollback
     # transaction, on the fully migrated catalog as well as the fresh schema.
+    psql_file(ROOT / "schema" / "candidates" / "privileged-role-eligibility-scenario.sql", database)
+    print("privileged-role candidate on migrated chain passed (rolled back)")
+    psql_file(ROOT / "schema" / "candidates" / "study-group-policy-text-scenario.sql", database)
+    print("study group policy text candidate on migrated chain passed (rolled back)")
+    run_recent_message_history_acceptance(database)
     psql_file(ROOT / "schema" / "fixtures" / "api_foundation_seed.sql", database)
     psql_file(repository / "apps" / "api" / "tests" / "integration" / "fixtures" / "instruction_delivery.sql", database)
     psql_file(ROOT / "schema" / "closure" / "classroom-rehearsal-media-scenario.sql", database)

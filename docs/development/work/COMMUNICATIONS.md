@@ -24,6 +24,8 @@ Every slice runs both canonical CI jobs, `verify` and `browser-regression`, on t
 
 ## Integration status
 
+- **History window preparation (December 29):** [receipt-drain and chronological history candidate](../log/2026-12/2026-12-29-message-history-window-candidate.md). The bounded receipt drain is a corrective application slice; the unregistered recent history SQL now has fresh and numbered-migration rollback-only scenarios in the disposable runner, awaiting exact CI. The UUID-order endpoint remains the active contract; no migration or Brentwood promotion is implied.
+
 Milestones 2 and 3 are done on main; milestones 4 and 5 are in progress. See the [notification experience log](../log/2026-12/2026-12-17-notification-experience.md).
 
 - **Vocabulary and feed (milestones 2 and 3).** The SDK notification vocabulary is tested against every migration producer. The feed is presented through Brentwood `NotificationFeed`, with a title, category and destination for every registered type. The shell `ProductNotificationLink` shows the server's unread count. `/messages?thread=` links work. The feed is newest first and filters unread on the server. People can mark a notification read or unread, dismiss it (final), and mark everything read up to the newest notification on screen ([0110 log](../log/2026-12/2026-12-17-notification-actions-0110.md)).

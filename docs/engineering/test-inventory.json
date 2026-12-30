@@ -844,6 +844,27 @@
       "note": "Commands and projections under the application role; rolls back."
     },
     {
+      "path": "packages/database/schema/candidates/privileged-role-eligibility-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Unregistered privileged role eligibility, authorization, replay and audit rehearsal on fresh and upgraded catalogs; overlay and fixtures roll back."
+    },
+    {
+      "path": "packages/database/schema/candidates/recent-message-history-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Unregistered chronological paging, visibility, read-receipt readback, cursor tie-break and rollback rehearsal on fresh and upgraded catalogs."
+    },
+    {
+      "path": "packages/database/schema/candidates/study-group-policy-text-scenario.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Unregistered study group policy text, guardian decision by digest, history and denial rehearsal on fresh and upgraded catalogs; overlay and fixtures roll back."
+    },
+    {
       "path": "packages/database/schema/scenarios/organization_alert_administrators.sql",
       "layer": "database_function",
       "disposition": "keep",
