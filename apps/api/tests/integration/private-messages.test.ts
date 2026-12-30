@@ -270,6 +270,71 @@ void test(
         preview: 'Red clay',
       });
       assert.doesNotMatch(JSON.stringify(notice?.payload), /Theo|Clay/);
+      assert.ok(notice);
+      // Its email opens it, and nobody else can.
+      assert.ok(
+        emails[0]?.text.includes(`/notifications/${notice.id}\n`),
+        emails[0]?.text,
+      );
+      const one = { headers, params: { path: { notificationId: notice.id } } };
+      const openNotice = () =>
+        client.GET('/api/v1/me/notifications/{notificationId}', one);
+      assert.deepEqual((await openNotice()).data, notice);
+      as(teacher);
+      assert.equal((await openNotice()).response.status, 404);
+      as(learner);
+      // Snoozed, it leaves the list and the count until it is shown again.
+      const snooze = async (until: string | null) =>
+        (
+          await client.POST(
+            '/api/v1/me/notifications/{notificationId}/snooze',
+            { ...one, body: { until } },
+          )
+        ).response.status;
+      assert.equal(await snooze('2020-01-01T00:00:00.000Z'), 400);
+      assert.equal(
+        await snooze(new Date(Date.now() + 3_600_000).toISOString()),
+        200,
+      );
+      assert.equal(await messageNotice(), undefined);
+      const snoozed = await client.GET('/api/v1/me/notifications', {
+        headers,
+        params: { query: { state: 'snoozed' } },
+      });
+      assert.deepEqual(
+        snoozed.data?.items.map((item) => item.id),
+        [notice.id],
+      );
+      assert.equal(await snooze(null), 200);
+      assert.equal((await messageNotice())?.state, 'unread');
+      // Muted, the conversation is named in settings and can be unmuted.
+      const muteOf = {
+        headers,
+        params: {
+          path: { kind: 'conversation' as const, subjectId: threadId },
+        },
+      };
+      const mutePath =
+        '/api/v1/me/notification-mutes/{kind}/{subjectId}' as const;
+      as(admin1);
+      assert.equal((await client.PUT(mutePath, muteOf)).response.status, 404);
+      as(learner);
+      assert.equal((await client.PUT(mutePath, muteOf)).response.status, 200);
+      const muted = await client.GET('/api/v1/me/notification-mutes', {
+        headers,
+      });
+      assert.deepEqual(
+        muted.data?.items.map((item) => [item.kind, item.title]),
+        [['conversation', 'Theo Lovelace: Clay']],
+      );
+      assert.deepEqual(
+        [(await messageNotice())?.state, (await messageNotice())?.muted],
+        ['read', true],
+      );
+      assert.equal(
+        (await client.DELETE(mutePath, muteOf)).response.status,
+        200,
+      );
       const waiting = await readInbox();
       assert.equal(waiting?.peerId, teacherId);
       assert.equal(waiting?.peerName, 'Theo Lovelace');
@@ -278,8 +343,14 @@ void test(
       assert.equal(waiting?.firstMessage?.body, 'Hello');
       assert.equal(waiting?.lastMessage?.body, 'Red clay');
       assert.equal(waiting?.ownMessage?.body, 'Hello');
+      await client.POST(
+        '/api/v1/me/notifications/{notificationId}/unread',
+        one,
+      );
       assert.equal((await markRead()).response.status, 200);
       assert.equal((await readInbox())?.unreadCount, 0);
+      // Reading the conversation read its notification.
+      assert.equal((await messageNotice())?.state, 'read');
       assert.equal(
         (await mark({ followUp: true, unread: true })).response.status,
         200,

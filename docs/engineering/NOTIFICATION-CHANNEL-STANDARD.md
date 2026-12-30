@@ -41,9 +41,14 @@ The SDK exports this table as `notificationChannelPolicy` and `marketingChannelP
 - **In app.** The feed is the system of record for every class except marketing. Read, unread and dismiss state lives there. It is never the only channel for security or emergency content.
   - It says what a notification is about: whoever may open a thing is told what it is. A message shows its writer and the start of its text; other notices name the class, event, work, program or group, the child or student, and who asked. This includes health, custody, absence and safety notices.
   - The API reads those details when the feed is read, with the reader's own access. They are never stored in the payload, and they disappear with the access. Email and push show only what the next bullets allow.
+  - A row opens the item itself: the message, the request in its list, or the page of the one child it concerns. If the item belongs to another workspace, opening it changes to that workspace first. Changing the workspace never grants access.
+  - Reading a message anywhere reads its notice, so the bell stops counting it and its email is skipped.
+  - A person can put a notice off for an hour or until the next morning. It leaves the list and the count, its waiting email is skipped if the class allows that, and it returns at the top.
+  - A person can mute one conversation or one class. Its `activity` notices then arrive already read, so they are listed but not counted, emailed or pushed. Nothing in another class can be muted, and missing work always arrives. Notification settings list what is muted.
+  - While a page is visible the count is read every 15 seconds, and the list when the count changed. A push that reaches the browser refreshes both at once.
   - One notice stays general: the safeguarding team's reply to a child's own safety alert. The child may share a screen with the person they asked for help about.
 - **Email.**
-  - It goes to people who are not in the app, so it says what happened and links to it.
+  - It goes to people who are not in the app, so it says what happened and links to it. The link is `/notifications/<id>`, which says nothing about the item, asks the person to sign in, marks the notice read and opens the item. A summary links to the feed.
   - It carries a title. For a message or a class announcement the title says who sent it: "New message from Theo Marsh". It never carries a grade, the name of the child it is about, or anything on health, custody or safety.
   - Someone who turns on "Show message previews" for email also sees the start of the message, or the announcement's title. A summary lists titles only.
   - The name and the preview are read when the email is sent, and only while the person may still open the item; otherwise the title is general.
@@ -53,7 +58,7 @@ The SDK exports this table as `notificationChannelPolicy` and `marketingChannelP
 - **Push** (mobile and web).
   - Push interrupts, so it carries only short, actionable text that links into the app.
   - It follows the same rule as email: it names who sent a message or class announcement, and shows how it starts only to someone who turned previews on for push. Every other push keeps its general title, so nothing sensitive appears on the lock screen.
-  - A message push opens its conversation. The safeguarding team's reply to a child's own safety alert is never emailed or pushed.
+  - A push opens its item through the same link as email. The safeguarding team's reply to a child's own safety alert is never emailed or pushed.
   - Repeats are collapsed and push is rate-limited.
   - The app badge counts only action-required items.
 - **SMS** is reserved for emergencies and needs documented consent.

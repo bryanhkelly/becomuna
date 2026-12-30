@@ -9,6 +9,11 @@ export type ReleaseBasis = NonNullable<CustodyHold['release']>['basis'];
 
 export const custodyHoldsPath = '/student-services?section=custody-holds';
 
+/** The holds with the one a request to lift it is about open. */
+export function custodyReleasePath(releaseId: string) {
+  return `${custodyHoldsPath}&request=${encodeURIComponent(releaseId)}`;
+}
+
 export const releaseBases: Record<ReleaseBasis, string> = {
   court_order: 'A court order was checked',
   guardian_agreement: 'Every guardian involved confirmed it',

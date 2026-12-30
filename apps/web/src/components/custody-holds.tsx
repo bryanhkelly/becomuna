@@ -11,7 +11,7 @@ import {
   StatusBadge,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import {
   holdState,
@@ -91,7 +91,18 @@ function HoldList({
   const shown = items.filter((item) =>
     `${item.givenName} ${item.familyName}`.toLowerCase().includes(wanted),
   );
-  const chosen = items.find((item) => item.custodyHoldId === chosenId);
+  // A notification opens the hold its request is about, until it is closed.
+  const requested = useSearchParams()[0].get('request');
+  const [dismissed, setDismissed] = useState<string>();
+  const asked =
+    requested && requested !== dismissed
+      ? items.find((item) => item.release?.releaseId === requested)
+      : undefined;
+  const chosen = items.find((item) => item.custodyHoldId === chosenId) ?? asked;
+  const close = () => {
+    setChosenId(undefined);
+    if (requested) setDismissed(requested);
+  };
   return (
     <Stack>
       <Notice tone="info">
@@ -99,6 +110,12 @@ function HoldList({
         Lifting it takes two people on the safeguarding team: one asks and
         another approves.
       </Notice>
+      {requested && requested !== dismissed && holds.data && !asked ? (
+        <Notice tone="info">
+          This request is already decided. Holds that are still in effect are
+          listed here.
+        </Notice>
+      ) : null}
       {holds.data?.nextCursor ? (
         <Notice tone="attention">Only the first 99 holds are shown.</Notice>
       ) : null}
@@ -160,10 +177,10 @@ function HoldList({
           operationId={operationId}
           hold={chosen}
           onDone={async () => {
-            setChosenId(undefined);
+            close();
             await holds.refetch();
           }}
-          onClose={() => setChosenId(undefined)}
+          onClose={close}
         />
       ) : null}
     </Stack>

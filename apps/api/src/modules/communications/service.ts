@@ -1,4 +1,4 @@
-import type { Database } from '../../foundation/database.js';
+import type { Database, Sql } from '../../foundation/database.js';
 import {
   ApiError,
   requireMutationReceipt,
@@ -6,6 +6,7 @@ import {
   requireVisibleResult,
 } from '../../foundation/errors.js';
 import {
+  type Principal,
   withAttributedPrincipal,
   withCommandAttributionBoundary,
   withSessionPrincipal,
@@ -52,6 +53,25 @@ export interface DigestScheduleInput {
   sendAt: string;
   weekday?: number;
   timeZone: string;
+}
+
+/** Feed rows with the names and pages their reader may know now. */
+async function presented(
+  sql: Sql,
+  principal: Principal,
+  rows: repository.NotificationRow[],
+) {
+  const contexts = await notificationContexts(sql, principal, rows);
+  return rows.map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    state: row.state,
+    payload: row.payload,
+    context: contexts.get(row.id) ?? {},
+    createdAt: instant(row.created_at),
+    snoozedUntil: row.snoozed_until ? instant(row.snoozed_until) : null,
+    muted: row.muted,
+  }));
 }
 
 export function createCommunicationsService(database: Database) {
@@ -171,7 +191,11 @@ export function createCommunicationsService(database: Database) {
     },
     list(
       credential: string,
-      query: { limit?: number; cursor?: string; state?: 'unread' },
+      query: {
+        limit?: number;
+        cursor?: string;
+        state?: 'unread' | 'snoozed';
+      },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
       // A personal feed needs only the session; it never selects a workspace.
@@ -184,25 +208,94 @@ export function createCommunicationsService(database: Database) {
             sql,
             fetchLimit,
             after,
-            query.state === 'unread',
+            query.state ?? 'all',
           );
           const page = pageOf(result.rows, limit, (row) => row.id);
-          const contexts = await notificationContexts(
-            sql,
-            principal,
-            page.items,
-          );
           return {
-            items: page.items.map((row) => ({
-              id: row.id,
-              kind: row.kind,
-              state: row.state,
-              payload: row.payload,
-              context: contexts.get(row.id) ?? {},
-              createdAt: instant(row.created_at),
-            })),
+            items: await presented(sql, principal, page.items),
             nextCursor: page.nextCursor,
           };
+        },
+      );
+    },
+    /** One of the person's own notifications, as an email or push opens it. */
+    get(credential: string, notificationId: string) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const { rows } = await repository.notificationById(
+            sql,
+            notificationId,
+          );
+          const [item] = await presented(sql, principal, rows);
+          if (!item)
+            throw new ApiError(
+              404,
+              'not_found',
+              'This notification was not found.',
+            );
+          return item;
+        },
+      );
+    },
+    snooze(credential: string, notificationId: string, until: string | null) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql) => {
+          const result = await repository.snoozeNotification(
+            sql,
+            notificationId,
+            until,
+          );
+          requireMutationReceipt(result.rows[0]?.id, notificationId, {
+            failure: new ApiError(
+              503,
+              'unavailable',
+              'The notification state could not be verified.',
+            ),
+          });
+          return { notificationId, snoozedUntil: until };
+        },
+      );
+    },
+    mutes(credential: string) {
+      return withSessionSql(database, credential, true, async (sql) => ({
+        items: (await repository.notificationMutes(sql)).rows.map((row) => ({
+          kind: row.subject_kind,
+          subjectId: row.subject_id,
+          title: row.title,
+          mutedAt: instant(row.created_at),
+        })),
+      }));
+    },
+    setMute(
+      credential: string,
+      kind: repository.MuteKind,
+      subjectId: string,
+      muted: boolean,
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql) => {
+          const result = await repository.setNotificationMute(
+            sql,
+            kind,
+            subjectId,
+            muted,
+          );
+          if (result.rows[0]?.muted !== muted)
+            throw new ApiError(
+              503,
+              'unavailable',
+              'The mute could not be verified.',
+            );
+          return { kind, subjectId, muted };
         },
       );
     },

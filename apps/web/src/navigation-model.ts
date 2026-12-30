@@ -921,6 +921,7 @@ export const shellOwnedRoutes: readonly string[] = [
   '/start/staff',
   '/me/activity',
   '/notifications',
+  '/notifications/:notificationId',
   '/purchases/:outcome',
   '/finance/payout-return',
   '/surveys/:invitationId',

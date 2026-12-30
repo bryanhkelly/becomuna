@@ -412,58 +412,67 @@ export function HealthReviewPanel({ operationId }: { operationId: string }) {
         }),
       ),
   );
+  const { requested, shown } = useRequested(updates.data?.items);
   return (
-    <RecordList
-      query={updates}
-      items={updates.data?.items}
-      empty="No health updates to review."
+    <RequestScope
+      requested={requested}
+      ready={Boolean(updates.data)}
+      found={Boolean(shown?.length)}
+      allHref={enrollmentQueuePath('health')}
+      allLabel="Show all health updates"
     >
-      {(item) => (
-        <Stack key={item.id}>
-          <p>
-            {item.givenName} {item.familyName}: {healthSummary(item.details)} (
-            {item.state})
-          </p>
-          {item.state === 'pending' ? (
-            <OperationForm
-              compact
-              fields={[
-                {
-                  name: 'decision',
-                  label: 'Decision',
-                  required: true,
-                  type: 'select',
-                  options: [
-                    { value: 'accepted', label: 'Add to the health profile' },
-                    { value: 'returned', label: 'Return to the family' },
-                  ],
-                },
-                { name: 'note', label: 'Note to the family' },
-              ]}
-              submitLabel="Record health review"
-              successLabel="Health review recorded."
-              refresh={[updates.refetch]}
-              onSubmit={async (values) =>
-                unwrap(
-                  await client.POST(
-                    '/api/v1/guardian-health-updates/{updateId}/decision',
-                    {
-                      headers,
-                      params: { path: { updateId: item.id } },
-                      body: {
-                        decision: formText(values['decision']) as
-                          'accepted' | 'returned',
-                        note: formText(values['note']).trim() || null,
+      <RecordList
+        query={updates}
+        items={shown}
+        empty={requested ? '' : 'No health updates to review.'}
+      >
+        {(item) => (
+          <Stack key={item.id}>
+            <p>
+              {item.givenName} {item.familyName}: {healthSummary(item.details)}{' '}
+              ({item.state})
+            </p>
+            {item.state === 'pending' ? (
+              <OperationForm
+                compact
+                fields={[
+                  {
+                    name: 'decision',
+                    label: 'Decision',
+                    required: true,
+                    type: 'select',
+                    options: [
+                      { value: 'accepted', label: 'Add to the health profile' },
+                      { value: 'returned', label: 'Return to the family' },
+                    ],
+                  },
+                  { name: 'note', label: 'Note to the family' },
+                ]}
+                submitLabel="Record health review"
+                successLabel="Health review recorded."
+                refresh={[updates.refetch]}
+                onSubmit={async (values) =>
+                  unwrap(
+                    await client.POST(
+                      '/api/v1/guardian-health-updates/{updateId}/decision',
+                      {
+                        headers,
+                        params: { path: { updateId: item.id } },
+                        body: {
+                          decision: formText(values['decision']) as
+                            'accepted' | 'returned',
+                          note: formText(values['note']).trim() || null,
+                        },
                       },
-                    },
-                  ),
-                )
-              }
-            />
-          ) : null}
-        </Stack>
-      )}
-    </RecordList>
+                    ),
+                  )
+                }
+              />
+            ) : null}
+          </Stack>
+        )}
+      </RecordList>
+    </RequestScope>
   );
 }
 

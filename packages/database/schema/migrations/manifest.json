@@ -2603,6 +2603,16 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0255-website-design-catalog-1-25 and recorded its artifact checksum",
       "skippedMessage": "skipped 0255-website-design-catalog-1-25; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0256-notification-follow-through",
+      "sql": "0256-notification-follow-through.sql",
+      "modelSha256": "41b4e6f96a447979029ede6310bc5cf9edd33adfc32b2e95744c57842a79f052",
+      "schemaSha256": "a65aa177d7008d7e383f5ec6489982312b05d21c69d5174b87b543d6897d5bcf",
+      "artifact": "../forward/0256-notification-follow-through.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0256-notification-follow-through and recorded its artifact checksum",
+      "skippedMessage": "skipped 0256-notification-follow-through; recorded checksum matches the forward artifact"
     }
   ]
 }
