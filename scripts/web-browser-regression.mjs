@@ -3701,6 +3701,11 @@ try {
           await managerPage
             .getByLabel('Policy name (required)', { exact: true })
             .fill('Browser study group rules');
+          await managerPage
+            .getByLabel('What guardians agree to (required)', { exact: true })
+            .fill(
+              'A teacher starts each group and can read its messages. A guardian can withdraw at any time.',
+            );
           const policyForm = managerPage.locator('form').filter({
             has: managerPage.getByLabel('Policy name (required)', {
               exact: true,
@@ -3711,6 +3716,19 @@ try {
             .click();
           await managerPage
             .getByText('Browser study group rules', { exact: true })
+            .waitFor();
+          await managerPage
+            .getByRole('button', {
+              name: 'Read Browser study group rules',
+              exact: true,
+            })
+            .click();
+          await managerPage
+            .getByText('A teacher starts each group and can read', {
+              exact: false,
+            })
+            .filter({ visible: true })
+            .first()
             .waitFor();
           await inspect(managerPage, 'manager study group policy', 1440);
           coverage.push({

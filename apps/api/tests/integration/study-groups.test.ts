@@ -180,10 +180,16 @@ void test(
 
       const policies =
         '/api/v1/classes/{classId}/study-group-participation-policies' as const;
-      const publish = (policyVersion: string, idempotencyKey: string) =>
+      const rules =
+        'A teacher starts each group and can read its messages. You can withdraw at any time.';
+      const publish = (
+        policyVersion: string,
+        idempotencyKey: string,
+        policyText = rules,
+      ) =>
         client.POST(policies, {
           ...inClass,
-          body: { policyVersion, idempotencyKey },
+          body: { policyVersion, policyText, idempotencyKey },
         });
       const version = 'Study group rules 2027';
       for (const subject of ['learner-a', 'guardian-a', 'outsider']) {
@@ -207,6 +213,16 @@ void test(
         published.data,
       );
       is(await publish('Other rules', publishKey), 409, 'a key is reused');
+      is(
+        await publish(version, publishKey, `${rules} More.`),
+        409,
+        'the text changes',
+      );
+      is(await publish('Short', randomUUID(), 'Too short.'), 400, 'no text');
+      const readPolicies = () => client.GET(policies, inClass);
+      const [kept] = (await readPolicies()).data?.items ?? [];
+      assert.equal(kept?.policyText, rules);
+      assert.equal(kept.activeGroups, 1);
       is(
         await publish(version.toUpperCase(), randomUUID()),
         409,
@@ -258,22 +274,31 @@ void test(
       assert.equal(asked?.groupId, groupId);
       assert.equal(asked.policyVersion, version);
       assert.equal(asked.participationAllowed, false);
+      assert.equal(asked.policyText, rules);
+      assert.equal(asked.policyDigest, kept.policyDigest);
+      is(await readPolicies(), 404, 'guardian reads the manager list');
       const decide = (
         decision: 'granted' | 'revoked',
         expectedHead?: string | null,
-        policyVersion = version,
+        policyDigest: string | null = asked.policyDigest,
       ) =>
         client.POST(`${group}/guardian-consent`, {
           ...inGroup,
           body: {
             enrollmentId,
-            policyVersion,
+            policyVersion: version,
+            ...(policyDigest ? { policyDigest } : {}),
             decision,
             ...(expectedHead ? { expectedHead } : {}),
             ...key(),
           },
         });
-      is(await decide('granted', null, 'Other rules'), 404, 'wrong policy');
+      is(await decide('granted', null, null), 409, 'agrees without the text');
+      is(
+        await decide('granted', null, 'a'.repeat(64)),
+        409,
+        'agrees to another text',
+      );
       assert.deepEqual(await told(), [
         'Your permission is needed for a study group',
       ]);
@@ -482,7 +507,25 @@ void test(
       await signIn('guardian-a');
       is(await decide('revoked', agreed.consentId), 200, 'guardian withdraws');
       is(await decide('revoked', agreed.consentId), 409, 'withdrawn twice');
+      const history = () =>
+        client.GET('/api/v1/classes/{classId}/study-group-consent-history', {
+          headers,
+          params: { path: { classId }, query: { dependentId: learnerId } },
+        });
+      assert.deepEqual(
+        (await history()).data?.items.map((item) => [
+          item.decision,
+          item.isCurrent,
+          item.decidedByMe,
+          item.policyText,
+        ]),
+        [
+          ['revoked', true, true, rules],
+          ['granted', false, true, rules],
+        ],
+      );
       await signIn('learner-a');
+      is(await history(), 404, 'learner reads the history');
       const visible = await client.GET(groups, inClass);
       assert.deepEqual(visible.data?.items, []);
 

@@ -7,10 +7,17 @@ import { apiHeaders, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { familyChildren, familyPath } from '../lib/family.js';
 import { useDependents } from '../lib/family-queries.js';
+import { formatDate, formatDateTime } from '../lib/format.js';
 import { commandState, queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+
+const decisionLabels = {
+  granted: 'Permission given',
+  denied: 'Permission not given',
+  revoked: 'Permission withdrawn',
+};
 
 export function StudyGroupGuardianPage() {
   const frame = useFrame();
@@ -88,6 +95,32 @@ function GuardianQueue({ classId }: { classId: string }) {
         { signal },
       ),
   );
+  const learnerIds = [
+    ...new Set(
+      (query.data?.items ?? [])
+        .filter((item) => item.policyPublishedAt)
+        .map((item) => item.dependentId),
+    ),
+  ].sort();
+  const history = useSdkQuery(
+    `${scopeKey}:study-group-consent-history:${classId}:${learnerIds.join(',')}`,
+    async (signal) =>
+      Promise.all(
+        learnerIds.map(async (dependentId) => ({
+          dependentId,
+          items: unwrap(
+            await client.GET(
+              '/api/v1/classes/{classId}/study-group-consent-history',
+              {
+                headers,
+                signal,
+                params: { path: { classId }, query: { dependentId } },
+              },
+            ),
+          ).items,
+        })),
+      ),
+  );
   const mutation = useSdkMutation<unknown>();
   const [activeId, setActiveId] = useState<string>();
   const items = (query.data?.items ?? []).filter(
@@ -111,6 +144,9 @@ function GuardianQueue({ classId }: { classId: string }) {
               body: {
                 enrollmentId: item.enrollmentId,
                 policyVersion: item.policyVersion,
+                ...(item.policyDigest
+                  ? { policyDigest: item.policyDigest }
+                  : {}),
                 decision,
                 ...(item.consentId ? { expectedHead: item.consentId } : {}),
                 idempotencyKey,
@@ -121,8 +157,8 @@ function GuardianQueue({ classId }: { classId: string }) {
       },
       {
         // One key per permission, decision and consent head, as each former form had.
-        intent: `${item.memberId}:${item.consentId || 'initial'}:${decision}`,
-        refresh: [query.refetch],
+        intent: `${item.memberId}:${item.consentId || 'initial'}:${item.policyDigest || 'name'}:${decision}`,
+        refresh: [query.refetch, history.refetch],
       },
     );
   }
@@ -141,7 +177,23 @@ function GuardianQueue({ classId }: { classId: string }) {
             groupTitle: item.groupTitle,
             learnerName: child?.name ?? 'Your child',
             policyVersion: String(item.policyVersion),
-            decision: item.decision || 'Not recorded',
+            ...(item.policyText ? { policyText: item.policyText } : {}),
+            ...(item.policyPublishedAt
+              ? { policyPublished: formatDate(item.policyPublishedAt) }
+              : {}),
+            history: (
+              history.data?.find(
+                (entry) => entry.dependentId === item.dependentId,
+              )?.items ?? []
+            ).map((entry) => ({
+              id: entry.consentId,
+              recorded: formatDateTime(entry.recordedAt),
+              decision: decisionLabels[entry.decision],
+              policyVersion: entry.policyVersion,
+            })),
+            decision: item.decision
+              ? decisionLabels[item.decision]
+              : 'Not recorded',
             participationAllowed: item.participationAllowed,
             granted: item.decision === 'granted',
             ...(activeId === item.memberId
@@ -149,8 +201,13 @@ function GuardianQueue({ classId }: { classId: string }) {
               : {}),
           };
         }),
-        incomplete: Boolean(query.data && !query.data.complete),
-        onRetry: () => void query.refetch(),
+        incomplete: Boolean(
+          query.data && (!query.data.complete || history.error),
+        ),
+        onRetry: () => {
+          void query.refetch();
+          void history.refetch();
+        },
         onGrant: (id) => decide(id, 'granted'),
         onWithdraw: (id) => decide(id, 'revoked'),
       }}
