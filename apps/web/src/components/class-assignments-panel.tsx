@@ -271,11 +271,23 @@ function AssignmentSubmission({
           {own.length ? '' : ` ${reopening.note}`}
         </Notice>
       ) : null}
-      {closed ? (
-        <Notice tone="info">
-          This assignment is past its due time. Ask your teacher if you can
-          still send it.
+      {/* Handing in reopened work closes the form, so its outcome stays outside. */}
+      {mutation.accepted ? (
+        <Notice tone="success">Assignment submitted.</Notice>
+      ) : null}
+      {mutation.refreshError ? (
+        <Notice tone="attention">
+          The submission was accepted, but history could not refresh. Reload
+          before submitting again.
         </Notice>
+      ) : null}
+      {closed ? (
+        mutation.accepted ? null : (
+          <Notice tone="info">
+            This assignment is past its due time. Ask your teacher if you can
+            still send it.
+          </Notice>
+        )
       ) : (
         <>
           <div className="form-stack">
@@ -312,21 +324,12 @@ function AssignmentSubmission({
                 Submit assignment
               </Button>
             </div>
-            {mutation.accepted ? (
-              <Notice tone="success">Assignment submitted.</Notice>
-            ) : null}
             {mutation.error ? (
               <Notice tone="danger" announcement="assertive">
                 {messageOf(
                   mutation.error,
                   'The submission could not be confirmed. Retry the unchanged draft.',
                 )}
-              </Notice>
-            ) : null}
-            {mutation.refreshError ? (
-              <Notice tone="attention">
-                The submission was accepted, but history could not refresh.
-                Reload before submitting again.
               </Notice>
             ) : null}
           </div>
