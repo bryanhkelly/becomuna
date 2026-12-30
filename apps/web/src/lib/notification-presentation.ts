@@ -175,6 +175,7 @@ function calendarSubject(
     { type: 'calendar_change' | 'calendar_reminder' }
   >,
   className: string | undefined,
+  learnerName: string | undefined,
 ): string {
   if (subject.context === 'appointment') return 'An appointment';
   if (subject.context === 'organization_event') return 'An event';
@@ -183,11 +184,12 @@ function calendarSubject(
       ? 'A study group session for a learner you support'
       : 'A study group session';
   }
-  return subject.family
-    ? 'A class session for a learner you support'
-    : className
-      ? `A ${className} session`
-      : 'A class session';
+  if (subject.family) {
+    return className && learnerName
+      ? `A ${className} session for ${learnerName}`
+      : 'A class session for a learner you support';
+  }
+  return className ? `A ${className} session` : 'A class session';
 }
 
 /** Said of a meeting with Becomuna-hosted video. */
@@ -242,6 +244,9 @@ function presentedTitle(
     case 'study_group_invited':
     case 'study_group_permission_granted':
       return context.title ? `${title}: ${context.title}` : title;
+    case 'report_card':
+      return learnerName ? `${title} for ${learnerName}` : title;
+    case 'learning_credential':
     case 'grade': {
       const whose = learnerName ? `${title} for ${learnerName}` : title;
       return context.title ? `${whose}: ${context.title}` : whose;
@@ -259,6 +264,8 @@ function presentedTitle(
     case 'health_update_reviewed':
     case 'health_visit_recorded':
     case 'custody_release_requested':
+    case 'custody_release_decided':
+    case 'support_referral_answered':
       return learnerName ? `${title}: ${learnerName}` : title;
     default:
       return title;
@@ -274,6 +281,8 @@ function notificationBody(
   const inProgram = context.title ? ` in ${context.title}` : '';
   const toProgram = context.title ? ` to ${context.title}` : '';
   const learner = context.learnerName ?? 'a learner you support';
+  const ofLearner = context.learnerName ? ` of ${context.learnerName}` : '';
+  const onLearner = context.learnerName ? ` on ${context.learnerName}` : '';
   const onDay = context.day ? ` for ${calendarDay(context.day)}` : '';
   switch (subject?.type) {
     case 'conference_booking':
@@ -291,7 +300,11 @@ function notificationBody(
     case 'study_group_permission_granted':
       return 'A guardian gave permission for your study group. If you have not joined yet, open it and accept the invitation.';
     case 'calendar_change': {
-      const what = calendarSubject(subject, context.className);
+      const what = calendarSubject(
+        subject,
+        context.className,
+        context.learnerName,
+      );
       if (subject.change === 'invited') {
         return `You are invited to an event on ${calendarStart(subject.startsAt)}.${online(subject)}`;
       }
@@ -316,8 +329,8 @@ function notificationBody(
         : `${subject.siteName}'s launch approval ${subject.stage === 'ended' ? `ended on ${subject.endsOn}` : 'was withdrawn'}. Its web address is closed and it cannot add programs or classes. Classes already running continue.`;
     case 'calendar_reminder':
       return subject.lead === 'PT1H'
-        ? `${calendarSubject(subject, context.className)} starts in about an hour.${online(subject)}`
-        : `${calendarSubject(subject, context.className)} starts ${calendarStart(subject.startsAt)}.${online(subject)}`;
+        ? `${calendarSubject(subject, context.className, context.learnerName)} starts in about an hour.${online(subject)}`
+        : `${calendarSubject(subject, context.className, context.learnerName)} starts ${calendarStart(subject.startsAt)}.${online(subject)}`;
     case 'attendance_excuse_reviewed':
       return subject.decision === 'approved'
         ? `The absence excuse${onDay} was approved.`
@@ -388,11 +401,11 @@ function notificationBody(
       return 'The payment provider confirmed a refund for your purchase.';
     case 'report_card':
       return subject.family
-        ? 'A report card for a learner you support changed.'
-        : 'A report card changed.';
+        ? `A report card for ${learner} changed${inClass}.`
+        : `A report card changed${inClass}.`;
     case 'learning_credential':
       return subject.family
-        ? 'A credential for a learner you support changed.'
+        ? `A credential for ${learner} changed.`
         : 'A credential changed.';
     case 'grade': {
       if (subject.event === 'missing') {
@@ -447,18 +460,18 @@ function notificationBody(
           : 'Someone referred a student for support.';
     case 'support_referral_answered':
       return subject.state === 'accepted'
-        ? 'A coordinator took up your referral.'
+        ? `A coordinator took up your referral${ofLearner}.`
         : subject.state === 'declined'
-          ? 'A coordinator declined your referral. Ask them what to do next.'
-          : 'The support you referred a student for is complete.';
+          ? `A coordinator declined your referral${ofLearner}. Ask them what to do next.`
+          : `The support you referred ${context.learnerName ?? 'a student'} for is complete.`;
     case 'custody_release_requested':
       return subject.stage === 'unattended'
         ? 'Nobody has reviewed a request to lift a custody hold. The student cannot be released to anyone until it is decided.'
-        : `${context.personName ?? 'A colleague'} asked to lift the custody hold${context.learnerName ? ` on ${context.learnerName}` : ''}. A second person must check the evidence.`;
+        : `${context.personName ?? 'A colleague'} asked to lift the custody hold${onLearner}. A second person must check the evidence.`;
     case 'custody_release_decided':
       return subject.state === 'approved'
-        ? 'A colleague approved lifting the custody hold.'
-        : 'A colleague declined. The custody hold stays in effect.';
+        ? `A colleague approved lifting the custody hold${onLearner}.`
+        : `A colleague declined. The custody hold${onLearner} stays in effect.`;
     case 'safeguarding_report':
       return subject.stage === 'unattended'
         ? 'Nobody on the safeguarding team has taken up a safety report. Contact them now. The report itself stays with the team.'

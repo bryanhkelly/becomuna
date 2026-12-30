@@ -781,6 +781,13 @@
       "note": "Sender names and chosen previews in email and push, access and the notices that stay general; fixtures roll back."
     },
     {
+      "path": "packages/database/schema/scenarios/notifications_name_the_learner.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Learner names in a person's own notices, and that they go with the access; fixtures roll back."
+    },
+    {
       "path": "packages/database/schema/scenarios/safety_roles_and_reporting.sql",
       "layer": "database_function",
       "disposition": "keep",
