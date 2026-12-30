@@ -3590,7 +3590,7 @@ try {
               throw error;
             }
             await managerPage.reload();
-            await staffRow.getByText('accepted', { exact: true }).waitFor();
+            await staffRow.getByText(/^accepted$/i).waitFor();
             coverage.push({
               persona: 'invited-registrar',
               destination: peopleUrl,
@@ -4088,7 +4088,7 @@ try {
           .first()
           .waitFor({ state: 'attached' });
         await studioPage
-          .getByRole('button', { name: 'Save website revision', exact: true })
+          .getByRole('button', { name: 'Save version', exact: true })
           .click();
         await studioPage
           .getByText('Website revision saved.')
@@ -5673,7 +5673,7 @@ try {
       .click();
     await registrarPage
       .getByRole('group', { name: 'Selected request' })
-      .getByText('acknowledged', { exact: true })
+      .getByText(/^acknowledged$/i)
       .waitFor();
     await progress.getByRole('button', { name: /^Next item: / }).click();
     await registrarPage.getByText('Browser later absence').waitFor();

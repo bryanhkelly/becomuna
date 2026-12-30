@@ -220,9 +220,17 @@ export async function runGraduationJourney({
     /^diploma-.*\.pdf$/,
   );
   const issue = region('Issue academic transcript');
-  await issue
-    .getByRole('combobox', { name: /^(?:Academic s|S)tudent/ })
-    .selectOption({ index: 1 });
+  // The list is in no particular order, and the learner record below is Ada's.
+  const transcriptStudent = issue.getByRole('combobox', {
+    name: /^(?:Academic s|S)tudent/,
+  });
+  await transcriptStudent.selectOption({
+    label:
+      (await transcriptStudent
+        .getByRole('option')
+        .filter({ hasText: 'BR-1001' })
+        .textContent()) ?? '',
+  });
   await issue.getByRole('button', { name: 'Issue transcript' }).click();
   const issued = region('Issued transcripts');
   await issued.getByText('View transcript').first().click();
