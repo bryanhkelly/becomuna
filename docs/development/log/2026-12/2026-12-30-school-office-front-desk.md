@@ -1,6 +1,6 @@
 # The school office has a front desk
 
-Date: 2026-12-30 UTC. The product owner asked for work on the K-12 school office, following the approaches of PowerSchool and Infinite Campus. The office could not record a late arrival or early departure, log a call about an absence or see who misses too much school. Implemented on `claude/sleepy-sagan-vadwci`; not merged, migrated or deployed.
+Date: 2026-12-30 UTC. The product owner asked for work on the K-12 school office, following the approaches of PowerSchool and Infinite Campus. The office could not record a late arrival or early departure, log a call about an absence or see who misses too much school. Implemented on `claude/sleepy-sagan-vadwci`; not merged or deployed. The product owner then authorized claiming its migration number: 0253 is allocated and registered, and has not reached primary.
 
 ## Meaningful changes
 
@@ -9,6 +9,7 @@ Date: 2026-12-30 UTC. The product owner asked for work on the K-12 school office
 - **Attendance.** Each entry updates the day's official attendance in the same transaction. `record_daily_attendance_decision` also accepts an office entry as evidence.
 - **Attendance concerns.** Students at 5% and 10% of days missed, worst first.
 - **API.** Seven operations under `/api/v1/school-office`, using the existing attendance permissions.
+- **Database.** Migration `0253-school-office-front-desk` adds two tables and twelve functions. It is release first, because it changes what the attendance command accepts.
 - **Layout.** The panels on the Attendance page take the full width instead of sharing columns.
 
 The rules are in [Attendance](../../../product/ATTENDANCE.md).
@@ -16,13 +17,13 @@ The rules are in [Attendance](../../../product/ATTENDANCE.md).
 ## Verification
 
 - `school-office.test.ts` runs every operation, accepted and refused, over HTTP on a disposable PostgreSQL 16: replay, conflicts, custody hold, wrong collector, another school's student, and guardian, finance and outside readers.
-- `school-office-front-desk-scenario.sql` proves the room release, adult sign-out and each absence threshold under the application role; rolled back.
+- `school_office_front_desk.sql` proves the room release, adult sign-out and each absence threshold under the application role; rolled back.
 - `apps/web/tests/school-office.test.ts` covers school time across time zones and clock changes.
 - A production build in Chromium logged a call, signed a student in and signed them out with a collector; axe found no violations at phone width. This is not yet part of the browser regression.
 
 ## Remaining work
 
-- A migration number claimed on main. Then the logical model gains the two tables, the wrapper is registered release first because it changes an existing command, and the scenario joins the runner. Until then the test loads the candidate itself.
+- Merge, API release, and then 0253 on primary, which needs separate owner authorization.
 - Later office work: withdrawal with exit reasons, behavior incidents, immunization compliance, emergency contacts and a visitor log.
 
 ## References

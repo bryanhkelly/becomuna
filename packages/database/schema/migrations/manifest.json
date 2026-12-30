@@ -2570,6 +2570,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0252-parent-email-and-full-name-search and recorded its artifact checksum",
       "skippedMessage": "skipped 0252-parent-email-and-full-name-search; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0253-school-office-front-desk",
+      "sql": "0253-school-office-front-desk.sql",
+      "modelSha256": "c1475decc1c40cdde95cbd320ce1c8f72362fe50d0fd0731fe87f12f9287cca2",
+      "schemaSha256": "0422a674006e0679b195d3414a23ddfe84fb4fa161f51121a2a6d2a633e5b298",
+      "artifact": "../forward/0253-school-office-front-desk.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0253-school-office-front-desk and recorded its artifact checksum",
+      "skippedMessage": "skipped 0253-school-office-front-desk; recorded checksum matches the forward artifact"
     }
   ]
 }

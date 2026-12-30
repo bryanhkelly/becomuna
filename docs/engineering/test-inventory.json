@@ -900,11 +900,11 @@
       "note": "Attendance authorization and lineage; rolls back."
     },
     {
-      "path": "packages/database/schema/candidates/school-office-front-desk-scenario.sql",
+      "path": "packages/database/schema/scenarios/school_office_front_desk.sql",
       "layer": "database_function",
       "disposition": "keep",
       "dependents": [],
-      "note": "Front desk room release, adult sign-out and absence thresholds; rolls back. Joins the runner when the candidate has a migration number."
+      "note": "Front desk room release, adult sign-out and absence thresholds; rolls back."
     },
     {
       "path": "packages/database/schema/candidates/attendance-operations-scenario.sql",
@@ -1214,7 +1214,7 @@
       "layer": "api_integration",
       "rawWriteBaseline": 0,
       "ownHarness": false,
-      "note": "Loads the front desk candidate until it has a migration number."
+      "note": ""
     },
     {
       "path": "apps/api/tests/integration/child-safety.test.ts",

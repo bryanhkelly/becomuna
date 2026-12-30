@@ -112,6 +112,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "site_class_enrollments.sql",
     ROOT / "schema" / "scenarios" / "included_website_address.sql",
     ROOT / "schema" / "scenarios" / "site_owned_domains.sql",
+    ROOT / "schema" / "scenarios" / "school_office_front_desk.sql",
 ]
 
 

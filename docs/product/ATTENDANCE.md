@@ -14,7 +14,7 @@ Teachers, facilitators, registrars, site staff, learners and guardians.
 
 Official daily attendance, session attendance revisions, verification context, site roster and history; presence and participation are separate facts. The onsite school-day home shows today's official attendance and links to coverage, pickup and teaching.
 
-The front desk, on the Attendance page, lists who is here, away, gone early or needs a call; signs a student in late or out early; logs calls to families; and lists students who have missed too many days. Its database functions are a [candidate](../../packages/database/schema/candidates/school-office-front-desk.sql) without a migration number, so it does not work in any environment yet.
+The front desk, on the Attendance page, lists who is here, away, gone early or needs a call; signs a student in late or out early; logs calls to families; and lists students who have missed too many days. It needs migration `0253-school-office-front-desk`.
 
 ## Business rules
 

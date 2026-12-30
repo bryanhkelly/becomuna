@@ -1,6 +1,5 @@
--- Unallocated forward candidate: the school office front desk
--- (WS-SCHOOL-OFFICE, product-owner directed, December 30). Claim a migration id
--- before registering it; see PRIMARY-MIGRATION-SEQUENCE.
+-- The school office front desk: late arrivals, early departures, absence calls
+-- and students who miss too much school. Product-owner directed, December 30.
 --
 -- 1. The office signs a student in late or out early, with the time and why.
 --    The day's official attendance follows in the same transaction.

@@ -51277,6 +51277,307 @@
       "verbs": "Ask, approve, decline, ask again after a refusal",
       "history": "The current decision, who made it and when",
       "security": "No direct table access; written only by governed functions"
+    },
+    "school_office_entries": {
+      "domain": "04 SIS and operations",
+      "meaning": "A student signed in late or out early at the school office",
+      "introduced_by_forward": "0253-school-office-front-desk.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "attendance_date",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "excused",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "pickup_authorization_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "attendance_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "voided_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "voided_by",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "void_reason",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "school_office_entries_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('arrival', 'departure')"
+        },
+        {
+          "name": "school_office_entries_reason_allowed",
+          "kind": "check",
+          "expression": "reason IN ('appointment', 'illness', 'family', 'transport', 'school_activity', 'none_given', 'other')"
+        },
+        {
+          "name": "school_office_entries_note_length",
+          "kind": "check",
+          "expression": "note IS NULL OR char_length(btrim(note)) BETWEEN 1 AND 500"
+        },
+        {
+          "name": "school_office_entries_collector",
+          "kind": "check",
+          "expression": "kind = 'departure' OR pickup_authorization_id IS NULL"
+        },
+        {
+          "name": "school_office_entries_void",
+          "kind": "check",
+          "expression": "num_nonnulls(voided_at, voided_by, void_reason) IN (0, 3)"
+        },
+        {
+          "name": "school_office_entries_enrollment_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "enrollment_id"
+          ],
+          "target_table": "enrollments",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "school_office_entries_pickup_authorization_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "pickup_authorization_id"
+          ],
+          "target_table": "pickup_authorizations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "school_office_entries_attendance_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "attendance_id"
+          ],
+          "target_table": "daily_attendance",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "school_office_entries_recorded_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "recorded_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "school_office_entries_voided_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "voided_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "A child leaves only with a collector their guardian authorized, and with nobody while a custody hold is in effect.",
+        "Each entry updates the day's official attendance in the same transaction."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "enrollment_id",
+            "attendance_date"
+          ]
+        }
+      ],
+      "verbs": "Sign in, sign out, remove the last entry",
+      "history": "A removed entry is kept with who removed it and why",
+      "security": "No direct table access; written and read only by governed functions"
+    },
+    "absence_contacts": {
+      "domain": "04 SIS and operations",
+      "meaning": "An attempt to reach a family about a student's absence",
+      "introduced_by_forward": "0253-school-office-front-desk.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "attendance_date",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "guardian_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "method",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "outcome",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "absence_contacts_method_allowed",
+          "kind": "check",
+          "expression": "method IN ('phone', 'email', 'in_person')"
+        },
+        {
+          "name": "absence_contacts_outcome_allowed",
+          "kind": "check",
+          "expression": "outcome IN ('reached', 'left_message', 'no_answer', 'wrong_details')"
+        },
+        {
+          "name": "absence_contacts_note_length",
+          "kind": "check",
+          "expression": "note IS NULL OR char_length(btrim(note)) BETWEEN 1 AND 500"
+        },
+        {
+          "name": "absence_contacts_enrollment_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "enrollment_id"
+          ],
+          "target_table": "enrollments",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "absence_contacts_guardian_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "guardian_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "absence_contacts_recorded_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "recorded_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Someone who is not a guardian on record is named in the note."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "enrollment_id",
+            "attendance_date"
+          ]
+        }
+      ],
+      "verbs": "Record",
+      "history": "Append only",
+      "security": "No direct table access; written and read only by governed functions"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -51727,6 +52028,8 @@
     "tutoring_assignments": "module",
     "tutoring_sessions": "module",
     "material_purchase_retry_keys": "module",
-    "communication_thread_marks": "module"
+    "communication_thread_marks": "module",
+    "school_office_entries": "module",
+    "absence_contacts": "module"
   }
 }

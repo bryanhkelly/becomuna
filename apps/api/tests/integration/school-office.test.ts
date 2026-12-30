@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { contextHeaders, grantAndAcceptRoles } from './support/builders.js';
 import {
-  adminPsql,
   disposableRun,
   startDisposableApi,
   type DisposableApi,
@@ -27,7 +25,7 @@ function schoolDay(daysAgo: number): string {
 }
 
 // A past room arrival, an adult student and each absence threshold are proven in
-// candidates/school-office-front-desk-scenario.sql; no caller can stage them.
+// scenarios/school_office_front_desk.sql; no caller can stage them.
 void test(
   'The front desk signs students in and out, follows up absences and sees who is missing too much',
   disposableRun,
@@ -36,23 +34,6 @@ void test(
     try {
       api = await startDisposableApi({ database: DATABASE });
       const { client, signIn, selectOrganization, database } = api;
-      // Until the candidate has a migration number the template lacks it.
-      if (
-        database.read(
-          "SELECT to_regclass('public.school_office_entries') IS NULL",
-        ) === 't'
-      ) {
-        adminPsql(
-          DATABASE,
-          '',
-          fileURLToPath(
-            new URL(
-              '../../../../packages/database/schema/candidates/school-office-front-desk.sql',
-              import.meta.url,
-            ),
-          ),
-        );
-      }
       const headers = contextHeaders(organizationId, operationId);
       const signInDesk = async () => {
         await signIn('teacher-a');

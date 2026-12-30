@@ -122,6 +122,8 @@ PRIVATE_EVIDENCE = {
     "admission_level_limits", "learner_requests", "lesson_teacher_guides", "class_missing_work_rules",
     # Forward 0239 official records and graduation: restricted commands only.
     "official_record_reviews", "person_home_sites", "graduation_confirmations",
+    # Forward 0253 school office front desk: restricted commands only.
+    "school_office_entries", "absence_contacts",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }
