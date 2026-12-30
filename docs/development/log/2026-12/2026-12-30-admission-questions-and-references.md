@@ -34,8 +34,10 @@ With the candidate registered locally as 0260, on disposable databases:
 
 - The new database scenario and the new API integration test pass. Each new operation has an accepted and a refused request; the public read has an accepted one and an unknown link.
 - API unit tests (465), web unit tests (640), type checks, and the architecture, Brentwood and foundation checks pass.
-- A browser journey covers the settings, the application, the pastor's form and the registrar's review. It passed on its own. It then gained a check that saved answers stay in the form, after a screenshot showed them blank following a save; that defect is fixed.
-- The full integration and browser runs on the final code are still in progress.
+- A browser journey covers the settings, the application, the pastor's form and the registrar's review. It also checks that saved answers stay in the form, after a screenshot showed them blank following a save; that defect is fixed.
+- On the final code, the full integration suite (111) and the full browser regression (10 personas, 55 destinations) pass.
+
+The local registration was then removed.
 
 ## Limitations
 
@@ -47,7 +49,7 @@ With the candidate registered locally as 0260, on disposable databases:
 
 ## Remaining work
 
-- Product owner: reserve a migration id on main, then authorize primary.
+- Integration session: allocate the migration id, register it and apply it to primary, then release the API.
 - All Saints Bible College: its questions, how many references it wants and what a pastor should write about.
 
 ## References

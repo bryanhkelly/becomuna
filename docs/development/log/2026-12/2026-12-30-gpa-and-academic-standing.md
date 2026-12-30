@@ -16,7 +16,7 @@ Six operations: `listGradePoints`, `publishGradePoints`, `listClassCredits`, `se
 
 ## Registering the migration
 
-The candidate is `packages/database/schema/candidates/gpa-and-academic-standing.sql`. It was rehearsed locally as 0254. Ids up to 0261 are allocated on main and `verify/claim-0262-gradebook` claims 0262. The product owner agreed to reserve 0263 for this work once 0262 is on main.
+The candidate is `packages/database/schema/candidates/gpa-and-academic-standing.sql`. It was rehearsed locally as 0254. Main allocates ids up to 0262. The product owner agreed to reserve 0263 for this work; `verify/claim-0263-grade-average` holds that entry and passed both checks, but is not on main.
 
 1. Commit the allocation and the next manifest id to main, then register the artifact and its wrapper after the last manifest entry.
 2. Apply `gpa-and-academic-standing-model.json` to the logical model and compile the schema.
@@ -48,12 +48,12 @@ The local registration was then removed.
 
 ## Remaining work
 
-- Product owner: claim the migration id on main, then authorize primary.
+- Integration session: allocate the migration id, register it and apply it to primary, then release the API.
 - All Saints Bible College: confirm its grade scale, repeat rule and lowest average from its catalog.
-- Product owner: whether to extend admissions for a Bible college, starting with questions for each program and pastoral references.
 
 ## References
 
 - [Academic records and credentials](../../../product/ACADEMIC-RECORDS-AND-CREDENTIALS.md)
 - [Migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
+- [Program questions and pastoral references](2026-12-30-admission-questions-and-references.md)
 - [Graduation and official records](2026-12-28-graduation-and-official-records.md)
