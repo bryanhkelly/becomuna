@@ -323,9 +323,25 @@ void test(
         });
       };
       const currentLogo = () => client.GET(logoPath, { headers, params });
+      const finishUnknownLogo = () =>
+        client.POST(`${logoPath}/uploads/{uploadId}/finish`, {
+          headers,
+          params: { path: { organizationId, uploadId: randomUUID() } },
+        });
+      // Without signing in, nobody can start or finish an upload.
+      api.credentials.replace('');
+      assert.equal(
+        (await reserveLogo('signed-out-logo', picture)).response.status,
+        401,
+      );
+      assert.equal((await finishUnknownLogo()).response.status, 401);
       as(learner);
       assert.equal((await currentLogo()).response.ok, false);
-      assert.equal((await reserveLogo('mine', picture)).response.ok, false);
+      assert.equal(
+        (await reserveLogo('learner-logo', picture)).response.ok,
+        false,
+      );
+      assert.equal((await finishUnknownLogo()).response.ok, false);
       assert.equal(
         (await client.DELETE(logoPath, { headers, params })).response.ok,
         false,
