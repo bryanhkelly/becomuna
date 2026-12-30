@@ -52,3 +52,15 @@ export async function sendNotificationEmail(
   }
   return sent;
 }
+
+/** Stands in for waiting: the last email asking for a reference is days old. */
+export function ageReferenceEmail(
+  run: (sql: string) => string,
+  referenceId: string,
+  days: number,
+) {
+  run(
+    `UPDATE calendar_guest_deliveries SET created_at=now()-interval '${days} days'
+      WHERE reference_id='${referenceId}'`,
+  );
+}

@@ -4,6 +4,7 @@ import { calendarFileDocument } from '../src/foundation/calendar-file.js';
 import { urlForLog } from '../src/app.js';
 import {
   guestEmail,
+  referenceEmail,
   type GuestEmailContent,
 } from '../src/modules/communications/guest-invitation-dispatch.js';
 
@@ -78,8 +79,30 @@ void test('calendar lines stay within 75 octets', () => {
     assert.ok(Buffer.byteLength(line) <= 75, line);
 });
 
+void test('a reference email names the applicant and cannot be given extra lines', () => {
+  const email = referenceEmail(
+    'reference_request',
+    {
+      applicantName: 'Ada\r\nBcc: x@example.test',
+      programName: 'Theology',
+      organizationName: 'Harbor College',
+      refereeName: 'Pastor Lee',
+    },
+    token,
+    origin,
+  );
+  assert.equal(email.subject, 'Reference for Ada Bcc: x@example.test');
+  assert.ok(!email.text.includes('\nBcc:'));
+  assert.ok(email.text.includes(`${origin}/application-references/${token}`));
+  assert.ok(email.text.includes(`${origin}/unsubscribe/invitations/${token}`));
+});
+
 void test('the log never keeps an invitation token', () => {
-  for (const path of ['event-invitations', 'event-invitation-email-stops'])
+  for (const path of [
+    'event-invitations',
+    'event-invitation-email-stops',
+    'application-references',
+  ])
     assert.ok(!urlForLog(`/api/v1/public/${path}/${token}`).includes(token));
   assert.equal(
     urlForLog(`/api/v1/public/event-invitations/${token}/response`),

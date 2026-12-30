@@ -276,6 +276,52 @@ const programRefusals: readonly (readonly [string, string])[] = [
     'An approved or published course version cannot change.',
   ],
   ['this request was already answered', 'This request was already answered.'],
+  [
+    'admission questions are not valid',
+    'Ask each question once. A question with choices needs at least two different ones.',
+  ],
+  [
+    'required application questions are not answered',
+    'Answer every required question first.',
+  ],
+  [
+    'application answer is not valid',
+    'An answer is too long, or is not one of the choices.',
+  ],
+  [
+    'application is closed to references',
+    'This application was already decided or withdrawn, so no reference can be asked for.',
+  ],
+  [
+    'reference details are not valid',
+    'Enter a name and one full email address, such as name@example.com.',
+  ],
+  [
+    'reference email is the applicant',
+    'Enter the email of the person giving the reference, not your own or the applicant’s.',
+  ],
+  [
+    'a reference needs an adult applicant',
+    'An applicant under 18 needs a parent, guardian or the school to ask. If you are 18 or older, add your birth date first.',
+  ],
+  ['this person was already asked', 'You already asked this person.'],
+  [
+    'reference limit reached',
+    'No more references can be asked for on this application now. Contact the school.',
+  ],
+  [
+    'a reminder cannot be sent now',
+    'A reminder can be sent three days after the last email, and twice at most.',
+  ],
+  [
+    'this reference was already answered',
+    'This person already answered, so the request stays.',
+  ],
+  ['reference answer is not complete', 'Fill in every part before you send.'],
+  [
+    'this reference is closed',
+    'This reference was already answered or is no longer needed.',
+  ],
   ['this request is closed', 'This request is closed.'],
 ];
 

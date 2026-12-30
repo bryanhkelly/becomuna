@@ -19,6 +19,7 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { AdmissionOfferResponse } from './admission-offer-response.js';
 import { AdmissionReviewItems } from './admission-review-items.js';
 import { ApplicationChecklist } from './application-checklist.js';
+import { ApplicationReferences } from './application-references.js';
 import { ApplicationDetailsPanel } from './application-details.js';
 import { ApplicationDocuments } from './application-documents.js';
 import { ConfirmedCommand } from './command-confirmation.js';
@@ -76,6 +77,7 @@ export function AdmissionApplicantRecord({
           applicationId={applicationId}
         />
         <ApplicationDetailsPanel applicationId={applicationId} />
+        <ApplicationReferences applicationId={applicationId} staff={false} />
         <ApplicationDocuments
           applicationId={applicationId}
           applicationState={application.state}

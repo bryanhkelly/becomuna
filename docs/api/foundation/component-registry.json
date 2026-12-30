@@ -1112,6 +1112,8 @@
         "unsubscribeFromNotificationEmail",
         "getPublicEventInvitation",
         "answerPublicEventInvitation",
+        "getPublicApplicationReference",
+        "answerPublicApplicationReference",
         "stopEventInvitationEmail"
       ],
       "dependency_ids": ["CORE-02", "AUTH-05", "PLAT-04"],
@@ -1121,6 +1123,7 @@
         "apps/api/src/modules/communications/routes.ts"
       ],
       "test_refs": [
+        "apps/api/tests/integration/application-references.test.ts",
         "apps/api/tests/integration/communications-journeys.test.ts",
         "apps/api/tests/integration/resend-receipt-http.test.ts",
         "apps/api/tests/resend-webhook.test.ts"
@@ -1139,6 +1142,8 @@
           "unsubscribeFromNotificationEmail",
           "getPublicEventInvitation",
           "answerPublicEventInvitation",
+          "getPublicApplicationReference",
+          "answerPublicApplicationReference",
           "stopEventInvitationEmail"
         ]
       },
@@ -1198,6 +1203,28 @@
           "test_ref": "apps/api/tests/integration/communications-journeys.test.ts",
           "positive": "assert.equal(guestAnswer.response.status, 200)",
           "negative": "assert.equal(unknownAnswer.response.status, 404)"
+        },
+        {
+          "operation_id": "getPublicApplicationReference",
+          "mode": "public",
+          "workstream": "WS-07",
+          "path": "/api/v1/public/application-references/{token}",
+          "method": "get",
+          "policy": "The token is a random identifier carried only by the email to the person asked. It discloses the applicant's name, the program and what to write about, never the application, any email address or what was written; unknown, withdrawn and old tokens are concealed.",
+          "test_ref": "apps/api/tests/integration/application-references.test.ts",
+          "positive": "assert.equal(opened.data?.canRespond, true)",
+          "negative": "assert.equal(unknown.response.status, 404)"
+        },
+        {
+          "operation_id": "answerPublicApplicationReference",
+          "mode": "public",
+          "workstream": "WS-07",
+          "path": "/api/v1/public/application-references/{token}/response",
+          "method": "put",
+          "policy": "The emailed token records one answer to one request, only while the application is undecided and within 90 days; unknown, withdrawn and old tokens are concealed.",
+          "test_ref": "apps/api/tests/integration/application-references.test.ts",
+          "positive": "assert.equal(answered.response.status, 200)",
+          "negative": "assert.equal(unknown.response.status, 404)"
         },
         {
           "operation_id": "stopEventInvitationEmail",

@@ -107,6 +107,71 @@ export function guestEmail(
   };
 }
 
+export type ReferenceEmailKind = 'reference_request' | 'reference_reminder';
+
+export interface ReferenceEmailContent {
+  applicantName: string;
+  programName: string;
+  organizationName: string;
+  refereeName: string;
+}
+
+export function referenceRequestUrl(origin: string, token: string): string {
+  return `${origin}/application-references/${encodeURIComponent(token)}`;
+}
+
+/** Subject and text of one email asking for a reference. */
+export function referenceEmail(
+  kind: ReferenceEmailKind,
+  content: ReferenceEmailContent,
+  token: string,
+  origin: string,
+) {
+  const applicant = oneLine(content.applicantName);
+  const place = `${oneLine(content.programName)} at ${oneLine(content.organizationName)}`;
+  return {
+    subject: `${kind === 'reference_reminder' ? 'Reminder: reference' : 'Reference'} for ${applicant}`,
+    text: [
+      `Hello ${oneLine(content.refereeName)},`,
+      '',
+      `${applicant} is applying to ${place} and named you as someone who can give a reference.`,
+      '',
+      `Write or decline the reference: ${referenceRequestUrl(origin, token)}`,
+      '',
+      'This link is yours alone, so do not forward it. The school reads what you write. It is not shown to the applicant on Becomuna.',
+      '',
+      'You received this because someone using Becomuna entered your email address. You do not need an account.',
+      `Stop this kind of email from Becomuna: ${guestEmailStopUrl(origin, token)}`,
+    ].join('\n'),
+  };
+}
+
+const referenceKinds: readonly string[] = [
+  'reference_request',
+  'reference_reminder',
+] satisfies ReferenceEmailKind[];
+
+/** One claimed email: an event invitation, or a request for a reference. */
+interface ClaimedEmail {
+  attempt_id: string;
+  provider: string;
+  destination: string;
+  sequence: number;
+  access_token: string;
+  idempotency_key: string;
+}
+type ClaimedMessage = ClaimedEmail &
+  (
+    | { kind: GuestEmailKind; content: GuestEmailContent }
+    | { kind: ReferenceEmailKind; content: ReferenceEmailContent }
+  );
+
+function isReference(
+  row: ClaimedMessage,
+): row is Extract<ClaimedMessage, { kind: ReferenceEmailKind }> {
+  return referenceKinds.includes(row.kind);
+}
+
 /** Guest email on the same worker connection and dispatch contract. */
 export function createGuestInvitationDispatchRepository(
   database: Database,
@@ -135,16 +200,7 @@ export function createGuestInvitationDispatchRepository(
     },
     beginAttempt(claim, provider) {
       return database.run({ readOnly: false }, async (sql) => {
-        const result = await sql.query<{
-          attempt_id: string;
-          provider: string;
-          destination: string;
-          kind: GuestEmailKind;
-          sequence: number;
-          access_token: string;
-          content: GuestEmailContent;
-          idempotency_key: string;
-        }>(
+        const result = await sql.query<ClaimedMessage>(
           'SELECT * FROM becomuna_auth.begin_calendar_guest_delivery($1,$2,$3)',
           [claim.deliveryId, claim.claimId, provider],
         );
@@ -165,13 +221,20 @@ export function createGuestInvitationDispatchRepository(
                   : {
                       'List-Unsubscribe': `<${guestEmailStopUrl(settings.origin, row.access_token)}>`,
                     },
-                ...guestEmail(
-                  row.kind,
-                  row.content,
-                  row.sequence,
-                  row.access_token,
-                  settings.origin,
-                ),
+                ...(isReference(row)
+                  ? referenceEmail(
+                      row.kind,
+                      row.content,
+                      row.access_token,
+                      settings.origin,
+                    )
+                  : guestEmail(
+                      row.kind,
+                      row.content,
+                      row.sequence,
+                      row.access_token,
+                      settings.origin,
+                    )),
                 deliveryId: claim.deliveryId,
                 idempotencyKey: row.idempotency_key,
               },

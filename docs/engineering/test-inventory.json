@@ -1070,6 +1070,13 @@
       "note": "Application details, documents, staff-entered applicants and leaving a program."
     },
     {
+      "path": "apps/api/tests/integration/application-references.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "A program's own questions, and references written from an emailed link."
+    },
+    {
       "path": "apps/api/tests/integration/ai-execution-crash-windows.test.ts",
       "layer": "database_function",
       "rawWriteBaseline": 2,

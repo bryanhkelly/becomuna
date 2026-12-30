@@ -55,6 +55,7 @@ import { isPersonalContext } from './lib/personal-context.js';
 
 import {
   CampaignUnsubscribePage,
+  ApplicationReferencePage,
   EventInvitationPage,
   InvitationEmailStopPage,
   NotificationUnsubscribePage,
@@ -827,6 +828,18 @@ export function App() {
         <Route
           path="/unsubscribe/invitations/:token"
           element={<InvitationEmailStopPage />}
+        />
+      </Routes>
+    );
+  }
+
+  // Someone asked for a reference has no account either.
+  if (matchPath('/application-references/:token', location.pathname)) {
+    return (
+      <Routes>
+        <Route
+          path="/application-references/:token"
+          element={<ApplicationReferencePage />}
         />
       </Routes>
     );

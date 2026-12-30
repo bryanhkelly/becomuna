@@ -21,6 +21,7 @@ import { readableCode } from '../lib/person-record.js';
 import { AdmissionDecisionForm } from './admission-decision-form.js';
 import { AdmissionOfferConditions } from './admission-offer-conditions.js';
 import { ApplicationChecklist } from './application-checklist.js';
+import { ApplicationReferences } from './application-references.js';
 import { ApplicationDetailsPanel } from './application-details.js';
 import { ApplicationDocuments } from './application-documents.js';
 import { ConfirmedCommand } from './command-confirmation.js';
@@ -118,6 +119,10 @@ export function AdmissionReviewDrawer({
           applicationId={application.applicationId}
         />
         <ApplicationDetailsPanel applicationId={application.applicationId} />
+        <ApplicationReferences
+          applicationId={application.applicationId}
+          staff
+        />
         <ApplicationDocuments
           applicationId={application.applicationId}
           applicationState={application.state}

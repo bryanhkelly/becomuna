@@ -13,6 +13,7 @@ import { useApiContext } from '../lib/api-context';
 import { useOrganizationStructure } from '../lib/use-organization-structure.js';
 import { useSdkQuery } from '../lib/query';
 import { recordPath } from '../lib/record-routes.js';
+import { AdmissionRequirementsSettings } from '../components/admission-requirements.js';
 import {
   AdmissionLevels,
   DeploymentSites,
@@ -155,6 +156,13 @@ export function DeploymentDetailPage() {
                 id: 'seats',
                 label: 'Seats by grade',
                 content: <AdmissionLevels deploymentId={deploymentId} />,
+              },
+              {
+                id: 'application-questions',
+                label: 'Application',
+                content: (
+                  <AdmissionRequirementsSettings deploymentId={deploymentId} />
+                ),
               },
             ]
           : []),

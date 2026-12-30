@@ -263,6 +263,7 @@ export function registerProgramSupportRoutes(
                     'birth_date',
                     'signature',
                     'documents',
+                    'references',
                     'submission',
                     'information',
                     'decision',
@@ -275,7 +276,7 @@ export function registerProgramSupportRoutes(
                   type: 'string',
                   enum: ['done', 'todo', 'waiting'],
                   description:
-                    'todo is for the applicant or their guardian, waiting for the school.',
+                    'todo is for the applicant or their guardian, waiting for the school or a person asked for a reference.',
                 },
                 openCount: count,
               }),

@@ -16,6 +16,7 @@ import {
   syntheticNativeEmail,
   syntheticNativePersonas,
 } from './synthetic-native-personas.mjs';
+import { admissionQuestionsJourney } from './admission-questions-browser-journey.mjs';
 import { programSettingsJourney } from './program-settings-browser-journey.mjs';
 import { seedClassroomConnectBrowser } from './classroom-connect-browser-seed.mjs';
 import {
@@ -7615,6 +7616,35 @@ try {
       inspect,
     });
     process.stdout.write('Program settings browser journeys passed.\n');
+    // Someone asked for a reference has no session.
+    const visitorContext = await browser.newContext();
+    schoolContexts.push(visitorContext);
+    await admissionQuestionsJourney({
+      webUrl,
+      evidence,
+      likeDeploymentId: '1000000b-0000-4000-8000-000000000005',
+      personId: '10000011-0000-4000-8000-000000000020',
+      family,
+      registrarPage,
+      visitorPage: await visitorContext.newPage(),
+      sql: (statement) =>
+        execFileSync(
+          'psql',
+          [
+            '-d',
+            owner.toString(),
+            '-X',
+            '-qAt',
+            '-v',
+            'ON_ERROR_STOP=1',
+            '-c',
+            statement,
+          ],
+          { encoding: 'utf8' },
+        ).trim(),
+      inspect,
+    });
+    process.stdout.write('Admission questions browser journey passed.\n');
     // A teacher has no authority over the organization, so an old address
     // opens none of its sections.
     const teacherRecord = await openSchoolPage('teacher');

@@ -8,6 +8,7 @@ const labels: Record<ChecklistLine['item'], string> = {
   birth_date: 'Birth date given',
   signature: 'Application details signed',
   documents: 'Documents checked',
+  references: 'References received',
   submission: 'Application submitted',
   information: 'Questions from the school answered',
   decision: 'Decision made',
@@ -24,6 +25,13 @@ export const checklistStatus: Record<
   todo: { label: 'To do', tone: 'attention' },
   waiting: { label: 'With the school', tone: 'neutral' },
 };
+
+/** A reference in progress is with the person asked, not the school. */
+export function checklistState(line: ChecklistLine) {
+  return line.item === 'references' && line.status === 'waiting'
+    ? { ...checklistStatus.waiting, label: 'Waiting for a reply' }
+    : checklistStatus[line.status];
+}
 
 export function checklistLabel(line: ChecklistLine): string {
   return line.openCount > 0
