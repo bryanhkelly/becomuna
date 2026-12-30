@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: c1475decc1c40cdde95cbd320ce1c8f72362fe50d0fd0731fe87f12f9287cca2
+-- SHA256: 87907e50fde42f6c60c3c06b9daab729730e61c5027f691fc46e59f8e28988ca
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -110882,7 +110882,9 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.change_parent_email(uuid, text, text) TO
 -- 2. A child leaves only with someone their guardian named, and with nobody
 --    while a custody hold is in effect: the rules a classroom release follows.
 -- 3. The office sees who is missing today, whom to call, and what each call found.
--- 4. Students who miss a tenth of their days are listed early in the year.
+-- 4. Students who miss a tenth of their days are listed early in the year. A day
+--    counts as missed when a student misses half of their class time or more.
+-- 5. Official attendance says whether a late or partial day was excused.
 
 -- 1. Records ---------------------------------------------------------------
 
@@ -110899,6 +110901,10 @@ CREATE TABLE public.school_office_entries (
   pickup_authorization_id uuid REFERENCES public.pickup_authorizations(id),
   -- The attendance decision this entry made, when it changed the day.
   attendance_id uuid REFERENCES public.daily_attendance(id),
+  -- The student's class time that day, and how much of it they missed, as the
+  -- timetable stood when this entry was made. Null without class time.
+  scheduled_minutes integer,
+  missed_minutes integer,
   recorded_by uuid NOT NULL REFERENCES public.persons(id),
   voided_at timestamptz,
   voided_by uuid REFERENCES public.persons(id),
@@ -110907,6 +110913,9 @@ CREATE TABLE public.school_office_entries (
   CONSTRAINT school_office_entries_reason_allowed CHECK (reason IN ('appointment', 'illness', 'family', 'transport', 'school_activity', 'none_given', 'other')),
   CONSTRAINT school_office_entries_note_length CHECK (note IS NULL OR char_length(btrim(note)) BETWEEN 1 AND 500),
   CONSTRAINT school_office_entries_collector CHECK (kind = 'departure' OR pickup_authorization_id IS NULL),
+  CONSTRAINT school_office_entries_minutes CHECK (num_nonnulls(scheduled_minutes, missed_minutes) = 0
+    OR (num_nonnulls(scheduled_minutes, missed_minutes) = 2 AND scheduled_minutes > 0
+      AND missed_minutes BETWEEN 0 AND scheduled_minutes)),
   CONSTRAINT school_office_entries_void CHECK (num_nonnulls(voided_at, voided_by, void_reason) IN (0, 3))
 );
 CREATE INDEX school_office_entries_day ON public.school_office_entries(enrollment_id, attendance_date);
@@ -110971,6 +110980,47 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
   SELECT EXISTS (SELECT 1 FROM person_operation_profiles pop
     WHERE pop.person_id = p_learner AND pop.operation_id = p_operation
       AND pop.birth_date <= p_on - interval '18 years')
+$$;
+
+-- What the day's live entries say about the time a student was away: before a
+-- first arrival, and from each departure until they are back. Away on a school
+-- activity is not time missed. Overlapping classes count once.
+CREATE FUNCTION becomuna_auth.school_office_class_time(p_operation uuid, p_enrollment uuid, p_date date)
+RETURNS TABLE(scheduled integer, missed integer)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  WITH classes AS (
+    SELECT range_agg(tstzrange(ev.starts_at, ev.ends_at)) AS spans
+      FROM becomuna_auth.expected_daily_attendance_rows(p_operation, p_date) x
+      JOIN class_sessions cs ON cs.id = ANY (x.occurrence_ids)
+      JOIN calendar_events ev ON ev.id = cs.event_id
+     WHERE x.enrollment_id = p_enrollment
+  ), entries AS (
+    SELECT o.kind, o.reason, o.occurred_at, lag(o.id) OVER day IS NULL AS is_first,
+      lead(o.occurred_at) OVER day AS next_at
+      FROM school_office_entries o
+     WHERE o.enrollment_id = p_enrollment AND o.attendance_date = p_date AND o.voided_at IS NULL
+    WINDOW day AS (ORDER BY o.occurred_at, o.created_at)
+  ), away AS (
+    SELECT range_agg(CASE kind WHEN 'departure' THEN tstzrange(occurred_at, next_at)
+        ELSE tstzrange(NULL, occurred_at) END) AS spans
+      FROM entries WHERE reason <> 'school_activity' AND (kind = 'departure' OR is_first)
+  ), total AS (
+    SELECT (SELECT sum(extract(epoch FROM upper(r) - lower(r))) FROM classes c, unnest(c.spans) r) AS planned,
+      (SELECT sum(extract(epoch FROM upper(r) - lower(r))) FROM classes c, away a, unnest(c.spans * a.spans) r) AS absent
+  )
+  SELECT round(planned / 60)::integer, round(coalesce(absent, 0) / 60)::integer FROM total WHERE planned >= 60
+$$;
+
+-- Whether the time away was excused: every late arrival and early departure of
+-- the day has to be. Null when the office recorded neither, so nobody has said.
+CREATE FUNCTION becomuna_auth.school_office_excused(p_enrollment uuid, p_date date)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT bool_and(d.excused) FROM (
+    SELECT o.kind, o.excused, lag(o.id) OVER (ORDER BY o.occurred_at, o.created_at) IS NULL AS is_first
+      FROM school_office_entries o
+     WHERE o.enrollment_id = p_enrollment AND o.attendance_date = p_date AND o.voided_at IS NULL) d
+   WHERE d.kind = 'departure' OR d.is_first
 $$;
 
 -- 3. Official attendance accepts the office record as evidence -------------
@@ -111172,6 +111222,9 @@ BEGIN
     note, pickup_authorization_id, recorded_by)
   VALUES (p_entry, p_enrollment, day, p_kind, p_occurred_at, p_reason, p_excused, v_note, p_authorization, v_actor);
 
+  UPDATE school_office_entries o SET scheduled_minutes = t.scheduled, missed_minutes = t.missed
+    FROM becomuna_auth.school_office_class_time(d.operation_id, p_enrollment, day) t WHERE o.id = p_entry;
+
   -- A student who left is no longer in the room they were signed in to.
   IF p_kind = 'departure' THEN
     FOR room IN SELECT pp.* FROM physical_presence pp
@@ -111289,6 +111342,59 @@ BEGIN
   VALUES (p_contact, p_enrollment, p_date, p_guardian, p_method, p_outcome, v_note, v_actor);
   RETURN p_contact;
 END $$;
+
+-- As 0207, and says whether a current late or partial day was excused.
+DROP FUNCTION becomuna_auth.my_daily_attendance(uuid,integer,uuid);
+CREATE FUNCTION becomuna_auth.my_daily_attendance(
+  p_operation uuid,
+  p_limit integer DEFAULT 50,
+  p_after uuid DEFAULT NULL::uuid
+) RETURNS TABLE(
+  attendance_id uuid,
+  enrollment_id uuid,
+  learner_id uuid,
+  attendance_date date,
+  state text,
+  recorded_by uuid,
+  is_current boolean,
+  supersedes_id uuid,
+  learner_name text,
+  excused boolean
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT a.id, a.enrollment_id, e.person_id, a.attendance_date, a.state,
+    a.recorded_by, a.is_current, a.supersedes_id,
+    concat_ws(' ', learner.given_name, learner.family_name),
+    CASE WHEN a.is_current AND a.state IN ('late', 'partial')
+      THEN becomuna_auth.school_office_excused(a.enrollment_id, a.attendance_date) END
+  FROM daily_attendance a
+  JOIN enrollments e ON e.id = a.enrollment_id
+  JOIN deployments d ON d.id = e.deployment_id
+  JOIN persons learner ON learner.id = e.person_id
+  WHERE d.operation_id = p_operation
+    AND becomuna_auth.require_workspace_operation(p_operation) = p_operation
+    AND (
+      e.person_id = becomuna_auth.actor()
+      OR becomuna_auth.has_role_permission(
+        p_operation, d.id, NULL, 'read_attendance'
+      )
+      OR becomuna_auth.effective_grant(
+        e.person_id, p_operation, d.id, NULL, 'read_attendance'
+      )
+      OR EXISTS (
+        SELECT 1 FROM guardian_authorities ga
+        WHERE ga.guardian_id = becomuna_auth.actor()
+          AND ga.dependent_id = e.person_id
+          AND ga.valid_from <= now()
+          AND (ga.valid_to IS NULL OR ga.valid_to > now())
+          AND ga.revoked_at IS NULL
+          AND ga.scope @> '{"attendance":true}'::jsonb
+      )
+    )
+    AND (p_after IS NULL OR a.id > p_after)
+  ORDER BY a.id
+  LIMIT greatest(1, least(coalesce(p_limit, 50), 100))
+$$;
 
 -- 5. The office's day ------------------------------------------------------
 
@@ -111431,6 +111537,10 @@ BEGIN
   RETURN jsonb_build_object(
     'leavesAlone', becomuna_auth.school_office_adult(v_learner, p_operation, v_day),
     'releaseStopped', becomuna_auth.custody_hold_in_effect(v_learner),
+    'classTime', (SELECT jsonb_build_object('scheduledMinutes', o.scheduled_minutes, 'missedMinutes', o.missed_minutes)
+      FROM school_office_entries o WHERE o.enrollment_id = p_enrollment AND o.attendance_date = v_day
+        AND o.voided_at IS NULL AND o.scheduled_minutes IS NOT NULL
+      ORDER BY o.occurred_at DESC, o.created_at DESC LIMIT 1),
     'collectors', coalesce((SELECT jsonb_agg(jsonb_build_object('authorizationId', c.authorization_id,
         'givenName', c.given_name, 'familyName', c.family_name, 'relationship', c.relationship))
       FROM becomuna_auth.school_office_collectors(v_learner) c), '[]'::jsonb),
@@ -111463,12 +111573,14 @@ END $$;
 -- 6. Attendance concerns ---------------------------------------------------
 
 -- Chronic absence is missing a tenth of the days for any reason, excused or
--- not; a twentieth is the early warning. Counted from days with a recorded
--- decision in the current school year, or the last 180 days without one, once
+-- not; a twentieth is the early warning and a fifth is severe. A late or partial
+-- day is missed when the office's entries show half the class time or more gone,
+-- the federal reporting measure. Counted from days with a recorded decision in the current school year, or the last 180 days without one, once
 -- ten are recorded.
 CREATE FUNCTION becomuna_auth.school_attendance_concerns(p_operation uuid, p_limit integer)
 RETURNS TABLE(enrollment_id uuid, learner_id uuid, given_name text, family_name text, grade_level text,
-  recorded_days bigint, missed_days bigint, excused_days bigint, late_days bigint, level text,
+  recorded_days bigint, missed_days bigint, excused_days bigint, late_days bigint,
+  unexcused_late_days bigint, level text,
   from_date date, to_date date, total bigint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
 #variable_conflict use_column
@@ -111478,22 +111590,30 @@ BEGIN
    WHERE y.operation_id = p_operation AND y.state IN ('ready', 'active') AND v_to BETWEEN y.starts_on AND y.ends_on;
   v_from := coalesce(v_from, v_to - 180);
   RETURN QUERY
-  WITH counted AS (
-    SELECT e.id, e.person_id, count(*) AS recorded,
-      count(*) FILTER (WHERE a.state IN ('absent', 'excused')) AS missed,
-      count(*) FILTER (WHERE a.state = 'excused') AS excused,
-      count(*) FILTER (WHERE a.state = 'late') AS late
+  WITH decided AS (
+    SELECT e.id, e.person_id, a.state, a.attendance_date,
+      a.state IN ('absent', 'excused') OR (a.state IN ('late', 'partial') AND coalesce((
+        SELECT o.missed_minutes * 2 >= o.scheduled_minutes FROM school_office_entries o
+         WHERE o.enrollment_id = e.id AND o.attendance_date = a.attendance_date AND o.voided_at IS NULL
+         ORDER BY o.occurred_at DESC, o.created_at DESC LIMIT 1), false)) AS missed,
+      CASE WHEN a.state IN ('late', 'partial')
+        THEN becomuna_auth.school_office_excused(e.id, a.attendance_date) END AS office_excused
     FROM daily_attendance a JOIN enrollments e ON e.id = a.enrollment_id AND e.state = 'active'
     JOIN deployments d ON d.id = e.deployment_id AND d.operation_id = p_operation
     WHERE a.is_current AND a.attendance_date BETWEEN v_from AND v_to
       AND becomuna_auth.has_role_permission(p_operation, d.id, NULL, 'read_attendance')
-    GROUP BY e.id, e.person_id
+  ), counted AS (
+    SELECT q.id, q.person_id, count(*) AS recorded, count(*) FILTER (WHERE q.missed) AS missed,
+      count(*) FILTER (WHERE q.missed AND (q.state = 'excused' OR q.office_excused)) AS excused,
+      count(*) FILTER (WHERE NOT q.missed AND q.state IN ('late', 'partial')) AS late,
+      count(*) FILTER (WHERE NOT q.missed AND NOT q.office_excused) AS late_unexcused
+    FROM decided q GROUP BY q.id, q.person_id
   )
   SELECT c.id, c.person_id, p.given_name, p.family_name,
     (SELECT ap.grade_level FROM academic_placements ap WHERE ap.enrollment_id = c.id
       AND ap.valid_from <= now() AND (ap.valid_to IS NULL OR ap.valid_to > now()) ORDER BY ap.valid_from DESC, ap.id LIMIT 1),
-    c.recorded, c.missed, c.excused, c.late,
-    CASE WHEN c.missed * 10 >= c.recorded THEN 'chronic' ELSE 'at_risk' END, v_from, v_to, count(*) OVER ()
+    c.recorded, c.missed, c.excused, c.late, c.late_unexcused,
+    CASE WHEN c.missed * 5 >= c.recorded THEN 'severe' WHEN c.missed * 10 >= c.recorded THEN 'chronic' ELSE 'at_risk' END, v_from, v_to, count(*) OVER ()
   FROM counted c JOIN persons p ON p.id = c.person_id
   WHERE c.recorded >= 10 AND c.missed * 20 >= c.recorded
   ORDER BY c.missed::numeric / c.recorded DESC, c.missed DESC, c.id
@@ -111501,6 +111621,8 @@ BEGIN
 END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.school_office_timezone(uuid),
+  becomuna_auth.school_office_class_time(uuid, uuid, date), becomuna_auth.school_office_excused(uuid, date),
+  becomuna_auth.my_daily_attendance(uuid, integer, uuid),
   becomuna_auth.school_office_collectors(uuid), becomuna_auth.school_office_adult(uuid, uuid, date),
   becomuna_auth.school_office_rows(uuid, date), becomuna_auth.school_office_date(uuid, date),
   becomuna_auth.record_school_office_entry(uuid, text, uuid, uuid, uuid, text, timestamptz, text, boolean, text, uuid),
@@ -111511,6 +111633,7 @@ REVOKE ALL ON FUNCTION becomuna_auth.school_office_timezone(uuid),
   becomuna_auth.school_office_student(uuid, uuid, date),
   becomuna_auth.school_attendance_concerns(uuid, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION
+  becomuna_auth.my_daily_attendance(uuid, integer, uuid),
   becomuna_auth.record_school_office_entry(uuid, text, uuid, uuid, uuid, text, timestamptz, text, boolean, text, uuid),
   becomuna_auth.void_school_office_entry(uuid, text, uuid, text),
   becomuna_auth.record_absence_contact(uuid, text, uuid, uuid, date, uuid, text, text, text),

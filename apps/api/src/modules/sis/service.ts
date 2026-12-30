@@ -1033,6 +1033,7 @@ export function createSisService(database: Database) {
               learnerName: row.learner_name,
               attendanceDate: row.attendance_date,
               state: row.state,
+              excused: row.excused,
               recordedBy: row.recorded_by,
               isCurrent: row.is_current,
               supersedesId: row.supersedes_id,

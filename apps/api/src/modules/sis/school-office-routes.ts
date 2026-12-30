@@ -156,6 +156,13 @@ export function registerSchoolOfficeRoutes(
           200: recordSchemaOf({
             leavesAlone: bool,
             releaseStopped: bool,
+            classTime: {
+              ...recordSchemaOf({
+                scheduledMinutes: count,
+                missedMinutes: count,
+              }),
+              nullable: true,
+            },
             collectors: {
               type: 'array',
               items: recordSchemaOf({
@@ -334,7 +341,11 @@ export function registerSchoolOfficeRoutes(
                 missedDays: count,
                 excusedDays: count,
                 lateDays: count,
-                level: { type: 'string', enum: ['chronic', 'at_risk'] },
+                unexcusedLateDays: count,
+                level: {
+                  type: 'string',
+                  enum: ['severe', 'chronic', 'at_risk'],
+                },
               }),
             },
           }),

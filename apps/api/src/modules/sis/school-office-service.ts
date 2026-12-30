@@ -77,6 +77,8 @@ type Day = { operationId: string; date?: string };
 type OfficeStudent = {
   leavesAlone: boolean;
   releaseStopped: boolean;
+  /** Class time that day and how much was missed, once the desk has an entry. */
+  classTime: { scheduledMinutes: number; missedMinutes: number } | null;
   collectors: {
     authorizationId: string;
     givenName: string;
@@ -317,14 +319,16 @@ export function createSchoolOfficeService(database: Database) {
           missed_days: number;
           excused_days: number;
           late_days: number;
-          level: 'chronic' | 'at_risk';
+          unexcused_late_days: number;
+          level: 'severe' | 'chronic' | 'at_risk';
           from_date: string;
           to_date: string;
           total: number;
         }>(
           `SELECT enrollment_id, learner_id, given_name, family_name, grade_level,
                   recorded_days::integer, missed_days::integer,
-                  excused_days::integer, late_days::integer, level,
+                  excused_days::integer, late_days::integer,
+                  unexcused_late_days::integer, level,
                   from_date::text, to_date::text, total::integer
              FROM becomuna_auth.school_attendance_concerns($1,$2)`,
           [query.operationId, query.limit ?? 50],
@@ -344,6 +348,7 @@ export function createSchoolOfficeService(database: Database) {
             missedDays: row.missed_days,
             excusedDays: row.excused_days,
             lateDays: row.late_days,
+            unexcusedLateDays: row.unexcused_late_days,
             level: row.level,
           })),
         };

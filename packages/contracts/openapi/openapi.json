@@ -173101,6 +173101,7 @@
                   "required": [
                     "leavesAlone",
                     "releaseStopped",
+                    "classTime",
                     "collectors",
                     "guardians",
                     "entries",
@@ -173112,6 +173113,25 @@
                     },
                     "releaseStopped": {
                       "type": "boolean"
+                    },
+                    "classTime": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": false,
+                      "required": [
+                        "scheduledMinutes",
+                        "missedMinutes"
+                      ],
+                      "properties": {
+                        "scheduledMinutes": {
+                          "type": "integer"
+                        },
+                        "missedMinutes": {
+                          "type": "integer"
+                        }
+                      }
                     },
                     "collectors": {
                       "type": "array",
@@ -174804,6 +174824,7 @@
                           "missedDays",
                           "excusedDays",
                           "lateDays",
+                          "unexcusedLateDays",
                           "level"
                         ],
                         "properties": {
@@ -174839,9 +174860,13 @@
                           "lateDays": {
                             "type": "integer"
                           },
+                          "unexcusedLateDays": {
+                            "type": "integer"
+                          },
                           "level": {
                             "type": "string",
                             "enum": [
+                              "severe",
                               "chronic",
                               "at_risk"
                             ]
@@ -199145,6 +199170,7 @@
                           "learnerName",
                           "attendanceDate",
                           "state",
+                          "excused",
                           "recordedBy",
                           "isCurrent",
                           "supersedesId"
@@ -199171,6 +199197,12 @@
                           },
                           "state": {
                             "type": "string"
+                          },
+                          "excused": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
                           },
                           "recordedBy": {
                             "type": "string",

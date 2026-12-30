@@ -27,7 +27,7 @@ DECLARE
  zone text:=becomuna_auth.school_office_timezone('00000000-0000-4000-8000-000000000004');
  day date:=(now() AT TIME ZONE zone)::date-1;
  morning timestamptz:=(day::timestamp+interval '9 hours') AT TIME ZONE zone;
- leaving uuid:=gen_random_uuid(); state text; missed bigint; found text; d integer;
+ leaving uuid:=gen_random_uuid(); lesson uuid:=gen_random_uuid(); entry uuid; gone record; state text; missed bigint; found text; d integer;
 BEGIN
  INSERT INTO entity_refs(id,kind,operation_id) SELECT gen_random_uuid(),'operation',op
   WHERE NOT EXISTS(SELECT 1 FROM entity_refs WHERE kind='operation' AND operation_id=op);
@@ -53,6 +53,13 @@ BEGIN
  INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
  VALUES(event,cal,'Homeroom','instruction',morning,morning+interval '5 hours','completed');
  INSERT INTO supervision_blocks(id,operation_id,event_id,space_id) VALUES(block,op,event,room);
+ -- Five hours of class for the child that day.
+ INSERT INTO resource_reservations(id,event_id,space_id,starts_at,ends_at,state)
+ VALUES(gen_random_uuid(),event,room,morning,morning+interval '5 hours','confirmed');
+ INSERT INTO classes(id,deployment_id,title,state,delivery_mode,capacity) VALUES(lesson,dep,'Homeroom','active','onsite',20);
+ INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id)
+ VALUES(gen_random_uuid(),lesson,en_child,child,'active','noncredit',morning-interval '50 days',dep,op);
+ INSERT INTO class_sessions(id,class_id,delivery_mode,event_id,state) VALUES(gen_random_uuid(),lesson,'onsite',event,'completed');
  INSERT INTO physical_presence(id,block_id,enrollment_id,person_id,recorded_by,arrived_at)
  VALUES(presence,block,en_child,child,staff,morning);
  INSERT INTO roles(id,code,name) VALUES(role_key,'school_office_'||role_key,'School office');
@@ -105,6 +112,11 @@ BEGIN
      AND e.collector_id=collector AND e.authorization_id=pickup AND e.actor_id=staff)
  THEN RAISE EXCEPTION 'the room still holds a child who left'; END IF;
  SET LOCAL ROLE becomuna_app;
+ IF (becomuna_auth.school_office_student(op,en_child,day)->'classTime') IS DISTINCT FROM '{"scheduledMinutes":300,"missedMinutes":180}'::jsonb
+ THEN RAISE EXCEPTION 'class time missed is %',becomuna_auth.school_office_student(op,en_child,day)->'classTime'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.my_daily_attendance(op,100,NULL) a
+   WHERE a.enrollment_id=en_child AND a.is_current AND a.state='partial' AND a.excused)
+ THEN RAISE EXCEPTION 'official attendance does not say the early departure was excused'; END IF;
  -- Taking it back returns the day to present, with its room arrival.
  SELECT r.attendance_state INTO state FROM becomuna_auth.void_school_office_entry(sid,digest,leaving,'Wrong child') r;
  IF state<>'present' THEN RAISE EXCEPTION 'removing the departure left %',state; END IF;
@@ -132,5 +144,28 @@ BEGIN
   IF found IS DISTINCT FROM (CASE WHEN d+1<10 THEN NULL WHEN d+1=10 THEN 'chronic' WHEN d+1<=20 THEN 'at_risk' END)
   THEN RAISE EXCEPTION '1 missed of % recorded days is %',d+1,found; END IF;
  END LOOP;
+
+ -- Leaving with exactly half of class left makes it a missed day; a minute
+ -- later does not, and neither does leaving early on a school activity.
+ SET LOCAL ROLE becomuna_app;
+ FOR gone IN SELECT * FROM (VALUES(150,'family',true),(151,'family',false),(60,'school_activity',false)) v(minutes,why,counts) LOOP
+  entry:=gen_random_uuid();
+  PERFORM becomuna_auth.record_school_office_entry(sid,digest,entry,gen_random_uuid(),en_child,'departure',
+   morning+gone.minutes*interval '1 minute',gone.why,false,NULL,pickup);
+  SELECT c.missed_days INTO missed FROM becomuna_auth.school_attendance_concerns(op,100) c WHERE c.enrollment_id=en_child;
+  IF missed IS DISTINCT FROM (CASE WHEN gone.counts THEN 2 END) THEN
+   RAISE EXCEPTION 'leaving after % minutes for % gives % missed days',gone.minutes,gone.why,missed; END IF;
+  PERFORM becomuna_auth.void_school_office_entry(sid,digest,entry,'Next case');
+ END LOOP;
+ -- Away for the middle of the day and back again: only the hours away count.
+ PERFORM becomuna_auth.record_school_office_entry(sid,digest,gen_random_uuid(),gen_random_uuid(),en_child,'departure',
+  morning+interval '1 hour','appointment',true,NULL,pickup);
+ PERFORM becomuna_auth.record_school_office_entry(sid,digest,gen_random_uuid(),gen_random_uuid(),en_child,'arrival',
+  morning+interval '3 hours','appointment',false,NULL,NULL);
+ IF (becomuna_auth.school_office_student(op,en_child,day)->'classTime'->>'missedMinutes')<>'120'
+ THEN RAISE EXCEPTION 'coming back did not end the time away'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.my_daily_attendance(op,100,NULL) a
+   WHERE a.enrollment_id=en_child AND a.is_current AND a.attendance_date=day AND a.excused)
+ THEN RAISE EXCEPTION 'coming back changed why they left'; END IF;
 END $scenario$;
 ROLLBACK;

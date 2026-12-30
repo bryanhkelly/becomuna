@@ -14,7 +14,7 @@ Teachers, facilitators, registrars, site staff, learners and guardians.
 
 Official daily attendance, session attendance revisions, verification context, site roster and history; presence and participation are separate facts. The onsite school-day home shows today's official attendance and links to coverage, pickup and teaching.
 
-The front desk, on the Attendance page, lists who is here, away, gone early or needs a call; signs a student in late or out early; logs calls to families; and lists students who have missed too many days. It needs migration `0253-school-office-front-desk`.
+The front desk, first on the Attendance page and in the registrar's menu, lists who is here, away, gone early or needs a call; signs a student in late or out early; logs calls to families; and lists students who have missed too many days. It needs migration `0253-school-office-front-desk`.
 
 ## Business rules
 
@@ -26,7 +26,9 @@ Front desk rules:
 - A student leaves only with someone their guardian named, and with nobody while a custody hold is in effect; the desk sees "do not release", never why. Only a student whose birth date in this program shows an adult leaves alone.
 - Entries go back 7 days, in school time. Only the day's last entry can be removed. The attendance it replaced returns, unless someone has decided the day since.
 - A student needs a call when marked absent, or not seen after their first class has started, with no family notice and nobody reached. A day nobody has marked is still not an absence.
-- Missing 5% of recorded days is at risk and 10% is chronic absence, excused or not, once 10 days are recorded in the school year.
+- Missing 5% of recorded days is at risk, 10% is chronic absence and 20% is severe, excused or not, once 10 days are recorded in the school year.
+- A late or partial day counts as missed when the desk's entries show the student away for half of their class time or more. The minutes are fixed when the entry is made. Time away on a school activity does not count, and a day without scheduled class time is never missed this way.
+- Official attendance shows a late or partial day as excused only when every late arrival and early departure that day was excused, and shows neither when the desk recorded none.
 
 ## Lifecycle
 

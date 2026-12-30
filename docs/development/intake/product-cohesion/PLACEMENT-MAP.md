@@ -34,7 +34,7 @@ The only new address is the shared Work queue, which replaces `/teaching/gradebo
 | Family      | Home, My Family, Calendar, Messages, Discover                                               | Same                                                                          |
 | Teacher     | Home, Work queue, My Teaching, Calendar, Messages                                           | Same items                                                                    |
 | Facilitator | Home, My Sessions, People, Calendar, Messages                                               | Adds People                                                                   |
-| Registrar   | Home, Work queue, Enrollment, Student records, People, Calendar, Messages                   | Adds Work queue, Student records, People and Messages                         |
+| Registrar   | Home, Work queue, Front desk, Enrollment, Student records, People, Calendar, Messages       | Adds Work queue, Front desk, Student records, People and Messages             |
 | Site leader | Home, Work queue, People, Programs, Curriculum, Marketplace, Operations, Calendar, Messages | Adds Work queue, Curriculum and Marketplace; Messages replaces Communications |
 | Executive   | Home, Reports, Calendar, Messages                                                           | Adds Messages                                                                 |
 | Platform    | Home, Accounts, Launch approvals, Reports, Calendar, Messages                               | Adds Accounts and Messages                                                    |

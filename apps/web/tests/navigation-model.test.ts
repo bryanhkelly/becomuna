@@ -324,6 +324,17 @@ void test('no two items that can share a menu have the same icon', () => {
   );
 });
 
+void test('a registrar who reads attendance has the front desk in the menu', () => {
+  const desk = (capabilities: string[]) =>
+    menuDestinations(member(['registrar'], capabilities))
+      .filter((item) => item.id === 'front-desk')
+      .map((item) => item.label);
+  assert.deepEqual(desk(['write_enrollment', 'read_attendance']), [
+    'Front desk',
+  ]);
+  assert.deepEqual(desk(['write_enrollment']), []);
+});
+
 void test('the phone bar holds four items from the role’s own menu', () => {
   for (const [role, items] of Object.entries(phoneMenus)) {
     assert.equal(new Set(items).size, 4, role);

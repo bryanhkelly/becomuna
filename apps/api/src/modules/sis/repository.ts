@@ -19,6 +19,8 @@ export interface AttendanceRow extends QueryResultRow {
   recorded_by: string;
   is_current: boolean;
   supersedes_id: string | null;
+  /** Whether a late or partial day was excused; null when nobody has said. */
+  excused: boolean | null;
 }
 
 export interface TranscriptRow extends QueryResultRow {
@@ -290,6 +292,8 @@ export function students(
   );
 }
 
+/** `excused` is read through JSON so this release also runs before the front
+ * desk migration adds it. */
 export function attendance(
   sql: Sql,
   operationId: string,
@@ -298,8 +302,9 @@ export function attendance(
 ) {
   return sql.query<AttendanceRow>(
     `SELECT attendance_id AS id, enrollment_id, learner_id, learner_name,
-            attendance_date::text, state, recorded_by, is_current, supersedes_id
-     FROM becomuna_auth.my_daily_attendance($1,$2,$3)`,
+            attendance_date::text, state, recorded_by, is_current, supersedes_id,
+            (to_jsonb(d)->>'excused')::boolean AS excused
+     FROM becomuna_auth.my_daily_attendance($1,$2,$3) d`,
     [operationId, limit, after],
   );
 }

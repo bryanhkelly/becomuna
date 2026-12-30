@@ -406,6 +406,16 @@ function StudentDrawer({
               <EntryForm key={task} {...day} kind={task} card={card.data} />
             )}
             {task === 'call' ? null : guardians}
+            {card.data.classTime ? (
+              <p>
+                Missed {card.data.classTime.missedMinutes} of{' '}
+                {card.data.classTime.scheduledMinutes} class minutes
+                {card.data.classTime.missedMinutes * 2 >=
+                card.data.classTime.scheduledMinutes
+                  ? ', so this counts as a missed day.'
+                  : '.'}
+              </p>
+            ) : null}
             <DayLog
               card={card.data}
               zone={zone}
@@ -725,7 +735,14 @@ type Concern = {
   missedDays: number;
   excusedDays: number;
   lateDays: number;
-  level: 'chronic' | 'at_risk';
+  unexcusedLateDays: number;
+  level: 'severe' | 'chronic' | 'at_risk';
+};
+
+const concernLevels: Record<Concern['level'], string> = {
+  severe: 'Severely absent',
+  chronic: 'Chronically absent',
+  at_risk: 'At risk',
 };
 
 const concernColumns: DirectoryColumn<Concern>[] = [
@@ -735,8 +752,8 @@ const concernColumns: DirectoryColumn<Concern>[] = [
     id: 'level',
     title: 'Level',
     render: (row) => (
-      <StatusBadge tone={row.level === 'chronic' ? 'danger' : 'attention'}>
-        {row.level === 'chronic' ? 'Chronically absent' : 'At risk'}
+      <StatusBadge tone={row.level === 'at_risk' ? 'attention' : 'danger'}>
+        {concernLevels[row.level]}
       </StatusBadge>
     ),
   },
@@ -753,7 +770,15 @@ const concernColumns: DirectoryColumn<Concern>[] = [
     align: 'end',
     render: (row) => row.excusedDays,
   },
-  { id: 'late', title: 'Late', align: 'end', render: (row) => row.lateDays },
+  {
+    id: 'late',
+    title: 'Late or left early',
+    align: 'end',
+    render: (row) =>
+      row.unexcusedLateDays
+        ? `${row.lateDays} (${row.unexcusedLateDays} unexcused)`
+        : row.lateDays,
+  },
 ];
 
 /** Students missing enough school to need support, worst first. */
@@ -774,7 +799,7 @@ export function AttendanceConcerns({ operationId }: { operationId: string }) {
   return (
     <Panel
       title="Attendance concerns"
-      description="Students who have missed 5% or more of their recorded days this school year. At 10% a student is chronically absent. Excused days count, and a student is listed once 10 days are recorded."
+      description="Students who have missed 5% or more of their recorded days this school year. At 10% a student is chronically absent, and at 20% severely absent. Excused days count, and so does a day when the front desk recorded them away for half their class time or more. A student is listed once 10 days are recorded."
     >
       <Stack>
         {data?.from && data.to ? (

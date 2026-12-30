@@ -230,7 +230,10 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
               }),
               date: formatDate(item.attendanceDate),
               status: {
-                label: attendanceStateLabel(item.state),
+                label:
+                  item.excused == null
+                    ? attendanceStateLabel(item.state)
+                    : `${attendanceStateLabel(item.state)}, ${item.excused ? 'excused' : 'unexcused'}`,
                 tone: item.isCurrent ? 'info' : 'neutral',
               },
               revision: item.supersedesId ? 'Correction' : 'First record',

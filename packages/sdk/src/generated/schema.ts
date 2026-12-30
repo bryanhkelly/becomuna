@@ -80354,6 +80354,10 @@ export interface operations {
                     "application/json": {
                         leavesAlone: boolean;
                         releaseStopped: boolean;
+                        classTime: {
+                            scheduledMinutes: number;
+                            missedMinutes: number;
+                        } | null;
                         collectors: {
                             authorizationId: string;
                             givenName: string;
@@ -80988,8 +80992,9 @@ export interface operations {
                             missedDays: number;
                             excusedDays: number;
                             lateDays: number;
+                            unexcusedLateDays: number;
                             /** @enum {string} */
-                            level: "chronic" | "at_risk";
+                            level: "severe" | "chronic" | "at_risk";
                         }[];
                     };
                 };
@@ -90487,6 +90492,7 @@ export interface operations {
                             /** Format: date */
                             attendanceDate: string;
                             state: string;
+                            excused: boolean | null;
                             recordedBy: string;
                             isCurrent: boolean;
                             supersedesId: string | null;

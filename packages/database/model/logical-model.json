@@ -51341,6 +51341,16 @@
           "nullable": true
         },
         {
+          "name": "scheduled_minutes",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "missed_minutes",
+          "type": "integer",
+          "nullable": true
+        },
+        {
           "name": "recorded_by",
           "type": "uuid",
           "nullable": false
@@ -51381,6 +51391,11 @@
           "name": "school_office_entries_collector",
           "kind": "check",
           "expression": "kind = 'departure' OR pickup_authorization_id IS NULL"
+        },
+        {
+          "name": "school_office_entries_minutes",
+          "kind": "check",
+          "expression": "num_nonnulls(scheduled_minutes, missed_minutes) = 0 OR (num_nonnulls(scheduled_minutes, missed_minutes) = 2 AND scheduled_minutes > 0 AND missed_minutes BETWEEN 0 AND scheduled_minutes)"
         },
         {
           "name": "school_office_entries_void",
@@ -51445,7 +51460,8 @@
       ],
       "constraints": [
         "A child leaves only with a collector their guardian authorized, and with nobody while a custody hold is in effect.",
-        "Each entry updates the day's official attendance in the same transaction."
+        "Each entry updates the day's official attendance in the same transaction.",
+        "Class minutes are kept as the timetable stood when the entry was made."
       ],
       "index_candidates": [],
       "structured_indexes": [

@@ -416,6 +416,18 @@ void test(
           ['departure', at(60), 'Rosa Lopez', 'Grace Teacher'],
         ],
       );
+      // The unexcused arrival makes the whole day's lateness unexcused.
+      const official = await client.GET('/api/v1/daily-attendance', {
+        headers,
+        params: { query: { operationId, limit: 50 } },
+      });
+      assert.deepEqual(
+        official.data?.items
+          .filter((row) => row.attendanceDate === day)
+          .map((row) => [row.state, row.isCurrent, row.excused])
+          .filter(([, current]) => current),
+        [['partial', true, false]],
+      );
       const gone = await summary(day);
       assert.deepEqual(
         [gone.data?.here, gone.data?.leftEarly, gone.data?.away],
@@ -437,7 +449,7 @@ void test(
       assert.equal((await summary(day)).data?.here, 1);
 
       // Nine recorded days say too little; on the tenth, three missed is
-      // chronic, excused or not. Six more late days come from the desk.
+      // severe, excused or not. Six more late days come from the desk.
       for (let ago = 2; ago <= 7; ago += 1) {
         const late = await enter({
           kind: 'arrival',
@@ -460,9 +472,10 @@ void test(
           row.missedDays,
           row.excusedDays,
           row.lateDays,
+          row.unexcusedLateDays,
           row.level,
         ]),
-        [['Ada', 10, 3, 1, 7, 'chronic']],
+        [['Ada', 10, 3, 1, 7, 7, 'severe']],
       );
     } finally {
       await api?.close();
