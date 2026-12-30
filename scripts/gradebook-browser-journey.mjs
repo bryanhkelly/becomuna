@@ -177,7 +177,9 @@ export async function runGradebookJourney({
   await capture(teacher, 'teacher', 'gradebook-results');
 
   // The teacher weights the work, and what has no category is named.
-  await visit(teacher, `${teaching}?view=period-grades`);
+  await main
+    .getByRole('link', { name: 'Set up categories, weights and final grades' })
+    .click();
   await main
     .getByRole('combobox', { name: /^How the grade adds up/ })
     .selectOption('weighted_categories');
@@ -204,7 +206,7 @@ export async function runGradebookJourney({
   assert.equal(saved(), 't:48:percent:50:2:exclude');
   await capture(teacher, 'teacher', 'gradebook-categories');
 
-  await visit(teacher, `${teaching}?view=grades`);
+  await main.getByRole('link', { name: 'Open the gradebook' }).click();
   await main
     .getByText(/^Not in the grade, because .*Browser quiz, Browser paper test/)
     .waitFor();
@@ -242,7 +244,13 @@ export async function runGradebookJourney({
     await main.getByText('1 grade finalized.').waitFor();
   };
   await finalize();
-  await teacher.reload();
+  // The gradebook follows without a reload.
+  await main.getByRole('link', { name: 'Open the gradebook' }).click();
+  await main
+    .getByRole('row', { name: /Theo Minor.*Pass \(74%\).*waiting.*Pass$/ })
+    .first()
+    .waitFor();
+  await visit(teacher, `${teaching}?view=period-grades`);
   await main
     .getByText(/how missing work counts can no longer change/)
     .waitFor();

@@ -11,6 +11,10 @@ import {
   Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
+import {
+  gradePreviewKey,
+  refreshClassGradebook,
+} from '../lib/class-grade-queries.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
@@ -19,6 +23,7 @@ import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { Link } from 'react-router-dom';
 import { ClassResultSetup } from './class-result-setup.js';
 import { MutationNotice } from './mutation-notice.js';
 
@@ -37,7 +42,7 @@ function PeriodPreview({
   const { client, headers, scopeKey } = useScopedSdk();
   const path = { classId, checkpointId };
   const preview = useSdkQuery(
-    `${scopeKey}:teacher-period:${classId}:${checkpointId}`,
+    gradePreviewKey(scopeKey, classId, checkpointId),
     (signal) =>
       iterateCollection<Grade>(
         async (cursor) =>
@@ -172,7 +177,10 @@ function PeriodPreview({
           setSelected({});
           setReason('');
         },
-        refresh: [preview.refetch],
+        refresh: [
+          preview.refetch,
+          () => refreshClassGradebook(scopeKey, classId),
+        ],
       },
     );
   }
@@ -302,6 +310,9 @@ export function TeacherPeriodGrades({ classId }: { classId: string }) {
   const items = checkpoints.data?.items ?? [];
   return (
     <Stack>
+      <Link to={`/teaching/classes/${classId}?view=grades`}>
+        Open the gradebook
+      </Link>
       <ClassResultSetup classId={classId} onSaved={checkpoints.refetch} />
       <Panel
         title="Final grades"

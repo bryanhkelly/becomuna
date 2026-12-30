@@ -10,8 +10,14 @@ import {
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
+import {
+  classGradesKey,
+  gradebookItemsKey,
+  refreshGradePreviews,
+} from '../lib/class-grade-queries.js';
 import {
   breakdownText,
   currentGradeLabel,
@@ -407,41 +413,37 @@ export function ClassGradebook({
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
   const [chosen, setChosen] = useState('');
-  const grades = useSdkQuery(
-    `${scopeKey}:current-grades:${classId}`,
-    (signal) =>
-      iterateCollection<Grade>(
-        async (cursor) =>
-          unwrap(
-            await client.GET(gradesPath, {
-              headers,
-              signal,
-              params: {
-                path: { classId },
-                query: { limit: 50, ...(cursor ? { cursor } : {}) },
-              },
-            }),
-          ),
-        { maxPages: 20, signal },
-      ),
+  const grades = useSdkQuery(classGradesKey(scopeKey, classId), (signal) =>
+    iterateCollection<Grade>(
+      async (cursor) =>
+        unwrap(
+          await client.GET(gradesPath, {
+            headers,
+            signal,
+            params: {
+              path: { classId },
+              query: { limit: 50, ...(cursor ? { cursor } : {}) },
+            },
+          }),
+        ),
+      { maxPages: 20, signal },
+    ),
   );
-  const items = useSdkQuery(
-    `${scopeKey}:gradebook-items:${classId}`,
-    (signal) =>
-      iterateCollection<Item>(
-        async (cursor) =>
-          unwrap(
-            await client.GET(itemsPath, {
-              headers,
-              signal,
-              params: {
-                path: { classId },
-                query: { limit: 50, ...(cursor ? { cursor } : {}) },
-              },
-            }),
-          ),
-        { maxPages: 20, signal },
-      ),
+  const items = useSdkQuery(gradebookItemsKey(scopeKey, classId), (signal) =>
+    iterateCollection<Item>(
+      async (cursor) =>
+        unwrap(
+          await client.GET(itemsPath, {
+            headers,
+            signal,
+            params: {
+              path: { classId },
+              query: { limit: 50, ...(cursor ? { cursor } : {}) },
+            },
+          }),
+        ),
+      { maxPages: 20, signal },
+    ),
   );
   const item = items.data?.items.find((row) => row.id === chosen);
   const [recorded, setRecorded] = useState(0);
@@ -449,7 +451,12 @@ export function ClassGradebook({
   const gradeRows = grades.data?.items ?? [];
   // Every learner of a class has the same categories.
   const categories = gradeRows[0]?.breakdown?.categories ?? [];
-  const settled = [grades.refetch, items.refetch, onRecorded];
+  const settled = [
+    grades.refetch,
+    items.refetch,
+    onRecorded,
+    () => refreshGradePreviews(scopeKey, classId),
+  ];
   const itemColumns: DirectoryColumn<Item>[] = [
     { id: 'title', title: 'Work', render: (row) => row.title },
     {
@@ -533,6 +540,9 @@ export function ClassGradebook({
           breakdowns={gradeRows.map((row) => row.breakdown)}
           staff
         />
+        <Link to={`/teaching/classes/${classId}?view=period-grades`}>
+          Set up categories, weights and final grades
+        </Link>
       </Panel>
       {pointsWork(items.data?.items ?? []).length ? (
         <ClassScoreGrid
@@ -542,9 +552,7 @@ export function ClassGradebook({
           categories={categories}
           version={recorded}
           refresh={[
-            grades.refetch,
-            items.refetch,
-            onRecorded,
+            ...settled,
             () => {
               setGridSaved((count) => count + 1);
               return Promise.resolve();
@@ -578,9 +586,7 @@ export function ClassGradebook({
           item={item}
           version={gridSaved}
           refresh={[
-            grades.refetch,
-            items.refetch,
-            onRecorded,
+            ...settled,
             () => {
               setRecorded((count) => count + 1);
               return Promise.resolve();
@@ -633,7 +639,7 @@ export function ClassGradebook({
           submitLabel="Add work"
           successLabel="Work added."
           renderResult={() => null}
-          refresh={[items.refetch, grades.refetch]}
+          refresh={settled}
           onSuccess={({ itemId }: { itemId: string }) => setChosen(itemId)}
           onSubmit={async (values) =>
             unwrap(

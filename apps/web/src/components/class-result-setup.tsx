@@ -1,6 +1,10 @@
 import { Notice, Panel, RecordFacts, Stack } from '@becomuna/brentwood';
 import { unwrap } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
+import {
+  refreshClassGradebook,
+  refreshGradePreviews,
+} from '../lib/class-grade-queries.js';
 import { gradeCategoriesText } from '../lib/grade-categories.js';
 import {
   gradeBandsText,
@@ -41,6 +45,12 @@ export function ClassResultSetup({
         }),
       ),
   );
+  const refreshGrades = async () => {
+    await Promise.all([
+      refreshClassGradebook(scopeKey, classId),
+      refreshGradePreviews(scopeKey, classId),
+    ]);
+  };
   const data = setup.data;
   if (setup.error instanceof Error)
     return <Notice tone="danger">{setup.error.message}</Notice>;
@@ -50,7 +60,9 @@ export function ClassResultSetup({
     <MissingWorkSettings
       classId={classId}
       result={data}
-      refresh={setup.refetch}
+      refresh={async () => {
+        await Promise.all([setup.refetch(), refreshGrades()]);
+      }}
     />
   );
   if (data.institutionManaged)
@@ -145,7 +157,7 @@ export function ClassResultSetup({
             submitLabel="Save class result"
             successLabel="Class result saved."
             renderResult={() => null}
-            refresh={[setup.refetch, onSaved]}
+            refresh={[setup.refetch, onSaved, refreshGrades]}
             onSubmit={async (values) =>
               unwrap(
                 await client.POST(path, {

@@ -9,6 +9,7 @@ Date: 2026-12-30. Slice 4 of the [gradebook brief](../../intake/gradebook-and-le
 - **Placing work.** `PUT /api/v1/classes/{classId}/gradebook-items/{itemId}/category` moves one piece of work, with an audit record. Work added by hand names its category.
 - **What people see.** Current grades carry a breakdown by category for staff, and for learners and guardians from released work only.
 - **Score grid.** It shows all work graded by points, a current grade column and a category filter. Assessments are shown and still scored only from their results.
+- **Between the tabs.** The gradebook and the period grades page link to each other. Changing the class result, missing work rules or a final grade refreshes the gradebook, and a change to scores or categories refreshes the final grade preview. Before, the other tab showed old grades until the page was reloaded.
 - An operation form field can take the whole width, for an editor with fields of its own.
 
 ## Verification
@@ -17,7 +18,7 @@ Run on PostgreSQL 16 and Node 22 with the candidate registered in a scratch copy
 
 - The candidate scenario passed, with the gradebook basics scenario unchanged, after the scenarios they depend on. It compares dropping with an exhaustive search.
 - API integration: gradebook (a new test covers weights, dropping, placing work, denied people, exact retries and finalizing), learning, organization, program, family, instruction and reference workflow files passed.
-- API unit tests (459) and web unit tests (617) passed.
+- API unit tests (459) and web unit tests (618) passed.
 - The gradebook browser journey passed in Chromium with accessibility checks at 390 and 1440 pixels: a teacher weights categories, moves work, reads 74% and finalizes it, and the guardian reads the breakdown. The rest of the browser regression was not run.
 
 ## Limitations
