@@ -23,7 +23,6 @@ Date: 2026-12-30. Product-owner directed: ask for a birthday, have a child under
 
 - Between the API release and the migration, a few minutes, account sign-up and My Family's requests answered with an error.
 - An emailed approval shows control of an address. Stronger proof that the person is a parent can be added at the parent's decision; whether the law of a given place requires it needs legal advice.
-- A teenager cannot correct a mistyped parent's email from their own account yet.
 - Only a birth date the person or their parent gave makes someone a minor here. A learner a school added keeps the school's own rules.
 
 ## Primary
@@ -32,9 +31,10 @@ Date: 2026-12-30. Product-owner directed: ask for a birthday, have a child under
 
 ## Remaining work
 
-- Let a teenager correct a mistyped parent's email: `0252-parent-email-and-full-name-search`.
+- None in this slice. Whether a parent needs stronger proof than an email is the product owner's decision, with legal advice.
 
 ## References
 
 - [Identity and organizations](../../../product/IDENTITY-AND-ORGANIZATIONS.md)
+- [Correcting a parent's email](2026-12-30-parent-email-and-full-name-search.md)
 - [Families start on their own](2026-12-28-family-self-service.md)
