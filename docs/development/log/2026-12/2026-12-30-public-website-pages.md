@@ -22,9 +22,13 @@ Date: 2026-12-30. The product owner directed: "Do 1 and 2", where 2 is the publi
 - The upstream evidence for 1.25.0 (418 renders) was regenerated from its source and is reproduced from the vendored files. Website Templates' own Actions run has not passed, because its jobs do not start.
 - A local rehearsal ran the API, the Worker in `wrangler dev` and Chromium together.
 
+## Primary
+
+The product owner authorized 0254 and 0255. With release `e60128e2` live, 0254 was applied at 2026-12-30 07:46:27 UTC and 0255 at 07:52:34 UTC. Read back: 255 rows, matching checksums, 11 published 1.25.0 designs, every earlier v2 version retired.
+
 ## Remaining work
 
-- Apply 0254 and 0255 to primary once their API release is live. The product owner authorized both. Until then the designs offered are for 1.23.0 and cannot be saved. Primary has no website, so none stops working.
+- No real website has been published on primary, so the live pages are checked only with an unknown address, which gets the "This page is unavailable" page from both the API and the web address.
 - Pictures on these pages. The studio has no way to place one.
 - Previews still use the one-document view.
 
