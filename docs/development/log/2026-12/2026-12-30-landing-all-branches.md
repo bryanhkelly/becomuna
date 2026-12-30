@@ -24,7 +24,7 @@ Date: 2026-12-30. The product owner directed one session to land every open bran
 
 ## Verification
 
-- Each slice was committed with `migrations:check`, `docs:check` and a clean compile. The combined tree passes typecheck, lint, format, unit tests, the schema check and the API integration suite, run in parts.
+- Each slice was committed with `migrations:check`, `docs:check` and a clean compile. The combined tree passed typecheck, unit tests, the schema check and selected API integration tests locally. The full integration and browser suites were left to GitHub.
 - GitHub `verify` and `browser-regression` results belong to the exact revision on main. Read them there.
 
 ## Limitations
@@ -33,6 +33,12 @@ Date: 2026-12-30. The product owner directed one session to land every open bran
 - Office staff who are not on a child's room duty see an empty pickup list. The lists are readable only by staff assigned to the room, and the form no longer accepts a typed reference.
 - A campaign cannot be sent to one person from the screen, because no read lists its recipients.
 - Badge signing needs `BECOMUNA_BADGE_SIGNING_KEYS` where the API runs.
+
+## Remaining work
+
+- Confirm the API and web app run the final revision once both GitHub checks pass.
+- Give the product owner the list of superseded branches, with reasons, before any is deleted.
+- Review the merged features together, as the owner asked for once everything is in.
 
 ## References
 
