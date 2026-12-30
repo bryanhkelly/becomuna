@@ -8,7 +8,7 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0263-gpa-and-academic-standing'
-      AND model_sha256='efd31c3ceee58f1e608f52d931387a90e614b40094cadad5bcebf385a9f80f67'
+      AND model_sha256='cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f'
       AND schema_sha256='e1880f5f20514294f4e2ed3beb1f8bd344d078f34c75e5a00719bc5c47137332'
   ) THEN
     RAISE EXCEPTION '0264-admission-questions-and-references requires the 0263-gpa-and-academic-standing ledger row';

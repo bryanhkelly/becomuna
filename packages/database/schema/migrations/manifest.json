@@ -2659,7 +2659,7 @@
     {
       "version": "0261-credential-verification",
       "sql": "0261-credential-verification.sql",
-      "modelSha256": "966c1f5a67e86e6a95485f7faad22e64a4cf04ee62bf3602eca68acc6266364f",
+      "modelSha256": "40897d0060a7d1c74edb08911d8b96eb393f29db2251bf149b047f65e407d98e",
       "schemaSha256": "c31e0a78fa400d89df69c820a8e8516a2c8dd9b11461aae5f56eeedf519b1731",
       "artifact": "../forward/0261-credential-verification.sql",
       "recordChecksums": true,
@@ -2670,7 +2670,7 @@
     {
       "version": "0262-gradebook-published-work",
       "sql": "0262-gradebook-published-work.sql",
-      "modelSha256": "86953496d02f823fbb24edb08e8ff29b88da473590fe48c76c97824b67bae9af",
+      "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
       "schemaSha256": "024bd03ec24b83a6d5ad9284e1684fc44f89208fccee211e8000d0d1cbbb4181",
       "artifact": "../forward/0262-gradebook-published-work.sql",
       "recordChecksums": true,
@@ -2680,7 +2680,7 @@
     {
       "version": "0263-gpa-and-academic-standing",
       "sql": "0263-gpa-and-academic-standing.sql",
-      "modelSha256": "efd31c3ceee58f1e608f52d931387a90e614b40094cadad5bcebf385a9f80f67",
+      "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
       "schemaSha256": "e1880f5f20514294f4e2ed3beb1f8bd344d078f34c75e5a00719bc5c47137332",
       "artifact": "../forward/0263-gpa-and-academic-standing.sql",
       "recordChecksums": true,
@@ -2690,7 +2690,7 @@
     {
       "version": "0264-admission-questions-and-references",
       "sql": "0264-admission-questions-and-references.sql",
-      "modelSha256": "89ae8571744e003a3973c2249e9ff8cc5ce9b585d0b027da830fd0452b3f2ab5",
+      "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
       "schemaSha256": "1c56d246ac3e21094f89bdb927f4787952f5e70e5d9e51ff9850bf11e87d024d",
       "artifact": "../forward/0264-admission-questions-and-references.sql",
       "recordChecksums": true,
@@ -2700,7 +2700,7 @@
     {
       "version": "0265-school-office-records",
       "sql": "0265-school-office-records.sql",
-      "modelSha256": "bf97737e2ad187fbdffdb99b629e5c9e27c606e7299c6baa8b7116c1b45fa133",
+      "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
       "schemaSha256": "0c0ba4f74f611bc790968b5037b80e4784aac9e605085ecbbed515c61ff9cc4d",
       "artifact": "../forward/0265-school-office-records.sql",
       "recordChecksums": true,
@@ -2710,7 +2710,7 @@
     {
       "version": "0266-school-year-rollover",
       "sql": "0266-school-year-rollover.sql",
-      "modelSha256": "bf97737e2ad187fbdffdb99b629e5c9e27c606e7299c6baa8b7116c1b45fa133",
+      "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
       "schemaSha256": "b5f0ec62b2aac5b5d1e80ddbb5aa87208322e2081a87e402261aef56f36b23ba",
       "artifact": "../forward/0266-school-year-rollover.sql",
       "recordChecksums": true,
@@ -2720,7 +2720,7 @@
     {
       "version": "0267-student-care-records",
       "sql": "0267-student-care-records.sql",
-      "modelSha256": "bf97737e2ad187fbdffdb99b629e5c9e27c606e7299c6baa8b7116c1b45fa133",
+      "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
       "schemaSha256": "99f0169076c71a77c23e303b252840fc256efdea67a05bb5e96c72aeb5862a99",
       "artifact": "../forward/0267-student-care-records.sql",
       "recordChecksums": true,
@@ -2730,7 +2730,7 @@
     {
       "version": "0268-attendance-letters-and-exit-codes",
       "sql": "0268-attendance-letters-and-exit-codes.sql",
-      "modelSha256": "bf97737e2ad187fbdffdb99b629e5c9e27c606e7299c6baa8b7116c1b45fa133",
+      "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
       "schemaSha256": "ed90e9992cd7e7154078a0bc2fb04aba937bfd591d2856c987e0d8aee38573a9",
       "artifact": "../forward/0268-attendance-letters-and-exit-codes.sql",
       "recordChecksums": true,

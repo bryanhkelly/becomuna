@@ -8,7 +8,7 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0262-gradebook-published-work'
-      AND model_sha256='86953496d02f823fbb24edb08e8ff29b88da473590fe48c76c97824b67bae9af'
+      AND model_sha256='cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f'
       AND schema_sha256='024bd03ec24b83a6d5ad9284e1684fc44f89208fccee211e8000d0d1cbbb4181'
   ) THEN
     RAISE EXCEPTION '0263-gpa-and-academic-standing requires the 0262-gradebook-published-work ledger row';

@@ -8,7 +8,7 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0266-school-year-rollover'
-      AND model_sha256='bf97737e2ad187fbdffdb99b629e5c9e27c606e7299c6baa8b7116c1b45fa133'
+      AND model_sha256='cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f'
       AND schema_sha256='b5f0ec62b2aac5b5d1e80ddbb5aa87208322e2081a87e402261aef56f36b23ba'
   ) THEN
     RAISE EXCEPTION '0267-student-care-records requires the 0266-school-year-rollover ledger row';

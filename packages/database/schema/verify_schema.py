@@ -234,6 +234,10 @@ EXPECTED_TRIGGERS = {
     ("credential_versions", "class_award_version_guard"),
     ("credential_issuances", "class_award_issuance_guard"),
     ("credential_issuances", "credential_issuance_expiry"),
+    ("class_outcomes", "class_completion_issues_awards"),
+    ("credential_issuances", "credential_issuance_issuer"),
+    ("file_upload_intents", "organization_logo_upload_guard"),
+    ("verified_learning_time", "verified_time_issues_awards"),
     ("credential_outcome_evidence", "class_award_outcome_pin_guard"),
     ("credential_time_pins", "class_award_time_pin_guard"),
     ("credential_artifacts", "private_credential_artifact_guard"),
@@ -844,6 +848,9 @@ WHERE extname = 'btree_gist';
     expected_plain.append(signature("on person_list_members person_id"))
     # Forward 0153 owns the personal contacts owner lookup index.
     expected_plain.append(signature("on personal_contacts owner_person_id"))
+    # Forward 0261 finds whether an organization has issued any award. The index
+    # is on an expression, which the shared pattern reads up to its first ")".
+    expected_plain.append(signature("on credential_issuances ((COALESCE((snapshot ->> 'issuerOrganizationId'::text"))
     # Forward 0034 owns six exact derived GIN search indexes; validate them separately.
     expected_search_indexes = {
         "CREATE INDEX shared_search_class_title_idx ON public.classes USING gin (to_tsvector('simple'::regconfig, title))",
