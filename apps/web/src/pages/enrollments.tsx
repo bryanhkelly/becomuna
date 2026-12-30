@@ -3,7 +3,7 @@ import {
   EnrollmentOperationsPage as EnrollmentOperationsView,
   type EnrollmentCommandDrafts,
 } from '@becomuna/brentwood/pages';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { deploymentRecordLink } from '../lib/person-record-links.js';
 import {
   personPicker,
@@ -39,7 +39,19 @@ function offerReferences(draft: {
 
 export function EnrollmentsPage() {
   const { scopeKey } = useSession();
-  return <EnrollmentWorkspace key={scopeKey} />;
+  const [search] = useSearchParams();
+  // A new handoff resets command drafts and collection paging even within the
+  // same authenticated workspace.
+  return (
+    <EnrollmentWorkspace
+      key={JSON.stringify([
+        scopeKey,
+        search.get('personId'),
+        search.get('classId'),
+        search.get('deploymentId'),
+      ])}
+    />
+  );
 }
 
 function EnrollmentWorkspace() {
@@ -50,7 +62,11 @@ function EnrollmentWorkspace() {
   const selectedClassId = search.get('classId') ?? '';
   const selectedPersonId = search.get('personId') ?? '';
   const selectedDeploymentId = search.get('deploymentId') ?? '';
-  const list = useEnrollmentList();
+  const list = useEnrollmentList({
+    personId: selectedPersonId,
+    classId: selectedClassId,
+    deploymentId: selectedDeploymentId,
+  });
   const headers = apiHeaders(context);
   const refreshAfter = [list.refetch];
 
@@ -243,15 +259,26 @@ function EnrollmentWorkspace() {
       title="Admissions and capacity"
       context="Applications, held seats, waitlists and enrollments for your classes."
       actions={
-        <Button type="button" variant="secondary" onClick={list.refresh}>
-          Refresh
-        </Button>
+        <>
+          {list.filtered ? (
+            <Button asChild variant="secondary">
+              <Link to="/enrollments">Show all enrollments</Link>
+            </Button>
+          ) : null}
+          <Button type="button" variant="secondary" onClick={list.refresh}>
+            Refresh
+          </Button>
+        </>
       }
       connected={configured}
       placements={{
-        description: list.staff
-          ? 'Everyone enrolled in your classes, current enrollments first.'
-          : 'Classes you and the learners you support are enrolled in.',
+        description: list.filtered
+          ? list.incomplete
+            ? 'Showing matching enrollments from the loaded records. More records may exist.'
+            : 'Showing enrollments matching the selected learner, class or site program.'
+          : list.staff
+            ? 'Everyone enrolled in your classes, current enrollments first.'
+            : 'Classes you and the learners you support are enrolled in.',
         state: list.state,
         items: list.items.map((row) => ({
           id: row.id,

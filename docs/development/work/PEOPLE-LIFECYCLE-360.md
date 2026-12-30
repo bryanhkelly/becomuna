@@ -24,6 +24,8 @@ The product owner dispatched one end-to-end integration agent on December 17 for
   - teacher professional records with expiry;
   - directory filters by site and status, search by local ID or email, and CSV export.
 
+- Staff handoffs from a person record, class or site program must filter the enrollment table by the same exact record identities that initialize the forms. Changing or clearing a handoff resets its drafts and paging. The staff endpoint still authorizes the selected scope; a bounded or failed read must not imply that a learner has no enrollments. See the [person-to-enrollment handoff candidate](../log/2026-12/2026-12-29-person-enrollment-handoff.md).
+
 ## Acceptance
 
 - Verify each workflow end to end on disposable personas, with persisted readback, under the restricted runtime role:
@@ -35,6 +37,6 @@ The product owner dispatched one end-to-end integration agent on December 17 for
   - multiple roles on one person, without duplicates
   - cross-tenant denial
 - `0124-organization-person-record` is applied to primary. Live HTTP acceptance against primary remains.
-- The person-record-depth migration is verified on disposable databases and is not applied to primary. Applying it needs separate owner authorization.
+- The person-record-depth migration `0142` is applied to primary (December 18); see its dated evidence. Live HTTP acceptance remains separate.
 
 [Current evidence, delivered slices and owned gaps](../log/2026-12/2026-12-17-people-lifecycle-360.md)
