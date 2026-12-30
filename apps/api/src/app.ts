@@ -913,6 +913,8 @@ export async function createApp(
 const secretPath =
   /^(\/api\/v1\/public\/(?:calendar-feeds|campaign-unsubscribes|notification-unsubscribes|event-invitations|event-invitation-email-stops|application-references)\/)[^/?#]+/;
 const secretQuery = /^(?:token|code|state|key|signature|secret)$/i;
+/** What someone typed to find a person or record is not kept in the log. */
+const searchPath = /^\/api\/v1\/me\/record-search$/;
 
 /** A request address as the log keeps it: secret link segments and the
  * values of secret-looking query parameters are replaced. */
@@ -922,7 +924,8 @@ export function urlForLog(url: string): string {
   if (query === undefined) return kept;
   const parameters = new URLSearchParams(query);
   for (const name of [...parameters.keys()]) {
-    if (secretQuery.test(name)) parameters.set(name, '[redacted]');
+    if (secretQuery.test(name) || (name === 'query' && searchPath.test(path)))
+      parameters.set(name, '[redacted]');
   }
   return kept + '?' + parameters.toString();
 }

@@ -7276,6 +7276,28 @@ try {
     await familyMain
       .getByText(/2 of 2 sessions left · Your school is finding a tutor/)
       .waitFor();
+    // One search finds pages and the records each person may open.
+    for (const [searcher, name, heading, opens] of [
+      [family, 'guardian', 'My Family', /\/family\?learnerId=/],
+      [registrarPage, 'registrar', 'People', /\/organizations\/.+\/people\//],
+    ]) {
+      await searcher
+        .getByRole('button', { name: 'Search', exact: true })
+        .first()
+        .click();
+      const search = searcher.getByRole('dialog', {
+        name: 'Search pages and records',
+      });
+      await search.getByRole('combobox').fill('mila har');
+      const found = search.getByRole('option', { name: /Mila Harbor/ });
+      await found.first().waitFor();
+      await search.getByText(heading, { exact: true }).first().waitFor();
+      await searcher.screenshot({
+        path: `${evidence}/${name}-search-1440.png`,
+      });
+      await found.first().click();
+      await searcher.waitForURL(opens);
+    }
     await registrarPage.goto(webUrl + '/work?type=tutoring');
     await assertWorkspace(registrarPage);
     await registrarPage

@@ -2736,6 +2736,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0268-attendance-letters-and-exit-codes and recorded its artifact checksum",
       "skippedMessage": "skipped 0268-attendance-letters-and-exit-codes; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0269-record-search",
+      "sql": "0269-record-search.sql",
+      "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
+      "schemaSha256": "2c67cb912b8c55dcf998437ef7e9d08454303bcf90d3d38e4d9387377b1520a4",
+      "artifact": "../forward/0269-record-search.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0269-record-search and recorded its artifact checksum",
+      "skippedMessage": "skipped 0269-record-search; recorded checksum matches the forward artifact"
     }
   ]
 }

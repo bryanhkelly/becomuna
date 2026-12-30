@@ -2,52 +2,33 @@ import {
   Button,
   ProductIcon,
   WorkspaceSearchDialog,
-  type WorkspaceSearchGroup,
 } from '@becomuna/brentwood';
 import { useEffect, useMemo, useState } from 'react';
 import { useGuardedNavigate } from './unsaved-changes-guard.js';
+import { queryFailure } from '../lib/collection-view.js';
+import { searchNavigation } from '../lib/navigation-matches.js';
+import { recordGroups } from '../lib/record-matches.js';
+import { useRecordSearch } from '../lib/record-search.js';
 import type { SessionData } from '../lib/session.js';
-import { navigationDestinations } from '../workspace-navigation.js';
-
-/**
- * Search the pages this session can open. Results come only from the navigation
- * registry, so search never reveals a destination the person's roles hide.
- */
-export function searchNavigation(
-  session: SessionData,
-  query: string,
-): WorkspaceSearchGroup[] {
-  const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  const matches = navigationDestinations(session).filter((destination) => {
-    const text =
-      `${destination.label} ${destination.group}`.toLocaleLowerCase();
-    return terms.every((term) => text.includes(term));
-  });
-  const byGroup = new Map<string, WorkspaceSearchGroup>();
-  for (const destination of matches) {
-    const group = byGroup.get(destination.group) ?? {
-      id: destination.group,
-      label: destination.group,
-      items: [],
-    };
-    byGroup.set(destination.group, {
-      ...group,
-      items: [
-        ...group.items,
-        { id: destination.href, label: destination.label },
-      ],
-    });
-  }
-  return [...byGroup.values()];
-}
+import { useSettled } from '../lib/settled.js';
 
 export function NavigationSearch({ session }: { session: SessionData }) {
   const navigate = useGuardedNavigate();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const text = query.trim();
+  const settled = useSettled(text);
+  const records = useRecordSearch(open ? settled : '');
+  const searching = text.length >= 2 && (text !== settled || records.loading);
+  const failure = queryFailure(records);
+  // Pages match at once; records follow when typing pauses, and only while
+  // they still answer the text shown.
   const results = useMemo(
-    () => searchNavigation(session, query),
-    [session, query],
+    () => [
+      ...searchNavigation(session, query),
+      ...(text === settled ? recordGroups(records.data?.items ?? []) : []),
+    ],
+    [session, query, text, settled, records.data],
   );
 
   useEffect(() => {
@@ -80,7 +61,7 @@ export function NavigationSearch({ session }: { session: SessionData }) {
         onClick={() => setOpen(true)}
       >
         <ProductIcon name="search" />
-        Find a page
+        Search
       </Button>
       <WorkspaceSearchDialog
         open={open}
@@ -88,7 +69,11 @@ export function NavigationSearch({ session }: { session: SessionData }) {
         query={query}
         onQueryChange={setQuery}
         groups={results}
-        label="Find a page"
+        label="Search pages and records"
+        searching={searching}
+        {...(failure !== undefined && text === settled
+          ? { error: failure, onRetry: () => void records.refetch() }
+          : {})}
         onChoose={(result) => {
           close();
           void navigate(result.id);

@@ -506,4 +506,4 @@ A page leaves the menu only after its new entry point works. Until then it stays
 - Placements marked Proposed are judgments from reading code. The journeys in the order above are the real test.
 - Some merged views may need names or lists the API does not return. Where that would need a database change, the view ships without that detail.
 - Public pages, sign-in and the classroom display are outside this map.
-- Search across records is a separate workstream. "Find a page" keeps working, but finds only menu pages, so it should also cover the pages that leave the menu.
+- Search finds pages and people, classes, programs and sites from one box ([log](../../log/2026-12/2026-12-27-record-search.md)). Other records are not searched yet.

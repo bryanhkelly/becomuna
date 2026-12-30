@@ -11,7 +11,7 @@ import {
   PeopleDirectoryPage as PeopleDirectoryView,
   type PeopleDirectoryRow,
 } from '@becomuna/brentwood/pages';
-import { useEffect, useMemo, useState, type ComponentType } from 'react';
+import { useMemo, useState, type ComponentType } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ContactDrawer } from '../components/contact-drawer.js';
 import { InviteFamiliesDrawer } from '../components/invite-families-drawer.js';
@@ -29,6 +29,7 @@ import {
 import { sessionCircles } from '../lib/session-people.js';
 import { useSessionPeople } from '../lib/session-people-queries.js';
 import type { OrganizationPeopleProps } from '../lib/organization-people.js';
+import { useSettled } from '../lib/settled.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
@@ -219,17 +220,6 @@ function displayName(person: {
   preferredName: string | null;
 }) {
   return `${person.preferredName ?? person.givenName} ${person.familyName}`;
-}
-
-/** The search text once typing pauses, so each keystroke does not become a
- * request (and, for account searches, an audit record). */
-function useSettled(value: string, delay = 400) {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return settled;
 }
 
 /**

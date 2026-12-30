@@ -185,6 +185,35 @@ export function createPeopleService(database: Database) {
       );
     },
 
+    searchMyRecords(
+      credential: string,
+      query: string,
+      organizationId: string | undefined,
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const result = await repository.searchMyRecords(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            organizationId,
+            query,
+          });
+          return {
+            items: result.rows.map((row) => ({
+              kind: row.kind,
+              id: row.id,
+              organizationId: row.organization_id,
+              title: row.title,
+              detail: row.detail,
+            })),
+          };
+        },
+      );
+    },
+
     myContacts(credential: string) {
       return withCommandAttributionBoundary(
         database,
