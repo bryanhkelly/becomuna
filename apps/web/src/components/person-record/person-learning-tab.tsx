@@ -31,6 +31,7 @@ import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from '../operation-form.js';
 import { RecordLinks } from '../person-record-links.js';
 import { PersonGradebookSharing } from './person-gradebook-sharing.js';
+import { LearnerAcademicTranscripts } from './learner-academic-transcripts.js';
 import { recordField } from '../record-selectors.js';
 import { recordLink, recordPath } from '../../lib/record-routes.js';
 import { admissionStatus } from '../../lib/admission-workflow.js';
@@ -240,6 +241,14 @@ export function PersonLearningTab({
             ))}
           </RecordList>
         </Panel>
+      ) : null}
+      {academic && access.operationId ? (
+        <LearnerAcademicTranscripts
+          key={`${record.personId}:${access.operationId}`}
+          learnerId={record.personId}
+          operationId={access.operationId}
+          name={name}
+        />
       ) : null}
       {details ? (
         <>

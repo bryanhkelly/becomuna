@@ -8,6 +8,7 @@ Product-owner assignment: continue Learner 360, retaining adult and K–12 learn
 - Read the credit mode of actual placements and distinguish credit, noncredit and mixed participation. Current class counts use distinct classes and valid active placements, not historic rows. Neither age nor credit mode claims accreditation.
 - Staff enrollment action availability follows personal effective workspace capabilities, organization, selected operation and placement state; program-wide commands exclude site-scoped sessions. Academic and official-attendance links use their applicable read grants, not admissions availability. The API remains authoritative for site/class authorization.
 - Guardian collection controls are not shown for recorded adults. Unknown birth dates and unknown pickup policies are not treated as verified facts. The age classification of a class does not decide the learner's age.
+- Authorized academic readers can read and download immutable issued transcripts directly in Learner 360 through the canonical, learner-filtered operation API; bounded/incomplete reads and failures are not presented as confirmed emptiness.
 - Recognition is distinct from academic standing; expired and revoked issued awards are named correctly. Supplemental read failures are visible and retryable. No new database, API, generated contract, Brentwood pin or production migration.
 
 ## Verification
@@ -19,7 +20,7 @@ Product-owner assignment: continue Learner 360, retaining adult and K–12 learn
 
 - Staff Registrar's placement filtering and approved Brentwood promotion remain separate; do not claim exact filtered academic results from its link alone.
 - The canonical person-details credential read currently uses organization-manager or academic-record read authority and does not return credential kind. Noncredit credential issuers need a separately coordinated, scope-correct credential read and explicit kind/verification presentation; do not broaden academic authority or infer a badge from its title.
-- Verify credit-bearing and mixed-program browser outcomes with issued official records and real badge/certificate issuance and readback. Live primary HTTP acceptance is separate.
+- The existing graduation browser journey now reads back the transcript issued by the registrar through Learner 360, downloads its real PDF and checks that a second student does not see it. No new setup data or product fixtures were added. Verify mixed-program browser outcomes and real badge/certificate issuance and readback. Live primary HTTP acceptance is separate.
 
 ## References
 
