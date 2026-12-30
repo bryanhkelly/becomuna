@@ -22,6 +22,29 @@ export interface NamedEnrollment {
   mode: string;
 }
 
+/** Exact record identities carried by a handoff from People, a Class or a site program. */
+export type StaffEnrollmentFilter = {
+  personId?: string;
+  classId?: string;
+  deploymentId?: string;
+};
+
+export function hasStaffEnrollmentFilter(filter: StaffEnrollmentFilter) {
+  return Boolean(filter.personId || filter.classId || filter.deploymentId);
+}
+
+/** Filter the authorized staff collection by identities, never by names. */
+export function matchingStaffEnrollments<
+  T extends { personId: string; classId: string; deploymentId: string },
+>(items: readonly T[], filter: StaffEnrollmentFilter): T[] {
+  return items.filter(
+    (item) =>
+      (!filter.personId || item.personId === filter.personId) &&
+      (!filter.classId || item.classId === filter.classId) &&
+      (!filter.deploymentId || item.deploymentId === filter.deploymentId),
+  );
+}
+
 /** Class enrollments of the site's learners, which the API already names. */
 export function siteEnrollments(
   items: readonly {

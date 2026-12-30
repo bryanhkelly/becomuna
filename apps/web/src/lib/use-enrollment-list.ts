@@ -1,12 +1,16 @@
 import { useState } from 'react';
+import { iterateCollection, type paths } from '@becomuna/sdk';
 import { apiHeaders, unwrap } from './api.js';
 import { useApiContext } from './api-context.js';
 import { useMyProgramEnrollments } from './enrollment-queries.js';
 import {
+  hasStaffEnrollmentFilter,
+  matchingStaffEnrollments,
   namedEnrollments,
   readsSiteEnrollments,
   siteEnrollments,
   type NamedEnrollment,
+  type StaffEnrollmentFilter,
 } from './enrollment-rows.js';
 import { useFamilyClasses } from './family-queries.js';
 import { queryView } from './page-state.js';
@@ -16,36 +20,60 @@ import { useSession } from './session.js';
 interface EnrollmentPage {
   items: NamedEnrollment[];
   nextCursor: string | null;
+  complete?: boolean;
 }
+
+type StaffEnrollment =
+  paths['/api/v1/organizations/{organizationId}/class-enrollments']['get']['responses'][200]['content']['application/json']['items'][number];
 
 /**
  * The class enrollments the Enrollment page lists, a page at a time: for staff,
  * everyone's in the workspace they chose; for anyone else, their own and those of
  * the learners they support.
  */
-export function useEnrollmentList() {
+export function useEnrollmentList(filter: StaffEnrollmentFilter = {}) {
   const { context, client } = useApiContext();
   const { scopeKey, session } = useSession();
   const organizationId = session?.workspace.organizationId ?? '';
   const headers = apiHeaders(context);
   const staff = readsSiteEnrollments(session);
+  const filtered = staff && hasStaffEnrollmentFilter(filter);
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors.at(-1);
   const page = { limit: 50, ...(cursor ? { cursor } : {}) };
   const site = useSdkQuery<EnrollmentPage | null>(
-    `${scopeKey}:site-enrollments:${staff}:${cursor ?? 'first'}`,
+    `${scopeKey}:site-enrollments:${staff}:${JSON.stringify(filter)}:${cursor ?? 'first'}`,
     async (signal) => {
       if (!staff) return null;
-      const result = unwrap(
-        await client.GET(
-          '/api/v1/organizations/{organizationId}/class-enrollments',
-          {
-            headers,
-            signal,
-            params: { path: { organizationId }, query: page },
-          },
-        ),
-      );
+      const readPage = async (query: { limit: number; cursor?: string }) =>
+        unwrap(
+          await client.GET(
+            '/api/v1/organizations/{organizationId}/class-enrollments',
+            {
+              headers,
+              signal,
+              params: { path: { organizationId }, query },
+            },
+          ),
+        );
+      if (filtered) {
+        // Applying the filter to one arbitrary staff page could hide the
+        // selected person's placements. Traverse the authorized collection;
+        // retain the SDK's completeness result instead of claiming absence.
+        const collection = await iterateCollection<StaffEnrollment>(
+          (after) =>
+            readPage({ limit: 99, ...(after ? { cursor: after } : {}) }),
+          { signal },
+        );
+        return {
+          items: siteEnrollments(
+            matchingStaffEnrollments(collection.items, filter),
+          ),
+          nextCursor: null,
+          complete: collection.complete,
+        };
+      }
+      const result = await readPage(page);
       return {
         items: siteEnrollments(result.items),
         nextCursor: result.nextCursor,
@@ -80,23 +108,33 @@ export function useEnrollmentList() {
       );
   const nextCursor = query.data?.nextCursor;
   const loading = 'Loading class enrollments...';
+  const incomplete = filtered && site.data?.complete === false;
+  const state = naming
+    ? ({ kind: 'loading', message: loading } as const)
+    : incomplete && !items.length
+      ? ({
+          kind: 'error',
+          message:
+            'The enrollment collection is incomplete. Matching enrollments may exist beyond the records loaded.',
+        } as const)
+      : queryView(query, loading);
   return {
     staff,
     items,
-    state: naming
-      ? ({ kind: 'loading', message: loading } as const)
-      : queryView(query, loading),
+    filtered,
+    incomplete,
+    state,
     refetch: query.refetch,
     refresh: () => {
       for (const read of staff ? [site] : [own, programs, classes])
         void read.refetch().catch(() => undefined);
     },
     paging: {
-      page: cursors.length + 1,
-      ...(!query.loading && cursors.length
+      page: filtered ? 1 : cursors.length + 1,
+      ...(!filtered && !query.loading && cursors.length
         ? { onPreviousPage: () => setCursors((all) => all.slice(0, -1)) }
         : {}),
-      ...(!query.loading && nextCursor
+      ...(!filtered && !query.loading && nextCursor
         ? { onNextPage: () => setCursors((all) => [...all, nextCursor]) }
         : {}),
     },

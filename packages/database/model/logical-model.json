@@ -51039,7 +51039,7 @@
     "guardian_requests": {
       "domain": "01 Foundation",
       "meaning": "A child's or teenager's request that a parent or guardian approve their account, sent to the email they gave",
-      "introduced_by_forward": "0249-child-and-teen-accounts.sql",
+      "introduced_by_forward": "0250-child-and-teen-accounts.sql",
       "columns": [
         {
           "name": "id",
@@ -51167,7 +51167,7 @@
     "program_approvals": {
       "domain": "03 LMS and participation",
       "meaning": "A parent's or guardian's decision on one program a minor asks to join",
-      "introduced_by_forward": "0249-child-and-teen-accounts.sql",
+      "introduced_by_forward": "0250-child-and-teen-accounts.sql",
       "columns": [
         {
           "name": "id",

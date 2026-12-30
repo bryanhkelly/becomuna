@@ -27,6 +27,7 @@ import { runGradebookJourney } from './gradebook-browser-journey.mjs';
 import { runGraduationJourney } from './graduation-browser-journey.mjs';
 import { runMinorAccountsJourney } from './minor-accounts-browser-journey.mjs';
 import { runLocationJourney } from './location-browser-journey.mjs';
+import { runWebsiteFileJourney } from './website-file-browser-journey.mjs';
 
 // Reuse the migrated, seeded CI database and the shared native-auth fixtures.
 // Never run against a deployment or a shared database.
@@ -708,7 +709,7 @@ try {
     await page.getByRole('heading', { name: 'Sign in to Becomuna' }).waitFor();
     const learner = syntheticNativePersonas[0];
     await page
-      .getByLabel('Email address')
+      .getByLabel('Email or username')
       .fill(syntheticNativeEmail(learner.personId));
     await page.getByLabel('Password', { exact: true }).fill(accessCode);
     for (const [action, heading] of [
@@ -1419,6 +1420,68 @@ try {
           });
         }
       }
+      // Follow an actual person-to-enrollment handoff using the enrollment
+      // that the registrar just persisted through the canonical API.
+      const jordanId = '10000010-0000-4000-8000-000000000010';
+      await requester.goto(
+        new URL(
+          '/organizations/' +
+            harbor +
+            '/people/' +
+            jordanId +
+            '?section=learning',
+          webUrl,
+        ).toString(),
+      );
+      await assertWorkspace(requester);
+      await requester
+        .getByRole('link', { name: 'Admit or enroll Jordan', exact: true })
+        .click();
+      await requester.waitForURL(
+        (url) =>
+          appPath(url) === '/enrollments' &&
+          recordId(url.searchParams.get('personId') ?? '') === jordanId,
+      );
+      const filteredTable = requester.getByRole('table', {
+        name: 'Class enrollments',
+      });
+      const assertJordanOnly = async () => {
+        await filteredTable
+          .getByRole('row')
+          .filter({ hasText: 'Jordan Rivers' })
+          .filter({ hasText: 'Young makers lab' })
+          .waitFor();
+        const rows = await filteredTable.locator('tbody tr').allTextContents();
+        assert.ok(rows.length > 0);
+        assert.ok(rows.every((row) => row.includes('Jordan Rivers')));
+      };
+      await requester
+        .getByText(
+          'Showing enrollments matching the selected learner, class or site program.',
+          { exact: true },
+        )
+        .waitFor();
+      await assertJordanOnly();
+      await requester.reload();
+      await assertWorkspace(requester);
+      await assertJordanOnly();
+      await requester
+        .getByRole('link', { name: 'Show all enrollments', exact: true })
+        .click();
+      await requester.waitForURL(
+        (url) => appPath(url) === '/enrollments' && !url.search,
+      );
+      await requester
+        .getByText(
+          'Everyone enrolled in your classes, current enrollments first.',
+          { exact: true },
+        )
+        .waitFor();
+      coverage.push({
+        persona: 'registrar',
+        destination: '/enrollments?personId=...',
+        check: 'person-to-enrollment-filter-reload-clear',
+      });
       coverage.push({
         persona: 'registrar and site-leader',
         destination: '/enrollments',
@@ -3944,6 +4007,19 @@ try {
           check: 'website-studio-save-reload',
         });
         visited.add(websiteDestination);
+        // A complete website from its files, for more than the studio writes.
+        await runWebsiteFileJourney({
+          page: studioPage,
+          webUrl,
+          destination: websiteDestination,
+          design: 'Atlas',
+        });
+        await inspect(studioPage, 'Website file', 1440);
+        coverage.push({
+          persona: persona.key,
+          destination: websiteDestination,
+          check: 'website-file-save-reload',
+        });
         const created = await opened.client.POST(
           '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches',
           {

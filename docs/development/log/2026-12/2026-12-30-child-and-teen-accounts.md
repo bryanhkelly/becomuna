@@ -9,7 +9,7 @@ Date: 2026-12-30. Product-owner directed: ask for a birthday, have a child under
 - **Joining a program**: someone under 18 who applies or registers themself first asks their parent. The database refuses the application or enrollment until the parent approves. A parent or staff member acting for them is not affected.
 - **Sign-in** takes a child's username in place of an email.
 - **Limits for a declared minor**: no change of birth date, no purchases, no site of their own and no role other than learner.
-- Migration `0249-child-and-teen-accounts` is release first. Brentwood `97df8de0` adds the birthday and ask-a-parent steps, the parent's email field and the username label.
+- Migration `0250-child-and-teen-accounts` is release first. Brentwood `76e98164` adds the birthday and ask-a-parent steps, the parent's email field and the username label, and keeps the calendar's per-day add button off phones.
 - The public privacy notice and terms describe this.
 
 ## Verification
@@ -17,17 +17,22 @@ Date: 2026-12-30. Product-owner directed: ask for a birthday, have a child under
 - `minor-accounts.test.ts` runs the whole journey through the API: refusals by age, one email per request, a stranger who sees and decides nothing, approval and refusal, the child's sign-in, reset and closing, and a teenager who applies only after approval.
 - `minor-accounts-browser-journey.mjs` runs it in the production build with email written to a local file, at 390 and 1440 pixels, with no blocking accessibility problem.
 - `sign-up-age.test.ts` covers the birthdays on each boundary.
+- The operation evidence check now takes a 422 as the refused request of a command that needs no sign-in, because such a command has nobody to refuse. `requestChildAccount` is one.
 
 ## Limitations
 
-- Between the API release and the migration, account sign-up and My Family's requests answer with an error. Registration by adults is unaffected.
+- Between the API release and the migration, a few minutes, account sign-up and My Family's requests answered with an error.
 - An emailed approval shows control of an address. Stronger proof that the person is a parent can be added at the parent's decision; whether the law of a given place requires it needs legal advice.
 - A teenager cannot correct a mistyped parent's email from their own account yet.
 - Only a birth date the person or their parent gave makes someone a minor here. A learner a school added keeps the school's own rules.
 
+## Primary
+
+`0250-child-and-teen-accounts` was applied to primary `becomuna_v1` at 2026-12-30 04:12:52 UTC, after `0249-alerts-name-the-sender` and with API release `dc2bacd0` live, as the product owner authorized ("Yes yes"). The artifact checksum was verified in the same transaction. The ledger read back 250 rows (model `87a430c76fd5c28d148096b5ce9fa6452571fd4777ed34af60f1728ade31a540`, schema `94e444f4b409ac5195b7eaca97df3f1c438a41db794e4e5a88b54cba676b8ae2`), the eight triggers exist, and the application role cannot read either table. The live API reports ready, refuses the new reads without a sign-in and refuses a sign-up by someone under 13.
+
 ## Remaining work
 
-- Apply `0249` to primary after `0248`, with the product owner's authorization, once its API release is live.
+- Let a teenager correct a mistyped parent's email: `0252-parent-email-and-full-name-search`.
 
 ## References
 

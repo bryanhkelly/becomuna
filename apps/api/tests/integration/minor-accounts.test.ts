@@ -95,10 +95,32 @@ void test(
         givenName: 'Teo',
         familyName: 'Ortiz',
         birthDate: yearsAgo(15),
-        guardianEmail: PARENT,
+        guardianEmail: 'rosq@example.test',
       });
       await mailbox.codeFor('');
       assert.match(mailbox.sent.at(-1)?.text ?? '', /cannot join a program/);
+
+      // The teenager corrects the mistyped address. The new one gets one email,
+      // and only a parent who is not the teenager can be named.
+      const parentRequest = async () =>
+        (await client.GET('/api/v1/me/parent-request')).data?.request;
+      const correct = (guardianEmail: string) =>
+        client.PUT('/api/v1/me/parent-request', { body: { guardianEmail } });
+      const toParent = () =>
+        mailbox.sent.filter(
+          (message) => message.to === PARENT && /Teo/.test(message.subject),
+        ).length;
+      as(teen);
+      assert.deepEqual(await parentRequest(), {
+        guardianEmail: 'rosq@example.test',
+        declined: false,
+      });
+      assert.equal(await status(correct('Teo@example.test')), 422);
+      assert.equal(await status(correct('Rosa@example.test')), 200);
+      assert.equal(await status(correct(PARENT)), 200);
+      await mailbox.codeFor('');
+      assert.equal(toParent(), 1);
+      assert.equal((await parentRequest())?.guardianEmail, PARENT);
 
       // The teenager cannot apply, become an adult, or decide for themself.
       const apply = (key: string) =>
@@ -175,6 +197,8 @@ void test(
       });
       as(stranger);
       assert.deepEqual(await requests(), []);
+      assert.equal(await parentRequest(), null);
+      assert.equal(await status(correct('someone@example.test')), 422);
       assert.equal(
         await status(
           decide(childRequest, {
@@ -188,6 +212,23 @@ void test(
       assert.equal((await approvals())?.needsApproval, false);
       assert.equal(await ofClass(), null);
       assert.equal(await status(requestProgram()), 422);
+
+      // The teenager asks someone who declines, then asks the parent again.
+      as(teen);
+      assert.equal(await status(correct('stranger@example.test')), 200);
+      as(stranger);
+      const misdirected = (await requests())[0];
+      assert.equal(misdirected?.givenName, 'Teo');
+      assert.equal(
+        await status(decide(misdirected.requestId, { decision: 'declined' })),
+        200,
+      );
+      as(teen);
+      assert.equal((await parentRequest())?.declined, true);
+      assert.equal(await status(correct(PARENT)), 200);
+      assert.equal((await parentRequest())?.declined, false);
+      as(stranger);
+      assert.deepEqual(await requests(), []);
 
       // The parent signs up with that address and finds all three.
       const parent = await createAccount(api, mailbox, {
@@ -313,6 +354,9 @@ void test(
       assert.equal(await status(decideProgram(approvalId, 'approved')), 200);
       as(teen);
       assert.equal((await approvals())?.guardianLinked, true);
+      // Once a parent has agreed, the teenager cannot name another.
+      assert.equal(await parentRequest(), null);
+      assert.equal(await status(correct('other@example.test')), 422);
       const applied = await apply('teo-approved');
       assert.equal(applied.response.status, 200, JSON.stringify(applied.error));
       // The school receives the birth date the teenager gave.
@@ -328,6 +372,8 @@ void test(
       api.credentials.replace('');
       for (const sent of [
         client.GET('/api/v1/me/guardian-requests'),
+        client.GET('/api/v1/me/parent-request'),
+        correct('other@example.test'),
         client.GET('/api/v1/me/child-sign-ins'),
         client.GET('/api/v1/me/program-approvals'),
         requestProgram(),

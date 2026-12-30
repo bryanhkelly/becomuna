@@ -1551,8 +1551,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     );
     assert.equal(publication.response.status, 200);
     const publicationId = text(publication.data, 'id');
-    // The organization's own name is held by another of its websites, so this
-    // one is given the longer address.
+    // It is not made from a template, so it is given no default address.
     const defaultAddress = async () => {
       const read = await client.GET(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/address',
@@ -1564,7 +1563,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       assert.equal(read.response.status, 200);
       return read.data?.siteAddress;
     };
-    assert.equal(await defaultAddress(), 'harbor-ws06--main.platform.example');
+    assert.equal(await defaultAddress(), null);
     const publicationReplay = await client.POST(
       '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/publication',
       {
@@ -1575,8 +1574,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     );
     assert.equal(publicationReplay.response.status, 200);
     assert.equal(text(publicationReplay.data, 'id'), publicationId);
-    // Publishing again keeps the address.
-    assert.equal(await defaultAddress(), 'harbor-ws06--main.platform.example');
+    assert.equal(await defaultAddress(), null);
     assert.equal(
       scalar('SELECT count(*) FROM enrollments'),
       enrollmentsBeforePublication,
@@ -1648,10 +1646,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     assert.equal(siteDomains.data?.target, 'sites.platform.example');
     assert.deepEqual(
       siteDomains.data?.items.map((item) => [item.hostname, item.state]),
-      [
-        ['harbor-ws06--main.platform.example', 'active'],
-        ['harbor-launch.example.test', 'active'],
-      ],
+      [['harbor-launch.example.test', 'active']],
     );
     // A site gets only its own names, and only one no other website holds.
     domainAnswer = 'failed';
@@ -1674,18 +1669,23 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       assert.equal(refused.response.status, 422, name);
     }
     domainAnswer = 'active';
-    const openedByDefaultAddress = await createBecomunaClient({
-      baseUrl: api.baseUrl,
-    }).GET('/api/v1/public/websites/{hostname}', {
-      params: { path: { hostname: 'harbor-ws06--main.platform.example' } },
-    });
-    assert.equal(openedByDefaultAddress.response.status, 200);
-    assert.equal(openedByDefaultAddress.data?.revisionId, revisionId);
+    // Both addresses stay closed: only a website made from a template opens at
+    // a school's own address. The address on Becomuna still shows its facts.
+    assert.equal(await defaultAddress(), null);
+    for (const hostname of [
+      'harbor-ws06--main.platform.example',
+      'harbor-launch.example.test',
+    ]) {
+      const closed = await client.GET('/api/v1/public/websites/{hostname}', {
+        params: { path: { hostname } },
+      });
+      assert.equal(closed.response.status, 404, hostname);
+    }
     // A page on the site's own domain may read the public website, and no
     // other route.
     const crossSite = await app.inject({
       method: 'GET',
-      url: '/api/v1/public/websites/harbor-launch.example.test',
+      url: `/api/v1/public/websites/${includedAddress}`,
       headers: { origin: 'https://harbor-launch.example.test' },
     });
     assert.equal(crossSite.statusCode, 200);
@@ -1701,7 +1701,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     );
     const publishedMedia = await client.GET(
       '/api/v1/public/websites/{hostname}',
-      { params: { path: { hostname: 'harbor-launch.example.test' } } },
+      { params: { path: { hostname: includedAddress } } },
     );
     assert.equal(publishedMedia.response.status, 200);
     assert.equal(
@@ -1731,7 +1731,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     );
     const publicOfferings = await client.GET(
       '/api/v1/public/websites/{hostname}/offerings',
-      { params: { path: { hostname: 'harbor-launch.example.test' } } },
+      { params: { path: { hostname: includedAddress } } },
     );
     const unknownOfferings = await client.GET(
       '/api/v1/public/websites/{hostname}/offerings',
@@ -1748,7 +1748,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     ownerZone("'America/Chicago'");
     const zonedOfferings = await client.GET(
       '/api/v1/public/websites/{hostname}/offerings',
-      { params: { path: { hostname: 'harbor-launch.example.test' } } },
+      { params: { path: { hostname: includedAddress } } },
     );
     ownerZone('NULL');
     assert.equal(zonedOfferings.data?.timeZone, 'America/Chicago');
@@ -2092,7 +2092,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     const anonymousClient = createBecomunaClient({
       baseUrl: api.baseUrl,
     });
-    const eventHost = 'harbor-launch.example.test';
+    const eventHost = includedAddress;
     const publicEvents = await anonymousClient.GET(
       '/api/v1/public/websites/{hostname}/events',
       { params: { path: { hostname: eventHost } } },
@@ -2198,7 +2198,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     );
     const anonymousWebsite = await app.inject({
       method: 'GET',
-      url: '/api/v1/public/websites/harbor-launch.example.test',
+      url: `/api/v1/public/websites/${includedAddress}`,
     });
     assert.equal(anonymousWebsite.statusCode, 200);
     // Exercise the institutional publication acceptance probe over real HTTP
@@ -2231,25 +2231,10 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       });
       return { code, stdout, stderr };
     };
-    const verified = await probe('harbor-launch.example.test', websiteId);
-    assert.equal(verified.code, 0, verified.stderr);
-    assert.deepEqual(JSON.parse(verified.stdout), {
-      apiOrigin: api.baseUrl,
-      hostname: 'harbor-launch.example.test',
-      websiteId,
-      publicationId,
-      revisionId,
-      revision: publishedMedia.data?.revision,
-      publishedAt: publishedMedia.data?.publishedAt,
-      status: 'publication_readback_verified',
-    });
-    const wrongIdentity = await probe(
-      'harbor-launch.example.test',
-      randomUUID(),
-    );
-    assert.notEqual(wrongIdentity.code, 0);
-    assert.match(wrongIdentity.stderr, /Unexpected website identity/);
-    assert.equal(wrongIdentity.stdout, '');
+    // The success case is in website-template-install.test.ts.
+    const untemplated = await probe('harbor-launch.example.test', websiteId);
+    assert.notEqual(untemplated.code, 0);
+    assert.match(untemplated.stderr, /No accessible publication/);
     const unknownHost = await probe(
       'unknown-publication.example.test',
       websiteId,
@@ -2278,7 +2263,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     assert.deepEqual(revokeProfileReplay.data, revokeProfile.data);
     const afterProfessionalWithdrawal = await client.GET(
       '/api/v1/public/websites/{hostname}',
-      { params: { path: { hostname: 'harbor-launch.example.test' } } },
+      { params: { path: { hostname: includedAddress } } },
     );
     assert.equal(afterProfessionalWithdrawal.response.status, 200);
     assert.deepEqual(afterProfessionalWithdrawal.data?.content, publicContent);
@@ -2314,7 +2299,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     );
     const afterConsentWithdrawal = await client.GET(
       '/api/v1/public/websites/{hostname}',
-      { params: { path: { hostname: 'harbor-launch.example.test' } } },
+      { params: { path: { hostname: includedAddress } } },
     );
     assert.equal(afterConsentWithdrawal.response.status, 200);
     assert.equal(
@@ -2678,7 +2663,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     const withdrawnPublic = await client.GET(
       '/api/v1/public/websites/{hostname}',
       {
-        params: { path: { hostname: 'harbor-launch.example.test' } },
+        params: { path: { hostname: includedAddress } },
       },
     );
     assert.equal(withdrawnPublic.response.status, 404);
@@ -2781,15 +2766,18 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       )?.code,
       'not_found',
     );
-    // Commercial state is created only through the authenticated API. The
-    // existing disposable identities receive explicit organization finance
-    // roles here; no purchase, listing, price, or license is pre-seeded.
-    const distributor = 'f1000000-0000-4000-8000-000000000003';
-    const distributorHeaders = { 'X-Becomuna-Organization': distributor };
-    const buyerHeaders = { 'X-Becomuna-Organization': IDS.otherOrganization };
-    adminPsql(
-      DATABASE,
-      `INSERT INTO entity_refs(id,organization_id,kind)
+    // The commercial journey is its own function: as one body the test is too
+    // long for the type checker's control flow analysis when ESLint runs it.
+    const commercialJourney = async () => {
+      // Commercial state is created only through the authenticated API. The
+      // existing disposable identities receive explicit organization finance
+      // roles here; no purchase, listing, price, or license is pre-seeded.
+      const distributor = 'f1000000-0000-4000-8000-000000000003';
+      const distributorHeaders = { 'X-Becomuna-Organization': distributor };
+      const buyerHeaders = { 'X-Becomuna-Organization': IDS.otherOrganization };
+      adminPsql(
+        DATABASE,
+        `INSERT INTO entity_refs(id,organization_id,kind)
            VALUES(gen_random_uuid(),'${distributor}','organization');
          INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
            SELECT gen_random_uuid(),v.person_id,r.id,e.id,now()
@@ -2801,185 +2789,189 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
            ) v(person_id,organization_id,role_code)
            JOIN roles r ON r.code=v.role_code
            JOIN entity_refs e ON e.organization_id=v.organization_id AND e.kind='organization';`,
-    );
-    await signIn('staff-a');
-    const wholesale = await client.POST('/api/v1/offerings/publications', {
-      headers: harborHeaders,
-      body: {
-        operationId: IDS.operation,
-        programTitle: 'Institutional curriculum licensing',
-        offeringTitle: 'Community practice license',
-        description: 'Published curriculum for institutional distribution.',
-        revision: 1,
-        creditEligible: false,
-        courseVersionIds: [localCourseVersionId],
-        idempotencyKey: 'ws06-marketplace-offering',
-      },
-    });
-    assert.equal(
-      wholesale.response.status,
-      200,
-      JSON.stringify(wholesale.error),
-    );
-    const wholesaleVersion = text(wholesale.data, 'offeringVersionId');
-    const pricePath = {
-      organizationId: IDS.organization,
-      offeringVersionId: wholesaleVersion,
-    };
-    const price = await client.POST(
-      '/api/v1/organizations/{organizationId}/offering-versions/{offeringVersionId}/prices',
-      {
-        params: { path: pricePath },
+      );
+      await signIn('staff-a');
+      const wholesale = await client.POST('/api/v1/offerings/publications', {
         headers: harborHeaders,
         body: {
-          amount: '0.00',
-          currency: 'USD',
-          validFrom: null,
-          idempotencyKey: 'ws06-marketplace-price',
+          operationId: IDS.operation,
+          programTitle: 'Institutional curriculum licensing',
+          offeringTitle: 'Community practice license',
+          description: 'Published curriculum for institutional distribution.',
+          revision: 1,
+          creditEligible: false,
+          courseVersionIds: [localCourseVersionId],
+          idempotencyKey: 'ws06-marketplace-offering',
         },
-      },
-    );
-    assert.equal(price.response.status, 200, JSON.stringify(price.error));
-    const priceId = text(price.data, 'priceId');
-    const priceRead = await client.GET(
-      '/api/v1/organizations/{organizationId}/offering-versions/{offeringVersionId}/prices',
-      { params: { path: pricePath }, headers: harborHeaders },
-    );
-    assert.equal(priceRead.response.status, 200);
-    assert.equal(priceRead.data?.items[0]?.priceId, priceId);
-    const listing = await client.POST(
-      '/api/v1/organizations/{organizationId}/curriculum-listings',
-      {
-        params: { path: { organizationId: IDS.organization } },
-        headers: harborHeaders,
-        body: {
-          distributorId: distributor,
-          courseVersionId: localCourseVersionId,
-          offeringVersionId: wholesaleVersion,
-          priceId,
-          mandateValidTo: null,
-          licenseValidTo: null,
-          revenueShareAgreementId: null,
-          idempotencyKey: 'ws06-marketplace-listing',
+      });
+      assert.equal(
+        wholesale.response.status,
+        200,
+        JSON.stringify(wholesale.error),
+      );
+      const wholesaleVersion = text(wholesale.data, 'offeringVersionId');
+      const pricePath = {
+        organizationId: IDS.organization,
+        offeringVersionId: wholesaleVersion,
+      };
+      const price = await client.POST(
+        '/api/v1/organizations/{organizationId}/offering-versions/{offeringVersionId}/prices',
+        {
+          params: { path: pricePath },
+          headers: harborHeaders,
+          body: {
+            amount: '0.00',
+            currency: 'USD',
+            validFrom: null,
+            idempotencyKey: 'ws06-marketplace-price',
+          },
         },
-      },
-    );
-    assert.equal(listing.response.status, 200, JSON.stringify(listing.error));
-    const agreementId = text(listing.data, 'agreementId');
-    assert.equal(listing.data?.state, 'draft');
-    const buyerPath = { organizationId: IDS.otherOrganization };
-    await signIn('outsider');
-    const undisclosed = await client.GET(
-      '/api/v1/organizations/{organizationId}/curriculum-marketplace',
-      { params: { path: buyerPath }, headers: buyerHeaders },
-    );
-    assert.equal(undisclosed.response.status, 200);
-    assert.equal(
-      undisclosed.data?.items.some((item) => item.listingId === agreementId),
-      false,
-    );
-    const unauthorizedPrice = await client.GET(
-      '/api/v1/organizations/{organizationId}/offering-versions/{offeringVersionId}/prices',
-      { params: { path: pricePath }, headers: buyerHeaders },
-    );
-    assert.equal(unauthorizedPrice.response.status, 404);
-    await signIn('finance-a');
-    const acceptedListing = await client.POST(
-      '/api/v1/organizations/{organizationId}/curriculum-listings/{agreementId}/acceptance',
-      {
-        params: { path: { organizationId: distributor, agreementId } },
-        headers: distributorHeaders,
-      },
-    );
-    assert.equal(
-      acceptedListing.response.status,
-      200,
-      JSON.stringify(acceptedListing.error),
-    );
-    await signIn('outsider');
-    const marketplace = await client.GET(
-      '/api/v1/organizations/{organizationId}/curriculum-marketplace',
-      { params: { path: buyerPath }, headers: buyerHeaders },
-    );
-    assert.equal(marketplace.response.status, 200);
-    assert.ok(
-      marketplace.data?.items.some(
-        (item) =>
-          item.listingId === agreementId &&
-          item.courseVersionId === localCourseVersionId &&
-          item.priceId === priceId,
-      ),
-    );
-    const purchaseBody = {
-      agreementId,
-      priceId,
-      idempotencyKey: 'ws06-marketplace-purchase',
-    };
-    const purchase = await client.POST(
-      '/api/v1/organizations/{organizationId}/curriculum-purchases',
-      {
-        params: { path: buyerPath },
-        headers: buyerHeaders,
-        body: purchaseBody,
-      },
-    );
-    assert.equal(purchase.response.status, 200, JSON.stringify(purchase.error));
-    const orderId = text(purchase.data, 'orderId');
-    const lineId = text(purchase.data, 'lineId');
-    const purchaseReplay = await client.POST(
-      '/api/v1/organizations/{organizationId}/curriculum-purchases',
-      {
-        params: { path: buyerPath },
-        headers: buyerHeaders,
-        body: purchaseBody,
-      },
-    );
-    assert.deepEqual(purchaseReplay.data, purchase.data);
-    const fulfillmentBody = {
-      lineId,
-      idempotencyKey: 'ws06-marketplace-fulfill',
-    };
-    const buyerFulfillment = await client.POST(
-      '/api/v1/organizations/{organizationId}/curriculum-purchases/{orderId}/fulfillment',
-      {
-        params: { path: { ...buyerPath, orderId } },
-        headers: buyerHeaders,
-        body: fulfillmentBody,
-      },
-    );
-    assert.equal(buyerFulfillment.response.status, 404);
-    await signIn('finance-a');
-    const fulfilled = await client.POST(
-      '/api/v1/organizations/{organizationId}/curriculum-purchases/{orderId}/fulfillment',
-      {
-        params: { path: { organizationId: distributor, orderId } },
-        headers: distributorHeaders,
-        body: fulfillmentBody,
-      },
-    );
-    assert.equal(
-      fulfilled.response.status,
-      200,
-      JSON.stringify(fulfilled.error),
-    );
-    const licenseId = text(fulfilled.data, 'licenseId');
-    await signIn('outsider');
-    const acquired = await client.GET(
-      '/api/v1/organizations/{organizationId}/acquired-curriculum',
-      { params: { path: buyerPath }, headers: buyerHeaders },
-    );
-    assert.equal(acquired.response.status, 200);
-    assert.ok(
-      acquired.data?.items.some(
-        (item) =>
-          item.licenseId === licenseId &&
-          item.courseVersionId === localCourseVersionId &&
-          item.licenseEffective,
-      ),
-    );
-    assert.equal(
-      scalar(
-        `SELECT count(*) FROM purchase_fulfillments pf
+      );
+      assert.equal(price.response.status, 200, JSON.stringify(price.error));
+      const priceId = text(price.data, 'priceId');
+      const priceRead = await client.GET(
+        '/api/v1/organizations/{organizationId}/offering-versions/{offeringVersionId}/prices',
+        { params: { path: pricePath }, headers: harborHeaders },
+      );
+      assert.equal(priceRead.response.status, 200);
+      assert.equal(priceRead.data?.items[0]?.priceId, priceId);
+      const listing = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-listings',
+        {
+          params: { path: { organizationId: IDS.organization } },
+          headers: harborHeaders,
+          body: {
+            distributorId: distributor,
+            courseVersionId: localCourseVersionId,
+            offeringVersionId: wholesaleVersion,
+            priceId,
+            mandateValidTo: null,
+            licenseValidTo: null,
+            revenueShareAgreementId: null,
+            idempotencyKey: 'ws06-marketplace-listing',
+          },
+        },
+      );
+      assert.equal(listing.response.status, 200, JSON.stringify(listing.error));
+      const agreementId = text(listing.data, 'agreementId');
+      assert.equal(listing.data?.state, 'draft');
+      const buyerPath = { organizationId: IDS.otherOrganization };
+      await signIn('outsider');
+      const undisclosed = await client.GET(
+        '/api/v1/organizations/{organizationId}/curriculum-marketplace',
+        { params: { path: buyerPath }, headers: buyerHeaders },
+      );
+      assert.equal(undisclosed.response.status, 200);
+      assert.equal(
+        undisclosed.data?.items.some((item) => item.listingId === agreementId),
+        false,
+      );
+      const unauthorizedPrice = await client.GET(
+        '/api/v1/organizations/{organizationId}/offering-versions/{offeringVersionId}/prices',
+        { params: { path: pricePath }, headers: buyerHeaders },
+      );
+      assert.equal(unauthorizedPrice.response.status, 404);
+      await signIn('finance-a');
+      const acceptedListing = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-listings/{agreementId}/acceptance',
+        {
+          params: { path: { organizationId: distributor, agreementId } },
+          headers: distributorHeaders,
+        },
+      );
+      assert.equal(
+        acceptedListing.response.status,
+        200,
+        JSON.stringify(acceptedListing.error),
+      );
+      await signIn('outsider');
+      const marketplace = await client.GET(
+        '/api/v1/organizations/{organizationId}/curriculum-marketplace',
+        { params: { path: buyerPath }, headers: buyerHeaders },
+      );
+      assert.equal(marketplace.response.status, 200);
+      assert.ok(
+        marketplace.data?.items.some(
+          (item) =>
+            item.listingId === agreementId &&
+            item.courseVersionId === localCourseVersionId &&
+            item.priceId === priceId,
+        ),
+      );
+      const purchaseBody = {
+        agreementId,
+        priceId,
+        idempotencyKey: 'ws06-marketplace-purchase',
+      };
+      const purchase = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-purchases',
+        {
+          params: { path: buyerPath },
+          headers: buyerHeaders,
+          body: purchaseBody,
+        },
+      );
+      assert.equal(
+        purchase.response.status,
+        200,
+        JSON.stringify(purchase.error),
+      );
+      const orderId = text(purchase.data, 'orderId');
+      const lineId = text(purchase.data, 'lineId');
+      const purchaseReplay = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-purchases',
+        {
+          params: { path: buyerPath },
+          headers: buyerHeaders,
+          body: purchaseBody,
+        },
+      );
+      assert.deepEqual(purchaseReplay.data, purchase.data);
+      const fulfillmentBody = {
+        lineId,
+        idempotencyKey: 'ws06-marketplace-fulfill',
+      };
+      const buyerFulfillment = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-purchases/{orderId}/fulfillment',
+        {
+          params: { path: { ...buyerPath, orderId } },
+          headers: buyerHeaders,
+          body: fulfillmentBody,
+        },
+      );
+      assert.equal(buyerFulfillment.response.status, 404);
+      await signIn('finance-a');
+      const fulfilled = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-purchases/{orderId}/fulfillment',
+        {
+          params: { path: { organizationId: distributor, orderId } },
+          headers: distributorHeaders,
+          body: fulfillmentBody,
+        },
+      );
+      assert.equal(
+        fulfilled.response.status,
+        200,
+        JSON.stringify(fulfilled.error),
+      );
+      const licenseId = text(fulfilled.data, 'licenseId');
+      await signIn('outsider');
+      const acquired = await client.GET(
+        '/api/v1/organizations/{organizationId}/acquired-curriculum',
+        { params: { path: buyerPath }, headers: buyerHeaders },
+      );
+      assert.equal(acquired.response.status, 200);
+      assert.ok(
+        acquired.data?.items.some(
+          (item) =>
+            item.licenseId === licenseId &&
+            item.courseVersionId === localCourseVersionId &&
+            item.licenseEffective,
+        ),
+      );
+      assert.equal(
+        scalar(
+          `SELECT count(*) FROM purchase_fulfillments pf
            JOIN purchase_order_lines pl ON pl.id=pf.line_id
            JOIN purchase_orders po ON po.id=pl.order_id
            JOIN content_licenses cl ON cl.id=pf.content_license_id
@@ -2988,935 +2980,943 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
              AND pl.id='${lineId}' AND pl.curriculum_course_version_id='${localCourseVersionId}'
              AND cl.id='${licenseId}' AND cl.licensee_id='${IDS.otherOrganization}'
              AND cl.status='active'`,
-      ),
-      '1',
-    );
+        ),
+        '1',
+      );
 
-    // Paid commerce uses a separate authored version and commercial terms.
-    // Only the external provider facts below enter through the disposable
-    // harness; orders, invoices, allocations, licenses and earnings are SDK
-    // commands under the existing authenticated runtime role.
-    await signIn('staff-a');
-    // Publish a dedicated, verified learning resource; do not reuse the
-    // unrelated facility evidence or inject curriculum/rights records.
-    const paidFileBytes = Buffer.from('WS06 licensed reading material');
-    const paidFileDigest = createHash('sha256')
-      .update(paidFileBytes)
-      .digest('hex');
-    providerBytes = paidFileBytes;
-    providerType = 'application/pdf';
-    const paidUpload = await client.POST('/api/v1/files/uploads', {
-      headers: harborHeaders,
-      body: {
-        operationId: IDS.operation,
-        contentType: providerType,
-        size: paidFileBytes.length,
-        sha256: paidFileDigest,
-        idempotencyKey: 'ws06-paid-reading-upload',
-      },
-    });
-    assert.equal(
-      paidUpload.response.status,
-      200,
-      JSON.stringify(paidUpload.error),
-    );
-    const paidAssetId = text(paidUpload.data, 'uploadId');
-    const paidUploadParams = {
-      path: { operationId: IDS.operation, uploadId: paidAssetId },
-    };
-    const paidVerified = await client.POST(
-      '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
-      { params: paidUploadParams, headers: harborHeaders },
-    );
-    assert.equal(paidVerified.response.status, 200);
-    const paidActivated = await client.POST(
-      '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
-      { params: paidUploadParams, headers: harborHeaders },
-    );
-    assert.equal(paidActivated.response.status, 200);
-    assert.equal(paidActivated.data?.assetId, paidAssetId);
-    const paidRights = await client.POST('/api/v1/curriculum/rights', {
-      headers: harborHeaders,
-      body: {
-        operationId: IDS.operation,
-        assetId: paidAssetId,
-        idempotencyKey: 'ws06-paid-reading-owner-right',
-      },
-    });
-    assert.equal(paidRights.response.status, 200);
-    const paidDistributionRights = await client.POST(
-      '/api/v1/organizations/{organizationId}/curriculum-distribution-rights',
-      {
-        params: { path: { organizationId: IDS.organization } },
+      // Paid commerce uses a separate authored version and commercial terms.
+      // Only the external provider facts below enter through the disposable
+      // harness; orders, invoices, allocations, licenses and earnings are SDK
+      // commands under the existing authenticated runtime role.
+      await signIn('staff-a');
+      // Publish a dedicated, verified learning resource; do not reuse the
+      // unrelated facility evidence or inject curriculum/rights records.
+      const paidFileBytes = Buffer.from('WS06 licensed reading material');
+      const paidFileDigest = createHash('sha256')
+        .update(paidFileBytes)
+        .digest('hex');
+      providerBytes = paidFileBytes;
+      providerType = 'application/pdf';
+      const paidUpload = await client.POST('/api/v1/files/uploads', {
         headers: harborHeaders,
         body: {
-          distributorId: distributor,
-          assetId: paidAssetId,
-          validTo: null,
-          idempotencyKey: 'ws06-paid-reading-distribution-right',
+          operationId: IDS.operation,
+          contentType: providerType,
+          size: paidFileBytes.length,
+          sha256: paidFileDigest,
+          idempotencyKey: 'ws06-paid-reading-upload',
         },
-      },
-    );
-    assert.equal(
-      paidDistributionRights.response.status,
-      200,
-      JSON.stringify(paidDistributionRights.error),
-    );
-    const paidDraft = await client.POST('/api/v1/curriculum/drafts', {
-      headers: harborHeaders,
-      body: {
-        operationId: IDS.operation,
-        title: 'Paid institutional practice curriculum',
-        code: 'WS06-PAID-PRACTICE',
-        revision: 1,
-        units: [
-          {
-            title: 'Practice',
-            lessons: [
-              {
-                title: 'Applied practice',
-                activities: [
-                  {
-                    title: 'Licensed reading',
-                    kind: 'reading',
-                    assetId: paidAssetId,
-                  },
-                ],
-              },
-            ],
+      });
+      assert.equal(
+        paidUpload.response.status,
+        200,
+        JSON.stringify(paidUpload.error),
+      );
+      const paidAssetId = text(paidUpload.data, 'uploadId');
+      const paidUploadParams = {
+        path: { operationId: IDS.operation, uploadId: paidAssetId },
+      };
+      const paidVerified = await client.POST(
+        '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
+        { params: paidUploadParams, headers: harborHeaders },
+      );
+      assert.equal(paidVerified.response.status, 200);
+      const paidActivated = await client.POST(
+        '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
+        { params: paidUploadParams, headers: harborHeaders },
+      );
+      assert.equal(paidActivated.response.status, 200);
+      assert.equal(paidActivated.data?.assetId, paidAssetId);
+      const paidRights = await client.POST('/api/v1/curriculum/rights', {
+        headers: harborHeaders,
+        body: {
+          operationId: IDS.operation,
+          assetId: paidAssetId,
+          idempotencyKey: 'ws06-paid-reading-owner-right',
+        },
+      });
+      assert.equal(paidRights.response.status, 200);
+      const paidDistributionRights = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-distribution-rights',
+        {
+          params: { path: { organizationId: IDS.organization } },
+          headers: harborHeaders,
+          body: {
+            distributorId: distributor,
+            assetId: paidAssetId,
+            validTo: null,
+            idempotencyKey: 'ws06-paid-reading-distribution-right',
           },
-        ],
-        idempotencyKey: 'ws06-paid-curriculum',
-      },
-    });
-    assert.equal(
-      paidDraft.response.status,
-      200,
-      JSON.stringify(paidDraft.error),
-    );
-    const paidVersion = text(paidDraft.data, 'courseVersionId');
-    const paidReview = await client.POST('/api/v1/curriculum/reviews', {
-      headers: harborHeaders,
-      body: {
-        operationId: IDS.operation,
-        courseVersionId: paidVersion,
-        decision: 'approved',
-        idempotencyKey: 'ws06-paid-curriculum-review',
-      },
-    });
-    assert.equal(
-      paidReview.response.status,
-      200,
-      JSON.stringify(paidReview.error),
-    );
-    const paidPublication = await client.POST(
-      '/api/v1/curriculum/publications',
-      {
+        },
+      );
+      assert.equal(
+        paidDistributionRights.response.status,
+        200,
+        JSON.stringify(paidDistributionRights.error),
+      );
+      const paidDraft = await client.POST('/api/v1/curriculum/drafts', {
+        headers: harborHeaders,
+        body: {
+          operationId: IDS.operation,
+          title: 'Paid institutional practice curriculum',
+          code: 'WS06-PAID-PRACTICE',
+          revision: 1,
+          units: [
+            {
+              title: 'Practice',
+              lessons: [
+                {
+                  title: 'Applied practice',
+                  activities: [
+                    {
+                      title: 'Licensed reading',
+                      kind: 'reading',
+                      assetId: paidAssetId,
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+          idempotencyKey: 'ws06-paid-curriculum',
+        },
+      });
+      assert.equal(
+        paidDraft.response.status,
+        200,
+        JSON.stringify(paidDraft.error),
+      );
+      const paidVersion = text(paidDraft.data, 'courseVersionId');
+      const paidReview = await client.POST('/api/v1/curriculum/reviews', {
         headers: harborHeaders,
         body: {
           operationId: IDS.operation,
           courseVersionId: paidVersion,
-          idempotencyKey: 'ws06-paid-curriculum-publish',
-        },
-      },
-    );
-    assert.equal(
-      paidPublication.response.status,
-      200,
-      JSON.stringify(paidPublication.error),
-    );
-    const paidOffering = await client.POST('/api/v1/offerings/publications', {
-      headers: harborHeaders,
-      body: {
-        operationId: IDS.operation,
-        programTitle: 'Paid institutional licensing',
-        offeringTitle: 'Paid practice license',
-        description: 'Separate paid curriculum product.',
-        revision: 1,
-        creditEligible: false,
-        courseVersionIds: [paidVersion],
-        idempotencyKey: 'ws06-paid-offering',
-      },
-    });
-    assert.equal(
-      paidOffering.response.status,
-      200,
-      JSON.stringify(paidOffering.error),
-    );
-    const paidOfferingVersion = text(paidOffering.data, 'offeringVersionId');
-    const paidPrice = await client.POST(
-      '/api/v1/organizations/{organizationId}/offering-versions/{offeringVersionId}/prices',
-      {
-        params: {
-          path: {
-            organizationId: IDS.organization,
-            offeringVersionId: paidOfferingVersion,
-          },
-        },
-        headers: harborHeaders,
-        body: {
-          amount: '100.00',
-          currency: 'USD',
-          validFrom: null,
-          idempotencyKey: 'ws06-paid-price',
-        },
-      },
-    );
-    assert.equal(
-      paidPrice.response.status,
-      200,
-      JSON.stringify(paidPrice.error),
-    );
-    const paidPriceId = text(paidPrice.data, 'priceId');
-    const relationshipId = randomUUID();
-    const affiliation = await client.POST('/api/v1/affiliations', {
-      headers: harborHeaders,
-      body: {
-        id: relationshipId,
-        typeCode: 'affiliated_with',
-        sourceOrganizationId: IDS.organization,
-        targetKind: 'organization',
-        targetId: distributor,
-      },
-    });
-    assert.ok(
-      [200, 201].includes(affiliation.response.status),
-      JSON.stringify(affiliation.error),
-    );
-    await signIn('finance-a');
-    const affiliationAccepted = await client.POST(
-      '/api/v1/affiliations/{relationshipId}/acceptance',
-      {
-        params: { path: { relationshipId } },
-        headers: distributorHeaders,
-      },
-    );
-    assert.equal(
-      affiliationAccepted.response.status,
-      200,
-      JSON.stringify(affiliationAccepted.error),
-    );
-    await signIn('staff-a');
-    const terms = await client.POST(
-      '/api/v1/organizations/{organizationId}/curriculum-revenue-shares',
-      {
-        params: { path: { organizationId: IDS.organization } },
-        headers: harborHeaders,
-        body: {
-          relationshipId,
-          supplierShareBps: 7000,
-          validTo: null,
-          idempotencyKey: 'ws06-paid-commercial-terms',
-        },
-      },
-    );
-    assert.equal(terms.response.status, 200, JSON.stringify(terms.error));
-    const shareId = text(terms.data, 'agreementId');
-    await signIn('finance-a');
-    const termsAccepted = await client.POST(
-      '/api/v1/organizations/{organizationId}/curriculum-revenue-shares/{agreementId}/decision',
-      {
-        params: {
-          path: { organizationId: distributor, agreementId: shareId },
-        },
-        headers: distributorHeaders,
-        body: { decision: 'accepted' },
-      },
-    );
-    assert.equal(
-      termsAccepted.response.status,
-      200,
-      JSON.stringify(termsAccepted.error),
-    );
-    assert.equal(termsAccepted.data?.decision, 'accepted');
-    await signIn('staff-a');
-    const paidListing = await client.POST(
-      '/api/v1/organizations/{organizationId}/curriculum-listings',
-      {
-        params: { path: { organizationId: IDS.organization } },
-        headers: harborHeaders,
-        body: {
-          distributorId: distributor,
-          courseVersionId: paidVersion,
-          offeringVersionId: paidOfferingVersion,
-          priceId: paidPriceId,
-          mandateValidTo: null,
-          licenseValidTo: null,
-          revenueShareAgreementId: shareId,
-          idempotencyKey: 'ws06-paid-listing',
-        },
-      },
-    );
-    assert.equal(
-      paidListing.response.status,
-      200,
-      JSON.stringify(paidListing.error),
-    );
-    const paidAgreementId = text(paidListing.data, 'agreementId');
-    await signIn('finance-a');
-    const paidListingAccepted = await client.POST(
-      '/api/v1/organizations/{organizationId}/curriculum-listings/{agreementId}/acceptance',
-      {
-        params: {
-          path: { organizationId: distributor, agreementId: paidAgreementId },
-        },
-        headers: distributorHeaders,
-      },
-    );
-    assert.equal(
-      paidListingAccepted.response.status,
-      200,
-      JSON.stringify(paidListingAccepted.error),
-    );
-    // A buyer registrar places a new Class on the existing authorized
-    // buyer deployment. The learner is a separate identity, not the buyer
-    // finance administrator. Adoption must fail before purchase fulfillment.
-    await signIn('teacher-b');
-    const paidBuyerClass = await client.POST('/api/v1/classes', {
-      headers: buyerHeaders,
-      body: {
-        deploymentId: 'f1000000-0000-4000-8000-000000000011',
-        title: 'Licensed institutional reading',
-        deliveryMode: 'self_paced',
-        capacity: 10,
-        startsAt: null,
-        endsAt: null,
-        sessionCount: 0,
-        idempotencyKey: 'ws06-paid-buyer-class',
-      },
-    });
-    assert.equal(
-      paidBuyerClass.response.status,
-      200,
-      JSON.stringify(paidBuyerClass.error),
-    );
-    const paidBuyerClassId = text(paidBuyerClass.data, 'classId');
-    const paidBuyerClassPath = { classId: paidBuyerClassId };
-    const adoptPaidCurriculum = () =>
-      client.POST('/api/v1/classes/{classId}/curriculum-adoptions', {
-        params: { path: paidBuyerClassPath },
-        headers: buyerHeaders,
-        body: {
-          courseVersionId: paidVersion,
-          idempotencyKey: 'ws06-paid-buyer-adoption',
+          decision: 'approved',
+          idempotencyKey: 'ws06-paid-curriculum-review',
         },
       });
-    const beforeLicenseAdoption = await adoptPaidCurriculum();
-    assert.equal(beforeLicenseAdoption.response.status, 422);
-    await signIn('outsider');
-    const paidPurchaseBody = {
-      agreementId: paidAgreementId,
-      priceId: paidPriceId,
-      idempotencyKey: 'ws06-paid-purchase',
-    };
-    const paidPurchase = await client.POST(
-      '/api/v1/organizations/{organizationId}/curriculum-purchases',
-      {
-        params: { path: buyerPath },
-        headers: buyerHeaders,
-        body: paidPurchaseBody,
-      },
-    );
-    assert.equal(
-      paidPurchase.response.status,
-      200,
-      JSON.stringify(paidPurchase.error),
-    );
-    assert.equal(Number(paidPurchase.data?.unitAmount), 100);
-    assert.equal(paidPurchase.data?.courseVersionId, paidVersion);
-    const paidOrderId = text(paidPurchase.data, 'orderId');
-    const paidLineId = text(paidPurchase.data, 'lineId');
-    const paidOrderPath = { orderId: paidOrderId };
-    // Candidate routes are not in the generated SDK until registration.
-    // Use the existing authenticated session over real HTTP for rehearsal.
-    const readback = async (
-      organizationId: string,
-      suffix: string,
-      status = 200,
-    ) => {
-      const response = await fetch(
-        `${api.baseUrl}/api/v1/organizations/${organizationId}/curriculum-purchases${suffix}`,
-        {
-          headers: {
-            Authorization: `Bearer ${credentials.accessToken() ?? ''}`,
-            'X-Becomuna-Organization': organizationId,
-          },
-        },
+      assert.equal(
+        paidReview.response.status,
+        200,
+        JSON.stringify(paidReview.error),
       );
-      const body = (await response.json()) as Record<string, unknown>;
-      assert.equal(response.status, status, JSON.stringify(body));
-      assert.equal(response.headers.get('cache-control'), 'no-store');
-      return body;
-    };
-    const readPaidOrder = (organizationId: string, status = 200) =>
-      readback(organizationId, `/${paidOrderId}`, status);
-    await signIn('outsider');
-    const submittedRead = await readPaidOrder(IDS.otherOrganization);
-    assert.equal(submittedRead['orderId'], paidOrderId);
-    assert.equal(submittedRead['orderState'], 'submitted');
-    assert.equal(submittedRead['lineState'], 'open');
-    assert.equal(submittedRead['courseVersionId'], paidVersion);
-    assert.equal(submittedRead['priceId'], paidPriceId);
-    assert.equal(submittedRead['currency'], 'USD');
-    assert.equal(typeof submittedRead['unitAmount'], 'string');
-    assert.equal(Number(submittedRead['unitAmount']), 100);
-    assert.equal(submittedRead['invoiceId'], null);
-    assert.equal(submittedRead['netAllocated'], null);
-    assert.equal(submittedRead['licenseId'], null);
-    assert.equal(submittedRead['paymentReady'], false);
-    const freeRead = await readback(IDS.otherOrganization, `/${orderId}`);
-    assert.equal(freeRead['lineState'], 'fulfilled');
-    assert.equal(Number(freeRead['unitAmount']), 0);
-    assert.equal(freeRead['licenseEffective'], true);
-    assert.equal(freeRead['invoiceId'], null);
-    await signIn('finance-a');
-    assert.deepEqual(await readPaidOrder(distributor), submittedRead);
-    const pageOne = await readback(distributor, '?limit=1');
-    assert.ok(Array.isArray(pageOne['items']));
-    assert.equal(pageOne['items'].length, 1);
-    assert.equal(typeof pageOne['nextCursor'], 'string');
-    const pageTwo = await readback(
-      distributor,
-      `?limit=99&cursor=${encodeURIComponent(String(pageOne['nextCursor']))}`,
-    );
-    assert.ok(Array.isArray(pageTwo['items']));
-    const firstItems: unknown[] = pageOne['items'];
-    const secondItems: unknown[] = pageTwo['items'];
-    const orders = [...firstItems, ...secondItems].map((item) => {
-      assert.ok(item && typeof item === 'object');
-      return item as Record<string, unknown>;
-    });
-    assert.equal(
-      orders.filter((item) => item['orderId'] === paidOrderId).length,
-      1,
-    );
-    assert.equal(
-      orders.filter((item) => item['orderId'] === orderId).length,
-      1,
-    );
-    assert.equal(pageTwo['nextCursor'], null);
-    await readback(distributor, `/${randomUUID()}`, 404);
-    await signIn('teacher-a');
-    await readPaidOrder(IDS.organization, 404);
-    await signIn('outsider');
-    const paidReplay = await client.POST(
-      '/api/v1/organizations/{organizationId}/curriculum-purchases',
-      {
-        params: { path: buyerPath },
-        headers: buyerHeaders,
-        body: paidPurchaseBody,
-      },
-    );
-    assert.deepEqual(paidReplay.data, paidPurchase.data);
-    const deniedInvoice = await client.POST(
-      '/api/v1/purchases/{orderId}/invoice',
-      {
-        params: { path: paidOrderPath },
-        headers: buyerHeaders,
-      },
-    );
-    assert.ok([403, 404].includes(deniedInvoice.response.status));
-    await signIn('finance-a');
-    const paidInvoice = await client.POST(
-      '/api/v1/purchases/{orderId}/invoice',
-      {
-        params: { path: paidOrderPath },
-        headers: distributorHeaders,
-      },
-    );
-    assert.equal(
-      paidInvoice.response.status,
-      200,
-      JSON.stringify(paidInvoice.error),
-    );
-    const paidInvoiceId = text(paidInvoice.data, 'invoiceId');
-    const paidInvoiceLineId = text(paidInvoice.data, 'invoiceLineId');
-    assert.equal(Number(paidInvoice.data?.total), 100);
-    const invoiceRead = await readPaidOrder(distributor);
-    assert.equal(invoiceRead['orderState'], 'accepted');
-    assert.equal(invoiceRead['invoiceId'], paidInvoiceId);
-    assert.equal(invoiceRead['invoiceLineId'], paidInvoiceLineId);
-    assert.equal(Number(invoiceRead['grossAllocated']), 0);
-    assert.equal(Number(invoiceRead['invoiceOutstanding']), 100);
-    assert.equal(invoiceRead['paymentReady'], false);
-    const paidInvoiceReplay = await client.POST(
-      '/api/v1/purchases/{orderId}/invoice',
-      {
-        params: { path: paidOrderPath },
-        headers: distributorHeaders,
-      },
-    );
-    assert.deepEqual(paidInvoiceReplay.data, paidInvoice.data);
-    const paidFulfillment = () =>
-      client.POST(
-        '/api/v1/organizations/{organizationId}/curriculum-purchases/{orderId}/fulfillment',
+      const paidPublication = await client.POST(
+        '/api/v1/curriculum/publications',
         {
-          params: { path: { organizationId: distributor, ...paidOrderPath } },
-          headers: distributorHeaders,
+          headers: harborHeaders,
           body: {
-            lineId: paidLineId,
-            idempotencyKey: 'ws06-paid-fulfill',
+            operationId: IDS.operation,
+            courseVersionId: paidVersion,
+            idempotencyKey: 'ws06-paid-curriculum-publish',
           },
         },
       );
-    const unpaid = await paidFulfillment();
-    assert.ok(
-      [409, 422].includes(unpaid.response.status),
-      JSON.stringify(unpaid.error),
-    );
-    const paymentId = randomUUID();
-    adminPsql(
-      DATABASE,
-      `INSERT INTO payments(id,invoice_id,provider,external_id,amount,currency,state,settled_at,provider_account,request_key)
-           VALUES('${paymentId}','${paidInvoiceId}','synthetic','${paymentId}',100,'USD','settled',now(),'ws06-fixture',gen_random_uuid());`,
-    );
-    const allocationBody = {
-      paymentId,
-      idempotencyKey: 'ws06-paid-allocation',
-    };
-    const allocate = () =>
-      client.POST('/api/v1/purchases/{orderId}/payment-allocations', {
-        params: { path: paidOrderPath },
-        headers: distributorHeaders,
-        body: allocationBody,
-      });
-    const unverified = await allocate();
-    assert.ok(
-      [409, 422].includes(unverified.response.status),
-      JSON.stringify(unverified.error),
-    );
-    adminPsql(
-      DATABASE,
-      `INSERT INTO payment_provider_events(id,provider,provider_account,external_event_id,payment_id,verified_at,event_kind,payload_digest,state)
-           VALUES(gen_random_uuid(),'synthetic','ws06-fixture','${paymentId}','${paymentId}',now(),'payment.settled',repeat('a',64),'applied');`,
-    );
-    const allocation = await allocate();
-    assert.equal(
-      allocation.response.status,
-      200,
-      JSON.stringify(allocation.error),
-    );
-    assert.equal(allocation.data?.invoiceLineId, paidInvoiceLineId);
-    assert.equal(Number(allocation.data?.allocated), 100);
-    assert.equal(Number(allocation.data?.outstanding), 0);
-    assert.deepEqual((await allocate()).data, allocation.data);
-    const settledRead = await readPaidOrder(distributor);
-    assert.equal(Number(settledRead['grossAllocated']), 100);
-    assert.equal(Number(settledRead['netAllocated']), 100);
-    assert.equal(Number(settledRead['invoiceOutstanding']), 0);
-    assert.equal(settledRead['paymentReady'], true);
-    assert.equal(settledRead['licenseId'], null);
-    const paidFulfilled = await paidFulfillment();
-    assert.equal(
-      paidFulfilled.response.status,
-      200,
-      JSON.stringify(paidFulfilled.error),
-    );
-    const paidLicenseId = text(paidFulfilled.data, 'licenseId');
-    const fulfilledRead = await readPaidOrder(distributor);
-    assert.equal(fulfilledRead['orderState'], 'completed');
-    assert.equal(fulfilledRead['lineState'], 'fulfilled');
-    assert.equal(fulfilledRead['licenseId'], paidLicenseId);
-    assert.equal(fulfilledRead['licenseEffective'], true);
-    assert.equal(fulfilledRead['paymentReady'], false);
-    assert.equal(paidFulfilled.data?.courseVersionId, paidVersion);
-    assert.deepEqual((await paidFulfillment()).data, paidFulfilled.data);
-    await signIn('outsider');
-    const paidLibrary = await client.GET(
-      '/api/v1/organizations/{organizationId}/acquired-curriculum',
-      { params: { path: buyerPath }, headers: buyerHeaders },
-    );
-    assert.equal(paidLibrary.response.status, 200);
-    assert.ok(
-      paidLibrary.data?.items.some(
-        (item) =>
-          item.licenseId === paidLicenseId &&
-          item.courseVersionId === paidVersion &&
-          item.licenseEffective,
-      ),
-    );
-    await signIn('teacher-b');
-    const paidAdoption = await adoptPaidCurriculum();
-    assert.equal(
-      paidAdoption.response.status,
-      200,
-      JSON.stringify(paidAdoption.error),
-    );
-    assert.equal(paidAdoption.data?.courseVersionId, paidVersion);
-    assert.deepEqual((await adoptPaidCurriculum()).data, paidAdoption.data);
-    const paidAdoptionId = text(paidAdoption.data, 'adoptionId');
-    const paidRegistration = await client.POST(
-      '/api/v1/classes/{classId}/registration',
-      {
-        params: { path: paidBuyerClassPath },
-        headers: buyerHeaders,
+      assert.equal(
+        paidPublication.response.status,
+        200,
+        JSON.stringify(paidPublication.error),
+      );
+      const paidOffering = await client.POST('/api/v1/offerings/publications', {
+        headers: harborHeaders,
         body: {
-          open: true,
-          audience: 'open',
-          idempotencyKey: 'ws06-paid-buyer-registration',
+          operationId: IDS.operation,
+          programTitle: 'Paid institutional licensing',
+          offeringTitle: 'Paid practice license',
+          description: 'Separate paid curriculum product.',
+          revision: 1,
+          creditEligible: false,
+          courseVersionIds: [paidVersion],
+          idempotencyKey: 'ws06-paid-offering',
         },
-      },
-    );
-    assert.equal(paidRegistration.response.status, 200);
-    const paidLearnerSession = await signIn('learner-b');
-    const beforePaidEnrollment = await client.GET(
-      '/api/v1/classes/{classId}/curriculum/activities',
-      { params: { path: paidBuyerClassPath } },
-    );
-    assert.equal(beforePaidEnrollment.response.status, 404);
-    const paidEnrollment = await client.POST('/api/v1/class-enrollments', {
-      body: {
-        personId: 'f1000000-0000-4000-8000-000000000023',
-        classId: paidBuyerClassId,
-        creditMode: 'noncredit',
-        idempotencyKey: 'ws06-paid-buyer-enrollment',
-      },
-    });
-    assert.equal(
-      paidEnrollment.response.status,
-      200,
-      JSON.stringify(paidEnrollment.error),
-    );
-    const paidEnrollmentId = text(paidEnrollment.data, 'classEnrollmentId');
-    const readPaidActivities = () =>
-      client.GET('/api/v1/classes/{classId}/curriculum/activities', {
-        params: { path: paidBuyerClassPath },
       });
-    const paidActivities = await readPaidActivities();
-    assert.equal(paidActivities.response.status, 200);
-    assert.equal(paidActivities.data?.items.length, 1);
-    const paidActivity = paidActivities.data?.items[0];
-    const paidActivityId = text(paidActivity, 'activityId');
-    assert.deepEqual(paidActivity?.assetIds, [paidAssetId]);
-    assert.equal(paidActivity?.completedAt, null);
-    const downloadPaidReading = () =>
-      client.POST(
-        '/api/v1/classes/{classId}/curriculum/activities/{activityId}/files/{assetId}/download',
+      assert.equal(
+        paidOffering.response.status,
+        200,
+        JSON.stringify(paidOffering.error),
+      );
+      const paidOfferingVersion = text(paidOffering.data, 'offeringVersionId');
+      const paidPrice = await client.POST(
+        '/api/v1/organizations/{organizationId}/offering-versions/{offeringVersionId}/prices',
         {
           params: {
             path: {
-              ...paidBuyerClassPath,
-              activityId: paidActivityId,
-              assetId: paidAssetId,
+              organizationId: IDS.organization,
+              offeringVersionId: paidOfferingVersion,
             },
           },
+          headers: harborHeaders,
+          body: {
+            amount: '100.00',
+            currency: 'USD',
+            validFrom: null,
+            idempotencyKey: 'ws06-paid-price',
+          },
         },
       );
-    const paidDownload = await downloadPaidReading();
-    assert.equal(
-      paidDownload.response.status,
-      200,
-      JSON.stringify(paidDownload.error),
-    );
-    assert.equal(paidDownload.data?.assetId, paidAssetId);
-    assert.equal(paidDownload.data?.expiresInSeconds, 60);
-    const paidSignedUrl = new URL(text(paidDownload.data, 'url'));
-    assert.equal(
-      paidSignedUrl.pathname,
-      '/test-private/isolated-test/assets/' +
-        IDS.organization +
-        '/' +
-        paidAssetId,
-    );
-    assert.equal(paidSignedUrl.searchParams.get('X-Amz-Expires'), '60');
-    assert.match(
-      paidSignedUrl.searchParams.get('X-Amz-Signature') ?? '',
-      /^[0-9a-f]{64}$/,
-    );
-    // Exercise the signed GET over an actual HTTP connection to an isolated
-    // provider fixture. Independently validate its SigV4 signature, exact
-    // object key and expiry, then compare the returned bytes to the digest
-    // used for upload activation. No live R2 credentials are used.
-    const fixtureHost = `${'a'.repeat(32)}.r2.cloudflarestorage.com`;
-    assert.equal(paidSignedUrl.hostname, fixtureHost);
-    const fixtureHmac = (key: string | Buffer, value: string) =>
-      createHmac('sha256', key).update(value).digest();
-    const paidObjectServer = createServer((request, response) => {
-      const target = new URL(request.url ?? '/', 'http://127.0.0.1');
-      const query = target.search.slice(1);
-      const params = target.searchParams;
-      const stamp = params.get('X-Amz-Date') ?? '';
-      const date = stamp.slice(0, 8);
-      const scope = `${date}/auto/s3/aws4_request`;
-      const signature = params.get('X-Amz-Signature') ?? '';
-      const unsignedQuery = query.replace(/&X-Amz-Signature=[0-9a-f]{64}$/, '');
-      const issuedAt = Date.parse(
-        stamp.replace(
-          /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/,
-          '$1-$2-$3T$4:$5:$6Z',
-        ),
-      );
-      const canonical = [
-        'GET',
-        target.pathname,
-        unsignedQuery,
-        `host:${fixtureHost}\n`,
-        'host',
-        'UNSIGNED-PAYLOAD',
-      ].join('\n');
-      const key = fixtureHmac(
-        fixtureHmac(
-          fixtureHmac(fixtureHmac('AWS4test-secret', date), 'auto'),
-          's3',
-        ),
-        'aws4_request',
-      );
-      const expected = fixtureHmac(
-        key,
-        [
-          'AWS4-HMAC-SHA256',
-          stamp,
-          scope,
-          createHash('sha256').update(canonical).digest('hex'),
-        ].join('\n'),
-      ).toString('hex');
-      if (
-        request.method !== 'GET' ||
-        target.pathname !== paidSignedUrl.pathname ||
-        params.get('X-Amz-Algorithm') !== 'AWS4-HMAC-SHA256' ||
-        params.get('X-Amz-Credential') !== `test-key/${scope}` ||
-        params.get('X-Amz-SignedHeaders') !== 'host' ||
-        params.get('X-Amz-Expires') !== '60' ||
-        !Number.isFinite(issuedAt) ||
-        issuedAt > Date.now() ||
-        Date.now() >= issuedAt + 60_000 ||
-        signature !== expected
-      ) {
-        response.writeHead(403).end();
-        return;
-      }
-      response
-        .writeHead(200, {
-          'Content-Type': 'application/pdf',
-          'Content-Length': paidFileBytes.length,
-        })
-        .end(paidFileBytes);
-    });
-    const paidObjectPort = await listen(paidObjectServer);
-    try {
-      const fixtureOrigin = `http://127.0.0.1:${paidObjectPort}`;
-      const signedGet = await fetch(
-        fixtureOrigin + paidSignedUrl.pathname + paidSignedUrl.search,
-      );
-      assert.equal(signedGet.status, 200);
-      assert.equal(signedGet.headers.get('content-type'), 'application/pdf');
-      const downloadedBytes = Buffer.from(await signedGet.arrayBuffer());
-      assert.deepEqual(downloadedBytes, paidFileBytes);
       assert.equal(
-        createHash('sha256').update(downloadedBytes).digest('hex'),
-        paidFileDigest,
+        paidPrice.response.status,
+        200,
+        JSON.stringify(paidPrice.error),
       );
-      const tampered = new URL(paidSignedUrl);
-      tampered.searchParams.set('X-Amz-Signature', '0'.repeat(64));
-      const tamperedGet = await fetch(
-        fixtureOrigin + tampered.pathname + tampered.search,
-      );
-      assert.equal(tamperedGet.status, 403);
-      await tamperedGet.arrayBuffer();
-    } finally {
-      await new Promise<void>((resolve, reject) => {
-        paidObjectServer.close((error) => (error ? reject(error) : resolve()));
-      });
-    }
-    const paidStudy = await client.POST(
-      '/api/v1/class-enrollments/{enrollmentId}/study-sessions',
-      {
-        params: { path: { enrollmentId: paidEnrollmentId } },
+      const paidPriceId = text(paidPrice.data, 'priceId');
+      const relationshipId = randomUUID();
+      const affiliation = await client.POST('/api/v1/affiliations', {
+        headers: harborHeaders,
         body: {
-          clientId: randomUUID(),
-          idempotencyKey: 'ws06-paid-buyer-study',
+          id: relationshipId,
+          typeCode: 'affiliated_with',
+          sourceOrganizationId: IDS.organization,
+          targetKind: 'organization',
+          targetId: distributor,
         },
-      },
-    );
-    assert.equal(paidStudy.response.status, 201);
-    const paidStudyId = text(paidStudy.data, 'studyId');
-    await delay(20);
-    const paidEventAt = new Date().toISOString();
-    const paidEventBody = {
-      activityId: paidActivityId,
-      eventKey: 'ws06-paid-buyer-activity',
-      kind: 'completed',
-      occurredAt: paidEventAt,
-      payload: { source: 'authenticated-client' },
-    };
-    const recordPaidActivity = (body = paidEventBody) =>
-      client.POST('/api/v1/study-sessions/{studyId}/activities', {
-        params: { path: { studyId: paidStudyId } },
-        body,
       });
-    const paidEvent = await recordPaidActivity();
-    assert.equal(paidEvent.response.status, 201);
-    const completePaidActivity = () =>
-      client.POST(
-        '/api/v1/study-sessions/{studyId}/activities/{activityId}/completion',
+      assert.ok(
+        [200, 201].includes(affiliation.response.status),
+        JSON.stringify(affiliation.error),
+      );
+      await signIn('finance-a');
+      const affiliationAccepted = await client.POST(
+        '/api/v1/affiliations/{relationshipId}/acceptance',
+        {
+          params: { path: { relationshipId } },
+          headers: distributorHeaders,
+        },
+      );
+      assert.equal(
+        affiliationAccepted.response.status,
+        200,
+        JSON.stringify(affiliationAccepted.error),
+      );
+      await signIn('staff-a');
+      const terms = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-revenue-shares',
+        {
+          params: { path: { organizationId: IDS.organization } },
+          headers: harborHeaders,
+          body: {
+            relationshipId,
+            supplierShareBps: 7000,
+            validTo: null,
+            idempotencyKey: 'ws06-paid-commercial-terms',
+          },
+        },
+      );
+      assert.equal(terms.response.status, 200, JSON.stringify(terms.error));
+      const shareId = text(terms.data, 'agreementId');
+      await signIn('finance-a');
+      const termsAccepted = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-revenue-shares/{agreementId}/decision',
         {
           params: {
-            path: { studyId: paidStudyId, activityId: paidActivityId },
+            path: { organizationId: distributor, agreementId: shareId },
           },
-          body: { idempotencyKey: 'ws06-paid-buyer-completion' },
+          headers: distributorHeaders,
+          body: { decision: 'accepted' },
         },
       );
-    const paidCompletion = await completePaidActivity();
-    assert.equal(paidCompletion.response.status, 201);
-    const paidCompletionId = text(paidCompletion.data, 'completionId');
-    const completedActivities = await readPaidActivities();
-    assert.equal(completedActivities.response.status, 200);
-    assert.ok(completedActivities.data?.items[0]?.completedAt);
-    await signIn('learner-a');
-    assert.equal((await readPaidActivities()).response.status, 404);
-    assert.equal((await downloadPaidReading()).response.status, 404);
-    assert.equal(
-      scalar(
-        `SELECT count(*) FROM course_adoptions ca
+      assert.equal(
+        termsAccepted.response.status,
+        200,
+        JSON.stringify(termsAccepted.error),
+      );
+      assert.equal(termsAccepted.data?.decision, 'accepted');
+      await signIn('staff-a');
+      const paidListing = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-listings',
+        {
+          params: { path: { organizationId: IDS.organization } },
+          headers: harborHeaders,
+          body: {
+            distributorId: distributor,
+            courseVersionId: paidVersion,
+            offeringVersionId: paidOfferingVersion,
+            priceId: paidPriceId,
+            mandateValidTo: null,
+            licenseValidTo: null,
+            revenueShareAgreementId: shareId,
+            idempotencyKey: 'ws06-paid-listing',
+          },
+        },
+      );
+      assert.equal(
+        paidListing.response.status,
+        200,
+        JSON.stringify(paidListing.error),
+      );
+      const paidAgreementId = text(paidListing.data, 'agreementId');
+      await signIn('finance-a');
+      const paidListingAccepted = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-listings/{agreementId}/acceptance',
+        {
+          params: {
+            path: { organizationId: distributor, agreementId: paidAgreementId },
+          },
+          headers: distributorHeaders,
+        },
+      );
+      assert.equal(
+        paidListingAccepted.response.status,
+        200,
+        JSON.stringify(paidListingAccepted.error),
+      );
+      // A buyer registrar places a new Class on the existing authorized
+      // buyer deployment. The learner is a separate identity, not the buyer
+      // finance administrator. Adoption must fail before purchase fulfillment.
+      await signIn('teacher-b');
+      const paidBuyerClass = await client.POST('/api/v1/classes', {
+        headers: buyerHeaders,
+        body: {
+          deploymentId: 'f1000000-0000-4000-8000-000000000011',
+          title: 'Licensed institutional reading',
+          deliveryMode: 'self_paced',
+          capacity: 10,
+          startsAt: null,
+          endsAt: null,
+          sessionCount: 0,
+          idempotencyKey: 'ws06-paid-buyer-class',
+        },
+      });
+      assert.equal(
+        paidBuyerClass.response.status,
+        200,
+        JSON.stringify(paidBuyerClass.error),
+      );
+      const paidBuyerClassId = text(paidBuyerClass.data, 'classId');
+      const paidBuyerClassPath = { classId: paidBuyerClassId };
+      const adoptPaidCurriculum = () =>
+        client.POST('/api/v1/classes/{classId}/curriculum-adoptions', {
+          params: { path: paidBuyerClassPath },
+          headers: buyerHeaders,
+          body: {
+            courseVersionId: paidVersion,
+            idempotencyKey: 'ws06-paid-buyer-adoption',
+          },
+        });
+      const beforeLicenseAdoption = await adoptPaidCurriculum();
+      assert.equal(beforeLicenseAdoption.response.status, 422);
+      await signIn('outsider');
+      const paidPurchaseBody = {
+        agreementId: paidAgreementId,
+        priceId: paidPriceId,
+        idempotencyKey: 'ws06-paid-purchase',
+      };
+      const paidPurchase = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-purchases',
+        {
+          params: { path: buyerPath },
+          headers: buyerHeaders,
+          body: paidPurchaseBody,
+        },
+      );
+      assert.equal(
+        paidPurchase.response.status,
+        200,
+        JSON.stringify(paidPurchase.error),
+      );
+      assert.equal(Number(paidPurchase.data?.unitAmount), 100);
+      assert.equal(paidPurchase.data?.courseVersionId, paidVersion);
+      const paidOrderId = text(paidPurchase.data, 'orderId');
+      const paidLineId = text(paidPurchase.data, 'lineId');
+      const paidOrderPath = { orderId: paidOrderId };
+      // Candidate routes are not in the generated SDK until registration.
+      // Use the existing authenticated session over real HTTP for rehearsal.
+      const readback = async (
+        organizationId: string,
+        suffix: string,
+        status = 200,
+      ) => {
+        const response = await fetch(
+          `${api.baseUrl}/api/v1/organizations/${organizationId}/curriculum-purchases${suffix}`,
+          {
+            headers: {
+              Authorization: `Bearer ${credentials.accessToken() ?? ''}`,
+              'X-Becomuna-Organization': organizationId,
+            },
+          },
+        );
+        const body = (await response.json()) as Record<string, unknown>;
+        assert.equal(response.status, status, JSON.stringify(body));
+        assert.equal(response.headers.get('cache-control'), 'no-store');
+        return body;
+      };
+      const readPaidOrder = (organizationId: string, status = 200) =>
+        readback(organizationId, `/${paidOrderId}`, status);
+      await signIn('outsider');
+      const submittedRead = await readPaidOrder(IDS.otherOrganization);
+      assert.equal(submittedRead['orderId'], paidOrderId);
+      assert.equal(submittedRead['orderState'], 'submitted');
+      assert.equal(submittedRead['lineState'], 'open');
+      assert.equal(submittedRead['courseVersionId'], paidVersion);
+      assert.equal(submittedRead['priceId'], paidPriceId);
+      assert.equal(submittedRead['currency'], 'USD');
+      assert.equal(typeof submittedRead['unitAmount'], 'string');
+      assert.equal(Number(submittedRead['unitAmount']), 100);
+      assert.equal(submittedRead['invoiceId'], null);
+      assert.equal(submittedRead['netAllocated'], null);
+      assert.equal(submittedRead['licenseId'], null);
+      assert.equal(submittedRead['paymentReady'], false);
+      const freeRead = await readback(IDS.otherOrganization, `/${orderId}`);
+      assert.equal(freeRead['lineState'], 'fulfilled');
+      assert.equal(Number(freeRead['unitAmount']), 0);
+      assert.equal(freeRead['licenseEffective'], true);
+      assert.equal(freeRead['invoiceId'], null);
+      await signIn('finance-a');
+      assert.deepEqual(await readPaidOrder(distributor), submittedRead);
+      const pageOne = await readback(distributor, '?limit=1');
+      assert.ok(Array.isArray(pageOne['items']));
+      assert.equal(pageOne['items'].length, 1);
+      assert.equal(typeof pageOne['nextCursor'], 'string');
+      const pageTwo = await readback(
+        distributor,
+        `?limit=99&cursor=${encodeURIComponent(String(pageOne['nextCursor']))}`,
+      );
+      assert.ok(Array.isArray(pageTwo['items']));
+      const firstItems: unknown[] = pageOne['items'];
+      const secondItems: unknown[] = pageTwo['items'];
+      const orders = [...firstItems, ...secondItems].map((item) => {
+        assert.ok(item && typeof item === 'object');
+        return item as Record<string, unknown>;
+      });
+      assert.equal(
+        orders.filter((item) => item['orderId'] === paidOrderId).length,
+        1,
+      );
+      assert.equal(
+        orders.filter((item) => item['orderId'] === orderId).length,
+        1,
+      );
+      assert.equal(pageTwo['nextCursor'], null);
+      await readback(distributor, `/${randomUUID()}`, 404);
+      await signIn('teacher-a');
+      await readPaidOrder(IDS.organization, 404);
+      await signIn('outsider');
+      const paidReplay = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-purchases',
+        {
+          params: { path: buyerPath },
+          headers: buyerHeaders,
+          body: paidPurchaseBody,
+        },
+      );
+      assert.deepEqual(paidReplay.data, paidPurchase.data);
+      const deniedInvoice = await client.POST(
+        '/api/v1/purchases/{orderId}/invoice',
+        {
+          params: { path: paidOrderPath },
+          headers: buyerHeaders,
+        },
+      );
+      assert.ok([403, 404].includes(deniedInvoice.response.status));
+      await signIn('finance-a');
+      const paidInvoice = await client.POST(
+        '/api/v1/purchases/{orderId}/invoice',
+        {
+          params: { path: paidOrderPath },
+          headers: distributorHeaders,
+        },
+      );
+      assert.equal(
+        paidInvoice.response.status,
+        200,
+        JSON.stringify(paidInvoice.error),
+      );
+      const paidInvoiceId = text(paidInvoice.data, 'invoiceId');
+      const paidInvoiceLineId = text(paidInvoice.data, 'invoiceLineId');
+      assert.equal(Number(paidInvoice.data?.total), 100);
+      const invoiceRead = await readPaidOrder(distributor);
+      assert.equal(invoiceRead['orderState'], 'accepted');
+      assert.equal(invoiceRead['invoiceId'], paidInvoiceId);
+      assert.equal(invoiceRead['invoiceLineId'], paidInvoiceLineId);
+      assert.equal(Number(invoiceRead['grossAllocated']), 0);
+      assert.equal(Number(invoiceRead['invoiceOutstanding']), 100);
+      assert.equal(invoiceRead['paymentReady'], false);
+      const paidInvoiceReplay = await client.POST(
+        '/api/v1/purchases/{orderId}/invoice',
+        {
+          params: { path: paidOrderPath },
+          headers: distributorHeaders,
+        },
+      );
+      assert.deepEqual(paidInvoiceReplay.data, paidInvoice.data);
+      const paidFulfillment = () =>
+        client.POST(
+          '/api/v1/organizations/{organizationId}/curriculum-purchases/{orderId}/fulfillment',
+          {
+            params: { path: { organizationId: distributor, ...paidOrderPath } },
+            headers: distributorHeaders,
+            body: {
+              lineId: paidLineId,
+              idempotencyKey: 'ws06-paid-fulfill',
+            },
+          },
+        );
+      const unpaid = await paidFulfillment();
+      assert.ok(
+        [409, 422].includes(unpaid.response.status),
+        JSON.stringify(unpaid.error),
+      );
+      const paymentId = randomUUID();
+      adminPsql(
+        DATABASE,
+        `INSERT INTO payments(id,invoice_id,provider,external_id,amount,currency,state,settled_at,provider_account,request_key)
+           VALUES('${paymentId}','${paidInvoiceId}','synthetic','${paymentId}',100,'USD','settled',now(),'ws06-fixture',gen_random_uuid());`,
+      );
+      const allocationBody = {
+        paymentId,
+        idempotencyKey: 'ws06-paid-allocation',
+      };
+      const allocate = () =>
+        client.POST('/api/v1/purchases/{orderId}/payment-allocations', {
+          params: { path: paidOrderPath },
+          headers: distributorHeaders,
+          body: allocationBody,
+        });
+      const unverified = await allocate();
+      assert.ok(
+        [409, 422].includes(unverified.response.status),
+        JSON.stringify(unverified.error),
+      );
+      adminPsql(
+        DATABASE,
+        `INSERT INTO payment_provider_events(id,provider,provider_account,external_event_id,payment_id,verified_at,event_kind,payload_digest,state)
+           VALUES(gen_random_uuid(),'synthetic','ws06-fixture','${paymentId}','${paymentId}',now(),'payment.settled',repeat('a',64),'applied');`,
+      );
+      const allocation = await allocate();
+      assert.equal(
+        allocation.response.status,
+        200,
+        JSON.stringify(allocation.error),
+      );
+      assert.equal(allocation.data?.invoiceLineId, paidInvoiceLineId);
+      assert.equal(Number(allocation.data?.allocated), 100);
+      assert.equal(Number(allocation.data?.outstanding), 0);
+      assert.deepEqual((await allocate()).data, allocation.data);
+      const settledRead = await readPaidOrder(distributor);
+      assert.equal(Number(settledRead['grossAllocated']), 100);
+      assert.equal(Number(settledRead['netAllocated']), 100);
+      assert.equal(Number(settledRead['invoiceOutstanding']), 0);
+      assert.equal(settledRead['paymentReady'], true);
+      assert.equal(settledRead['licenseId'], null);
+      const paidFulfilled = await paidFulfillment();
+      assert.equal(
+        paidFulfilled.response.status,
+        200,
+        JSON.stringify(paidFulfilled.error),
+      );
+      const paidLicenseId = text(paidFulfilled.data, 'licenseId');
+      const fulfilledRead = await readPaidOrder(distributor);
+      assert.equal(fulfilledRead['orderState'], 'completed');
+      assert.equal(fulfilledRead['lineState'], 'fulfilled');
+      assert.equal(fulfilledRead['licenseId'], paidLicenseId);
+      assert.equal(fulfilledRead['licenseEffective'], true);
+      assert.equal(fulfilledRead['paymentReady'], false);
+      assert.equal(paidFulfilled.data?.courseVersionId, paidVersion);
+      assert.deepEqual((await paidFulfillment()).data, paidFulfilled.data);
+      await signIn('outsider');
+      const paidLibrary = await client.GET(
+        '/api/v1/organizations/{organizationId}/acquired-curriculum',
+        { params: { path: buyerPath }, headers: buyerHeaders },
+      );
+      assert.equal(paidLibrary.response.status, 200);
+      assert.ok(
+        paidLibrary.data?.items.some(
+          (item) =>
+            item.licenseId === paidLicenseId &&
+            item.courseVersionId === paidVersion &&
+            item.licenseEffective,
+        ),
+      );
+      await signIn('teacher-b');
+      const paidAdoption = await adoptPaidCurriculum();
+      assert.equal(
+        paidAdoption.response.status,
+        200,
+        JSON.stringify(paidAdoption.error),
+      );
+      assert.equal(paidAdoption.data?.courseVersionId, paidVersion);
+      assert.deepEqual((await adoptPaidCurriculum()).data, paidAdoption.data);
+      const paidAdoptionId = text(paidAdoption.data, 'adoptionId');
+      const paidRegistration = await client.POST(
+        '/api/v1/classes/{classId}/registration',
+        {
+          params: { path: paidBuyerClassPath },
+          headers: buyerHeaders,
+          body: {
+            open: true,
+            audience: 'open',
+            idempotencyKey: 'ws06-paid-buyer-registration',
+          },
+        },
+      );
+      assert.equal(paidRegistration.response.status, 200);
+      const paidLearnerSession = await signIn('learner-b');
+      const beforePaidEnrollment = await client.GET(
+        '/api/v1/classes/{classId}/curriculum/activities',
+        { params: { path: paidBuyerClassPath } },
+      );
+      assert.equal(beforePaidEnrollment.response.status, 404);
+      const paidEnrollment = await client.POST('/api/v1/class-enrollments', {
+        body: {
+          personId: 'f1000000-0000-4000-8000-000000000023',
+          classId: paidBuyerClassId,
+          creditMode: 'noncredit',
+          idempotencyKey: 'ws06-paid-buyer-enrollment',
+        },
+      });
+      assert.equal(
+        paidEnrollment.response.status,
+        200,
+        JSON.stringify(paidEnrollment.error),
+      );
+      const paidEnrollmentId = text(paidEnrollment.data, 'classEnrollmentId');
+      const readPaidActivities = () =>
+        client.GET('/api/v1/classes/{classId}/curriculum/activities', {
+          params: { path: paidBuyerClassPath },
+        });
+      const paidActivities = await readPaidActivities();
+      assert.equal(paidActivities.response.status, 200);
+      assert.equal(paidActivities.data?.items.length, 1);
+      const paidActivity = paidActivities.data?.items[0];
+      const paidActivityId = text(paidActivity, 'activityId');
+      assert.deepEqual(paidActivity?.assetIds, [paidAssetId]);
+      assert.equal(paidActivity?.completedAt, null);
+      const downloadPaidReading = () =>
+        client.POST(
+          '/api/v1/classes/{classId}/curriculum/activities/{activityId}/files/{assetId}/download',
+          {
+            params: {
+              path: {
+                ...paidBuyerClassPath,
+                activityId: paidActivityId,
+                assetId: paidAssetId,
+              },
+            },
+          },
+        );
+      const paidDownload = await downloadPaidReading();
+      assert.equal(
+        paidDownload.response.status,
+        200,
+        JSON.stringify(paidDownload.error),
+      );
+      assert.equal(paidDownload.data?.assetId, paidAssetId);
+      assert.equal(paidDownload.data?.expiresInSeconds, 60);
+      const paidSignedUrl = new URL(text(paidDownload.data, 'url'));
+      assert.equal(
+        paidSignedUrl.pathname,
+        '/test-private/isolated-test/assets/' +
+          IDS.organization +
+          '/' +
+          paidAssetId,
+      );
+      assert.equal(paidSignedUrl.searchParams.get('X-Amz-Expires'), '60');
+      assert.match(
+        paidSignedUrl.searchParams.get('X-Amz-Signature') ?? '',
+        /^[0-9a-f]{64}$/,
+      );
+      // Exercise the signed GET over an actual HTTP connection to an isolated
+      // provider fixture. Independently validate its SigV4 signature, exact
+      // object key and expiry, then compare the returned bytes to the digest
+      // used for upload activation. No live R2 credentials are used.
+      const fixtureHost = `${'a'.repeat(32)}.r2.cloudflarestorage.com`;
+      assert.equal(paidSignedUrl.hostname, fixtureHost);
+      const fixtureHmac = (key: string | Buffer, value: string) =>
+        createHmac('sha256', key).update(value).digest();
+      const paidObjectServer = createServer((request, response) => {
+        const target = new URL(request.url ?? '/', 'http://127.0.0.1');
+        const query = target.search.slice(1);
+        const params = target.searchParams;
+        const stamp = params.get('X-Amz-Date') ?? '';
+        const date = stamp.slice(0, 8);
+        const scope = `${date}/auto/s3/aws4_request`;
+        const signature = params.get('X-Amz-Signature') ?? '';
+        const unsignedQuery = query.replace(
+          /&X-Amz-Signature=[0-9a-f]{64}$/,
+          '',
+        );
+        const issuedAt = Date.parse(
+          stamp.replace(
+            /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/,
+            '$1-$2-$3T$4:$5:$6Z',
+          ),
+        );
+        const canonical = [
+          'GET',
+          target.pathname,
+          unsignedQuery,
+          `host:${fixtureHost}\n`,
+          'host',
+          'UNSIGNED-PAYLOAD',
+        ].join('\n');
+        const key = fixtureHmac(
+          fixtureHmac(
+            fixtureHmac(fixtureHmac('AWS4test-secret', date), 'auto'),
+            's3',
+          ),
+          'aws4_request',
+        );
+        const expected = fixtureHmac(
+          key,
+          [
+            'AWS4-HMAC-SHA256',
+            stamp,
+            scope,
+            createHash('sha256').update(canonical).digest('hex'),
+          ].join('\n'),
+        ).toString('hex');
+        if (
+          request.method !== 'GET' ||
+          target.pathname !== paidSignedUrl.pathname ||
+          params.get('X-Amz-Algorithm') !== 'AWS4-HMAC-SHA256' ||
+          params.get('X-Amz-Credential') !== `test-key/${scope}` ||
+          params.get('X-Amz-SignedHeaders') !== 'host' ||
+          params.get('X-Amz-Expires') !== '60' ||
+          !Number.isFinite(issuedAt) ||
+          issuedAt > Date.now() ||
+          Date.now() >= issuedAt + 60_000 ||
+          signature !== expected
+        ) {
+          response.writeHead(403).end();
+          return;
+        }
+        response
+          .writeHead(200, {
+            'Content-Type': 'application/pdf',
+            'Content-Length': paidFileBytes.length,
+          })
+          .end(paidFileBytes);
+      });
+      const paidObjectPort = await listen(paidObjectServer);
+      try {
+        const fixtureOrigin = `http://127.0.0.1:${paidObjectPort}`;
+        const signedGet = await fetch(
+          fixtureOrigin + paidSignedUrl.pathname + paidSignedUrl.search,
+        );
+        assert.equal(signedGet.status, 200);
+        assert.equal(signedGet.headers.get('content-type'), 'application/pdf');
+        const downloadedBytes = Buffer.from(await signedGet.arrayBuffer());
+        assert.deepEqual(downloadedBytes, paidFileBytes);
+        assert.equal(
+          createHash('sha256').update(downloadedBytes).digest('hex'),
+          paidFileDigest,
+        );
+        const tampered = new URL(paidSignedUrl);
+        tampered.searchParams.set('X-Amz-Signature', '0'.repeat(64));
+        const tamperedGet = await fetch(
+          fixtureOrigin + tampered.pathname + tampered.search,
+        );
+        assert.equal(tamperedGet.status, 403);
+        await tamperedGet.arrayBuffer();
+      } finally {
+        await new Promise<void>((resolve, reject) => {
+          paidObjectServer.close((error) =>
+            error ? reject(error) : resolve(),
+          );
+        });
+      }
+      const paidStudy = await client.POST(
+        '/api/v1/class-enrollments/{enrollmentId}/study-sessions',
+        {
+          params: { path: { enrollmentId: paidEnrollmentId } },
+          body: {
+            clientId: randomUUID(),
+            idempotencyKey: 'ws06-paid-buyer-study',
+          },
+        },
+      );
+      assert.equal(paidStudy.response.status, 201);
+      const paidStudyId = text(paidStudy.data, 'studyId');
+      await delay(20);
+      const paidEventAt = new Date().toISOString();
+      const paidEventBody = {
+        activityId: paidActivityId,
+        eventKey: 'ws06-paid-buyer-activity',
+        kind: 'completed',
+        occurredAt: paidEventAt,
+        payload: { source: 'authenticated-client' },
+      };
+      const recordPaidActivity = (body = paidEventBody) =>
+        client.POST('/api/v1/study-sessions/{studyId}/activities', {
+          params: { path: { studyId: paidStudyId } },
+          body,
+        });
+      const paidEvent = await recordPaidActivity();
+      assert.equal(paidEvent.response.status, 201);
+      const completePaidActivity = () =>
+        client.POST(
+          '/api/v1/study-sessions/{studyId}/activities/{activityId}/completion',
+          {
+            params: {
+              path: { studyId: paidStudyId, activityId: paidActivityId },
+            },
+            body: { idempotencyKey: 'ws06-paid-buyer-completion' },
+          },
+        );
+      const paidCompletion = await completePaidActivity();
+      assert.equal(paidCompletion.response.status, 201);
+      const paidCompletionId = text(paidCompletion.data, 'completionId');
+      const completedActivities = await readPaidActivities();
+      assert.equal(completedActivities.response.status, 200);
+      assert.ok(completedActivities.data?.items[0]?.completedAt);
+      await signIn('learner-a');
+      assert.equal((await readPaidActivities()).response.status, 404);
+      assert.equal((await downloadPaidReading()).response.status, 404);
+      assert.equal(
+        scalar(
+          `SELECT count(*) FROM course_adoptions ca
            JOIN class_curriculum_adoptions cca ON cca.adoption_id=ca.id
            JOIN class_enrollments ce ON ce.class_id=cca.class_id
            WHERE ca.id='${paidAdoptionId}' AND ca.license_id='${paidLicenseId}'
              AND ca.course_version_id='${paidVersion}'
              AND ca.operation_id='${IDS.otherOperation}'
              AND ce.id='${paidEnrollmentId}' AND ce.state='active'`,
-      ),
-      '1',
-    );
-    await signIn('finance-a');
-    const accrual = await client.POST(
-      '/api/v1/organizations/{organizationId}/curriculum-supplier-payables/accrual',
-      {
-        params: { path: { organizationId: distributor } },
-        headers: distributorHeaders,
-        body: { orderId: paidOrderId, paymentId },
-      },
-    );
-    assert.equal(accrual.response.status, 200, JSON.stringify(accrual.error));
-    assert.equal(Number(accrual.data?.amount), 70);
-    assert.equal(accrual.data?.state, 'pending');
-    const payableId = text(accrual.data, 'payableId');
-    const reviewPayable = (
-      action: 'approve' | 'reconcile',
-      expectedAmount: string,
-      idempotencyKey: string,
-    ) =>
-      client.POST(
-        '/api/v1/organizations/{organizationId}/curriculum-supplier-payables/{payableId}/review',
+        ),
+        '1',
+      );
+      await signIn('finance-a');
+      const accrual = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-supplier-payables/accrual',
         {
-          params: { path: { organizationId: distributor, payableId } },
+          params: { path: { organizationId: distributor } },
           headers: distributorHeaders,
-          body: {
-            orderId: paidOrderId,
-            paymentId,
-            action,
-            expectedAmount,
-            idempotencyKey,
-          },
+          body: { orderId: paidOrderId, paymentId },
         },
       );
-    const approvedPayable = await reviewPayable(
-      'approve',
-      '70.00',
-      'ws06-paid-approve',
-    );
-    assert.equal(
-      approvedPayable.response.status,
-      200,
-      JSON.stringify(approvedPayable.error),
-    );
-    assert.equal(approvedPayable.data?.state, 'approved');
-    const refund = async (amount: number, key: string) => {
-      const refundId = randomUUID();
-      adminPsql(
-        DATABASE,
-        `INSERT INTO refunds(id,payment_id,external_id,amount,state,occurred_at)
+      assert.equal(accrual.response.status, 200, JSON.stringify(accrual.error));
+      assert.equal(Number(accrual.data?.amount), 70);
+      assert.equal(accrual.data?.state, 'pending');
+      const payableId = text(accrual.data, 'payableId');
+      const reviewPayable = (
+        action: 'approve' | 'reconcile',
+        expectedAmount: string,
+        idempotencyKey: string,
+      ) =>
+        client.POST(
+          '/api/v1/organizations/{organizationId}/curriculum-supplier-payables/{payableId}/review',
+          {
+            params: { path: { organizationId: distributor, payableId } },
+            headers: distributorHeaders,
+            body: {
+              orderId: paidOrderId,
+              paymentId,
+              action,
+              expectedAmount,
+              idempotencyKey,
+            },
+          },
+        );
+      const approvedPayable = await reviewPayable(
+        'approve',
+        '70.00',
+        'ws06-paid-approve',
+      );
+      assert.equal(
+        approvedPayable.response.status,
+        200,
+        JSON.stringify(approvedPayable.error),
+      );
+      assert.equal(approvedPayable.data?.state, 'approved');
+      const refund = async (amount: number, key: string) => {
+        const refundId = randomUUID();
+        adminPsql(
+          DATABASE,
+          `INSERT INTO refunds(id,payment_id,external_id,amount,state,occurred_at)
              VALUES('${refundId}','${paymentId}','${refundId}',${amount},'settled',now());
            INSERT INTO payment_provider_events(id,provider,provider_account,external_event_id,refund_id,verified_at,event_kind,payload_digest,state)
              VALUES(gen_random_uuid(),'synthetic','ws06-fixture','${refundId}','${refundId}',now(),'refund.settled',repeat('b',64),'applied');`,
+        );
+        const body = { refundId, idempotencyKey: key };
+        const result = await client.POST(
+          '/api/v1/purchases/{orderId}/refund-allocations',
+          {
+            params: { path: paidOrderPath },
+            headers: distributorHeaders,
+            body,
+          },
+        );
+        assert.equal(result.response.status, 200, JSON.stringify(result.error));
+        assert.equal(Number(result.data?.amount), amount);
+        const replay = await client.POST(
+          '/api/v1/purchases/{orderId}/refund-allocations',
+          {
+            params: { path: paidOrderPath },
+            headers: distributorHeaders,
+            body,
+          },
+        );
+        assert.deepEqual(replay.data, result.data);
+        return result.data;
+      };
+      const partialRefund = await refund(40, 'ws06-paid-partial-refund');
+      assert.equal(Number(partialRefund?.allocated), 60);
+      const partialRead = await readPaidOrder(distributor);
+      assert.equal(Number(partialRead['grossAllocated']), 100);
+      assert.equal(Number(partialRead['refunded']), 40);
+      assert.equal(Number(partialRead['netAllocated']), 60);
+      assert.equal(Number(partialRead['invoiceOutstanding']), 40);
+      assert.equal(partialRead['licenseEffective'], true);
+      // Partial refunds must not remove the still-effective license.
+      credentials.replace(text(paidLearnerSession, 'credential'));
+      assert.equal((await readPaidActivities()).response.status, 200);
+      assert.equal((await downloadPaidReading()).response.status, 200);
+      await signIn('finance-a');
+      const revised = await reviewPayable(
+        'reconcile',
+        '42.00',
+        'ws06-paid-reconcile',
       );
-      const body = { refundId, idempotencyKey: key };
-      const result = await client.POST(
-        '/api/v1/purchases/{orderId}/refund-allocations',
-        {
-          params: { path: paidOrderPath },
-          headers: distributorHeaders,
-          body,
-        },
+      assert.equal(revised.response.status, 200, JSON.stringify(revised.error));
+      assert.equal(Number(revised.data?.amount), 42);
+      assert.equal(revised.data?.state, 'pending');
+      const reapproved = await reviewPayable(
+        'approve',
+        '42.00',
+        'ws06-paid-reapprove',
       );
-      assert.equal(result.response.status, 200, JSON.stringify(result.error));
-      assert.equal(Number(result.data?.amount), amount);
-      const replay = await client.POST(
-        '/api/v1/purchases/{orderId}/refund-allocations',
-        {
-          params: { path: paidOrderPath },
-          headers: distributorHeaders,
-          body,
-        },
+      assert.equal(
+        reapproved.response.status,
+        200,
+        JSON.stringify(reapproved.error),
       );
-      assert.deepEqual(replay.data, result.data);
-      return result.data;
-    };
-    const partialRefund = await refund(40, 'ws06-paid-partial-refund');
-    assert.equal(Number(partialRefund?.allocated), 60);
-    const partialRead = await readPaidOrder(distributor);
-    assert.equal(Number(partialRead['grossAllocated']), 100);
-    assert.equal(Number(partialRead['refunded']), 40);
-    assert.equal(Number(partialRead['netAllocated']), 60);
-    assert.equal(Number(partialRead['invoiceOutstanding']), 40);
-    assert.equal(partialRead['licenseEffective'], true);
-    // Partial refunds must not remove the still-effective license.
-    credentials.replace(text(paidLearnerSession, 'credential'));
-    assert.equal((await readPaidActivities()).response.status, 200);
-    assert.equal((await downloadPaidReading()).response.status, 200);
-    await signIn('finance-a');
-    const revised = await reviewPayable(
-      'reconcile',
-      '42.00',
-      'ws06-paid-reconcile',
-    );
-    assert.equal(revised.response.status, 200, JSON.stringify(revised.error));
-    assert.equal(Number(revised.data?.amount), 42);
-    assert.equal(revised.data?.state, 'pending');
-    const reapproved = await reviewPayable(
-      'approve',
-      '42.00',
-      'ws06-paid-reapprove',
-    );
-    assert.equal(
-      reapproved.response.status,
-      200,
-      JSON.stringify(reapproved.error),
-    );
-    assert.equal(reapproved.data?.state, 'approved');
-    const finalRefund = await refund(60, 'ws06-paid-final-refund');
-    assert.equal(Number(finalRefund?.allocated), 0);
-    const cancelled = await reviewPayable(
-      'reconcile',
-      '0.00',
-      'ws06-paid-cancel-payable',
-    );
-    assert.equal(
-      cancelled.response.status,
-      200,
-      JSON.stringify(cancelled.error),
-    );
-    assert.equal(cancelled.data?.state, 'cancelled');
-    assert.equal(Number(cancelled.data?.amount), 0);
-    // Revocation removes licensed content, not the learner's Class
-    // membership or historical evidence. Preserve the original session.
-    credentials.replace(text(paidLearnerSession, 'credential'));
-    const revokedActivities = await readPaidActivities();
-    assert.equal(revokedActivities.response.status, 200);
-    assert.deepEqual(revokedActivities.data, {
-      items: [],
-      nextCursor: null,
-    });
-    assert.equal((await downloadPaidReading()).response.status, 404);
-    assert.deepEqual((await recordPaidActivity()).data, paidEvent.data);
-    assert.deepEqual((await completePaidActivity()).data, paidCompletion.data);
-    const deniedNewPaidEvent = await recordPaidActivity({
-      ...paidEventBody,
-      eventKey: 'ws06-paid-buyer-after-refund',
-    });
-    assert.ok([403, 404].includes(deniedNewPaidEvent.response.status));
-    assert.equal(
-      scalar(
-        `SELECT
+      assert.equal(reapproved.data?.state, 'approved');
+      const finalRefund = await refund(60, 'ws06-paid-final-refund');
+      assert.equal(Number(finalRefund?.allocated), 0);
+      const cancelled = await reviewPayable(
+        'reconcile',
+        '0.00',
+        'ws06-paid-cancel-payable',
+      );
+      assert.equal(
+        cancelled.response.status,
+        200,
+        JSON.stringify(cancelled.error),
+      );
+      assert.equal(cancelled.data?.state, 'cancelled');
+      assert.equal(Number(cancelled.data?.amount), 0);
+      // Revocation removes licensed content, not the learner's Class
+      // membership or historical evidence. Preserve the original session.
+      credentials.replace(text(paidLearnerSession, 'credential'));
+      const revokedActivities = await readPaidActivities();
+      assert.equal(revokedActivities.response.status, 200);
+      assert.deepEqual(revokedActivities.data, {
+        items: [],
+        nextCursor: null,
+      });
+      assert.equal((await downloadPaidReading()).response.status, 404);
+      assert.deepEqual((await recordPaidActivity()).data, paidEvent.data);
+      assert.deepEqual(
+        (await completePaidActivity()).data,
+        paidCompletion.data,
+      );
+      const deniedNewPaidEvent = await recordPaidActivity({
+        ...paidEventBody,
+        eventKey: 'ws06-paid-buyer-after-refund',
+      });
+      assert.ok([403, 404].includes(deniedNewPaidEvent.response.status));
+      assert.equal(
+        scalar(
+          `SELECT
              (SELECT count(*) FROM learner_activity_events
                 WHERE study_session_id='${paidStudyId}') || '|' ||
              (SELECT count(*) FROM activity_completions
@@ -3924,34 +3924,34 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
                   AND class_enrollment_id='${paidEnrollmentId}'
                   AND activity_id='${paidActivityId}'
                   AND completed_at IS NOT NULL)`,
-      ),
-      '1|1',
-    );
-    await signIn('outsider');
-    const refundedRead = await readPaidOrder(IDS.otherOrganization);
-    assert.equal(refundedRead['orderState'], 'completed');
-    assert.equal(refundedRead['lineState'], 'refunded');
-    assert.equal(Number(refundedRead['grossAllocated']), 100);
-    assert.equal(Number(refundedRead['refunded']), 100);
-    assert.equal(Number(refundedRead['netAllocated']), 0);
-    assert.equal(Number(refundedRead['invoiceOutstanding']), 100);
-    assert.equal(refundedRead['licenseId'], paidLicenseId);
-    assert.equal(refundedRead['licenseStatus'], 'revoked');
-    assert.equal(refundedRead['licenseEffective'], false);
-    assert.equal(refundedRead['paymentReady'], false);
-    const refundedLibrary = await client.GET(
-      '/api/v1/organizations/{organizationId}/acquired-curriculum',
-      { params: { path: buyerPath }, headers: buyerHeaders },
-    );
-    assert.equal(refundedLibrary.response.status, 200);
-    assert.ok(
-      refundedLibrary.data?.items.some(
-        (item) => item.licenseId === paidLicenseId && !item.licenseEffective,
-      ),
-    );
-    assert.equal(
-      scalar(
-        `SELECT count(*) FROM purchase_orders po
+        ),
+        '1|1',
+      );
+      await signIn('outsider');
+      const refundedRead = await readPaidOrder(IDS.otherOrganization);
+      assert.equal(refundedRead['orderState'], 'completed');
+      assert.equal(refundedRead['lineState'], 'refunded');
+      assert.equal(Number(refundedRead['grossAllocated']), 100);
+      assert.equal(Number(refundedRead['refunded']), 100);
+      assert.equal(Number(refundedRead['netAllocated']), 0);
+      assert.equal(Number(refundedRead['invoiceOutstanding']), 100);
+      assert.equal(refundedRead['licenseId'], paidLicenseId);
+      assert.equal(refundedRead['licenseStatus'], 'revoked');
+      assert.equal(refundedRead['licenseEffective'], false);
+      assert.equal(refundedRead['paymentReady'], false);
+      const refundedLibrary = await client.GET(
+        '/api/v1/organizations/{organizationId}/acquired-curriculum',
+        { params: { path: buyerPath }, headers: buyerHeaders },
+      );
+      assert.equal(refundedLibrary.response.status, 200);
+      assert.ok(
+        refundedLibrary.data?.items.some(
+          (item) => item.licenseId === paidLicenseId && !item.licenseEffective,
+        ),
+      );
+      assert.equal(
+        scalar(
+          `SELECT count(*) FROM purchase_orders po
            JOIN purchase_order_lines pl ON pl.order_id=po.id
            JOIN purchase_fulfillments pf ON pf.line_id=pl.id
            JOIN content_licenses cl ON cl.id=pf.content_license_id
@@ -3960,15 +3960,17 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
              AND pl.state='refunded' AND pf.state='refunded'
              AND cl.id='${paidLicenseId}' AND cl.status='revoked'
              AND pp.id='${payableId}' AND pp.state='cancelled' AND pp.amount=0`,
-      ),
-      '1',
-    );
-    assert.equal(
-      scalar(
-        `SELECT count(*) FROM payment_line_allocations WHERE payment_id='${paymentId}'`,
-      ),
-      '3',
-    );
+        ),
+        '1',
+      );
+      assert.equal(
+        scalar(
+          `SELECT count(*) FROM payment_line_allocations WHERE payment_id='${paymentId}'`,
+        ),
+        '3',
+      );
+    };
+    await commercialJourney();
 
     // Only provision a disposable worker login on local test clusters.
     if (api.database.provisionsLogins) {

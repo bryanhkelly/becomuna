@@ -1,9 +1,16 @@
-import { Button, Notice, Stack } from '@becomuna/brentwood';
+import {
+  Button,
+  DisclosureSection,
+  Input,
+  Notice,
+  Stack,
+} from '@becomuna/brentwood';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { MutationNotice } from './mutation-notice.js';
+import { OperationForm, formText } from './operation-form.js';
 
 /** Whether the signed-in person needs a parent's approval of a program, and
  * what they have been told. Someone acting for a child never does. */
@@ -93,6 +100,62 @@ export function ProgramApproval({
         </Button>
       )}
       <MutationNotice error={ask.error} refreshError={ask.refreshError} />
+      {guardianLinked ? null : <ParentEmail />}
     </Stack>
+  );
+}
+
+/** Corrects the parent's email given at sign-up. Shows nothing to someone
+ * without a request that still waits or was declined. */
+function ParentEmail() {
+  const { client, scopeKey } = useScopedSdk();
+  const query = useSdkQuery(`${scopeKey}:parent-request`, async (signal) =>
+    unwrap(await client.GET('/api/v1/me/parent-request', { signal })),
+  );
+  const request = query.data?.request;
+  if (!request) return null;
+  return (
+    <DisclosureSection
+      key={request.guardianEmail}
+      headingLevel="h3"
+      title="Your parent or guardian’s email"
+      description={
+        request.declined
+          ? `The person at ${request.guardianEmail} said no. You can ask someone else.`
+          : `We emailed ${request.guardianEmail}. If that is wrong, change it here.`
+      }
+      defaultOpen={request.declined}
+    >
+      <OperationForm
+        draftKey={request.guardianEmail}
+        fields={[
+          {
+            name: 'guardianEmail',
+            label: 'Correct email',
+            required: true,
+            renderControl: ({ id, value, onChange, disabled }) => (
+              <Input
+                id={id}
+                type="email"
+                disabled={disabled}
+                value={formText(value)}
+                onChange={(event) => onChange(event.target.value)}
+              />
+            ),
+          },
+        ]}
+        submitLabel="Send to this email"
+        successLabel="We emailed them."
+        renderResult={() => null}
+        refresh={[query.refetch]}
+        onSubmit={async (values) =>
+          unwrap(
+            await client.PUT('/api/v1/me/parent-request', {
+              body: { guardianEmail: formText(values['guardianEmail']).trim() },
+            }),
+          )
+        }
+      />
+    </DisclosureSection>
   );
 }

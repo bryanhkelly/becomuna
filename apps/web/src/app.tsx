@@ -336,7 +336,11 @@ function SignInPage() {
     <AccountAccessPage
       frameId="main-content"
       title={twoStep ? 'Enter your sign-in code' : accessTitles[view]}
-      subtitle="Use the email address associated with your account, or the username a parent chose for you."
+      subtitle={
+        view === 'password' && !twoStep
+          ? 'Use the email address associated with your account, or the username a parent chose for you.'
+          : 'Use the email address associated with your account.'
+      }
       acceptsUsername={view === 'password' && !twoStep}
       method={
         view === 'invitation' ? 'invitation' : twoStep ? 'email-code' : view

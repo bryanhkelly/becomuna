@@ -53,7 +53,7 @@ Baselines only decrease. Lowering one is part of the change that removes the deb
 
 ### Operation evidence
 
-The integration run records every canonical operation the API answered, from the responses themselves (`scripts/record-operations.mjs`). `scripts/operation-evidence.mjs` then requires one accepted request and one refused request (401, 403 or 404) for each operation. `scripts/operation-evidence-gaps.json` lists the operations still short of that. It only shrinks: a new operation arrives with its tests, and an operation named as now covered is removed from the list. An accepted request shows the operation works for an authorized caller; the suite still has to assert the stored result.
+The integration run records every canonical operation the API answered, from the responses themselves (`scripts/record-operations.mjs`). `scripts/operation-evidence.mjs` then requires one accepted request and one refused request (401, 403 or 404) for each operation. A command that needs no sign-in has nobody to refuse, so a 422 is its refused request. `scripts/operation-evidence-gaps.json` lists the operations still short of that. It only shrinks: a new operation arrives with its tests, and an operation named as now covered is removed from the list. An accepted request shows the operation works for an authorized caller; the suite still has to assert the stored result.
 
 ### Accessibility
 

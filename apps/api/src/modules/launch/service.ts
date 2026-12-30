@@ -39,7 +39,10 @@ import {
 import { isSiteAddress, siteAddressCandidates } from './site-address.js';
 import * as repository from './repository.js';
 import * as workspaceRepository from './workspace-repository.js';
-import { projectRenderedWebsite } from './website-rendering.js';
+import {
+  isTemplateRendered,
+  projectRenderedWebsite,
+} from './website-rendering.js';
 import {
   compileWebsiteRevisionFromBrief,
   isVersionedWebsiteTemplate,
@@ -188,7 +191,33 @@ export function createLaunchService(
     );
   }
 
-  /** A published website gets the best default address nobody holds, once. */
+  /** Whether the website's current publication is made from a template the
+   * renderer draws. Only such a website opens at a school's own address. */
+  async function publishedFromTemplate(
+    sql: Parameters<typeof repository.listWebsitePublications>[0],
+    scope: LaunchScope,
+    websiteId: string,
+  ) {
+    const pageSize = 100;
+    let after: string | null = null;
+    let page: Awaited<ReturnType<typeof repository.listWebsitePublications>>;
+    do {
+      page = await repository.listWebsitePublications(
+        sql,
+        scope,
+        websiteId,
+        pageSize,
+        after,
+      );
+      const current = page.rows.find((row) => row.withdrawn_at === null);
+      if (current) return isTemplateRendered(current.template_contract);
+      after = page.rows.at(-1)?.id ?? null;
+    } while (page.rows.length === pageSize);
+    return false;
+  }
+
+  /** A website published from a template gets the best default address nobody
+   * holds, once. */
   async function ensureSiteAddress(
     credential: string,
     scope: LaunchScope,
@@ -201,9 +230,11 @@ export function createLaunchService(
       true,
       async (sql, principal) => {
         requireLaunchScope(principal, scope);
+        if (!(await publishedFromTemplate(sql, scope, websiteId))) return null;
         return (await repository.websiteDomains(sql, scope, websiteId)).rows;
       },
     );
+    if (!held) return;
     if (held.some((row) => isSiteAddress(row.hostname, siteAddressDomain))) {
       return;
     }
@@ -1331,15 +1362,19 @@ export function createLaunchService(
             scope,
             websiteId,
           );
+          const siteAddress = rows.find(
+            (domain) =>
+              domain.state === 'active' &&
+              isSiteAddress(domain.hostname, siteAddressDomain),
+          )?.hostname;
           return {
             state: row.state,
             address: row.address,
             siteAddress:
-              rows.find(
-                (domain) =>
-                  domain.state === 'active' &&
-                  isSiteAddress(domain.hostname, siteAddressDomain),
-              )?.hostname ?? null,
+              siteAddress &&
+              (await publishedFromTemplate(sql, scope, websiteId))
+                ? siteAddress
+                : null,
           };
         },
       );
@@ -1769,6 +1804,15 @@ export function createLaunchService(
     },
     async resolvePublicWebsite(hostname: string) {
       const { row, offerings } = await resolvePublishedSource(hostname);
+      // A school's own address shows its designed website or nothing. The
+      // address on Becomuna, which has no dot, also shows the plain facts of a
+      // website made without a template.
+      if (
+        hostname.includes('.') &&
+        !isTemplateRendered(row.template_contract)
+      ) {
+        throw new ApiError(404, 'not_found', 'The resource was not found.');
+      }
       const media = deliverMedia(row.media);
       return {
         websiteId: row.website_id,

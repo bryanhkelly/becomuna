@@ -410,6 +410,74 @@ export function registerIdentityRoutes(
         .status(202)
         .send(await service.requestChildAccount(request.body, request.ip)),
   );
+  app.get(
+    '/api/v1/me/parent-request',
+    {
+      schema: {
+        operationId: 'getMyParentRequest',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        description:
+          "The parent's email a teenager gave at sign-up, until that parent agrees. Null for everyone else.",
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['request'],
+            properties: {
+              request: {
+                type: 'object',
+                nullable: true,
+                additionalProperties: false,
+                required: ['guardianEmail', 'declined'],
+                properties: {
+                  guardianEmail: { type: 'string' },
+                  declined: { type: 'boolean' },
+                },
+              },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.parentRequest(bearerCredential(request.headers.authorization)),
+  );
+  app.put(
+    '/api/v1/me/parent-request',
+    {
+      schema: {
+        operationId: 'changeMyParentEmail',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        description:
+          "A teenager corrects their parent's email, or asks another parent after a refusal. The new address is emailed and the earlier one can no longer answer. Refused once a parent has agreed. Repeating the same address sends nothing.",
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['guardianEmail'],
+          properties: { guardianEmail: email },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['guardianEmail'],
+            properties: { guardianEmail: { type: 'string' } },
+          },
+          ...errors,
+          422: errorSchema,
+        },
+      },
+    },
+    (request) =>
+      service.changeParentEmail(
+        bearerCredential(request.headers.authorization),
+        request.body,
+        request.ip,
+      ),
+  );
   app.post(
     '/api/v1/account-signups/:challengeId/completion',
     {
