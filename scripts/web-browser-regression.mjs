@@ -1436,6 +1436,58 @@ try {
         ).toString(),
       );
       await assertWorkspace(requester);
+      // The adult is in a youth program by exception, but the actual placement
+      // is noncredit. His learner record must not become a K–12 academic record
+      // or require minor pickup because of the program's intended audience.
+      await requester
+        .getByText('Direct enrollment · Noncredit classes', { exact: true })
+        .waitFor();
+      await requester
+        .getByText(/^Not for credit · /)
+        .first()
+        .waitFor();
+      await requester
+        .getByText(
+          'Jordan Rivers is an adult. Minor pickup and release requirements do not apply.',
+          { exact: true },
+        )
+        .waitFor();
+      assert.equal(
+        await requester
+          .getByRole('heading', { name: 'Safety and release', exact: true })
+          .count(),
+        0,
+      );
+      assert.equal(
+        await requester
+          .getByRole('link', {
+            name: 'Grades, transcripts and academic records',
+            exact: true,
+          })
+          .count(),
+        0,
+      );
+      assert.equal(
+        await requester
+          .getByRole('heading', { name: 'Academic standing', exact: true })
+          .count(),
+        0,
+      );
+      await requester
+        .getByRole('button', {
+          name: 'Withdraw from Young makers lab',
+          exact: true,
+        })
+        .waitFor();
+      for (const width of [390, 1440]) {
+        await inspect(requester, 'Adult noncredit learner record', width);
+      }
+      coverage.push({
+        persona: 'registrar',
+        destination:
+          '/organizations/:organizationId/people/:personId?section=learning',
+        check: 'adult-noncredit-learner-record',
+      });
       await requester
         .getByRole('link', { name: 'Admit or enroll Jordan', exact: true })
         .click();
@@ -1619,6 +1671,61 @@ try {
           path: evidence + '/guardian-registration-enrolled-' + width + '.png',
           fullPage: true,
         });
+      }
+
+      // The guardian's persisted noncredit enrollment also appears on the
+      // registrar's single learner record for a minor. Age alone does not
+      // imply academic-credit enrollment or official student records.
+      const registrarContext = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+      });
+      try {
+        const registrar = await openSyntheticNativeSession({
+          personaKey: 'registrar',
+          organizationId: harbor,
+          baseUrl: apiUrl,
+          accessCode,
+        });
+        const staff = await signedInPage(registrarContext, registrar, harbor);
+        await staff.goto(
+          new URL(
+            '/organizations/' +
+              harbor +
+              '/people/' +
+              mila +
+              '?section=learning',
+            webUrl,
+          ).toString(),
+        );
+        await assertWorkspace(staff);
+        await staff
+          .getByText(/^Not for credit · /)
+          .first()
+          .waitFor();
+        await staff
+          .getByText('Mila Harbor is a minor.', { exact: true })
+          .waitFor();
+        await staff
+          .getByRole('heading', { name: 'Safety and release', exact: true })
+          .waitFor();
+        assert.equal(
+          await staff
+            .getByRole('link', {
+              name: 'Grades, transcripts and academic records',
+              exact: true,
+            })
+            .count(),
+          0,
+        );
+        await inspect(staff, 'Minor noncredit learner record', 390);
+        coverage.push({
+          persona: 'registrar',
+          destination:
+            '/organizations/:organizationId/people/:personId?section=learning',
+          check: 'minor-noncredit-learner-record',
+        });
+      } finally {
+        await registrarContext.close();
       }
 
       // Robotics is full: Mila can only wait, and the place survives a reload.

@@ -18,6 +18,8 @@ Official grades, report cards, transcripts, certificates, badges and typed learn
 
 Transcript issuance requires an enabled institutional capability and adopted official grades. Version-2 snapshots pin identity and credit provenance; old snapshots remain immutable. Corrections supersede rather than rewrite. Recognition must not imply official credit.
 
+The person-centered Learning record distinguishes documented academic standing, actual class credit modes and issued recognition. A credit-bearing class is not itself an accreditation claim. Adult and minor learners may each learn for credit or noncredit and receive badges, certificates or other recognition. Revoked and expired awards remain historical records, not current recognition. Access follows the scoped read and command contracts; permission to read a record is not permission to modify it.
+
 ## Lifecycle
 
 Adopt official evidence, issue immutable record, read/deliver authorized artifact, correct or supersede with lineage. A credential release is authorized to one recipient for a stated purpose and expiry, then revoked or downloaded with an access record. A diploma remains issued until a registrar revokes it with a reason.

@@ -232,7 +232,34 @@ export async function runGraduationJourney({
     /^transcript-.*\.pdf$/,
   );
   await capture(registrar, 'registrar', 'graduation-records');
-  await registrar.reload();
+
+  // Read back the transcript just issued by the actual registrar command.
+  // Theo has an official student record but must not see Ada's transcript.
+  const learnerRecord = (learnerId) =>
+    `/organizations/10000000-0000-4000-8000-000000000013/people/${learnerId}?section=learning`;
+  await visit(registrar, learnerRecord(ada));
+  const learnerTranscripts = region('Issued academic transcripts');
+  await learnerTranscripts
+    .getByText('Student number BR-1001', { exact: true })
+    .waitFor();
+  await learnerTranscripts.getByText('View server-issued snapshot').click();
+  await downloaded(
+    registrar,
+    learnerTranscripts.getByRole('button', { name: 'Download transcript' }),
+    /^transcript-.*\.pdf$/,
+  );
+  await capture(registrar, 'registrar', 'learner-360-transcript');
+  await visit(registrar, learnerRecord(theo));
+  await learnerTranscripts
+    .getByText('No transcript has been returned for this learner.')
+    .waitFor();
+  assert.equal(
+    await learnerTranscripts
+      .getByText('Student number BR-1001', { exact: true })
+      .count(),
+    0,
+  );
+  await visit(registrar, `/registrar?learnerId=${ada}`);
   const release = region('Release a record');
   await release
     .getByRole('combobox', { name: /^Issued record and recipient/ })
