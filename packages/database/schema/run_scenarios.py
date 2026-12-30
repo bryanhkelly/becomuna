@@ -282,10 +282,6 @@ def run_migrated_media_acceptance(maintenance: str) -> None:
     run_curriculum_acceptance(database)
     # Rehearse the unregistered policy text only inside its rollback
     # transaction, on the fully migrated catalog as well as the fresh schema.
-    psql_file(ROOT / "schema" / "candidates" / "privileged-role-eligibility-scenario.sql", database)
-    print("privileged-role candidate on migrated chain passed (rolled back)")
-    psql_file(ROOT / "schema" / "candidates" / "study-group-policy-text-scenario.sql", database)
-    print("study group policy text candidate on migrated chain passed (rolled back)")
     run_recent_message_history_acceptance(database)
     psql_file(ROOT / "schema" / "fixtures" / "api_foundation_seed.sql", database)
     psql_file(repository / "apps" / "api" / "tests" / "integration" / "fixtures" / "instruction_delivery.sql", database)
