@@ -21,6 +21,7 @@ import {
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { GradeAverage } from './grade-average.js';
 import { OperationForm, formText } from './operation-form.js';
 import { RecordFileButton } from './record-file-button.js';
 import { RecordAction } from './school-operations.js';
@@ -322,10 +323,16 @@ export function LearnerGraduation({
           </Stack>
         ))}
         {student ? (
-          <GraduationProgress
-            operationId={operationId}
-            studentRecordId={student.studentRecordId}
-          />
+          <>
+            <GradeAverage
+              operationId={operationId}
+              studentRecordId={student.studentRecordId}
+            />
+            <GraduationProgress
+              operationId={operationId}
+              studentRecordId={student.studentRecordId}
+            />
+          </>
         ) : (
           <p>This school has not started an official record yet.</p>
         )}

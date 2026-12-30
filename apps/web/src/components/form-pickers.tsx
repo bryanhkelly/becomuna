@@ -60,11 +60,12 @@ export function listPicker<D>(
   key: StringKeys<D>,
   options: readonly { value: string; label: string }[],
   empty: string,
+  required = true,
 ) {
   const { value, onChange, disabled } = bind(form, key);
   return (
     <Select
-      required
+      required={required}
       value={value}
       disabled={disabled}
       onChange={(event) => onChange(event.target.value)}

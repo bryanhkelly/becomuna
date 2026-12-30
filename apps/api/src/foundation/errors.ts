@@ -140,6 +140,25 @@ const officialRecordRefusals = [
     'requirement is not open for this student',
     'This requirement is already met or has changed. Refresh and try again.',
   ],
+  [
+    'grade points are incomplete',
+    'List each grade with its points, and a minimum average no higher than the best grade.',
+  ],
+  ['grade is repeated', 'List each grade once.'],
+  ['class credits are invalid', 'Use between 0 and 100 credits.'],
+  [
+    'grade average is incomplete',
+    'Set credits for each class, and points for each grade, before issuing a transcript.',
+  ],
+  ['academic term unavailable', 'Choose a term from this program.'],
+  [
+    'standing needs a reason',
+    'Say why, unless the student is in good standing.',
+  ],
+  [
+    'standing has changed',
+    'This term already has a standing. Refresh and correct that one.',
+  ],
 ] as const;
 
 const minorRefusals: readonly (readonly [string, string])[] = [

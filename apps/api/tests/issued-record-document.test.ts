@@ -61,6 +61,35 @@ void test('a transcript lists each term and adds credits exactly', () => {
   assert.equal(totalCredits([]), '0');
 });
 
+void test('a transcript shows the average it was issued with', () => {
+  const { sections } = transcriptContent({
+    ...transcript,
+    snapshot: {
+      ...transcript.snapshot,
+      gpa: {
+        cumulative: '2.75',
+        credits: '12',
+        terms: [
+          { name: '2026-2027, Fall', gpa: '2.44', credits: '9' },
+          { name: '2026-2027, Spring', gpa: null, credits: '0' },
+        ],
+        classes: [
+          { classTitle: 'Writing', grade: 'F', treatment: 'repeated' },
+          { classTitle: 'Reading', grade: 'A', treatment: 'counted' },
+        ],
+      },
+    },
+  });
+  assert.deepEqual(sections[1]?.paragraphs, [
+    'Grade point average this term: 2.44 over 9 credits',
+  ]);
+  assert.deepEqual(sections[2]?.paragraphs, []);
+  assert.deepEqual(sections.at(-1)?.paragraphs.slice(1, 3), [
+    'Cumulative grade point average: 2.75 over 12 credits',
+    'Repeated classes left out of the cumulative average: Writing (F)',
+  ]);
+});
+
 void test('a diploma says who graduated, where and when', () => {
   const [section] = diplomaContent({
     ...transcript,

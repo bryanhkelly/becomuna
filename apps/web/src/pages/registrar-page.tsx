@@ -1,6 +1,7 @@
 import { useAcademicTranscripts } from '../lib/academic-record-queries.js';
 import { useEnrollmentPlacements } from '../lib/enrollment-queries.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useAcademicTermOptions } from '../lib/academic-terms.js';
 import { formatDateTime } from '../lib/format.js';
 import { Panel, Stack } from '@becomuna/brentwood';
 import {
@@ -110,6 +111,7 @@ export function RegistrarPage() {
           ).items
         : [],
   );
+  const terms = useAcademicTermOptions(operationId);
   const createStudent = useAdministrationForm<Drafts['createStudent']>({
     initial: { personId: '', studentNumber: '' },
     validate: (draft) => requiredErrors(draft, ['personId', 'studentNumber']),
@@ -482,6 +484,13 @@ export function RegistrarPage() {
                   relatedId: adoptGrade.draft.studentRecordId,
                   waitsFor: 'the student',
                 },
+              ),
+              termId: listPicker(
+                adoptGrade,
+                'termId',
+                terms.data ?? [],
+                'Set up a term first',
+                false,
               ),
               priorGradeId: choicePicker(
                 adoptGrade,

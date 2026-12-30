@@ -16,7 +16,8 @@ const localTime = (page, days) =>
   }, days);
 
 /**
- * A registrar opens two official records, confirms what credits cannot show
+ * A registrar sets what grades and a class are worth, opens two official
+ * records, records an academic standing, confirms what credits cannot show
  * and takes one back, approves a graduation, and issues a transcript and a
  * diploma. The learner reads the same progress, a guardian
  * the school verified reads and downloads it too, and every file is a real PDF. Requirements are already published.
@@ -84,6 +85,31 @@ export async function runGraduationJourney({
       .click();
   };
 
+  // What each grade and class is worth comes first.
+  await visit(registrar, '/registrar/school-year');
+  const points = region('Grade point average');
+  await points.getByText(/^Nothing is published yet/).waitFor();
+  await points.getByRole('textbox', { name: /^Lowest average/ }).fill('2.5');
+  await points.getByRole('button', { name: 'Publish grade points' }).click();
+  await points.getByText(/^Version 1, published/).waitFor();
+  const credits = region('Class credits');
+  await credits.getByText(/classes have no credits set/).waitFor();
+  const listed = await credits
+    .getByRole('option')
+    .filter({ hasText: 'Browser credit Class' })
+    .textContent();
+  await credits
+    .getByRole('combobox', { name: /^Class/ })
+    .selectOption({ label: listed ?? '' });
+  await credits.getByRole('textbox', { name: /^Credits/ }).fill('3');
+  await credits.getByRole('textbox', { name: /^Course code/ }).fill('BIB 101');
+  await credits.getByRole('button', { name: 'Save class credits' }).click();
+  await credits
+    .getByRole('option')
+    .filter({ hasText: 'BIB 101, 3 credits' })
+    .waitFor({ state: 'attached' });
+  await capture(registrar, 'registrar', 'grade-points');
+
   // Two students get an official record.
   await visit(registrar, '/registrar');
   const create = region('Create academic student');
@@ -112,6 +138,9 @@ export async function runGraduationJourney({
     .getByRole('combobox', { name: /^Academic student/ })
     .selectOption({ label: 'Ada Learner, BR-1001' });
   await choose(adopt, /^Released outcome/, 'Browser credit Class');
+  await adopt
+    .getByRole('combobox', { name: /^Academic term/ })
+    .selectOption({ label: 'Browser school year, Browser term' });
   await adopt.getByRole('button', { name: 'Adopt grade' }).click();
   await adopt.getByText('Changes saved.').waitFor();
   const award = region('Award academic credit');
@@ -123,6 +152,27 @@ export async function runGraduationJourney({
 
   // Her progress counts the credit. Staff confirm the rest, and take one back.
   await visit(registrar, `/registrar?learnerId=${ada}`);
+  const standing = region('Grade point average and standing');
+  await standing.getByText('4.00', { exact: true }).waitFor();
+  await standing.getByText('4 points, 3 credits').waitFor();
+  await standing.getByText(/^The average suggests good standing/).waitFor();
+  await standing
+    .getByRole('combobox', { name: /^Term/ })
+    .selectOption({ label: 'Browser school year, Browser term' });
+  await standing
+    .getByRole('combobox', { name: /^Standing/ })
+    .selectOption({ label: 'Academic warning' });
+  const record = standing.getByRole('button', { name: 'Record standing' });
+  await record.click();
+  await standing.getByText(/^Say why/).waitFor();
+  await standing
+    .getByRole('textbox', { name: /^Reason/ })
+    .fill('Two assignments are still missing');
+  await record.click();
+  await standing
+    .getByText('Two assignments are still missing', { exact: true })
+    .waitFor();
+  await capture(registrar, 'registrar', 'grade-average');
   const progress = region('Graduation progress');
   await progress.getByText('1 of 3 requirements met.').waitFor();
   await progress.getByText('4 of 4 credits').waitFor();
@@ -203,6 +253,15 @@ export async function runGraduationJourney({
   await own.getByRole('button', { name: /^Graduation and files/ }).click();
   await own.getByText('3 of 3 requirements met.').waitFor();
   await own.getByText(/: Fifty hours at the food bank/).waitFor();
+  // She reads her average and standing, but not what the average suggests.
+  await own.getByText('4.00', { exact: true }).waitFor();
+  await own.getByText('Academic warning').waitFor();
+  await own.getByText('Two assignments are still missing').waitFor();
+  assert.equal(await own.getByText(/The average suggests/).count(), 0);
+  assert.equal(
+    await own.getByRole('button', { name: 'Record standing' }).count(),
+    0,
+  );
   await downloaded(
     learner,
     own.getByRole('button', { name: 'Download transcript' }).first(),
@@ -261,6 +320,7 @@ export async function runGraduationJourney({
 
   for (const [persona, destination] of [
     ['registrar', '/registrar'],
+    ['registrar', '/registrar/school-year'],
     ['learner-harbor', '/learning?section=records'],
     ['guardian', '/family'],
   ]) {
