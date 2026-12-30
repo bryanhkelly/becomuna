@@ -61,6 +61,7 @@ function open(missing: () => Response) {
       return Promise.resolve(
         Response.json({
           classEnrollmentId: CLASS,
+          breakdown: null,
           earnedPoints: '10.00',
           possiblePoints: '20.00',
           percentage: '50.00',

@@ -2,6 +2,7 @@ import { Button, Panel } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
 import { Link } from 'react-router-dom';
 import { requestId, unwrap } from '../lib/api.js';
+import { outstandingWorkKey } from '../lib/class-grade-queries.js';
 import { formatDateTime } from '../lib/format.js';
 import { useOptionalSdkQuery } from '../lib/query.js';
 import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
@@ -20,7 +21,7 @@ export function OutstandingWork({ classId }: { classId: string }) {
   const { client, headers, scopeKey } = useScopedSdk();
   const outstanding = useOptionalSdkQuery(
     true,
-    `${scopeKey}:staff-class:${classId}:outstanding-work`,
+    outstandingWorkKey(scopeKey, classId),
     (signal) =>
       iterateCollection(
         async (cursor) =>

@@ -11,6 +11,7 @@ import {
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
+import { gradeCategoryFields } from './grade-category-fields.js';
 import { OperationForm, formText } from './operation-form.js';
 import { ScopeSelector } from './record-selectors.js';
 import { createApi, unwrap } from '../lib/api.js';
@@ -23,6 +24,7 @@ import {
   gradingSettingsFields,
   gradingSettingsFrom,
   gradingSettingsText,
+  type GradingSettingsView,
   parseGradeBands,
 } from '../lib/grading.js';
 
@@ -265,12 +267,14 @@ type Policy =
 
 /** What a period policy means unless the institution chooses otherwise. */
 const strictSettings = {
+  method: 'total_points',
+  categories: [],
   missing: 'block',
   missingPercent: null,
   missingGraceDays: 0,
   ungraded: 'block',
   undated: 'block',
-} as const;
+} satisfies GradingSettingsView;
 
 function ClassGradingPolicies({
   operationId,
@@ -366,8 +370,8 @@ function ClassGradingPolicies({
         </Notice>
       ) : null}
       <Notice tone="info">
-        Total points uses scored, released work. Excused work is always left
-        out. The policy interval must cover each entire grading checkpoint.
+        A grade uses scored, released work. Excused work is always left out. The
+        policy interval must cover each entire grading checkpoint.
       </Notice>
       <OperationForm
         fields={[
@@ -394,7 +398,7 @@ function ClassGradingPolicies({
           },
           {
             name: 'rules',
-            label: 'Rules for missing and waiting work',
+            label: 'Rules for categories, missing and waiting work',
             type: 'select',
             required: true,
             options: [
@@ -409,6 +413,7 @@ function ClassGradingPolicies({
               'The remaining choices only count with "Use the choices below".',
           },
           ...gradingSettingsFields(strictSettings),
+          ...gradeCategoryFields(strictSettings),
         ]}
         submitLabel="Publish Class grading policy"
         onSubmit={async (values) => {

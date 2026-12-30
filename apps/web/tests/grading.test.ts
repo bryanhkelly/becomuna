@@ -50,6 +50,8 @@ void test('a percentage is sent only when missing work uses one', () => {
   );
   assert.throws(() => gradingSettingsFrom({ ...values, missing: 'other' }));
   const percent = gradingSettingsFields({
+    method: 'total_points',
+    categories: [],
     missing: 'block',
     missingPercent: null,
     missingGraceDays: 0,
@@ -78,12 +80,14 @@ void test('a current grade reads plainly', () => {
 
 void test('one number of days serves counting and automatic recording', () => {
   const settings = {
-    missing: 'zero',
+    method: 'total_points' as const,
+    categories: [],
+    missing: 'zero' as const,
     missingPercent: null,
     missingGraceDays: 2,
-    ungraded: 'block',
-    undated: 'block',
-  } as const;
+    ungraded: 'block' as const,
+    undated: 'block' as const,
+  };
   assert.deepEqual(
     missingWorkFields(settings).map((field) => field.name),
     ['missing', 'missingPercent', 'missingGraceDays'],

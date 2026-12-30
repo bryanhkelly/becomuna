@@ -18,6 +18,15 @@ import { classConnections } from '../lib/class-connections.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 import { useReportLinks } from '../components/reporting-links.js';
 import { ClassGradebook } from '../components/class-gradebook.js';
+import {
+  PublishedAssignmentEditor,
+  RemovedWork,
+} from '../components/published-work.js';
+import {
+  staffAssignmentsKey,
+  staffGradebookKey,
+  staffSubmissionsKey,
+} from '../lib/class-grade-queries.js';
 import { OutstandingWork } from '../components/outstanding-work.js';
 import { TeacherPeriodGrades } from '../components/teacher-period-grades.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
@@ -35,6 +44,7 @@ import { usePersonPageOrganization } from '../lib/person-names.js';
 import { useOptionalSdkQuery, useSdkQuery } from '../lib/query.js';
 import { matchesGradebookFilter } from '../lib/work-queues.js';
 import { useState } from 'react';
+import { useClassRubrics } from '../lib/use-rubrics.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { confirmLeave } from '../lib/unsaved-changes.js';
@@ -58,6 +68,9 @@ export function StaffClassWorkspacePage() {
   }>();
   const [gradeRelease, setGradeRelease] = useState('all');
   const [draftSelection, setDraftSelection] = useState<string | null>(null);
+  const [publishedSelection, setPublishedSelection] = useState<string | null>(
+    null,
+  );
   function setTab(view: string) {
     confirmLeave(() =>
       setSearchParams((current) => {
@@ -179,7 +192,7 @@ export function StaffClassWorkspacePage() {
   );
   const assignments = useOptionalSdkQuery(
     canTeach && view === 'assignments',
-    `${scopeKey}:staff-class:${classId}:assignments`,
+    staffAssignmentsKey(scopeKey, classId),
     (signal) =>
       iterateCollection(
         async (cursor) =>
@@ -196,9 +209,10 @@ export function StaffClassWorkspacePage() {
         { maxPages: 4, signal },
       ),
   );
+  const rubrics = useClassRubrics(classId, canTeach && view === 'assignments');
   const submissions = useOptionalSdkQuery(
     canTeach && view === 'assignments',
-    `${scopeKey}:staff-class:${classId}:submissions`,
+    staffSubmissionsKey(scopeKey, classId),
     (signal) =>
       iterateCollection(
         async (cursor) =>
@@ -217,7 +231,7 @@ export function StaffClassWorkspacePage() {
   );
   const gradebook = useOptionalSdkQuery(
     canScore && view === 'grades',
-    `${scopeKey}:staff-class:${classId}:gradebook`,
+    staffGradebookKey(scopeKey, classId),
     (signal) =>
       iterateCollection(
         async (cursor) =>
@@ -245,6 +259,10 @@ export function StaffClassWorkspacePage() {
     ) ?? [];
   const selectedDraft = assignments.data?.items.find(
     (item) => item.assignmentId === draftSelection && item.state === 'draft',
+  );
+  const selectedPublished = assignments.data?.items.find(
+    (item) =>
+      item.assignmentId === publishedSelection && item.state === 'published',
   );
   const reportLinks = useReportLinks(['instructor-review'], classId);
   const tabIds = [
@@ -537,6 +555,20 @@ export function StaffClassWorkspacePage() {
                               Edit draft
                             </Button>
                           ) : null}
+                          {item.state === 'published' ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              aria-label={`Change ${item.title}`}
+                              onClick={() =>
+                                confirmLeave(() =>
+                                  setPublishedSelection(item.assignmentId),
+                                )
+                              }
+                            >
+                              Change
+                            </Button>
+                          ) : null}
                           <p>{item.instructions}</p>
                           <small>Due {dateTime(item.dueAt)}</small>
                         </li>
@@ -544,6 +576,17 @@ export function StaffClassWorkspacePage() {
                     </ul>
                   </CollectionState>
                 </Panel>
+                {selectedPublished ? (
+                  <PublishedAssignmentEditor
+                    key={selectedPublished.assignmentId}
+                    classId={classId}
+                    assignment={selectedPublished}
+                    onClose={() =>
+                      confirmLeave(() => setPublishedSelection(null))
+                    }
+                  />
+                ) : null}
+                <RemovedWork classId={classId} />
                 {selectedDraft ? (
                   <Button
                     variant="secondary"
@@ -579,7 +622,10 @@ export function StaffClassWorkspacePage() {
                   <CollectionState
                     query={{
                       ...submissions,
-                      loading: submissions.loading && !submissions.data,
+                      loading:
+                        (submissions.loading && !submissions.data) ||
+                        (rubrics.loading && !rubrics.data),
+                      error: submissions.error ?? rubrics.error,
                     }}
                     itemCount={visibleSubmissions.length}
                     loadingLabel="Loading submissions."
@@ -606,6 +652,10 @@ export function StaffClassWorkspacePage() {
                           }
                           submissionId={item.id}
                           evaluationId={item.evaluationId}
+                          learnerPersonId={item.learnerPersonId}
+                          rubric={rubrics.data?.items.find(
+                            (row) => row.assignmentId === item.assignmentId,
+                          )}
                           latest={
                             !(submissions.data?.items ?? []).some(
                               (other) =>

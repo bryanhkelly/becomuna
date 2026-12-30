@@ -7,6 +7,7 @@ import {
 } from '../lib/grading.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { gradeCategoryFields } from './grade-category-fields.js';
 import { formText, OperationForm } from './operation-form.js';
 
 const path = '/api/v1/organizations/{organizationId}/gradebook-defaults';
@@ -39,11 +40,12 @@ export function OrganizationGradingDefaults({
   return (
     <Panel
       title="Grading defaults"
-      description="How missing, ungraded and undated work counts in classes set up from now on. A program may have its own rules unless you require these. Classes already set up keep their rules."
+      description="How grades add up, and how missing, ungraded and undated work counts, in classes set up from now on. A program may have its own rules unless you require these. Classes already set up keep their rules."
     >
       <OperationForm
         fields={[
           ...gradingSettingsFields(data.settings),
+          ...gradeCategoryFields(data.settings),
           {
             name: 'locked',
             label: 'Every class must use these rules',
@@ -97,14 +99,14 @@ export function ProgramGradingDefaults({
   if (data.organizationLocked)
     return (
       <Notice tone="info">
-        Your organization sets how missing and ungraded work counts in every
-        class: {gradingSettingsText(data.settings)}
+        Your organization sets how grades add up, and how missing and ungraded
+        work counts, in every class: {gradingSettingsText(data.settings)}
       </Notice>
     );
   return (
     <Panel
       title="Grading rules"
-      description="How missing, ungraded and undated work counts in this program's classes set up from now on. Classes already set up keep their rules."
+      description="How grades add up, and how missing, ungraded and undated work counts, in this program's classes set up from now on. Classes already set up keep their rules."
     >
       <OperationForm
         fields={[
@@ -122,6 +124,7 @@ export function ProgramGradingDefaults({
               'The remaining choices only count with "Use the choices below".',
           },
           ...gradingSettingsFields(data.settings),
+          ...gradeCategoryFields(data.settings),
           {
             name: 'locked',
             label: 'Every class in this program must use these rules',

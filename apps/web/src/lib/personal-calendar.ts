@@ -370,3 +370,21 @@ export interface AppointmentRelation {
 export function appointmentRelationLabel(relation: AppointmentRelation) {
   return `${appointmentRelationKinds[relation.kind]}: ${relation.label}`;
 }
+
+/**
+ * The instant of an edited date field. A field shows whole minutes, so one that
+ * was not touched keeps the instant it came from.
+ */
+export function editedInstant(value: string, original: string): string;
+export function editedInstant(
+  value: string,
+  original: string | null,
+): string | null;
+export function editedInstant(
+  value: string,
+  original: string | null,
+): string | null {
+  if (original !== null && value === localDateTimeInput(original))
+    return original;
+  return value ? localDateTimeInstant(value) : null;
+}

@@ -1,7 +1,11 @@
+import type { ComponentProps } from 'react';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { RecordFacts, Panel, Stack } from '@becomuna/brentwood';
+import { Notice, RecordFacts, Panel, Stack } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
+import { GradeBreakdownTable, UncategorizedNotice } from './grade-breakdown.js';
 import { GradeReviewRequests } from './learner-requests.js';
+import { RubricTable } from './rubric.js';
+import { useLearnerRubrics } from '../lib/use-rubrics.js';
 import { CollectionState } from './collection-state.js';
 import { unwrap } from '../lib/api.js';
 import { releasedGradeValue } from '../lib/learner-rules.js';
@@ -58,6 +62,12 @@ function LearnerCurrentGrade({
           { label: 'Excused', value: data.excusedCount },
         ]}
       />
+      {data.breakdown ? (
+        <>
+          <GradeBreakdownTable breakdown={data.breakdown} />
+          <UncategorizedNotice breakdowns={[data.breakdown]} />
+        </>
+      ) : null}
     </Panel>
   );
 }
@@ -130,6 +140,14 @@ function LearnerMissingWork({
   );
 }
 
+function ScoredRubric({
+  rubric,
+}: {
+  rubric: ComponentProps<typeof RubricTable> | undefined;
+}) {
+  return rubric ? <RubricTable {...rubric} /> : null;
+}
+
 export function GradesPanel({
   classId,
   learnerId: selected,
@@ -140,6 +158,12 @@ export function GradesPanel({
 }) {
   const { client, session, headers, scopeKey } = useScopedSdk();
   const learnerId = selected ?? session?.context.representedPersonId ?? '';
+  const rubrics = useLearnerRubrics(classId, learnerId);
+  const scored = new Map(
+    rubrics.data?.items
+      .filter((row) => row.scores)
+      .map((row) => [row.itemId, row]),
+  );
   const grades = useSdkQuery(
     `${scopeKey}:gradebook:${classId}:${learnerId}`,
     (signal) =>
@@ -200,14 +224,20 @@ export function GradesPanel({
                   {
                     label: 'Maximum',
                     value: item.maxPoints
-                      ? gradeNumber(item.maxPoints)
+                      ? `${gradeNumber(item.maxPoints)}${item.extraCredit ? ' (extra credit)' : ''}`
                       : 'Not specified',
                   },
                   { label: 'Feedback', value: item.feedback || 'None' },
                 ]}
               />
+              <ScoredRubric rubric={scored.get(item.itemId)} />
             </Panel>
           ))}
+          {rubrics.error ? (
+            <Notice tone="attention">
+              Scores on each criterion could not be shown. Reload to try again.
+            </Notice>
+          ) : null}
         </div>
       </CollectionState>
       {learnerId ? (

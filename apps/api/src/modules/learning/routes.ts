@@ -15,6 +15,8 @@ import {
   publicCredentialSchema,
 } from './contracts.js';
 import { registerGradebookRoutes } from './gradebook-routes.js';
+import { registerPublishedWorkRoutes } from './published-work-routes.js';
+import { rubricScoresSchema } from './rubric-scores.js';
 import { createLearningService } from './service.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
@@ -32,6 +34,7 @@ export function registerLearningRoutes(
   const app = server.withTypeProvider<SchemaTypes>();
   const service = createLearningService(database);
   registerGradebookRoutes(server, database);
+  registerPublishedWorkRoutes(server, database);
 
   const awardErrors = {
     400: errorSchema,
@@ -1664,6 +1667,7 @@ export function registerLearningRoutes(
             },
             feedback: { type: 'string', maxLength: 4000 },
             reason: { type: 'string', minLength: 1, maxLength: 1000 },
+            rubricScores: rubricScoresSchema,
             expectedHead: { type: 'integer', minimum: 0 },
             idempotencyKey: idempotency,
           },

@@ -1,8 +1,5 @@
 import {
-  requireTeacherWorkspace,
-  withAttributedPrincipal,
   withOrganizationLevelPrincipal,
-  withSessionPrincipal,
   withSessionSql,
   type Principal,
 } from '../../foundation/context.js';
@@ -22,6 +19,8 @@ import {
   pageOf,
 } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
+import { createTeacherWork } from './teacher-work.js';
+import { recordRubricScores, type RubricScore } from './rubric-scores.js';
 
 export interface GradeBand {
   label: string;
@@ -46,6 +45,19 @@ interface CurrentGradeRow {
   scored_count: number;
   missing_count: number;
   excused_count: number;
+  breakdown: {
+    method: 'total_points' | 'weighted_categories';
+    categories: {
+      key: string;
+      name: string;
+      weight: number | null;
+      earnedPoints: number;
+      possiblePoints: number;
+      percentage: number | null;
+      dropped: string[];
+    }[];
+    uncategorized: string[];
+  } | null;
 }
 
 interface LearnerRow {
@@ -53,6 +65,37 @@ interface LearnerRow {
   learner_person_id: string;
   given_name: string;
   family_name: string;
+}
+
+interface RubricScoreRow {
+  criterionId: string;
+  points: number;
+  feedback: string | null;
+}
+
+interface RubricRow {
+  item_id: string;
+  assignment_id: string | null;
+  title: string;
+  criteria: {
+    id: string;
+    title: string;
+    description: string | null;
+    points: number;
+  }[];
+}
+
+function withPointsText<T extends { points: number }>(row: T) {
+  return { ...row, points: String(row.points) };
+}
+
+function rubricView(row: RubricRow) {
+  return {
+    itemId: row.item_id,
+    assignmentId: row.assignment_id,
+    title: row.title,
+    criteria: row.criteria.map(withPointsText),
+  };
 }
 
 function nullableNumeric(value: string | null) {
@@ -69,6 +112,16 @@ function currentGrade(row: CurrentGradeRow) {
     scoredCount: row.scored_count,
     missingCount: row.missing_count,
     excusedCount: row.excused_count,
+    breakdown: row.breakdown && {
+      ...row.breakdown,
+      categories: row.breakdown.categories.map((category) => ({
+        ...category,
+        earnedPoints: String(category.earnedPoints),
+        possiblePoints: String(category.possiblePoints),
+        percentage:
+          category.percentage === null ? null : String(category.percentage),
+      })),
+    },
   };
 }
 
@@ -138,37 +191,7 @@ async function recordResults(
 }
 
 export function createGradebookService(database: Database) {
-  function asTeacher<T>(
-    credential: string,
-    classId: string,
-    work: (sql: Sql, principal: Principal) => Promise<T>,
-  ) {
-    return withSessionPrincipal(
-      database,
-      credential,
-      true,
-      async (sql, principal) => {
-        await requireTeacherWorkspace(sql, principal, classId);
-        return work(sql, principal);
-      },
-    );
-  }
-
-  function teacherCommand<T>(
-    credential: string,
-    classId: string,
-    work: (sql: Sql, principal: Principal) => Promise<T>,
-  ) {
-    return withAttributedPrincipal(
-      database,
-      credential,
-      false,
-      async (sql, principal) => {
-        await requireTeacherWorkspace(sql, principal, classId);
-        return work(sql, principal);
-      },
-    );
-  }
+  const { asTeacher, teacherCommand } = createTeacherWork(database);
 
   return {
     items(credential: string, classId: string, query: PageQuery) {
@@ -178,14 +201,16 @@ export function createGradebookService(database: Database) {
           item_id: string;
           title: string;
           category: string;
+          grade_category: string | null;
           source: 'assignment' | 'assessment' | 'manual';
           max_points: string | null;
           counts_at: Date | null;
           learners: number;
           recorded: number;
+          extra_credit: boolean;
         }>(
           `SELECT item_id, title, category, source, max_points::text, counts_at,
-                  learners, recorded
+                  learners, recorded, grade_category, extra_credit
            FROM becomuna_auth.staff_gradebook_items($1, $2, $3)`,
           [classId, fetchLimit, after],
         );
@@ -195,11 +220,13 @@ export function createGradebookService(database: Database) {
             id: row.item_id,
             title: row.title,
             category: row.category,
+            gradeCategory: row.grade_category,
             source: row.source,
             maxPoints: nullableNumeric(row.max_points),
             countsAt: instant(row.counts_at),
             learnerCount: row.learners,
             recordedCount: row.recorded,
+            extraCredit: row.extra_credit,
           })),
           nextCursor: page.nextCursor,
         };
@@ -212,6 +239,7 @@ export function createGradebookService(database: Database) {
       body: {
         title: string;
         category: ItemCategory;
+        gradeCategory?: string;
         maxPoints: string;
         countsAt: string;
         idempotencyKey: string;
@@ -232,13 +260,57 @@ export function createGradebookService(database: Database) {
             classId,
             itemId,
             body.title,
-            body.category,
+            body.gradeCategory ?? body.category,
             body.maxPoints,
             body.countsAt,
           ],
         );
         requireMutationReceipt(result.rows[0]?.id, itemId);
         return { itemId };
+      });
+    },
+
+    setItemCategory(
+      credential: string,
+      classId: string,
+      itemId: string,
+      category: string,
+    ) {
+      return teacherCommand(credential, classId, async (sql, principal) => {
+        const result = await sql.query<{ category: string }>(
+          'SELECT becomuna_auth.set_gradebook_item_category($1, $2, $3, $4, $5, $6) AS category',
+          [
+            principal.sessionId,
+            principal.digest,
+            classId,
+            itemId,
+            deterministicId(['assessment-gradebook-item', itemId]),
+            category,
+          ],
+        );
+        return { category: requireVisibleResult(result.rows).category };
+      });
+    },
+
+    setItemExtraCredit(
+      credential: string,
+      classId: string,
+      itemId: string,
+      extraCredit: boolean,
+    ) {
+      return teacherCommand(credential, classId, async (sql, principal) => {
+        const result = await sql.query<{ extra_credit: boolean }>(
+          'SELECT becomuna_auth.set_gradebook_item_extra_credit($1, $2, $3, $4, $5, $6) AS extra_credit',
+          [
+            principal.sessionId,
+            principal.digest,
+            classId,
+            itemId,
+            deterministicId(['assessment-gradebook-item', itemId]),
+            extraCredit,
+          ],
+        );
+        return { extraCredit: requireVisibleResult(result.rows).extra_credit };
       });
     },
 
@@ -287,6 +359,121 @@ export function createGradebookService(database: Database) {
       });
     },
 
+    classRubrics(credential: string, classId: string, query: PageQuery) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return asTeacher(credential, classId, async (sql) => {
+        const rows = await sql.query<RubricRow & { version_id: string }>(
+          `SELECT item_id, assignment_id, title, version_id, criteria
+           FROM becomuna_auth.staff_class_rubrics($1, $2, $3)`,
+          [classId, fetchLimit, after],
+        );
+        const page = pageOf(rows.rows, limit, (row) => row.item_id);
+        return {
+          items: page.items.map((row) => ({
+            ...rubricView(row),
+            versionId: row.version_id,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+
+    setItemRubric(
+      credential: string,
+      classId: string,
+      itemId: string,
+      body: {
+        criteria: { title: string; description?: string; points: string }[];
+        idempotencyKey: string;
+      },
+    ) {
+      return teacherCommand(credential, classId, async (sql, principal) => {
+        const result = await sql.query<{ version_id: string | null }>(
+          `SELECT becomuna_auth.set_gradebook_item_rubric(
+             $1, $2, $3, $4, $5, $6::jsonb) AS version_id`,
+          [
+            principal.sessionId,
+            principal.digest,
+            classId,
+            itemId,
+            deterministicId([
+              'gradebook-rubric',
+              principal.actorPersonId,
+              itemId,
+              body.idempotencyKey,
+            ]),
+            JSON.stringify(body.criteria),
+          ],
+        );
+        return { versionId: requireVisibleResult(result.rows).version_id };
+      });
+    },
+
+    itemRubricScores(
+      credential: string,
+      classId: string,
+      itemId: string,
+      query: PageQuery,
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return asTeacher(credential, classId, async (sql) => {
+        const rows = await sql.query<{
+          class_enrollment_id: string;
+          learner_person_id: string;
+          revision_id: string;
+          scores: RubricScoreRow[];
+        }>(
+          `SELECT class_enrollment_id, learner_person_id, revision_id, scores
+           FROM becomuna_auth.staff_item_rubric_scores($1, $2, $3, $4)`,
+          [classId, itemId, fetchLimit, after],
+        );
+        const page = pageOf(rows.rows, limit, (row) => row.class_enrollment_id);
+        return {
+          items: page.items.map((row) => ({
+            classEnrollmentId: row.class_enrollment_id,
+            learnerPersonId: row.learner_person_id,
+            revisionId: row.revision_id,
+            scores: row.scores.map(withPointsText),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+
+    learnerRubrics(
+      credential: string,
+      learnerId: string,
+      classId: string,
+      query: PageQuery,
+    ) {
+      const { limit, fetchLimit, after } = pageInput(query);
+      return withSessionSql(database, credential, true, async (sql) => {
+        requireVisibleResult(
+          (
+            await sql.query(
+              'SELECT class_enrollment_id FROM becomuna_auth.learner_class_current_grade($1, $2)',
+              [learnerId, classId],
+            )
+          ).rows,
+        );
+        const rows = await sql.query<
+          RubricRow & { scores: RubricScoreRow[] | null }
+        >(
+          `SELECT item_id, assignment_id, title, criteria, scores
+           FROM becomuna_auth.learner_class_rubrics($1, $2, $3, $4)`,
+          [learnerId, classId, fetchLimit, after],
+        );
+        const page = pageOf(rows.rows, limit, (row) => row.item_id);
+        return {
+          items: page.items.map((row) => ({
+            ...rubricView(row),
+            scores: row.scores?.map(withPointsText) ?? null,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+
     recordResult(
       credential: string,
       classId: string,
@@ -298,12 +485,13 @@ export function createGradebookService(database: Database) {
         feedback?: string;
         reason?: string;
         release?: boolean;
+        rubricScores?: RubricScore[];
         expectedHead: number;
         idempotencyKey: string;
       },
     ) {
       return teacherCommand(credential, classId, async (sql, principal) => {
-        const { idempotencyKey, ...result } = body;
+        const { idempotencyKey, rubricScores, ...result } = body;
         const [revisionId = ''] = await recordResults(
           sql,
           principal,
@@ -311,6 +499,8 @@ export function createGradebookService(database: Database) {
           idempotencyKey,
           [{ ...result, itemId }],
         );
+        if (rubricScores)
+          await recordRubricScores(sql, principal, revisionId, rubricScores);
         return {
           revisionId,
           disposition: body.disposition,
@@ -363,7 +553,7 @@ export function createGradebookService(database: Database) {
           `SELECT class_enrollment_id, learner_person_id, given_name, family_name,
                   earned_points::text, possible_points::text, percentage::text,
                   label, scored_count, missing_count, excused_count,
-                  waiting_count, final_label
+                  waiting_count, final_label, breakdown
            FROM becomuna_auth.staff_class_current_grades($1, $2, $3)`,
           [classId, fetchLimit, after],
         );
@@ -397,7 +587,8 @@ export function createGradebookService(database: Database) {
         >(
           `SELECT class_enrollment_id, earned_points::text, possible_points::text,
                   percentage::text, label, scored_count, missing_count,
-                  excused_count, final_label, final_percentage::text, finalized_at
+                  excused_count, final_label, final_percentage::text, finalized_at,
+                  breakdown
            FROM becomuna_auth.learner_class_current_grade($1, $2)`,
           [learnerId, classId],
         );

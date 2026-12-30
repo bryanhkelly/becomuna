@@ -102,25 +102,28 @@ function OperationFormInstance<TName extends string, TResult>({
   return (
     <form onSubmit={(event) => void submit(event)}>
       <Stack>
-        <Grid columns={compact ? 1 : 2}>
-          {fields.map((field) => {
-            const controlId = `${formId}-${field.name}`;
-            const fieldError =
-              draft.errors[field.name] ?? serverFields?.[field.name]?.join(' ');
-            return (
-              <OperationFieldControl
-                key={field.name}
-                field={field}
-                id={controlId}
-                value={draft.values[field.name]}
-                error={fieldError}
-                disabled={pending}
-                onChange={(value) => update(field.name, value)}
-                values={draft.values}
-              />
-            );
-          })}
-        </Grid>
+        {fieldRows(fields).map((row) => (
+          <Grid key={row[0]?.name} columns={compact || row[0]?.wide ? 1 : 2}>
+            {row.map((field) => {
+              const controlId = `${formId}-${field.name}`;
+              const fieldError =
+                draft.errors[field.name] ??
+                serverFields?.[field.name]?.join(' ');
+              return (
+                <OperationFieldControl
+                  key={field.name}
+                  field={field}
+                  id={controlId}
+                  value={draft.values[field.name]}
+                  error={fieldError}
+                  disabled={pending}
+                  onChange={(value) => update(field.name, value)}
+                  values={draft.values}
+                />
+              );
+            })}
+          </Grid>
+        ))}
         {dirty && !pending ? <UnsavedChangesNotice /> : null}
         <MutationNotice
           error={error}
@@ -158,6 +161,17 @@ function OperationFormInstance<TName extends string, TResult>({
       </Stack>
     </form>
   );
+}
+
+/** Wide fields stand alone; the fields between them share a grid. */
+function fieldRows(fields: readonly OperationField[]): OperationField[][] {
+  const rows: OperationField[][] = [];
+  for (const field of fields) {
+    const last = rows.at(-1);
+    if (last && !field.wide && !last[0]?.wide) last.push(field);
+    else rows.push([field]);
+  }
+  return rows;
 }
 
 function NextActions({ actions }: { actions: readonly NextAction[] }) {

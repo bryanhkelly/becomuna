@@ -767,6 +767,13 @@
       "note": "Rubric criteria, criterion scores and their release; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/gradebook_published_work.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Late joiners, corrected and removed work, and comments on handed-in work; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/program_sites_and_requests.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1267,6 +1274,13 @@
     },
     {
       "path": "apps/api/tests/integration/gradebook.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/gradebook-published-work.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 0,
       "ownHarness": false,

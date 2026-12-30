@@ -126,6 +126,8 @@ PRIVATE_EVIDENCE = {
     "official_record_reviews", "person_home_sites", "graduation_confirmations",
     # Forward 0258 school office front desk: restricted commands only.
     "school_office_entries", "absence_contacts", "attendance_codes", "attendance_code_marks",
+    # Forward 0262 published work: restricted commands only.
+    "teacher_saved_comments",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }
@@ -133,6 +135,8 @@ EXPECTED_TRIGGERS = {
     # Forward 0256: muted notices arrive read, and reading a message reads its notice.
     ("notifications", "notifications_apply_mute"),
     ("communication_read_states", "communication_read_states_read_notifications"),
+    # Forward 0262: a learner who joins receives the open assignments for everyone.
+    ("class_enrollments", "class_enrollments_open_assignments"),
     # Forward 0242.
     ("study_groups", "study_groups_class_policy"),
     # Forward 0243 study group notices.

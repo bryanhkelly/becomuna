@@ -2666,6 +2666,16 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0261-credential-verification and recorded its artifact checksum",
       "skippedMessage": "skipped 0261-credential-verification; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0262-gradebook-published-work",
+      "sql": "0262-gradebook-published-work.sql",
+      "modelSha256": "86953496d02f823fbb24edb08e8ff29b88da473590fe48c76c97824b67bae9af",
+      "schemaSha256": "024bd03ec24b83a6d5ad9284e1684fc44f89208fccee211e8000d0d1cbbb4181",
+      "artifact": "../forward/0262-gradebook-published-work.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0262-gradebook-published-work and recorded its artifact checksum",
+      "skippedMessage": "skipped 0262-gradebook-published-work; recorded checksum matches the forward artifact"
     }
   ]
 }

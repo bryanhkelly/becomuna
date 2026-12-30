@@ -31,3 +31,44 @@ It must be applied before the API that uses it is released: the existing period 
 - Pass `verify` and `browser-regression` on the integration revision.
 - A released entry says Excused or Missing in place of a score. Late work that only the grading rule treats as missing is named above them, with its due time and how it counts.
 - An assessment with grouped questions would have no known total before its first result. None can exist yet: no command creates one and starting one is refused. Settle its total with the feature that adds them.
+
+## Slice 4 in progress: categories, weights and dropped scores
+
+A class, program or organization groups work into categories, weights them, and drops the lowest scores of each. Work is placed by its kind and can be moved one piece at a time. Staff, learners and guardians see what each category adds. The grid shows all work graded by points beside each learner's current grade.
+
+A teacher can mark any piece of work as extra credit. It adds the points earned and nothing possible, so a grade may pass 100%, and work not done is never missing, waited for or dropped. ([log](../log/2026-12/2026-12-30-gradebook-extra-credit.md))
+
+The migration is registered as 0259: [forward SQL](../../../packages/database/schema/forward/0259-gradebook-categories.sql) and [acceptance scenario](../../../packages/database/schema/scenarios/gradebook_categories.sql). It has not reached primary. Like 0229 it goes before the API release that uses it, and the API already running keeps working.
+
+Not included: a deduction for late work. Late work is accepted only when a teacher reopens it, so an automatic deduction would penalize an extension the teacher gave. The product owner asked for best practice here (December 30): an extension moves the due date, so extended work is not late, and a teacher lowers a score by hand when they mean to.
+
+Evidence: [development log](../log/2026-12/2026-12-30-gradebook-categories-candidate.md).
+
+## Slice 4 in progress: rubrics
+
+A teacher gives assignments and offline work up to 20 criteria that add up to the work's points, or copies them from other work in the class. Criterion scores and comments save with the grade or not at all. Learners and guardians see the criteria with the work and the scores once released. Changed criteria start a new version, and earlier scores keep theirs.
+
+The migration is registered as 0260, after categories: [forward SQL](../../../packages/database/schema/forward/0260-gradebook-rubrics.sql) and [acceptance scenario](../../../packages/database/schema/scenarios/gradebook_rubrics.sql). It has not reached primary. It goes before the API release that uses it.
+
+Evidence: [development log](../log/2026-12/2026-12-30-gradebook-rubrics-candidate.md).
+
+## Slice 4 in progress: scores in a spreadsheet
+
+A teacher downloads the scores of a class, or of one category, as a CSV file, changes them in Excel or Google Sheets, and chooses the file to bring them back. Only scores that differ are loaded into the grid, where they are checked and saved like typed ones. It needs no migration or API change.
+
+Evidence: [development log](../log/2026-12/2026-12-30-gradebook-spreadsheet.md).
+
+## Slice 5 in progress: putting published work right, and comments on submissions
+
+Asked for by the product owner on December 30.
+
+- An assignment given to the whole class also goes to learners who join while it is open. A teacher can give any published assignment to a learner without it; past its due date the learner gets a date of their own.
+- A teacher corrects the title, instructions, due date and points of a published assignment, and the title, points and date of offline work. Submissions and results stay.
+- Assignments and offline work can be removed from the class and put back with their results.
+- Teachers comment on words of a written answer or on a page of a file, and keep feedback to use again. Learners and guardians see comments once the grade is released or the work is returned.
+
+The migration is [`0262-gradebook-published-work`](../../../packages/database/schema/forward/0262-gradebook-published-work.sql), with its [acceptance scenario](../../../packages/database/schema/scenarios/gradebook_published_work.sql). It goes before the API release that uses it.
+
+Drawing on a PDF or an image needs a component Brentwood does not have.
+
+Evidence: [development log](../log/2026-12/2026-12-30-gradebook-published-work.md).

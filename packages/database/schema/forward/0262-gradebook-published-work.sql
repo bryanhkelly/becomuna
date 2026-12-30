@@ -1,4 +1,4 @@
--- Candidate, not registered (WS-GRADEBOOK, slice 5): published work can be put
+-- Published work (WS-GRADEBOOK, slice 5): published work can be put
 -- right, learners who join later get it, and teachers comment on what was
 -- handed in.
 --

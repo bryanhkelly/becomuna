@@ -1,3 +1,13 @@
+import { gradeNumber } from '../lib/grading.js';
+import { RubricScoring, type WorkRubric } from './rubric.js';
+import {
+  addPoints,
+  scoreDrafts,
+  scoreProblems,
+  scoresBody,
+  type ScoreDraft,
+} from '../lib/rubrics.js';
+import { useItemRubricScores } from '../lib/use-rubrics.js';
 import { openInNewTab } from '../lib/open-in-new-tab.js';
 import {
   ActionDialog,
@@ -11,6 +21,8 @@ import {
 } from '@becomuna/brentwood';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { ReopenWork } from './reopen-work.js';
+import { FeedbackInput } from './saved-comments.js';
+import { SubmissionComments } from './submission-comments.js';
 import { useState } from 'react';
 import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import { requestId, unwrap } from '../lib/api.js';
@@ -232,6 +244,8 @@ export function SubmissionReviewItem({
   submissionId,
   evaluationId,
   latest,
+  learnerPersonId,
+  rubric,
   learner,
   state,
   points,
@@ -253,6 +267,9 @@ export function SubmissionReviewItem({
   evaluationId: string | null;
   /** The learner has sent nothing newer for this assignment. */
   latest: boolean;
+  learnerPersonId: string;
+  /** The criteria this work is scored on, in place of one number. */
+  rubric: WorkRubric | undefined;
   learner: string;
   state: string;
   points: string | null;
@@ -264,20 +281,38 @@ export function SubmissionReviewItem({
   onNotice: (notice: string) => void;
 }) {
   const { client, headers } = useScopedSdk();
-  const [nextPoints, setNextPoints] = useState(points || '');
+  const [typedPoints, setTypedPoints] = useState(points || '');
+  const recorded = useItemRubricScores(classId, rubric?.itemId);
+  const [typedScores, setTypedScores] = useState<ScoreDraft[]>();
+  const scores = rubric
+    ? (typedScores ??
+      scoreDrafts(
+        rubric.criteria,
+        recorded.data?.items.find(
+          (row) => row.learnerPersonId === learnerPersonId,
+        )?.scores,
+      ))
+    : [];
+  const nextPoints = rubric
+    ? String(addPoints(scores.map((score) => score.points)))
+    : typedPoints;
   const [feedback, setFeedback] = useState(savedFeedback || '');
   const [reason, setReason] = useState('');
   const [owner] = useState(() => Symbol('submission-grade'));
   const [saved, setSaved] = useState(() =>
     JSON.stringify([points || '', savedFeedback || '']),
   );
-  const snapshot = JSON.stringify([nextPoints, feedback]);
+  const snapshot = JSON.stringify([
+    rubric ? (typedScores ?? points ?? '') : typedPoints,
+    feedback,
+  ]);
   const dirty = snapshot !== saved;
   useUnsavedChangesRegistration(owner, dirty);
   const revisionId = releasableGradeRevisionId;
   const confirmation = useBrentwoodConfirmation();
   const [pending, setPending] = useState<'grade' | 'release'>();
   const [error, setError] = useState<string>();
+  const [commenting, setCommenting] = useState(false);
 
   async function grade() {
     setPending('grade');
@@ -289,6 +324,7 @@ export function SubmissionReviewItem({
           params: { path: { submissionId } },
           body: {
             points: nextPoints.trim(),
+            ...(rubric ? { rubricScores: scoresBody(scores) } : {}),
             feedback: feedback.trim(),
             ...(expectedHead ? { reason: reason.trim() } : {}),
             expectedHead,
@@ -298,7 +334,7 @@ export function SubmissionReviewItem({
       );
       setSaved(snapshot);
       onNotice('Grade saved, ready for release.');
-      await reload();
+      await Promise.all([reload(), rubric ? recorded.refetch() : undefined]);
     } catch (cause) {
       setError(messageOf(cause) || 'The submission grade was not recorded.');
     } finally {
@@ -379,23 +415,57 @@ export function SubmissionReviewItem({
           Open attachment ({file.contentType})
         </Button>
       ))}
+      {responseText || attachments.length ? (
+        <div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-expanded={commenting}
+            onClick={() => setCommenting((open) => !open)}
+          >
+            {commenting ? 'Hide comments' : 'Comment on this work'}
+          </Button>
+        </div>
+      ) : null}
+      {commenting ? (
+        <SubmissionComments
+          classId={classId}
+          revisionId={submissionRevisionId}
+          responseText={responseText}
+          attachments={attachments}
+        />
+      ) : null}
       <small>
-        Current points {points ?? 'not recorded'} · submission revision{' '}
-        {revision}
+        Current points {points ? gradeNumber(points) : 'not recorded'} ·
+        submission revision {revision}
       </small>
+      {rubric && recorded.error ? (
+        <Notice tone="attention">
+          Scores already given on the criteria could not be loaded. Reload
+          before changing this grade.
+        </Notice>
+      ) : null}
+      {rubric ? (
+        <RubricScoring
+          criteria={rubric.criteria}
+          drafts={scores}
+          disabled={!recorded.data || Boolean(pending)}
+          onChange={setTypedScores}
+        />
+      ) : null}
       <div className="review-form">
-        <Field label="Points">
-          <Input
-            inputMode="decimal"
-            value={nextPoints}
-            onChange={(event) => setNextPoints(event.target.value)}
-          />
-        </Field>
+        {rubric ? null : (
+          <Field label="Points">
+            <Input
+              inputMode="decimal"
+              value={typedPoints}
+              onChange={(event) => setTypedPoints(event.target.value)}
+            />
+          </Field>
+        )}
         <Field label="Feedback">
-          <Textarea
-            value={feedback}
-            onChange={(event) => setFeedback(event.target.value)}
-          />
+          <FeedbackInput value={feedback} onChange={setFeedback} />
         </Field>
         {expectedHead ? (
           <Field
@@ -417,6 +487,10 @@ export function SubmissionReviewItem({
           onClick={() => void grade()}
           loading={pending === 'grade'}
           disabled={
+            (rubric &&
+              (!recorded.data ||
+                Object.keys(scoreProblems(rubric.criteria, scores)).length >
+                  0)) ||
             !nextPoints.trim() ||
             !Number.isFinite(Number(nextPoints)) ||
             Number(nextPoints) < 0 ||
