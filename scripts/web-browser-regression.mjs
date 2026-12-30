@@ -6117,11 +6117,13 @@ try {
       'a booked time is no longer offered',
     );
     const openConference = async (page) => {
-      await page
-        .getByRole('main')
-        .getByRole('button', { name: /Browser winter conferences/ })
-        .first()
-        .click();
+      // The address keeps an open conference, so a reload opens it again.
+      if (!new URL(page.url()).searchParams.has('conference'))
+        await page
+          .getByRole('main')
+          .getByRole('button', { name: /Browser winter conferences/ })
+          .first()
+          .click();
       const drawer = page.getByRole('dialog', {
         name: 'Browser winter conferences',
       });
@@ -6180,7 +6182,11 @@ try {
     await choices.first().click();
     await bookDrawer.getByRole('button', { name: 'Confirm booking' }).click();
     await bookDrawer.getByText('Conference booked.').waitFor();
+    // The teacher still has the cancelled booking open; its address keeps it.
     await teacherPage.reload();
+    await staffDrawer.getByText('Cancelled').first().waitFor();
+    await teacherPage.keyboard.press('Escape');
+    await staffDrawer.waitFor({ state: 'hidden' });
     const outcomeDrawer = await openConference(teacherPage);
     await outcomeDrawer
       .getByRole('combobox', { name: /^Outcome/ })
@@ -6215,6 +6221,34 @@ try {
       assert.ok(result.data, JSON.stringify(result.error));
       return result.data;
     };
+    // A calendar or notice opens the one conference it is about.
+    const held = accepted(
+      await teacherApi.client.GET('/api/v1/conference-bookings', {
+        headers: teacherApi.headers,
+      }),
+    ).items.find(
+      (item) =>
+        item.title === 'Browser winter conferences' &&
+        item.state === 'completed',
+    );
+    assert.ok(held?.startsAt, 'the held conference is read back');
+    for (const address of [
+      `?conference=${held.id}`,
+      `?at=${encodeURIComponent(held.startsAt)}&series=${held.seriesId}`,
+    ]) {
+      await teacherPage.goto(webUrl + '/conferences' + address);
+      const linked = teacherPage.getByRole('dialog', {
+        name: 'Browser winter conferences',
+      });
+      await linked.getByText('Completed').first().waitFor();
+      await teacherPage.keyboard.press('Escape');
+      await linked.waitFor({ state: 'hidden' });
+      assert.equal(new URL(teacherPage.url()).search, '');
+    }
+    await teacherPage.goto(webUrl + `/conferences?conference=${randomUUID()}`);
+    await teacherPage
+      .getByText(/That conference is not in your list/)
+      .waitFor();
     const drafted = accepted(
       await teacherApi.client.POST('/api/v1/classes/{classId}/assignments', {
         headers: teacherApi.headers,

@@ -2,7 +2,7 @@
 
 First slice of the [horizontal product work](../../work/HORIZONTAL-PRODUCT-CAPABILITIES.md). The calendar, notifications and Home already read which record an item is about, but several opened a general list.
 
-## Changes
+## Meaningful changes
 
 - Conferences and assignments have one address each in `record-routes.ts`. Three hand-built copies of the assignment address now use it.
 - The Conferences page keeps the open conference in its address, so a link opens it and Back closes it. It can be named by its booking, or by its start time and series where a calendar knows only those. If it is no longer listed, the page says so.
@@ -12,7 +12,7 @@ First slice of the [horizontal product work](../../work/HORIZONTAL-PRODUCT-CAPAB
 
 No API or database change was needed.
 
-## Evidence
+## Verification
 
 All web unit tests pass, with new cases for each address and for finding a conference by time.
 
