@@ -16,6 +16,8 @@ function present(
       kind,
       state: 'unread',
       createdAt: '2026-12-28T07:52:00Z',
+      snoozedUntil: null,
+      muted: false,
       payload,
       ...(context ? { context } : {}),
     },
@@ -43,6 +45,8 @@ void test('a message shows who wrote, what, and in which conversation', () => {
       kind: 'message',
       state: 'unread',
       createdAt: '2026-12-28T07:52:00Z',
+      snoozedUntil: null,
+      muted: false,
       payload: {
         ...privateMessage,
         source: 'private_class_message',

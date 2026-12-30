@@ -22,6 +22,7 @@ import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { AccountAppearance } from '../components/account-appearance.js';
 import { NotificationPreferences } from '../components/notification-preferences.js';
 import { NotificationDigest } from '../components/notification-digest.js';
+import { NotificationMutes } from '../components/notification-mutes.js';
 import { NotificationQuietHours } from '../components/notification-quiet-hours.js';
 import { NotificationPushDevice } from '../components/notification-push-device.js';
 import { AccountDevicesPanel } from '../components/account-devices-panel.js';
@@ -338,6 +339,7 @@ export function AccountSettingsPage({ section: fixed }: { section?: string }) {
         <NotificationPushDevice />
         <NotificationDigest />
         <NotificationQuietHours />
+        <NotificationMutes />
       </Stack>
     ) : current === sections.language ? (
       <LanguageRegionPanel />

@@ -72,6 +72,8 @@ void test('an overdue report opens for the team and only names a problem to a ma
           id: 'n',
           kind: 'safety',
           createdAt: '2026-03-10T15:00:00Z',
+          snoozedUntil: null,
+          muted: false,
           state: 'unread',
           payload: {
             source: 'safeguarding_report',
@@ -98,6 +100,8 @@ void test('health, support and custody notices open where the person can act', (
           id: 'n',
           kind: 'workflow',
           createdAt: '2026-03-10T15:00:00Z',
+          snoozedUntil: null,
+          muted: false,
           state: 'unread',
           payload: {
             itemId: 'i',

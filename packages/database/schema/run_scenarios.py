@@ -95,6 +95,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "private_messages.sql",
     ROOT / "schema" / "scenarios" / "alerts_name_the_sender.sql",
     ROOT / "schema" / "scenarios" / "notifications_name_the_learner.sql",
+    ROOT / "schema" / "scenarios" / "notification_follow_through.sql",
     ROOT / "schema" / "scenarios" / "child_conversations.sql",
     ROOT / "schema" / "scenarios" / "safety_alerts.sql",
     ROOT / "schema" / "scenarios" / "child_safety_workflows.sql",

@@ -7,20 +7,71 @@ export interface NotificationRow extends QueryResultRow {
   state: 'unread' | 'read' | 'archived';
   payload: Record<string, unknown>;
   created_at: Date;
+  snoozed_until: Date | null;
+  muted: boolean;
 }
+
+/** Which part of the feed to read; a snoozed notice is in no other part. */
+export type NotificationView = 'all' | 'unread' | 'snoozed';
 
 /** Only restricted becomuna_auth functions; never query notification tables as app. */
 export function listNotifications(
   sql: Sql,
   limit: number,
   before: string | null,
-  unreadOnly: boolean,
+  view: NotificationView,
 ) {
   // Newest first by created_at, then id; the cursor is the last id returned.
   return sql.query<NotificationRow>(
-    `SELECT id, kind, state, payload, created_at
-       FROM becomuna_auth.my_notification_feed($1, $2, $3)`,
-    [limit, before, unreadOnly],
+    `SELECT id, kind, state, payload, created_at, snoozed_until, muted
+       FROM becomuna_auth.my_notification_feed($1, $2, $3, $4)`,
+    [limit, before, view === 'unread', view === 'snoozed'],
+  );
+}
+
+/** One of the reader's own notifications; no row for anyone else's. */
+export function notificationById(sql: Sql, notificationId: string) {
+  return sql.query<NotificationRow>(
+    `SELECT id, kind, state, payload, created_at, snoozed_until, muted
+       FROM becomuna_auth.my_notification_feed(1, NULL, false, false, $1)`,
+    [notificationId],
+  );
+}
+
+export function snoozeNotification(
+  sql: Sql,
+  notificationId: string,
+  until: string | null,
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.snooze_my_notification($1, $2) AS id`,
+    [notificationId, until],
+  );
+}
+
+export type MuteKind = 'conversation' | 'class';
+
+export function notificationMutes(sql: Sql) {
+  return sql.query<{
+    subject_kind: MuteKind;
+    subject_id: string;
+    title: string | null;
+    created_at: Date;
+  }>(
+    `SELECT subject_kind, subject_id, title, created_at
+       FROM becomuna_auth.my_notification_mutes()`,
+  );
+}
+
+export function setNotificationMute(
+  sql: Sql,
+  kind: MuteKind,
+  subjectId: string,
+  muted: boolean,
+) {
+  return sql.query<{ muted: boolean }>(
+    `SELECT becomuna_auth.set_my_notification_mute($1, $2, $3) AS muted`,
+    [kind, subjectId, muted],
   );
 }
 

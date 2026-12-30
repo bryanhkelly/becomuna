@@ -15223,9 +15223,16 @@
             "read",
             "archived"
           ]
+        },
+        {
+          "name": "snoozed_until",
+          "type": "timestamptz",
+          "nullable": true
         }
       ],
-      "constraints": [],
+      "constraints": [
+        "A notice with a future snoozed_until is hidden from its reader's list and count until then"
+      ],
       "index_candidates": [
         "person_id"
       ],
@@ -51359,6 +51366,67 @@
       "verbs": "Publish, read",
       "history": "Never changed or deleted; a decision names its policy and so its text",
       "security": "No direct table access; read and written only by governed functions"
+    },
+    "notification_mutes": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "A conversation or class whose updates a person silenced",
+      "introduced_by_forward": "0257-notification-follow-through.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "subject_kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "conversation",
+            "class"
+          ]
+        },
+        {
+          "name": "subject_id",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "person_id",
+          "subject_kind",
+          "subject_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "notification_mutes_subject_kind_allowed",
+          "kind": "check",
+          "expression": "subject_kind IN ('conversation', 'class')"
+        }
+      ],
+      "constraints": [
+        "Only a conversation or class that has notified the person can be muted; only the activity class goes quiet."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Mute, list and unmute one's own conversations and classes",
+      "history": "Current setting only",
+      "security": "The person reads and writes their own rows through governed functions; no direct table access"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

@@ -135,6 +135,13 @@ export const organizationSchema = {
   properties: {
     organizationId: uuidSchema,
     name: { type: 'string' },
+    // What opens there, so a link can change to the workspace it belongs to.
+    roles: { type: 'array', items: { type: 'string' } },
+    experiences: {
+      type: 'array',
+      items: { type: 'string', enum: ['learner', 'family'] },
+    },
+    operationIds: { type: 'array', items: uuidSchema },
   },
 } as const;
 

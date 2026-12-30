@@ -204,6 +204,14 @@
     "status": "candidate"
   },
   {
+    "operationId": "getMyNotification",
+    "fields": ["200.payload"],
+    "disposition": "intentional",
+    "owner": "WS-07",
+    "rationale": "Producer-specific payload of one of the reader's own notifications, as listMyNotifications returns it.",
+    "status": "candidate"
+  },
+  {
     "operationId": "listMyNotifications",
     "fields": ["200.items[].payload"],
     "disposition": "intentional",
