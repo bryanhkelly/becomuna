@@ -138,7 +138,18 @@ export function useSdkMutation<TResult>(scope = '') {
           setState({ ...emptyState<TResult>(activation), error: cause });
         return undefined;
       }
-      if (!isCurrent(attempt)) return undefined;
+      const refreshAll = () =>
+        Promise.allSettled(
+          (options.refresh ?? []).map((refresh) =>
+            Promise.resolve().then(refresh),
+          ),
+        );
+      if (!isCurrent(attempt)) {
+        // The person moved on before the write was accepted. Its feedback is
+        // for the view they left, but the lists it changed are still on screen.
+        if (isQueryEpochCurrent(attempt.epoch)) void refreshAll();
+        return undefined;
+      }
       acceptCommandAttempt(attempt, newKey);
       attempt.intent = undefined;
       attempts.current.byScope.delete(scope);
@@ -155,11 +166,7 @@ export function useSdkMutation<TResult>(scope = '') {
         readbackFailure = cause ?? new Error('Accepted callback failed.');
       }
       if (isCurrent(attempt)) {
-        const outcomes = await Promise.allSettled(
-          (options.refresh ?? []).map((refresh) =>
-            Promise.resolve().then(refresh),
-          ),
-        );
+        const outcomes = await refreshAll();
         const rejected = outcomes.find(
           (outcome) => outcome.status === 'rejected',
         );
@@ -170,6 +177,8 @@ export function useSdkMutation<TResult>(scope = '') {
             ...previous,
             refreshError: readbackFailure,
           }));
+      } else if (isQueryEpochCurrent(attempt.epoch)) {
+        void refreshAll();
       }
       return isCurrent(attempt) ? accepted : undefined;
     } finally {

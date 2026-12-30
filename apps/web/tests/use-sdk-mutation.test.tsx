@@ -96,6 +96,47 @@ void test('changing draft scopes hides feedback and preserves unresolved command
   assert.equal(keys[0], keys[2]);
 });
 
+void test('leaving before acceptance still refreshes the lists it changed', async () => {
+  for (const leave of ['scope', 'unmount'] as const) {
+    const { result, rerender, unmount } = renderHook(
+      ({ scope }) => useSdkMutation<string>(scope),
+      { initialProps: { scope: 'first' } },
+    );
+    let accept: (value: string) => void = () => undefined;
+    let refreshed = 0;
+    let announced = 0;
+    let running: Promise<unknown> = Promise.resolve();
+    act(() => {
+      running = result.current.execute(
+        () =>
+          new Promise<string>((resolve) => {
+            accept = resolve;
+          }),
+        {
+          onAccepted: () => {
+            announced += 1;
+          },
+          refresh: [
+            () => {
+              refreshed += 1;
+              return Promise.resolve();
+            },
+          ],
+        },
+      );
+    });
+    if (leave === 'scope') rerender({ scope: 'second' });
+    else unmount();
+    await act(async () => {
+      accept('receipt');
+      await running;
+    });
+    assert.equal(refreshed, 1, leave);
+    assert.equal(announced, 0, leave);
+    if (leave === 'scope') assert.equal(result.current.accepted, false);
+  }
+});
+
 void test('late acceptance from another draft cannot publish or call its callback', async () => {
   const { result, rerender } = renderHook(
     ({ scope }) => useSdkMutation<string>(scope),

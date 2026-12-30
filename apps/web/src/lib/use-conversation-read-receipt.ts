@@ -31,9 +31,7 @@ export function useConversationReadReceipt(
       return read(snapshot);
     },
   );
-  const reload = useEffectEvent((expected: string) =>
-    expected === identity ? refresh() : Promise.resolve(),
-  );
+  const currentRefresh = useEffectEvent(() => refresh);
   useEffect(() => {
     if (!threadId || !key) return;
     const snapshot = JSON.parse(key) as ConversationReadPlan;
@@ -57,6 +55,9 @@ export function useConversationReadReceipt(
         accepted = true;
         return;
       }
+      // The list outlives the conversation, so it is read again even when the
+      // reader has already moved on.
+      const reload = currentRefresh();
       lifecycle.start(run, async () => {
         if (timer !== undefined) clearTimeout(timer);
         try {
@@ -74,10 +75,10 @@ export function useConversationReadReceipt(
             timer = setTimeout(run, 1000 * 2 ** (attempts - 1));
           }
         }
-        if (accepted && !disposed && !lifecycle.paused) {
+        if (accepted && !lifecycle.paused) {
           // A readback failure must never turn an accepted receipt into a retry.
           await Promise.resolve()
-            .then(() => reload(identity))
+            .then(reload)
             .catch(() => undefined);
         }
       });
