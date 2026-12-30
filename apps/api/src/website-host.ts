@@ -9,6 +9,8 @@ import { ApiError } from './foundation/errors.js';
 import { createSchoolOperationsService } from './modules/sis/school-operations-service.js';
 import type { SiteMediaSigner } from './modules/launch/contracts.js';
 import { createHostInquiryBridge } from './modules/launch/host-inquiry-bridge.js';
+import { readHostMedia } from './modules/launch/host-media-delivery.js';
+import { createHostMediaPlacements } from './modules/launch/host-media-placement.js';
 import { createHostPageDelivery } from './modules/launch/host-page-delivery.js';
 import { createLaunchService } from './modules/launch/service.js';
 
@@ -46,6 +48,8 @@ export function createWebsiteHost(
     /** Signs open inquiry forms. Without one, a restart closes them and the
      * visitor is asked to reload; several API instances need to share one. */
     inquirySecret?: string | undefined;
+    /** Signs reads of private storage. Without it pages have no pictures and
+     * every picture address is not found. */
     signMedia?: SiteMediaSigner | undefined;
     renderer?: Renderer;
   },
@@ -67,13 +71,21 @@ export function createWebsiteHost(
       ? Buffer.from(options.inquirySecret)
       : randomBytes(32),
   );
+  const { signMedia } = options;
   const pages = createHostPageDelivery({
+    ...(signMedia
+      ? {
+          signMedia,
+          placements: createHostMediaPlacements((asset) =>
+            readHostMedia([asset], asset.assetId, asset.sha256, signMedia),
+          ),
+        }
+      : {}),
     ...(options.renderer ?? pinnedRenderer),
     resolvePublic: (hostname) => launch.resolveHostPublicSource(hostname),
     resolvePreview: (token) => launch.resolveHostPreviewSource(token),
     resolveMedia: (hostname) => launch.resolveHostPublicMedia(hostname),
     inquiry,
-    ...(options.signMedia ? { signMedia: options.signMedia } : {}),
   });
   return {
     ...pages,

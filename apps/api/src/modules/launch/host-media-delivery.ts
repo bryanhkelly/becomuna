@@ -24,6 +24,23 @@ function failed(): ApiError {
   );
 }
 
+// Each read holds a whole picture in memory until its digest is checked.
+const maxReads = 6;
+let reads = 0;
+const waiting: (() => void)[] = [];
+async function admitted<T>(work: () => Promise<T>): Promise<T> {
+  if (reads < maxReads) reads++;
+  else await new Promise<void>((resolve) => waiting.push(resolve));
+  try {
+    return await work();
+  } finally {
+    // A waiting read takes this one's place.
+    const next = waiting.shift();
+    if (next) next();
+    else reads--;
+  }
+}
+
 /** Resolve a same-origin media request against the current authorized
  * publication projection, never by a tenant-provided storage key or URL.
  * A host must resolve the publication (or separate authorized preview) on
@@ -57,6 +74,15 @@ export async function readHostMedia(
     source.size > maxBytes
   )
     throw notFound();
+  return admitted(() => read(source, digest, sign, request));
+}
+
+async function read(
+  source: SiteMediaObject,
+  digest: string,
+  sign: SiteMediaSigner,
+  request: typeof fetch,
+) {
   let response: Response;
   try {
     const url = new URL(sign(source, 30));

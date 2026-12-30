@@ -19,7 +19,18 @@ void test('only website pages and inquiries reach the API, without credentials',
   );
   assert.equal(page.headers.get('authorization'), null);
   assert.equal(page.headers.get('cookie'), null);
+  const picture = `/media/00000000-0000-4000-8000-000000000001/${'a'.repeat(64)}`;
+  const media = forwardedRequest(
+    new Request(site + picture + '?q=x', { headers: { cookie: 'a=b' } }),
+    api,
+  );
+  assert.equal(media?.url, api + '/public/websites/harbor--main' + picture);
+  assert.equal(media.headers.get('cookie'), null);
+  assert.equal(media.headers.get('accept'), 'image/*');
   for (const [path, method] of [
+    [picture, 'POST'],
+    ['/media/x/y', 'GET'],
+    [picture + '/more', 'GET'],
     ['', 'GET'],
     ['/events/1', 'GET'],
     ['/pages/home/extra', 'GET'],
@@ -85,7 +96,7 @@ void test('Netlify forwards the same paths to the same API', () => {
     readFileSync(new URL('../' + name, import.meta.url), 'utf8');
   const origin = /"API_ORIGIN": "([^"]+)"/.exec(read('wrangler.jsonc'))?.[1];
   assert.ok(origin);
-  for (const path of ['pages/:page', 'inquiries'])
+  for (const path of ['pages/:page', 'media/:asset/:digest', 'inquiries'])
     assert.ok(
       read('netlify.toml').includes(
         `to = "${origin}/public/websites/:hostname/${path}"`,

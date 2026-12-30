@@ -62,7 +62,8 @@ const configSchema = z
         .optional(),
     ),
     // Signs open inquiry forms on public websites. Unset, each start makes its
-    // own, so a restart asks visitors with an open form to reload it.
+    // own, so a restart asks visitors with an open form to reload it. Startup
+    // warns and readiness reports it, but neither fails.
     WEBSITE_INQUIRY_SECRET: z.preprocess(
       emptyToUndefined,
       z.string().min(32).optional(),
