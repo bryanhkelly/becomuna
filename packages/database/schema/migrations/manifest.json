@@ -2617,7 +2617,7 @@
     {
       "version": "0257-end-wrong-parent-link",
       "sql": "0257-end-wrong-parent-link.sql",
-      "modelSha256": "41b4e6f96a447979029ede6310bc5cf9edd33adfc32b2e95744c57842a79f052",
+      "modelSha256": "8177b843cda50f00234120e663291fce4259c0a0235ae9615ad1c941c7d1e1fc",
       "schemaSha256": "7ae78fbde87f4981f1dca9a08d1eb2c030d25c5c2a6b544ddf8c252681f8269e",
       "artifact": "../forward/0257-end-wrong-parent-link.sql",
       "recordChecksums": true,

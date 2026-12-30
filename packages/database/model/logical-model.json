@@ -49243,9 +49243,6 @@
       ],
       "unique": [
         [
-          "dependent_id"
-        ],
-        [
           "authority_id"
         ]
       ],
@@ -49334,6 +49331,7 @@
       ],
       "constraints": [
         "Always names a person created by the declaration, never an existing one.",
+        "A learner has at most one in effect; an ended one is kept.",
         "The self-declared authority covers enrollment only; confirmation replaces it.",
         "The guardian cannot confirm their own declaration."
       ],
@@ -49342,6 +49340,11 @@
         {
           "columns": [
             "guardian_id"
+          ]
+        },
+        {
+          "columns": [
+            "dependent_id"
           ]
         }
       ],
