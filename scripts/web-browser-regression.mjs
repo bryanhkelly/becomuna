@@ -708,7 +708,7 @@ try {
     await page.getByRole('heading', { name: 'Sign in to Becomuna' }).waitFor();
     const learner = syntheticNativePersonas[0];
     await page
-      .getByLabel('Email address')
+      .getByLabel('Email or username')
       .fill(syntheticNativeEmail(learner.personId));
     await page.getByLabel('Password', { exact: true }).fill(accessCode);
     for (const [action, heading] of [

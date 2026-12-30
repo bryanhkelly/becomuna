@@ -5,10 +5,10 @@ The web app consumes the immutable tarball `apps/web/vendor/becomuna-brentwood-1
 | Evidence     | Current pin                                                                                            |
 | ------------ | ------------------------------------------------------------------------------------------------------ |
 | Package      | `@becomuna/brentwood@1.0.0-alpha.1`                                                                    |
-| Source       | [`97df8de0`](https://github.com/bryanhkelly/brentwood/commit/97df8de0d295327aba0c5c7155d505436b63ae76) |
+| Source       | [`76e98164`](https://github.com/bryanhkelly/brentwood/commit/76e981648c8b133bcc685e4965204c743eba9851) |
 | Verified run | None. This archive was packed locally from a clean commit on Brentwood main. `ciRunId` is null         |
-| SHA-256      | `b3773242159eec1e6428bc4bef9630e1da574249cd1d2dae8052e111014779bb`                                     |
-| Integrity    | `sha512-onrYNIoRGqSFzfcuaKeJmz1s13omgTnP8/pvEQWfpsqW/qBqpHHZWpC0yJjwRDGgq86mUKOSkKe05w+QsJ1C5g==`      |
+| SHA-256      | `d95f3206a5774e4f332238395ba804150f2142df627b4ba819885fbd0e412591`                                     |
+| Integrity    | `sha512-ObZqNxKSc/d+bqoiLsN1n8BwXwvxVfKl+hP9+9ccUuZMZvyX8AcfMyVGMUPql4drvKS3HELBaaT3Ku/mYH/u3g==`      |
 | Node         | `v22.24.0`                                                                                             |
 
 Pattern-layer page compositions ship from `@becomuna/brentwood/pages`. The package root re-exports `@becomuna/brentwood/core`, `@becomuna/brentwood/patterns`, `@becomuna/brentwood/domain` and `@becomuna/brentwood/analytics`. Becomuna imports those page exports and their types from `/pages`.

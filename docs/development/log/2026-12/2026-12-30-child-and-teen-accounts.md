@@ -9,7 +9,7 @@ Date: 2026-12-30. Product-owner directed: ask for a birthday, have a child under
 - **Joining a program**: someone under 18 who applies or registers themself first asks their parent. The database refuses the application or enrollment until the parent approves. A parent or staff member acting for them is not affected.
 - **Sign-in** takes a child's username in place of an email.
 - **Limits for a declared minor**: no change of birth date, no purchases, no site of their own and no role other than learner.
-- Migration `0249-child-and-teen-accounts` is release first. Brentwood `97df8de0` adds the birthday and ask-a-parent steps, the parent's email field and the username label.
+- Migration `0249-child-and-teen-accounts` is release first. Brentwood `76e98164` adds the birthday and ask-a-parent steps, the parent's email field and the username label, and keeps the calendar's per-day add button off phones.
 - The public privacy notice and terms describe this.
 
 ## Verification
