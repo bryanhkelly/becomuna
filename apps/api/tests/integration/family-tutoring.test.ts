@@ -194,6 +194,12 @@ void test(
       };
       assert.deepEqual(await find(bought.forName), ['child']);
       assert.deepEqual(await find('zz'), []);
+      as({ credential: null });
+      const signedOut = await client.GET('/api/v1/me/record-search', {
+        params: { query: { query: 'anyone' } },
+      });
+      assert.equal(signedOut.response.status, 401);
+      as(guardian);
       const purchase = { params: { path: { entitlementId } } };
 
       // The school finds a tutor. A child's tutor also needs a clearance.

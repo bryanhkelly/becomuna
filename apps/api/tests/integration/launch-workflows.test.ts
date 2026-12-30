@@ -2588,6 +2588,12 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
           item.creditMode === 'noncredit',
       ),
     );
+    // Reading the record does not let the teacher decide who else may.
+    const teacherEnds = await client.POST(
+      '/api/v1/learner-record-shares/{grantId}/revocation',
+      { params: { path: { grantId: shareGrantId } } },
+    );
+    assert.equal(teacherEnds.response.status, 404);
     // Ending the share ends the teacher's access to the learner record.
     await signIn('outsider');
     const unshared = await client.POST(

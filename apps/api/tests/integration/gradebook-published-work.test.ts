@@ -329,6 +329,84 @@ void test(
         assert.deepEqual((await client.GET(comments, path)).data?.items, []);
       });
 
+      await context.test('a learner in the class is refused', async () => {
+        await as('teacher-a');
+        const revision = { params: { path: { classId: WRITING, revisionId } } };
+        const comment = {
+          anchor: {
+            kind: 'text' as const,
+            start: 0,
+            end: 9,
+            quote: 'Snow fell',
+          },
+          comment: 'Only a teacher writes here.',
+          idempotencyKey: 'published-work-refusal',
+        };
+        const added = await client.POST(comments, {
+          ...revision,
+          body: comment,
+        });
+        assert.equal(added.response.status, 200, JSON.stringify(added.error));
+        const commentId = added.data?.commentId ?? '';
+        const { itemId } = await staffAssignment(story);
+        const assignment = {
+          params: { path: { classId: WRITING, assignmentId: story } },
+        };
+        const terms = {
+          title: 'Mine now',
+          maxPoints: '1',
+          countsAt: hoursFromNow(1),
+        };
+
+        await as('learner-a');
+        const refused = [
+          await client.GET(comments, revision),
+          await client.POST(comments, {
+            ...revision,
+            body: { ...comment, idempotencyKey: 'published-work-learner-note' },
+          }),
+          await client.DELETE(
+            '/api/v1/classes/{classId}/submission-comments/{commentId}',
+            { params: { path: { classId: WRITING, commentId } } },
+          ),
+          await client.GET(
+            '/api/v1/classes/{classId}/assignments/{assignmentId}/learners-without',
+            assignment,
+          ),
+          await client.POST(
+            '/api/v1/classes/{classId}/assignments/{assignmentId}/learners',
+            {
+              ...assignment,
+              body: {
+                classEnrollmentId: ADA_WRITING,
+                idempotencyKey: 'published-work-learner-give',
+              },
+            },
+          ),
+          await client.GET('/api/v1/classes/{classId}/removed-work', classPath),
+          await client.PUT(item, {
+            params: { path: { classId: WRITING, itemId: itemId ?? '' } },
+            body: { ...terms, expected: terms },
+          }),
+        ];
+        for (const [index, answer] of refused.entries())
+          assert.ok(
+            [403, 404].includes(answer.response.status),
+            `${index}: ${answer.response.status}`,
+          );
+        await as('teacher-a');
+        assert.deepEqual(
+          (await client.GET(comments, revision)).data?.items.map(
+            (entry) => entry.id,
+          ),
+          [commentId],
+        );
+        await client.DELETE(
+          '/api/v1/classes/{classId}/submission-comments/{commentId}',
+          { params: { path: { classId: WRITING, commentId } } },
+        );
+      });
+
       await context.test('work is removed and put back', async () => {
         const { itemId } = await staffAssignment(story);
         const path = {
@@ -431,6 +509,18 @@ void test(
         assert.deepEqual((await client.GET(saved)).data?.items, [
           { id: kept.data?.id, body: 'Show your working' },
         ]);
+        const own = {
+          params: { path: { commentId: kept.data?.id ?? '' } },
+        };
+        api.credentials.replace('');
+        assert.equal((await client.GET(saved)).response.status, 401);
+        assert.equal(
+          (await client.DELETE('/api/v1/me/saved-comments/{commentId}', own))
+            .response.status,
+          401,
+        );
+        await as('teacher-a');
+        assert.equal((await client.GET(saved)).data?.items.length, 1);
         await client.DELETE('/api/v1/me/saved-comments/{commentId}', {
           params: { path: { commentId: kept.data?.id ?? '' } },
         });
