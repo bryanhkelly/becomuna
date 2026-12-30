@@ -213,6 +213,34 @@ const schoolOfficeRefusals: readonly (readonly [string, string])[] = [
     'Enter a household name, choose 1 to 20 people, and check the phone number.',
   ],
   [
+    'rollover years are not valid',
+    'Choose a next year that starts after this one ends and is not closed.',
+  ],
+  [
+    'rollover is not valid',
+    'Name each student once, and give a next grade to everyone you promote.',
+  ],
+  [
+    'rollover students have changed',
+    'Some students have changed. Nobody was moved. Refresh and review them again.',
+  ],
+  [
+    'the school year has not ended',
+    'Students can graduate from the last day of this school year. Leave them out for now, or wait until then.',
+  ],
+  [
+    'graduates still have open classes',
+    'Some graduating students still have open classes. Finish those classes first.',
+  ],
+  [
+    'the next school year has records',
+    'The new school year has attendance, so this can no longer be undone. Change students one at a time.',
+  ],
+  [
+    'rolled over students have changed',
+    'A student has changed since, so this can no longer be undone. Change students one at a time.',
+  ],
+  [
     'household member is not in this program',
     'Choose students of this program, and guardians of the students you chose.',
   ],

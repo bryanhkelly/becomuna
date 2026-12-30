@@ -3,6 +3,7 @@ import { SchoolYearSetupPage as SchoolYearView } from '@becomuna/brentwood/pages
 import { GraduationRequirementsPanel } from '../components/graduation.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { dateField } from '../components/school-operations.js';
+import { YearRollover } from '../components/year-rollover.js';
 import { unwrap } from '../lib/api.js';
 import { formatDate } from '../lib/format.js';
 import { commandState, queryView } from '../lib/page-state.js';
@@ -15,6 +16,8 @@ export function SchoolYearSetupPage() {
   const { client, headers, scopeKey, session, operationId } = useScopedSdk();
   const issuesRecords =
     session?.workspace.capabilities.includes('issue_academic_record') === true;
+  const enrolls =
+    session?.workspace.capabilities.includes('write_enrollment') === true;
   const activation = useSdkMutation<unknown>();
   const years = useSdkQuery(
     `${scopeKey}:academic-year-studio:${operationId ?? 'none'}`,
@@ -181,6 +184,12 @@ export function SchoolYearSetupPage() {
                 );
               }}
             />
+            {operationId && enrolls && years.data ? (
+              <YearRollover
+                operationId={operationId}
+                years={years.data.items}
+              />
+            ) : null}
             {operationId && issuesRecords ? (
               <GraduationRequirementsPanel operationId={operationId} />
             ) : null}

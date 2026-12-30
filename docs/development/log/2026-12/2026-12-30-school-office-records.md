@@ -27,3 +27,12 @@ The rules are in [Attendance](../../../product/ATTENDANCE.md).
 - Only the site attendance roster shows the desk's note; the class roster does not.
 - A household phone and address do not update the contact details a guardian keeps on their own account.
 - The teacher's screen was not opened in a browser with a desk entry; the scenario proves what it reads.
+
+## Remaining work
+
+- Its migration number on main, merge, then primary, which needs separate owner authorization.
+
+## References
+
+- [Attendance](../../../product/ATTENDANCE.md)
+- [Primary migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)

@@ -19,6 +19,7 @@ import { registerStudentSupportLifecycleRoutes } from './student-support-lifecyc
 import { registerSchoolCalendarRoutes } from './school-calendar-routes.js';
 import { registerSchoolOfficeRecordsRoutes } from './school-office-records-routes.js';
 import { registerSchoolOfficeRoutes } from './school-office-routes.js';
+import { registerSchoolYearRolloverRoutes } from './school-year-rollover-routes.js';
 import { registerOfficialRecordRoutes } from './official-record-routes.js';
 import { registerSchoolOperationsRoutes } from './school-operations-routes.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
@@ -49,6 +50,7 @@ export function registerSisRoutes(
   registerSchoolCalendarRoutes(app, database);
   registerSchoolOfficeRoutes(app, database);
   registerSchoolOfficeRecordsRoutes(app, database);
+  registerSchoolYearRolloverRoutes(app, database);
   registerSchoolOperationsRoutes(app, database);
   registerOfficialRecordRoutes(app, database);
   const service = createSisService(database);

@@ -2592,6 +2592,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0254-school-office-records and recorded its artifact checksum",
       "skippedMessage": "skipped 0254-school-office-records; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0255-school-year-rollover",
+      "sql": "0255-school-year-rollover.sql",
+      "modelSha256": "c71cca3b01a239b3eb8fdc6b5c3a87476b7ef095b913bf7edf59a6c44ac6d92a",
+      "schemaSha256": "64c6e0d3b4766365fcb7032ff5771d0a94b6404c4ff203b481f2c28e0f492f7d",
+      "artifact": "../forward/0255-school-year-rollover.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0255-school-year-rollover and recorded its artifact checksum",
+      "skippedMessage": "skipped 0255-school-year-rollover; recorded checksum matches the forward artifact"
     }
   ]
 }

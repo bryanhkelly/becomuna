@@ -36,6 +36,8 @@ The next rules need migration `0230-safety-roles-and-reporting` ([log](../develo
 
 Create academic context and student placement; manage authorized corrections, conference booking/preparation/completion and restricted care lifecycle. A registrar proposes, authorizes, invites and records a field trip; a guardian signs or declines; a learner sees assigned trips. A guardian sends a health update for registrar review. A guardian requests a records transfer to a named destination; the registrar records the secure handoff. A registrar issues a diploma from an approved graduation decision and may revoke it with a reason.
 
+At year end a registrar moves whole grades to the next school year: promote, keep in the same grade, graduate or leave out, with exceptions for single students. The request names each student and the grade the registrar saw; if any has changed, nobody is moved. Promoting and keeping place the student in the next year on the same enrollment from its first day. Graduating completes the enrollment, from the year's last day and once the student has no open class; it does not approve graduation or issue a diploma. The whole rollover can be undone until the new year has attendance or one of its students has changed. This needs migration `0255-school-year-rollover`.
+
 ## Authorization
 
 Operation and subject authority, protected commands, scoped note visibility and denial without existence leakage.
