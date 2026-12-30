@@ -4,7 +4,7 @@ import { uuidPattern } from './http.js';
 
 export type ProjectionPageQuery = { limit?: number; cursor?: string };
 type CursorPart = string | boolean | null;
-type CursorKind = 'id' | 'time' | 'requiredTime' | 'boolean';
+type CursorKind = 'id' | 'key' | 'time' | 'requiredTime' | 'boolean';
 
 export const projectionPageQuerySchema = {
   type: 'object',
@@ -37,6 +37,9 @@ const timePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
 function validPart(value: unknown, kind: CursorKind): value is CursorPart {
   if (kind === 'id')
     return typeof value === 'string' && uuidPattern.test(value);
+  // A record's kind and its own identity, such as `transfers:<uuid>`.
+  if (kind === 'key')
+    return typeof value === 'string' && /^[a-z-]+:[0-9a-f:-]+$/.test(value);
   if (kind === 'boolean') return typeof value === 'boolean';
   if (value === null) return kind === 'time';
   return (

@@ -7,6 +7,16 @@ import { readableCode, type StatusTone } from './person-record.js';
 export type ConditionState =
   'open' | 'satisfied' | 'waived' | 'expired' | 'cancelled';
 
+/** Applications a registrar still has to decide. */
+export function awaitingReview<T extends { state: string; decision?: unknown }>(
+  items: readonly T[],
+) {
+  return items.filter(
+    (item) =>
+      ['submitted', 'under_review'].includes(item.state) && !item.decision,
+  );
+}
+
 const openApplicationStates = ['draft', 'submitted', 'under_review'];
 const reviewableStates = ['submitted', 'under_review', 'decided'];
 

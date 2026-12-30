@@ -5,7 +5,6 @@ import { hasWorkspaceExperience } from '@becomuna/sdk';
 import { matchPath } from 'react-router-dom';
 import {
   destinationDefinitions,
-  hasStaffWork,
   menuDestinations,
   menuGroups,
   phoneDestinations,
@@ -280,26 +279,24 @@ void test('someone with work and family of their own sees them apart, each item 
     assert.deepEqual(labels([...roles], [...capabilities]), [undefined]);
 });
 
-void test('the Work queue is only for roles that act on others’ work', () => {
-  const allowed: [string[], string[], boolean][] = [
+void test('everyone can open their own Work queue, from the menus approved for it', () => {
+  const work = destinationDefinitions.find((item) => item.id === 'work');
+  for (const [roles, capabilities, inMenu] of [
     [['teacher'], ['write_gradebook'], true],
-    [['room_facilitator'], ['facilitate_room'], true],
     [['registrar'], ['write_enrollment'], true],
-    [['site_leader'], ['manage_organization'], true],
     [['guardian'], ['guardian_relationship'], false],
     [['learner'], ['read_learner'], false],
-    [['platform_operator'], ['administer_accounts'], false],
-  ];
-  for (const [roles, capabilities, expected] of allowed)
-    assert.equal(hasStaffWork(member(roles, capabilities)), expected, roles[0]);
-  // Someone acting for another person does not carry their own queue.
-  assert.equal(
-    hasStaffWork({
-      ...member(['teacher'], ['write_gradebook']),
-      personal: false,
-    }),
-    false,
-  );
+  ] as const) {
+    const context = member([...roles], [...capabilities]);
+    assert.equal(work?.visible(context), true, roles[0]);
+    assert.equal(
+      menuDestinations(context).some((item) => item.id === 'work'),
+      inMenu,
+      roles[0],
+    );
+    // Someone acting for another person does not carry their own queue.
+    assert.equal(work?.visible({ ...context, personal: false }), false);
+  }
 });
 
 void test('every role can open Messages and People, with or without an organization', () => {

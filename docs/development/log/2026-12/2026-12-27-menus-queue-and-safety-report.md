@@ -35,7 +35,7 @@ Date: 2026-12-27. Product-owner directed, after a review of the [placement map](
 
 ## References
 
-- [Work queue rules](../../../../apps/web/src/lib/staff-work.ts)
+- `apps/web/src/lib/staff-work.ts`
 - [Menus and phone bars](../../../../apps/web/src/navigation-model.ts)
 - [Learner's safety report](../../../../apps/web/src/components/learner-safety-report.tsx)
 - [Browser journeys](../../../../scripts/web-browser-regression.mjs)

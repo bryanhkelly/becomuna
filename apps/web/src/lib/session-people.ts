@@ -1,5 +1,8 @@
 import type { Circle, CirclePerson } from './my-people-presentation.js';
-import type { FacilitatedSession } from './staff-work.js';
+import type { paths } from '@becomuna/sdk';
+
+type FacilitatedSession =
+  paths['/api/v1/facilitated-sessions']['get']['responses'][200]['content']['application/json']['items'][number];
 
 const day = 86_400_000;
 

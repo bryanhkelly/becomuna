@@ -20,8 +20,8 @@ import type { MySite } from '../lib/site-paths.js';
 import { useOrganizationPrograms } from '../lib/programs.js';
 import { useOptionalSdkQuery } from '../lib/query.js';
 import { localDateKey } from '../lib/school-operations.js';
-import { summarizeWork } from '../lib/staff-work.js';
-import { useStaffWork } from '../lib/staff-work-queries.js';
+import { summarizeWork } from '../lib/work-items.js';
+import { useWorkItems } from '../lib/work-item-queries.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 
 /** The site this Home describes: the selected one, or the only one. */
@@ -46,7 +46,7 @@ export function SiteLeaderHomePage() {
   const site = homeSite(sites.data ?? [], organizationId, workspace?.siteId);
   const programs = useOrganizationPrograms();
   const personal = usePersonalTasks();
-  const work = useStaffWork();
+  const work = useWorkItems();
   const calendar = useHomeCalendar(0, 0);
   const website = useOptionalSdkQuery(
     Boolean(site?.operationId),
@@ -90,7 +90,7 @@ export function SiteLeaderHomePage() {
   const day = attendance.data?.items.find(
     (item) => item.attendanceDate === today,
   );
-  const reads = homeReads([sites, ...personal.reads, ...work.reads, calendar]);
+  const reads = homeReads([sites, ...personal.reads, work, calendar]);
   const failure = queryFailure(sites);
   const published = website.data?.items.some(
     (item) => item.publishedRevision !== null,
@@ -129,7 +129,10 @@ export function SiteLeaderHomePage() {
       }}
       tasks={
         <HomeTaskQueue
-          tasks={[...summarizeWork(work.groups), ...personal.tasks]}
+          tasks={[
+            ...summarizeWork(work.list.items, work.list),
+            ...personal.tasks,
+          ]}
           action={<OpenWorkQueue />}
           {...reads}
         />

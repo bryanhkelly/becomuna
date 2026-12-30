@@ -2,9 +2,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
+  projectionCursor,
+  readProjectionCursor,
+} from '../src/foundation/projection-page.js';
+import {
   requirePersonalParticipation,
   validatePersonalCalendarEvent,
   validatePersonalCalendarRange,
+  validateWorkDay,
 } from '../src/modules/workspaces/service.js';
 
 void test('personal participation permits only the authenticated self', () => {
@@ -54,6 +59,37 @@ void test('personal calendar requires a positive bounded date range', () => {
     ),
   );
   assert.throws(() => validatePersonalCalendarRange('invalid', 'invalid'));
+});
+
+void test('the Work queue takes the reader’s own day, near the present', () => {
+  const now = Date.parse('2027-03-14T18:00:00Z');
+  assert.doesNotThrow(() =>
+    validateWorkDay('2027-03-14T05:00:00Z', '2027-03-15T04:00:00Z', now),
+  );
+  for (const [start, end] of [
+    ['2027-03-14T05:00:00Z', '2027-03-14T06:00:00Z'],
+    ['2027-03-14T05:00:00Z', '2027-03-20T05:00:00Z'],
+    ['2026-03-14T05:00:00Z', '2026-03-15T05:00:00Z'],
+    ['invalid', 'invalid'],
+  ] as const) {
+    assert.throws(() => validateWorkDay(start, end, now));
+  }
+});
+
+void test('a Work queue cursor keeps its exact place and its own list', () => {
+  const kinds = ['boolean', 'time', 'key'] as const;
+  const id = 'attendance-gaps:27400000-0000-4000-8000-000000000001:2027-03-14';
+  const place = [true, '2027-03-14T18:00:00.123456Z', id];
+  const cursor = projectionCursor('work-items:', place);
+  assert.deepEqual(readProjectionCursor(cursor, 'work-items:', kinds), place);
+  assert.throws(() => readProjectionCursor(cursor, 'work-items:grade', kinds));
+  assert.throws(() =>
+    readProjectionCursor(
+      projectionCursor('work-items:', [true, null, "x' or 1"]),
+      'work-items:',
+      kinds,
+    ),
+  );
 });
 
 void test('personal calendar events require a positive bounded interval', () => {

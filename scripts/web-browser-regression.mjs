@@ -6946,13 +6946,23 @@ try {
       .click();
     await registrarMain.getByText(/^Completion undone for /).waitFor();
     await registrarMain.getByText(/Recorded for the wrong learner$/).waitFor();
+    // A learner has a Work queue of their own, without any staff work.
     await learnerPage.goto(webUrl + '/work');
     await learnerPage
-      .getByRole('heading', { name: 'Workspace unavailable', exact: true })
+      .getByRole('heading', { name: 'Work queue', exact: true })
       .waitFor();
+    await learnerPage
+      .getByText('Checking what is waiting.')
+      .waitFor({ state: 'detached' });
+    assert.equal(
+      await learnerPage
+        .getByText(/^(Submission to grade|Session without attendance) · /)
+        .count(),
+      0,
+    );
     coverage.push(
       { persona: 'teacher', destination: '/work' },
-      { persona: 'learner-harbor', destination: '/work', check: 'refused' },
+      { persona: 'learner-harbor', destination: '/work' },
     );
     visited.add('/work');
     process.stdout.write('School operations browser journeys passed.\n');

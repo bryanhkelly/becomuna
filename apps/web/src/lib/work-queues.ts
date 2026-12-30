@@ -20,41 +20,6 @@ export function assignmentNeedsSubmission(
   return complete ? true : undefined;
 }
 
-type ReviewedSubmission = {
-  state: string;
-  expectedHead: number;
-  releasableGradeRevisionId: string | null;
-  evaluationId?: string | null;
-  submittedAt?: string | null;
-  releasedAt?: string | null;
-};
-
-/**
- * What a teacher owes a submission. The grade belongs to the assignment, so
- * work sent after it was returned, or after the last released grade, is new.
- */
-export function submissionNeedsReview(
-  item: ReviewedSubmission,
-  others: readonly ReviewedSubmission[] = [],
-): 'grade' | 'release' | undefined {
-  if (item.releasableGradeRevisionId) return 'release';
-  if (item.state !== 'submitted') return undefined;
-  if (item.expectedHead === 0) return 'grade';
-  if (!item.submittedAt) return undefined;
-  const at = Date.parse(item.submittedAt);
-  if (item.releasedAt)
-    return at > Date.parse(item.releasedAt) ? 'grade' : undefined;
-  return others.some(
-    (other) =>
-      other.state === 'returned' &&
-      other.evaluationId === item.evaluationId &&
-      Boolean(other.submittedAt) &&
-      Date.parse(other.submittedAt ?? '') < at,
-  )
-    ? 'grade'
-    : undefined;
-}
-
 export function matchesGradebookFilter(
   item: {
     givenName: string;

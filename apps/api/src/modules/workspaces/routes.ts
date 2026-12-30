@@ -27,6 +27,8 @@ import {
   personalEventProjection,
   personalParticipationProjection,
   workspaceCalendarProjection,
+  workItemsProjection,
+  workItemsQuery,
   workspaceProjection,
 } from './contracts.js';
 import { createWorkspaceService } from './service.js';
@@ -903,6 +905,34 @@ export function registerWorkspaceRoutes(
         bearerCredential(request.headers.authorization),
         request.params.eventId,
       ),
+  );
+  app.get(
+    '/api/v1/me/work-items',
+    {
+      schema: {
+        operationId: 'listMyWorkItems',
+        tags: ['Workspaces'],
+        summary: 'What is waiting for the signed-in person',
+        description:
+          'Staff work in the selected workspace, the person’s own assignments, applications and invitations, and decisions about the children they are guardian of. An item is listed only while its record needs this person, and goes when the record is done. Dated work comes first, soonest first; then work without a date, oldest first.',
+        security: [{ bearerAuth: [] }],
+        querystring: workItemsQuery,
+        response: {
+          200: workItemsProjection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('cache-control', 'private, no-store');
+      return service.workItems(
+        bearerCredential(request.headers.authorization),
+        request.query,
+      );
+    },
   );
   app.get(
     '/api/v1/me/calendar/busy',

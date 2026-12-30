@@ -324,7 +324,7 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       icon: 'assessment',
       href: fixed('/work'),
       owns: ['/assessment-scoring/:scoringAssignmentId'],
-      visible: hasStaffWork,
+      visible: (context) => context.personal,
     },
     {
       id: 'facilitation',
@@ -828,21 +828,6 @@ export function workspaceRoles(
     ...(named(/executive/i) ? (['executive'] as const) : []),
   ];
   return roles.length ? roles : ['member'];
-}
-
-const workRoles: readonly WorkspaceRole[] = [
-  'site-leader',
-  'registrar',
-  'teacher',
-  'facilitator',
-];
-
-/** Whether the person holds a role whose work the Work queue gathers. */
-export function hasStaffWork(context: NavigationContext): boolean {
-  return (
-    context.personal &&
-    workspaceRoles(context).some((role) => workRoles.includes(role))
-  );
 }
 
 /** The menu for the person's roles: the union, once each, in one order. */

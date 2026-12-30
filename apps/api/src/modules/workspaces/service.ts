@@ -13,6 +13,10 @@ import {
 } from '../../foundation/errors.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
 import {
+  projectionCursor,
+  readProjectionCursor,
+} from '../../foundation/projection-page.js';
+import {
   calendarFeedDigest,
   calendarFeedDocument,
   newCalendarFeedToken,
@@ -83,6 +87,24 @@ export function validatePersonalCalendarRange(start: string, end: string) {
       400,
       'invalid_request',
       'Choose a calendar range of up to 93 days.',
+    );
+  }
+}
+
+/** The reader's own day: 23 to 25 hours long, and near the present. */
+export function validateWorkDay(start: string, end: string, now = Date.now()) {
+  const hour = 60 * 60 * 1000;
+  const from = Date.parse(start);
+  const until = Date.parse(end);
+  if (
+    !(until - from >= 22 * hour && until - from <= 26 * hour) ||
+    now < from - 47 * hour ||
+    now > until + 47 * hour
+  ) {
+    throw new ApiError(
+      400,
+      'invalid_request',
+      'Send when today starts and ends for the reader.',
     );
   }
 }
@@ -684,6 +706,80 @@ export function createWorkspaceService(database: Database) {
             eventId,
           });
           return { cancelled: one(rows.rows).cancelled };
+        },
+      );
+    },
+    /** What is waiting for the signed-in person, in the selected workspace. */
+    workItems(
+      credential: string,
+      query: {
+        operationId?: string;
+        kind?: string;
+        today: string;
+        startsAt: string;
+        endsAt: string;
+        limit?: number;
+        cursor?: string;
+      },
+    ) {
+      validateWorkDay(query.startsAt, query.endsAt);
+      const scope = `work-items:${query.kind ?? ''}`;
+      const after = readProjectionCursor(query.cursor, scope, [
+        'boolean',
+        'time',
+        'key',
+      ]);
+      const { limit, fetchLimit } = pageInput(
+        query.limit ? { limit: query.limit } : {},
+      );
+      return withSessionPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          if (query.operationId)
+            requireOperationWorkspace(principal, query.operationId);
+          const found = one(
+            (
+              await repository.workItems(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                operationId:
+                  query.operationId ?? principal.workspace.operationId,
+                siteOnly: principal.workspace.siteScoped,
+                today: query.today,
+                startsAt: query.startsAt,
+                endsAt: query.endsAt,
+                kind: query.kind ?? null,
+                limit: fetchLimit,
+                after,
+              })
+            ).rows,
+          );
+          const page = found.items.slice(0, limit);
+          const last = page.at(-1);
+          const sum = (urgency: 'overdue' | 'today' | 'upcoming' | 'waiting') =>
+            found.counts.reduce((total, item) => total + item[urgency], 0);
+          return {
+            // The response contract leaves out `dated` and `at`.
+            items: page.map((item) => ({
+              ...item,
+              dueAt: instant(item.dueAt),
+              since: instant(item.since),
+            })),
+            counts: {
+              overdue: sum('overdue'),
+              today: sum('today'),
+              upcoming: sum('upcoming'),
+              waiting: sum('waiting'),
+            },
+            kinds: found.counts,
+            nextCursor:
+              found.items.length > limit && last
+                ? projectionCursor(scope, [last.dated, last.at, last.key])
+                : null,
+          };
         },
       );
     },

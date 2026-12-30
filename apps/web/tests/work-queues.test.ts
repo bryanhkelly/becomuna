@@ -4,7 +4,6 @@ import { notificationDestination } from '../src/lib/notification-presentation.js
 import {
   assignmentNeedsSubmission,
   matchesGradebookFilter,
-  submissionNeedsReview,
 } from '../src/lib/work-queues.js';
 
 void test('outstanding status requires complete authorized submission history', () => {
@@ -60,67 +59,6 @@ void test('returned work needs another submission until one is sent', () => {
   assert.equal(
     assignmentNeedsSubmission('a', [earlier, returned, again], true),
     false,
-  );
-});
-
-void test('work sent after it was returned or graded is new work to grade', () => {
-  const again = {
-    state: 'submitted',
-    expectedHead: 1,
-    releasableGradeRevisionId: null,
-    evaluationId: 'e',
-    submittedAt: '2026-01-03T00:00:00.000Z',
-    releasedAt: null,
-  };
-  const returned = {
-    ...again,
-    state: 'returned',
-    submittedAt: '2026-01-01T00:00:00.000Z',
-  };
-  assert.equal(submissionNeedsReview(again, [again, returned]), 'grade');
-  assert.equal(submissionNeedsReview(again, [again]), undefined);
-  assert.equal(
-    submissionNeedsReview({ ...again, releasedAt: '2026-01-02T00:00:00.000Z' }),
-    'grade',
-  );
-  assert.equal(
-    submissionNeedsReview({ ...again, releasedAt: '2026-01-04T00:00:00.000Z' }),
-    undefined,
-  );
-});
-
-void test('grading queue distinguishes new work, exact unreleased revisions and historical grades', () => {
-  assert.equal(
-    submissionNeedsReview({
-      state: 'submitted',
-      expectedHead: 0,
-      releasableGradeRevisionId: null,
-    }),
-    'grade',
-  );
-  assert.equal(
-    submissionNeedsReview({
-      state: 'draft',
-      expectedHead: 0,
-      releasableGradeRevisionId: null,
-    }),
-    undefined,
-  );
-  assert.equal(
-    submissionNeedsReview({
-      state: 'submitted',
-      expectedHead: 1,
-      releasableGradeRevisionId: 'exact',
-    }),
-    'release',
-  );
-  assert.equal(
-    submissionNeedsReview({
-      state: 'submitted',
-      expectedHead: 1,
-      releasableGradeRevisionId: null,
-    }),
-    undefined,
   );
 });
 

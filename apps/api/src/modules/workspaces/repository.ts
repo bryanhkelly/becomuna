@@ -29,6 +29,79 @@ export function workspaceItems(sql: Sql, operationId: string | null) {
   );
 }
 
+/** One waiting item, exactly as `becomuna_auth.my_work_items` builds it. */
+export interface WorkItem {
+  key: string;
+  kind: string;
+  role: string;
+  urgency: string;
+  recordId: string | null;
+  title: string | null;
+  context: string | null;
+  state: string | null;
+  count: number | null;
+  total: number | null;
+  dueAt: string | null;
+  dueOn: string | null;
+  since: string | null;
+  personId: string | null;
+  personName: string | null;
+  organizationId: string | null;
+  organizationName: string | null;
+  operationId: string | null;
+  classId: string | null;
+  deploymentId: string | null;
+  siteId: string | null;
+  launchId: string | null;
+  /** Where the item stands in the order, for the next page only. */
+  dated: boolean;
+  at: string | null;
+}
+
+export interface WorkKindCount {
+  kind: string;
+  count: number;
+  overdue: number;
+  today: number;
+  upcoming: number;
+  waiting: number;
+}
+
+export function workItems(
+  sql: Sql,
+  query: {
+    sessionId: string;
+    digest: string;
+    operationId: string | null;
+    siteOnly: boolean;
+    today: string;
+    startsAt: string;
+    endsAt: string;
+    kind: string | null;
+    limit: number;
+    after: readonly (string | boolean | null)[];
+  },
+) {
+  return sql.query<
+    QueryResultRow & { items: WorkItem[]; counts: WorkKindCount[] }
+  >(
+    `SELECT items, counts
+     FROM becomuna_auth.my_work_items($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+    [
+      query.sessionId,
+      query.digest,
+      query.operationId,
+      query.siteOnly,
+      query.today,
+      query.startsAt,
+      query.endsAt,
+      query.kind,
+      query.limit,
+      ...query.after,
+    ],
+  );
+}
+
 export function dashboardHighlights(sql: Sql) {
   return sql.query<HighlightRow>(
     `SELECT highlight_id, title, link, media_ref, sort_position AS position,

@@ -254,6 +254,24 @@ export async function invalidateSdkResource(
   );
 }
 
+/** Refresh every mounted list of this name, whichever scope or filter it has. */
+export async function refreshSdkResources(name: string): Promise<void> {
+  const prefix = `${cacheEpoch}:`;
+  await Promise.allSettled(
+    [...resources.entries()]
+      .filter(([key]) => {
+        const own = key.slice(prefix.length);
+        if (!key.startsWith(prefix) || !own.startsWith('["sdk-resource",'))
+          return false;
+        const [, , resource] = JSON.parse(
+          own.slice(0, own.lastIndexOf(']') + 1),
+        ) as unknown[];
+        return resource === name;
+      })
+      .map(([, resource]) => resource.refetch()),
+  );
+}
+
 /** A definition binds argument and result types to an owned resource name. */
 export function defineSdkResource<
   TArgs extends readonly (string | number | boolean | null)[],

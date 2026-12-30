@@ -36,7 +36,7 @@ Date: 2026-12-27. Product-owner directed: step 4 of the approved [placement map]
 
 ## References
 
-- [Work groups](../../../../apps/web/src/lib/staff-work.ts)
-- [Work reads](../../../../apps/web/src/lib/staff-work-queries.ts)
-- [Unit tests](../../../../apps/web/tests/staff-work.test.ts)
+- `apps/web/src/lib/staff-work.ts`
+- `apps/web/src/lib/staff-work-queries.ts`
+- `apps/web/tests/staff-work.test.ts`
 - [Browser journeys](../../../../scripts/web-browser-regression.mjs)

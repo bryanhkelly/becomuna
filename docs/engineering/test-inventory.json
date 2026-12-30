@@ -427,6 +427,13 @@
       "note": "The sharing and online session reads offer exactly what the 0270 commands accept; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/my_work_items.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Waiting work shows only to the person who can act, goes when its source is done, and pages completely; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/program_rules.sql",
       "layer": "database_integrity",
       "disposition": "keep",

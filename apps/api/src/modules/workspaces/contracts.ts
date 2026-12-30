@@ -352,3 +352,153 @@ export const calendarEventLinkProjection = recordSchemaOf({
 export const calendarSeriesChangeProjection = recordSchemaOf({
   changed: { type: 'integer' },
 });
+
+/** Every kind of work the Work queue holds, named as the database returns it. */
+export const workItemKinds = [
+  'grade',
+  'release',
+  'grade-reviews',
+  'session-attendance',
+  'room-duties',
+  'tutoring-sessions',
+  'applications',
+  'absence-calls',
+  'absence-notices',
+  'excuses',
+  'course-changes',
+  'tutoring',
+  'transfers',
+  'record-corrections',
+  'guardians',
+  'site-setup',
+  'websites',
+  'attendance-gaps',
+  'learning-hours',
+  'launch-approvals',
+  'assignments',
+  'my-applications',
+  'field-trips',
+  'family-course-changes',
+  'guardian-requests',
+  'program-approvals',
+  'study-groups',
+  'role-invitations',
+] as const;
+
+const workItemKind = { type: 'string', enum: workItemKinds } as const;
+const waitingCount = { type: 'integer', minimum: 0 } as const;
+const workCounts = {
+  overdue: waitingCount,
+  today: waitingCount,
+  upcoming: waitingCount,
+  waiting: waitingCount,
+} as const;
+
+export const workItemsProjection = recordSchemaOf({
+  items: {
+    type: 'array',
+    items: recordSchemaOf({
+      key: {
+        type: 'string',
+        description: 'The same for this work every time it is read.',
+      },
+      kind: workItemKind,
+      role: {
+        type: 'string',
+        enum: [
+          'teacher',
+          'facilitator',
+          'tutor',
+          'registrar',
+          'site-leader',
+          'platform',
+          'learner',
+          'guardian',
+          'invitee',
+        ],
+        description: 'The part the person plays in this work.',
+      },
+      urgency: {
+        type: 'string',
+        enum: ['overdue', 'today', 'upcoming', 'waiting'],
+        description:
+          'Overdue, today and upcoming follow the due date and the day asked for. Work with no due date is waiting, however old it is.',
+      },
+      recordId: {
+        ...nullableUuid,
+        description: 'The record to open. Its type follows the kind.',
+      },
+      title: nullableText,
+      context: nullableText,
+      state: {
+        ...nullableText,
+        description: 'What the record needs, where a kind has several answers.',
+      },
+      count: {
+        type: 'integer',
+        nullable: true,
+        description:
+          'How many are waiting behind this item, such as learners without attendance.',
+      },
+      total: { type: 'integer', nullable: true },
+      dueAt: nullableInstant,
+      dueOn: {
+        type: 'string',
+        format: 'date',
+        nullable: true,
+        description: 'The day this is about, when it has no time of day.',
+      },
+      since: nullableInstant,
+      personId: nullableUuid,
+      personName: nullableText,
+      organizationId: nullableUuid,
+      organizationName: nullableText,
+      operationId: nullableUuid,
+      classId: nullableUuid,
+      deploymentId: nullableUuid,
+      siteId: nullableUuid,
+      launchId: nullableUuid,
+    }),
+  },
+  counts: {
+    ...recordSchemaOf(workCounts),
+    description: 'Everything waiting, of every kind and on every page.',
+  },
+  kinds: {
+    type: 'array',
+    description: 'How much of each kind is waiting, on every page.',
+    items: recordSchemaOf({
+      kind: workItemKind,
+      count: waitingCount,
+      ...workCounts,
+    }),
+  },
+  nextCursor: { type: 'string', nullable: true },
+});
+
+export const workItemsQuery = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['today', 'startsAt', 'endsAt'],
+  properties: {
+    operationId: uuidSchema,
+    kind: workItemKind,
+    today: {
+      type: 'string',
+      format: 'date',
+      description: 'The reader’s own date.',
+    },
+    startsAt: {
+      type: 'string',
+      format: 'date-time',
+      description: 'When that day starts for the reader.',
+    },
+    endsAt: {
+      type: 'string',
+      format: 'date-time',
+      description: 'When that day ends for the reader.',
+    },
+    limit: { type: 'integer', minimum: 1, maximum: 100 },
+    cursor: { type: 'string', minLength: 1, maxLength: 512 },
+  },
+} as const;
