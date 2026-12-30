@@ -774,6 +774,13 @@
       "note": "Every staff role gets its permissions when first given; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/alerts_name_the_sender.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Sender names and chosen previews in email and push, access and the notices that stay general; fixtures roll back."
+    },
+    {
       "path": "packages/database/schema/scenarios/safety_roles_and_reporting.sql",
       "layer": "database_function",
       "disposition": "keep",

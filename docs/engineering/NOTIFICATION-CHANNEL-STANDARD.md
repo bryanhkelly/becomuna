@@ -40,17 +40,20 @@ The SDK exports this table as `notificationChannelPolicy` and `marketingChannelP
 
 - **In app.** The feed is the system of record for every class except marketing. Read, unread and dismiss state lives there. It is never the only channel for security or emergency content.
   - It says what a notification is about: whoever may open a thing is told what it is. A message shows its writer and the start of its text; other notices name the class, event, work, program or group, the child or student, and who asked. This includes health, custody, absence and safety notices.
-  - The API reads those details when the feed is read, with the reader's own access. They are never stored in the payload, emailed or pushed, and they disappear with the access.
+  - The API reads those details when the feed is read, with the reader's own access. They are never stored in the payload, and they disappear with the access. Email and push show only what the next bullets allow.
   - One notice stays general: the safeguarding team's reply to a child's own safety alert. The child may share a screen with the person they asked for help about.
 - **Email.**
   - It goes to people who are not in the app, so it says what happened and links to it.
-  - It carries the stored title only: no grades, learner names or message text.
+  - It carries a title. For a message or a class announcement the title says who sent it: "New message from Theo Marsh". It never carries a grade, the name of the child it is about, or anything on health, custody or safety.
+  - Someone who turns on "Show message previews" for email also sees the start of the message, or the announcement's title. A summary lists titles only.
+  - The name and the preview are read when the email is sent, and only while the person may still open the item; otherwise the title is general.
   - The footer names the preference that turned the email on, or says that the email cannot be turned off.
   - A dismissed notification is not emailed unless it is `security` or `emergency`.
   - Optional notification email and campaign email will carry `List-Unsubscribe`. Transactional, security and emergency mail does not.
 - **Push** (mobile and web).
   - Push interrupts, so it carries only short, actionable text that links into the app.
-  - Nothing sensitive appears on the lock screen.
+  - It follows the same rule as email: it names who sent a message or class announcement, and shows how it starts only to someone who turned previews on for push. Every other push keeps its general title, so nothing sensitive appears on the lock screen.
+  - A message push opens its conversation. The safeguarding team's reply to a child's own safety alert is never emailed or pushed.
   - Repeats are collapsed and push is rate-limited.
   - The app badge counts only action-required items.
 - **SMS** is reserved for emergencies and needs documented consent.
@@ -61,6 +64,7 @@ The preference screen has one row per class, except `activity`, which has one ro
 
 - `alerts` for `action_required`, on until set to `opted_out`;
 - `learning` and `communications` for activity, off until set to `opted_in`;
+- `previews` for the start of a message or announcement, off until set to `opted_in`, with its own choice for push;
 - `marketing` for campaigns, together with the organization's marketing consent.
 
 ## Sending identities
@@ -98,11 +102,13 @@ Delivery controls are implemented in migration `0139-notification-delivery-contr
 
 Security notices are produced for a sign-in on a new device and for sign-out by an administrator. Emergency notices are produced by organization alerts and, since migration `0206-safeguarding-report-notices`, by a new safety report, for the people who may review it. That notice names no one and says nothing from the report. Migration `0224-child-safety-workflows` adds the same notice with a `stage`: `overdue` for the reviewers and `unattended` for managers, issued at the start of each reminder and email pass. A learner's safety alert uses the same stages under its own name. It also adds notices for health updates, health visits, support referrals and requests to lift a custody hold: a request is `action_required` for the people who can act, with the same stages, and an answer is `transactional` for the person who asked. They carry only ids, and people choose email for them under Learning. Organization alerts, and class announcements as activity, came in migration `0140-class-announcements-and-alerts` ([log](../development/log/2026-12/2026-12-18-class-announcements-and-alerts.md)).
 
+Sender names and previews in email and push are migration `0249-alerts-name-the-sender`, December 29, 2026 ([log](../development/log/2026-12/2026-12-29-alerts-name-the-sender.md)). Until it reaches primary, both keep the general titles.
+
 Web push is implemented in migration `0141-notification-web-push` ([log](../development/log/2026-12/2026-12-18-notification-web-push.md)):
 
 - a person turns push on per browser in account settings; the browser subscribes with the server's VAPID key (RFC 8292) and messages are encrypted for it (RFC 8291, `aes128gcm`); no third-party push service is used;
 - security and emergency are always pushed; needs-attention and activity are pushed unless the person turns push off for the row (`communication_preferences` with channel `push`); transactional messages are never pushed;
 - quiet hours hold every push except security and emergency; a push for something already read in the app is not sent, and activity pushes are limited to three in ten minutes per person;
-- a push carries a title, a generic line and a link into the app, never the details;
+- a push carries a title, one line and a link into the app. The line is general unless the person turned previews on;
 - escalation: needs-attention email waits fifteen minutes behind a queued or sent push, so reading the push first skips the email;
 - a browser that the push service reports gone (404 or 410) is removed.

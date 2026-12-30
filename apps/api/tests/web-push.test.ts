@@ -290,6 +290,24 @@ void test('a push shows the stored title and opens an in-app route', () => {
     '/classes/c1/announcements',
   );
   assert.equal(pushDestination({ source: 'grade' }), '/notifications');
+  assert.equal(
+    pushDestination({ source: 'private_message', threadId: 't1' }),
+    '/messages?thread=t1',
+  );
+  assert.equal(
+    pushDestination({ source: 'safety_alert_reply', threadId: 't1' }),
+    '/notifications',
+  );
+  assert.equal(
+    pushPayload({
+      notificationId: 'n1',
+      messageClass: 'activity',
+      title: 'New message from Theo Marsh',
+      payload: {},
+      preview: 'Red clay',
+    }).body,
+    'Red clay',
+  );
   assert.deepEqual(
     pushPayload({
       notificationId: 'n1',
@@ -335,6 +353,7 @@ function fakeDatabase(options: { failOutcome?: boolean } = {}) {
                   payload: { source: 'grade' },
                   message_class: 'action_required',
                   title: 'Missing work',
+                  preview: 'Red clay',
                   urgency: 'normal',
                   ttl_seconds: 14400,
                   subscriptions: [
@@ -390,9 +409,11 @@ void test('the push pass sends to every browser and records each answer', async 
         decrypt(request.body, receiver).plaintext.toString(),
       ) as {
         title: string;
+        body: string;
         url: string;
       };
       assert.equal(payload.title, 'Missing work');
+      assert.equal(payload.body, 'Red clay');
       assert.equal(payload.url, '/notifications');
       return 201;
     },

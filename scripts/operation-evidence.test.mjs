@@ -29,6 +29,36 @@ test('an operation needs an accepted and a refused request', () => {
   });
 });
 
+test('only a public command proves its refusal with an unprocessable request', () => {
+  const commands = contractOperations({
+    paths: {
+      '/a': {
+        post: {
+          operationId: 'writeA',
+          tags: ['One'],
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      '/ask': { post: { operationId: 'ask', tags: ['One'] } },
+      '/tell': { post: { operationId: 'tell', tags: ['One'] } },
+    },
+  });
+  assert.deepEqual(
+    evidenceGaps(
+      commands,
+      answeredOperations([
+        'writeA 200',
+        'writeA 422',
+        'ask 202',
+        'ask 422',
+        'tell 202',
+        'tell 400',
+      ]),
+    ).refused,
+    { One: ['tell', 'writeA'] },
+  );
+});
+
 test('known gaps pass, new ones fail and closed ones are named', () => {
   const known = { accepted: { One: ['writeA'] }, refused: { One: ['readA'] } };
   const current = {

@@ -85,6 +85,24 @@ void test('an email that cannot be turned off says why it was sent', () => {
   assert.doesNotMatch(text, /email is on/);
 });
 
+void test('a preview follows the title only when there is one', () => {
+  const email = (preview?: string | null) =>
+    notificationEmailText(
+      'New message from Theo Marsh',
+      'Messages',
+      'https://app.example.test',
+      undefined,
+      preview,
+    );
+  assert.ok(
+    email('Red clay').startsWith(
+      'New message from Theo Marsh\n\nRed clay\n\nSign in',
+    ),
+  );
+  assert.ok(email(null).startsWith('New message from Theo Marsh\n\nSign in'));
+  assert.equal(email(), email(null));
+});
+
 void test('receipts try each delivery table until one matches', async () => {
   const event: EmailDeliveryEvent = {
     provider: 'resend',

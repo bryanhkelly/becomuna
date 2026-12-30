@@ -14,10 +14,18 @@ Date: 2026-12-29. Issue #119. The product owner directed: "Privileged roles firs
 - `safety-roles.test.ts` is refused each of the four roles for someone with no birth date, and health staff for a child, then gives them once the profile shows an adult, through the API and SDK.
 - The browser regression sees the refusal, adds the birth date on the same tab and gives the role.
 
+## Primary
+
+The product owner authorized it. Primary `becomuna_v1` (branch `br-quiet-surf-bedh51zp`) went from 0247 to 0248 at **2026-12-30 00:36:09 UTC**, with API release `315f48d5` live. One transaction took advisory lock 847300, refused any text whose SHA-256 was not the frozen artifact's, required the exact 0247 row as the last of 247, ran the artifact and wrote the ledger row, over the Neon SQL connection.
+
+- 248 rows; model `32c490ff78c2c90b6dd46007f58f967ece802845c8f65a68488ae248daf2a3ef`, schema `a5312731fc46b025b6d57b90dc9223e9bec46ea0619e0b6cb26fe3092b3383e1`.
+- Both function bodies equal the repository's. `becomuna_app` may run `assign_role` and not the eligibility helper.
+- Nobody held any of the four roles before it was applied, so there was no earlier grant to review.
+- The API reported ready afterwards.
+
 ## Remaining work
 
-- Apply 0248 to primary once its API release is live, as the product owner authorized on December 29.
-- Roles given before the migration are not reviewed by it.
+- No signed-in check was made on production, and no accounts or records were created to test with.
 - The study group policy text candidate still needs an id.
 
 ## References

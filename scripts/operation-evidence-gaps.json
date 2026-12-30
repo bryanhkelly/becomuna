@@ -176,14 +176,11 @@
       "publishReportCardPeriod",
       "recordDailyAttendanceBatch",
       "resolveAttendanceAbsenceNotice",
-      "reviewAttendanceExcuse",
       "submitAttendanceAbsenceNotice",
-      "submitAttendanceExcuse",
       "submitStudentSupportReferral"
     ],
     "Workspaces": [
       "cancelMyCalendarEvent",
-      "changeMyCalendarEvent",
       "inviteMyCalendarEventPerson",
       "removeMyCalendarEventInvitee"
     ]
@@ -340,7 +337,6 @@
       "recordPersonalActivityBatch",
       "renameSignInDevice",
       "reportUnrecognizedSignIn",
-      "requestAccountSignup",
       "requestEmailCode",
       "requestSessionConfirmationCode",
       "requestSiteSignup",

@@ -9,7 +9,7 @@ Date: 2026-12-30. Product-owner directed: ask for a birthday, have a child under
 - **Joining a program**: someone under 18 who applies or registers themself first asks their parent. The database refuses the application or enrollment until the parent approves. A parent or staff member acting for them is not affected.
 - **Sign-in** takes a child's username in place of an email.
 - **Limits for a declared minor**: no change of birth date, no purchases, no site of their own and no role other than learner.
-- Migration `0249-child-and-teen-accounts` is release first. Brentwood `76e98164` adds the birthday and ask-a-parent steps, the parent's email field and the username label, and keeps the calendar's per-day add button off phones.
+- Migration `0250-child-and-teen-accounts` is release first. Brentwood `76e98164` adds the birthday and ask-a-parent steps, the parent's email field and the username label, and keeps the calendar's per-day add button off phones.
 - The public privacy notice and terms describe this.
 
 ## Verification
@@ -17,6 +17,7 @@ Date: 2026-12-30. Product-owner directed: ask for a birthday, have a child under
 - `minor-accounts.test.ts` runs the whole journey through the API: refusals by age, one email per request, a stranger who sees and decides nothing, approval and refusal, the child's sign-in, reset and closing, and a teenager who applies only after approval.
 - `minor-accounts-browser-journey.mjs` runs it in the production build with email written to a local file, at 390 and 1440 pixels, with no blocking accessibility problem.
 - `sign-up-age.test.ts` covers the birthdays on each boundary.
+- The operation evidence check now takes a 422 as the refused request of a command that needs no sign-in, because such a command has nobody to refuse. `requestChildAccount` is one.
 
 ## Limitations
 
@@ -27,7 +28,7 @@ Date: 2026-12-30. Product-owner directed: ask for a birthday, have a child under
 
 ## Remaining work
 
-- Apply `0249` to primary after `0248`, with the product owner's authorization, once its API release is live.
+- Apply `0250` to primary after `0249-alerts-name-the-sender`, with the product owner's authorization, once its API release is live.
 
 ## References
 

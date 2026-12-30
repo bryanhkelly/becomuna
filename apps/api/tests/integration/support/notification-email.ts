@@ -1,0 +1,54 @@
+import { randomUUID } from 'node:crypto';
+import { createDatabase } from '../../../src/foundation/database.js';
+import { dispatchCampaignEmails } from '../../../src/modules/communications/dispatch-worker.js';
+import { createNotificationDispatchRepository } from '../../../src/modules/communications/notification-dispatch-repository.js';
+import type { DisposableApi } from './disposable-api.js';
+
+/**
+ * Sends the waiting notification email with the role the API sends with, and
+ * returns what a mail provider would have received. Email that waits for its
+ * notice to be read in the app counts as having waited.
+ */
+export async function sendNotificationEmail(
+  database: DisposableApi['database'],
+) {
+  database.read(
+    `UPDATE notification_deliveries SET created_at=now()-interval '20 minutes'
+     WHERE channel='email' AND state='queued'`,
+  );
+  // The API login takes this role for a sending pass.
+  database.read(
+    `GRANT becomuna_api_email TO becomuna_api_runtime WITH INHERIT FALSE, SET TRUE`,
+  );
+  const url = new URL(database.runtimeUrl);
+  const sender = createDatabase({
+    connectionString: database.runtimeUrl,
+    databaseName: url.pathname.slice(1),
+    runtimeRole: decodeURIComponent(url.username),
+    appRole: 'becomuna_api_email',
+    poolMax: 1,
+  });
+  const sent: { to: string; subject: string; text: string }[] = [];
+  try {
+    await dispatchCampaignEmails(
+      createNotificationDispatchRepository(sender, {
+        sender: 'notify@example.test',
+        origin: 'https://app.example.test',
+      }),
+      {
+        name: 'controlled',
+        send: ({ to, subject, text }) => {
+          sent.push({ to, subject, text });
+          return Promise.resolve({
+            state: 'accepted',
+            provider: 'controlled',
+            reference: randomUUID(),
+          });
+        },
+      },
+    );
+  } finally {
+    await sender.close();
+  }
+  return sent;
+}
