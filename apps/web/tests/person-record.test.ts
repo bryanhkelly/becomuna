@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   authorityAreas,
+  currentClassCount,
+  staffAssignmentPhase,
   auditSummary,
   daysUntil,
   guardianFeaturesApply,
@@ -17,6 +19,12 @@ import {
   type PersonRecord,
 } from '../src/lib/person-record.js';
 import { personRecordLinks } from '../src/lib/person-record-links.js';
+import {
+  classStaffingDraftKey,
+  classStaffingPath,
+  personTeachingPath,
+  staffHandoffSelection,
+} from '../src/lib/class-staffing.js';
 
 const instant = '2026-12-01T00:00:00.000Z';
 
@@ -318,5 +326,113 @@ void test('a directory row says once that someone is a learner', () => {
       roles: [{ roleCode: 'teacher' }],
     }),
     null,
+  );
+});
+
+void test('class staffing resolves only the exact person in the authorized organization', () => {
+  const teacher = record({ preferredName: 'Ada' });
+  assert.deepEqual(staffHandoffSelection('org-1', 'person-1', teacher), {
+    personId: 'person-1',
+    label: 'Ada Lovelace',
+  });
+  assert.equal(staffHandoffSelection('org-1', 'person-2', teacher), null);
+  assert.equal(staffHandoffSelection('org-2', 'person-1', teacher), null);
+  assert.equal(staffHandoffSelection('org-1', '', teacher), null);
+  assert.equal(staffHandoffSelection('org-1', 'person-1', null), null);
+  assert.equal(staffHandoffSelection('org-1', 'person-1', undefined), null);
+});
+
+void test('class staffing drafts are isolated by workspace, class, handoff and resolved identity', () => {
+  const initial = classStaffingDraftKey(
+    'scope-1',
+    'class-1',
+    'person-1',
+    'person-1',
+  );
+  assert.equal(
+    classStaffingDraftKey('scope-1', 'class-1', 'person-1', 'person-1'),
+    initial,
+  );
+  assert.notEqual(
+    classStaffingDraftKey('scope-2', 'class-1', 'person-1', 'person-1'),
+    initial,
+  );
+  assert.notEqual(
+    classStaffingDraftKey('scope-1', 'class-2', 'person-1', 'person-1'),
+    initial,
+  );
+  assert.notEqual(
+    classStaffingDraftKey('scope-1', 'class-1', 'person-2', 'person-2'),
+    initial,
+  );
+  assert.notEqual(classStaffingDraftKey('scope-1', 'class-1', '', ''), initial);
+  assert.notEqual(
+    classStaffingDraftKey('scope-1', 'class-1', 'person-1', ''),
+    initial,
+  );
+});
+
+void test('staffing and teaching links retain their exact record identity', () => {
+  assert.equal(
+    classStaffingPath('class/one', 'person + one'),
+    '/classes/class%2Fone?staffPersonId=person%20%2B%20one#assign-staff',
+  );
+  assert.equal(
+    personTeachingPath('org-1', 'person-1'),
+    '/organizations/org-1/people/person-1?section=teaching',
+  );
+});
+
+void test('teaching counts distinct current planned and active classes, not staff roles or history', () => {
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  const current = {
+    classId: 'class-1',
+    classState: 'active',
+    validFrom: '2026-12-01T00:00:00Z',
+    validTo: null,
+  };
+  const items = [
+    current,
+    { ...current }, // the same person can teach and facilitate the same Class
+    { ...current, classId: 'class-2', classState: 'planned' },
+    { ...current, classId: 'class-3', classState: 'completed' },
+    { ...current, classId: 'class-4', classState: 'cancelled' },
+    { ...current, classId: 'class-5', validFrom: '2026-12-02T00:00:00Z' },
+    { ...current, classId: 'class-6', validTo: '2026-12-01T12:00:00Z' },
+    { ...current, classId: 'class-7', validFrom: 'invalid' },
+  ];
+  assert.equal(currentClassCount(items, now), 2);
+  assert.equal(currentClassCount([], now), 0);
+});
+
+void test('staff assignment phase respects both validity boundaries', () => {
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  const current = { validFrom: '2026-12-01T12:00:00Z', validTo: null };
+  assert.equal(staffAssignmentPhase(current, now), 'current');
+  assert.equal(
+    staffAssignmentPhase(
+      { ...current, validFrom: '2026-12-02T00:00:00Z' },
+      now,
+    ),
+    'upcoming',
+  );
+  assert.equal(
+    staffAssignmentPhase(
+      { validFrom: '2026-11-30T00:00:00Z', validTo: '2026-12-01T12:00:00Z' },
+      now,
+    ),
+    'ended',
+  );
+  assert.equal(
+    staffAssignmentPhase({ ...current, validTo: '2026-12-02T00:00:00Z' }, now),
+    'current',
+  );
+  assert.equal(
+    staffAssignmentPhase({ ...current, validTo: '2026-12-01T12:00:00Z' }, now),
+    'unknown',
+  );
+  assert.equal(
+    staffAssignmentPhase({ ...current, validFrom: 'invalid' }, now),
+    'unknown',
   );
 });

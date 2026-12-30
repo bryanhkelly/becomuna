@@ -16,7 +16,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { choiceField, type RecordChoice } from '../components/record-choice.js';
-import { personField } from '../components/record-selectors.js';
+import { ClassStaffAssignment } from '../components/class-staff-assignment.js';
 import {
   classOccurrenceLink,
   classRosterRecordLinks,
@@ -318,75 +318,10 @@ export function ClassDetailPage() {
         },
         staffAssignment: {
           form: (
-            <OperationForm
-              compact
-              draftKey={`class-staff:${staffPersonId}`}
-              fields={[
-                personField(
-                  {
-                    name: 'personId',
-                    label: 'Staff member',
-                    required: true,
-                    initialValue: staffPersonId,
-                  },
-                  session?.workspace.organizationId ?? '',
-                ),
-                {
-                  name: 'role',
-                  label: 'Class role',
-                  required: true,
-                  type: 'select',
-                  initialValue: 'teacher',
-                  options: [
-                    { value: 'teacher', label: 'Teacher' },
-                    { value: 'instructor', label: 'Instructor' },
-                    { value: 'facilitator', label: 'Facilitator' },
-                    { value: 'tutor', label: 'Tutor' },
-                    { value: 'assistant', label: 'Assistant' },
-                    { value: 'grader', label: 'Grader' },
-                  ],
-                },
-                {
-                  name: 'validFrom',
-                  label: 'Valid from',
-                  required: true,
-                  type: 'datetime-local',
-                },
-                {
-                  name: 'validTo',
-                  label: 'Valid until',
-                  type: 'datetime-local',
-                },
-              ]}
-              submitLabel="Assign staff"
-              onSubmit={async (values) =>
-                unwrap(
-                  await api.POST(
-                    '/api/v1/classes/{classId}/staff-assignments',
-                    {
-                      params: { path: { classId } },
-                      headers: apiHeaders(context),
-                      body: {
-                        personId: String(values['personId']),
-                        assignmentId: String(values['idempotencyKey']),
-                        role: String(values['role']) as
-                          | 'teacher'
-                          | 'instructor'
-                          | 'facilitator'
-                          | 'tutor'
-                          | 'assistant'
-                          | 'grader',
-                        validFrom: new Date(
-                          formText(values['validFrom']),
-                        ).toISOString(),
-                        validTo: formText(values['validTo'])
-                          ? new Date(formText(values['validTo'])).toISOString()
-                          : null,
-                      },
-                    },
-                  ),
-                )
-              }
+            <ClassStaffAssignment
+              classId={classId}
+              handoffPersonId={staffPersonId}
+              refresh={query.refetch}
             />
           ),
         },

@@ -238,7 +238,7 @@ export function PersonRecordPage() {
             },
             {
               id: 'teaching',
-              label: 'Classes taught',
+              label: 'Current classes taught',
               value: String(currentClassCount(data.classStaff)),
             },
             {

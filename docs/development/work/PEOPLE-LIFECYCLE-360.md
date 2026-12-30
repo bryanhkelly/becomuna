@@ -26,6 +26,12 @@ The product owner dispatched one end-to-end integration agent on December 17 for
 
 - Staff handoffs from a person record, class or site program must filter the enrollment table by the same exact record identities that initialize the forms. Changing or clearing a handoff resets its drafts and paging. The staff endpoint still authorizes the selected scope; a bounded or failed read must not imply that a learner has no enrollments. See the [person-to-enrollment handoff candidate](../log/2026-12/2026-12-29-person-enrollment-handoff.md).
 
+- The Teacher 360 person-to-class assignment handoff resolves the exact authorized person independently of the directory result window. Changing the class or person resets the staffing draft; a refused handoff cannot seed the command. Accepted assignments link back to the authorized Teaching record. See the [staffing handoff candidate](../log/2026-12/2026-12-29-teacher-class-staffing-handoff.md).
+
+- The person profile's current teaching count follows the same distinct Class and validity rules as the canonical teaching-load read. The Teaching tab names its rows as individual role assignments and identifies upcoming, current and ended placement validity. See the [teaching workload correction](../log/2026-12/2026-12-29-teacher-workload-validity.md).
+
+- The cumulative Teacher 360 candidate has been reconciled onto current main for exact-revision verification. See the [December 30 reconciliation](../log/2026-12/2026-12-30-teacher-360-reconciliation.md).
+
 ## Acceptance
 
 - Verify each workflow end to end on disposable personas, with persisted readback, under the restricted runtime role:

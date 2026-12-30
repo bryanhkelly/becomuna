@@ -7682,6 +7682,170 @@ try {
       inspect,
       visited,
     });
+    // Assign an existing, operationally placed teacher to the real class
+    // previously used for enrollment. Keep the staff mutation last so other
+    // school journeys still start with their established assignments.
+    const staffingRegistrar = await schoolSession('registrar');
+    const staffingPage = await openSchoolPage('registrar');
+    const staffId = syntheticNativePersonas.find(
+      ({ key }) => key === 'teacher',
+    )?.personId;
+    const outsideId = syntheticNativePersonas.find(
+      ({ key }) => key === 'learner-open-fields',
+    )?.personId;
+    assert.ok(staffId && outsideId);
+    const staffClass = '10000010-0000-4000-8000-000000000008';
+    const staffRecordPath = `/organizations/${harborOrganization}/people/${staffId}`;
+    const staffRead = () =>
+      staffingRegistrar.client.GET(
+        '/api/v1/organizations/{organizationId}/people/{personId}',
+        {
+          headers: staffingRegistrar.headers,
+          params: {
+            path: { organizationId: harborOrganization, personId: staffId },
+          },
+        },
+      );
+    const beforeStaffing = accepted(await staffRead());
+    assert.ok(
+      !beforeStaffing.classStaff.some((item) => item.classId === staffClass),
+    );
+    const staffName = `${beforeStaffing.givenName} ${beforeStaffing.familyName}`;
+    const outsideRead = staffingPage.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname.endsWith(`/people/${outsideId}`),
+    );
+    await staffingPage.goto(
+      webUrl + `/classes/${staffClass}?staffPersonId=${outsideId}#assign-staff`,
+    );
+    assert.ok([403, 404].includes((await outsideRead).status()));
+    await staffingPage
+      .getByText(
+        'The selected staff member could not be opened in this workspace. Choose a person by name.',
+        { exact: true },
+      )
+      .waitFor();
+    const staffingForm = staffingPage.locator('form').filter({
+      has: staffingPage.getByRole('button', {
+        name: 'Assign staff',
+        exact: true,
+      }),
+    });
+    const staffChoice = staffingForm.getByRole('combobox', {
+      name: /^Staff member/,
+    });
+    assert.equal(await staffChoice.inputValue(), '');
+
+    await staffingPage.goto(webUrl + staffRecordPath + '?section=teaching');
+    await assertWorkspace(staffingPage);
+    const handoffForm = staffingPage.locator('form').filter({
+      has: staffingPage.getByRole('button', {
+        name: 'Continue to class staffing',
+      }),
+    });
+    await handoffForm
+      .getByRole('combobox', { name: /^Class/ })
+      .fill('Young makers lab');
+    await staffingPage
+      .getByRole('option', { name: /^Young makers lab/ })
+      .click();
+    const handoffRead = staffingPage.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname.endsWith(`/people/${staffId}`),
+    );
+    await handoffForm
+      .getByRole('button', { name: 'Continue to class staffing' })
+      .click();
+    await staffingPage.waitForURL(
+      (url) =>
+        appPath(url) === `/classes/${staffClass}` &&
+        recordId(url.searchParams.get('staffPersonId') ?? '') === staffId,
+    );
+    assert.equal((await handoffRead).status(), 200);
+    await staffChoice.waitFor();
+    assert.equal(await staffChoice.inputValue(), staffName);
+    await staffingPage.reload();
+    await staffChoice.waitFor();
+    assert.equal(await staffChoice.inputValue(), staffName);
+    // The existing program placement began before this real assignment.
+    const from = new Date(Date.now() - 60_000).toISOString().slice(0, 16);
+    await staffingForm.getByLabel(/^Valid from/).fill(from);
+    const assignmentAccepted = staffingPage.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname.endsWith(
+          `/classes/${staffClass}/staff-assignments`,
+        ),
+    );
+    await staffingForm
+      .getByRole('button', { name: 'Assign staff', exact: true })
+      .click();
+    const assignmentResponse = await assignmentAccepted;
+    assert.equal(
+      assignmentResponse.status(),
+      200,
+      await assignmentResponse.text(),
+    );
+    const receipt = await assignmentResponse.json();
+    await staffingForm.getByText('Staff assigned.', { exact: true }).waitFor();
+    const persisted = accepted(await staffRead());
+    assert.ok(
+      persisted.classStaff.some(
+        (item) =>
+          item.assignmentId === receipt.assignmentId &&
+          item.classId === staffClass &&
+          item.role === 'teacher',
+      ),
+    );
+    await staffingForm
+      .getByRole('link', { name: 'View staff member’s teaching record' })
+      .click();
+    await staffingPage.waitForURL(
+      (url) =>
+        appPath(url) === staffRecordPath &&
+        url.searchParams.get('section') === 'teaching',
+    );
+    await staffingPage
+      .getByRole('link', { name: 'Young makers lab', exact: true })
+      .waitFor();
+    await staffingPage.reload();
+    await staffingPage
+      .getByRole('link', { name: 'Young makers lab', exact: true })
+      .waitFor();
+    // The existing teacher is both a teacher and facilitator of one Class.
+    // Header workload must agree with the canonical distinct teaching-load
+    // read instead of counting each role assignment as a separate Class.
+    assert.ok(
+      new Set(persisted.classStaff.map((item) => item.classId)).size <
+        persisted.classStaff.length,
+    );
+    const currentLoad = accepted(
+      await staffingRegistrar.client.GET(
+        '/api/v1/organizations/{organizationId}/people/{personId}/details',
+        {
+          headers: staffingRegistrar.headers,
+          params: {
+            path: { organizationId: harborOrganization, personId: staffId },
+          },
+        },
+      ),
+    ).teachingLoad;
+    await staffingPage
+      .locator('[data-metric-emphasis]')
+      .filter({ hasText: 'Current classes taught' })
+      .getByText(String(currentLoad.length), { exact: true })
+      .waitFor();
+    coverage.push({
+      persona: 'registrar',
+      destination: '/classes/:classId?staffPersonId=...',
+      check:
+        'person-to-class-staffing-refused-foreign-reload-assign-and-readback',
+    });
+    process.stdout.write(
+      'Teacher 360 class staffing browser journey passed.\n',
+    );
   } finally {
     for (const context of schoolContexts) await context.close();
   }

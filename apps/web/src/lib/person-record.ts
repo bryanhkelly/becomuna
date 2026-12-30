@@ -203,16 +203,40 @@ export function enrollmentRole(person: {
     : null;
 }
 
-/** Classes the person currently teaches or learns in, newest schedule first. */
+export type StaffAssignmentPhase = 'upcoming' | 'current' | 'ended' | 'unknown';
+
+/** The half-open validity interval on a persisted staff assignment. */
+export function staffAssignmentPhase(
+  item: { validFrom: string; validTo: string | null },
+  now = Date.now(),
+): StaffAssignmentPhase {
+  const from = Date.parse(item.validFrom);
+  const to = item.validTo === null ? Infinity : Date.parse(item.validTo);
+  if (!Number.isFinite(from) || Number.isNaN(to) || to <= from)
+    return 'unknown';
+  if (to <= now) return 'ended';
+  return from > now ? 'upcoming' : 'current';
+}
+
+/** Match the canonical teaching-load read: distinct planned/active Classes
+ * covered by a current assignment, regardless of how many roles the person holds.
+ */
 export function currentClassCount(
-  items: readonly { classState: string; validTo?: string | null }[],
+  items: readonly Pick<
+    PersonClassStaff,
+    'classId' | 'classState' | 'validFrom' | 'validTo'
+  >[],
+  now = Date.now(),
 ) {
-  const now = Date.now();
-  return items.filter(
-    (item) =>
-      item.classState !== 'cancelled' &&
-      (!item.validTo || Date.parse(item.validTo) > now),
-  ).length;
+  return new Set(
+    items
+      .filter(
+        (item) =>
+          (item.classState === 'planned' || item.classState === 'active') &&
+          staffAssignmentPhase(item, now) === 'current',
+      )
+      .map((item) => item.classId),
+  ).size;
 }
 
 const authorityLabels: Record<string, string> = {
