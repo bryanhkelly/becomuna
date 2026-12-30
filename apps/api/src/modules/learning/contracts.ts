@@ -417,6 +417,15 @@ export const learningProjections = {
         text: nullableText,
         returnNote: nullableText,
         returnedAt: nullableInstant,
+        files: {
+          type: 'array',
+          items: recordSchemaOf({
+            operationId: uuidSchema,
+            assetId: uuidSchema,
+            contentType: text,
+            size: integer,
+          }),
+        },
       }),
     },
     reopening: {
@@ -580,6 +589,22 @@ export const learningProjections = {
       forEveryone: {
         type: 'boolean',
         description: 'Learners who join later receive it while it is open.',
+      },
+      operationId: {
+        ...uuidSchema,
+        description: 'Where a file for this assignment is kept.',
+      },
+      files: {
+        type: 'array',
+        items: recordSchemaOf({
+          assetId: uuidSchema,
+          contentType: text,
+          size: integer,
+          own: {
+            type: 'boolean',
+            description: 'The caller uploaded it.',
+          },
+        }),
       },
     }),
   ),

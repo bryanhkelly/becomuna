@@ -26,6 +26,8 @@ import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { messageOf } from '../lib/error-message.js';
+import { fileLabel } from '../lib/file-label.js';
+import { openInNewTab } from '../lib/open-in-new-tab.js';
 
 function AssignmentFiles({
   classId,
@@ -159,6 +161,25 @@ function AssignmentSubmission({
         }),
       ),
   );
+  const [openError, setOpenError] = useState('');
+  async function openSubmitted(operationId: string, uploadId: string) {
+    setOpenError('');
+    try {
+      await openInNewTab(
+        async () =>
+          unwrap(
+            await client.POST(
+              '/api/v1/operations/{operationId}/files/uploads/{uploadId}/download',
+              { headers, params: { path: { operationId, uploadId } } },
+            ),
+          ).url,
+      );
+    } catch (cause) {
+      setOpenError(
+        messageOf(cause, 'Your file could not be opened. Try again.'),
+      );
+    }
+  }
   const reopening = work.data?.reopening;
   // The class says where its files are kept, so no workspace is needed.
   const operationId = work.data?.operationId;
@@ -247,6 +268,24 @@ function AssignmentSubmission({
           </h4>
           {item.submittedAt ? <p>Sent {dateTime(item.submittedAt)}</p> : null}
           {item.text ? <p className="prompt-block">{item.text}</p> : null}
+          {item.files.length ? (
+            <div className="inline-actions">
+              {item.files.map((submitted) => (
+                <Button
+                  key={submitted.assetId}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    void openSubmitted(submitted.operationId, submitted.assetId)
+                  }
+                >
+                  Open the file you sent (
+                  {fileLabel(submitted.contentType, submitted.size)})
+                </Button>
+              ))}
+            </div>
+          ) : null}
           {item.returnNote ? (
             <Notice tone="attention">
               Your teacher asked: {item.returnNote}
@@ -258,6 +297,7 @@ function AssignmentSubmission({
           />
         </section>
       ))}
+      {openError ? <Notice tone="danger">{openError}</Notice> : null}
       {!own.length ? (
         <p>
           {submissionsComplete

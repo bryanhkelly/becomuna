@@ -2798,6 +2798,16 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0274-record-search-more-kinds and recorded its artifact checksum",
       "skippedMessage": "skipped 0274-record-search-more-kinds; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0277-submitted-file-names",
+      "sql": "0277-submitted-file-names.sql",
+      "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
+      "schemaSha256": "03297c257c6111da9849a8a6d6a3c4ab8ee44382185fca8ea6253c7a58a3576a",
+      "artifact": "../forward/0277-submitted-file-names.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0277-submitted-file-names and recorded its artifact checksum",
+      "skippedMessage": "skipped 0277-submitted-file-names; recorded checksum matches the forward artifact"
     }
   ]
 }

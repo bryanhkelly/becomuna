@@ -15,6 +15,7 @@ import {
 } from '../../foundation/context.js';
 import {
   ApiError,
+  requireFound,
   requireMatchingField,
   requireMutationReceipt,
   requireMutationResult,
@@ -1812,6 +1813,14 @@ export function createLearningService(database: Database) {
             after,
           );
           const page = pageOf(rows.rows, limit, (row) => row.assignment_id);
+          const scope = requireFound(await classScope(sql, classId));
+          const files = (
+            await repository.staffAssignmentFiles(
+              sql,
+              classId,
+              page.items.map((row) => row.assignment_id),
+            )
+          ).rows;
           return {
             items: page.items.map((row) => ({
               assignmentId: row.assignment_id,
@@ -1825,6 +1834,15 @@ export function createLearningService(database: Database) {
               maxPoints:
                 row.max_points === null ? null : numericText(row.max_points),
               forEveryone: row.for_everyone,
+              operationId: scope.operation_id,
+              files: files
+                .filter((file) => file.assignment_id === row.assignment_id)
+                .map((file) => ({
+                  assetId: file.asset_id,
+                  contentType: file.content_type,
+                  size: file.byte_size,
+                  own: file.own,
+                })),
             })),
             nextCursor: page.nextCursor,
           };
@@ -2127,6 +2145,8 @@ export function createLearningService(database: Database) {
     myAssignmentWork(credential: string, assignmentId: string) {
       return withSessionSql(database, credential, true, async (sql) => {
         const work = await repository.myAssignmentWork(sql, assignmentId);
+        const files = (await repository.mySubmittedFiles(sql, assignmentId))
+          .rows;
         const reopening = (
           await repository.myAssignmentReopening(sql, assignmentId)
         ).rows[0];
@@ -2148,6 +2168,14 @@ export function createLearningService(database: Database) {
                 : null,
             returnNote: row.return_note,
             returnedAt: instant(row.returned_at),
+            files: files
+              .filter((file) => file.submission_id === row.submission_id)
+              .map((file) => ({
+                operationId: file.operation_id,
+                assetId: file.asset_id,
+                contentType: file.content_type,
+                size: file.byte_size,
+              })),
           })),
           reopening: reopening
             ? {

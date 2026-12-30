@@ -69,6 +69,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "benefit_ledger.sql",
     ROOT / "schema" / "scenarios" / "commercial_lifecycle.sql",
     ROOT / "schema" / "scenarios" / "file_platform.sql",
+    ROOT / "schema" / "scenarios" / "submitted_file_names.sql",
     ROOT / "schema" / "scenarios" / "resource_meetings.sql",
     ROOT / "schema" / "scenarios" / "shared_foundation_structure.sql",
     ROOT / "schema" / "scenarios" / "resource_grants_meeting_launch.sql",

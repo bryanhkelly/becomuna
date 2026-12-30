@@ -383,6 +383,13 @@ export function PublishedAssignmentEditor({
       description="Learners see the change at once. What they handed in and their results stay."
     >
       <Stack>
+        <p>
+          {assignment.files.length
+            ? 'Its files stay as they were when it was published.'
+            : 'It was published without files.'}{' '}
+          Files cannot be added or removed after publishing. To give learners
+          another file, publish a new assignment.
+        </p>
         {maxPoints === null ? (
           <Notice tone="attention">
             This assignment has no points to grade, so it cannot be changed

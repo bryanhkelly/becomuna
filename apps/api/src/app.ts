@@ -850,6 +850,7 @@ export async function createApp(
       ? loadDomainProvider()
       : (overrides.domainProvider ?? undefined),
     overrides.siteAddressDomain ?? config.SITE_ADDRESS_DOMAIN,
+    Boolean(config.WEBSITE_INQUIRY_SECRET),
   );
   if (!config.WEBSITE_INQUIRY_SECRET)
     app.log.warn(

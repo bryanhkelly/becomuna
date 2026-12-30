@@ -4,6 +4,7 @@ import { unwrap } from '../lib/api.js';
 import { localDateTimeInstant } from '../lib/personal-calendar.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formText, OperationForm } from './operation-form.js';
+import { documentField } from './document-choice.js';
 import { choiceField, type RecordChoice } from './record-choice.js';
 
 /**
@@ -49,14 +50,13 @@ export function ReportingCoverageProposal({
             type: 'datetime-local',
             required: true,
           },
-          choiceField(
+          documentField(
             {
               name: 'evidenceVersionId',
               label: 'Evidence document',
               required: true,
             },
             organizationId,
-            'document_version',
             { onRecord: (record) => (evidence.current = record) },
           ),
           choiceField(

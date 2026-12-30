@@ -4136,6 +4136,55 @@ try {
           destination: websiteDestination,
           check: 'website-studio-save-reload',
         });
+        // The question form is off until someone turns it on, and stays one
+        // form when its wording changes.
+        const questionForm = studioPage.locator('section').filter({
+          has: studioPage.getByRole('heading', {
+            name: 'Questions from visitors',
+            exact: true,
+          }),
+        });
+        await questionForm.getByText(/^The form is off\./).waitFor();
+        const saveQuestionForm = async (button, wording, revision) => {
+          await questionForm
+            .getByLabel('What visitors read before they send (required)', {
+              exact: true,
+            })
+            .fill(wording);
+          const saved = studioPage.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              response.url().endsWith('/forms'),
+          );
+          await questionForm
+            .getByRole('button', { name: button, exact: true })
+            .click();
+          const response = await saved;
+          assert.equal(response.status(), 200);
+          const form = await response.json();
+          assert.equal(form.revision, revision);
+          return form.id;
+        };
+        const firstForm = await saveQuestionForm(
+          'Turn on the form',
+          'We reply by email.',
+          1,
+        );
+        await questionForm.getByText(/^The form is ready/).waitFor();
+        assert.equal(
+          await saveQuestionForm(
+            'Save new wording',
+            'We reply by email within two days.',
+            2,
+          ),
+          firstForm,
+          'New wording updates the same form',
+        );
+        coverage.push({
+          persona: persona.key,
+          destination: websiteDestination,
+          check: 'website-question-form',
+        });
         visited.add(websiteDestination);
         // A complete website from its files, for more than the studio writes.
         await runWebsiteFileJourney({
