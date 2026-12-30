@@ -102,7 +102,7 @@ export async function runWebsiteFileJourney({
     .getByRole('heading', { name: 'Website file', exact: true })
     .waitFor();
   await page
-    .getByRole('button', { name: 'Create preview grant', exact: true })
+    .getByRole('button', { name: 'Create preview link', exact: true })
     .waitFor();
   assert.equal(
     await page.getByRole('radio', { name: /^Atlas/ }).count(),

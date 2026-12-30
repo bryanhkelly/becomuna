@@ -86,7 +86,7 @@ export async function runGraduationJourney({
 
   // Two students get an official record.
   await visit(registrar, '/registrar');
-  const create = region('Create academic student');
+  const create = region('Add a student record');
   for (const [name, number] of [
     ['Ada Learner', 'BR-1001'],
     ['Theo Minor', 'BR-1002'],
@@ -102,17 +102,17 @@ export async function runGraduationJourney({
       .first()
       .click();
     await create.getByRole('textbox', { name: /^Student number/ }).fill(number);
-    await create.getByRole('button', { name: 'Create record' }).click();
+    await create.getByRole('button', { name: 'Add record' }).click();
     await region('Academic students').getByText(number).first().waitFor();
   }
 
   // Ada's final grade becomes official and earns English credit.
-  const adopt = region('Adopt official grade');
+  const adopt = region('Make a grade official');
   await adopt
-    .getByRole('combobox', { name: /^Academic student/ })
+    .getByRole('combobox', { name: /^(?:Academic s|S)tudent/ })
     .selectOption({ label: 'Ada Learner, BR-1001' });
-  await choose(adopt, /^Released outcome/, 'Browser credit Class');
-  await adopt.getByRole('button', { name: 'Adopt grade' }).click();
+  await choose(adopt, /^Released grade/, 'Browser credit Class');
+  await adopt.getByRole('button', { name: 'Make official' }).click();
   await adopt.getByText('Changes saved.').waitFor();
   const award = region('Award academic credit');
   await choose(award, /^Official grade/, 'Ada Learner');
@@ -150,9 +150,9 @@ export async function runGraduationJourney({
   // Approval, a diploma and a transcript follow, and both open as files.
   const decide = region('Record graduation decision');
   await decide
-    .getByRole('combobox', { name: /^Academic student/ })
+    .getByRole('combobox', { name: /^(?:Academic s|S)tudent/ })
     .selectOption({ label: 'Ada Learner, BR-1001' });
-  await choose(decide, /^Requirement/, 'Version 1');
+  await choose(decide, /^Graduation requirement/, 'Version 1');
   await decide
     .getByRole('combobox', { name: /^Decision/ })
     .selectOption({ label: 'Approved' });
@@ -171,11 +171,11 @@ export async function runGraduationJourney({
   );
   const issue = region('Issue academic transcript');
   await issue
-    .getByRole('combobox', { name: /^Academic student/ })
+    .getByRole('combobox', { name: /^(?:Academic s|S)tudent/ })
     .selectOption({ index: 1 });
   await issue.getByRole('button', { name: 'Issue transcript' }).click();
   const issued = region('Issued transcripts');
-  await issued.getByText('View server-issued snapshot').first().click();
+  await issued.getByText('View transcript').first().click();
   await downloaded(
     registrar,
     issued.getByRole('button', { name: 'Download transcript' }),
