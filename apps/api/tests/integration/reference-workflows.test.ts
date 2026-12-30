@@ -3883,6 +3883,25 @@ void test(
         assert.equal(issued.snapshot.grades.length, 1);
         assert.equal(issued.snapshot.grades[0]?.class_id, IDS.fieldsClass);
         assert.deepEqual(issued.snapshot.grades[0]?.result, { grade: 'A-' });
+        // Records staff may ask for one learner, only in their own program.
+        const oneLearner = (learnerId: string, operationId: string) =>
+          client.GET('/api/v1/academic-transcripts', {
+            params: { query: { operationId, learnerId } },
+          });
+        const milosTranscripts = await oneLearner(
+          IDS.milo,
+          IDS.fieldsOperation,
+        );
+        assert.equal(milosTranscripts.response.status, 200);
+        assert.deepEqual(
+          milosTranscripts.data?.items,
+          transcripts.data?.items.filter((item) => item.learnerId === IDS.milo),
+        );
+        const adasTranscripts = await oneLearner(IDS.ada, IDS.fieldsOperation);
+        assert.equal(adasTranscripts.response.status, 200);
+        assert.deepEqual(adasTranscripts.data?.items, []);
+        const elsewhere = await oneLearner(IDS.milo, IDS.harborOperation);
+        assert.equal(elsewhere.response.status, 404);
         assert.equal(issued.snapshot.grades[0]?.credits, 1);
 
         const identity = issued.snapshot.metadata;

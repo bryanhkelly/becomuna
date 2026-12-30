@@ -2756,6 +2756,17 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0270-online-join-and-learner-record-sharing and recorded its artifact checksum",
       "skippedMessage": "skipped 0270-online-join-and-learner-record-sharing; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0271-reopened-work-is-not-outstanding",
+      "sql": "0271-reopened-work-is-not-outstanding.sql",
+      "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
+      "schemaSha256": "cb983498a737efa41baa9903c4f415296f4bb29ed5664c25ae39fd20d12d44a3",
+      "artifact": "../forward/0271-reopened-work-is-not-outstanding.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0271-reopened-work-is-not-outstanding and recorded its artifact checksum",
+      "skippedMessage": "skipped 0271-reopened-work-is-not-outstanding; recorded checksum matches the forward artifact"
     }
   ]
 }

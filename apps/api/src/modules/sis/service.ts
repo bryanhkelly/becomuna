@@ -24,6 +24,25 @@ import * as repository from './repository.js';
 import { projectRestrictedRecords } from './restricted-records.js';
 import { commandId } from './command-id.js';
 
+/**
+ * Records staff may narrow a read to any learner in their own program. The
+ * database still decides which of that learner's records they see.
+ */
+function readsAsRecordsStaff(
+  principal: Principal,
+  operationId: string,
+): boolean {
+  const { workspace } = principal;
+  return (
+    principal.representedPersonId === principal.actorPersonId &&
+    workspace.state === 'resolved' &&
+    !workspace.siteScoped &&
+    workspace.operationId === operationId &&
+    workspace.operationIds.includes(operationId) &&
+    workspace.capabilities.includes('read_academic_record')
+  );
+}
+
 export function createSisService(database: Database) {
   return {
     createYear(
@@ -1472,13 +1491,15 @@ export function createSisService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
-          const child = await verifiedChild(
-            sql,
-            principal,
-            query.learnerId,
-            operationId,
-            'academic_records',
-          );
+          const child = readsAsRecordsStaff(principal, operationId)
+            ? undefined
+            : await verifiedChild(
+                sql,
+                principal,
+                query.learnerId,
+                operationId,
+                'academic_records',
+              );
           if (!child) requireOperation(principal, operationId);
           if (
             !child &&
@@ -1534,13 +1555,15 @@ export function createSisService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
-          const child = await verifiedChild(
-            sql,
-            principal,
-            query.learnerId,
-            operationId,
-            'academic_records',
-          );
+          const child = readsAsRecordsStaff(principal, operationId)
+            ? undefined
+            : await verifiedChild(
+                sql,
+                principal,
+                query.learnerId,
+                operationId,
+                'academic_records',
+              );
           if (!child) requireOperation(principal, operationId);
           const result = await repository.transcripts(
             sql,

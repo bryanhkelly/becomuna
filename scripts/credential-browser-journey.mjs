@@ -98,7 +98,7 @@ export async function runCredentialJourney({
     .getByRole('combobox', { name: /^Draft to publish/ })
     .selectOption({ index: 1 });
   await office.getByRole('button', { name: 'Approve and publish' }).click();
-  await office.getByText('Credential version published.').waitFor();
+  await office.getByText('Certificate published.').waitFor();
   await responsibility.selectOption({ label: 'Issue and replace awards' });
   const issue = office.getByRole('form', { name: 'Issue credential' });
   const choices = issue.getByRole('combobox');

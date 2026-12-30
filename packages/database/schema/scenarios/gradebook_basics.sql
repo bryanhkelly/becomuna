@@ -319,6 +319,7 @@ BEGIN
 END $assessment$;
 RESET ROLE;
 DO $$
+DECLARE listed integer;
 BEGIN
  -- A score still needs the accepted result behind it.
  BEGIN INSERT INTO evaluation_revisions(id,evaluation_id,class_enrollment_id,class_id,administration_key,administration_id,revision,points,state,recorded_at,disposition)
@@ -332,11 +333,17 @@ BEGIN
  IF becomuna_auth.assessment_is_missing('6b000000-0000-4000-8000-000000000206','00000000-0000-4000-8000-000000000012',0) THEN RAISE EXCEPTION 'started attempt counted as missing'; END IF;
  -- Work a teacher reopened is not missing until the new time has passed.
  IF NOT becomuna_auth.assigned_work_is_missing('6b000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000012',now()-interval '3 days',0) THEN RAISE EXCEPTION 'overdue work is not missing'; END IF;
+ -- The teacher's list of outstanding work follows the same rule.
+ PERFORM set_config('becomuna.actor_person_id',(SELECT person_id::text FROM class_staff_assignments WHERE class_id='00000000-0000-4000-8000-000000000010' AND role IN ('teacher','instructor','grader') AND valid_from<=now() AND (valid_to IS NULL OR valid_to>now()) ORDER BY id LIMIT 1),true);
+ listed:=(SELECT count(*) FROM becomuna_auth.staff_outstanding_work('00000000-0000-4000-8000-000000000010',100,NULL));
+ IF listed=0 THEN RAISE EXCEPTION 'overdue work is not outstanding'; END IF;
  INSERT INTO work_reopenings(id,created_at,recipient_id,reopened_by,note,submit_by)
  VALUES('6b000000-0000-4000-8000-000000000207',now()-interval '1 day','6b000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-00000000000b','More time',now()+interval '1 day');
  IF becomuna_auth.assigned_work_is_missing('6b000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000012',now()-interval '3 days',0) THEN RAISE EXCEPTION 'reopened work counted as missing'; END IF;
+ IF (SELECT count(*) FROM becomuna_auth.staff_outstanding_work('00000000-0000-4000-8000-000000000010',100,NULL))<>listed-1 THEN RAISE EXCEPTION 'reopened work is still outstanding'; END IF;
  UPDATE work_reopenings SET submit_by=now()-interval '1 hour' WHERE id='6b000000-0000-4000-8000-000000000207';
  IF NOT becomuna_auth.assigned_work_is_missing('6b000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000012',now()-interval '3 days',0) THEN RAISE EXCEPTION 'work not handed in after the new time is not missing'; END IF;
+ IF (SELECT count(*) FROM becomuna_auth.staff_outstanding_work('00000000-0000-4000-8000-000000000010',100,NULL))<>listed THEN RAISE EXCEPTION 'work not handed in after the new time is not outstanding'; END IF;
 END $$;
 ROLLBACK;
 \echo 'gradebook basics passed (rolled back)'

@@ -38,10 +38,13 @@ Date: 2026-12-30. The product owner directed one session to land every open bran
 
 - 0262 to 0270 were applied to primary `becomuna_v1` between 15:16 and 16:48 UTC with API release `859d52069` live, as the product owner authorized. The ledger was read back at 270 rows with checksums that match the manifest. Render readiness answered ready afterwards.
 - GitHub `verify` and `browser-regression` failed on `d465dc0b3`. The first was a mistyped closing quote in the recent message history scenario; the scenario suite passes locally with it fixed.
-- The second timed out accepting late work in the gradebook journey. The outstanding work list was replaced by its loading message on every refresh, which discarded an open form, so the list now stays during a refresh. This is the likely cause, not a confirmed one; the step now reports what the list shows if it fails again.
+- The second timed out accepting late work in the gradebook journey. The database accepted the reopening, but the outstanding work list never excluded work a teacher had reopened, so the item stayed. The step had passed before only by catching the list while its loading message replaced it. Migration `0271-reopened-work-is-not-outstanding` applies the rule automatic missing work already uses: the item leaves the list, and returns if the new time passes with nothing submitted.
+- The next step to run to the end showed that a registrar opening a learner's page got "The resource was not found" in place of the issued transcripts. Since 0246, naming a learner sent every reader down the guardian check. Staff who hold `read_academic_record` in the program they have selected now go straight to the database rule, which already allowed them; guardian reads are unchanged. Report card grades had the same fault and the same fix.
+- `verify` failed on `d0213b41c` because the application references test did not grant the email role its fresh database needs. Primary already has that grant.
 
 ## Remaining work
 
+- Apply 0271 to primary after the API release that carries it is live, and record it.
 - Confirm the API and web app run the final revision once both GitHub checks pass.
 - Give the product owner the list of superseded branches, with reasons, before any is deleted.
 - Review the merged features together, as the owner asked for once everything is in.

@@ -41,6 +41,10 @@ void test(
         });
       },
     };
+    // The API login takes this role for a sending pass.
+    api.database.read(
+      `GRANT becomuna_api_email TO becomuna_api_runtime WITH INHERIT FALSE, SET TRUE`,
+    );
     const sender = createDatabase({
       connectionString: api.database.runtimeUrl,
       databaseName: database,
