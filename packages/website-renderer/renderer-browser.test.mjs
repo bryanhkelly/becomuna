@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -336,6 +337,7 @@ test('host pages open in the visitor page frame and send a form without scripts'
     },
     content: { website },
   });
+  const picture = `${base}/media/00000000-0000-4000-8000-000000000001/${'a'.repeat(64)}`;
   const sent = [];
   const server = createServer((request, response) => {
     // The headers the API sends with these pages.
@@ -355,6 +357,25 @@ test('host pages open in the visitor page frame and send a form without scripts'
         sent.push(Object.fromEntries(new URLSearchParams(body)));
         html('<!DOCTYPE html><h1>Your message was sent</h1>');
       });
+      return;
+    }
+    if (request.url === picture) {
+      // The headers the API sends with a published picture.
+      response
+        .writeHead(200, {
+          'content-type': 'image/png',
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+          'x-frame-options': 'DENY',
+          'referrer-policy': 'no-referrer',
+          'content-security-policy': "default-src 'none'; sandbox",
+        })
+        .end(
+          Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+            'base64',
+          ),
+        );
       return;
     }
     const pageId = request.url.startsWith(base + '/pages/')
@@ -389,18 +410,46 @@ test('host pages open in the visitor page frame and send a form without scripts'
                 ],
               },
             }
-          : {}),
+          : pageId === 'home'
+            ? {
+                hostBindings: {
+                  media: [
+                    {
+                      page: 'home',
+                      role: 'hero',
+                      src: picture,
+                      width: 1,
+                      height: 1,
+                      alt: '',
+                    },
+                  ],
+                },
+              }
+            : {}),
       }).html,
     );
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({
+    headless: true,
+    ...(process.env['BECOMUNA_CHROMIUM_EXECUTABLE']
+      ? { executablePath: process.env['BECOMUNA_CHROMIUM_EXECUTABLE'] }
+      : {}),
+  });
   try {
     const page = await browser.newPage({
       viewport: { width: 1280, height: 900 },
     });
     await page.goto('http://127.0.0.1:' + server.address().port);
     const site = page.frameLocator('iframe');
+    const image = site.locator(`img[src="${picture}"]`);
+    await image.waitFor({ state: 'attached' });
+    assert.equal(
+      await image.evaluate((element) =>
+        element.decode().then(() => element.naturalWidth),
+      ),
+      1,
+    );
     const header = site.locator('[data-region="masthead"]');
     const team = header.getByRole('link', { name: 'Our team' });
     assert.equal(await team.isVisible(), false);

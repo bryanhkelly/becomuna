@@ -29,7 +29,7 @@ export default defineConfig(({ command, mode }) => {
       headers: productionHeaders(),
       // As worker/index.ts does in production.
       proxy: {
-        '^/public/websites/[^/]+/(?:pages/[^/]+|inquiries)$':
+        '^/public/websites/[^/]+/(?:pages/[^/]+|media/[^/]+/[^/]+|inquiries)$':
           loadEnv(mode, process.cwd(), 'VITE_')['VITE_API_BASE_URL'] ??
           'http://127.0.0.1:3000',
       },

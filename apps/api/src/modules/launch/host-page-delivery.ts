@@ -16,10 +16,15 @@ type Page = {
   inquiryFormId?: string;
   footerNavigation?: boolean;
 };
+export type HostWebsiteDefinition = {
+  id: string;
+  pages: Page[];
+  items?: Item[];
+};
 type Definition = {
   pack: Record<string, unknown>;
   brand: Record<string, unknown>;
-  website: { id: string; pages: Page[]; items?: Item[] };
+  website: HostWebsiteDefinition;
 };
 type Snapshot = {
   template_contract: Record<string, unknown>;
@@ -35,7 +40,7 @@ export type HostPageSource = {
   | { visibility: 'published'; publicationId: string }
   | { visibility: 'preview'; expiresAt: Date }
 );
-type MediaPlacement = {
+export type HostMediaPlacement = {
   assetId: string;
   sha256: string;
   role: 'hero' | 'card' | 'detail' | 'editorial' | 'band' | 'portrait';
@@ -48,7 +53,7 @@ type Inquiry = NonNullable<
   Awaited<ReturnType<ReturnType<typeof createHostInquiryBridge>['issue']>>
 >;
 type HostBindings = {
-  media?: (Omit<MediaPlacement, 'assetId' | 'sha256'> & { src: string })[];
+  media?: (Omit<HostMediaPlacement, 'assetId' | 'sha256'> & { src: string })[];
   schedules?: ReturnType<typeof projectHostSchedule>['schedules'];
   inquiries?: (Inquiry & { pageId: string })[];
 };
@@ -71,9 +76,13 @@ type Dependencies = {
   bindOfferings: (input: SiteOfferingsInput) => Item[];
   render: (input: HostRenderInput) => { html: string };
   inquiry: Pick<ReturnType<typeof createHostInquiryBridge>, 'issue'>;
-  // Geometry and placement must be verified by the host, not inferred from
-  // media purpose or accepted from an unauthenticated request.
-  placements?: (snapshot: Snapshot) => Promise<readonly MediaPlacement[]>;
+  // Geometry comes from verified bytes and the place from the published
+  // revision, never from the visitor's request.
+  placements?: (
+    media: readonly SiteMediaObject[],
+    website: HostWebsiteDefinition,
+    pageId: string,
+  ) => Promise<readonly HostMediaPlacement[]>;
   signMedia?: SiteMediaSigner;
 };
 // The host renderer contract and its HTML search field both use 160.
@@ -161,7 +170,7 @@ function withOfferings(definition: Definition, offerings: Item[]): Definition {
 }
 
 function mediaBindings(
-  placements: readonly MediaPlacement[],
+  placements: readonly HostMediaPlacement[],
   authorized: readonly SiteMediaObject[],
   base: string,
 ): HostBindings['media'] {
@@ -246,7 +255,11 @@ export function createHostPageDelivery(dependencies: Dependencies) {
       }
       if (dependencies.placements) {
         const media = mediaBindings(
-          await dependencies.placements(source.snapshot),
+          await dependencies.placements(
+            source.snapshot.media,
+            definition.website,
+            pageId,
+          ),
           source.snapshot.media,
           publicRequest.base,
         );

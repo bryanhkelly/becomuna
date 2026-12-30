@@ -90,6 +90,7 @@ import { loadDomainProvider } from './modules/launch/domain-configuration.js';
 import type { DomainProvider } from './modules/launch/domain-provider.js';
 import { registerWebsiteHostRoutes } from './modules/launch/host-routes.js';
 import { createWebsiteHost } from './website-host.js';
+import type { SiteMediaSigner } from './modules/launch/contracts.js';
 import { registerLaunchRoutes } from './modules/launch/routes.js';
 import { registerCurriculumPlanImportRoutes } from './modules/programs/curriculum-plan-import-routes.js';
 import { registerApplicationDocumentRoutes } from './modules/files/application-document-files.js';
@@ -729,6 +730,13 @@ export async function createApp(
         },
         { name: 'native_media', state: nativeMediaState },
         { name: 'document_files', state: documentFiles },
+        // Pages and forms work without it, so it never fails readiness.
+        {
+          name: 'website_inquiry_secret',
+          state: config.WEBSITE_INQUIRY_SECRET
+            ? 'configured'
+            : 'not_configured',
+        },
       ];
       if (!databaseReady.ok) {
         return reply
@@ -826,13 +834,14 @@ export async function createApp(
   );
   registerSurveyRoutes(app, database);
   registerReportingRoutes(app, database);
+  const signSiteMedia: SiteMediaSigner | undefined = fileStorage
+    ? (object, expiresInSeconds) =>
+        fileStorage.createDownload(object, expiresInSeconds)
+    : undefined;
   registerLaunchRoutes(
     app,
     database,
-    fileStorage
-      ? (object, expiresInSeconds) =>
-          fileStorage.createDownload(object, expiresInSeconds)
-      : undefined,
+    signSiteMedia,
     config.PUBLIC_APP_ORIGIN,
     overrides.launchAssistant === undefined
       ? loadLaunchConversationAssistant()
@@ -842,11 +851,16 @@ export async function createApp(
       : (overrides.domainProvider ?? undefined),
     overrides.siteAddressDomain ?? config.SITE_ADDRESS_DOMAIN,
   );
+  if (!config.WEBSITE_INQUIRY_SECRET)
+    app.log.warn(
+      'WEBSITE_INQUIRY_SECRET is not set: each start signs website inquiry forms with a new key, so a restart refuses forms visitors have open. Set the same secret on every API instance.',
+    );
   await registerWebsiteHostRoutes(
     app,
     createWebsiteHost(database, {
       publicAppOrigin: config.PUBLIC_APP_ORIGIN,
       inquirySecret: config.WEBSITE_INQUIRY_SECRET,
+      signMedia: signSiteMedia,
     }),
     config.PUBLIC_APP_ORIGIN,
   );

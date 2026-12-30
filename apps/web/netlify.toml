@@ -11,6 +11,12 @@
   force = true
 
 [[redirects]]
+  from = "/public/websites/:hostname/media/:asset/:digest"
+  to = "https://becomuna.onrender.com/public/websites/:hostname/media/:asset/:digest"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/public/websites/:hostname/inquiries"
   to = "https://becomuna.onrender.com/public/websites/:hostname/inquiries"
   status = 200

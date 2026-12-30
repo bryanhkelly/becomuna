@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -893,6 +894,288 @@ void test(
         probe(published[1]!.id),
         /Unexpected website identity/,
       );
+    } finally {
+      await close();
+    }
+  },
+);
+
+void test(
+  'a published picture is served from private storage until it is replaced or withdrawn',
+  disposableRun,
+  async (t) => {
+    const { api, files, client, signIn, close } = await session();
+    try {
+      await signIn('staff-a');
+      const evidence = await uploadDocument(api, files, {
+        organizationId: IDS.organization,
+        operationId: IDS.operation,
+        title: 'Publication review',
+        bytes: Buffer.from('Harbor picture review evidence'),
+        key: 'hosted-media-evidence',
+      });
+      await grantAndAcceptRoles(api, {
+        organizationId: IDS.organization,
+        grantor: 'staff-a',
+        grantee: 'teacher-a',
+        personId: IDS.teacher,
+        grants: [
+          {
+            assignmentId: 'f5100000-0000-4000-8000-000000000098',
+            roleCode: 'organization_administrator',
+            scopeKind: 'organization',
+            scopeId: IDS.organization,
+          },
+        ],
+      });
+      // The launch approval stands, so each published website has an address.
+      const site = {
+        organizationId: IDS.organization,
+        operationId: IDS.operation,
+        siteId: IDS.site,
+      };
+      await signIn('teacher-a');
+      const asked = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launch-approval/requests',
+        {
+          params: { path: site },
+          headers,
+          body: { idempotencyKey: 'hosted-media-launch' },
+        },
+      );
+      assert.equal(asked.response.status, 200);
+      const launch = {
+        params: { path: { applicationId: asked.data?.applicationId ?? '' } },
+      };
+      await signIn('staff-a');
+      const approved = await client.POST(
+        '/api/v1/platform/launch-approvals/{applicationId}/decision',
+        {
+          ...launch,
+          body: {
+            decision: 'approved',
+            note: null,
+            idempotencyKey: 'hosted-media-launch-approve',
+          },
+        },
+      );
+      assert.equal(approved.data?.state, 'approved');
+      const installed = await client.POST(INSTALL, {
+        params,
+        headers,
+        body: siteReleaseInstallPayload(),
+      });
+      assert.equal(installed.response.status, 200);
+      const templateVersionId = field(
+        installed.data?.installed.find(({ code }) => code === 'community'),
+        'versionId',
+      );
+      const brand = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/brands',
+        {
+          params: { path: site },
+          headers,
+          body: {
+            name: 'Harbor picture brand',
+            tokens: brandTokens,
+            parentVersionId: null,
+            idempotencyKey: 'hosted-media-brand',
+          },
+        },
+      );
+      assert.equal(brand.response.status, 200);
+      const brandVersionId = field(brand.data, 'versionId');
+
+      const png = Buffer.from(
+        '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415408d763f8cfc0f01f00050001ff89993d1d0000000049454e44ae426082',
+        'hex',
+      );
+      const stored = new Map<string, Buffer>();
+      const upload = async (name: string, bytes: Buffer) => {
+        files.serve(bytes, 'image/png');
+        const sha256 = createHash('sha256').update(bytes).digest('hex');
+        const begun = await client.POST('/api/v1/files/uploads', {
+          headers,
+          body: {
+            operationId: IDS.operation,
+            contentType: 'image/png',
+            size: bytes.length,
+            sha256,
+            idempotencyKey: `hosted-media-${name}`,
+          },
+        });
+        assert.equal(begun.response.status, 200, name);
+        const uploadId = field(begun.data, 'uploadId');
+        const target = {
+          params: { path: { operationId: IDS.operation, uploadId } },
+          headers,
+        };
+        for (const step of ['complete', 'activate'] as const) {
+          const done = await client.POST(
+            `/api/v1/operations/{operationId}/files/uploads/{uploadId}/${step}`,
+            target,
+          );
+          assert.equal(done.response.status, 200, `${name} ${step}`);
+        }
+        stored.set(uploadId, bytes);
+        return { uploadId, sha256 };
+      };
+      const first = await upload('first', png);
+      const second = await upload(
+        'second',
+        Buffer.concat([png, Buffer.from([0])]),
+      );
+
+      const create = async (name: string) => {
+        const made = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites',
+          {
+            params: { path: site },
+            headers,
+            body: { name, idempotencyKey: `hosted-media-website-${name}` },
+          },
+        );
+        assert.equal(made.response.status, 200, name);
+        return field(made.data, 'id');
+      };
+      const draft = async (
+        websiteId: string,
+        key: string,
+        uploadId: string,
+      ) => {
+        const saved = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions',
+          {
+            params: { path: { ...site, websiteId } },
+            headers,
+            body: {
+              templateVersionId,
+              brandVersionId,
+              content: { website },
+              media: [{ uploadId, purpose: 'hero' }],
+              idempotencyKey: `hosted-media-revision-${key}`,
+            },
+          },
+        );
+        assert.equal(saved.response.status, 200, key);
+        return field(saved.data, 'id');
+      };
+      const publish = async (
+        websiteId: string,
+        key: string,
+        revisionId: string,
+      ) => {
+        const target = {
+          params: { path: { ...site, websiteId, revisionId } },
+          headers,
+        };
+        await signIn('teacher-a');
+        const review = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/approval',
+          {
+            ...target,
+            body: {
+              evidenceId: evidence.versionId,
+              idempotencyKey: `hosted-media-review-${key}`,
+            },
+          },
+        );
+        assert.equal(review.response.status, 200, key);
+        await signIn('staff-a');
+        const publication = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/publication',
+          {
+            ...target,
+            body: { idempotencyKey: `hosted-media-publication-${key}` },
+          },
+        );
+        assert.equal(publication.response.status, 200, key);
+        const read = await client.GET(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/address',
+          { params: { path: { ...site, websiteId } }, headers },
+        );
+        return field(read.data, 'address');
+      };
+
+      // Page and picture reads go to the private provider over the network;
+      // everything else in this test reaches the running API as usual.
+      const { fetch: network } = globalThis;
+      t.mock.method(
+        globalThis,
+        'fetch',
+        (input: string | URL | Request, init?: RequestInit) => {
+          const url = new URL(input instanceof Request ? input.url : input);
+          if (!url.hostname.endsWith('.r2.cloudflarestorage.com'))
+            return network(input, init);
+          const bytes = stored.get(url.pathname.split('/').at(-1) ?? '');
+          return Promise.resolve(
+            bytes
+              ? new Response(new Uint8Array(bytes), {
+                  headers: {
+                    'content-type': 'image/png',
+                    'content-length': String(bytes.length),
+                  },
+                })
+              : new Response(null, { status: 404 }),
+          );
+        },
+      );
+      const open = (
+        hostname: string,
+        item?: { uploadId: string; sha256: string },
+      ) =>
+        fetch(
+          `${api.baseUrl}/public/websites/${hostname}/` +
+            (item ? `media/${item.uploadId}/${item.sha256}` : 'pages/home'),
+        );
+
+      const harborId = await create('harbor');
+      const otherId = await create('other');
+      const harbor = await publish(
+        harborId,
+        'one',
+        await draft(harborId, 'one', first.uploadId),
+      );
+      const page = await (await open(harbor)).text();
+      assert.ok(
+        page.includes(
+          `src="/public/websites/${harbor}/media/${first.uploadId}/${first.sha256}"`,
+        ),
+      );
+      const served = await open(harbor, first);
+      assert.equal(served.status, 200);
+      assert.deepEqual(Buffer.from(await served.arrayBuffer()), png);
+
+      // Another published website does not open it.
+      const other = await publish(
+        otherId,
+        'other',
+        await draft(otherId, 'other', second.uploadId),
+      );
+      assert.notEqual(other, harbor);
+      assert.equal((await open(other, second)).status, 200);
+      assert.equal((await open(other, first)).status, 404);
+
+      // A saved replacement is not public until it is published.
+      const next = await draft(harborId, 'two', second.uploadId);
+      assert.equal((await open(harbor, second)).status, 404);
+      assert.equal(await publish(harborId, 'two', next), harbor);
+      assert.equal((await open(harbor, second)).status, 200);
+      assert.equal((await open(harbor, first)).status, 404);
+
+      // Ending the launch approval closes the website and its pictures.
+      const ended = await client.POST(
+        '/api/v1/platform/launch-approvals/{applicationId}/withdrawal',
+        {
+          ...launch,
+          body: {
+            reason: 'Closed for the test.',
+            idempotencyKey: 'hosted-media-launch-end',
+          },
+        },
+      );
+      assert.equal(ended.data?.state, 'withdrawn');
+      assert.equal((await open(harbor, second)).status, 404);
     } finally {
       await close();
     }

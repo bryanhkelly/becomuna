@@ -7,7 +7,10 @@ import type {
 import type { HostRenderInput } from '../src/modules/launch/host-page-delivery.js';
 import Fastify from 'fastify';
 import { buildInstalledSiteContract } from '../../../packages/website-renderer/site-renderer.mjs';
-import { registerWebsiteHostRoutes } from '../src/modules/launch/host-routes.js';
+import {
+  registerWebsiteHostRoutes,
+  type WebsiteHostLimits,
+} from '../src/modules/launch/host-routes.js';
 import { createWebsiteHost } from '../src/website-host.js';
 
 const hostname = 'school--campus';
@@ -305,7 +308,7 @@ function publishedDatabase(contract: unknown, submitted: unknown[][] = []) {
 async function hostServer(
   contract: unknown,
   submitted: unknown[][] = [],
-  limits?: { pages: number; inquiries: number; total: number },
+  limits?: WebsiteHostLimits,
 ) {
   const app = Fastify();
   await registerWebsiteHostRoutes(
@@ -408,13 +411,17 @@ void test('one busy website is limited without closing another', async () => {
   const { app, open } = await hostServer(
     buildInstalledSiteContract('community'),
     [],
-    { pages: 2, inquiries: 1, total: 5 },
+    { pages: 2, inquiries: 1, total: 5, media: 1, mediaTotal: 9 },
   );
   await open('/pages/home');
   await open('/pages/home');
   const limited = await open('/pages/home');
   assert.equal(limited.statusCode, 429);
   assert.ok(Number(limited.headers['retry-after']) > 0);
+  // Pictures are counted apart from pages.
+  const picture = '/media/' + asset + '/' + sha256;
+  assert.equal((await open(picture)).statusCode, 404);
+  assert.equal((await open(picture)).statusCode, 429);
   const other = '/public/websites/other--school/pages/home';
   assert.equal((await app.inject(other)).statusCode, 404);
   await app.close();
