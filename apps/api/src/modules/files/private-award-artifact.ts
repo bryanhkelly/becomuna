@@ -1,5 +1,5 @@
 import { verifiedChild } from '../../foundation/child-records.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { QueryResultRow } from 'pg';
 import {
   classInWorkspace,
@@ -26,12 +26,17 @@ import {
   type ScanDecision,
 } from './quarantine.js';
 import { logoImage } from './logo-image.js';
+import { bakeBadge, signBadge, type BadgeSigning } from './open-badge.js';
 import { retrieveObject } from './retrieve-object.js';
 import type { FileStorage, StoredObject } from './storage.js';
 
 interface AwardSnapshot extends AwardDocument, QueryResultRow {
   verification_code?: string | null;
   has_logo?: boolean;
+  credential_version_id: string;
+  shows_name?: boolean;
+  summary?: string | null;
+  criteria?: string | null;
 }
 
 const pdfRenderer = createPdfDocumentRenderer();
@@ -61,6 +66,7 @@ export function createPrivateAwardArtifactService(
   storage?: FileStorage,
   scanner?: FileScanner,
   publicOrigin?: string,
+  signing?: BadgeSigning,
   renderer: PdfDocumentRenderer = pdfRenderer,
 ) {
   async function contextFor<T>(
@@ -194,6 +200,63 @@ export function createPrivateAwardArtifactService(
         "The issuer's logo could not be read. Try again.",
       );
     return image;
+  }
+
+  /** The stored image with the signed credential in it. Signed at each
+   * download, so it follows the current name choice and signing key. */
+  async function openBadge(
+    image: Uint8Array,
+    award: AwardSnapshot,
+    credential: string,
+    issuerId: string,
+    issuanceId: string,
+    operationId?: string,
+    learnerId?: string,
+  ) {
+    if (!signing || !award.verification_code) return image;
+    const url =
+      verificationUrl(publicOrigin, award.verification_code) ??
+      `${signing.origin}/api/v1/public/credentials/${encodeURIComponent(award.verification_code)}`;
+    const recipient = await contextFor(
+      credential,
+      issuerId,
+      issuanceId,
+      operationId,
+      learnerId,
+      true,
+      async (sql, _principal, args) =>
+        requireVisibleResult(
+          (
+            await sql.query<{
+              issuer_organization_id: string;
+              recipient_email: string | null;
+            }>('SELECT * FROM becomuna_auth.badge_recipient($1,$2,$3,$4)', [
+              issuerId,
+              issuanceId,
+              args[4],
+              args[5],
+            ])
+          ).rows,
+          new ApiError(
+            404,
+            'not_found',
+            'The current credential was not found.',
+          ),
+        ),
+    );
+    return bakeBadge(
+      image,
+      await signBadge(
+        signing,
+        {
+          ...award,
+          ...recipient,
+          verification_code: award.verification_code,
+          shows_name: award.shows_name === true,
+        },
+        url,
+      ),
+    );
   }
 
   function readStored(
@@ -405,6 +468,18 @@ export function createPrivateAwardArtifactService(
           'The current credential was not found.',
         );
       }
+      const file =
+        award.award_kind === 'digital_badge'
+          ? await openBadge(
+              bytes,
+              award,
+              credential,
+              issuerId,
+              issuanceId,
+              operationId,
+              learnerId,
+            )
+          : bytes;
       return {
         issuanceId,
         filename:
@@ -412,8 +487,8 @@ export function createPrivateAwardArtifactService(
             ? `certificate-${issuanceId}.pdf`
             : `badge-${issuanceId}.svg`,
         contentType: object.contentType,
-        sha256: object.sha256,
-        contentBase64: Buffer.from(bytes).toString('base64'),
+        sha256: createHash('sha256').update(file).digest('hex'),
+        contentBase64: Buffer.from(file).toString('base64'),
       };
     },
   };

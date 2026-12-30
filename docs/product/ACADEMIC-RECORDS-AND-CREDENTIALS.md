@@ -63,9 +63,11 @@ Start with [reference-workflows integration scenarios](../../apps/api/tests/inte
 
 ## Limitations
 
-Awards for verified time are issued by staff. Publishing an award does not issue it to learners who had already finished; staff issue those. A class award is always issued by the organization that runs the class. Open Badges 3.0 files are not built.
+Awards for verified time are issued by staff. Publishing an award does not issue it to learners who had already finished; staff issue those. A class award is always issued by the organization that runs the class. Certificates have no Open Badges file.
 
 A manager of the whole organization adds, replaces or removes its certificate logo in organization settings: a PNG or JPEG up to 1 MB and 4,000 pixels a side, used once its stored bytes are verified and cleared by the malware scanner. A completion certificate carries the logo its named issuer had when it was issued. Later changes do not alter it. Badges, the public page and the wallet do not show the logo.
+
+A downloaded badge image is an Open Badges 3.0 file once the service has a signing key ([setup](../api/foundation/RUNTIME-CONFIGURATION.md)). It carries a signed credential that any standard wallet or verifier can check without an account: who issued it, for what, when it ends, and whether it was withdrawn. It says who earned it only when the learner, or a minor's guardian, allows the name: then by name and by a salted hash of the verified email, which wallets use to match a person. Turning the name off changes later downloads, not copies already shared. The service signs for every issuer.
 
 An award file made before the `credential-verification` migration keeps its earlier design, without the link.
 

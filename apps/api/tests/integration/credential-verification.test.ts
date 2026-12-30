@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { gunzipSync } from 'node:zlib';
+import { compactVerify, decodeProtectedHeader, importJWK } from 'jose';
+import { badgeSigning } from '../../src/modules/files/open-badge.js';
 import {
   accountMailbox,
   createAccount,
@@ -47,9 +50,21 @@ void test(
           })
         : new Response(null, { status: 404 });
     };
+    const signing = await badgeSigning({
+      BECOMUNA_API_ORIGIN: 'https://api.example.test',
+      BECOMUNA_BADGE_SIGNING_KEYS: generateKeyPairSync('rsa', {
+        modulusLength: 2048,
+        publicKeyEncoding: { type: 'spki', format: 'pem' },
+        privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+      }).privateKey,
+    });
     const api = await startDisposableApi({
       database: 'becomuna_test_credential_check',
-      app: { ...mailbox.options, ...files.options },
+      app: {
+        ...mailbox.options,
+        ...files.options,
+        ...(signing ? { badgeSigning: signing } : {}),
+      },
     });
     try {
       const { client } = api;
@@ -509,6 +524,139 @@ void test(
           ['Good listener', 'current'],
         ],
       );
+
+      // The badge image is an Open Badge. A stranger checks it with nothing
+      // but the image and the public addresses inside it.
+      const badgeId =
+        all.data?.items.find((item) => item.title === 'Good listener')?.id ??
+        '';
+      const openBadge = async () => {
+        as(learner);
+        const image = await client.GET(
+          '/api/v1/issuers/{issuerId}/credentials/{issuanceId}/artifact',
+          {
+            params: {
+              path: { issuerId: organizationId, issuanceId: badgeId },
+            },
+          },
+        );
+        assert.equal(image.response.status, 200, JSON.stringify(image.error));
+        const bytes = Buffer.from(image.data?.contentBase64 ?? '', 'base64');
+        assert.equal(
+          image.data?.sha256,
+          createHash('sha256').update(bytes).digest('hex'),
+        );
+        api.credentials.replace('');
+        const token = /<openbadges:credential verify="([^"]+)">/.exec(
+          bytes.toString('utf8'),
+        )?.[1];
+        return checkToken(token ?? '');
+      };
+      const checkToken = async (token: string) => {
+        const kid = decodeProtectedHeader(token).kid ?? '';
+        const key = await client.GET('/api/v1/open-badges/keys/{keyId}', {
+          params: { path: { keyId: kid.split('/').at(-1) ?? '' } },
+        });
+        assert.equal(key.data?.kid, kid);
+        const { payload } = await compactVerify(
+          token,
+          await importJWK({ ...key.data }, 'RS256'),
+        );
+        return JSON.parse(Buffer.from(payload).toString('utf8')) as {
+          name: string;
+          issuer: { id: string; name: string };
+          credentialSubject: {
+            identifier?: { identityHash: string; salt?: string }[];
+            encodedList?: string;
+          };
+          credentialStatus: { statusListCredential: string };
+        };
+      };
+      const isWithdrawn = async (address: string) => {
+        const path = new URL(address).pathname;
+        const answer = await realFetch(`${api.baseUrl}${path}`);
+        assert.equal(answer.status, 200);
+        assert.match(
+          answer.headers.get('content-type') ?? '',
+          /^application\/vc\+jwt/,
+        );
+        const list = await checkToken(await answer.text());
+        const bits = gunzipSync(
+          Buffer.from(
+            list.credentialSubject.encodedList?.slice(1) ?? '',
+            'base64url',
+          ),
+        );
+        return (bits[0] ?? 0) >> 7 === 1;
+      };
+      const unnamed = await openBadge();
+      assert.equal(unnamed.name, 'Good listener');
+      assert.equal(unnamed.credentialSubject.identifier, undefined);
+      assert.doesNotMatch(JSON.stringify(unnamed), /Lena|Quill|example\.test"/);
+      const profile = await client.GET(
+        '/api/v1/open-badges/issuers/{organizationId}',
+        {
+          params: {
+            path: { organizationId: unnamed.issuer.id.split('/').at(-1) ?? '' },
+          },
+        },
+      );
+      assert.equal(profile.data?.id, unnamed.issuer.id);
+      assert.equal(profile.data?.name, unnamed.issuer.name);
+      const keys = await client.GET('/.well-known/jwks.json');
+      assert.equal(keys.data?.keys.length, 1);
+      const status = unnamed.credentialStatus.statusListCredential;
+      assert.equal(await isWithdrawn(status), false);
+      const strangers = await Promise.all([
+        client.GET('/api/v1/open-badges/status/{code}', {
+          params: { path: { code: randomUUID() } },
+        }),
+        client.GET('/api/v1/open-badges/status/{code}', {
+          // A certificate's code is not a badge's.
+          params: { path: { code } },
+        }),
+        client.GET('/api/v1/open-badges/issuers/{organizationId}', {
+          params: { path: { organizationId: randomUUID() } },
+        }),
+        client.GET('/api/v1/open-badges/keys/{keyId}', {
+          params: { path: { keyId: 'a'.repeat(43) } },
+        }),
+      ]);
+      assert.deepEqual(
+        strangers.map((answer) => answer.response.status),
+        [404, 404, 404, 404],
+      );
+
+      // Allowing the name puts it, and a hash of the email, in new downloads.
+      as(learner);
+      await client.PUT(
+        '/api/v1/my-learning/credentials/{issuanceId}/name-choice',
+        {
+          params: { path: { issuanceId: badgeId } },
+          body: { showsName: true },
+        },
+      );
+      const named = (await openBadge()).credentialSubject.identifier ?? [];
+      assert.equal(named[0]?.identityHash, 'Lena Quill');
+      assert.equal(
+        named[1]?.identityHash,
+        `sha256$${createHash('sha256')
+          .update(`lena@example.test${named[1]?.salt ?? ''}`)
+          .digest('hex')}`,
+      );
+
+      // Withdrawing it shows in the copy already downloaded.
+      as(issuer);
+      const taken = await client.POST(
+        '/api/v1/classes/{classId}/credential-issuances/{issuanceId}/revoke',
+        {
+          params: { path: { classId, issuanceId: badgeId } },
+          body: { reason: 'Recorded for the wrong class' },
+        },
+      );
+      assert.equal(taken.response.status, 200, JSON.stringify(taken.error));
+      api.credentials.replace('');
+      assert.equal(await isWithdrawn(status), true);
     } finally {
       globalThis.fetch = realFetch;
       await api.close();

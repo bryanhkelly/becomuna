@@ -429,6 +429,7 @@ BEGIN
   -- The logo in use now. A later change never alters an award already issued.
   SELECT l.upload_id INTO logo FROM public.organization_logos l
   WHERE l.organization_id=coalesce(named.organization_id,NEW.issuer_id) AND l.scanned_at IS NOT NULL AND l.removed_at IS NULL;
+  NEW.snapshot:=NEW.snapshot||jsonb_build_object('issuerOrganizationId',coalesce(named.organization_id,NEW.issuer_id));
   IF logo IS NOT NULL THEN NEW.snapshot:=NEW.snapshot||jsonb_build_object('logoUploadId',logo); END IF;
   RETURN NEW;
 END $$;
@@ -793,3 +794,45 @@ REVOKE ALL ON FUNCTION becomuna_auth.issue_awards_on_completion() FROM PUBLIC,be
 CREATE CONSTRAINT TRIGGER class_completion_issues_awards AFTER INSERT ON public.class_outcomes
 DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.kind='completion')
 EXECUTE FUNCTION becomuna_auth.issue_awards_on_completion();
+
+-- 6. Badges as Open Badges 3.0 -------------------------------------------------
+-- What the API needs to sign a badge for whoever may read that award. The email
+-- only where the learner or a minor's guardian allowed the name.
+CREATE FUNCTION becomuna_auth.badge_recipient(p_issuer uuid,p_issuance uuid,p_recipient uuid,p_operation uuid)
+RETURNS TABLE(issuer_organization_id uuid,recipient_email text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT coalesce((i.snapshot->>'issuerOrganizationId')::uuid,i.issuer_id),
+    CASE WHEN c.shows_name THEN (SELECT lower(btrim(pc.value)) FROM person_contacts pc
+      WHERE pc.person_id=i.person_id AND pc.kind='email' AND pc.verified_at IS NOT NULL
+      ORDER BY pc.verified_at DESC,pc.id LIMIT 1) END
+  FROM becomuna_auth.my_source_backed_credentials(p_issuer,1,NULL,p_issuance,p_recipient,p_operation) c
+  JOIN credential_issuances i ON i.id=c.issuance_id
+  WHERE c.award_kind='digital_badge' AND c.status='current'
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.badge_recipient(uuid,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.badge_recipient(uuid,uuid,uuid,uuid) TO becomuna_app;
+
+-- For anyone holding a badge. An expired badge was not withdrawn: it carries
+-- its own end date.
+CREATE FUNCTION becomuna_auth.badge_status(p_code text)
+RETURNS TABLE(issuer_organization_id uuid,issuer_name text,issued_at timestamptz,revoked boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT coalesce((i.snapshot->>'issuerOrganizationId')::uuid,i.issuer_id),i.snapshot->>'issuerName',i.issued_at,
+    becomuna_auth.credential_status(i.id) NOT IN ('current','expired')
+  FROM credential_issuances i JOIN credential_versions v ON v.id=i.credential_version_id
+  WHERE i.verification_code=p_code AND v.award_kind='digital_badge' AND i.issued_at<=now()
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.badge_status(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.badge_status(text) TO becomuna_app;
+
+-- Only an organization that a badge already names.
+CREATE FUNCTION becomuna_auth.badge_issuer_name(p_organization uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT o.name FROM organizations o WHERE o.id=p_organization AND EXISTS (
+    SELECT 1 FROM credential_issuances i JOIN credential_versions v ON v.id=i.credential_version_id
+    WHERE v.award_kind='digital_badge' AND coalesce(i.snapshot->>'issuerOrganizationId',i.issuer_id::text)=p_organization::text)
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.badge_issuer_name(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.badge_issuer_name(uuid) TO becomuna_app;
+CREATE INDEX credential_issuances_award_issuer ON public.credential_issuances(
+  (coalesce(snapshot->>'issuerOrganizationId',issuer_id::text)));

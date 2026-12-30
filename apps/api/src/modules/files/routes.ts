@@ -12,6 +12,7 @@ import { bearerCredential } from '../../foundation/identity.js';
 import { registerClassroomRehearsalRoutes } from './classroom-rehearsal-routes.js';
 import { registerIssuedRecordDocumentRoutes } from './issued-record-document.js';
 import { createFileUploadService } from './service.js';
+import type { BadgeSigning } from './open-badge.js';
 import { createPrivateAwardArtifactService } from './private-award-artifact.js';
 import type { FileScanner } from './quarantine.js';
 import type { FileStorage } from './storage.js';
@@ -94,6 +95,7 @@ export function registerFileUploadRoutes(
   storage: FileStorage | undefined,
   scanner?: FileScanner,
   publicOrigin?: string,
+  signing?: BadgeSigning,
 ): void {
   const app = server.withTypeProvider<SchemaTypes>();
   const service = createFileUploadService(database, storage, scanner);
@@ -105,6 +107,7 @@ export function registerFileUploadRoutes(
     storage,
     scanner,
     publicOrigin,
+    signing,
   );
   app.get(
     '/api/v1/issuers/:issuerId/credentials/:issuanceId/artifact',

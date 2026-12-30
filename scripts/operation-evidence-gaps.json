@@ -19,7 +19,6 @@
       "cancelFileUpload",
       "createLearnerAssignmentFileDownload",
       "createOwnedUploadDownload",
-      "downloadMyCredentialArtifact",
       "getFileUpload"
     ],
     "Identity": [
