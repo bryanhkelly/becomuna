@@ -18,11 +18,12 @@ The product owner directed on December 29, 2026: "now do the email and phone ale
 - `private-messages.test.ts` turns email and previews on through the SDK, sends a message, and reads the email the API's sending role would hand to the provider. It also proves the reply to a safety alert sends the learner nothing.
 - `communications-journeys.test.ts` caught the migration dropping the API's permission to send. The permission is restored, and a comparison of every function's grants before and after shows only the two new private functions.
 - Unit tests, type checks, lint, formatting and the repository checks passed locally.
-- GitHub CI and the browser regression have not run on this revision.
+- `verify` and `browser-regression` passed on `a60195755f91ddf67661875d6bf4bf2dc1df4423`, now main and the live API.
+- 0249 was applied to primary `becomuna_v1` (branch `br-quiet-surf-bedh51zp`) at 2026-12-30 02:37:52 UTC, as the product owner authorized. One transaction took advisory lock 847300, refused any text whose SHA-256 was not the frozen artifact's, required the exact 0248 row as the last of 248, ran the artifact and wrote the ledger row. The Neon SQL connection was used, as for 0240 to 0242.
+- Read back: 249 rows, five function bodies equal to the repository's, both sending roles may run the three sending functions, and neither `becomuna_app` nor PUBLIC may run any of the five. The two message notices on primary now have a title that names the sender; the ten others stay general. The API reported ready.
 
 ## Remaining work
 
-- Release the API, then apply 0249 to primary, as the product owner authorized on December 30.
 - An alert already on a phone or in an inbox keeps the name and preview it was sent with, even if the message is hidden later.
 - No email or push has been sent to a real inbox or device from this revision.
 
