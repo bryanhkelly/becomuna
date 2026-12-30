@@ -25,7 +25,13 @@ Date: 2026-12-30. Product-owner directed: "yes, fix the wrong parent gap in main
 
 ## Remaining work
 
-- Apply `0257-end-wrong-parent-link` to primary once its API release is live and the earlier migrations are in. The product owner authorized this ("Yes and yes").
+- None for this change. The removal was not tried on the live site with a real account.
+
+## Applied to primary
+
+`0257-end-wrong-parent-link` was applied to primary `becomuna_v1` at 2026-12-30 13:03:04 UTC, after API release `c94b1490` was live and `0256-notification-follow-through` was in. The product owner authorized it ("Yes and yes"). The same block was first rehearsed on a local copy at 0256, where a second run was refused.
+
+Read back: 257 rows; the last row carries the manifest's checksums; the functions, their grants to `becomuna_app`, the constraints and the indexes match the rehearsal copy; readiness reports ready; `GET /api/v1/me/guardians` without a session answers 401.
 
 ## References
 
