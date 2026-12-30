@@ -2528,15 +2528,26 @@
       "skippedMessage": "skipped 0248-privileged-role-eligibility; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0249-alerts-name-the-sender",
-      "sql": "0249-alerts-name-the-sender.sql",
-      "modelSha256": "32c490ff78c2c90b6dd46007f58f967ece802845c8f65a68488ae248daf2a3ef",
-      "schemaSha256": "28e752078618027aeb6d88c7180a4495f63b3ee548d6c319c49a4420094c0dc7",
-      "artifact": "../forward/0249-alerts-name-the-sender.sql",
+      "version": "0249-child-and-teen-accounts",
+      "sql": "0249-child-and-teen-accounts.sql",
+      "modelSha256": "d86ee0b15fd4217c4a8c912cedfd933db103b206c244f350d5dfe422d3bb18ad",
+      "schemaSha256": "94e444f4b409ac5195b7eaca97df3f1c438a41db794e4e5a88b54cba676b8ae2",
+      "artifact": "../forward/0249-child-and-teen-accounts.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0249-alerts-name-the-sender and recorded its artifact checksum",
-      "skippedMessage": "skipped 0249-alerts-name-the-sender; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0249-child-and-teen-accounts and recorded its artifact checksum",
+      "skippedMessage": "skipped 0249-child-and-teen-accounts; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0250-alerts-name-the-sender",
+      "sql": "0250-alerts-name-the-sender.sql",
+      "modelSha256": "d86ee0b15fd4217c4a8c912cedfd933db103b206c244f350d5dfe422d3bb18ad",
+      "schemaSha256": "0db102a98e9bac13fcbf223f51c115dac9c94f6e4d658a2e8bb00f0c9e089036",
+      "artifact": "../forward/0250-alerts-name-the-sender.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0250-alerts-name-the-sender and recorded its artifact checksum",
+      "skippedMessage": "skipped 0250-alerts-name-the-sender; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -6,7 +6,7 @@ Base revision: `8936dd65`.
 
 The product owner directed on December 29, 2026: "now do the email and phone alerts". It follows the bell, which already names people.
 
-- **Migration `0249-alerts-name-the-sender`.** An email, a summary or a push about a private message or a class announcement says who sent it: "New message from Theo Marsh". The worker reads the name when it sends, and only while the recipient may still open the item. Nothing is added to stored payloads.
+- **Migration `0250-alerts-name-the-sender`.** An email, a summary or a push about a private message or a class announcement says who sent it: "New message from Theo Marsh". The worker reads the name when it sends, and only while the recipient may still open the item. Nothing is added to stored payloads.
 - **Previews are a choice.** "Show message previews" on the notification settings screen has one switch for email and one for push, both off. On, the alert also shows the start of the message, up to 140 characters on one line, or the announcement's title. A summary never does.
 - **Everything else stays general.** Grades, absences, health, custody, safety and all other notices keep their fixed titles. The reply to a child's own safety alert is still neither emailed nor pushed.
 - A message push opens its conversation instead of the notification list.
@@ -22,7 +22,7 @@ The product owner directed on December 29, 2026: "now do the email and phone ale
 
 ## Remaining work
 
-- Merge, release the API, then apply 0249 to primary. The product owner has authorized none of these yet.
+- Merge, release the API, then apply 0250 to primary, as the product owner authorized on December 30 when it was numbered 0249. It follows 0248 and `0249-child-and-teen-accounts`, which are not on primary yet.
 - An alert already on a phone or in an inbox keeps the name and preview it was sent with, even if the message is hidden later.
 - No email or push has been sent to a real inbox or device from this revision.
 

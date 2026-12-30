@@ -1084,6 +1084,13 @@
       "note": "A family account, a child without an account, and a school confirming the guardian."
     },
     {
+      "path": "apps/api/tests/integration/minor-accounts.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "A child's and a teenager's account, a parent's approval, and approval of each program."
+    },
+    {
       "path": "apps/api/tests/integration/instruction-delivery.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 3,

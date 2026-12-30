@@ -1,0 +1,98 @@
+import { Button, Notice, Stack } from '@becomuna/brentwood';
+import { unwrap } from '../lib/api.js';
+import { useSdkQuery } from '../lib/query.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { MutationNotice } from './mutation-notice.js';
+
+/** Whether the signed-in person needs a parent's approval of a program, and
+ * what they have been told. Someone acting for a child never does. */
+export function useProgramApproval(
+  program: { deploymentId: string } | { classId: string },
+  forSelf: boolean,
+) {
+  const classId = 'classId' in program ? program.classId : undefined;
+  const { client, scopeKey } = useScopedSdk();
+  const query = useSdkQuery(
+    `${scopeKey}:program-approval:${classId ?? ''}:${String(forSelf)}`,
+    async (signal) =>
+      forSelf
+        ? unwrap(
+            await client.GET('/api/v1/me/program-approvals', {
+              signal,
+              params: { query: classId ? { classId } : {} },
+            }),
+          )
+        : undefined,
+  );
+  const deploymentId =
+    'classId' in program
+      ? (query.data?.classDeploymentId ?? undefined)
+      : program.deploymentId;
+  const state = query.data?.items.find(
+    (item) => item.own && item.deploymentId === deploymentId,
+  )?.state;
+  const needed = forSelf && query.data?.needsApproval === true;
+  return {
+    query,
+    deploymentId,
+    state,
+    guardianLinked: query.data?.guardianLinked === true,
+    needed,
+    /** True until a needed approval is given. If this could not be read, the
+     * person may still try: the server refuses what is not approved. */
+    blocked: needed && state !== 'approved',
+  };
+}
+
+/** What someone under 18 sees before they apply or register themself. */
+export function ProgramApproval({
+  approval,
+}: {
+  approval: ReturnType<typeof useProgramApproval>;
+}) {
+  const { client } = useScopedSdk();
+  const ask = useSdkMutation<unknown>();
+  const { needed, state, guardianLinked, deploymentId, query } = approval;
+  if (!needed || !deploymentId) return null;
+  if (state === 'approved')
+    return (
+      <Notice tone="success">
+        Your parent or guardian approved this program.
+      </Notice>
+    );
+  return (
+    <Stack>
+      <Notice tone="info">
+        {state === 'waiting'
+          ? guardianLinked
+            ? 'We asked your parent or guardian. You can join once they approve in My Family.'
+            : 'Your request is waiting. Your parent or guardian first needs to answer the email we sent them.'
+          : state === 'declined'
+            ? 'Your parent or guardian declined this program. You can ask again.'
+            : 'Because you are under 18, a parent or guardian approves this program before you join it.'}
+      </Notice>
+      {state === 'waiting' ? null : (
+        <Button
+          type="button"
+          disabled={ask.pending}
+          onClick={() =>
+            void ask.execute(
+              async () =>
+                unwrap(
+                  await client.PUT(
+                    '/api/v1/me/program-approvals/programs/{deploymentId}',
+                    { params: { path: { deploymentId } } },
+                  ),
+                ),
+              { refresh: [query.refetch] },
+            )
+          }
+        >
+          {state === 'declined' ? 'Ask again' : 'Ask my parent or guardian'}
+        </Button>
+      )}
+      <MutationNotice error={ask.error} refreshError={ask.refreshError} />
+    </Stack>
+  );
+}

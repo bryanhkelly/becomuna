@@ -1,10 +1,12 @@
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { Stack } from '@becomuna/brentwood';
 import type { DiscoveryDetailAdmission } from '@becomuna/brentwood/pages';
 import type { paths } from '@becomuna/sdk';
 import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AdmissionApplicantWorkspace } from './admission-applicant-workspace.js';
+import { ProgramApproval, useProgramApproval } from './program-approval.js';
 import { unwrap } from '../lib/api.js';
 import { applicationKey } from '../lib/admission-workflow.js';
 import { commandState } from '../lib/page-state.js';
@@ -90,9 +92,10 @@ function ApplicationState({
     ? `${dependent.givenName} ${dependent.familyName}`
     : 'you';
   const applications = history.data?.items ?? [];
+  const approval = useProgramApproval({ deploymentId }, !selectedPerson);
   const canSubmit = canSubmitInitialApplication({
     submissionOpen,
-    authorized: allowed,
+    authorized: allowed && !approval.blocked,
     loading: history.loading,
     failed: Boolean(history.error),
     complete: history.data?.complete === true,
@@ -176,13 +179,18 @@ function ApplicationState({
         : commandState(mutation, 'Application submitted.'),
     onSubmit: () => void submit(),
     workspace: (
-      <AdmissionApplicantWorkspace
-        deploymentId={deploymentId}
-        personId={personId}
-        applicantName={applicantName}
-        opportunity={opportunity}
-        submissionOpen={submissionOpen}
-      />
+      <Stack>
+        <ProgramApproval approval={approval} />
+        {approval.blocked && !applications.length ? null : (
+          <AdmissionApplicantWorkspace
+            deploymentId={deploymentId}
+            personId={personId}
+            applicantName={applicantName}
+            opportunity={opportunity}
+            submissionOpen={submissionOpen}
+          />
+        )}
+      </Stack>
     ),
   });
 }

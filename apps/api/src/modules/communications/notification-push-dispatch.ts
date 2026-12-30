@@ -41,7 +41,7 @@ interface PushMessageRow {
     p256dh: string;
     auth: string;
   }[];
-  /** Set only for a person who turned previews on; absent before 0249. */
+  /** Set only for a person who turned previews on; absent before 0250. */
   preview?: string | null;
 }
 

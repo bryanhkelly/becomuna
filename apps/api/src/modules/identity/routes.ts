@@ -332,16 +332,28 @@ export function registerIdentityRoutes(
         operationId: 'requestAccountSignup',
         tags: ['Identity'],
         description:
-          'Starts creating a personal account for an adult, to take part themself or for their children. A code is emailed only when the address can sign up; the answer is the same either way. Nothing is created until the code is redeemed.',
+          'Starts creating a personal account for someone 13 or older, to take part themself or, for an adult, for their children. Someone younger asks a parent with requestChildAccount. A code is emailed only when the address can sign up; the answer is the same either way. Nothing is created until the code is redeemed.',
         body: {
           type: 'object',
           additionalProperties: false,
-          required: ['email', 'givenName', 'familyName', 'purpose'],
+          required: [
+            'email',
+            'givenName',
+            'familyName',
+            'purpose',
+            'birthDate',
+          ],
           properties: {
             email,
             givenName: personName,
             familyName: personName,
             purpose: { type: 'string', enum: ['personal', 'family'] },
+            birthDate: { type: 'string', format: 'date' },
+            guardianEmail: {
+              ...email,
+              description:
+                'Required from someone 13 to 17, and refused from anyone else: the parent or guardian who approves each program they join.',
+            },
           },
         },
         response: {
@@ -361,6 +373,42 @@ export function registerIdentityRoutes(
         .header('Cache-Control', 'no-store')
         .status(202)
         .send(await service.requestAccountSignup(request.body, request.ip)),
+  );
+  app.post(
+    '/api/v1/child-account-requests',
+    {
+      schema: {
+        operationId: 'requestChildAccount',
+        tags: ['Identity'],
+        description:
+          "A child under 13 asks a parent or guardian for an account. Keeps only the first name, the birth date and the parent's email, and emails the parent. The answer is the same whether or not an email was sent. Nothing opens until the parent approves; an unanswered request is deleted after 14 days.",
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['givenName', 'birthDate', 'guardianEmail'],
+          properties: {
+            givenName: personName,
+            birthDate: { type: 'string', format: 'date' },
+            guardianEmail: email,
+          },
+        },
+        response: {
+          202: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['asked'],
+            properties: { asked: { type: 'boolean' } },
+          },
+          ...errors,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .header('Cache-Control', 'no-store')
+        .status(202)
+        .send(await service.requestChildAccount(request.body, request.ip)),
   );
   app.post(
     '/api/v1/account-signups/:challengeId/completion',
@@ -444,7 +492,13 @@ export function registerIdentityRoutes(
           additionalProperties: false,
           properties: {
             idToken: { type: 'string', minLength: 20, maxLength: 8192 },
-            email: { type: 'string', format: 'email', maxLength: 320 },
+            email: {
+              type: 'string',
+              minLength: 3,
+              maxLength: 320,
+              description:
+                'The email address, or the username a parent chose for a child.',
+            },
             accessCode: { type: 'string', minLength: 12, maxLength: 256 },
           },
           oneOf: [

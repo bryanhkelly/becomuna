@@ -10,6 +10,7 @@ import { GuardianDashboardPage as GuardianDashboardView } from '@becomuna/brentw
 import { useEffect } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { AddChild } from '../components/family/add-child.js';
+import { MinorAccountRequests } from '../components/family/minor-accounts.js';
 import { ChildAccess } from '../components/family/child-access.js';
 import { ChildCare } from '../components/family/child-care.js';
 import { ChildClasses } from '../components/family/child-classes.js';
@@ -173,7 +174,10 @@ function FamilyDirectory({
       tasks={
         <Stack gap="relaxed">
           {isPersonalContext(session) ? (
-            <AddChild open={!learners.length} onAdded={refresh} />
+            <>
+              <MinorAccountRequests refresh={refresh} />
+              <AddChild open={!learners.length} onAdded={refresh} />
+            </>
           ) : null}
           <FamilyApplications />
         </Stack>
