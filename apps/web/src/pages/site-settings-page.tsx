@@ -394,6 +394,16 @@ export function SiteSettingsPage() {
                     href: `/organizations/${organizationId}/operations/${operationId}/sites/${siteId}/website${launch.data?.launchId ? `?launchId=${launch.data.launchId}` : ''}`,
                   },
                 },
+                {
+                  id: 'website-file',
+                  title: 'Website file',
+                  description:
+                    'Bring a complete website prepared as a file, with any number of pages.',
+                  action: {
+                    label: 'Use a website file',
+                    href: `/organizations/${organizationId}/operations/${operationId}/sites/${siteId}/website?source=file`,
+                  },
+                },
               ]
             : []),
           {

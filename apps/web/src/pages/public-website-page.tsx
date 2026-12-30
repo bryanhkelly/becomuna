@@ -63,7 +63,7 @@ export function PublicWebsite({ hostname }: { hostname: string }) {
       >
         {!website.loading && !website.error && website.data ? (
           <>
-            <WebsiteContent {...website.data} />
+            <WebsiteContent fillScreen {...website.data} />
             <PublicInquiry client={client} hostname={hostname} />
             <PublicEnrichment client={client} hostname={hostname} />
             <PublicEvents client={client} hostname={hostname} />
