@@ -2,12 +2,12 @@ import { useAddressName } from '../lib/use-address-name.js';
 import { InternalMessagesPanel } from '../components/internal-messages-panel.js';
 import {
   Button,
-  LearnerClassPage,
   QueryState,
   RecordFacts,
   Notice,
   Panel,
 } from '@becomuna/brentwood';
+import { LearnerClassPage } from '@becomuna/brentwood/pages';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {

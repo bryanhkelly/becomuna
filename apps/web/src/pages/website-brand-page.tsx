@@ -1,15 +1,19 @@
 import {
   WebsiteBrandPage as WebsiteBrandView,
-  type WebsiteBrandDraft,
+  type AdministrationFormState,
   type WebsiteBrandPreview,
+  type WebsiteBrandDraft,
   type WebsiteBrandStudioAuthoring,
   type WebsiteBrandVersionDraft,
   type WebsiteBrandWebsite,
   type WebsiteBrandWorkspace,
   type WebsiteRevisionDraft,
 } from '@becomuna/brentwood/pages';
+import { iterateCollection } from '@becomuna/sdk';
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { referenceEntry } from '../components/form-pickers.js';
+import { choicePicker } from '../components/record-choice.js';
 import { WebsiteContent } from '../components/website-content.js';
 import { WebsiteDraftRendering } from '../components/website-draft-rendering.js';
 import { WebsiteFileForm } from '../components/website-file-form.js';
@@ -35,6 +39,7 @@ import {
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { formatDateTime } from '../lib/format.js';
+import { listedChoices, websiteVersionChoices } from '../lib/listed-choices.js';
 import { domainFacts, websiteAddressFact } from '../lib/public-website.js';
 import { commandState, queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -133,6 +138,29 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
       label: template.name,
       contract: template.contract,
     }));
+
+  // A website created here is a new key, so the list always includes it.
+  const siteWebsites = useSdkQuery(
+    `${scopeKey}:site-website-choices:${websiteId}`,
+    async (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites',
+              {
+                headers,
+                signal,
+                params: {
+                  path: scope,
+                  query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                },
+              },
+            ),
+          ),
+        { maxPages: 5, signal },
+      ),
+  );
 
   const brandForm = useAdministrationForm<WebsiteBrandVersionDraft>({
     initial: {
@@ -255,6 +283,9 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
     scope,
     launchId,
     websiteId: activeWebsiteId,
+    websiteName:
+      siteWebsites.data?.items.find((item) => item.id === activeWebsiteId)
+        ?.name ?? 'This website',
     savedRevisionId: designs.length ? studio.savedRevisionId : '',
     brandVersionId,
     versionedBrandId,
@@ -298,7 +329,36 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
             />
           ),
         }
-      : { brandForm, createWebsiteForm, openWebsiteForm }),
+      : {
+          brandForm: {
+            ...brandForm,
+            controls: {
+              parent: choicePicker(
+                brandForm,
+                'parent',
+                scope.organizationId,
+                'brand_version',
+                // A new version belongs to the brand it is based on.
+                { fill: (version) => ({ name: version.label }) },
+              ),
+            },
+          },
+          createWebsiteForm,
+          openWebsiteForm: {
+            ...openWebsiteForm,
+            choices: {
+              websiteId: listedChoices(siteWebsites, ({ items }) =>
+                items.map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                  description: item.publishedRevision
+                    ? 'Published'
+                    : 'Not published',
+                })),
+              ),
+            },
+          },
+        }),
     ...(!fromFile && versionedTemplates.length
       ? {
           versionedBrandForm: (
@@ -329,6 +389,7 @@ function useWebsiteRevision({
   scope,
   launchId,
   websiteId,
+  websiteName,
   savedRevisionId,
   brandVersionId,
   versionedBrandId,
@@ -340,6 +401,7 @@ function useWebsiteRevision({
   scope: SiteScope;
   launchId: string;
   websiteId: string;
+  websiteName: string;
   /** The latest saved revision, which the review and publication forms start from. */
   savedRevisionId: string;
   brandVersionId: string;
@@ -368,6 +430,35 @@ function useWebsiteRevision({
           )
         : null,
   );
+
+  // A revision saved here is a new key, so the list always includes it.
+  const revisions = useSdkQuery(
+    `${scopeKey}:website:${websiteId}:revision-choices:${revisionId}`,
+    async (signal) =>
+      websiteId
+        ? iterateCollection(
+            async (cursor) =>
+              unwrap(
+                await client.GET(
+                  '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions',
+                  {
+                    headers,
+                    signal,
+                    params: {
+                      path,
+                      query: { limit: 50, ...(cursor ? { cursor } : {}) },
+                    },
+                  },
+                ),
+              ),
+            { maxPages: 4, signal },
+          )
+        : { items: [], complete: true, nextCursor: null },
+  );
+  const versions = (accepted?: readonly string[]) =>
+    listedChoices(revisions, ({ items }) =>
+      websiteVersionChoices(items, accepted),
+    );
 
   const revisionForm = useAdministrationForm<WebsiteRevisionDraft>({
     initial: {
@@ -462,6 +553,7 @@ function useWebsiteRevision({
         ),
       );
     },
+    refresh: [revisions.refetch],
   });
   const address = useSdkQuery(
     `${scopeKey}:website:${websiteId}:address`,
@@ -500,7 +592,7 @@ function useWebsiteRevision({
         ),
       );
     },
-    refresh: [publications.refetch, address.refetch],
+    refresh: [publications.refetch, address.refetch, revisions.refetch],
   });
   const withdrawForm = useAdministrationForm({
     initial: { confirmed: false },
@@ -515,7 +607,7 @@ function useWebsiteRevision({
         ),
       );
     },
-    refresh: [publications.refetch, address.refetch],
+    refresh: [publications.refetch, address.refetch, revisions.refetch],
   });
 
   const preview = useWebsitePreview(scope, websiteId, revisionId);
@@ -527,13 +619,20 @@ function useWebsiteRevision({
 
   const pending = revisionForm.command?.kind === 'pending';
   return {
-    reference: websiteId,
+    name: websiteName,
     ...(templates.length
       ? {
           revisionForm: {
             ...revisionForm,
             templates,
             controls: {
+              brandVersionId: choicePicker(
+                revisionForm,
+                'brandVersionId',
+                scope.organizationId,
+                'brand_version',
+                { required: true },
+              ),
               featuredProfileSelections: (
                 <ReleasedContributorPicker
                   id=""
@@ -570,10 +669,25 @@ function useWebsiteRevision({
       : versionedTemplates.length
         ? { versionedDraftNeedsLaunch: true }
         : {}),
-    preview,
-    approveForm,
+    preview: {
+      ...preview,
+      form: { ...preview.form, choices: { revisionId: versions() } },
+    },
+    approveForm: {
+      ...approveForm,
+      choices: { revisionId: versions(['draft', 'approved']) },
+      controls: {
+        evidenceId: choicePicker(
+          approveForm,
+          'evidenceId',
+          scope.organizationId,
+          'document_version',
+        ),
+      },
+    },
     publishForm: {
       ...publishForm,
+      choices: { revisionId: versions(['approved']) },
       ...(publicAddress
         ? {
             receipt: [
@@ -823,7 +937,9 @@ function useWebsitePreview(
   scope: SiteScope,
   websiteId: string,
   revisionId: string,
-): WebsiteBrandPreview {
+): Omit<WebsiteBrandPreview, 'form'> & {
+  form: AdministrationFormState<{ revisionId: string; expiresAt: string }>;
+} {
   const { context, client } = useApiContext();
   const publicClient = useMemo(
     () => createApi({ ...context, accessToken: '' }),
@@ -1078,6 +1194,24 @@ function useWebsiteDistribution(
     },
     goLinkForm,
     ...(link.code ? { createdGoLinkHref: `/go/${link.code}` } : {}),
-    revokeGoLinkForm,
+    revokeGoLinkForm: {
+      ...revokeGoLinkForm,
+      // No read lists a website's own Go Links, so an earlier one is typed in.
+      ...(link.id
+        ? {
+            choices: {
+              linkId: [{ value: link.id, label: `/go/${link.code}` }],
+            },
+          }
+        : {
+            controls: {
+              linkId: referenceEntry(
+                revokeGoLinkForm,
+                'linkId',
+                'Go Link reference',
+              ),
+            },
+          }),
+    },
   };
 }

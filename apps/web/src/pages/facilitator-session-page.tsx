@@ -3,10 +3,10 @@ import { formatDateTime as dateTime } from '../lib/format.js';
 import { iterateCollection } from '@becomuna/sdk';
 import {
   Button,
-  FacilitatorSessionPage as FacilitatorSessionView,
   type PairingOffer,
   type PresentationDisplayState,
 } from '@becomuna/brentwood';
+import { FacilitatorSessionPage as FacilitatorSessionView } from '@becomuna/brentwood/pages';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';

@@ -1,12 +1,6 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import {
-  AttendancePage as AttendanceView,
-  Button,
-  Field,
-  Inline,
-  Input,
-  Select,
-} from '@becomuna/brentwood';
+import { Button, Field, Inline, Input, Select } from '@becomuna/brentwood';
+import { AttendancePage as AttendanceView } from '@becomuna/brentwood/pages';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';

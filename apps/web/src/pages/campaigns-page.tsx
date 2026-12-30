@@ -14,7 +14,10 @@ import { unwrap } from '../lib/api.js';
 import { useCommandForm } from '../lib/command-form.js';
 import { organizationSectionPath } from '../lib/organization-sections.js';
 import { queryView } from '../lib/page-state.js';
+import { choiceNote, listedChoices } from '../lib/listed-choices.js';
 import { useSdkQuery } from '../lib/query.js';
+import { useRecordChoices } from '../lib/record-choice-queries.js';
+import { choiceDescription } from '../lib/record-choices.js';
 import { useSession } from '../lib/session.js';
 
 export function CampaignDetailPage() {
@@ -172,6 +175,15 @@ function CampaignDetail({
   const loaded = campaign && !record.error;
   const draft = loaded && campaign.state === 'draft';
   const scheduled = loaded && campaign.state === 'scheduled';
+  const lists = useRecordChoices(
+    organizationId,
+    'recruitment_list',
+    Boolean(draft),
+  );
+  const senders = useRecordChoices(organizationId, 'sender');
+  const sender = senders.data?.items.find(
+    (item) => item.id === campaign?.senderId,
+  );
   return (
     <BrentwoodCampaignDetailPage
       presentation="record"
@@ -184,7 +196,11 @@ function CampaignDetail({
         ? {
             campaign: {
               state: campaign.state,
-              sender: campaign.senderId,
+              sender:
+                sender?.label ??
+                (senders.loading
+                  ? 'Loading sender'
+                  : 'Sender name unavailable'),
               scheduled: campaign.scheduledAt
                 ? formatDateTime(campaign.scheduledAt)
                 : 'Not scheduled',
@@ -207,8 +223,35 @@ function CampaignDetail({
           }
         : {})}
       {...(draft ? { messageVersion } : {})}
-      {...(draft && message.data && !message.error ? { schedule } : {})}
-      {...(scheduled ? { delivery } : {})}
+      {...(draft && message.data && !message.error
+        ? {
+            schedule: {
+              ...schedule,
+              choices: {
+                listId: listedChoices(lists, ({ items }) =>
+                  items.map((item) => ({
+                    value: item.id,
+                    label: item.label,
+                    description: choiceDescription(item, 'recruitment_list'),
+                  })),
+                ),
+              },
+            },
+          }
+        : {})}
+      {...(scheduled
+        ? {
+            delivery: {
+              ...delivery,
+              // No read names a scheduled campaign's recipients yet.
+              choices: {
+                recipientId: choiceNote(
+                  'Recipients cannot be listed here yet.',
+                ),
+              },
+            },
+          }
+        : {})}
       {...(draft || scheduled ? { cancellation } : {})}
     />
   );

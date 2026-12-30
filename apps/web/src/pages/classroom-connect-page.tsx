@@ -1,10 +1,7 @@
 import { SessionConversation } from '../components/internal-messages-panel.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import {
-  Button,
-  ClassroomConnectPage as ClassroomConnectView,
-  type ClassroomConnectionState,
-} from '@becomuna/brentwood';
+import { Button, type ClassroomConnectionState } from '@becomuna/brentwood';
+import { ClassroomConnectPage as ClassroomConnectView } from '@becomuna/brentwood/pages';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { requestId, unwrap } from '../lib/api.js';

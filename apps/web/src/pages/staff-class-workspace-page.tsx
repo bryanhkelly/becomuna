@@ -4,14 +4,8 @@ import { InternalMessagesPanel } from '../components/internal-messages-panel.js'
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { iterateCollection } from '@becomuna/sdk';
 import { CollectionState } from '../components/collection-state.js';
-import {
-  Button,
-  Notice,
-  Panel,
-  Stack,
-  StaffClassWorkspacePage as StaffClassWorkspaceView,
-  StatusBadge,
-} from '@becomuna/brentwood';
+import { Button, Notice, Panel, Stack, StatusBadge } from '@becomuna/brentwood';
+import { StaffClassWorkspacePage as StaffClassWorkspaceView } from '@becomuna/brentwood/pages';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { classConnections } from '../lib/class-connections.js';

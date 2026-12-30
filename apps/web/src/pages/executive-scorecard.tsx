@@ -1,6 +1,6 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
-import { ExecutiveScorecardPage as ExecutiveScorecardView } from '@becomuna/brentwood';
+import { ExecutiveScorecardPage as ExecutiveScorecardView } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { queryView } from '../lib/page-state.js';

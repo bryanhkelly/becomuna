@@ -1,11 +1,11 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDate, formatDateTime, viewerTimeZone } from '../lib/format.js';
+import { type QueryViewState } from '@becomuna/brentwood';
 import {
   FacilitatorPeriodSummaryPage as FacilitatorPeriodSummaryView,
   InstructorReviewPage as InstructorReviewView,
   type ClassroomEvidenceOutcome,
-  type QueryViewState,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';

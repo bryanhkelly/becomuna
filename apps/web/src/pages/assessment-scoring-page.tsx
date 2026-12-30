@@ -1,10 +1,5 @@
-import {
-  AssessmentScoringPage as AssessmentScoringView,
-  Button,
-  Notice,
-  RecordFacts,
-  Typography,
-} from '@becomuna/brentwood';
+import { Button, Notice, RecordFacts, Typography } from '@becomuna/brentwood';
+import { AssessmentScoringPage as AssessmentScoringView } from '@becomuna/brentwood/pages';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';

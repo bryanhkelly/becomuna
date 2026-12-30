@@ -3,8 +3,10 @@ import {
   type LaunchEntry as LaunchEntryView,
   type LaunchOverview,
 } from '@becomuna/brentwood/pages';
+import { iterateCollection } from '@becomuna/sdk';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { referenceEntry } from '../components/form-pickers.js';
 import { LaunchFoundationWorkspace } from '../components/launch-foundation-workspace.js';
 import {
   formErrors,
@@ -12,8 +14,11 @@ import {
   useAdministrationForm,
 } from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
+import { useDirectoryOrganization } from '../lib/directory-organization.js';
 import { formatDateTime } from '../lib/format.js';
+import { listedChoices } from '../lib/listed-choices.js';
 import { commandState, queryView } from '../lib/page-state.js';
+import { usePersonNames } from '../lib/person-names.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -141,7 +146,22 @@ function LaunchEntry({
           },
         }
       : {}),
-    ...(scope ? { createForm, openForm } : {}),
+    ...(scope
+      ? {
+          createForm,
+          openForm: {
+            ...openForm,
+            // The API names only a site's current launch, not its earlier ones.
+            controls: {
+              launchId: referenceEntry(
+                openForm,
+                'launchId',
+                'Launch reference',
+              ),
+            },
+          },
+        }
+      : {}),
   };
   return <LaunchWorkspaceView frameId="main-content" entry={entry} />;
 }
@@ -171,7 +191,8 @@ function LaunchWorkspace({
   scope: SiteScope;
   launchId: string;
 }) {
-  const { client, scopeKey } = useScopedSdk();
+  const { client, scopeKey, session } = useScopedSdk();
+  const personNames = usePersonNames(useDirectoryOrganization());
   const headers = { 'x-becomuna-organization': scope.organizationId };
   const params = { path: { ...scope, launchId } };
   const key = `${scopeKey}:launch:${launchHref(scope, launchId)}`;
@@ -212,6 +233,33 @@ function LaunchWorkspace({
       ),
   );
 
+  // Every task by name, for the history and prerequisites beyond this page.
+  const taskNames = useSdkQuery(`${key}:task-names`, async (signal) =>
+    iterateCollection(
+      async (next) =>
+        unwrap(
+          await client.GET(
+            '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/tasks',
+            {
+              headers,
+              signal,
+              params: {
+                ...params,
+                query: { limit: 99, ...(next ? { cursor: next } : {}) },
+              },
+            },
+          ),
+        ),
+      { maxPages: 5, signal },
+    ),
+  );
+  const taskChoices = listedChoices(taskNames, ({ items }) =>
+    items.map((task) => ({ value: task.id, label: task.title })),
+  );
+  const taskTitles = new Map(
+    taskNames.data?.items.map((task) => [task.id, task.title]),
+  );
+
   const history = useSdkQuery(
     `${key}:history:${historyCursor || 'first'}`,
     async (signal) =>
@@ -237,6 +285,7 @@ function LaunchWorkspace({
     void overview.refetch();
     void readiness.refetch();
     void tasks.refetch();
+    void taskNames.refetch();
     void history.refetch();
   }
 
@@ -327,7 +376,10 @@ function LaunchWorkspace({
               studioHref={launchHref(scope, launchId) + '/studio'}
             />
           ),
-          dependencyForm,
+          dependencyForm: {
+            ...dependencyForm,
+            choices: { taskId: taskChoices, prerequisiteId: taskChoices },
+          },
           taskForm,
         }
       : {}),
@@ -370,8 +422,11 @@ function LaunchWorkspace({
       id: event.id,
       action: event.action,
       occurred: formatDateTime(event.occurredAt),
-      taskId: event.taskId,
-      actorId: event.actorId,
+      task: taskTitles.get(event.taskId) ?? 'Launch task',
+      person:
+        event.actorId === session?.actor.personId
+          ? 'You'
+          : (personNames.get(event.actorId) ?? 'A team member'),
     })),
     onRetryHistory: () => void history.refetch(),
     historyPaging: {

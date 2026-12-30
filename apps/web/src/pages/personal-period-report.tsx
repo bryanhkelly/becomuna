@@ -1,6 +1,6 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime, viewerTimeZone } from '../lib/format.js';
-import { PersonalPeriodSummaryPage as PersonalPeriodSummaryView } from '@becomuna/brentwood';
+import { PersonalPeriodSummaryPage as PersonalPeriodSummaryView } from '@becomuna/brentwood/pages';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
 import { unwrap } from '../lib/api.js';

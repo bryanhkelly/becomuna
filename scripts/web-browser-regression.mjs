@@ -2556,7 +2556,7 @@ try {
           'Check in',
         );
         await minorRow
-          .getByText('Release to an authorized adult', { exact: true })
+          .getByText('Release to an approved adult', { exact: true })
           .waitFor();
         assert.equal(
           await minorRow.getByRole('button', { name: /^Check out/ }).count(),
@@ -2567,10 +2567,10 @@ try {
           .getByRole('button', { name: /^Release to adult/ })
           .click();
         await page
-          .getByLabel('Authorized adult', { exact: false })
+          .getByLabel('Approved adult', { exact: false })
           .selectOption({ label: 'Ruth Guardian' });
         await page
-          .getByLabel('Identity and release authorization verified', {
+          .getByLabel('I checked this adult', {
             exact: false,
           })
           .check();
@@ -4046,7 +4046,9 @@ try {
         // Site Story reuse is recorded as a consent from the studio.
         await step('Content Consent');
         await studioPage
-          .getByText('Site Story reuse not authorized', { exact: true })
+          .getByText('Site Story is not shared with your website', {
+            exact: true,
+          })
           .waitFor();
         await studioPage
           .getByRole('checkbox', {
@@ -4058,7 +4060,7 @@ try {
           .getByText('Site Story reuse recorded.', { exact: true })
           .waitFor();
         await studioPage
-          .getByText('Site Story reuse permitted', { exact: true })
+          .getByText('Site Story is shared with your website', { exact: true })
           .waitFor();
         await step('Brand Identity');
         await studioPage
@@ -4104,7 +4106,7 @@ try {
         studioPage.off('response', recordStudioFailure);
         assert.deepEqual(studioFailures, [], 'No studio request failed');
         await studioPage
-          .getByRole('button', { name: 'Create preview grant', exact: true })
+          .getByRole('button', { name: 'Create preview link', exact: true })
           .waitFor();
         await studioPage
           .getByRole('heading', { name: 'Unsaved draft', exact: true })
@@ -4119,7 +4121,7 @@ try {
           .waitFor();
         await step('Content Consent');
         await studioPage
-          .getByText('Site Story reuse permitted', { exact: true })
+          .getByText('Site Story is shared with your website', { exact: true })
           .waitFor();
         await step('Choose Wireframe');
         assert.equal(

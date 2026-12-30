@@ -1,11 +1,10 @@
 import { useAddressNames } from '../lib/use-address-name.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { EmptyState, type PageCommandState } from '@becomuna/brentwood';
 import {
-  EmptyState,
   OrganizationDirectoryPage as OrganizationDirectoryView,
   type OrganizationDirectoryRow,
-  type PageCommandState,
-} from '@becomuna/brentwood';
+} from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiRequestError, unwrap } from '../lib/api.js';
