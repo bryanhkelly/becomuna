@@ -22,7 +22,8 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 };
-const { cleanup, fireEvent, render } = await import('@testing-library/react');
+const { cleanup, fireEvent, render, waitFor } =
+  await import('@testing-library/react');
 afterEach(cleanup);
 after(() => dom.window.close());
 
@@ -227,7 +228,7 @@ void test('an import shows its drafts, progress and content without claiming pub
   assert.equal(view.getAllByText('Planned').length, 2);
 });
 
-void test('content loads only after a file is chosen and its rights are confirmed', () => {
+void test('content loads only after a file is chosen and its rights are confirmed', async () => {
   const loads: string[][] = [];
   const view = render(
     <ContentLoader
@@ -243,8 +244,11 @@ void test('content loads only after a file is chosen and its rights are confirme
     name: 'Load content',
   }) as HTMLButtonElement;
   assert.equal(button.disabled, true);
+  await view.findByRole('checkbox');
   // Only the loadable reading is offered; the guide is explained instead.
-  assert.equal(view.container.querySelectorAll('input[type=file]').length, 1);
+  await waitFor(() =>
+    assert.equal(view.container.querySelectorAll('input[type=file]').length, 1),
+  );
   assert.ok(view.getByText(/1 planned item cannot be loaded/));
   fireEvent.change(view.container.querySelector('input[type=file]')!, {
     target: { files: [pdf()] },

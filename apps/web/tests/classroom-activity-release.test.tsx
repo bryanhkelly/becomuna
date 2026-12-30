@@ -8,7 +8,7 @@ const { cleanup, fireEvent, render } = await import('@testing-library/react');
 afterEach(cleanup);
 after(() => dom.window.close());
 
-void test('release is unavailable outside a running session or with invalid poll options', () => {
+void test('release is unavailable outside a running session or with invalid poll options', async () => {
   let releases = 0;
   const props = {
     running: false,
@@ -30,6 +30,7 @@ void test('release is unavailable outside a running session or with invalid poll
   const view = render(<ClassroomActivityRelease {...props} />);
   const button = () =>
     view.getByRole('button', { name: 'Release question' }) as HTMLButtonElement;
+  await view.findByRole('button', { name: 'Release question' });
   assert.equal(button().disabled, true);
   view.rerender(<ClassroomActivityRelease {...props} running />);
   assert.equal(button().disabled, true);

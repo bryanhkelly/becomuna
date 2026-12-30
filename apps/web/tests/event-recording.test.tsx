@@ -134,7 +134,7 @@ void test('everyone who may join is told what is recorded, before the room', () 
   assert.ok(waiting.getByText(/This meeting is being recorded/));
 });
 
-void test('organizers download only finished recordings', () => {
+void test('organizers download only finished recordings', async () => {
   const base: EventRecording = {
     recordingId: 'f3200000-0000-4000-8000-000000000145',
     state: 'available',
@@ -165,7 +165,7 @@ void test('organizers download only finished recordings', () => {
     />,
   );
   assert.ok(
-    view.getByText(
+    await view.findByText(
       /Only Avery Host · Started by Avery Organizer · 19 minutes · Kept until/,
     ),
   );
@@ -177,7 +177,7 @@ void test('organizers download only finished recordings', () => {
   assert.deepEqual(downloads, ['f3200000-0000-4000-8000-000000000145']);
 });
 
-void test('an unrecorded meeting says so', () => {
+void test('an unrecorded meeting says so', async () => {
   const view = render(
     <EventRecordingList
       recordings={[]}
@@ -185,5 +185,5 @@ void test('an unrecorded meeting says so', () => {
       onDownload={() => {}}
     />,
   );
-  assert.ok(view.getByText('This meeting has not been recorded.'));
+  assert.ok(await view.findByText('This meeting has not been recorded.'));
 });

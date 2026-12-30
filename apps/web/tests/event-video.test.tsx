@@ -208,7 +208,7 @@ function person(overrides: Partial<EventVideoParticipant>) {
   } satisfies EventVideoParticipant;
 }
 
-void test('organizers let people in, make speakers, mute, remove and mark attendance', () => {
+void test('organizers let people in, make speakers, mute, remove and mark attendance', async () => {
   const decisions: [string, ParticipantDecision][] = [];
   const muted: string[] = [];
   const attendance: [string, string][] = [];
@@ -232,7 +232,7 @@ void test('organizers let people in, make speakers, mute, remove and mark attend
       onAttendance={(id, state) => attendance.push([id, state])}
     />,
   );
-  assert.ok(view.getByText('Waiting'));
+  assert.ok(await view.findByText('Waiting'));
   assert.ok(view.getByText(/In the meeting 10 minutes/));
   fireEvent.click(view.getByRole('button', { name: 'Let in' }));
   fireEvent.click(view.getByRole('button', { name: 'Make speaker' }));

@@ -65,12 +65,12 @@ function choose(view: ReturnType<typeof render>, value: EventOnlineMode) {
   });
 }
 
-void test('an organizer chooses Becomuna video, a link or neither', () => {
+void test('an organizer chooses Becomuna video, a link or neither', async () => {
   const chosen: [EventOnlineMode, string | undefined][] = [];
   const view = settings('none', status(), editableLink, (mode, url) =>
     chosen.push([mode, url]),
   );
-  const save = view.getByRole('button', { name: 'Save' });
+  const save = await view.findByRole('button', { name: 'Save' });
   // Nothing changed yet.
   assert.equal((save as HTMLButtonElement).disabled, true);
   choose(view, 'native');
@@ -93,13 +93,13 @@ void test('an organizer chooses Becomuna video, a link or neither', () => {
   ]);
 });
 
-void test('Becomuna video is offered only where the organization has it', () => {
+void test('Becomuna video is offered only where the organization has it', async () => {
   const off = settings(
     'none',
     status({ nativeAvailable: false }),
     editableLink,
   );
-  const option = off.getByRole('option', { name: 'Becomuna video' });
+  const option = await off.findByRole('option', { name: 'Becomuna video' });
   assert.equal((option as HTMLOptionElement).disabled, true);
   assert.ok(off.getByText(/Becomuna video is off for this organization/));
   cleanup();
@@ -116,7 +116,7 @@ void test('Becomuna video is offered only where the organization has it', () => 
   );
 });
 
-void test('with Becomuna video the organizer keeps a waiting room and sees people', () => {
+void test('with Becomuna video the organizer keeps a waiting room and sees people', async () => {
   const required: boolean[] = [];
   const view = settings(
     'native',
@@ -125,7 +125,7 @@ void test('with Becomuna video the organizer keeps a waiting room and sees peopl
     () => {},
     (value) => required.push(value),
   );
-  assert.ok(view.getByText('People list'));
+  assert.ok(await view.findByText('People list'));
   fireEvent.click(view.getByLabelText('Waiting room'));
   assert.deepEqual(required, [true]);
   cleanup();
