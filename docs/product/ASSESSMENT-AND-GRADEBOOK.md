@@ -26,6 +26,8 @@ A grade adds up total points or weighted categories. A category may drop its low
 
 A rubric's criteria add up to the points of the work, and a grade given on it is the sum of its criterion scores. Learners see the criteria before they hand work in. A rubric that changes never alters scores already given. ([rubrics, not yet released](../development/log/2026-12/2026-12-30-gradebook-rubrics-candidate.md))
 
+Published work can be corrected without losing what was handed in or recorded, and its points never go below a score already given. Assignments and offline work can be removed from a class and put back; while removed they are hidden from learners and do not count. An assignment for the whole class also goes to learners who join while it is open, and work already past due when they join never counts as missing. Comments on parts of a submission are shown once its grade is released or the work is returned. ([published work, not yet released](../development/log/2026-12/2026-12-30-gradebook-published-work.md))
+
 ## Lifecycle
 
 Author/publish, submit attempts, score and revise, finalize/review/adopt where required, release and read back.

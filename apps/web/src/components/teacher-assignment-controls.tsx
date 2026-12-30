@@ -21,6 +21,8 @@ import {
 } from '@becomuna/brentwood';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { ReopenWork } from './reopen-work.js';
+import { FeedbackInput } from './saved-comments.js';
+import { SubmissionComments } from './submission-comments.js';
 import { useState } from 'react';
 import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import { requestId, unwrap } from '../lib/api.js';
@@ -310,6 +312,7 @@ export function SubmissionReviewItem({
   const confirmation = useBrentwoodConfirmation();
   const [pending, setPending] = useState<'grade' | 'release'>();
   const [error, setError] = useState<string>();
+  const [commenting, setCommenting] = useState(false);
 
   async function grade() {
     setPending('grade');
@@ -412,6 +415,27 @@ export function SubmissionReviewItem({
           Open attachment ({file.contentType})
         </Button>
       ))}
+      {responseText || attachments.length ? (
+        <div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-expanded={commenting}
+            onClick={() => setCommenting((open) => !open)}
+          >
+            {commenting ? 'Hide comments' : 'Comment on this work'}
+          </Button>
+        </div>
+      ) : null}
+      {commenting ? (
+        <SubmissionComments
+          classId={classId}
+          revisionId={submissionRevisionId}
+          responseText={responseText}
+          attachments={attachments}
+        />
+      ) : null}
       <small>
         Current points {points ? gradeNumber(points) : 'not recorded'} ·
         submission revision {revision}
@@ -441,10 +465,7 @@ export function SubmissionReviewItem({
           </Field>
         )}
         <Field label="Feedback">
-          <Textarea
-            value={feedback}
-            onChange={(event) => setFeedback(event.target.value)}
-          />
+          <FeedbackInput value={feedback} onChange={setFeedback} />
         </Field>
         {expectedHead ? (
           <Field

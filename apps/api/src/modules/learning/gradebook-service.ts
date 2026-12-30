@@ -1,8 +1,5 @@
 import {
-  requireTeacherWorkspace,
-  withAttributedPrincipal,
   withOrganizationLevelPrincipal,
-  withSessionPrincipal,
   withSessionSql,
   type Principal,
 } from '../../foundation/context.js';
@@ -22,6 +19,7 @@ import {
   pageOf,
 } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
+import { createTeacherWork } from './teacher-work.js';
 import { recordRubricScores, type RubricScore } from './rubric-scores.js';
 
 export interface GradeBand {
@@ -193,37 +191,7 @@ async function recordResults(
 }
 
 export function createGradebookService(database: Database) {
-  function asTeacher<T>(
-    credential: string,
-    classId: string,
-    work: (sql: Sql, principal: Principal) => Promise<T>,
-  ) {
-    return withSessionPrincipal(
-      database,
-      credential,
-      true,
-      async (sql, principal) => {
-        await requireTeacherWorkspace(sql, principal, classId);
-        return work(sql, principal);
-      },
-    );
-  }
-
-  function teacherCommand<T>(
-    credential: string,
-    classId: string,
-    work: (sql: Sql, principal: Principal) => Promise<T>,
-  ) {
-    return withAttributedPrincipal(
-      database,
-      credential,
-      false,
-      async (sql, principal) => {
-        await requireTeacherWorkspace(sql, principal, classId);
-        return work(sql, principal);
-      },
-    );
-  }
+  const { asTeacher, teacherCommand } = createTeacherWork(database);
 
   return {
     items(credential: string, classId: string, query: PageQuery) {

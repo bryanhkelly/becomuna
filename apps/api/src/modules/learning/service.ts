@@ -1369,6 +1369,14 @@ export function createLearningService(database: Database) {
             maxPoints: body.maxPoints,
             recipients,
           });
+          // Without a chosen list the work is for the whole class, and so for
+          // learners who join while it is still open.
+          if (!body.recipientEnrollmentIds) {
+            await sql.query(
+              'SELECT becomuna_auth.set_assignment_for_everyone($1, $2, $3, true)',
+              [principal.sessionId, principal.digest, assignmentId],
+            );
+          }
           return {
             assignmentId,
             revisionId: body.revisionId,
@@ -1686,6 +1694,10 @@ export function createLearningService(database: Database) {
               revision: row.revision,
               instructions: row.instructions,
               dueAt: instant(row.due_at),
+              itemId: row.item_id,
+              maxPoints:
+                row.max_points === null ? null : numericText(row.max_points),
+              forEveryone: row.for_everyone,
             })),
             nextCursor: page.nextCursor,
           };

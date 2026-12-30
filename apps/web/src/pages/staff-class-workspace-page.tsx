@@ -18,6 +18,15 @@ import { classConnections } from '../lib/class-connections.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 import { useReportLinks } from '../components/reporting-links.js';
 import { ClassGradebook } from '../components/class-gradebook.js';
+import {
+  PublishedAssignmentEditor,
+  RemovedWork,
+} from '../components/published-work.js';
+import {
+  staffAssignmentsKey,
+  staffGradebookKey,
+  staffSubmissionsKey,
+} from '../lib/class-grade-queries.js';
 import { OutstandingWork } from '../components/outstanding-work.js';
 import { TeacherPeriodGrades } from '../components/teacher-period-grades.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
@@ -59,6 +68,9 @@ export function StaffClassWorkspacePage() {
   }>();
   const [gradeRelease, setGradeRelease] = useState('all');
   const [draftSelection, setDraftSelection] = useState<string | null>(null);
+  const [publishedSelection, setPublishedSelection] = useState<string | null>(
+    null,
+  );
   function setTab(view: string) {
     confirmLeave(() =>
       setSearchParams((current) => {
@@ -180,7 +192,7 @@ export function StaffClassWorkspacePage() {
   );
   const assignments = useOptionalSdkQuery(
     canTeach && view === 'assignments',
-    `${scopeKey}:staff-class:${classId}:assignments`,
+    staffAssignmentsKey(scopeKey, classId),
     (signal) =>
       iterateCollection(
         async (cursor) =>
@@ -200,7 +212,7 @@ export function StaffClassWorkspacePage() {
   const rubrics = useClassRubrics(classId, canTeach && view === 'assignments');
   const submissions = useOptionalSdkQuery(
     canTeach && view === 'assignments',
-    `${scopeKey}:staff-class:${classId}:submissions`,
+    staffSubmissionsKey(scopeKey, classId),
     (signal) =>
       iterateCollection(
         async (cursor) =>
@@ -219,7 +231,7 @@ export function StaffClassWorkspacePage() {
   );
   const gradebook = useOptionalSdkQuery(
     canScore && view === 'grades',
-    `${scopeKey}:staff-class:${classId}:gradebook`,
+    staffGradebookKey(scopeKey, classId),
     (signal) =>
       iterateCollection(
         async (cursor) =>
@@ -247,6 +259,10 @@ export function StaffClassWorkspacePage() {
     ) ?? [];
   const selectedDraft = assignments.data?.items.find(
     (item) => item.assignmentId === draftSelection && item.state === 'draft',
+  );
+  const selectedPublished = assignments.data?.items.find(
+    (item) =>
+      item.assignmentId === publishedSelection && item.state === 'published',
   );
   const reportLinks = useReportLinks(['instructor-review'], classId);
   const tabIds = [
@@ -539,6 +555,20 @@ export function StaffClassWorkspacePage() {
                               Edit draft
                             </Button>
                           ) : null}
+                          {item.state === 'published' ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              aria-label={`Change ${item.title}`}
+                              onClick={() =>
+                                confirmLeave(() =>
+                                  setPublishedSelection(item.assignmentId),
+                                )
+                              }
+                            >
+                              Change
+                            </Button>
+                          ) : null}
                           <p>{item.instructions}</p>
                           <small>Due {dateTime(item.dueAt)}</small>
                         </li>
@@ -546,6 +576,17 @@ export function StaffClassWorkspacePage() {
                     </ul>
                   </CollectionState>
                 </Panel>
+                {selectedPublished ? (
+                  <PublishedAssignmentEditor
+                    key={selectedPublished.assignmentId}
+                    classId={classId}
+                    assignment={selectedPublished}
+                    onClose={() =>
+                      confirmLeave(() => setPublishedSelection(null))
+                    }
+                  />
+                ) : null}
+                <RemovedWork classId={classId} />
                 {selectedDraft ? (
                   <Button
                     variant="secondary"

@@ -178,6 +178,9 @@ export function staffAssignments(
     revision: number;
     instructions: string;
     due_at: Date | null;
+    item_id: string | null;
+    max_points: string | null;
+    for_everyone: boolean;
   }>(`SELECT * FROM becomuna_auth.staff_class_assignments($1, $2, $3)`, [
     classId,
     limit,

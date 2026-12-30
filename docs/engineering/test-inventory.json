@@ -1231,6 +1231,13 @@
       "note": ""
     },
     {
+      "path": "apps/api/tests/integration/gradebook-published-work.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
       "path": "apps/api/tests/integration/commerce-hosted-checkout.test.ts",
       "layer": "business_workflow",
       "rawWriteBaseline": 6,

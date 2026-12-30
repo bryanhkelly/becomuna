@@ -57,3 +57,18 @@ Evidence: [development log](../log/2026-12/2026-12-30-gradebook-rubrics-candidat
 A teacher downloads the scores of a class, or of one category, as a CSV file, changes them in Excel or Google Sheets, and chooses the file to bring them back. Only scores that differ are loaded into the grid, where they are checked and saved like typed ones. It needs no migration or API change.
 
 Evidence: [development log](../log/2026-12/2026-12-30-gradebook-spreadsheet.md).
+
+## Slice 5 in progress: putting published work right, and comments on submissions
+
+Asked for by the product owner on December 30.
+
+- An assignment given to the whole class also goes to learners who join while it is open. A teacher can give any published assignment to a learner without it; past its due date the learner gets a date of their own.
+- A teacher corrects the title, instructions, due date and points of a published assignment, and the title, points and date of offline work. Submissions and results stay.
+- Assignments and offline work can be removed from the class and put back with their results.
+- Teachers comment on words of a written answer or on a page of a file, and keep feedback to use again. Learners and guardians see comments once the grade is released or the work is returned.
+
+The migration is a third unregistered candidate, applied after rubrics: [forward SQL](../../../packages/database/schema/candidates/gradebook-published-work.sql) and [acceptance scenario](../../../packages/database/schema/candidates/gradebook-published-work-scenario.sql). It has no id yet. It goes before the API release that uses it. When it is registered, add `assignments.for_everyone`, `gradebook_items.removed_at`, `submission_annotations.removed_at` and `teacher_saved_comments` to the logical model.
+
+Drawing on a PDF or an image needs a component Brentwood does not have.
+
+Evidence: [development log](../log/2026-12/2026-12-30-gradebook-published-work.md).

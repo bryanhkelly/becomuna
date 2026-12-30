@@ -73,6 +73,13 @@ export async function runGradebookJourney({
       });
     }
   };
+  const confirm = (page) =>
+    page
+      .getByRole('dialog')
+      .or(page.getByRole('alertdialog'))
+      .getByRole('button', { name: /^(?!Cancel|Close)/ })
+      .first()
+      .click();
   const teaching = `/teaching/classes/${classId}`;
   const teacher = await openPage('teacher');
   const main = teacher.getByRole('main');
@@ -134,11 +141,22 @@ export async function runGradebookJourney({
 
   // Offline work is scored, and an assessment nobody can score is excused.
   await visit(teacher, `${teaching}?view=grades`);
-  await main.getByLabel(/^Name of the work/).fill('Browser paper test');
+  await main.getByLabel(/^Name of the work/).fill('Browser papr test');
   await main.getByLabel(/^Points possible/).fill('50');
   await main.getByLabel(/^Due or held/).fill(await localTime(teacher, -1));
   await main.getByRole('button', { name: 'Add work' }).click();
   await main.getByText('Work added.').waitFor();
+  // Its name was typed wrong, and is put right where its results are.
+  await main.getByRole('button', { name: /^Change this work/ }).click();
+  await main
+    .getByLabel(/^Title/)
+    .filter({ visible: true })
+    .fill('Browser paper test');
+  await main.getByRole('button', { name: 'Save changes' }).click();
+  await main
+    .getByRole('button', { name: 'Open results for Browser paper test' })
+    .first()
+    .waitFor();
   const openResult = async (work) => {
     await main
       .getByRole('button', { name: `Open results for ${work}` })
@@ -208,6 +226,28 @@ export async function runGradebookJourney({
     .first()
     .waitFor();
   await capture(teacher, 'teacher', 'gradebook-results');
+
+  // Removed work stops counting, and comes back with its results.
+  await main
+    .getByRole('button', { name: 'Open results for Browser paper test' })
+    .first()
+    .click();
+  await main
+    .getByRole('button', { name: 'Remove from the class: Browser paper test' })
+    .click();
+  await confirm(teacher);
+  await main
+    .getByRole('row', { name: /Theo Minor.*Not yet \(50%\)/ })
+    .first()
+    .waitFor();
+  await capture(teacher, 'teacher', 'gradebook-removed-work');
+  await main
+    .getByRole('button', { name: 'Put back Browser paper test' })
+    .click();
+  await main
+    .getByRole('row', { name: /Theo Minor.*Pass \(75%\)/ })
+    .first()
+    .waitFor();
 
   // The teacher weights the work, and what has no category is named.
   await main
@@ -386,6 +426,18 @@ export async function runGradebookJourney({
   assert.equal(await guardian.getByText('Ada Learner').count(), 0);
   await capture(guardian, 'guardian', 'gradebook-guardian');
 
+  // Published work can still be put right; its past due date stays as it was.
+  await visit(teacher, `${teaching}?view=assignments`);
+  await main.getByRole('button', { name: 'Change Browser essay' }).click();
+  await main.getByText('Every learner you grade has this assignment').waitFor();
+  await main
+    .getByLabel(/^Instructions/)
+    .first()
+    .fill('Write one clear page.');
+  await capture(teacher, 'teacher', 'gradebook-change-assignment');
+  await main.getByRole('button', { name: 'Save changes' }).click();
+  await main.getByText('Revision 2').waitFor();
+
   // A learner reads the rubric before handing work in, and their teacher
   // scores what they sent on it.
   await visit(teacher, `${teaching}?view=grades`);
@@ -417,6 +469,7 @@ export async function runGradebookJourney({
   await essayRubric
     .getByRole('row', { name: /Ideas.*One clear main point.*6/ })
     .waitFor();
+  await desk.getByText('Write one clear page.').waitFor();
   await desk.getByLabel(/^Submission response/).fill('My essay.');
   await desk.getByRole('button', { name: 'Submit assignment' }).click();
   await desk.getByText('Assignment submitted.').waitFor();
@@ -424,18 +477,45 @@ export async function runGradebookJourney({
   await visit(teacher, `${teaching}?view=assignments`);
   await main.getByLabel(/^Ideas \(0–6\)/).fill('5');
   await main.getByLabel(/^Style \(0–4\)/).fill('3.5');
+  const feedback = main.getByLabel(/^Feedback/).first();
+  await feedback.fill('Clear and lively.');
+  await main.getByRole('button', { name: 'Keep to use again' }).click();
+  await main
+    .getByRole('combobox', { name: 'Saved comments' })
+    .first()
+    .selectOption({ label: 'Clear and lively.' });
   await main.getByRole('button', { name: 'Save grade draft' }).click();
   await main.getByText('Grade saved, ready for release.').waitFor();
   assert.equal(await main.getByLabel(/^Style \(0–4\)/).inputValue(), '3.5');
+  // A comment on words of the answer waits for the grade.
+  await main.getByRole('button', { name: 'Comment on this work' }).click();
+  const answer = main.locator('textarea[readonly]');
+  await answer.evaluate((field) => {
+    field.focus();
+    field.setSelectionRange(3, 8);
+  });
+  await answer.press('Shift');
+  await main.locator('blockquote', { hasText: 'essay' }).waitFor();
+  await main
+    .locator('form', { has: teacher.locator('textarea[readonly]') })
+    .locator('textarea:not([readonly])')
+    .fill('Name your subject here.');
+  await main
+    .locator('form', { has: teacher.locator('textarea[readonly]') })
+    .getByRole('button')
+    .last()
+    .click();
+  await main
+    .getByRole('button', { name: /^Remove “Name your subject here/ })
+    .waitFor();
   await capture(teacher, 'teacher', 'gradebook-rubric-review');
   await main.getByRole('button', { name: 'Release revision' }).click();
-  await teacher
-    .getByRole('dialog')
-    .or(teacher.getByRole('alertdialog'))
-    .getByRole('button', { name: /^(?!Cancel|Close)/ })
-    .first()
-    .click();
+  await confirm(teacher);
   await main.getByText(/^The grade for Ada .* is released\./).waitFor();
+  await visit(learner, `/learning/classes/${classId}?view=assignments`);
+  await desk.getByText(/^On “essay”/).waitFor();
+  await desk.getByText('Name your subject here.').waitFor();
+  await capture(learner, 'learner', 'gradebook-learner-comments');
   await visit(learner, `/learning/classes/${classId}?view=grades`);
   await essayRubric.getByRole('row', { name: /Style.*3\.5 \/ 4/ }).waitFor();
 

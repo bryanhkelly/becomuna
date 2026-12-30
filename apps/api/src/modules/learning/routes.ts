@@ -10,6 +10,7 @@ import {
 } from '../../foundation/http.js';
 import { learningProjections } from './contracts.js';
 import { registerGradebookRoutes } from './gradebook-routes.js';
+import { registerPublishedWorkRoutes } from './published-work-routes.js';
 import { rubricScoresSchema } from './rubric-scores.js';
 import { createLearningService } from './service.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
@@ -28,6 +29,7 @@ export function registerLearningRoutes(
   const app = server.withTypeProvider<SchemaTypes>();
   const service = createLearningService(database);
   registerGradebookRoutes(server, database);
+  registerPublishedWorkRoutes(server, database);
 
   const awardErrors = {
     400: errorSchema,

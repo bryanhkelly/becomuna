@@ -75,6 +75,29 @@ export function translateDatabaseError(error: unknown): ApiError {
 }
 
 /** Refusals an organizer can act on when inviting by email address. */
+const gradedWorkRefusals: [string, string][] = [
+  [
+    'the rubric sets the points of this work',
+    'This work is scored on a rubric. Remove the rubric before you change the points.',
+  ],
+  [
+    'a recorded score is above these points',
+    'A learner already has a higher score than these points. Correct that score first.',
+  ],
+  [
+    'choose a due date that has not passed',
+    'Choose a due date that is still ahead, or leave it as it was.',
+  ],
+  [
+    'choose the date this learner may submit by',
+    'This work is past its due date. Choose when this learner may submit by.',
+  ],
+  [
+    'too many saved comments',
+    'You can keep 100 saved comments. Remove one first.',
+  ],
+];
+
 const guestRefusals: readonly (readonly [string, string])[] = [
   ['guest email address is not valid', 'Enter a complete email address.'],
   [
@@ -395,6 +418,12 @@ function translateKnownDatabaseError(error: unknown): ApiError {
         'invalid_precondition',
         'You have more than one operation open. Close the others first.',
       );
+    }
+    const gradedWorkRefusal = gradedWorkRefusals.find(([text]) =>
+      message.includes(text),
+    );
+    if (gradedWorkRefusal) {
+      return new ApiError(422, 'invalid_precondition', gradedWorkRefusal[1]);
     }
     const guestRefusal = guestRefusals.find(([text]) => message.includes(text));
     if (guestRefusal) {

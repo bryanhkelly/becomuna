@@ -480,6 +480,12 @@ export const learningProjections = {
       revision: integer,
       instructions: text,
       dueAt: nullableInstant,
+      itemId: { ...uuidSchema, nullable: true },
+      maxPoints: nullableText,
+      forEveryone: {
+        type: 'boolean',
+        description: 'Learners who join later receive it while it is open.',
+      },
     }),
   ),
   staffGradebook: collectionSchemaOf(

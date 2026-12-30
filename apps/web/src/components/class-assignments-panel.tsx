@@ -1,5 +1,7 @@
 import { AssignmentRubric } from './rubric.js';
 import { useLearnerRubrics } from '../lib/use-rubrics.js';
+import { useLearnerComments } from '../lib/submission-comments.js';
+import { LearnerComments } from './learner-comments.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { iterateCollection } from '@becomuna/sdk';
 import { CollectionState } from './collection-state.js';
@@ -127,6 +129,10 @@ function AssignmentSubmission({
     classId,
     session?.context.representedPersonId ?? '',
   );
+  const comments = useLearnerComments(
+    classId,
+    session?.context.representedPersonId ?? '',
+  );
   const [response, setResponse] = useState('');
   const [file, setFile] = useState<File>();
   const [progress, setProgress] = useState<DocumentUploadProgress>({
@@ -246,6 +252,10 @@ function AssignmentSubmission({
               Your teacher asked: {item.returnNote}
             </Notice>
           ) : null}
+          <LearnerComments
+            comments={comments}
+            matches={(comment) => comment.submissionId === item.submissionId}
+          />
         </section>
       ))}
       {!own.length ? (

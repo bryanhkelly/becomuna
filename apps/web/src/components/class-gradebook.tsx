@@ -43,6 +43,12 @@ import { StaffLearnerRequests } from './learner-requests.js';
 import { UncategorizedNotice } from './grade-breakdown.js';
 import { RubricEditor, RubricScoring, type WorkRubric } from './rubric.js';
 import { MutationNotice } from './mutation-notice.js';
+import {
+  CorrectOfflineWork,
+  RemovedWork,
+  RemoveWork,
+} from './published-work.js';
+import { FeedbackInput } from './saved-comments.js';
 import { ClassScoreGrid } from './class-score-grid.js';
 import {
   formText,
@@ -208,6 +214,14 @@ function RecordResult({
                   name: 'feedback',
                   label: 'Feedback for the learner',
                   type: 'textarea',
+                  renderControl: ({ id, value, onChange, disabled }) => (
+                    <FeedbackInput
+                      id={id}
+                      value={formText(value)}
+                      onChange={onChange}
+                      disabled={disabled}
+                    />
+                  ),
                 },
               ] satisfies OperationField[])),
           {
@@ -367,6 +381,25 @@ function ItemResults({
         {results.data && !results.data.complete ? (
           <Notice tone="attention">More learners may exist.</Notice>
         ) : null}
+        {item.source === 'manual' && item.maxPoints && item.countsAt ? (
+          <CorrectOfflineWork
+            classId={classId}
+            item={{
+              id: item.id,
+              title: item.title,
+              maxPoints: item.maxPoints,
+              countsAt: item.countsAt,
+            }}
+          />
+        ) : null}
+        {item.source === 'assignment' ? (
+          <Link to={`/teaching/classes/${classId}?view=assignments`}>
+            Change this assignment
+          </Link>
+        ) : null}
+        {item.source === 'assessment' ? null : (
+          <RemoveWork classId={classId} itemId={item.id} title={item.title} />
+        )}
       </Panel>
       {rubrics.error || rubricScores.error ? (
         <Notice tone="attention">
@@ -748,6 +781,7 @@ export function ClassGradebook({
           ]}
         />
       ) : null}
+      <RemovedWork classId={classId} />
       <Panel title="Add offline work">
         <OperationForm
           fields={[

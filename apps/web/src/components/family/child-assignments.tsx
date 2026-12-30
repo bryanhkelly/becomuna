@@ -6,6 +6,8 @@ import { useSdkQuery } from '../../lib/query.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { AssignmentRubric } from '../rubric.js';
 import { useLearnerRubrics } from '../../lib/use-rubrics.js';
+import { useLearnerComments } from '../../lib/submission-comments.js';
+import { LearnerComments } from '../learner-comments.js';
 import { CollectionState } from '../collection-state.js';
 
 const statusLabels = {
@@ -46,6 +48,7 @@ export function ChildAssignments({
       ),
   );
   const rubrics = useLearnerRubrics(classId, learnerId);
+  const comments = useLearnerComments(classId, learnerId);
   const items = [...(assignments.data?.items ?? [])].sort((a, b) =>
     (b.dueAt ?? '9999').localeCompare(a.dueAt ?? '9999'),
   );
@@ -80,6 +83,10 @@ export function ChildAssignments({
             {item.submitBy ? (
               <p>Can be submitted until {formatDateTime(item.submitBy)}</p>
             ) : null}
+            <LearnerComments
+              comments={comments}
+              matches={(comment) => comment.assignmentId === item.assignmentId}
+            />
           </Panel>
         ))}
       </div>

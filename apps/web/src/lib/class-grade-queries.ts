@@ -38,3 +38,33 @@ export async function refreshClassGradebook(
 /** After a change to work, scores or grading rules. */
 export const refreshGradePreviews = (scope: string, classId: string) =>
   invalidateSdkResource(scope, 'teacher-grade-preview', [classId]);
+
+export const removedWorkKey = (scope: string, classId: string) =>
+  `${scope}:removed-work:${classId}`;
+export const staffAssignmentsKey = (scope: string, classId: string) =>
+  `${scope}:staff-class:${classId}:assignments`;
+export const staffSubmissionsKey = (scope: string, classId: string) =>
+  `${scope}:staff-class:${classId}:submissions`;
+export const staffGradebookKey = (scope: string, classId: string) =>
+  `${scope}:staff-class:${classId}:gradebook`;
+export const outstandingWorkKey = (scope: string, classId: string) =>
+  `${scope}:staff-class:${classId}:outstanding-work`;
+
+/** After published work was corrected, removed, put back or given to someone. */
+export async function refreshClassWork(
+  scope: string,
+  classId: string,
+): Promise<void> {
+  await Promise.all([
+    refreshClassGradebook(scope, classId),
+    refreshGradePreviews(scope, classId),
+    ...[
+      classRubricsKey,
+      removedWorkKey,
+      staffAssignmentsKey,
+      staffSubmissionsKey,
+      staffGradebookKey,
+      outstandingWorkKey,
+    ].map((key) => invalidateSdkQuery(key(scope, classId))),
+  ]);
+}
