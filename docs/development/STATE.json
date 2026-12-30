@@ -11,10 +11,10 @@
     "repositories": {
       "brentwood": "Becomuna pins @becomuna/brentwood 1.0.0-alpha.1 built locally from Brentwood 8378f8ec, which is on Brentwood main (apps/web/vendor/provenance.json); exact independent archive promotion remains open. The Messages route renders the canonical MessagesPage. Pattern-layer page compositions import from @becomuna/brentwood/pages. The canonical-pages candidate reduces package sizes but still fails domain and aggregate budgets, visual comparison and uncoordinated consumer builds.",
       "websiteTemplates": "main 13e43c17 (immutable reference-1.24.0 candidate); Becomuna retains renderer 1.23.0 from 57b05ebb (manifest d6a158cc…). Primary trusts 1.23.0 (0213) and holds its design catalog (0214). Independent 1.24.0 Actions verification remains unsuccessful; no activation.",
-      "shcu": "main b3028c6 (editorial preview). Its drafts validate but do not render on the served renderer: page search needs the unbound search component, page getting-started emits demonstration copy."
+      "shcu": "main holds the editorial preview and its drafts, which render on the served renderer in all 11 designs (2026-12-30). No SHCU organization or site exists on primary."
     },
-    "check": "npm run ecosystem:check -- --brentwood ../brentwood --website-templates ../website-templates --shcu ../shcu (BUILD-RELEASE-DEPLOYMENT). Last run 2026-12-18: fails on the two SHCU findings only.",
-    "ownerDecisions": "Restore GitHub Actions billing for Website Templates; direction for Brentwood page compositions and tailwind-merge so the remaining budgets pass without raising them; SHCU search and getting-started pages; GLOO_API_KEY, GLOO_MODEL and a spending limit for live Launch Studio replies.",
+    "check": "npm run ecosystem:check -- --brentwood ../brentwood --website-templates ../website-templates --shcu ../shcu (BUILD-RELEASE-DEPLOYMENT). Last run 2026-12-30: all SHCU checks pass.",
+    "ownerDecisions": "Restore GitHub Actions billing for Website Templates; direction for Brentwood page compositions and tailwind-merge so the remaining budgets pass without raising them; GLOO_API_KEY, GLOO_MODEL and a spending limit for live Launch Studio replies.",
     "evidence": "log/2026-12/2026-12-21-housekeeping-state-reset.md"
   },
   "integrationCoordinator": {
@@ -256,7 +256,7 @@
       "pullRequests": [],
       "spec": "work/ECOSYSTEM-STABILIZATION.md",
       "intake": "intake/ecosystem-stabilization/README.md",
-      "note": "Becomuna main is green. Brentwood main verify and performance are red (size budgets). Website Templates Actions jobs still acquire no runner. Becomuna pins renderer 1.23.0 (WS-WEBSITE-RENDERER). SHCU drafts need two page decisions to render; ecosystem:check fails on those two findings only.",
+      "note": "Becomuna main is green. Brentwood main verify and performance are red (size budgets). Website Templates Actions jobs still acquire no runner. Becomuna pins renderer 1.23.0 (WS-WEBSITE-RENDERER). SHCU drafts render on it (2026-12-30).",
       "evidence": "log/2026-12/2026-12-17-restart-checkpoint.md",
       "owner": "Owner-dispatched Codex integration owner (2026-12-17 baseline recovery)"
     },

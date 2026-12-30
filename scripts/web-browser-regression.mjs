@@ -27,6 +27,7 @@ import { runGradebookJourney } from './gradebook-browser-journey.mjs';
 import { runGraduationJourney } from './graduation-browser-journey.mjs';
 import { runMinorAccountsJourney } from './minor-accounts-browser-journey.mjs';
 import { runLocationJourney } from './location-browser-journey.mjs';
+import { runWebsiteFileJourney } from './website-file-browser-journey.mjs';
 
 // Reuse the migrated, seeded CI database and the shared native-auth fixtures.
 // Never run against a deployment or a shared database.
@@ -4006,6 +4007,19 @@ try {
           check: 'website-studio-save-reload',
         });
         visited.add(websiteDestination);
+        // A complete website from its files, for more than the studio writes.
+        await runWebsiteFileJourney({
+          page: studioPage,
+          webUrl,
+          destination: websiteDestination,
+          design: 'Atlas',
+        });
+        await inspect(studioPage, 'Website file', 1440);
+        coverage.push({
+          persona: persona.key,
+          destination: websiteDestination,
+          check: 'website-file-save-reload',
+        });
         const created = await opened.client.POST(
           '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches',
           {
