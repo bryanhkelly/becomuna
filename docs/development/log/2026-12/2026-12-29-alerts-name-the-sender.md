@@ -22,7 +22,7 @@ The product owner directed on December 29, 2026: "now do the email and phone ale
 
 ## Remaining work
 
-- Merge, release the API, then apply 0249 to primary. The product owner has authorized none of these yet.
+- Release the API, then apply 0249 to primary, as the product owner authorized on December 30.
 - An alert already on a phone or in an inbox keeps the name and preview it was sent with, even if the message is hidden later.
 - No email or push has been sent to a real inbox or device from this revision.
 
