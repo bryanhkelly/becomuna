@@ -315,6 +315,8 @@ function ChildPage({ child }: { child: Child }) {
             childName={child.name}
             acting={acting}
             mayReadAttendance={self && may('attendance')}
+            mayShare={self && may('instruction')}
+            classes={items}
             mayRequest={mayRequest}
             section={section}
             onSection={setSection}

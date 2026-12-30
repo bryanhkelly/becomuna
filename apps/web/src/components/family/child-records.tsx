@@ -20,7 +20,7 @@ import {
 } from '../../lib/credential-sharing.js';
 import { ShareLinkActions } from '../share-actions.js';
 import { useCredentialDownload } from '../../lib/credential-download.js';
-import { type ChildSection } from '../../lib/family.js';
+import { type ChildClass, type ChildSection } from '../../lib/family.js';
 import { reportCardPeriods } from '../../lib/learner-record-presentation.js';
 import {
   useChildRecordPrograms,
@@ -38,6 +38,7 @@ import { AcademicTranscriptRecord } from '../academic-transcript-record.js';
 import { CollectionState } from '../collection-state.js';
 import { RecordCorrectionRequests } from '../learner-requests.js';
 import { CredentialReleaseList } from '../credential-release-list.js';
+import { RecordSharing } from '../record-sharing.js';
 import { OperationForm, formText } from '../operation-form.js';
 import { ChildAttendanceLetters } from './child-attendance-letters.js';
 import { LearnerAttendance } from '../personal-attendance-panel.js';
@@ -380,6 +381,8 @@ export function ChildRecords({
   childName,
   acting,
   mayReadAttendance,
+  mayShare,
+  classes,
   mayRequest,
   section,
   onSection,
@@ -389,6 +392,8 @@ export function ChildRecords({
   /** The account is acting for this child now, rather than for itself. */
   acting: boolean;
   mayReadAttendance: boolean;
+  mayShare: boolean;
+  classes: readonly ChildClass[];
   mayRequest: boolean;
   section: ChildSection;
   onSection: (section: ChildSection) => void;
@@ -531,6 +536,26 @@ export function ChildRecords({
             <RecordCorrectionRequests learnerId={learnerId} />
           ) : null}
         </DisclosureSection>
+        {acting ? null : (
+          <DisclosureSection
+            title="Sharing with teachers"
+            description={`Let a teacher of one of ${childName}'s classes see the learner record for a set time.`}
+            {...disclosure('sharing')}
+          >
+            {section !== 'sharing' ? null : mayShare ? (
+              <RecordSharing
+                learnerId={learnerId}
+                childName={childName}
+                classes={classes}
+              />
+            ) : (
+              <p>
+                Your relationship with {childName} does not cover instruction.
+                Ask the school to add it.
+              </p>
+            )}
+          </DisclosureSection>
+        )}
       </Stack>
     </DashboardPanel>
   );

@@ -1,0 +1,357 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { after, afterEach, test } from 'node:test';
+import type { ReactNode } from 'react';
+import { installTestDom } from './dom.js';
+
+const dom = installTestDom();
+// jsdom does not implement modal dialogs; Brentwood opens them natively.
+const dialogPrototype = dom.window.HTMLDialogElement.prototype;
+dialogPrototype.showModal = function showModal(this: HTMLDialogElement) {
+  this.setAttribute('open', '');
+};
+dialogPrototype.close = function close(this: HTMLDialogElement) {
+  this.removeAttribute('open');
+};
+for (const name of ['sessionStorage', 'localStorage'] as const)
+  Object.defineProperty(globalThis, name, {
+    value: dom.window[name],
+    configurable: true,
+  });
+// Vite supplies the API address at build time; tests run without Vite.
+registerHooks({
+  load: (url, context, next) =>
+    /\/src\/lib\/config\.ts(?:\?|$)/.test(url)
+      ? {
+          format: 'module',
+          shortCircuit: true,
+          source:
+            "export const webConfiguration = { apiBaseUrl: 'https://api.example' };",
+        }
+      : next(url, context),
+});
+const { cleanup, fireEvent, render, waitFor } =
+  await import('@testing-library/react');
+const { MemoryRouter } = await import('react-router-dom');
+const { ApiContextProvider } = await import('../src/lib/api-context.js');
+const { SessionProvider, useSession } = await import('../src/lib/session.js');
+const { clearQueryCache } = await import('../src/lib/query.js');
+const { RecordSharing } = await import('../src/components/record-sharing.js');
+const { OnlineClassPanel } =
+  await import('../src/components/online-class-panel.js');
+const { ClassroomConnectPage } =
+  await import('../src/pages/classroom-connect-page.js');
+
+const realFetch = globalThis.fetch;
+afterEach(() => {
+  cleanup();
+  clearQueryCache();
+  dom.window.sessionStorage.clear();
+  globalThis.fetch = realFetch;
+});
+after(() => dom.window.close());
+
+const id = (digit: number) =>
+  `${String(digit).repeat(8)}-0000-4000-8000-000000000000`;
+const [ADA, CLASS, PLACEMENT, TEACHER, GRANT, RUN, SESSION] = [
+  id(1),
+  id(2),
+  id(3),
+  id(4),
+  id(5),
+  id(6),
+  id(7),
+] as const;
+const hours = (count: number) =>
+  new Date(Date.now() + count * 3_600_000).toISOString();
+
+type Handler = (body: Record<string, unknown>) => Response;
+const problem = (status: number, code: string) =>
+  Response.json(
+    { code, message: 'Not available.', correlationId: 'ref' },
+    { status },
+  );
+
+/** Pages open once the session is known. */
+function SignedIn({ children }: { children: ReactNode }) {
+  return useSession().session ? children : null;
+}
+
+/** Shows a screen signed in as Ada, answering these requests. */
+function open(
+  screen: ReactNode,
+  handlers: Record<string, Handler>,
+  path = '/',
+) {
+  const calls: { key: string; body: Record<string, unknown> }[] = [];
+  dom.window.sessionStorage.setItem('becomuna.app.token', 'token');
+  globalThis.fetch = async (input, init) => {
+    const request = new Request(input, init);
+    const key = `${request.method} ${new URL(request.url).pathname.replace('/api/v1', '')}`;
+    if (key.endsWith('/auth/sessions/current'))
+      return Response.json({
+        credential: 'token',
+        expiresAt: hours(1),
+        actor: { personId: ADA },
+        context: {
+          grantId: 'grant',
+          grantKind: 'self',
+          representedPersonId: ADA,
+        },
+        workspace: {
+          state: 'resolved',
+          organizationId: id(8),
+          operationIds: [],
+          capabilities: [],
+        },
+      });
+    const body = request.body
+      ? ((await request.json()) as Record<string, unknown>)
+      : {};
+    calls.push({ key, body });
+    return (
+      handlers[key]?.(body) ?? Response.json({ items: [], nextCursor: null })
+    );
+  };
+  const view = render(
+    <MemoryRouter initialEntries={[path]}>
+      <ApiContextProvider>
+        <SessionProvider>
+          <SignedIn>{screen}</SignedIn>
+        </SessionProvider>
+      </ApiContextProvider>
+    </MemoryRouter>,
+  );
+  return { view, calls };
+}
+
+const share = (state: 'active' | 'expired' | 'revoked') => ({
+  grantId: GRANT,
+  classId: CLASS,
+  classTitle: 'Algebra',
+  granteeId: TEACHER,
+  granteeName: 'Tia Teacher',
+  validFrom: hours(-48),
+  validTo: hours(state === 'expired' ? -1 : 48),
+  revokedAt: state === 'revoked' ? hours(-1) : null,
+  state,
+});
+const sharingReads = {
+  'GET /me/people': () =>
+    Response.json({
+      truncated: false,
+      circles: [
+        {
+          kind: 'class',
+          id: CLASS,
+          label: 'Algebra',
+          people: [
+            {
+              personId: TEACHER,
+              givenName: 'Tia',
+              familyName: 'Teacher',
+              preferredName: null,
+              relationship: 'teacher',
+              context: null,
+              messageClassId: CLASS,
+              shared: null,
+            },
+          ],
+        },
+      ],
+    }),
+  'GET /enrollments': () =>
+    Response.json({
+      items: [
+        {
+          enrollmentId: id(9),
+          deploymentId: id(8),
+          classEnrollmentId: PLACEMENT,
+          classId: CLASS,
+          state: 'active',
+          creditMode: 'credit',
+        },
+      ],
+      nextCursor: null,
+    }),
+  'GET /me/program-enrollments': () =>
+    Response.json({
+      items: [{ enrollmentId: id(9), personId: ADA }],
+      nextCursor: null,
+    }),
+};
+const listKey = `GET /learners/${ADA}/record-shares`;
+
+void test('a learner shares with a teacher until a time, then takes it back', async () => {
+  let shares: ReturnType<typeof share>[] = [];
+  const { view, calls } = open(<RecordSharing learnerId={ADA} />, {
+    ...sharingReads,
+    [listKey]: () => Response.json({ items: shares }),
+    [`POST /class-enrollments/${PLACEMENT}/record-shares`]: () => {
+      const made = share('active');
+      shares = [made];
+      return Response.json(made);
+    },
+    [`POST /learner-record-shares/${GRANT}/revocation`]: () => {
+      shares = [share('revoked')];
+      return Response.json({ grantId: GRANT, revokedAt: hours(0) });
+    },
+  });
+  await view.findByText('Not shared with anyone');
+  fireEvent.change(await view.findByLabelText(/^Teacher/), {
+    target: { value: `${PLACEMENT}:${TEACHER}` },
+  });
+  const until = view.getByLabelText(/^Share until/);
+  fireEvent.change(until, { target: { value: '2020-01-01T09:00' } });
+  fireEvent.click(view.getByRole('button', { name: 'Share record' }));
+  await view.findByText('Choose a date still to come.');
+  assert.equal(calls.filter((call) => call.key.startsWith('POST')).length, 0);
+
+  fireEvent.change(until, { target: { value: hours(48).slice(0, 16) } });
+  fireEvent.click(view.getByRole('button', { name: 'Share record' }));
+  const takeBack = await view.findByRole('button', {
+    name: 'Take back access from Tia Teacher, Algebra',
+  });
+  assert.equal(
+    calls.find(
+      (call) =>
+        call.key.endsWith('/record-shares') && call.key.startsWith('POST'),
+    )?.body['granteeId'],
+    TEACHER,
+  );
+  assert.ok(view.getByText(/ · Ends /));
+
+  fireEvent.click(takeBack);
+  fireEvent.click(await view.findByRole('button', { name: 'Take back' }));
+  await view.findByText('Taken back');
+  assert.equal(view.queryByRole('button', { name: /^Take back access/ }), null);
+});
+
+void test('an expired share has ended and cannot be taken back', async () => {
+  const { view } = open(<RecordSharing learnerId={ADA} />, {
+    ...sharingReads,
+    [listKey]: () => Response.json({ items: [share('expired')] }),
+  });
+  await view.findByText('Ended');
+  assert.equal(view.queryByRole('button', { name: /^Take back/ }), null);
+  assert.ok(await view.findByRole('button', { name: 'Share record' }));
+});
+
+void test('someone the API refuses sees no sharing controls', async () => {
+  const { view } = open(<RecordSharing learnerId={ADA} childName="Theo" />, {
+    ...sharingReads,
+    [listKey]: () => problem(404, 'not_found'),
+  });
+  await view.findByText(/Not available/);
+  assert.equal(view.queryByRole('button', { name: 'Share record' }), null);
+});
+
+const live = {
+  id: SESSION,
+  title: 'Live algebra',
+  deliveryMode: 'online_live',
+  state: 'in_progress',
+  startsAt: hours(-1),
+  endsAt: hours(1),
+};
+const meeting = (meetingKind: string, canJoin: boolean) => ({
+  [`GET /class-sessions/${SESSION}/meeting`]: () =>
+    Response.json({
+      occurrenceId: SESSION,
+      meetingKind,
+      canJoin,
+      canManage: false,
+      nativeAvailable: true,
+    }),
+});
+
+void test('Join class shows only when the API says the room can be joined', async () => {
+  let opened = 0;
+  const panel = (
+    <OnlineClassPanel sessions={[live]} onOpenRoom={() => (opened += 1)} />
+  );
+  const ready = open(panel, meeting('native', true)).view;
+  fireEvent.click(await ready.findByRole('button', { name: 'Join class' }));
+  assert.equal(opened, 1);
+  cleanup();
+  clearQueryCache();
+
+  const closed = open(panel, meeting('none', false)).view;
+  await closed.findByText(/no online room you can join yet/);
+  assert.equal(closed.queryByRole('button', { name: 'Join class' }), null);
+  cleanup();
+
+  const upcoming = open(
+    <OnlineClassPanel
+      sessions={[
+        { ...live, state: 'scheduled', startsAt: hours(1), endsAt: hours(2) },
+      ]}
+      onOpenRoom={() => undefined}
+    />,
+    {},
+  );
+  await upcoming.view.findByText(/^Starts /);
+  assert.equal(
+    upcoming.calls.some((call) => call.key.endsWith('/meeting')),
+    false,
+  );
+});
+
+void test('an enrolled learner joins a running online class without a code', async () => {
+  let connectionId: string | null = null;
+  let refuse = true;
+  const { view, calls } = open(
+    <ClassroomConnectPage />,
+    {
+      [`GET /class-runs/${RUN}/classroom`]: () =>
+        Response.json({
+          role: 'learner',
+          runId: RUN,
+          occurrenceId: SESSION,
+          classId: CLASS,
+          state: 'running',
+          participantId: id(9),
+          connectionId,
+          sites: [],
+          activities: [],
+          playback: null,
+        }),
+      [`GET /classes/${CLASS}/schedule`]: () =>
+        Response.json({ items: [live], nextCursor: null }),
+      [`POST /class-runs/${RUN}/online-connections`]: (body) => {
+        if (refuse) {
+          refuse = false;
+          return problem(503, 'unavailable');
+        }
+        connectionId = String(body['connectionId']);
+        return Response.json({
+          connectionId,
+          runId: RUN,
+          participantId: id(9),
+          state: 'connected',
+        });
+      },
+    },
+    `/learning/classroom-connect?run=${RUN}`,
+  );
+  fireEvent.click(await view.findByRole('button', { name: 'Join class' }));
+  await view.findByText(/could not be joined/);
+  await waitFor(() =>
+    assert.equal(
+      view.getByRole('button', { name: 'Join class' }).hasAttribute('disabled'),
+      false,
+    ),
+  );
+  fireEvent.click(view.getByRole('button', { name: 'Join class' }));
+  await view.findByText('You joined this class online.');
+  const joins = calls.filter((call) =>
+    call.key.endsWith('/online-connections'),
+  );
+  assert.equal(joins.length, 2);
+  assert.deepEqual(joins[0]?.body, joins[1]?.body);
+  // It has no classroom device, so none is checked.
+  assert.equal(
+    calls.some((call) => call.key.endsWith('/heartbeat')),
+    false,
+  );
+});

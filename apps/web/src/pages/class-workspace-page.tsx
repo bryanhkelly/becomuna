@@ -21,6 +21,7 @@ import { ClassConnections } from '../components/class-connections.js';
 import { ReportingLinks } from '../components/reporting-links.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
 import { ClassCalendarExport } from '../components/class-calendar-export.js';
+import { OnlineClassPanel } from '../components/online-class-panel.js';
 import { CurriculumPanel } from '../components/class-curriculum-panel.js';
 import { ClassAnnouncementsPanel } from '../components/class-announcements-panel.js';
 import { AssignmentsPanel } from '../components/class-assignments-panel.js';
@@ -92,7 +93,7 @@ export function ClassWorkspacePage() {
     (signal) => loadClassCurriculum({ api: context, client }, classId, signal),
   );
   const schedule = useOptionalSdkQuery(
-    Boolean(workspace.data) && view === 'schedule',
+    Boolean(workspace.data) && (view === 'overview' || view === 'schedule'),
     `${scopeKey}:class:${classId}:schedule`,
     (signal) => loadClassSchedule({ api: context, client }, classId, signal),
   );
@@ -112,6 +113,13 @@ export function ClassWorkspacePage() {
           label: 'Overview',
           content: (
             <div className="page-stack">
+              {schedule.data ? (
+                <OnlineClassPanel
+                  key={`${scopeKey}:${classId}`}
+                  sessions={schedule.data.items}
+                  onOpenRoom={() => setTab('schedule')}
+                />
+              ) : null}
               <QueryState {...curriculumState}>
                 {curriculum.data ? (
                   <>

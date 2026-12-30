@@ -14,10 +14,12 @@ import {
   useReportCardGrades,
 } from '../lib/learner-record-queries.js';
 import { representedRecords } from '../lib/learner-records.js';
+import { isPersonalContext } from '../lib/personal-context.js';
 import { useSession } from '../lib/session.js';
 import { LearnerGraduation, TranscriptFiles } from './graduation.js';
 import { RecordCorrectionRequests } from './learner-requests.js';
 import { CredentialReleaseList } from './credential-release-list.js';
+import { RecordSharing } from './record-sharing.js';
 
 /** What a bounded read confirms: a count, a lower bound, or neither. */
 function countLabel(
@@ -102,6 +104,7 @@ export function LearnerRecordsSection() {
   const learnerId = session?.context.representedPersonId;
   const [correcting, setCorrecting] = useState(false);
   const [graduation, setGraduation] = useState(false);
+  const [sharing, setSharing] = useState(false);
   return (
     <Stack gap="relaxed">
       <PageSection
@@ -157,6 +160,17 @@ export function LearnerRecordsSection() {
             {correcting ? (
               <RecordCorrectionRequests learnerId={learnerId} />
             ) : null}
+          </DisclosureSection>
+        ) : null}
+        {learnerId && isPersonalContext(session) ? (
+          <DisclosureSection
+            title="Sharing with teachers"
+            description="Let a teacher of one of your classes see your learner record for a set time."
+            headingLevel="h4"
+            open={sharing}
+            onOpenChange={setSharing}
+          >
+            {sharing ? <RecordSharing learnerId={learnerId} /> : null}
           </DisclosureSection>
         ) : null}
         {operationId ? null : (

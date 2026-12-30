@@ -17,6 +17,13 @@ import {
   isClassroomId,
   parseClassroomCode,
 } from '../lib/classroom-code.js';
+import { loadClassSchedule } from '../lib/learner-data.js';
+import {
+  isOnlineJoin,
+  offersOnlineJoin,
+  rememberOnlineJoin,
+} from '../lib/online-join.js';
+import { useOptionalSdkQuery } from '../lib/query.js';
 import {
   type ClassroomState,
   useClassroomState,
@@ -98,7 +105,7 @@ export function ClassroomConnectPage() {
 }
 
 function ClassroomConnect() {
-  const { client, headers } = useScopedSdk();
+  const { client, context, headers, scopeKey } = useScopedSdk();
   const location = useLocation();
   const navigate = useNavigate();
   const [code, setCode] = useState(() =>
@@ -145,10 +152,27 @@ function ClassroomConnect() {
     confirmed: boolean;
   }>();
   const ended = state?.state === 'ended' || state?.state === 'cancelled';
-  const contactConfirmed =
-    Boolean(connectionId) &&
-    heartbeat?.connectionId === connectionId &&
-    heartbeat?.confirmed === true;
+  const joinedOnline = isOnlineJoin(connectionId);
+  const contactConfirmed = joinedOnline
+    ? connected && !classroom.error
+    : Boolean(connectionId) &&
+      heartbeat?.connectionId === connectionId &&
+      heartbeat?.confirmed === true;
+  const waiting = state?.state === 'running' && !connected ? state : undefined;
+  const schedule = useOptionalSdkQuery(
+    waiting !== undefined,
+    `${scopeKey}:class:${waiting?.classId ?? ''}:schedule`,
+    (signal) =>
+      loadClassSchedule(
+        { api: context, client },
+        waiting?.classId ?? '',
+        signal,
+      ),
+  );
+  const session = schedule.data?.items.find(
+    (item) => item.id === waiting?.occurrenceId,
+  );
+  const online = offersOnlineJoin(session, code.trim() !== '');
   const connectionState: ClassroomConnectionState = ended
     ? { kind: 'ended', detail: 'This session has ended.' }
     : classroom.error
@@ -160,17 +184,21 @@ function ClassroomConnect() {
       : connected
         ? {
             kind: 'connected',
-            roomLabel: 'You are connected to the classroom.',
-            observedLabel: contactConfirmed
-              ? 'Recent device contact confirmed.'
-              : 'Checking device contact and policy. Activities are paused until confirmed.',
+            roomLabel: joinedOnline
+              ? 'You joined this class online.'
+              : 'You are connected to the classroom.',
+            observedLabel: joinedOnline
+              ? 'Activities and chat are open.'
+              : contactConfirmed
+                ? 'Recent device contact confirmed.'
+                : 'Checking device contact and policy. Activities are paused until confirmed.',
           }
         : runId && !state && classroom.loading
           ? { kind: 'checking' }
           : { kind: 'not-connected' };
 
   useEffect(() => {
-    if (!connectionId) return;
+    if (!connectionId || joinedOnline) return;
     const controller = new AbortController();
     let timer: number | undefined;
     let expiry: number | undefined;
@@ -238,7 +266,7 @@ function ClassroomConnect() {
       window.removeEventListener('offline', offline);
       document.removeEventListener('visibilitychange', recover);
     };
-  }, [client, connectionId, headers]);
+  }, [client, connectionId, headers, joinedOnline]);
   const ready =
     Boolean(parsed && state?.participantId && state.state === 'running') &&
     parsed?.occurrenceId === state?.occurrenceId &&
@@ -334,6 +362,41 @@ function ClassroomConnect() {
     }
   }
 
+  /** An online class needs no code or device: the learner's enrollment does. */
+  async function joinOnline() {
+    if (!online || !waiting?.participantId || pending) return;
+    setPending(true);
+    setError('');
+    setNotice('');
+    const identity = `online:${waiting.runId}:${waiting.participantId}`;
+    // A retry repeats the same join instead of asking for a second one.
+    const next =
+      attempt?.identity === identity
+        ? attempt
+        : { identity, connectionId: requestId(), clientId: requestId() };
+    setAttempt(next);
+    try {
+      const joined = unwrap(
+        await client.POST('/api/v1/class-runs/{runId}/online-connections', {
+          headers,
+          params: { path: { runId: waiting.runId } },
+          body: { connectionId: next.connectionId, clientId: next.clientId },
+        }),
+      );
+      rememberOnlineJoin(joined.connectionId);
+      setCode('');
+      setAttempt(undefined);
+      setNotice('You joined the class.');
+    } catch {
+      setError(
+        'The class could not be joined. It may have ended, or you may already have joined on another device. Try again.',
+      );
+    } finally {
+      await classroom.refetch();
+      setPending(false);
+    }
+  }
+
   async function disconnect() {
     if (!state?.connectionId || pending) return;
     setPending(true);
@@ -387,39 +450,53 @@ function ClassroomConnect() {
             : notice
               ? { kind: 'accepted', detail: notice }
               : { kind: 'idle' },
-        onPair: () => void connect(),
+        onPair: () => void (online ? joinOnline() : connect()),
         onLeave: () => void disconnect(),
         onRecheck: () => void classroom.refetch(),
         canPair: !ended,
         canLeave: connected,
         disabled: pending,
-        ready: ready && !pending,
+        ready:
+          (online
+            ? Boolean(waiting?.participantId) && !classroom.error
+            : ready) && !pending,
         codeLabel: runId
           ? 'Pairing code or join link'
           : 'Classroom join link or code',
-        ...(code.trim() && !parsed
+        ...(online
           ? {
               codeHint:
-                'Open the classroom link before entering a short pairing code, or paste a complete join link from this Becomuna website.',
+                session?.deliveryMode === 'blended'
+                  ? 'Joining online needs no code. In the room, enter the pairing code instead.'
+                  : 'This class is online. You can join without a code.',
             }
-          : {}),
-        pairLabel: 'Join classroom',
+          : code.trim() && !parsed
+            ? {
+                codeHint:
+                  'Open the classroom link before entering a short pairing code, or paste a complete join link from this Becomuna website.',
+              }
+            : {}),
+        pairLabel: online ? 'Join class' : 'Join classroom',
         leaveLabel: 'Leave classroom',
-        device: {
-          mode,
-          onModeChange: setMode,
-          locations: sites ?? [],
-          location: selectedSite?.id ?? '',
-          onLocationChange: (id) => {
-            setSite(id);
-            setCategory('');
-          },
-          categories: selectedSite?.allowedCategories ?? [],
-          category: selectedCategory ?? '',
-          onCategoryChange: setCategory,
-          ...(device ? { registeredDevice: device.label } : {}),
-          personalUnavailable: Boolean(state && !sites?.length),
-        },
+        ...(online
+          ? {}
+          : {
+              device: {
+                mode,
+                onModeChange: setMode,
+                locations: sites ?? [],
+                location: selectedSite?.id ?? '',
+                onLocationChange: (id) => {
+                  setSite(id);
+                  setCategory('');
+                },
+                categories: selectedSite?.allowedCategories ?? [],
+                category: selectedCategory ?? '',
+                onCategoryChange: setCategory,
+                ...(device ? { registeredDevice: device.label } : {}),
+                personalUnavailable: Boolean(state && !sites?.length),
+              },
+            }),
       }}
       {...(connected &&
       contactConfirmed &&
