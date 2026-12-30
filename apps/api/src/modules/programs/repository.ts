@@ -2609,3 +2609,43 @@ export function listLearnerRecordShares(
     [input.sessionId, input.digest, input.learnerId],
   );
 }
+
+export interface LearnerRecordShareOptionRow {
+  class_enrollment_id: string;
+  class_id: string;
+  class_title: string;
+  grantee_id: string;
+  grantee_given_name: string;
+  grantee_family_name: string;
+  latest_valid_to: Date;
+}
+
+/** The teachers the learner record could be shared with now, by class. */
+export function listLearnerRecordShareOptions(
+  sql: Sql,
+  input: Command & { learnerId: string },
+) {
+  return sql.query<LearnerRecordShareOptionRow>(
+    `SELECT class_enrollment_id, class_id, class_title, grantee_id,
+            grantee_given_name, grantee_family_name, latest_valid_to
+     FROM becomuna_auth.learner_record_share_options($1,$2,$3)`,
+    [input.sessionId, input.digest, input.learnerId],
+  );
+}
+
+/** The shares in force that learners of one class gave the caller. */
+export function listMyClassRecordShares(
+  sql: Sql,
+  input: Command & { classId: string },
+) {
+  return sql.query<{
+    grant_id: string;
+    learner_id: string;
+    valid_from: Date;
+    valid_to: Date;
+  }>(
+    `SELECT grant_id, learner_id, valid_from, valid_to
+     FROM becomuna_auth.my_class_record_shares($1,$2,$3)`,
+    [input.sessionId, input.digest, input.classId],
+  );
+}

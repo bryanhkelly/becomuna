@@ -939,6 +939,12 @@ void test(
         },
       );
       assert.equal(onlineJoin.response.status, 422);
+      const onlineRun = await client.GET(
+        '/api/v1/class-sessions/{occurrenceId}/online-run',
+        { params: { path: { occurrenceId } } },
+      );
+      assert.equal(onlineRun.response.status, 200);
+      assert.equal(onlineRun.data?.run, null);
       const responseBody = {
         participantId,
         responseId: 'f3000000-0000-4000-8000-000000000015',

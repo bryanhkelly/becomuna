@@ -1,5 +1,8 @@
 import type { Database } from '../../foundation/database.js';
-import { withCommandAttributionBoundary } from '../../foundation/context.js';
+import {
+  requireTeacherWorkspace,
+  withCommandAttributionBoundary,
+} from '../../foundation/context.js';
 import { requireVisibleResult } from '../../foundation/errors.js';
 import { instant } from '../../foundation/http.js';
 import * as repository from './repository.js';
@@ -97,6 +100,59 @@ export function createLearnerRecordSharingService(database: Database) {
               validTo: instant(row.valid_to),
               revokedAt: row.revoked_at ? instant(row.revoked_at) : null,
               state: row.state,
+            })),
+          };
+        },
+      );
+    },
+    /** Only what `share` would accept now, so a form offers nothing else. */
+    options(credential: string, learnerId: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const rows = (
+            await repository.listLearnerRecordShareOptions(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              learnerId,
+            })
+          ).rows;
+          return {
+            items: rows.map((row) => ({
+              classEnrollmentId: row.class_enrollment_id,
+              classId: row.class_id,
+              classTitle: row.class_title,
+              granteeId: row.grantee_id,
+              granteeName: `${row.grantee_given_name} ${row.grantee_family_name}`,
+              latestValidTo: instant(row.latest_valid_to),
+            })),
+          };
+        },
+      );
+    },
+    /** A teacher's own shares in one class, never another teacher's. */
+    mine(credential: string, classId: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await requireTeacherWorkspace(sql, principal, classId);
+          const rows = (
+            await repository.listMyClassRecordShares(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              classId,
+            })
+          ).rows;
+          return {
+            items: rows.map((row) => ({
+              grantId: row.grant_id,
+              learnerId: row.learner_id,
+              validFrom: instant(row.valid_from),
+              validTo: instant(row.valid_to),
             })),
           };
         },

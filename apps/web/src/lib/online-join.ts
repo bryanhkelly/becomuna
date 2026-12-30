@@ -1,40 +1,30 @@
+import { unwrap } from './api.js';
 import type { MeetingSchedule } from './meeting-availability.js';
-
-const storageKey = 'becomuna.online-class-connection';
-
-/**
- * Remembers, for this tab, the class connection made by joining online. Such a
- * connection has no classroom device, so the device check cannot confirm it;
- * the classroom state read from the API does.
- */
-export function rememberOnlineJoin(connectionId: string) {
-  try {
-    window.sessionStorage.setItem(storageKey, connectionId);
-  } catch {
-    // Without storage the page treats the connection as a classroom device.
-  }
-}
-
-export function isOnlineJoin(connectionId: string | null | undefined) {
-  if (!connectionId) return false;
-  try {
-    return window.sessionStorage.getItem(storageKey) === connectionId;
-  } catch {
-    return false;
-  }
-}
+import { useOptionalSdkQuery } from './query.js';
+import { useScopedSdk } from './use-scoped-sdk.js';
+import { useMeetingStatusRefresh } from './use-visible-refresh.js';
 
 /**
- * Whether to offer joining without a pairing code. A blended class also has a
- * room, so a code entered there means the learner is in it.
+ * The running online session the reader may join now, kept current while shown.
+ * The API decides; it names no run to anyone else.
  */
-export function offersOnlineJoin(
-  session: MeetingSchedule | undefined,
-  hasCode: boolean,
-): boolean {
-  if (session?.state !== 'in_progress') return false;
-  return (
-    session.deliveryMode === 'online_live' ||
-    (session.deliveryMode === 'blended' && !hasCode)
+export function useOnlineRun(
+  occurrenceId: string | undefined,
+  schedule?: MeetingSchedule,
+) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  const run = useOptionalSdkQuery(
+    occurrenceId !== undefined,
+    `${scopeKey}:class-session-online-run:${occurrenceId ?? ''}`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/class-sessions/{occurrenceId}/online-run', {
+          headers,
+          signal,
+          params: { path: { occurrenceId: occurrenceId ?? '' } },
+        }),
+      ),
   );
+  useMeetingStatusRefresh(occurrenceId !== undefined, run, schedule, 0);
+  return run;
 }

@@ -179,4 +179,110 @@ export function registerLearnerRecordSharingRoutes(
         request.params.learnerId,
       ),
   );
+
+  app.get(
+    '/api/v1/learners/:learnerId/record-share-options',
+    {
+      schema: {
+        operationId: 'listLearnerRecordShareOptions',
+        tags: ['Programs'],
+        security: bearer,
+        description:
+          'The class teachers the learner record can be shared with now, for the learner or a guardian whose authority covers instruction. latestValidTo is the latest end a share with that teacher may have. Teachers it is already shared with are left out.',
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['learnerId'],
+          properties: { learnerId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items'],
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: [
+                    'classEnrollmentId',
+                    'classId',
+                    'classTitle',
+                    'granteeId',
+                    'granteeName',
+                    'latestValidTo',
+                  ],
+                  properties: {
+                    classEnrollmentId: uuidSchema,
+                    classId: uuidSchema,
+                    classTitle: { type: 'string' },
+                    granteeId: uuidSchema,
+                    granteeName: { type: 'string' },
+                    latestValidTo: instantSchema,
+                  },
+                },
+              },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request) =>
+      service.options(
+        bearerCredential(request.headers.authorization),
+        request.params.learnerId,
+      ),
+  );
+
+  app.get(
+    '/api/v1/classes/:classId/record-shares',
+    {
+      schema: {
+        operationId: 'listMyClassRecordShares',
+        tags: ['Programs'],
+        security: bearer,
+        description:
+          'The learner records in this class that are shared with the caller now, and until when. Shares with other teachers are not included.',
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId'],
+          properties: { classId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items'],
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: ['grantId', 'learnerId', 'validFrom', 'validTo'],
+                  properties: {
+                    grantId: uuidSchema,
+                    learnerId: uuidSchema,
+                    validFrom: instantSchema,
+                    validTo: instantSchema,
+                  },
+                },
+              },
+            },
+          },
+          ...errors,
+          403: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.mine(
+        bearerCredential(request.headers.authorization),
+        request.params.classId,
+      ),
+  );
 }

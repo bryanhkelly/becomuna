@@ -2533,7 +2533,40 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       body: shareBody,
     });
     assert.equal(teacherOnBehalf.response.status, 404);
+    // Who may share is offered exactly the teachers the command accepts.
+    const optionsFor = (learnerId: string) =>
+      client.GET('/api/v1/learners/{learnerId}/record-share-options', {
+        params: { path: { learnerId } },
+      });
+    const mySharesPath = '/api/v1/classes/{classId}/record-shares' as const;
+    const myShares = () =>
+      client.GET(mySharesPath, {
+        params: { path: { classId: linkedClassId } },
+        headers: harborHeaders,
+      });
+    assert.equal((await optionsFor(IDS.outsider)).response.status, 404);
+    assert.deepEqual((await myShares()).data?.items, []);
+    // A guardian whose authority does not cover instruction.
+    await signIn('guardian-a');
+    assert.equal(
+      (await optionsFor('f1000000-0000-4000-8000-000000000029')).response
+        .status,
+      404,
+    );
     await signIn('outsider');
+    const offered = await optionsFor(IDS.outsider);
+    assert.equal(offered.response.status, 200, JSON.stringify(offered.error));
+    const offeredHere = offered.data?.items.filter(
+      (item) => item.classId === linkedClassId,
+    );
+    assert.deepEqual(
+      offeredHere?.map((item) => [item.classEnrollmentId, item.granteeId]),
+      [[enrollmentId, IDS.teacher]],
+    );
+    assert.ok(
+      Date.parse(offeredHere?.[0]?.latestValidTo ?? '') >
+        Date.parse(shareBody.validTo),
+    );
     const notTeacher = await client.POST(shares, {
       ...shareRequest,
       body: {
@@ -2570,7 +2603,34 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     });
     assert.equal(sharedTwice.response.status, 409);
     const shareGrantId = text(shared.data, 'grantId');
+    assert.ok(
+      !(await optionsFor(IDS.outsider)).data?.items.some(
+        (item) => item.classId === linkedClassId,
+      ),
+      'A teacher it is already shared with is not offered.',
+    );
+    // The learner is not a teacher of the class, and neither is one elsewhere.
+    const learnerReads = await client.GET(mySharesPath, {
+      params: { path: { classId: linkedClassId } },
+    });
+    assert.equal(learnerReads.response.status, 404);
+    await signIn('teacher-b');
+    const elsewhere = await client.GET(mySharesPath, {
+      params: { path: { classId: linkedClassId } },
+      headers: { 'X-Becomuna-Organization': IDS.otherOrganization },
+    });
+    assert.equal(elsewhere.response.status, 404);
     await signIn('teacher-a');
+    const heldShares = await myShares();
+    assert.equal(heldShares.response.status, 200);
+    assert.deepEqual(
+      heldShares.data?.items.map((item) => [
+        item.grantId,
+        item.learnerId,
+        item.validTo,
+      ]),
+      [[shareGrantId, IDS.outsider, shared.data?.validTo]],
+    );
     const instructorRoster = await client.GET(
       '/api/v1/classes/{classId}/roster',
       {
@@ -2618,6 +2678,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     assert.ok(
       !revokedRoster.data?.items.some((item) => item.id === enrollmentId),
     );
+    assert.deepEqual((await myShares()).data?.items, []);
     const othersShares = await client.GET(
       '/api/v1/learners/{learnerId}/record-shares',
       { params: { path: { learnerId: IDS.outsider } }, headers: harborHeaders },

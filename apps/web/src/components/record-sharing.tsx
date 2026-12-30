@@ -6,19 +6,14 @@ import {
   Stack,
   StatusBadge,
 } from '@becomuna/brentwood';
+import { useCallback } from 'react';
 import { unwrap } from '../lib/api.js';
-import {
-  useEnrollmentPlacements,
-  useMyProgramEnrollments,
-} from '../lib/enrollment-queries.js';
-import type { ChildClass } from '../lib/family.js';
 import { formatDateTime } from '../lib/format.js';
-import { useMyPeople } from '../lib/person-names.js';
 import { useSdkQuery } from '../lib/query.js';
 import {
-  shareChoices,
   shareEnd,
   shareEndProblem,
+  shareOptionValue,
   type RecordShare,
 } from '../lib/record-sharing.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -50,12 +45,10 @@ function shareDetail(share: RecordShare): string {
 export function RecordSharing({
   learnerId,
   childName,
-  classes,
 }: {
   learnerId: string;
   /** Set when a guardian shares a child's record. */
   childName?: string;
-  classes?: readonly ChildClass[];
 }) {
   const { client, scopeKey } = useScopedSdk();
   const whose = childName ? `${childName}'s` : 'your';
@@ -69,9 +62,21 @@ export function RecordSharing({
         }),
       ),
   );
-  const people = useMyPeople();
-  const placements = useEnrollmentPlacements();
-  const enrollments = useMyProgramEnrollments();
+  const options = useSdkQuery(
+    `${scopeKey}:record-share-options:${learnerId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/learners/{learnerId}/record-share-options', {
+          signal,
+          params: { path: { learnerId } },
+        }),
+      ),
+  );
+  const refetchShares = shares.refetch;
+  const refetchOptions = options.refetch;
+  const refresh = useCallback(async () => {
+    await Promise.all([refetchShares(), refetchOptions()]);
+  }, [refetchShares, refetchOptions]);
   const confirmation = useCommandConfirmation();
   const items = shares.data?.items ?? [];
   // Read again when a share runs out, so the list never shows one as open.
@@ -80,22 +85,9 @@ export function RecordSharing({
       .filter((item) => item.state === 'active')
       .map((item) => Date.parse(item.validTo)),
   );
-  useVisibleRefresh(Number.isFinite(nextEnd), shares.refetch, 60_000, nextEnd);
+  useVisibleRefresh(Number.isFinite(nextEnd), refresh, 60_000, nextEnd);
 
-  const sources = [people, placements, enrollments];
-  const failed = sources.find((source) => source.error != null);
-  const ready = sources.every((source) => source.data) && shares.data;
-  const choices = ready
-    ? shareChoices({
-        learnerId,
-        self: !childName,
-        people: people.data,
-        placements: placements.data?.items ?? [],
-        enrollments: enrollments.data?.items ?? [],
-        ...(classes ? { classes } : {}),
-        shares: items,
-      })
-    : [];
+  const choices = options.data?.items ?? [];
 
   return (
     <Stack gap="relaxed">
@@ -137,7 +129,7 @@ export function RecordSharing({
                         confirmLabel: 'Take back',
                         destructive: true,
                         accepted: 'Access taken back.',
-                        refresh: [shares.refetch],
+                        refresh: [refresh],
                         run: async () =>
                           unwrap(
                             await client.POST(
@@ -157,12 +149,12 @@ export function RecordSharing({
         </RecordList>
       </CollectionState>
       {confirmation.element}
-      {shares.error != null ? null : failed ? (
+      {shares.error != null ? null : options.error != null ? (
         <Notice tone="attention">
           The list of teachers could not be loaded, so nothing new can be shared
           right now.
         </Notice>
-      ) : !ready ? null : choices.length ? (
+      ) : !options.data || !shares.data ? null : choices.length ? (
         <OperationForm
           compact
           // Sharing leaves one teacher fewer to choose, not a new form.
@@ -173,13 +165,16 @@ export function RecordSharing({
               label: 'Teacher',
               type: 'select',
               required: true,
-              options: choices.map(({ value, label }) => ({ value, label })),
+              options: choices.map((option) => ({
+                value: shareOptionValue(option),
+                label: `${option.granteeName}, ${option.classTitle}`,
+              })),
             },
             {
               name: 'until',
               label: 'Share until',
               description:
-                'Up to one year, and no later than the class. Access ends by itself at this time, and you can take it back sooner.',
+                'Up to one year, and no later than the class or the teacher’s time in it. Access ends by itself at this time, and you can take it back sooner.',
               type: 'datetime-local',
               required: true,
               validate: shareEndProblem,
@@ -192,10 +187,10 @@ export function RecordSharing({
               The teacher can see it until {formatDateTime(result.validTo)}.
             </p>
           )}
-          refresh={[shares.refetch]}
+          refresh={[refresh]}
           onSubmit={async (values) => {
             const choice = choices.find(
-              (item) => item.value === values['teacher'],
+              (option) => shareOptionValue(option) === values['teacher'],
             );
             if (!choice) throw new Error('Choose a teacher from the list.');
             return unwrap(
@@ -207,7 +202,10 @@ export function RecordSharing({
                   },
                   body: {
                     granteeId: choice.granteeId,
-                    validTo: shareEnd(formText(values['until'])),
+                    validTo: shareEnd(
+                      formText(values['until']),
+                      choice.latestValidTo,
+                    ),
                     idempotencyKey: values.idempotencyKey,
                   },
                 },
@@ -219,12 +217,7 @@ export function RecordSharing({
         <p>
           {items.some((item) => item.state === 'active')
             ? 'There is no other teacher to share with right now.'
-            : childName &&
-                !enrollments.data?.items.some(
-                  (item) => item.personId === learnerId,
-                )
-              ? `Your relationship does not let you see ${childName}'s enrollments, so no teacher can be listed. Ask the school to add enrollment.`
-              : `There is no teacher to share with yet. A teacher of one of ${whose} current classes appears here.`}
+            : `There is no teacher to share with yet. A teacher of one of ${whose} current classes appears here.`}
         </p>
       )}
     </Stack>

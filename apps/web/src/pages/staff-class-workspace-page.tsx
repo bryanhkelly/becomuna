@@ -36,6 +36,7 @@ import { ClassAssessmentsTab } from '../components/class-assessments-tab.js';
 import { useDirectoryOrganization } from '../lib/directory-organization.js';
 import { usePersonPageOrganization } from '../lib/person-names.js';
 import { useOptionalSdkQuery, useSdkQuery } from '../lib/query.js';
+import { useSharedRecords } from '../lib/shared-records.js';
 import { matchesGradebookFilter } from '../lib/work-queues.js';
 import { useState } from 'react';
 import { useClassRubrics } from '../lib/use-rubrics.js';
@@ -184,6 +185,7 @@ export function StaffClassWorkspacePage() {
         { maxPages: 4, signal },
       ),
   );
+  const shared = useSharedRecords(classId, canTeach && view === 'roster');
   const assignments = useOptionalSdkQuery(
     canTeach && view === 'assignments',
     staffAssignmentsKey(scopeKey, classId),
@@ -430,6 +432,7 @@ export function StaffClassWorkspacePage() {
               <ClassRosterPanel
                 classId={classId}
                 roster={roster}
+                shared={shared}
                 personPageOrganization={personPageOrganization}
               />
               {canTeach && selectedTab === 'roster' ? (

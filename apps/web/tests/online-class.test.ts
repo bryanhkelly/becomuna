@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { onlineClassSession } from '../src/lib/online-class.js';
-import { offersOnlineJoin } from '../src/lib/online-join.js';
+import {
+  offersOnlineJoin,
+  onlineClassSession,
+} from '../src/lib/online-class.js';
 
 const at = Date.parse('2026-12-30T12:30:00.000Z');
 const session = (id: string, from: string, to: string, more = {}) => ({
@@ -45,21 +47,16 @@ void test('sessions that are not online, cancelled or over are not offered', () 
 });
 
 void test('joining without a code needs a running online or blended session', () => {
-  const running = (deliveryMode: string) => ({
+  const run = (deliveryMode: 'online_live' | 'blended') => ({
+    runId: 'run',
     deliveryMode,
-    state: 'in_progress',
+    connectionId: null,
   });
-  assert.equal(offersOnlineJoin(running('online_live'), true), true);
-  assert.equal(offersOnlineJoin(running('blended'), false), true);
+  assert.equal(offersOnlineJoin(run('online_live'), true), true);
+  assert.equal(offersOnlineJoin(run('blended'), false), true);
   // Someone in the room of a blended class pairs with the code instead.
-  assert.equal(offersOnlineJoin(running('blended'), true), false);
-  assert.equal(offersOnlineJoin(running('facilitated'), false), false);
-  assert.equal(
-    offersOnlineJoin(
-      { deliveryMode: 'online_live', state: 'scheduled' },
-      false,
-    ),
-    false,
-  );
+  assert.equal(offersOnlineJoin(run('blended'), true), false);
+  // The API names no run to someone who cannot join.
+  assert.equal(offersOnlineJoin(null, false), false);
   assert.equal(offersOnlineJoin(undefined, false), false);
 });

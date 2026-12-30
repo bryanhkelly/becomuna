@@ -2767,6 +2767,16 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0271-reopened-work-is-not-outstanding and recorded its artifact checksum",
       "skippedMessage": "skipped 0271-reopened-work-is-not-outstanding; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0272-join-and-share-reads",
+      "sql": "0272-join-and-share-reads.sql",
+      "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
+      "schemaSha256": "4cac75d618bd129a51967aea32a3813a6c19a8b5293cc5de74b2016c40eff507",
+      "artifact": "../forward/0272-join-and-share-reads.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0272-join-and-share-reads and recorded its artifact checksum",
+      "skippedMessage": "skipped 0272-join-and-share-reads; recorded checksum matches the forward artifact"
     }
   ]
 }

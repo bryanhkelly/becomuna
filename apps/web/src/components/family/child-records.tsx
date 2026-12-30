@@ -20,7 +20,7 @@ import {
 } from '../../lib/credential-sharing.js';
 import { ShareLinkActions } from '../share-actions.js';
 import { useCredentialDownload } from '../../lib/credential-download.js';
-import { type ChildClass, type ChildSection } from '../../lib/family.js';
+import { type ChildSection } from '../../lib/family.js';
 import { reportCardPeriods } from '../../lib/learner-record-presentation.js';
 import {
   useChildRecordPrograms,
@@ -382,7 +382,6 @@ export function ChildRecords({
   acting,
   mayReadAttendance,
   mayShare,
-  classes,
   mayRequest,
   section,
   onSection,
@@ -393,7 +392,6 @@ export function ChildRecords({
   acting: boolean;
   mayReadAttendance: boolean;
   mayShare: boolean;
-  classes: readonly ChildClass[];
   mayRequest: boolean;
   section: ChildSection;
   onSection: (section: ChildSection) => void;
@@ -543,11 +541,7 @@ export function ChildRecords({
             {...disclosure('sharing')}
           >
             {section !== 'sharing' ? null : mayShare ? (
-              <RecordSharing
-                learnerId={learnerId}
-                childName={childName}
-                classes={classes}
-              />
+              <RecordSharing learnerId={learnerId} childName={childName} />
             ) : (
               <p>
                 Your relationship with {childName} does not cover instruction.

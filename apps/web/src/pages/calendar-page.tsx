@@ -84,6 +84,8 @@ import {
   type MeetingAvailability,
 } from '../lib/meeting-availability.js';
 import { roomNotOpen } from '../lib/online-class.js';
+import { classroomJoinPathForRun } from '../lib/classroom-code.js';
+import { useOnlineRun } from '../lib/online-join.js';
 import { useSessionMeeting } from '../lib/session-meeting.js';
 import { recordPath } from '../lib/record-routes.js';
 import { isPersonalContext } from '../lib/personal-context.js';
@@ -745,6 +747,7 @@ export function CalendarPage() {
     openedOnlineClass?.id,
     openedOnlineClass,
   );
+  const classRun = useOnlineRun(openedOnlineClass?.id, openedOnlineClass);
   const openedOrganizationEventId =
     openedRecord?.kind === 'account'
       ? (openedRecord.organizationEventId ?? null)
@@ -970,21 +973,40 @@ export function CalendarPage() {
   ): CalendarEntryDetail {
     const room = classMeeting.data;
     const { classId } = event;
-    if (!availability.canJoin || !room?.canJoin || room.meetingKind === 'none')
+    const live = availability.canJoin ? classRun.data?.run : undefined;
+    if (live)
+      return {
+        actionsLabel: 'Online class',
+        actions: [
+          {
+            id: 'join',
+            label: 'Join class',
+            onSelect: () => void navigate(classroomJoinPathForRun(live.runId)),
+          },
+        ],
+      };
+    const failure = classRun.error ?? classMeeting.error;
+    const checked = classRun.data || classRun.error != null;
+    if (
+      !availability.canJoin ||
+      !checked ||
+      !room?.canJoin ||
+      room.meetingKind === 'none'
+    )
       return {
         facts: [
           {
             label: 'Online class',
             value:
               availability.message ??
-              (classMeeting.error != null
+              (failure != null
                 ? requestErrorMessage(
-                    classMeeting.error,
-                    'The online room could not be checked.',
+                    failure,
+                    'The online class could not be checked.',
                   )
-                : room
+                : room && checked
                   ? roomNotOpen
-                  : 'Checking the online room.'),
+                  : 'Checking the online class.'),
           },
         ],
       };

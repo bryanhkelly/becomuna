@@ -150,3 +150,41 @@ void test('roster filters do not hide the bounded-read warning or claim there ar
   assert.ok(view.getByText('Ada Lovelace'));
   assert.ok(view.getByText('Grace Hopper'));
 });
+
+void test('a learner who shares with the teacher shows until when', () => {
+  const learner = (id: string, givenName: string) => ({
+    id: `roster-${id}`,
+    personId: id,
+    givenName,
+    familyName: 'Learner',
+    state: 'active',
+    creditMode: 'credit',
+  });
+  const screen = (failed: boolean) => (
+    <MemoryRouter>
+      <ClassRosterPanel
+        classId="class-1"
+        shared={{
+          failed,
+          until: new Map(failed ? [] : [['ada', '2027-02-01T12:00:00.000Z']]),
+        }}
+        roster={{
+          loading: false,
+          refetch: () => Promise.resolve(),
+          error: undefined,
+          data: {
+            nextCursor: null,
+            items: [learner('ada', 'Ada'), learner('ben', 'Ben')],
+          },
+        }}
+      />
+    </MemoryRouter>
+  );
+  const view = render(screen(false));
+  const shown = view.getAllByText(/^Shared with you until /);
+  assert.equal(shown.length, 1);
+  assert.match(shown[0]?.closest('li')?.textContent ?? '', /Ada Learner/);
+  view.rerender(screen(true));
+  assert.equal(view.queryByText(/^Shared with you until /), null);
+  assert.ok(view.getByText(/could not be loaded/));
+});

@@ -735,6 +735,38 @@ export function createInstructionService(database: Database) {
         },
       );
     },
+    /** Null unless `joinOnlineSession` would let the caller in now. */
+    joinableOnlineRun(credential: string, occurrenceId: string) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'occurrence',
+            occurrenceId,
+          );
+          const run = (
+            await repository.joinableOnlineRun(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              occurrenceId,
+            })
+          ).rows[0];
+          return {
+            run: run
+              ? {
+                  runId: run.run_id,
+                  deliveryMode: run.delivery_mode,
+                  connectionId: run.connection_id,
+                }
+              : null,
+          };
+        },
+      );
+    },
     joinOnlineSession(
       credential: string,
       runId: string,
@@ -808,14 +840,16 @@ export function createInstructionService(database: Database) {
             'connection',
             connectionId,
           );
-          const result = await repository.heartbeatDevice(sql, {
+          const input = {
             sessionId: principal.sessionId,
             digest: principal.digest,
             connectionId,
-          });
-          return {
-            connectionId: instructionReceipt(result.rows[0]?.id, connectionId),
           };
+          const online = await repository.heartbeatOnline(sql, input);
+          const id =
+            online.rows[0]?.id ??
+            (await repository.heartbeatDevice(sql, input)).rows[0]?.id;
+          return { connectionId: instructionReceipt(id, connectionId) };
         },
       );
     },

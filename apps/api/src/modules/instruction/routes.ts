@@ -2662,6 +2662,58 @@ export function registerInstructionDeliveryRoutes(
     },
   );
 
+  app.get(
+    '/api/v1/class-sessions/:occurrenceId/online-run',
+    {
+      schema: {
+        operationId: 'getJoinableOnlineRun',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        description:
+          'The running online or blended session the calling learner can join now, with their open connection when they have already joined. run is null for anyone who cannot join.',
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['occurrenceId'],
+          properties: { occurrenceId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['run'],
+            properties: {
+              run: {
+                type: 'object',
+                nullable: true,
+                additionalProperties: false,
+                required: ['runId', 'deliveryMode', 'connectionId'],
+                properties: {
+                  runId: uuidSchema,
+                  deliveryMode: {
+                    type: 'string',
+                    enum: ['online_live', 'blended'],
+                  },
+                  connectionId: { ...uuidSchema, nullable: true },
+                },
+              },
+            },
+          },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      return service.joinableOnlineRun(
+        bearerCredential(request.headers.authorization),
+        request.params.occurrenceId,
+      );
+    },
+  );
+
   app.post(
     '/api/v1/class-runs/:runId/online-connections',
     {

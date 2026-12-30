@@ -17,13 +17,8 @@ import {
   isClassroomId,
   parseClassroomCode,
 } from '../lib/classroom-code.js';
-import { loadClassSchedule } from '../lib/learner-data.js';
-import {
-  isOnlineJoin,
-  offersOnlineJoin,
-  rememberOnlineJoin,
-} from '../lib/online-join.js';
-import { useOptionalSdkQuery } from '../lib/query.js';
+import { offersOnlineJoin } from '../lib/online-class.js';
+import { useOnlineRun } from '../lib/online-join.js';
 import {
   type ClassroomState,
   useClassroomState,
@@ -105,7 +100,7 @@ export function ClassroomConnectPage() {
 }
 
 function ClassroomConnect() {
-  const { client, context, headers, scopeKey } = useScopedSdk();
+  const { client, headers } = useScopedSdk();
   const location = useLocation();
   const navigate = useNavigate();
   const [code, setCode] = useState(() =>
@@ -152,27 +147,13 @@ function ClassroomConnect() {
     confirmed: boolean;
   }>();
   const ended = state?.state === 'ended' || state?.state === 'cancelled';
-  const joinedOnline = isOnlineJoin(connectionId);
-  const contactConfirmed = joinedOnline
-    ? connected && !classroom.error
-    : Boolean(connectionId) &&
-      heartbeat?.connectionId === connectionId &&
-      heartbeat?.confirmed === true;
+  const contactConfirmed =
+    Boolean(connectionId) &&
+    heartbeat?.connectionId === connectionId &&
+    heartbeat?.confirmed === true;
   const waiting = state?.state === 'running' && !connected ? state : undefined;
-  const schedule = useOptionalSdkQuery(
-    waiting !== undefined,
-    `${scopeKey}:class:${waiting?.classId ?? ''}:schedule`,
-    (signal) =>
-      loadClassSchedule(
-        { api: context, client },
-        waiting?.classId ?? '',
-        signal,
-      ),
-  );
-  const session = schedule.data?.items.find(
-    (item) => item.id === waiting?.occurrenceId,
-  );
-  const online = offersOnlineJoin(session, code.trim() !== '');
+  const { data: joinable } = useOnlineRun(waiting?.occurrenceId);
+  const online = offersOnlineJoin(joinable?.run, code.trim() !== '');
   const connectionState: ClassroomConnectionState = ended
     ? { kind: 'ended', detail: 'This session has ended.' }
     : classroom.error
@@ -184,21 +165,17 @@ function ClassroomConnect() {
       : connected
         ? {
             kind: 'connected',
-            roomLabel: joinedOnline
-              ? 'You joined this class online.'
-              : 'You are connected to the classroom.',
-            observedLabel: joinedOnline
-              ? 'Activities and chat are open.'
-              : contactConfirmed
-                ? 'Recent device contact confirmed.'
-                : 'Checking device contact and policy. Activities are paused until confirmed.',
+            roomLabel: 'You are connected to the classroom.',
+            observedLabel: contactConfirmed
+              ? 'Recent device contact confirmed.'
+              : 'Checking device contact and policy. Activities are paused until confirmed.',
           }
         : runId && !state && classroom.loading
           ? { kind: 'checking' }
           : { kind: 'not-connected' };
 
   useEffect(() => {
-    if (!connectionId || joinedOnline) return;
+    if (!connectionId) return;
     const controller = new AbortController();
     let timer: number | undefined;
     let expiry: number | undefined;
@@ -266,7 +243,7 @@ function ClassroomConnect() {
       window.removeEventListener('offline', offline);
       document.removeEventListener('visibilitychange', recover);
     };
-  }, [client, connectionId, headers, joinedOnline]);
+  }, [client, connectionId, headers]);
   const ready =
     Boolean(parsed && state?.participantId && state.state === 'running') &&
     parsed?.occurrenceId === state?.occurrenceId &&
@@ -376,14 +353,13 @@ function ClassroomConnect() {
         : { identity, connectionId: requestId(), clientId: requestId() };
     setAttempt(next);
     try {
-      const joined = unwrap(
+      unwrap(
         await client.POST('/api/v1/class-runs/{runId}/online-connections', {
           headers,
           params: { path: { runId: waiting.runId } },
           body: { connectionId: next.connectionId, clientId: next.clientId },
         }),
       );
-      rememberOnlineJoin(joined.connectionId);
       setCode('');
       setAttempt(undefined);
       setNotice('You joined the class.');
@@ -466,7 +442,7 @@ function ClassroomConnect() {
         ...(online
           ? {
               codeHint:
-                session?.deliveryMode === 'blended'
+                joinable?.run?.deliveryMode === 'blended'
                   ? 'Joining online needs no code. In the room, enter the pairing code instead.'
                   : 'This class is online. You can join without a code.',
             }

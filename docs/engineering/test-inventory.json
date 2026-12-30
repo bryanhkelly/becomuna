@@ -420,6 +420,13 @@
       "note": "Record search returns only records whose page the person may open; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/join_and_share_reads.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "The sharing and online session reads offer exactly what the 0270 commands accept; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/program_rules.sql",
       "layer": "database_integrity",
       "disposition": "keep",

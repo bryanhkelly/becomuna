@@ -62,6 +62,8 @@ const [ADA, CLASS, PLACEMENT, TEACHER, GRANT, RUN, SESSION] = [
   id(6),
   id(7),
 ] as const;
+/** The connection the API names, whatever id the page asked for. */
+const CONNECTION = '99999999-0000-4000-8000-000000000001';
 const hours = (count: number) =>
   new Date(Date.now() + count * 3_600_000).toISOString();
 
@@ -136,49 +138,17 @@ const share = (state: 'active' | 'expired' | 'revoked') => ({
   revokedAt: state === 'revoked' ? hours(-1) : null,
   state,
 });
+const option = {
+  classEnrollmentId: PLACEMENT,
+  classId: CLASS,
+  classTitle: 'Algebra',
+  granteeId: TEACHER,
+  granteeName: 'Tia Teacher',
+  latestValidTo: hours(72),
+};
+const optionsKey = `GET /learners/${ADA}/record-share-options`;
 const sharingReads = {
-  'GET /me/people': () =>
-    Response.json({
-      truncated: false,
-      circles: [
-        {
-          kind: 'class',
-          id: CLASS,
-          label: 'Algebra',
-          people: [
-            {
-              personId: TEACHER,
-              givenName: 'Tia',
-              familyName: 'Teacher',
-              preferredName: null,
-              relationship: 'teacher',
-              context: null,
-              messageClassId: CLASS,
-              shared: null,
-            },
-          ],
-        },
-      ],
-    }),
-  'GET /enrollments': () =>
-    Response.json({
-      items: [
-        {
-          enrollmentId: id(9),
-          deploymentId: id(8),
-          classEnrollmentId: PLACEMENT,
-          classId: CLASS,
-          state: 'active',
-          creditMode: 'credit',
-        },
-      ],
-      nextCursor: null,
-    }),
-  'GET /me/program-enrollments': () =>
-    Response.json({
-      items: [{ enrollmentId: id(9), personId: ADA }],
-      nextCursor: null,
-    }),
+  [optionsKey]: () => Response.json({ items: [option] }),
 };
 const listKey = `GET /learners/${ADA}/record-shares`;
 
@@ -187,6 +157,10 @@ void test('a learner shares with a teacher until a time, then takes it back', as
   const { view, calls } = open(<RecordSharing learnerId={ADA} />, {
     ...sharingReads,
     [listKey]: () => Response.json({ items: shares }),
+    [optionsKey]: () =>
+      Response.json({
+        items: shares.some((item) => item.state === 'active') ? [] : [option],
+      }),
     [`POST /class-enrollments/${PLACEMENT}/record-shares`]: () => {
       const made = share('active');
       shares = [made];
@@ -207,6 +181,12 @@ void test('a learner shares with a teacher until a time, then takes it back', as
   await view.findByText('Choose a date still to come.');
   assert.equal(calls.filter((call) => call.key.startsWith('POST')).length, 0);
 
+  // Later than this teacher's time in the class allows.
+  fireEvent.change(until, { target: { value: hours(200).slice(0, 16) } });
+  fireEvent.click(view.getByRole('button', { name: 'Share record' }));
+  await view.findByText(/Choose a time no later than/);
+  assert.equal(calls.filter((call) => call.key.startsWith('POST')).length, 0);
+
   fireEvent.change(until, { target: { value: hours(48).slice(0, 16) } });
   fireEvent.click(view.getByRole('button', { name: 'Share record' }));
   const takeBack = await view.findByRole('button', {
@@ -224,6 +204,7 @@ void test('a learner shares with a teacher until a time, then takes it back', as
   fireEvent.click(takeBack);
   fireEvent.click(await view.findByRole('button', { name: 'Take back' }));
   await view.findByText('Taken back');
+  await view.findByRole('button', { name: 'Share record' });
   assert.equal(view.queryByRole('button', { name: /^Take back access/ }), null);
 });
 
@@ -241,12 +222,13 @@ void test('someone the API refuses sees no sharing controls', async () => {
   const { view } = open(<RecordSharing learnerId={ADA} childName="Theo" />, {
     ...sharingReads,
     [listKey]: () => problem(404, 'not_found'),
+    [optionsKey]: () => problem(404, 'not_found'),
   });
   await view.findByText(/Not available/);
   assert.equal(view.queryByRole('button', { name: 'Share record' }), null);
 });
 
-const live = {
+const session = {
   id: SESSION,
   title: 'Live algebra',
   deliveryMode: 'online_live',
@@ -254,7 +236,18 @@ const live = {
   startsAt: hours(-1),
   endsAt: hours(1),
 };
+const onlineRun = (connectionId: string | null = null) => ({
+  [`GET /class-sessions/${SESSION}/online-run`]: () =>
+    Response.json({
+      run: { runId: RUN, deliveryMode: 'online_live', connectionId },
+    }),
+});
+const noRun = {
+  [`GET /class-sessions/${SESSION}/online-run`]: () =>
+    Response.json({ run: null }),
+};
 const meeting = (meetingKind: string, canJoin: boolean) => ({
+  ...noRun,
   [`GET /class-sessions/${SESSION}/meeting`]: () =>
     Response.json({
       occurrenceId: SESSION,
@@ -265,11 +258,24 @@ const meeting = (meetingKind: string, canJoin: boolean) => ({
     }),
 });
 
-void test('Join class shows only when the API says the room can be joined', async () => {
+void test('Join class leads to the live class, else to its room, else says so', async () => {
   let opened = 0;
   const panel = (
-    <OnlineClassPanel sessions={[live]} onOpenRoom={() => (opened += 1)} />
+    <OnlineClassPanel sessions={[session]} onOpenRoom={() => (opened += 1)} />
   );
+  const live = open(panel, { ...meeting('native', true), ...onlineRun() }).view;
+  assert.equal(
+    (await live.findByRole('link', { name: 'Join class' })).getAttribute(
+      'href',
+    ),
+    `/learning/classroom-connect?run=${RUN}`,
+  );
+  fireEvent.click(await live.findByRole('button', { name: 'Open video' }));
+  assert.equal(opened, 1);
+  opened = 0;
+  cleanup();
+  clearQueryCache();
+
   const ready = open(panel, meeting('native', true)).view;
   fireEvent.click(await ready.findByRole('button', { name: 'Join class' }));
   assert.equal(opened, 1);
@@ -277,14 +283,20 @@ void test('Join class shows only when the API says the room can be joined', asyn
   clearQueryCache();
 
   const closed = open(panel, meeting('none', false)).view;
-  await closed.findByText(/no online room you can join yet/);
+  await closed.findByText(/nothing online you can join yet/);
   assert.equal(closed.queryByRole('button', { name: 'Join class' }), null);
+  assert.equal(closed.queryByRole('link', { name: 'Join class' }), null);
   cleanup();
 
   const upcoming = open(
     <OnlineClassPanel
       sessions={[
-        { ...live, state: 'scheduled', startsAt: hours(1), endsAt: hours(2) },
+        {
+          ...session,
+          state: 'scheduled',
+          startsAt: hours(1),
+          endsAt: hours(2),
+        },
       ]}
       onOpenRoom={() => undefined}
     />,
@@ -292,7 +304,7 @@ void test('Join class shows only when the API says the room can be joined', asyn
   );
   await upcoming.view.findByText(/^Starts /);
   assert.equal(
-    upcoming.calls.some((call) => call.key.endsWith('/meeting')),
+    upcoming.calls.some((call) => /meeting|online-run/.test(call.key)),
     false,
   );
 });
@@ -316,14 +328,16 @@ void test('an enrolled learner joins a running online class without a code', asy
           activities: [],
           playback: null,
         }),
-      [`GET /classes/${CLASS}/schedule`]: () =>
-        Response.json({ items: [live], nextCursor: null }),
+      ...onlineRun(),
+      [`POST /session-device-connections/${CONNECTION}/heartbeat`]: () =>
+        Response.json({ connectionId: CONNECTION }),
       [`POST /class-runs/${RUN}/online-connections`]: (body) => {
         if (refuse) {
           refuse = false;
           return problem(503, 'unavailable');
         }
-        connectionId = String(body['connectionId']);
+        assert.ok(body['connectionId']);
+        connectionId = CONNECTION;
         return Response.json({
           connectionId,
           runId: RUN,
@@ -343,15 +357,11 @@ void test('an enrolled learner joins a running online class without a code', asy
     ),
   );
   fireEvent.click(view.getByRole('button', { name: 'Join class' }));
-  await view.findByText('You joined this class online.');
+  await view.findByText('You are connected to the classroom.');
+  await view.findByText('Recent device contact confirmed.');
   const joins = calls.filter((call) =>
     call.key.endsWith('/online-connections'),
   );
   assert.equal(joins.length, 2);
   assert.deepEqual(joins[0]?.body, joins[1]?.body);
-  // It has no classroom device, so none is checked.
-  assert.equal(
-    calls.some((call) => call.key.endsWith('/heartbeat')),
-    false,
-  );
 });

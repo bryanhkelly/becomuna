@@ -647,6 +647,23 @@ void test(
         );
         assert.equal(unjoined.response.status, 200);
         assert.equal(unjoined.data?.items.length, 0);
+        // The session names its run to Ada, who can join, and not to others.
+        const onlineRun = () =>
+          client.GET('/api/v1/class-sessions/{occurrenceId}/online-run', {
+            headers,
+            params: { path: { occurrenceId } },
+          });
+        const offeredRun = await onlineRun();
+        assert.equal(
+          offeredRun.response.status,
+          200,
+          JSON.stringify(offeredRun.error),
+        );
+        assert.deepEqual(offeredRun.data?.run, {
+          runId,
+          deliveryMode: 'online_live',
+          connectionId: null,
+        });
         // Ada joins the online session; the join opens the session chat.
         const joinPath = { params: { path: { runId } }, headers };
         const joinBody = {
@@ -679,7 +696,36 @@ void test(
           },
         );
         assert.equal(secondClient.response.status, 409);
+        assert.equal(
+          (await onlineRun()).data?.run?.connectionId,
+          joinBody.connectionId,
+        );
+        // The connection has no classroom device and still reports contact.
+        const heartbeat = () =>
+          client.POST(
+            '/api/v1/session-device-connections/{connectionId}/heartbeat',
+            {
+              headers,
+              params: { path: { connectionId: joinBody.connectionId } },
+            },
+          );
+        const contact = await heartbeat();
+        assert.equal(
+          contact.response.status,
+          200,
+          JSON.stringify(contact.error),
+        );
+        assert.equal(
+          psql(
+            `SELECT count(*) FROM session_device_connections
+              WHERE id='${joinBody.connectionId}' AND last_contact_at IS NOT NULL`,
+          ).trim(),
+          '1',
+        );
         await signIn('learner-b');
+        // Learner B is not in the class: no run, and no contact for Ada's connection.
+        assert.equal((await onlineRun()).data?.run ?? null, null);
+        assert.equal((await heartbeat()).response.status, 404);
         const notEnrolled = await client.POST(
           '/api/v1/class-runs/{runId}/online-connections',
           {

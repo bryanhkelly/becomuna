@@ -4,6 +4,7 @@ import {
   Field,
   Inline,
   Input,
+  Notice,
   Panel,
   Select,
 } from '@becomuna/brentwood';
@@ -11,7 +12,9 @@ import { CollectionState } from './collection-state.js';
 import { useState } from 'react';
 import type { paths } from '@becomuna/sdk';
 import { PersonRecordLinks } from './person-record-links.js';
+import { formatDateTime } from '../lib/format.js';
 import type { QueryResult } from '../lib/query.js';
+import type { SharedRecords } from '../lib/shared-records.js';
 
 type Roster =
   paths['/api/v1/classes/{classId}/roster']['get']['responses'][200]['content']['application/json'];
@@ -19,11 +22,14 @@ type Roster =
 export function ClassRosterPanel({
   classId,
   roster,
+  shared,
   personPageOrganization,
 }: {
   classId: string;
   /** From `usePersonPageOrganization`, to open the pages the viewer can. */
   personPageOrganization?: (personId: string) => string | undefined;
+  /** From `useSharedRecords`, for the class's own teachers. */
+  shared?: SharedRecords;
   roster: Pick<
     QueryResult<Roster & { complete?: boolean }>,
     'data' | 'loading' | 'error' | 'refetch'
@@ -98,12 +104,23 @@ export function ClassRosterPanel({
         {items.length > 0 && matches.length === 0 ? (
           <EmptyState title="No matching learners in the loaded roster" />
         ) : null}
+        {shared?.failed ? (
+          <Notice tone="attention">
+            Which records are shared with you could not be loaded.
+          </Notice>
+        ) : null}
         <ul className="workspace-list">
           {matches.map((item) => (
             <li key={item.id}>
               <strong>{`${item.givenName} ${item.familyName}`}</strong>
               <span>{item.state}</span>
               <small>{item.creditMode}</small>
+              {shared?.until.has(item.personId) ? (
+                <small>
+                  Shared with you until{' '}
+                  {formatDateTime(shared.until.get(item.personId))}
+                </small>
+              ) : null}
               <PersonRecordLinks
                 personId={item.personId}
                 classId={classId}

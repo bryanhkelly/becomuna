@@ -1119,6 +1119,22 @@ export function pairPersonalDevice(
   );
 }
 
+/** The running online session the caller may join, if there is one. */
+export function joinableOnlineRun(
+  sql: Sql,
+  input: { sessionId: string; digest: string; occurrenceId: string },
+) {
+  return sql.query<{
+    run_id: string;
+    delivery_mode: string;
+    connection_id: string | null;
+  }>(
+    `SELECT run_id, delivery_mode, connection_id
+     FROM becomuna_auth.instruction_joinable_online_run($1,$2,$3)`,
+    [input.sessionId, input.digest, input.occurrenceId],
+  );
+}
+
 /** An enrolled learner joins a running online session from a client. */
 export function joinOnlineSession(
   sql: Sql,
@@ -1193,6 +1209,20 @@ export function controlClassroomMedia(
       input.eventId,
       input.requestId,
     ],
+  );
+}
+
+/**
+ * Contact from a connection made by joining online. The id is null when the
+ * connection belongs to a classroom device, which `heartbeatDevice` checks.
+ */
+export function heartbeatOnline(
+  sql: Sql,
+  input: { sessionId: string; digest: string; connectionId: string },
+) {
+  return sql.query<{ id: string | null }>(
+    'SELECT becomuna_auth.instruction_online_heartbeat($1,$2,$3) AS id',
+    [input.sessionId, input.digest, input.connectionId],
   );
 }
 
