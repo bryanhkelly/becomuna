@@ -185,7 +185,10 @@ export async function runJoinAndShareJourney({
   const classPath = `/learning/classes/${classId}`;
   const join = own.getByRole('button', { name: 'Join class', exact: true });
   await visit(learner, classPath);
-  await own.getByText(/nothing online you can join yet/).waitFor();
+  await own
+    .getByRole('region', { name: 'Online class' })
+    .getByText(/nothing online you can join yet/)
+    .waitFor();
   assert.equal(await join.count(), 0);
   const calendarPath = `/calendar/learning/${sessionId}`;
   await visit(learner, calendarPath);
