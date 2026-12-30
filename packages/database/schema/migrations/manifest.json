@@ -2561,15 +2561,26 @@
       "skippedMessage": "skipped 0251-notifications-name-the-learner; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0252-study-group-policy-text",
-      "sql": "0252-study-group-policy-text.sql",
-      "modelSha256": "20236b0b3ccf4f230c0822e1cca48e7faae025bf92c6e0e9a2f7a572318fad40",
-      "schemaSha256": "2f28ed643eeb54d33efbd902bc59cd6eb64941a4a510677b81d6ec6633a7b5d0",
-      "artifact": "../forward/0252-study-group-policy-text.sql",
+      "version": "0252-parent-email-and-full-name-search",
+      "sql": "0252-parent-email-and-full-name-search.sql",
+      "modelSha256": "87a430c76fd5c28d148096b5ce9fa6452571fd4777ed34af60f1728ade31a540",
+      "schemaSha256": "90e1f2938e8529d5daeda726549f4eecbfa81d555647c3ec5b78d01face95a37",
+      "artifact": "../forward/0252-parent-email-and-full-name-search.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0252-study-group-policy-text and recorded its artifact checksum",
-      "skippedMessage": "skipped 0252-study-group-policy-text; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0252-parent-email-and-full-name-search and recorded its artifact checksum",
+      "skippedMessage": "skipped 0252-parent-email-and-full-name-search; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0253-study-group-policy-text",
+      "sql": "0253-study-group-policy-text.sql",
+      "modelSha256": "52c0baee357aee3efbd1b75e1a1559434a100736ca224fd73765de12fae7a505",
+      "schemaSha256": "3f6a2e1e6d36038bd039711db093df6a8a392847d6e716c014fc363da7d8e9c8",
+      "artifact": "../forward/0253-study-group-policy-text.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0253-study-group-policy-text and recorded its artifact checksum",
+      "skippedMessage": "skipped 0253-study-group-policy-text; recorded checksum matches the forward artifact"
     }
   ]
 }

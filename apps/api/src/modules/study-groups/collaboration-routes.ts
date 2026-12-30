@@ -502,7 +502,7 @@ export function createStudyGroupCollaborationService(database: Database) {
           'study-group-guardian-consent',
           body.idempotencyKey,
         );
-        // Until 0252 is applied, a policy is only a name.
+        // Until 0253 is applied, a policy is only a name.
         const agreesToText = await policyTextAvailable(sql);
         await command(
           sql,

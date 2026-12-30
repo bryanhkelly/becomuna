@@ -21,14 +21,18 @@ Date: 2026-12-30. Product-owner directed: ask for a birthday, have a child under
 
 ## Limitations
 
-- Between the API release and the migration, account sign-up and My Family's requests answer with an error. Registration by adults is unaffected.
+- Between the API release and the migration, a few minutes, account sign-up and My Family's requests answered with an error.
 - An emailed approval shows control of an address. Stronger proof that the person is a parent can be added at the parent's decision; whether the law of a given place requires it needs legal advice.
 - A teenager cannot correct a mistyped parent's email from their own account yet.
 - Only a birth date the person or their parent gave makes someone a minor here. A learner a school added keeps the school's own rules.
 
+## Primary
+
+`0250-child-and-teen-accounts` was applied to primary `becomuna_v1` at 2026-12-30 04:12:52 UTC, after `0249-alerts-name-the-sender` and with API release `dc2bacd0` live, as the product owner authorized ("Yes yes"). The artifact checksum was verified in the same transaction. The ledger read back 250 rows (model `87a430c76fd5c28d148096b5ce9fa6452571fd4777ed34af60f1728ade31a540`, schema `94e444f4b409ac5195b7eaca97df3f1c438a41db794e4e5a88b54cba676b8ae2`), the eight triggers exist, and the application role cannot read either table. The live API reports ready, refuses the new reads without a sign-in and refuses a sign-up by someone under 13.
+
 ## Remaining work
 
-- Apply `0250` to primary after `0249-alerts-name-the-sender`, with the product owner's authorization, once its API release is live.
+- Let a teenager correct a mistyped parent's email: `0252-parent-email-and-full-name-search`.
 
 ## References
 
