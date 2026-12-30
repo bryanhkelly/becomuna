@@ -8,6 +8,7 @@ import {
   Input,
   Notice,
   Panel,
+  Select,
   Stack,
   UnsavedChangesNotice,
 } from '@becomuna/brentwood';
@@ -15,8 +16,13 @@ import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { formatDate } from '../lib/format.js';
-import { gradeNumber } from '../lib/grading.js';
 import {
+  currentGradeLabel,
+  gradeNumber,
+  type GradeBreakdown,
+} from '../lib/grading.js';
+import {
+  pointsWork,
   scoreCell,
   scoreChanges,
   scoreKey,
@@ -36,17 +42,26 @@ type Result =
   paths[typeof resultsPath]['get']['responses'][200]['content']['application/json']['items'][number];
 
 const COLUMNS = 6;
+const CURRENT = 'current-grade';
 
-/** Scores for several pieces of work at once, saved together. */
+/** Every learner's work side by side, with scores typed and saved together. */
 export function ClassScoreGrid({
   classId,
-  items,
+  items: work,
+  grades,
+  categories,
   version,
   refresh,
 }: {
   classId: string;
-  /** Work that is scored by hand, newest first. */
   items: readonly ScoreItem[];
+  /** Where each learner stands, shown beside their scores. */
+  grades: readonly {
+    classEnrollmentId: string;
+    percentage: string | null;
+    label: string | null;
+  }[];
+  categories: GradeBreakdown['categories'];
   /** Changes when a result was recorded outside the grid. */
   version: number;
   refresh: readonly (() => Promise<void>)[];
@@ -59,6 +74,8 @@ export function ClassScoreGrid({
   const [checked, setChecked] = useState(false);
   const [owner] = useState(() => Symbol('score-grid'));
   const mutation = useSdkMutation<{ recordedCount: number }>();
+  const [category, setCategory] = useState('');
+  const items = pointsWork(work, category);
   const shown = items.slice(start, start + COLUMNS);
   const results = useSdkQuery(
     `${scopeKey}:gradebook-grid:${classId}:${version}:${shown.map((item) => item.id).join()}`,
@@ -123,11 +140,18 @@ export function ClassScoreGrid({
   for (const row of rows) {
     const key = scoreKey(row.classEnrollmentId, row.itemId);
     (records[row.classEnrollmentId] ??= {})[row.itemId] = scoreCell(
+      shown.find(({ id }) => id === row.itemId),
       row,
       drafts[key],
       errors[key],
     );
   }
+  for (const grade of grades)
+    (records[grade.classEnrollmentId] ??= {})[CURRENT] = {
+      value: '',
+      displayLabel: currentGradeLabel(grade),
+      state: 'recorded',
+    };
   // Someone who was not assigned the work has no result to enter for it.
   for (const learner of learners)
     for (const item of shown)
@@ -172,11 +196,32 @@ export function ClassScoreGrid({
 
   return (
     <Panel
-      title="Enter scores"
-      description="Type points for the whole class and save them together. Work handed in through Becomuna is scored from its submission, and missing or excused results are changed under Graded work."
+      title="Scores"
+      description="Type points for the whole class and save them together. Work handed in through Becomuna is scored from its submission and assessments from their results. Missing or excused results are changed under Graded work."
     >
       <Stack>
-        {results.error instanceof Error ? (
+        {categories.length ? (
+          <Field label="Show work in">
+            <Select
+              value={category}
+              disabled={dirty || mutation.pending}
+              onChange={(event) => {
+                setCategory(event.target.value);
+                setStart(0);
+              }}
+            >
+              <option value="">All categories</option>
+              {categories.map(({ key, name }) => (
+                <option key={key} value={key}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
+        {!items.length ? (
+          <EmptyState title="No work in this category" />
+        ) : results.error instanceof Error ? (
           <Notice tone="danger">{results.error.message}</Notice>
         ) : !results.data ? (
           <p>Loading scores.</p>
@@ -185,17 +230,22 @@ export function ClassScoreGrid({
             label="Class scores"
             keyboardNavigation
             learners={learners}
-            activities={shown.map((item) => ({
-              id: item.id,
-              label: item.title,
-              ...(item.maxPoints ? { max: Number(item.maxPoints) } : {}),
-              detail: [
-                item.maxPoints ? `Out of ${gradeNumber(item.maxPoints)}` : '',
-                item.countsAt ? formatDate(item.countsAt) : '',
-              ]
-                .filter(Boolean)
-                .join(' · '),
-            }))}
+            activities={[
+              { id: CURRENT, label: 'Current grade' },
+              ...shown.map((item) => ({
+                id: item.id,
+                label: item.title,
+                ...(item.maxPoints ? { max: Number(item.maxPoints) } : {}),
+                detail: [
+                  item.maxPoints ? `Out of ${gradeNumber(item.maxPoints)}` : '',
+                  categories.find(({ key }) => key === item.gradeCategory)
+                    ?.name ?? '',
+                  item.countsAt ? formatDate(item.countsAt) : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+              })),
+            ]}
             records={records}
             disabled={mutation.pending}
             onChange={(learnerId, itemId, value) =>
@@ -265,7 +315,6 @@ export function ClassScoreGrid({
           }
         />
         <ActionFooter layout="form">
-          {' '}
           <Button
             type="button"
             disabled={!dirty || mutation.pending}

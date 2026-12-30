@@ -31,3 +31,13 @@ It must be applied before the API that uses it is released: the existing period 
 - Pass `verify` and `browser-regression` on the integration revision.
 - A released entry says Excused or Missing in place of a score. Late work that only the grading rule treats as missing is named above them, with its due time and how it counts.
 - An assessment with grouped questions would have no known total before its first result. None can exist yet: no command creates one and starting one is refused. Settle its total with the feature that adds them.
+
+## Slice 4 in progress: categories, weights and dropped scores
+
+A class, program or organization groups work into categories, weights them, and drops the lowest scores of each. Work is placed by its kind and can be moved one piece at a time. Staff, learners and guardians see what each category adds. The grid shows all work graded by points beside each learner's current grade.
+
+The migration is an unregistered candidate: [forward SQL](../../../packages/database/schema/candidates/gradebook-categories.sql) and [acceptance scenario](../../../packages/database/schema/candidates/gradebook-categories-scenario.sql). It needs an id allocated on main by the product owner. Until it is registered, integration and browser tests that use categories fail on this branch. Like 0229 it goes before the API release that uses it, and the API already running keeps working.
+
+Not included: extra credit, rubrics, and a deduction for late work. Late work is accepted only when a teacher reopens it, so an automatic deduction would penalize an extension the teacher gave. The product owner decides whether to add one.
+
+Evidence: [development log](../log/2026-12/2026-12-30-gradebook-categories-candidate.md).

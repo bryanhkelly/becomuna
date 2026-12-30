@@ -1,6 +1,7 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { RecordFacts, Panel, Stack } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
+import { GradeBreakdownTable, UncategorizedNotice } from './grade-breakdown.js';
 import { GradeReviewRequests } from './learner-requests.js';
 import { CollectionState } from './collection-state.js';
 import { unwrap } from '../lib/api.js';
@@ -58,6 +59,12 @@ function LearnerCurrentGrade({
           { label: 'Excused', value: data.excusedCount },
         ]}
       />
+      {data.breakdown ? (
+        <>
+          <GradeBreakdownTable breakdown={data.breakdown} />
+          <UncategorizedNotice breakdowns={[data.breakdown]} />
+        </>
+      ) : null}
     </Panel>
   );
 }

@@ -2932,6 +2932,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/classes/{classId}/gradebook-items/{itemId}/category": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Move graded work to one of the class’s grade categories */
+        put: operations["setGradebookItemCategory"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/classes/{classId}/gradebook-items/{itemId}/results": {
         parameters: {
             query?: never;
@@ -45026,6 +45043,8 @@ export interface operations {
                             id: string;
                             title: string;
                             category: string;
+                            /** @description The key of the grade category it counts in today, if any. */
+                            gradeCategory: string | null;
                             /** @enum {string} */
                             source: "assignment" | "assessment" | "manual";
                             maxPoints: string | null;
@@ -45131,6 +45150,8 @@ export interface operations {
                     title: string;
                     /** @enum {string} */
                     category: "offline_work" | "participation" | "presentation" | "other";
+                    /** @description One of the class’s grade categories. */
+                    gradeCategory?: string;
                     maxPoints: string;
                     /** Format: date-time */
                     countsAt: string;
@@ -45147,6 +45168,149 @@ export interface operations {
                 content: {
                     "application/json": {
                         itemId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    setGradebookItemCategory: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    category: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        category: string;
                     };
                 };
             };
@@ -45717,6 +45881,21 @@ export interface operations {
                             scoredCount: number;
                             missingCount: number;
                             excusedCount: number;
+                            /** @description Each grade category, the titles of its dropped scores, and counted work in no category, which a weighted grade leaves out. Null without categories. */
+                            breakdown: {
+                                /** @enum {string} */
+                                method: "total_points" | "weighted_categories";
+                                categories: {
+                                    key: string;
+                                    name: string;
+                                    weight: number | null;
+                                    earnedPoints: string;
+                                    possiblePoints: string;
+                                    percentage: string | null;
+                                    dropped: string[];
+                                }[];
+                                uncategorized: string[];
+                            } | null;
                             learnerPersonId: string;
                             givenName: string;
                             familyName: string;
@@ -45832,6 +46011,21 @@ export interface operations {
                         scoredCount: number;
                         missingCount: number;
                         excusedCount: number;
+                        /** @description Each grade category, the titles of its dropped scores, and counted work in no category, which a weighted grade leaves out. Null without categories. */
+                        breakdown: {
+                            /** @enum {string} */
+                            method: "total_points" | "weighted_categories";
+                            categories: {
+                                key: string;
+                                name: string;
+                                weight: number | null;
+                                earnedPoints: string;
+                                possiblePoints: string;
+                                percentage: string | null;
+                                dropped: string[];
+                            }[];
+                            uncategorized: string[];
+                        } | null;
                         finalLabel: string | null;
                         finalPercentage: string | null;
                         /** Format: date-time */
@@ -46063,6 +46257,18 @@ export interface operations {
                         }[];
                         settings: {
                             /**
+                             * @description Every point counts the same, or each category counts for its weight.
+                             * @enum {string}
+                             */
+                            method: "total_points" | "weighted_categories";
+                            categories: {
+                                key: string;
+                                name: string;
+                                weight: number | null;
+                                dropLowest: number;
+                                kinds: ("assignment" | "assessment" | "offline_work" | "participation" | "presentation" | "other")[];
+                            }[];
+                            /**
                              * @description Missing work: the teacher decides, counts as zero, counts as missingPercent, or is left out.
                              * @enum {string}
                              */
@@ -46077,6 +46283,18 @@ export interface operations {
                         finalized: boolean;
                         institutionManaged: boolean;
                         defaultSettings: {
+                            /**
+                             * @description Every point counts the same, or each category counts for its weight.
+                             * @enum {string}
+                             */
+                            method: "total_points" | "weighted_categories";
+                            categories: {
+                                key: string;
+                                name: string;
+                                weight: number | null;
+                                dropLowest: number;
+                                kinds: ("assignment" | "assessment" | "offline_work" | "participation" | "presentation" | "other")[];
+                            }[];
                             /**
                              * @description Missing work: the teacher decides, counts as zero, counts as missingPercent, or is left out.
                              * @enum {string}
@@ -46193,6 +46411,19 @@ export interface operations {
                     /** Format: date-time */
                     endsAt: string;
                     settings?: {
+                        /**
+                         * @description Every point counts the same, or each category counts for its weight. Sending a method or categories replaces both.
+                         * @enum {string}
+                         */
+                        method?: "total_points" | "weighted_categories";
+                        /** @description Weights are required with weighted_categories, where they add up to 100, and refused otherwise. */
+                        categories?: {
+                            key: string;
+                            name: string;
+                            weight?: number;
+                            dropLowest?: number;
+                            kinds?: ("assignment" | "assessment" | "offline_work" | "participation" | "presentation" | "other")[];
+                        }[];
                         /**
                          * @description Missing work: the teacher decides, counts as zero, counts as missingPercent, or is left out.
                          * @enum {string}
@@ -46361,6 +46592,18 @@ export interface operations {
                         revision: number;
                         settings: {
                             /**
+                             * @description Every point counts the same, or each category counts for its weight.
+                             * @enum {string}
+                             */
+                            method: "total_points" | "weighted_categories";
+                            categories: {
+                                key: string;
+                                name: string;
+                                weight: number | null;
+                                dropLowest: number;
+                                kinds: ("assignment" | "assessment" | "offline_work" | "participation" | "presentation" | "other")[];
+                            }[];
+                            /**
                              * @description Missing work: the teacher decides, counts as zero, counts as missingPercent, or is left out.
                              * @enum {string}
                              */
@@ -46470,6 +46713,19 @@ export interface operations {
             content: {
                 "application/json": {
                     settings: {
+                        /**
+                         * @description Every point counts the same, or each category counts for its weight. Sending a method or categories replaces both.
+                         * @enum {string}
+                         */
+                        method?: "total_points" | "weighted_categories";
+                        /** @description Weights are required with weighted_categories, where they add up to 100, and refused otherwise. */
+                        categories?: {
+                            key: string;
+                            name: string;
+                            weight?: number;
+                            dropLowest?: number;
+                            kinds?: ("assignment" | "assessment" | "offline_work" | "participation" | "presentation" | "other")[];
+                        }[];
                         /**
                          * @description Missing work: the teacher decides, counts as zero, counts as missingPercent, or is left out.
                          * @enum {string}
@@ -46636,6 +46892,18 @@ export interface operations {
                         revision: number;
                         settings: {
                             /**
+                             * @description Every point counts the same, or each category counts for its weight.
+                             * @enum {string}
+                             */
+                            method: "total_points" | "weighted_categories";
+                            categories: {
+                                key: string;
+                                name: string;
+                                weight: number | null;
+                                dropLowest: number;
+                                kinds: ("assignment" | "assessment" | "offline_work" | "participation" | "presentation" | "other")[];
+                            }[];
+                            /**
                              * @description Missing work: the teacher decides, counts as zero, counts as missingPercent, or is left out.
                              * @enum {string}
                              */
@@ -46746,6 +47014,19 @@ export interface operations {
             content: {
                 "application/json": {
                     settings?: {
+                        /**
+                         * @description Every point counts the same, or each category counts for its weight. Sending a method or categories replaces both.
+                         * @enum {string}
+                         */
+                        method?: "total_points" | "weighted_categories";
+                        /** @description Weights are required with weighted_categories, where they add up to 100, and refused otherwise. */
+                        categories?: {
+                            key: string;
+                            name: string;
+                            weight?: number;
+                            dropLowest?: number;
+                            kinds?: ("assignment" | "assessment" | "offline_work" | "participation" | "presentation" | "other")[];
+                        }[];
                         /**
                          * @description Missing work: the teacher decides, counts as zero, counts as missingPercent, or is left out.
                          * @enum {string}
@@ -89791,6 +90072,18 @@ export interface operations {
                             }[];
                             settings: {
                                 /**
+                                 * @description Every point counts the same, or each category counts for its weight.
+                                 * @enum {string}
+                                 */
+                                method: "total_points" | "weighted_categories";
+                                categories: {
+                                    key: string;
+                                    name: string;
+                                    weight: number | null;
+                                    dropLowest: number;
+                                    kinds: ("assignment" | "assessment" | "offline_work" | "participation" | "presentation" | "other")[];
+                                }[];
+                                /**
                                  * @description Missing work: the teacher decides, counts as zero, counts as missingPercent, or is left out.
                                  * @enum {string}
                                  */
@@ -89922,6 +90215,19 @@ export interface operations {
                     /** Format: date-time */
                     validTo: string;
                     settings?: {
+                        /**
+                         * @description Every point counts the same, or each category counts for its weight. Sending a method or categories replaces both.
+                         * @enum {string}
+                         */
+                        method?: "total_points" | "weighted_categories";
+                        /** @description Weights are required with weighted_categories, where they add up to 100, and refused otherwise. */
+                        categories?: {
+                            key: string;
+                            name: string;
+                            weight?: number;
+                            dropLowest?: number;
+                            kinds?: ("assignment" | "assessment" | "offline_work" | "participation" | "presentation" | "other")[];
+                        }[];
                         /**
                          * @description Missing work: the teacher decides, counts as zero, counts as missingPercent, or is left out.
                          * @enum {string}

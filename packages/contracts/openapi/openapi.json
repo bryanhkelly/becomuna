@@ -82144,6 +82144,7 @@
                           "id",
                           "title",
                           "category",
+                          "gradeCategory",
                           "source",
                           "maxPoints",
                           "countsAt",
@@ -82160,6 +82161,13 @@
                           },
                           "category": {
                             "type": "string"
+                          },
+                          "gradeCategory": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "The key of the grade category it counts in today, if any."
                           },
                           "source": {
                             "type": "string",
@@ -82407,6 +82415,11 @@
                       "other"
                     ]
                   },
+                  "gradeCategory": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                    "description": "One of the class’s grade categories."
+                  },
                   "maxPoints": {
                     "type": "string",
                     "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,6})?$"
@@ -82482,6 +82495,360 @@
                     "itemId": {
                       "type": "string",
                       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/classes/{classId}/gradebook-items/{itemId}/category": {
+      "put": {
+        "operationId": "setGradebookItemCategory",
+        "summary": "Move graded work to one of the class’s grade categories",
+        "tags": [
+          "Learning"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "category"
+                ],
+                "properties": {
+                  "category": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "path",
+            "name": "classId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "path",
+            "name": "itemId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-organization",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-operation",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-site",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "category"
+                  ],
+                  "properties": {
+                    "category": {
+                      "type": "string"
                     }
                   }
                 }
@@ -83988,6 +84355,7 @@
                           "scoredCount",
                           "missingCount",
                           "excusedCount",
+                          "breakdown",
                           "learnerPersonId",
                           "givenName",
                           "familyName",
@@ -84025,6 +84393,82 @@
                           },
                           "excusedCount": {
                             "type": "integer"
+                          },
+                          "breakdown": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "additionalProperties": false,
+                            "required": [
+                              "method",
+                              "categories",
+                              "uncategorized"
+                            ],
+                            "properties": {
+                              "method": {
+                                "type": "string",
+                                "enum": [
+                                  "total_points",
+                                  "weighted_categories"
+                                ]
+                              },
+                              "categories": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "key",
+                                    "name",
+                                    "weight",
+                                    "earnedPoints",
+                                    "possiblePoints",
+                                    "percentage",
+                                    "dropped"
+                                  ],
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "weight": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "earnedPoints": {
+                                      "type": "string"
+                                    },
+                                    "possiblePoints": {
+                                      "type": "string"
+                                    },
+                                    "percentage": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "dropped": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "uncategorized": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "description": "Each grade category, the titles of its dropped scores, and counted work in no category, which a weighted grade leaves out. Null without categories."
                           },
                           "learnerPersonId": {
                             "type": "string",
@@ -84306,6 +84750,7 @@
                     "scoredCount",
                     "missingCount",
                     "excusedCount",
+                    "breakdown",
                     "finalLabel",
                     "finalPercentage",
                     "finalizedAt"
@@ -84341,6 +84786,82 @@
                     },
                     "excusedCount": {
                       "type": "integer"
+                    },
+                    "breakdown": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": false,
+                      "required": [
+                        "method",
+                        "categories",
+                        "uncategorized"
+                      ],
+                      "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "total_points",
+                            "weighted_categories"
+                          ]
+                        },
+                        "categories": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "key",
+                              "name",
+                              "weight",
+                              "earnedPoints",
+                              "possiblePoints",
+                              "percentage",
+                              "dropped"
+                            ],
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "weight": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "earnedPoints": {
+                                "type": "string"
+                              },
+                              "possiblePoints": {
+                                "type": "string"
+                              },
+                              "percentage": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "dropped": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "uncategorized": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "description": "Each grade category, the titles of its dropped scores, and counted work in no category, which a weighted grade leaves out. Null without categories."
                     },
                     "finalLabel": {
                       "type": [
@@ -84995,6 +85516,8 @@
                       ],
                       "additionalProperties": false,
                       "required": [
+                        "method",
+                        "categories",
                         "missing",
                         "missingPercent",
                         "missingGraceDays",
@@ -85002,6 +85525,60 @@
                         "undated"
                       ],
                       "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "total_points",
+                            "weighted_categories"
+                          ],
+                          "description": "Every point counts the same, or each category counts for its weight."
+                        },
+                        "categories": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "key",
+                              "name",
+                              "weight",
+                              "dropLowest",
+                              "kinds"
+                            ],
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "weight": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "dropLowest": {
+                                "type": "integer"
+                              },
+                              "kinds": {
+                                "type": "array",
+                                "uniqueItems": true,
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "assignment",
+                                    "assessment",
+                                    "offline_work",
+                                    "participation",
+                                    "presentation",
+                                    "other"
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        },
                         "missing": {
                           "type": "string",
                           "enum": [
@@ -85047,6 +85624,8 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
+                        "method",
+                        "categories",
                         "missing",
                         "missingPercent",
                         "missingGraceDays",
@@ -85054,6 +85633,60 @@
                         "undated"
                       ],
                       "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "total_points",
+                            "weighted_categories"
+                          ],
+                          "description": "Every point counts the same, or each category counts for its weight."
+                        },
+                        "categories": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "key",
+                              "name",
+                              "weight",
+                              "dropLowest",
+                              "kinds"
+                            ],
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "weight": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "dropLowest": {
+                                "type": "integer"
+                              },
+                              "kinds": {
+                                "type": "array",
+                                "uniqueItems": true,
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "assignment",
+                                    "assessment",
+                                    "offline_work",
+                                    "participation",
+                                    "presentation",
+                                    "other"
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        },
                         "missing": {
                           "type": "string",
                           "enum": [
@@ -85330,6 +85963,64 @@
                     "type": "object",
                     "additionalProperties": false,
                     "properties": {
+                      "method": {
+                        "type": "string",
+                        "enum": [
+                          "total_points",
+                          "weighted_categories"
+                        ],
+                        "description": "Every point counts the same, or each category counts for its weight. Sending a method or categories replaces both."
+                      },
+                      "categories": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "description": "Weights are required with weighted_categories, where they add up to 100, and refused otherwise.",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "key",
+                            "name"
+                          ],
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "weight": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "maximum": 100
+                            },
+                            "dropLowest": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 20
+                            },
+                            "kinds": {
+                              "type": "array",
+                              "uniqueItems": true,
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "assignment",
+                                  "assessment",
+                                  "offline_work",
+                                  "participation",
+                                  "presentation",
+                                  "other"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      },
                       "missing": {
                         "type": "string",
                         "enum": [
@@ -85786,6 +86477,8 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
+                        "method",
+                        "categories",
                         "missing",
                         "missingPercent",
                         "missingGraceDays",
@@ -85793,6 +86486,60 @@
                         "undated"
                       ],
                       "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "total_points",
+                            "weighted_categories"
+                          ],
+                          "description": "Every point counts the same, or each category counts for its weight."
+                        },
+                        "categories": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "key",
+                              "name",
+                              "weight",
+                              "dropLowest",
+                              "kinds"
+                            ],
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "weight": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "dropLowest": {
+                                "type": "integer"
+                              },
+                              "kinds": {
+                                "type": "array",
+                                "uniqueItems": true,
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "assignment",
+                                    "assessment",
+                                    "offline_work",
+                                    "participation",
+                                    "presentation",
+                                    "other"
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        },
                         "missing": {
                           "type": "string",
                           "enum": [
@@ -86040,6 +86787,64 @@
                     "type": "object",
                     "additionalProperties": false,
                     "properties": {
+                      "method": {
+                        "type": "string",
+                        "enum": [
+                          "total_points",
+                          "weighted_categories"
+                        ],
+                        "description": "Every point counts the same, or each category counts for its weight. Sending a method or categories replaces both."
+                      },
+                      "categories": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "description": "Weights are required with weighted_categories, where they add up to 100, and refused otherwise.",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "key",
+                            "name"
+                          ],
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "weight": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "maximum": 100
+                            },
+                            "dropLowest": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 20
+                            },
+                            "kinds": {
+                              "type": "array",
+                              "uniqueItems": true,
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "assignment",
+                                  "assessment",
+                                  "offline_work",
+                                  "participation",
+                                  "presentation",
+                                  "other"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      },
                       "missing": {
                         "type": "string",
                         "enum": [
@@ -86492,6 +87297,8 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
+                        "method",
+                        "categories",
                         "missing",
                         "missingPercent",
                         "missingGraceDays",
@@ -86499,6 +87306,60 @@
                         "undated"
                       ],
                       "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "total_points",
+                            "weighted_categories"
+                          ],
+                          "description": "Every point counts the same, or each category counts for its weight."
+                        },
+                        "categories": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "key",
+                              "name",
+                              "weight",
+                              "dropLowest",
+                              "kinds"
+                            ],
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "weight": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "dropLowest": {
+                                "type": "integer"
+                              },
+                              "kinds": {
+                                "type": "array",
+                                "uniqueItems": true,
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "assignment",
+                                    "assessment",
+                                    "offline_work",
+                                    "participation",
+                                    "presentation",
+                                    "other"
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        },
                         "missing": {
                           "type": "string",
                           "enum": [
@@ -86745,6 +87606,64 @@
                     "type": "object",
                     "additionalProperties": false,
                     "properties": {
+                      "method": {
+                        "type": "string",
+                        "enum": [
+                          "total_points",
+                          "weighted_categories"
+                        ],
+                        "description": "Every point counts the same, or each category counts for its weight. Sending a method or categories replaces both."
+                      },
+                      "categories": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "description": "Weights are required with weighted_categories, where they add up to 100, and refused otherwise.",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "key",
+                            "name"
+                          ],
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "weight": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "maximum": 100
+                            },
+                            "dropLowest": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 20
+                            },
+                            "kinds": {
+                              "type": "array",
+                              "uniqueItems": true,
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "assignment",
+                                  "assessment",
+                                  "offline_work",
+                                  "participation",
+                                  "presentation",
+                                  "other"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      },
                       "missing": {
                         "type": "string",
                         "enum": [
@@ -197417,6 +198336,8 @@
                             ],
                             "additionalProperties": false,
                             "required": [
+                              "method",
+                              "categories",
                               "missing",
                               "missingPercent",
                               "missingGraceDays",
@@ -197424,6 +198345,60 @@
                               "undated"
                             ],
                             "properties": {
+                              "method": {
+                                "type": "string",
+                                "enum": [
+                                  "total_points",
+                                  "weighted_categories"
+                                ],
+                                "description": "Every point counts the same, or each category counts for its weight."
+                              },
+                              "categories": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "key",
+                                    "name",
+                                    "weight",
+                                    "dropLowest",
+                                    "kinds"
+                                  ],
+                                  "properties": {
+                                    "key": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "weight": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "dropLowest": {
+                                      "type": "integer"
+                                    },
+                                    "kinds": {
+                                      "type": "array",
+                                      "uniqueItems": true,
+                                      "items": {
+                                        "type": "string",
+                                        "enum": [
+                                          "assignment",
+                                          "assessment",
+                                          "offline_work",
+                                          "participation",
+                                          "presentation",
+                                          "other"
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              },
                               "missing": {
                                 "type": "string",
                                 "enum": [
@@ -197727,6 +198702,64 @@
                     "type": "object",
                     "additionalProperties": false,
                     "properties": {
+                      "method": {
+                        "type": "string",
+                        "enum": [
+                          "total_points",
+                          "weighted_categories"
+                        ],
+                        "description": "Every point counts the same, or each category counts for its weight. Sending a method or categories replaces both."
+                      },
+                      "categories": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "description": "Weights are required with weighted_categories, where they add up to 100, and refused otherwise.",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "key",
+                            "name"
+                          ],
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "weight": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "maximum": 100
+                            },
+                            "dropLowest": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 20
+                            },
+                            "kinds": {
+                              "type": "array",
+                              "uniqueItems": true,
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "assignment",
+                                  "assessment",
+                                  "offline_work",
+                                  "participation",
+                                  "presentation",
+                                  "other"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      },
                       "missing": {
                         "type": "string",
                         "enum": [

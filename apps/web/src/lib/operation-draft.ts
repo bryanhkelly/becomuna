@@ -9,11 +9,13 @@ export interface OperationField<TName extends string = string> {
     'text' | 'number' | 'datetime-local' | 'textarea' | 'checkbox' | 'select';
   options?: readonly { value: string; label: string }[];
   placeholder?: string;
-  initialValue?: string | number | boolean;
+  initialValue?: string | number | boolean | readonly object[];
   validate?: (
     value: unknown,
     values: Readonly<Record<string, unknown>>,
   ) => string | undefined;
+  /** Takes the whole width of the form, for an editor with fields of its own. */
+  wide?: boolean;
   /** Clear this field when any named sibling changes, e.g. a scope id after its kind. */
   resetOn?: readonly string[];
   renderControl?: (props: {

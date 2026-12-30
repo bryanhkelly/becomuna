@@ -1,6 +1,7 @@
 import { Notice, Panel, RecordFacts, Stack } from '@becomuna/brentwood';
 import { unwrap } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
+import { gradeCategoriesText } from '../lib/grade-categories.js';
 import {
   gradeBandsText,
   gradingSettingsFrom,
@@ -13,6 +14,7 @@ import {
 } from '../lib/personal-calendar.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { gradeCategoryFields } from './grade-category-fields.js';
 import { MissingWorkSettings } from './missing-work-settings.js';
 import { formText, OperationForm } from './operation-form.js';
 
@@ -85,6 +87,10 @@ export function ClassResultSetup({
                     .map((band) => `${band.label}: ${band.minPercent}%`)
                     .join(' · '),
                 },
+                {
+                  label: 'How the grade adds up',
+                  value: gradeCategoriesText(settings),
+                },
               ]}
             />
             <Notice tone="info">
@@ -129,7 +135,12 @@ export function ClassResultSetup({
                   ? { initialValue: localDateTimeInput(data.endsAt) }
                   : {}),
               },
-              ...(data.defaultsLocked ? [] : waitingWorkFields(settings)),
+              ...(data.defaultsLocked
+                ? []
+                : [
+                    ...waitingWorkFields(settings),
+                    ...gradeCategoryFields(settings),
+                  ]),
             ]}
             submitLabel="Save class result"
             successLabel="Class result saved."
@@ -162,8 +173,9 @@ export function ClassResultSetup({
         )}
         {data.defaultsLocked && !data.finalized ? (
           <Notice tone="info">
-            Your organization or program sets how work without a grade or a due
-            date counts.
+            Your organization or program sets how the grade adds up, and how
+            work without a grade or a due date counts.{' '}
+            {gradeCategoriesText(settings)}.
           </Notice>
         ) : null}
       </Panel>

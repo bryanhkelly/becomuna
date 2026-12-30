@@ -22,6 +22,8 @@ A teacher, instructor or grader reads the work submitted in a class while they a
 
 An appointed scorer may have choice and number answers scored from the key; blanks, unreadable numbers and written answers stay for a person. Scores already recorded are not replaced. A learner who leaves a started assessment goes on with the same attempt. A teacher may choose to have work recorded as missing once it is past due by a time they set: only work due after they turned it on, with no submission, grade or open reopening, recorded in their name while they still teach the class. ([returning work and scoring from the key](../development/log/2026-12/2026-12-28-returned-work-and-keyed-scoring.md))
 
+A grade adds up total points or weighted categories. A category may drop its lowest scores and always keeps one; one with nothing graded leaves its weight to the others. In a weighted grade, scored work without a category is named and must be placed before a final grade. ([categories, not yet released](../development/log/2026-12/2026-12-30-gradebook-categories-candidate.md))
+
 ## Lifecycle
 
 Author/publish, submit attempts, score and revise, finalize/review/adopt where required, release and read back.

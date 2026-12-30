@@ -1,4 +1,8 @@
 import type { paths } from '@becomuna/sdk';
+import {
+  gradeCategoriesText,
+  gradeCategorySettings,
+} from './grade-categories.js';
 import { formText, type OperationField } from './operation-draft.js';
 
 type SettingsRequest = NonNullable<
@@ -7,6 +11,10 @@ type SettingsRequest = NonNullable<
 export type GradingSettings = NonNullable<SettingsRequest>;
 export type GradingSettingsView =
   paths['/api/v1/classes/{classId}/class-result']['get']['responses'][200]['content']['application/json']['defaultSettings'];
+
+export type GradeBreakdown = NonNullable<
+  paths['/api/v1/learners/{learnerId}/classes/{classId}/current-grade']['get']['responses'][200]['content']['application/json']['breakdown']
+>;
 
 export interface GradeBand {
   label: string;
@@ -161,6 +169,7 @@ export function gradingSettingsText(settings: GradingSettingsView): string {
     missingWorkText(settings),
     `No grade yet: ${label(waitingChoices, settings.ungraded)}`,
     `No due date: ${label(waitingChoices, settings.undated)}`,
+    gradeCategoriesText(settings),
   ].join(' · ');
 }
 
@@ -170,6 +179,7 @@ export function gradingSettingsFrom(
 ): GradingSettings {
   const missing = choice(missingChoices, values['missing']);
   return {
+    ...gradeCategorySettings(values),
     missing,
     ...(missing === 'percent'
       ? { missingPercent: Number(values['missingPercent']) }
@@ -217,6 +227,21 @@ export function gradeNumber(value: string): string {
   return value.includes('.') ? value.replace(/\.?0+$/, '') : value;
 }
 
+/** Each category's standing in one line. */
+export function breakdownText(breakdown: GradeBreakdown | null): string {
+  return (breakdown?.categories ?? [])
+    .map(({ name, percentage, dropped }) =>
+      [
+        name,
+        percentage === null ? 'not graded yet' : `${gradeNumber(percentage)}%`,
+        dropped.length ? `(${dropped.length} dropped)` : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    )
+    .join(' · ');
+}
+
 export function currentGradeLabel(grade: {
   percentage: string | null;
   label: string | null;
@@ -224,4 +249,19 @@ export function currentGradeLabel(grade: {
   if (grade.percentage === null) return 'No graded work yet';
   const percentage = `${gradeNumber(grade.percentage)}%`;
   return grade.label ? `${grade.label} (${percentage})` : percentage;
+}
+
+/** Work a weighted grade leaves out for any of these learners, named once. */
+export function uncategorizedWork(
+  breakdowns: readonly (GradeBreakdown | null)[],
+): string[] {
+  return [
+    ...new Set(
+      breakdowns.flatMap((breakdown) =>
+        breakdown?.method === 'weighted_categories'
+          ? breakdown.uncategorized
+          : [],
+      ),
+    ),
+  ];
 }

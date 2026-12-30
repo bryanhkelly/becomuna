@@ -1,14 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  pointsWork,
   scoreCell,
   scoreChanges,
-  scoredByHand,
   scoreKey,
+  type ScoreItem,
   type ScoreRow,
 } from '../src/lib/score-grid.js';
 
-const item = { id: 'i', title: 'Quiz', maxPoints: '50.000000', countsAt: null };
+const item: ScoreItem = {
+  id: 'i',
+  title: 'Quiz',
+  maxPoints: '50.000000',
+  countsAt: null,
+  source: 'manual',
+  gradeCategory: null,
+};
 const row: ScoreRow = {
   itemId: 'i',
   classEnrollmentId: 'e',
@@ -41,27 +49,42 @@ void test('submitted, missing and excused results are not typed over', () => {
     { ...row, disposition: 'excused' as const, points: null },
   ]) {
     assert.deepEqual(scoreChanges([item], [fixed], draft('10')).changes, []);
-    assert.equal(scoreCell(fixed, '10', undefined).editable, undefined);
+    assert.equal(scoreCell(item, fixed, '10', undefined).editable, undefined);
   }
   const untouched = { ...row, disposition: null, points: null };
-  assert.equal(scoreCell(untouched, undefined, undefined).value, '');
-  assert.equal(scoreCell(untouched, '5', undefined).state, 'draft');
+  assert.equal(scoreCell(item, untouched, undefined, undefined).value, '');
+  assert.equal(scoreCell(item, untouched, '5', undefined).state, 'draft');
 });
 
-void test('the grid holds hand-scored work, newest first', () => {
-  const at = (id: string, source: string, countsAt: string | null) => ({
+void test('an assessment is shown but scored only from its result', () => {
+  const quiz: ScoreItem = { ...item, source: 'assessment' };
+  assert.deepEqual(scoreChanges([quiz], [row], draft('10')).changes, []);
+  const cell = scoreCell(quiz, row, '10', undefined);
+  assert.equal(cell.editable, undefined);
+  assert.equal(cell.value, '40');
+  const waiting = { ...row, disposition: null, points: null };
+  assert.equal(
+    scoreCell(quiz, waiting, undefined, undefined).displayLabel,
+    'No result yet',
+  );
+});
+
+void test('the grid holds work graded by points, newest first', () => {
+  const at = (id: string, countsAt: string | null, more = {}): ScoreItem => ({
     ...item,
     id,
-    source,
     countsAt,
+    ...more,
   });
-  assert.deepEqual(
-    scoredByHand([
-      at('undated', 'assignment', null),
-      at('old', 'manual', '2026-01-01T00:00:00.000Z'),
-      at('test', 'assessment', '2026-03-01T00:00:00.000Z'),
-      at('new', 'manual', '2026-02-01T00:00:00.000Z'),
-    ]).map(({ id }) => id),
-    ['new', 'old', 'undated'],
-  );
+  const work = [
+    at('undated', null),
+    at('old', '2026-01-01T00:00:00.000Z', { gradeCategory: 'tests' }),
+    at('test', '2026-03-01T00:00:00.000Z', { source: 'assessment' }),
+    at('comments', '2026-04-01T00:00:00.000Z', { maxPoints: null }),
+    at('new', '2026-02-01T00:00:00.000Z'),
+  ];
+  const ids = (category?: string) =>
+    pointsWork(work, category).map(({ id }) => id);
+  assert.deepEqual(ids(), ['test', 'new', 'old', 'undated']);
+  assert.deepEqual(ids('tests'), ['old']);
 });

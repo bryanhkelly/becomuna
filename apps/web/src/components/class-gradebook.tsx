@@ -4,6 +4,7 @@ import {
   EmptyState,
   Notice,
   Panel,
+  Select,
   Stack,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
@@ -11,12 +12,20 @@ import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
-import { currentGradeLabel, gradeNumber } from '../lib/grading.js';
+import {
+  breakdownText,
+  currentGradeLabel,
+  gradeNumber,
+  type GradeBreakdown,
+} from '../lib/grading.js';
 import { localDateTimeInstant } from '../lib/personal-calendar.js';
 import { useSdkQuery } from '../lib/query.js';
-import { scoredByHand } from '../lib/score-grid.js';
+import { pointsWork } from '../lib/score-grid.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { StaffLearnerRequests } from './learner-requests.js';
+import { UncategorizedNotice } from './grade-breakdown.js';
+import { MutationNotice } from './mutation-notice.js';
 import { ClassScoreGrid } from './class-score-grid.js';
 import {
   formText,
@@ -27,6 +36,8 @@ import {
 const itemsPath = '/api/v1/classes/{classId}/gradebook-items';
 const resultsPath =
   '/api/v1/classes/{classId}/gradebook-items/{itemId}/results';
+const categoryPath =
+  '/api/v1/classes/{classId}/gradebook-items/{itemId}/category';
 const gradesPath = '/api/v1/classes/{classId}/current-grades';
 type Listed<P extends keyof paths> = paths[P] extends {
   get: {
@@ -52,7 +63,7 @@ const dispositions: Record<ResultBody['disposition'], string> = {
   ungraded: 'No grade',
   feedback_only: 'Feedback only',
 };
-const categories: Record<ItemBody['category'], string> = {
+const kinds: Record<ItemBody['category'], string> = {
   offline_work: 'Paper or offline work',
   participation: 'Participation',
   presentation: 'Presentation',
@@ -296,6 +307,61 @@ function ItemResults({
   );
 }
 
+/** The category one piece of work counts in, changed in place. */
+function ItemCategory({
+  classId,
+  item,
+  categories,
+  refresh,
+}: {
+  classId: string;
+  item: Item;
+  categories: GradeBreakdown['categories'];
+  refresh: readonly (() => Promise<void>)[];
+}) {
+  const { client, headers } = useScopedSdk();
+  const mutation = useSdkMutation<{ category: string }>();
+  return (
+    <>
+      <Select
+        aria-label={`Category of ${item.title}`}
+        value={item.gradeCategory ?? ''}
+        disabled={mutation.pending}
+        onChange={(event) => {
+          const category = event.target.value;
+          void mutation.execute(
+            async () =>
+              unwrap(
+                await client.PUT(categoryPath, {
+                  headers,
+                  params: { path: { classId, itemId: item.id } },
+                  body: { category },
+                }),
+              ),
+            { intent: category, refresh },
+          );
+        }}
+      >
+        {item.gradeCategory ? null : (
+          <option value="" disabled>
+            No category
+          </option>
+        )}
+        {categories.map(({ key, name }) => (
+          <option key={key} value={key}>
+            {name}
+          </option>
+        ))}
+      </Select>
+      <MutationNotice
+        error={mutation.error}
+        refreshError={mutation.refreshError}
+        accepted={undefined}
+      />
+    </>
+  );
+}
+
 const gradeColumns: DirectoryColumn<Grade>[] = [
   {
     id: 'learner',
@@ -306,6 +372,11 @@ const gradeColumns: DirectoryColumn<Grade>[] = [
     id: 'current',
     title: 'Current grade',
     render: (row) => currentGradeLabel(row),
+  },
+  {
+    id: 'categories',
+    title: 'Categories',
+    render: (row) => breakdownText(row.breakdown),
   },
   {
     id: 'points',
@@ -375,7 +446,10 @@ export function ClassGradebook({
   const item = items.data?.items.find((row) => row.id === chosen);
   const [recorded, setRecorded] = useState(0);
   const [gridSaved, setGridSaved] = useState(0);
-  const byHand = scoredByHand(items.data?.items ?? []);
+  const gradeRows = grades.data?.items ?? [];
+  // Every learner of a class has the same categories.
+  const categories = gradeRows[0]?.breakdown?.categories ?? [];
+  const settled = [grades.refetch, items.refetch, onRecorded];
   const itemColumns: DirectoryColumn<Item>[] = [
     { id: 'title', title: 'Work', render: (row) => row.title },
     {
@@ -384,6 +458,22 @@ export function ClassGradebook({
       render: (row) =>
         row.maxPoints ? gradeNumber(row.maxPoints) : 'Not graded by points',
     },
+    ...(categories.length
+      ? [
+          {
+            id: 'category',
+            title: 'Category',
+            render: (row: Item) => (
+              <ItemCategory
+                classId={classId}
+                item={row}
+                categories={categories}
+                refresh={settled}
+              />
+            ),
+          },
+        ]
+      : []),
     {
       id: 'counts',
       title: 'Due or held',
@@ -426,8 +516,10 @@ export function ClassGradebook({
         <DirectoryTable
           label="Current grades"
           caption="Learners and their standing today"
-          rows={grades.data?.items ?? []}
-          columns={gradeColumns}
+          rows={gradeRows}
+          columns={gradeColumns.filter(
+            ({ id }) => id !== 'categories' || categories.length,
+          )}
           rowKey={(row) => row.classEnrollmentId}
           loading={grades.loading ? 'Working out current grades.' : false}
           {...tableError(grades.error)}
@@ -437,7 +529,29 @@ export function ClassGradebook({
         {grades.data && !grades.data.complete ? (
           <Notice tone="attention">More learners may exist.</Notice>
         ) : null}
+        <UncategorizedNotice
+          breakdowns={gradeRows.map((row) => row.breakdown)}
+          staff
+        />
       </Panel>
+      {pointsWork(items.data?.items ?? []).length ? (
+        <ClassScoreGrid
+          classId={classId}
+          items={items.data?.items ?? []}
+          grades={gradeRows}
+          categories={categories}
+          version={recorded}
+          refresh={[
+            grades.refetch,
+            items.refetch,
+            onRecorded,
+            () => {
+              setGridSaved((count) => count + 1);
+              return Promise.resolve();
+            },
+          ]}
+        />
+      ) : null}
       <Panel
         title="Graded work"
         description="Assignments, assessments, and work done outside Becomuna such as a paper test or a presentation."
@@ -474,34 +588,29 @@ export function ClassGradebook({
           ]}
         />
       ) : null}
-      {byHand.length ? (
-        <ClassScoreGrid
-          classId={classId}
-          items={byHand}
-          version={recorded}
-          refresh={[
-            grades.refetch,
-            items.refetch,
-            onRecorded,
-            () => {
-              setGridSaved((count) => count + 1);
-              return Promise.resolve();
-            },
-          ]}
-        />
-      ) : null}
       <Panel title="Add offline work">
         <OperationForm
           fields={[
             { name: 'title', label: 'Name of the work', required: true },
-            {
-              name: 'category',
-              label: 'Kind',
-              type: 'select',
-              required: true,
-              options: options(categories),
-              initialValue: 'offline_work',
-            },
+            categories.length
+              ? {
+                  name: 'category',
+                  label: 'Category',
+                  type: 'select',
+                  required: true,
+                  options: categories.map(({ key, name }) => ({
+                    value: key,
+                    label: name,
+                  })),
+                }
+              : {
+                  name: 'category',
+                  label: 'Kind',
+                  type: 'select',
+                  required: true,
+                  options: options(kinds),
+                  initialValue: 'offline_work',
+                },
             {
               name: 'maxPoints',
               label: 'Points possible',
@@ -520,6 +629,7 @@ export function ClassGradebook({
               description: 'Decides which grade the work counts toward.',
             },
           ]}
+          draftKey={categories.map(({ key }) => key).join()}
           submitLabel="Add work"
           successLabel="Work added."
           renderResult={() => null}
@@ -532,7 +642,12 @@ export function ClassGradebook({
                 params: { path: { classId } },
                 body: {
                   title: formText(values['title']).trim(),
-                  category: values['category'] as ItemBody['category'],
+                  ...(categories.length
+                    ? {
+                        category: 'offline_work',
+                        gradeCategory: formText(values['category']),
+                      }
+                    : { category: values['category'] as ItemBody['category'] }),
                   maxPoints: formText(values['maxPoints']).trim(),
                   countsAt: localDateTimeInstant(values['countsAt']),
                   idempotencyKey: formText(values['idempotencyKey']),

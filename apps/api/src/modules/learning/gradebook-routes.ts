@@ -9,6 +9,7 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import {
+  gradeCategoryKey,
   gradingSettingsSchema,
   gradingSettingsView,
 } from '../../foundation/grading-settings.js';
@@ -53,6 +54,27 @@ const currentGrade = {
   scoredCount: count,
   missingCount: count,
   excusedCount: count,
+  breakdown: {
+    ...recordSchemaOf({
+      method: { type: 'string', enum: ['total_points', 'weighted_categories'] },
+      categories: {
+        type: 'array',
+        items: recordSchemaOf({
+          key: text,
+          name: text,
+          weight: { type: 'number', nullable: true },
+          earnedPoints: text,
+          possiblePoints: text,
+          percentage: nullableText,
+          dropped: { type: 'array', items: text },
+        }),
+      },
+      uncategorized: { type: 'array', items: text },
+    }),
+    nullable: true,
+    description:
+      'Each grade category, the titles of its dropped scores, and counted work in no category, which a weighted grade leaves out. Null without categories.',
+  },
 } as const;
 
 const classParams = {
@@ -131,6 +153,11 @@ export function registerGradebookRoutes(
               id: uuidSchema,
               title: text,
               category: text,
+              gradeCategory: {
+                ...nullableText,
+                description:
+                  'The key of the grade category it counts in today, if any.',
+              },
               source: {
                 type: 'string',
                 enum: ['assignment', 'assessment', 'manual'],
@@ -177,6 +204,10 @@ export function registerGradebookRoutes(
               type: 'string',
               enum: ['offline_work', 'participation', 'presentation', 'other'],
             },
+            gradeCategory: {
+              ...gradeCategoryKey,
+              description: 'One of the class’s grade categories.',
+            },
             maxPoints: points,
             countsAt: instant,
             idempotencyKey: idempotency,
@@ -193,6 +224,35 @@ export function registerGradebookRoutes(
         bearerCredential(request.headers.authorization),
         request.params.classId,
         request.body,
+      ),
+  );
+
+  app.put(
+    '/api/v1/classes/:classId/gradebook-items/:itemId/category',
+    {
+      schema: {
+        operationId: 'setGradebookItemCategory',
+        summary: 'Move graded work to one of the class’s grade categories',
+        ...shared,
+        params: itemParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['category'],
+          properties: { category: gradeCategoryKey },
+        },
+        response: {
+          200: recordSchemaOf({ category: text }),
+          ...commandErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.setItemCategory(
+        bearerCredential(request.headers.authorization),
+        request.params.classId,
+        request.params.itemId,
+        request.body.category,
       ),
   );
 

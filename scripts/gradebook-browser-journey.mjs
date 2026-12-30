@@ -176,6 +176,56 @@ export async function runGradebookJourney({
     .waitFor();
   await capture(teacher, 'teacher', 'gradebook-results');
 
+  // The teacher weights the work, and what has no category is named.
+  await visit(teacher, `${teaching}?view=period-grades`);
+  await main
+    .getByRole('combobox', { name: /^How the grade adds up/ })
+    .selectOption('weighted_categories');
+  for (const [index, name, weight] of [
+    [1, 'Homework', '20'],
+    [2, 'Tests', '70'],
+  ]) {
+    await main.getByRole('button', { name: 'Add category' }).click();
+    await main.getByLabel(new RegExp(`^Category ${index} name`)).fill(name);
+    await main.getByLabel(new RegExp(`^Category ${index} weight`)).fill(weight);
+  }
+  await main
+    .getByRole('combobox', { name: 'Assignments' })
+    .selectOption({ label: 'Homework' });
+  await main.getByRole('button', { name: 'Save class result' }).click();
+  await main
+    .getByText(/Weights add up to 90%/)
+    .first()
+    .waitFor();
+  assert.equal(saved(), 't:48:percent:50:2:exclude');
+  await main.getByLabel(/^Category 2 weight/).fill('80');
+  await main.getByRole('button', { name: 'Save class result' }).click();
+  await main.getByText('Class result saved.').waitFor();
+  assert.equal(saved(), 't:48:percent:50:2:exclude');
+  await capture(teacher, 'teacher', 'gradebook-categories');
+
+  await visit(teacher, `${teaching}?view=grades`);
+  await main
+    .getByText(/^Not in the grade, because .*Browser quiz, Browser paper test/)
+    .waitFor();
+  await main
+    .getByRole('combobox', { name: 'Category of Browser paper test' })
+    .selectOption({ label: 'Tests' });
+  // 20% of half the essay, and 80% of 40 out of 50.
+  await main
+    .getByRole('row', { name: /Theo Minor.*Pass \(74%\)/ })
+    .first()
+    .waitFor();
+  await main.getByLabel('Show work in').selectOption({ label: 'Tests' });
+  const scores = main.getByRole('table', { name: 'Class scores' });
+  await scores
+    .getByRole('columnheader', { name: /Browser essay/ })
+    .waitFor({ state: 'hidden' });
+  await scores
+    .getByRole('columnheader', { name: /Browser paper test/ })
+    .waitFor();
+  await capture(teacher, 'teacher', 'gradebook-weighted-scores');
+
   await visit(teacher, `${teaching}?view=period-grades`);
   const finalize = async () => {
     const select = main.getByLabel('Grade to finalize');
@@ -206,7 +256,7 @@ export async function runGradebookJourney({
   const guardian = await openPage('guardian');
   await visit(guardian, `/family/classes/${classId}/grades?learnerId=${theo}`);
   await guardian.getByText('Current grade').first().waitFor();
-  await guardian.getByText('Pass (75%)').first().waitFor();
+  await guardian.getByText('Pass (74%)').first().waitFor();
   const standing = guardian
     .getByRole('main')
     .locator('dl')
@@ -216,6 +266,8 @@ export async function runGradebookJourney({
     (await standing.innerText()).replace(/\s+/g, ' '),
     /45 of 60 .*Graded 1 Missing 1 Excused 1/i,
   );
+  const breakdown = guardian.getByRole('table', { name: 'Grade categories' });
+  await breakdown.getByRole('row', { name: /Tests.*80%.*80%/ }).waitFor();
   // The excused item says so, in place of a score.
   await guardian
     .getByRole('main')
@@ -249,7 +301,7 @@ export async function runGradebookJourney({
     .fill(await localTime(registrar, 30));
   await office.getByLabel(/^Approved grade thresholds/).fill('A: 90\nB: 0');
   await office
-    .getByLabel(/^Rules for missing and waiting work/)
+    .getByLabel(/^Rules for categories, missing and waiting work/)
     .selectOption('own');
   await office
     .getByRole('combobox', { name: /^Missing work/ })

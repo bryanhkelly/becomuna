@@ -46,6 +46,19 @@ interface CurrentGradeRow {
   scored_count: number;
   missing_count: number;
   excused_count: number;
+  breakdown: {
+    method: 'total_points' | 'weighted_categories';
+    categories: {
+      key: string;
+      name: string;
+      weight: number | null;
+      earnedPoints: number;
+      possiblePoints: number;
+      percentage: number | null;
+      dropped: string[];
+    }[];
+    uncategorized: string[];
+  } | null;
 }
 
 interface LearnerRow {
@@ -69,6 +82,16 @@ function currentGrade(row: CurrentGradeRow) {
     scoredCount: row.scored_count,
     missingCount: row.missing_count,
     excusedCount: row.excused_count,
+    breakdown: row.breakdown && {
+      ...row.breakdown,
+      categories: row.breakdown.categories.map((category) => ({
+        ...category,
+        earnedPoints: String(category.earnedPoints),
+        possiblePoints: String(category.possiblePoints),
+        percentage:
+          category.percentage === null ? null : String(category.percentage),
+      })),
+    },
   };
 }
 
@@ -178,6 +201,7 @@ export function createGradebookService(database: Database) {
           item_id: string;
           title: string;
           category: string;
+          grade_category: string | null;
           source: 'assignment' | 'assessment' | 'manual';
           max_points: string | null;
           counts_at: Date | null;
@@ -185,7 +209,7 @@ export function createGradebookService(database: Database) {
           recorded: number;
         }>(
           `SELECT item_id, title, category, source, max_points::text, counts_at,
-                  learners, recorded
+                  learners, recorded, grade_category
            FROM becomuna_auth.staff_gradebook_items($1, $2, $3)`,
           [classId, fetchLimit, after],
         );
@@ -195,6 +219,7 @@ export function createGradebookService(database: Database) {
             id: row.item_id,
             title: row.title,
             category: row.category,
+            gradeCategory: row.grade_category,
             source: row.source,
             maxPoints: nullableNumeric(row.max_points),
             countsAt: instant(row.counts_at),
@@ -212,6 +237,7 @@ export function createGradebookService(database: Database) {
       body: {
         title: string;
         category: ItemCategory;
+        gradeCategory?: string;
         maxPoints: string;
         countsAt: string;
         idempotencyKey: string;
@@ -232,13 +258,35 @@ export function createGradebookService(database: Database) {
             classId,
             itemId,
             body.title,
-            body.category,
+            body.gradeCategory ?? body.category,
             body.maxPoints,
             body.countsAt,
           ],
         );
         requireMutationReceipt(result.rows[0]?.id, itemId);
         return { itemId };
+      });
+    },
+
+    setItemCategory(
+      credential: string,
+      classId: string,
+      itemId: string,
+      category: string,
+    ) {
+      return teacherCommand(credential, classId, async (sql, principal) => {
+        const result = await sql.query<{ category: string }>(
+          'SELECT becomuna_auth.set_gradebook_item_category($1, $2, $3, $4, $5, $6) AS category',
+          [
+            principal.sessionId,
+            principal.digest,
+            classId,
+            itemId,
+            deterministicId(['assessment-gradebook-item', itemId]),
+            category,
+          ],
+        );
+        return { category: requireVisibleResult(result.rows).category };
       });
     },
 
@@ -363,7 +411,7 @@ export function createGradebookService(database: Database) {
           `SELECT class_enrollment_id, learner_person_id, given_name, family_name,
                   earned_points::text, possible_points::text, percentage::text,
                   label, scored_count, missing_count, excused_count,
-                  waiting_count, final_label
+                  waiting_count, final_label, breakdown
            FROM becomuna_auth.staff_class_current_grades($1, $2, $3)`,
           [classId, fetchLimit, after],
         );
@@ -397,7 +445,8 @@ export function createGradebookService(database: Database) {
         >(
           `SELECT class_enrollment_id, earned_points::text, possible_points::text,
                   percentage::text, label, scored_count, missing_count,
-                  excused_count, final_label, final_percentage::text, finalized_at
+                  excused_count, final_label, final_percentage::text, finalized_at,
+                  breakdown
            FROM becomuna_auth.learner_class_current_grade($1, $2)`,
           [learnerId, classId],
         );
