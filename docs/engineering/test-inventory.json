@@ -788,13 +788,6 @@
       "note": "Commands and projections under the application role; rolls back."
     },
     {
-      "path": "packages/database/schema/candidates/study-group-policy-text-scenario.sql",
-      "layer": "database_function",
-      "disposition": "keep",
-      "dependents": [],
-      "note": "Unregistered study group policy text, guardian decision by digest, history and denial rehearsal on fresh and upgraded catalogs; overlay and fixtures roll back."
-    },
-    {
       "path": "packages/database/schema/scenarios/organization_alert_administrators.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -884,6 +877,13 @@
       "disposition": "keep",
       "dependents": [],
       "note": "Study group collaboration commands."
+    },
+    {
+      "path": "packages/database/schema/scenarios/study_group_policy_text.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Study group policy text, guardian decision by digest, history and denials; rolls back."
     },
     {
       "path": "packages/database/schema/candidates/attendance-restoration-scenario.sql",

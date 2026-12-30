@@ -30,3 +30,20 @@ export async function command(
     ),
   });
 }
+
+/** Whether 0252, which gives a participation policy its text, is applied. */
+export async function policyTextAvailable(sql: Sql): Promise<boolean> {
+  const installed = await sql.query<{ available: boolean }>(
+    "SELECT to_regprocedure('becomuna_auth.decide_study_group_participation(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text)') IS NOT NULL AS available",
+  );
+  return installed.rows[0]?.available === true;
+}
+
+export async function requirePolicyText(sql: Sql): Promise<void> {
+  if (!(await policyTextAvailable(sql)))
+    throw new ApiError(
+      503,
+      'unavailable',
+      'Study group policies are being updated. Try again soon.',
+    );
+}

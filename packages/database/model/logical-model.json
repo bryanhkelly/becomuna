@@ -51277,6 +51277,88 @@
       "verbs": "Ask, approve, decline, ask again after a refusal",
       "history": "The current decision, who made it and when",
       "security": "No direct table access; written only by governed functions"
+    },
+    "study_group_policy_texts": {
+      "domain": "03 LMS and participation",
+      "meaning": "Exact text of a study group participation policy",
+      "introduced_by_forward": "0252-study-group-policy-text.sql",
+      "columns": [
+        {
+          "name": "consent_scope_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "policy_text",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "text_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "published_by",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "study_group_policy_texts_consent_scope_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "consent_scope_id"
+          ],
+          "target_table": "consent_scopes",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "study_group_policy_texts_published_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "published_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "study_group_policy_texts_length",
+          "kind": "check",
+          "expression": "length(policy_text) BETWEEN 25 AND 10000"
+        },
+        {
+          "name": "study_group_policy_texts_digest",
+          "kind": "check",
+          "expression": "text_digest = encode(sha256(convert_to(policy_text, 'UTF8')), 'hex')"
+        }
+      ],
+      "constraints": [
+        "One text for each policy, written when the policy is published."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "published_by"
+          ]
+        }
+      ],
+      "verbs": "Publish, read",
+      "history": "Never changed or deleted; a decision names its policy and so its text",
+      "security": "No direct table access; read and written only by governed functions"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
