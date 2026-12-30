@@ -11,6 +11,11 @@ import {
   type DeliveredMedia,
 } from './website-media-projection.js';
 
+/** Whether the renderer draws websites made from this template. */
+export function isTemplateRendered(contract: Record<string, unknown>): boolean {
+  return isInstalledRendererContract(contract);
+}
+
 /**
  * The SQL resolver is the authority for the exact revision, template, brand
  * and deliverable media. The renderer never chooses a tenant, signs a URL
