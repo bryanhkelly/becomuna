@@ -71,13 +71,14 @@ export function StudyGroupParticipationPolicy({
             />
             {policy.policyText ? (
               <DisclosureSection title={`Read ${policy.policyVersion}`}>
-                <Typography
-                  as="p"
-                  variant="reading"
-                  className="max-w-prose wrap-break-word whitespace-pre-wrap"
-                >
-                  {policy.policyText}
-                </Typography>
+                {policy.policyText
+                  .split('\n')
+                  .filter((line) => line.trim())
+                  .map((line, index) => (
+                    <Typography as="p" variant="reading" key={index}>
+                      {line}
+                    </Typography>
+                  ))}
               </DisclosureSection>
             ) : (
               <Notice tone="attention">
