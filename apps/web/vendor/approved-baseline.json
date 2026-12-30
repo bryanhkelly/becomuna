@@ -1,14 +1,7 @@
 {
-  "sourceRevision": "6a02152fadecc3d753633b6a764c05858ddff4ba",
-  "sha256": "39f5c00961671c698a033fe5730e2c2f3210934072256c41ffac00cf4620c674",
-  "integrity": "sha512-Y2LfNv2BgFTrE6fPViikJ/QthVUVFszU6mGsxTrnfNuivJpZUbRPifBPq9b24orauFfjy0583nJ4LtV8h5dCCg==",
-  "ciRunId": null,
-  "filename": "becomuna-brentwood-1.0.0-alpha.1.tgz",
-  "exception": {
-    "approvedBy": "Product owner",
-    "approvedOn": "2026-12-30",
-    "reason": "Detailed checks were paused while all work in flight was landed (\"You can skip the detailed checks, tests and verifications\"). Only the library build was run on this archive.",
-    "sourceRevision": "6a02152fadecc3d753633b6a764c05858ddff4ba",
-    "sha256": "39f5c00961671c698a033fe5730e2c2f3210934072256c41ffac00cf4620c674"
-  }
+  "sourceRevision": "d4d7a8d48da5420a0b6738d15175df4c1d51926b",
+  "sha256": "e26437c2c7d97457815c7ad87077343a32db2c9b5c67d8edc364105db943286f",
+  "integrity": "sha512-oLhj8U9kS8Mq2lzJaEE3zQvPVmtSHQd2471VDtXd3mVKiH++hWoZhAYUmcUEgg0UCtrqR0WQQ6chAJW+8Ku9Sw==",
+  "ciRunId": "52857234443",
+  "filename": "becomuna-brentwood-1.0.0-alpha.1.tgz"
 }
