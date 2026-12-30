@@ -25,6 +25,12 @@ export interface AwardDocument {
   signatory_title?: string | null;
 }
 
+/** A picture checked and placed in the page itself; the page loads nothing. */
+export interface EmbeddedImage {
+  type: 'image/png' | 'image/jpeg';
+  bytes: Uint8Array;
+}
+
 const ink = '#101d39';
 const muted = '#52627c';
 
@@ -160,6 +166,7 @@ function titleSize(length: number): number {
 export function certificateMarkup(
   award: AwardDocument,
   url: string | null = null,
+  logo: EmbeddedImage | null = null,
 ): string {
   const time = award.award_source === 'verified_activity_time';
   const heading = time
@@ -179,13 +186,13 @@ export function certificateMarkup(
   const qr = url ? qrPath(url) : null;
   return (
     '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
-    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">' +
+    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'">' +
     `<title>${text(`${heading}: ${award.title}`)}</title><style>` +
     '@page{size:11in 8.5in;margin:0}*{box-sizing:border-box}' +
     `body{margin:0;width:11in;height:8.5in;padding:.35in;font-family:Georgia,"Times New Roman",serif;color:${ink};-webkit-print-color-adjust:exact;print-color-adjust:exact}` +
     `.frame{height:100%;border:2.5pt solid ${ink};padding:4pt}.sheet{height:100%;border:.75pt solid ${ink};display:flex;overflow:hidden}` +
     '.main{flex:1;min-width:0;padding:.5in .45in .4in .55in;display:flex;flex-direction:column}' +
-    `p,h1,h2{margin:0;overflow-wrap:anywhere}.issuer{font-size:16pt;font-weight:bold}.small{font:9.5pt/1.45 Arial,Helvetica,sans-serif;color:${muted}}` +
+    `p,h1,h2{margin:0;overflow-wrap:anywhere}.logo{display:block;align-self:flex-start;max-width:3.2in;max-height:.8in;margin-bottom:.12in}.issuer{font-size:16pt;font-weight:bold}.small{font:9.5pt/1.45 Arial,Helvetica,sans-serif;color:${muted}}` +
     '.name{font-size:30pt;line-height:1.15;font-weight:normal;margin:.08in 0 .16in}' +
     '.title{line-height:1.15;margin:.08in 0 .1in}.facts{font-size:12pt}' +
     `.skills{margin-top:.16in;font:9.5pt/1.5 Arial,Helvetica,sans-serif}.foot{margin-top:auto;display:flex;gap:.4in;align-items:flex-end}` +
@@ -193,6 +200,9 @@ export function certificateMarkup(
     `.band{width:2.35in;background:#eef2f7;border-left:.75pt solid ${ink};padding:.5in .2in .4in;display:flex;flex-direction:column;align-items:center;text-align:center}` +
     '.band h1{font-size:15pt;line-height:1.25;margin-bottom:.3in}.check{margin-top:auto}.check a{color:inherit;overflow-wrap:anywhere}' +
     '</style></head><body><div class="frame"><div class="sheet"><div class="main">' +
+    (logo
+      ? `<img class="logo" alt="" src="data:${logo.type};base64,${Buffer.from(logo.bytes).toString('base64')}">`
+      : '') +
     `<p class="issuer">${text(award.issuer_name)}</p>` +
     `<p class="small" style="margin-top:.32in">${day(award.issued_at)}</p>` +
     `<h2 class="name">${text(award.recipient_name)}</h2>` +

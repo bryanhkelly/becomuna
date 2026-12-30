@@ -63,6 +63,10 @@ Start with [reference-workflows integration scenarios](../../apps/api/tests/inte
 
 ## Limitations
 
-Awards for verified time are issued by staff. Publishing an award does not issue it to learners who had already finished; staff issue those. A class award is always issued by the organization that runs the class. An issuer logo and Open Badges 3.0 files are not built. An award file made before the `credential-verification` migration keeps its earlier design, without the link.
+Awards for verified time are issued by staff. Publishing an award does not issue it to learners who had already finished; staff issue those. A class award is always issued by the organization that runs the class. Open Badges 3.0 files are not built.
+
+A manager of the whole organization adds, replaces or removes its certificate logo in organization settings: a PNG or JPEG up to 1 MB and 4,000 pixels a side, used once its stored bytes are verified and cleared by the malware scanner. A completion certificate carries the logo its named issuer had when it was issued. Later changes do not alter it. Badges, the public page and the wallet do not show the logo.
+
+An award file made before the `credential-verification` migration keeps its earlier design, without the link.
 
 Migration 0059 adds new snapshot metadata. Reassess original restoration gaps including transfer, delivery, issuer discovery and browser acceptance. Review [active development state](../development/STATE.json) before assigning work.

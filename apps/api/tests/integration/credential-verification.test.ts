@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
 import {
   accountMailbox,
@@ -21,6 +21,32 @@ void test(
   async () => {
     const mailbox = accountMailbox();
     const files = fileStore();
+    // Private storage as the browser and the API reach it over signed links.
+    const stored = new Map<string, { bytes: Uint8Array; type: string }>();
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (!url.hostname.endsWith('.r2.cloudflarestorage.com'))
+        return realFetch(input, init);
+      if (init?.method === 'PUT') {
+        const bytes = new Uint8Array(
+          await new Response(init.body).arrayBuffer(),
+        );
+        const type = new Headers(init.headers).get('content-type') ?? '';
+        stored.set(url.pathname, { bytes, type });
+        files.serve(bytes, type);
+        return new Response(null, { status: 200 });
+      }
+      const held = stored.get(url.pathname);
+      return held
+        ? new Response(new Uint8Array(held.bytes), {
+            headers: {
+              'Content-Length': String(held.bytes.length),
+              'Content-Type': held.type,
+            },
+          })
+        : new Response(null, { status: 404 });
+    };
     const api = await startDisposableApi({
       database: 'becomuna_test_credential_check',
       app: { ...mailbox.options, ...files.options },
@@ -240,6 +266,67 @@ void test(
       assert.equal(version?.validMonths, 24);
       assert.equal(version?.expiresOn, null);
 
+      // The school adds its logo; new awards carry it.
+      const logoPath = '/api/v1/organizations/{organizationId}/logo' as const;
+      const headers = { 'x-becomuna-organization': organizationId };
+      const params = { path: { organizationId } };
+      const picture = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        'base64',
+      );
+      const reserveLogo = (idempotencyKey: string, bytes: Uint8Array) =>
+        client.POST(`${logoPath}/uploads`, {
+          headers,
+          params,
+          body: {
+            idempotencyKey,
+            fileName: 'logo.png',
+            contentType: 'image/png',
+            size: bytes.length,
+            sha256: createHash('sha256').update(bytes).digest('hex'),
+          },
+        });
+      const sendLogo = async (idempotencyKey: string, bytes: Uint8Array) => {
+        const reserved = await reserveLogo(idempotencyKey, bytes);
+        assert.equal(
+          reserved.response.status,
+          200,
+          JSON.stringify(reserved.error),
+        );
+        const target = reserved.data?.upload;
+        assert.ok(target);
+        await fetch(target.url, {
+          method: 'PUT',
+          headers: target.headers,
+          body: Buffer.from(bytes),
+        });
+        return client.POST(`${logoPath}/uploads/{uploadId}/finish`, {
+          headers,
+          params: {
+            path: { organizationId, uploadId: reserved.data?.uploadId ?? '' },
+          },
+        });
+      };
+      const currentLogo = () => client.GET(logoPath, { headers, params });
+      as(learner);
+      assert.equal((await currentLogo()).response.ok, false);
+      assert.equal((await reserveLogo('mine', picture)).response.ok, false);
+      assert.equal(
+        (await client.DELETE(logoPath, { headers, params })).response.ok,
+        false,
+      );
+      await api.signIn('staff-a');
+      assert.equal((await currentLogo()).data?.logo, null);
+      assert.equal(
+        (await sendLogo('not-a-picture', Buffer.from('<svg onload="x"/>')))
+          .response.status,
+        422,
+      );
+      assert.equal((await currentLogo()).data?.logo, null);
+      const first = await sendLogo('school-logo', picture);
+      assert.equal(first.response.status, 200, JSON.stringify(first.error));
+      assert.equal(first.data?.logo?.name, 'logo.png');
+
       as(issuer);
       const approved = await client.POST(
         '/api/v1/classes/{classId}/credential-versions/{versionId}/transition',
@@ -285,6 +372,25 @@ void test(
       assert.equal(held?.showsName, false);
       assert.equal(held?.mayChooseName, true);
       const code = held?.verificationCode ?? '';
+
+      // The certificate keeps the logo it was issued with after the school
+      // removes it.
+      await api.signIn('staff-a');
+      const removed = await client.DELETE(logoPath, { headers, params });
+      assert.equal(removed.response.status, 200, JSON.stringify(removed.error));
+      assert.equal((await currentLogo()).data?.logo, null);
+      as(learner);
+      const file = await client.GET(
+        '/api/v1/issuers/{issuerId}/credentials/{issuanceId}/artifact',
+        { params: { path: { issuerId: organizationId, issuanceId } } },
+      );
+      assert.equal(file.response.status, 200, JSON.stringify(file.error));
+      const pdf = Buffer.from(
+        file.data?.contentBase64 ?? '',
+        'base64',
+      ).toString('latin1');
+      assert.match(pdf, /^%PDF/);
+      assert.match(pdf, /\/Subtype\s*\/Image/);
 
       // Signed out, the code answers without naming the learner, and nothing
       // else about them is there.
@@ -404,6 +510,7 @@ void test(
         ],
       );
     } finally {
+      globalThis.fetch = realFetch;
       await api.close();
     }
   },

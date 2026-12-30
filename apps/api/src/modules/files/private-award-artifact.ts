@@ -1,5 +1,5 @@
 import { verifiedChild } from '../../foundation/child-records.js';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { QueryResultRow } from 'pg';
 import {
   classInWorkspace,
@@ -25,10 +25,13 @@ import {
   type FileScanner,
   type ScanDecision,
 } from './quarantine.js';
+import { logoImage } from './logo-image.js';
+import { retrieveObject } from './retrieve-object.js';
 import type { FileStorage, StoredObject } from './storage.js';
 
 interface AwardSnapshot extends AwardDocument, QueryResultRow {
   verification_code?: string | null;
+  has_logo?: boolean;
 }
 
 const pdfRenderer = createPdfDocumentRenderer();
@@ -51,51 +54,6 @@ function storedObject(row: ArtifactRow): StoredObject {
     size: row.byte_size,
     sha256: row.sha256,
   };
-}
-
-async function retrieveArtifact(
-  storage: FileStorage,
-  object: StoredObject,
-): Promise<Uint8Array> {
-  const response = await fetch(storage.createDownload(object, 60), {
-    method: 'GET',
-    redirect: 'error',
-    signal: AbortSignal.timeout(30_000),
-  });
-  const reader: ReadableStreamDefaultReader<Uint8Array> | undefined =
-    response.body?.getReader();
-  if (!reader) throw new Error('Artifact storage returned no bytes');
-  try {
-    if (
-      !response.ok ||
-      object.size < 1 ||
-      object.size > maxArtifactBytes ||
-      response.headers.get('content-length') !== String(object.size) ||
-      response.headers.get('content-type') !== object.contentType ||
-      response.headers.has('content-encoding')
-    )
-      throw new Error('Artifact metadata mismatch');
-    const bytes = new Uint8Array(object.size);
-    let offset = 0;
-    while (true) {
-      const result = await reader.read();
-      if (result.done) break;
-      if (offset + result.value.length > object.size)
-        throw new Error('Artifact exceeds declared size');
-      bytes.set(result.value, offset);
-      offset += result.value.length;
-    }
-    if (
-      offset !== object.size ||
-      createHash('sha256').update(bytes).digest('hex') !== object.sha256
-    ) {
-      throw new Error('Artifact integrity check failed');
-    }
-    return bytes;
-  } finally {
-    await reader.cancel().catch(() => {});
-    reader.releaseLock();
-  }
 }
 
 export function createPrivateAwardArtifactService(
@@ -198,6 +156,46 @@ export function createPrivateAwardArtifactService(
     );
   }
 
+  /** The stored file is kept for good, so a logo that cannot be read now stops
+   * the certificate from being made without it. */
+  async function awardLogo(
+    from: FileStorage,
+    credential: string,
+    issuerId: string,
+    issuanceId: string,
+    operationId?: string,
+    learnerId?: string,
+  ) {
+    const row = await contextFor(
+      credential,
+      issuerId,
+      issuanceId,
+      operationId,
+      learnerId,
+      true,
+      async (sql, _principal, args) =>
+        (
+          await sql.query<ArtifactRow>(
+            'SELECT * FROM becomuna_auth.award_logo($1,$2,$3,$4)',
+            [issuerId, issuanceId, args[4], args[5]],
+          )
+        ).rows[0],
+    );
+    const bytes = row
+      ? await retrieveObject(from, storedObject(row), maxArtifactBytes).catch(
+          () => undefined,
+        )
+      : undefined;
+    const image = bytes && logoImage(bytes);
+    if (!image)
+      throw new ApiError(
+        503,
+        'unavailable',
+        "The issuer's logo could not be read. Try again.",
+      );
+    return image;
+  }
+
   function readStored(
     credential: string,
     issuerId: string,
@@ -257,12 +255,23 @@ export function createPrivateAwardArtifactService(
             'unavailable',
             'Credential artifact clearance is unavailable.',
           );
+        const logo =
+          award.has_logo && award.award_kind === 'completion_certificate'
+            ? await awardLogo(
+                storage,
+                credential,
+                issuerId,
+                issuanceId,
+                operationId,
+                learnerId,
+              )
+            : null;
         let rendered: RenderedDocument;
         try {
           const url = verificationUrl(publicOrigin, award.verification_code);
           rendered =
             award.award_kind === 'completion_certificate'
-              ? await renderer.renderSheet(certificateMarkup(award, url))
+              ? await renderer.renderSheet(certificateMarkup(award, url, logo))
               : badgeDocument(award, url);
         } catch {
           throw new ApiError(
@@ -370,7 +379,7 @@ export function createPrivateAwardArtifactService(
       const object = storedObject(artifact);
       let bytes: Uint8Array;
       try {
-        bytes = await retrieveArtifact(storage, object);
+        bytes = await retrieveObject(storage, object, maxArtifactBytes);
       } catch {
         throw new ApiError(
           503,

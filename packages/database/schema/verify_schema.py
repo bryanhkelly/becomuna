@@ -94,6 +94,7 @@ PRIVATE_EVIDENCE = {
     "credential_version_class_requirements",
     "credential_artifact_uploads",
     "credential_name_choices",
+    "organization_logos",
     # Forward 0066 generation accounting: restricted commands only.
     "generation_budgets",
     "generation_executions",

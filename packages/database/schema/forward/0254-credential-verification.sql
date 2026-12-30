@@ -237,15 +237,170 @@ REVOKE ALL ON FUNCTION becomuna_auth.set_award_expiry() FROM PUBLIC,becomuna_app
 CREATE TRIGGER credential_issuance_expiry BEFORE INSERT ON public.credential_issuances
 FOR EACH ROW EXECUTE FUNCTION becomuna_auth.set_award_expiry();
 
+-- The issuer's logo ----------------------------------------------------------
+-- An upload to private storage, used once the API has verified the stored bytes
+-- and a scanner has cleared them. Replaced and removed logos are kept, because
+-- awards already issued carry them.
+CREATE TABLE public.organization_logos (
+  upload_id uuid PRIMARY KEY REFERENCES public.file_upload_intents(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  organization_id uuid NOT NULL REFERENCES public.organizations(id),
+  file_name text NOT NULL,
+  scan_provider text,
+  scan_reference text,
+  scanned_at timestamptz,
+  removed_at timestamptz,
+  CONSTRAINT organization_logos_file_name CHECK (file_name=btrim(file_name)
+    AND length(file_name) BETWEEN 1 AND 255 AND file_name !~ '[/\\[:cntrl:]]'),
+  CONSTRAINT organization_logos_scan CHECK (
+    (scan_provider IS NULL AND scan_reference IS NULL AND scanned_at IS NULL)
+    OR (length(btrim(scan_provider)) BETWEEN 1 AND 128
+      AND length(btrim(scan_reference)) BETWEEN 1 AND 512 AND scanned_at IS NOT NULL))
+);
+CREATE UNIQUE INDEX organization_logos_current ON public.organization_logos(organization_id)
+  WHERE scanned_at IS NOT NULL AND removed_at IS NULL;
+ALTER TABLE public.organization_logos ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.organization_logos FROM PUBLIC,becomuna_app;
+
+CREATE FUNCTION becomuna_auth.guard_organization_logo_upload() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  IF NEW.activated_asset_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.organization_logos l WHERE l.upload_id=NEW.id) THEN
+    RAISE EXCEPTION 'organization logo cannot become a shared asset' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.guard_organization_logo_upload() FROM PUBLIC,becomuna_app;
+CREATE TRIGGER organization_logo_upload_guard BEFORE UPDATE OF activated_asset_id ON public.file_upload_intents
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_organization_logo_upload();
+
+CREATE FUNCTION becomuna_auth.reserve_organization_logo(
+  p_session uuid,p_digest text,p_organization uuid,p_upload uuid,p_file_name text,p_type text,p_size integer,p_sha text
+) RETURNS SETOF public.file_upload_intents
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; operation uuid; name text:=btrim(p_file_name); intent file_upload_intents%ROWTYPE;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM becomuna_auth.require_manager(p_organization);
+  IF p_upload IS NULL OR name IS NULL OR length(name) NOT BETWEEN 1 AND 255 OR name ~ '[/\\[:cntrl:]]'
+     OR p_type IS NULL OR p_type NOT IN ('image/png','image/jpeg')
+     OR p_size IS NULL OR p_size NOT BETWEEN 1 AND 1048576
+     OR p_sha IS NULL OR p_sha !~ '^[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'invalid organization logo' USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO intent FROM file_upload_intents u WHERE u.id=p_upload FOR UPDATE;
+  IF FOUND THEN
+    IF NOT EXISTS (SELECT 1 FROM organization_logos l WHERE l.upload_id=p_upload
+        AND l.organization_id=p_organization AND l.file_name=name)
+       OR intent.actor_id<>actor_id OR intent.content_type<>p_type OR intent.byte_size<>p_size OR intent.sha256<>p_sha THEN
+      RAISE EXCEPTION 'upload payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN NEXT intent;
+    RETURN;
+  END IF;
+  SELECT op.id INTO operation FROM operations op WHERE op.operator_id=p_organization AND op.status='active'
+  ORDER BY op.created_at,op.id LIMIT 1;
+  IF operation IS NULL THEN
+    RAISE EXCEPTION 'organization has no active operation for uploads' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO file_upload_intents(id,organization_id,operation_id,actor_id,content_type,byte_size,sha256,expires_at)
+  VALUES(p_upload,p_organization,operation,actor_id,p_type,p_size,p_sha,clock_timestamp()+interval '15 minutes')
+  RETURNING * INTO intent;
+  INSERT INTO organization_logos(upload_id,organization_id,file_name) VALUES(p_upload,p_organization,name);
+  RETURN NEXT intent;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.reserve_organization_logo(uuid,text,uuid,uuid,text,text,integer,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reserve_organization_logo(uuid,text,uuid,uuid,text,text,integer,text) TO becomuna_app;
+
+-- The logo in use, or one upload of the person asking.
+CREATE FUNCTION becomuna_auth.read_organization_logo(p_organization uuid,p_upload uuid DEFAULT NULL)
+RETURNS TABLE(upload_id uuid,organization_id uuid,content_type text,byte_size integer,sha256 text,state text,
+  expires_at timestamptz,file_name text,scanned_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_manager(p_organization);
+  RETURN QUERY SELECT u.id,u.organization_id,u.content_type,u.byte_size,u.sha256,u.state,u.expires_at,l.file_name,l.scanned_at
+  FROM organization_logos l JOIN file_upload_intents u ON u.id=l.upload_id
+  WHERE l.organization_id=p_organization AND CASE WHEN p_upload IS NULL
+    THEN l.scanned_at IS NOT NULL AND l.removed_at IS NULL
+    ELSE l.upload_id=p_upload AND u.actor_id=becomuna_auth.actor() END;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.read_organization_logo(uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.read_organization_logo(uuid,uuid) TO becomuna_app;
+
+-- Finishing puts the logo to use in place of the one before it. Finishing it
+-- again changes nothing, even after it was replaced or removed.
+CREATE FUNCTION becomuna_auth.finish_organization_logo(
+  p_session uuid,p_digest text,p_organization uuid,p_upload uuid,p_provider text,p_reference text,p_sha text
+) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; logo organization_logos%ROWTYPE; intent file_upload_intents%ROWTYPE; stamp timestamptz:=clock_timestamp();
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM becomuna_auth.require_manager(p_organization);
+  PERFORM 1 FROM organizations WHERE id=p_organization FOR UPDATE;
+  SELECT * INTO logo FROM organization_logos l WHERE l.upload_id=p_upload AND l.organization_id=p_organization;
+  SELECT * INTO intent FROM file_upload_intents u WHERE u.id=p_upload FOR UPDATE;
+  IF logo.upload_id IS NULL OR intent.actor_id<>actor_id THEN
+    RAISE EXCEPTION 'organization logo unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF logo.scanned_at IS NOT NULL THEN RETURN; END IF;
+  IF NOT (intent.state='verified' OR (intent.state='pending' AND intent.expires_at>stamp)) OR p_sha IS DISTINCT FROM intent.sha256 THEN
+    RAISE EXCEPTION 'scan evidence invalid' USING ERRCODE='check_violation';
+  END IF;
+  IF intent.state='pending' THEN
+    UPDATE file_upload_intents SET state='verified',verified_at=stamp WHERE id=p_upload;
+  END IF;
+  UPDATE organization_logos SET removed_at=stamp
+  WHERE organization_id=p_organization AND scanned_at IS NOT NULL AND removed_at IS NULL;
+  UPDATE organization_logos SET scan_provider=p_provider,scan_reference=p_reference,scanned_at=stamp WHERE upload_id=p_upload;
+  INSERT INTO audit_events(id,actor_id,action,object_type,object_id,occurred_at,details,auth_session_id)
+  VALUES(gen_random_uuid(),actor_id,'organization.logo_set','organization',p_organization,stamp,
+    jsonb_build_object('uploadId',p_upload),p_session);
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.finish_organization_logo(uuid,text,uuid,uuid,text,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.finish_organization_logo(uuid,text,uuid,uuid,text,text,text) TO becomuna_app;
+
+CREATE FUNCTION becomuna_auth.remove_organization_logo(p_session uuid,p_digest text,p_organization uuid) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; removed uuid;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM becomuna_auth.require_manager(p_organization);
+  UPDATE organization_logos SET removed_at=clock_timestamp()
+  WHERE organization_id=p_organization AND scanned_at IS NOT NULL AND removed_at IS NULL RETURNING upload_id INTO removed;
+  IF removed IS NOT NULL THEN
+    INSERT INTO audit_events(id,actor_id,action,object_type,object_id,occurred_at,details,auth_session_id)
+    VALUES(gen_random_uuid(),actor_id,'organization.logo_removed','organization',p_organization,clock_timestamp(),
+      jsonb_build_object('uploadId',removed),p_session);
+  END IF;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.remove_organization_logo(uuid,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.remove_organization_logo(uuid,text,uuid) TO becomuna_app;
+
+-- The logo an award was issued with, for whoever may read that award.
+CREATE FUNCTION becomuna_auth.award_logo(p_issuer uuid,p_issuance uuid,p_recipient uuid,p_operation uuid)
+RETURNS TABLE(asset_id uuid,organization_id uuid,content_type text,byte_size integer,sha256 text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  RETURN QUERY SELECT u.id,u.organization_id,u.content_type,u.byte_size,u.sha256
+  FROM becomuna_auth.my_source_backed_credentials(p_issuer,1,NULL,p_issuance,p_recipient,p_operation) c
+  JOIN credential_issuances i ON i.id=c.issuance_id
+  JOIN organization_logos l ON l.upload_id=(i.snapshot->>'logoUploadId')::uuid AND l.scanned_at IS NOT NULL
+  JOIN file_upload_intents u ON u.id=l.upload_id AND u.state='verified';
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.award_logo(uuid,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.award_logo(uuid,uuid,uuid,uuid) TO becomuna_app;
+
 -- Who issues it -------------------------------------------------------------
 -- A program can name a related organization as the issuer of its certificate or
 -- badge. The award then carries that name and says who delivered the program.
 -- The operating organization still holds the record and is the only one that
 -- sees it. A name that is not an organization here cannot issue.
 CREATE FUNCTION becomuna_auth.award_named_issuer(p_version uuid)
-RETURNS TABLE(name text,delivered_by text,available boolean)
+RETURNS TABLE(organization_id uuid,name text,delivered_by text,available boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
-  SELECT named.name,operator.name,EXISTS (
+  SELECT named.id,named.name,operator.name,EXISTS (
     SELECT 1 FROM becomuna_auth.program_issuer_organizations(operator.id) i WHERE i.organization_id=named.id)
   FROM credential_versions v
   JOIN deployments d ON d.id=v.award_deployment_id
@@ -262,7 +417,7 @@ REVOKE ALL ON FUNCTION becomuna_auth.award_named_issuer(uuid) FROM PUBLIC;
 
 CREATE FUNCTION becomuna_auth.set_award_issuer() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE named record;
+DECLARE named record; logo uuid;
 BEGIN
   SELECT * INTO named FROM becomuna_auth.award_named_issuer(NEW.credential_version_id);
   IF FOUND THEN
@@ -271,6 +426,10 @@ BEGIN
     END IF;
     NEW.snapshot:=NEW.snapshot||jsonb_build_object('issuerName',named.name,'deliveredBy',named.delivered_by);
   END IF;
+  -- The logo in use now. A later change never alters an award already issued.
+  SELECT l.upload_id INTO logo FROM public.organization_logos l
+  WHERE l.organization_id=coalesce(named.organization_id,NEW.issuer_id) AND l.scanned_at IS NOT NULL AND l.removed_at IS NULL;
+  IF logo IS NOT NULL THEN NEW.snapshot:=NEW.snapshot||jsonb_build_object('logoUploadId',logo); END IF;
   RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.set_award_issuer() FROM PUBLIC,becomuna_app;
@@ -471,7 +630,7 @@ CREATE FUNCTION becomuna_auth.my_source_backed_credentials(
   deployment_id uuid, award_source text, verified_minutes text,
   verification_code text, shows_name boolean, may_choose_name boolean,
   summary text, criteria text, skills text[], signatory_name text, signatory_title text,
-  delivered_by text
+  delivered_by text, has_logo boolean
 )
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path=pg_catalog,public,pg_temp AS $credential_status$
@@ -488,7 +647,7 @@ SET search_path=pg_catalog,public,pg_temp AS $credential_status$
     CASE WHEN v.award_kind IS NOT NULL THEN i.verification_code END,
     becomuna_auth.credential_shows_name(i.id), becomuna_auth.may_choose_credential_name(i.id),
     v.summary, v.criteria, v.skills, v.signatory_name, v.signatory_title,
-    i.snapshot->>'deliveredBy'
+    i.snapshot->>'deliveredBy', i.snapshot ? 'logoUploadId'
   FROM public.credential_issuances i
   JOIN public.credential_versions v ON v.id=i.credential_version_id
   JOIN public.credential_definitions d ON d.id=v.definition_id

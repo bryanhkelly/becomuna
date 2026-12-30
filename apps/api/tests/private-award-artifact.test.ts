@@ -6,6 +6,7 @@ import {
   certificateMarkup,
   verificationUrl,
 } from '../src/modules/files/award-document.js';
+import { logoImage } from '../src/modules/files/logo-image.js';
 
 const award = {
   issuance_id: '00000000-0000-4000-8000-000000000001',
@@ -84,4 +85,31 @@ void test('without a public address the certificate names its record instead', (
   const markup = certificateMarkup(award, null);
   assert.ok(markup.includes(award.issuance_id));
   assert.ok(!markup.includes('/verify/'));
+});
+
+void test('a logo is placed in the page, and only a printable PNG or JPEG is one', () => {
+  const png = (width: number, height: number) => {
+    const data = Buffer.alloc(33);
+    data.write('89504e470d0a1a0a0000000d49484452', 'hex');
+    data.writeUInt32BE(width, 16);
+    data.writeUInt32BE(height, 20);
+    return data;
+  };
+  const jpeg = Buffer.from(
+    'ffd8ffe000104a46494600010100000100010000ffc0000b080050012c0101',
+    'hex',
+  );
+  assert.equal(logoImage(jpeg)?.type, 'image/jpeg');
+  assert.equal(logoImage(png(4001, 10)), undefined);
+  assert.equal(logoImage(png(0, 10)), undefined);
+  for (const other of ['<svg/>', 'GIF89a', '', '\xff\xd8'])
+    assert.equal(logoImage(Buffer.from(other, 'latin1')), undefined);
+  const logo = logoImage(png(300, 80));
+  assert.ok(logo);
+  assert.ok(
+    certificateMarkup(award, null, logo).includes(
+      `src="data:image/png;base64,${png(300, 80).toString('base64')}"`,
+    ),
+  );
+  assert.ok(!certificateMarkup(award).includes('<img'));
 });

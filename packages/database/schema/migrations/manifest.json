@@ -2585,8 +2585,8 @@
     {
       "version": "0254-credential-verification",
       "sql": "0254-credential-verification.sql",
-      "modelSha256": "0a4539511059cdeefb2a73e938457c3f254863fc6099f982f299da8efdeb5de3",
-      "schemaSha256": "2962dba35189801b902ee773d109c35092a7e3e59eb3b99d1462c2ed522bd2ac",
+      "modelSha256": "de041db5872906694d61c6aef2bd49fb4e9c439285785ce10b329363303121bb",
+      "schemaSha256": "df14ba0b7f758c0bd678d8555b54e5c7e8f85ea2a4a42dfaf45ddd48b5e11aa5",
       "artifact": "../forward/0254-credential-verification.sql",
       "recordChecksums": true,
       "releaseFirst": true,
