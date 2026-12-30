@@ -1,6 +1,6 @@
 # Removing a wrong parent
 
-Date: 2026-12-30. Product-owner directed: "yes, fix the wrong parent gap in main". Base revision `95aee69a`.
+Date: 2026-12-30. Product-owner directed: "yes, fix the wrong parent gap in main". Stacked on `0256-notification-follow-through`.
 
 ## Meaningful changes
 
@@ -8,7 +8,7 @@ Date: 2026-12-30. Product-owner directed: "yes, fix the wrong parent gap in main
 - **School**: "Guardians to confirm" can remove a guardian instead of confirming them. On a person's record, staff who may confirm a guardian may also remove one a colleague at their school confirmed. Health, custody and support access still need the site leader.
 - **What a removal undoes**: programs that person approved wait for a new approval, and a username and password they set for the child stop working. Applications and enrollments already made stay, for the school to decide.
 - **Asking again**: a teenager whose parent was removed, or ended the link themselves, can name a parent again. Before, a link that ended left them unable to.
-- Migration `end-wrong-parent-link` (authored under `schema/candidates`, waiting for its number) is release first. It adds three functions, replaces seven and lets a learner have a new declared guardian after the earlier link ended.
+- Migration `0257-end-wrong-parent-link` is release first. It adds three functions, replaces seven, and lets a learner have a new declared guardian after the earlier link ended.
 
 ## Verification
 
@@ -24,7 +24,7 @@ Date: 2026-12-30. Product-owner directed: "yes, fix the wrong parent gap in main
 
 ## Remaining work
 
-- Give `end-wrong-parent-link` its number, register it, and apply it to primary after its API release is live, with the product owner's authorization.
+- Apply `0257-end-wrong-parent-link` to primary once its API release is live and the earlier migrations are in. The product owner authorized this ("Yes and yes").
 
 ## References
 

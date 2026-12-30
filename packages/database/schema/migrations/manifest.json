@@ -2613,6 +2613,17 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0256-notification-follow-through and recorded its artifact checksum",
       "skippedMessage": "skipped 0256-notification-follow-through; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0257-end-wrong-parent-link",
+      "sql": "0257-end-wrong-parent-link.sql",
+      "modelSha256": "41b4e6f96a447979029ede6310bc5cf9edd33adfc32b2e95744c57842a79f052",
+      "schemaSha256": "7ae78fbde87f4981f1dca9a08d1eb2c030d25c5c2a6b544ddf8c252681f8269e",
+      "artifact": "../forward/0257-end-wrong-parent-link.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0257-end-wrong-parent-link and recorded its artifact checksum",
+      "skippedMessage": "skipped 0257-end-wrong-parent-link; recorded checksum matches the forward artifact",
+      "releaseFirst": true
     }
   ]
 }
