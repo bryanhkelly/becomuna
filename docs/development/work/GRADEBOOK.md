@@ -38,6 +38,6 @@ A class, program or organization groups work into categories, weights them, and 
 
 The migration is an unregistered candidate: [forward SQL](../../../packages/database/schema/candidates/gradebook-categories.sql) and [acceptance scenario](../../../packages/database/schema/candidates/gradebook-categories-scenario.sql). It needs an id allocated on main by the product owner. Until it is registered, integration and browser tests that use categories fail on this branch. Like 0229 it goes before the API release that uses it, and the API already running keeps working.
 
-Not included: extra credit, rubrics, and a deduction for late work. Late work is accepted only when a teacher reopens it, so an automatic deduction would penalize an extension the teacher gave. The product owner decides whether to add one.
+Not included: extra credit, rubrics, and a deduction for late work. Late work is accepted only when a teacher reopens it, so an automatic deduction would penalize an extension the teacher gave. The product owner asked for best practice here (December 30): an extension moves the due date, so extended work is not late, and a teacher lowers a score by hand when they mean to.
 
 Evidence: [development log](../log/2026-12/2026-12-30-gradebook-categories-candidate.md).
