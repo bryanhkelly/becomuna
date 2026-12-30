@@ -8,8 +8,8 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0259-school-office-records'
-      AND model_sha256='2b12ae0e3e6120e0493a64b8b11fa6690cb0f0f618cbb8a7104854ce5c681f96'
-      AND schema_sha256='c3058d7b73db2d1bb2df31ae4a6077d9726aabad511d8a2fc2ffdd3cc70041e7'
+      AND model_sha256='826c7980cb8f233d6bc02a7271c45017f11ab33cfa4bf639c878136e0076487a'
+      AND schema_sha256='0c0ba4f74f611bc790968b5037b80e4784aac9e605085ecbbed515c61ff9cc4d'
   ) THEN
     RAISE EXCEPTION '0260-school-year-rollover requires the 0259-school-office-records ledger row';
   END IF;

@@ -29,7 +29,7 @@ ALTER TABLE public.academic_progression_decisions
   ADD COLUMN IF NOT EXISTS prior_placement_end timestamptz,
   ADD COLUMN IF NOT EXISTS prior_enrollment_end timestamptz,
   ADD CONSTRAINT academic_progression_decisions_rollover_id_fkey FOREIGN KEY (rollover_id) REFERENCES public.school_year_rollovers(id);
-CREATE INDEX academic_progression_decisions_rollover ON public.academic_progression_decisions(rollover_id);
+CREATE INDEX IF NOT EXISTS ix_academic_progression_decisions_rollover_id ON public.academic_progression_decisions(rollover_id);
 
 ALTER TABLE public.school_year_rollovers ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.school_year_rollovers, public.academic_progression_decisions FROM PUBLIC, becomuna_app;

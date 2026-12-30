@@ -2639,8 +2639,8 @@
     {
       "version": "0259-school-office-records",
       "sql": "0259-school-office-records.sql",
-      "modelSha256": "2b12ae0e3e6120e0493a64b8b11fa6690cb0f0f618cbb8a7104854ce5c681f96",
-      "schemaSha256": "c3058d7b73db2d1bb2df31ae4a6077d9726aabad511d8a2fc2ffdd3cc70041e7",
+      "modelSha256": "826c7980cb8f233d6bc02a7271c45017f11ab33cfa4bf639c878136e0076487a",
+      "schemaSha256": "0c0ba4f74f611bc790968b5037b80e4784aac9e605085ecbbed515c61ff9cc4d",
       "artifact": "../forward/0259-school-office-records.sql",
       "recordChecksums": true,
       "releaseFirst": true,
@@ -2650,8 +2650,8 @@
     {
       "version": "0260-school-year-rollover",
       "sql": "0260-school-year-rollover.sql",
-      "modelSha256": "26a189ad2f385cadcc0aef2f02b041814b8ce23c340fa6c212d4876abe0da64c",
-      "schemaSha256": "64c6e0d3b4766365fcb7032ff5771d0a94b6404c4ff203b481f2c28e0f492f7d",
+      "modelSha256": "8ac8d8fa12b64e9e7a6dae7e147a34b8199d376df58039d6e97148c6612a0c60",
+      "schemaSha256": "b5f0ec62b2aac5b5d1e80ddbb5aa87208322e2081a87e402261aef56f36b23ba",
       "artifact": "../forward/0260-school-year-rollover.sql",
       "recordChecksums": true,
       "releaseFirst": true,
@@ -2661,8 +2661,8 @@
     {
       "version": "0261-student-care-records",
       "sql": "0261-student-care-records.sql",
-      "modelSha256": "902b60fcad2133eedf4991105d0ecd7e3ea245067c095dfd4bb6f259f43c62c0",
-      "schemaSha256": "3087350b8c88ebbed072d2a2a4c9949c6ef18e312b8723df506ac49cbfe8b455",
+      "modelSha256": "08cc954505dc35a67815804f9f34924ad1513938269ce3cb0ef31ec3ae113aba",
+      "schemaSha256": "99f0169076c71a77c23e303b252840fc256efdea67a05bb5e96c72aeb5862a99",
       "artifact": "../forward/0261-student-care-records.sql",
       "recordChecksums": true,
       "releaseFirst": true,
@@ -2672,7 +2672,7 @@
     {
       "version": "0262-attendance-letters-and-exit-codes",
       "sql": "0262-attendance-letters-and-exit-codes.sql",
-      "modelSha256": "dc90685b70c3f18c865b32dc5346d549dca3ef59a2046224b453bb36a0f2e01e",
+      "modelSha256": "e259fe435455e80b71f020e15e4cb0c07563af63783cd6bcfd13c2dff15e3edc",
       "schemaSha256": "ed90e9992cd7e7154078a0bc2fb04aba937bfd591d2856c987e0d8aee38573a9",
       "artifact": "../forward/0262-attendance-letters-and-exit-codes.sql",
       "recordChecksums": true,

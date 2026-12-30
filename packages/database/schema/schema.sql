@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: dc90685b70c3f18c865b32dc5346d549dca3ef59a2046224b453bb36a0f2e01e
+-- SHA256: e259fe435455e80b71f020e15e4cb0c07563af63783cd6bcfd13c2dff15e3edc
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -8682,6 +8682,7 @@ CREATE UNIQUE INDEX "calendars_person_timezone_key" ON "calendars" ("owner_perso
 CREATE UNIQUE INDEX "funding_budget_versions_one_approved" ON "funding_budget_versions" ("award_id") WHERE (state = 'approved');
 CREATE UNIQUE INDEX "graduation_decisions_one_root" ON "graduation_decisions" ("student_record_id", "requirement_id") WHERE (supersedes_id IS NULL);
 CREATE UNIQUE INDEX "graduation_decisions_one_current" ON "graduation_decisions" ("student_record_id", "requirement_id") WHERE (is_current);
+CREATE UNIQUE INDEX "household_memberships_live" ON "household_memberships" ("household_id", "person_id") WHERE (valid_to IS NULL);
 CREATE UNIQUE INDEX "knowledge_package_revision_sources_one_primary" ON "knowledge_package_revision_sources" ("revision_id") WHERE (role = 'primary');
 CREATE UNIQUE INDEX "learner_competency_decisions_one_root" ON "learner_competency_decisions" ("person_id", "competency_version_id", "issuer_id") WHERE (supersedes_id IS NULL);
 CREATE UNIQUE INDEX "learner_competency_decisions_one_current" ON "learner_competency_decisions" ("person_id", "competency_version_id", "issuer_id") WHERE (is_current);
@@ -8865,6 +8866,7 @@ CREATE INDEX "ix_academic_years_operation_id" ON "academic_years" ("operation_id
 CREATE INDEX "ix_academic_terms_year_id" ON "academic_terms" ("year_id");
 CREATE INDEX "ix_grading_periods_term_id" ON "grading_periods" ("term_id");
 CREATE INDEX "ix_graduation_requirements_operation_id" ON "graduation_requirements" ("operation_id");
+CREATE INDEX "ix_households_operation_id" ON "households" ("operation_id");
 CREATE INDEX "ix_operation_authorities_operation_id" ON "operation_authorities" ("operation_id");
 CREATE INDEX "ix_operation_authorities_organization_id" ON "operation_authorities" ("organization_id");
 CREATE INDEX "ix_operation_capabilities_operation_id" ON "operation_capabilities" ("operation_id");
@@ -9061,6 +9063,7 @@ CREATE INDEX "ix_academic_progression_decisions_student_record_id" ON "academic_
 CREATE INDEX "ix_academic_progression_decisions_placement_id" ON "academic_progression_decisions" ("placement_id");
 CREATE INDEX "ix_academic_progression_decisions_decided_by" ON "academic_progression_decisions" ("decided_by");
 CREATE INDEX "ix_academic_progression_decisions_evidence_id" ON "academic_progression_decisions" ("evidence_id");
+CREATE INDEX "ix_academic_progression_decisions_rollover_id" ON "academic_progression_decisions" ("rollover_id");
 CREATE INDEX "ix_cohort_members_cohort_id" ON "cohort_members" ("cohort_id");
 CREATE INDEX "ix_cohort_members_enrollment_id" ON "cohort_members" ("enrollment_id");
 CREATE INDEX "ix_credential_issuances_credential_version_id" ON "credential_issuances" ("credential_version_id");
@@ -113225,8 +113228,8 @@ ALTER TABLE public.households
     CONSTRAINT households_address_length CHECK (address IS NULL OR char_length(btrim(address)) BETWEEN 1 AND 300),
   ADD COLUMN IF NOT EXISTS phone text
     CONSTRAINT households_phone_format CHECK (phone IS NULL OR phone ~ '^\+?[0-9() .x-]{7,30}$');
-CREATE INDEX households_operation ON public.households(operation_id);
-CREATE UNIQUE INDEX household_memberships_live ON public.household_memberships(household_id, person_id) WHERE valid_to IS NULL;
+CREATE INDEX IF NOT EXISTS ix_households_operation_id ON public.households(operation_id);
+CREATE UNIQUE INDEX IF NOT EXISTS household_memberships_live ON public.household_memberships(household_id, person_id) WHERE valid_to IS NULL;
 
 ALTER TABLE public.emergency_contacts ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.emergency_contacts, public.households, public.household_memberships FROM PUBLIC, becomuna_app;
@@ -113679,7 +113682,7 @@ ALTER TABLE public.academic_progression_decisions
   ADD COLUMN IF NOT EXISTS prior_placement_end timestamptz,
   ADD COLUMN IF NOT EXISTS prior_enrollment_end timestamptz,
   ADD CONSTRAINT academic_progression_decisions_rollover_id_fkey FOREIGN KEY (rollover_id) REFERENCES public.school_year_rollovers(id);
-CREATE INDEX academic_progression_decisions_rollover ON public.academic_progression_decisions(rollover_id);
+CREATE INDEX IF NOT EXISTS ix_academic_progression_decisions_rollover_id ON public.academic_progression_decisions(rollover_id);
 
 ALTER TABLE public.school_year_rollovers ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.school_year_rollovers, public.academic_progression_decisions FROM PUBLIC, becomuna_app;
@@ -113928,10 +113931,9 @@ CREATE TABLE public.incident_entries (
   note text,
   request_digest text NOT NULL,
   recorded_by uuid NOT NULL REFERENCES public.persons(id),
-  CONSTRAINT incident_entries_shape CHECK (CASE kind
-    WHEN 'action' THEN action IS NOT NULL AND num_nonnulls(contact_name, method, outcome) = 0
-    WHEN 'contact' THEN num_nonnulls(contact_name, method, outcome) = 3 AND num_nonnulls(action, starts_on, ends_on) = 0
-    ELSE false END),
+  CONSTRAINT incident_entries_shape CHECK (
+    (kind = 'action' AND action IS NOT NULL AND num_nonnulls(contact_name, method, outcome) = 0)
+    OR (kind = 'contact' AND num_nonnulls(contact_name, method, outcome) = 3 AND num_nonnulls(action, starts_on, ends_on) = 0)),
   CONSTRAINT incident_entries_action_allowed CHECK (action IS NULL OR action IN ('conversation', 'warning', 'restorative', 'loss_of_privilege', 'detention', 'in_school_suspension', 'out_of_school_suspension', 'expulsion', 'referral', 'none', 'other')),
   CONSTRAINT incident_entries_method_allowed CHECK (method IS NULL OR method IN ('phone', 'email', 'in_person')),
   CONSTRAINT incident_entries_outcome_allowed CHECK (outcome IS NULL OR outcome IN ('reached', 'left_message', 'no_answer', 'wrong_details')),

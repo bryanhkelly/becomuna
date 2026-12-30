@@ -8,8 +8,8 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0261-student-care-records'
-      AND model_sha256='902b60fcad2133eedf4991105d0ecd7e3ea245067c095dfd4bb6f259f43c62c0'
-      AND schema_sha256='3087350b8c88ebbed072d2a2a4c9949c6ef18e312b8723df506ac49cbfe8b455'
+      AND model_sha256='08cc954505dc35a67815804f9f34924ad1513938269ce3cb0ef31ec3ae113aba'
+      AND schema_sha256='99f0169076c71a77c23e303b252840fc256efdea67a05bb5e96c72aeb5862a99'
   ) THEN
     RAISE EXCEPTION '0262-attendance-letters-and-exit-codes requires the 0261-student-care-records ledger row';
   END IF;

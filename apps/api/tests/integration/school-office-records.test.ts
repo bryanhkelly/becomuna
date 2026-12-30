@@ -91,6 +91,10 @@ void test(
         client.POST('/api/v1/me/emergency-contacts/{contactId}/end', {
           params: { path: { contactId } },
         });
+      const orderMine = (contactIds: string[]) =>
+        client.POST('/api/v1/me/emergency-contacts/order', {
+          body: { operationId, learnerId, contactIds },
+        });
       const addAtSchool = (body: Partial<typeof person> = {}) =>
         client.POST('/api/v1/school-office/emergency-contacts', {
           headers,
@@ -151,6 +155,7 @@ void test(
         for (const answer of [
           await addMine(),
           await endMine(randomUUID()),
+          await orderMine([randomUUID()]),
           await addAtSchool(),
           await endAtSchool(randomUUID()),
           await orderAtSchool([randomUUID()]),
@@ -163,6 +168,12 @@ void test(
             `${subject} ${answer.response.url} ${answer.response.status}`,
           );
       }
+
+      // Nobody reads contacts without signing in.
+      const signedOut = await fetch(
+        `${api.baseUrl}/api/v1/me/emergency-contacts?learnerId=${learnerId}`,
+      );
+      assert.equal(signedOut.status, 401);
 
       // A guardian names someone once, and that they may collect.
       await signIn('guardian-a');
@@ -307,8 +318,28 @@ void test(
       assert.equal(alone.response.status, 422);
       assert.ok(authorizationId);
 
-      // Taking the contact back ends their pickup too.
+      // The school ends the contact it added.
+      assert.equal((await endAtSchool(coachId)).response.status, 200);
+
+      // The guardian says who is called first among the people they added.
       await signIn('guardian-a');
+      const second = await addMine({
+        givenName: 'Leo',
+        relationship: 'Uncle',
+        phone: '555 010 0002',
+      });
+      assert.equal(second.response.status, 200, JSON.stringify(second.error));
+      const uncleId = second.data?.contactId ?? '';
+      const ordered = await orderMine([uncleId, auntId]);
+      assert.equal(ordered.response.status, 200, JSON.stringify(ordered.error));
+      assert.deepEqual(
+        (await mine()).data?.items[0]?.items.map((item) => item.givenName),
+        ['Leo', 'Nia'],
+      );
+      assert.equal((await orderMine([uncleId])).response.status, 422);
+      assert.equal((await endMine(uncleId)).response.status, 200);
+
+      // Taking the contact back ends their pickup too.
       assert.equal((await endMine(auntId)).response.status, 200);
       assert.equal((await endMine(auntId)).response.status, 200);
       const collectors = await client.GET('/api/v1/me/pickup-collectors', {
@@ -317,7 +348,7 @@ void test(
       assert.deepEqual(collectors.data?.items, []);
       assert.deepEqual(
         (await mine()).data?.items.map((row) => [row.others, row.items.length]),
-        [[1, 0]],
+        [[0, 0]],
       );
     } finally {
       await api?.close();

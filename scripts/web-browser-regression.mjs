@@ -5852,6 +5852,42 @@ try {
     await family
       .getByText('Nothing for Mila Harbor is waiting for your answer.')
       .waitFor();
+    // Ruth's authority does not cover grades, so none are offered until staff
+    // extend it.
+    await family
+      .getByRole('link', { name: 'Messages about Family clay studio' })
+      .waitFor();
+    assert.equal(
+      await family
+        .getByRole('link', { name: 'Grades in Family clay studio' })
+        .count(),
+      0,
+    );
+    const administratorOpened = await openSyntheticNativeSession({
+      personaKey: 'platform-administrator',
+      organizationId: harborOrganization,
+      baseUrl: apiUrl,
+      accessCode,
+    });
+    const gradesAuthority = randomUUID();
+    const gradesGranted = await administratorOpened.client.POST(
+      '/api/v1/organizations/{organizationId}/guardian-authorities',
+      {
+        headers: {
+          'x-becomuna-organization': harborOrganization,
+          'idempotency-key': gradesAuthority,
+        },
+        params: { path: { organizationId: harborOrganization } },
+        body: {
+          authorityId: gradesAuthority,
+          guardianId: '10000000-0000-4000-8000-000000001005',
+          dependentId: '10000011-0000-4000-8000-000000000020',
+          scope: { gradebook: true },
+        },
+      },
+    );
+    assert.ok(gradesGranted.data, JSON.stringify(gradesGranted.error));
+    await family.reload();
     // Assigned work and released results open from the child's class and lead back to the child.
     await family
       .getByRole('link', { name: 'Grades in Family clay studio' })

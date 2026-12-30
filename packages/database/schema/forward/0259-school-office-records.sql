@@ -44,8 +44,8 @@ ALTER TABLE public.households
     CONSTRAINT households_address_length CHECK (address IS NULL OR char_length(btrim(address)) BETWEEN 1 AND 300),
   ADD COLUMN IF NOT EXISTS phone text
     CONSTRAINT households_phone_format CHECK (phone IS NULL OR phone ~ '^\+?[0-9() .x-]{7,30}$');
-CREATE INDEX households_operation ON public.households(operation_id);
-CREATE UNIQUE INDEX household_memberships_live ON public.household_memberships(household_id, person_id) WHERE valid_to IS NULL;
+CREATE INDEX IF NOT EXISTS ix_households_operation_id ON public.households(operation_id);
+CREATE UNIQUE INDEX IF NOT EXISTS household_memberships_live ON public.household_memberships(household_id, person_id) WHERE valid_to IS NULL;
 
 ALTER TABLE public.emergency_contacts ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.emergency_contacts, public.households, public.household_memberships FROM PUBLIC, becomuna_app;

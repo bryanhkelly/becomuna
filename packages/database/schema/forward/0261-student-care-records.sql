@@ -38,10 +38,9 @@ CREATE TABLE public.incident_entries (
   note text,
   request_digest text NOT NULL,
   recorded_by uuid NOT NULL REFERENCES public.persons(id),
-  CONSTRAINT incident_entries_shape CHECK (CASE kind
-    WHEN 'action' THEN action IS NOT NULL AND num_nonnulls(contact_name, method, outcome) = 0
-    WHEN 'contact' THEN num_nonnulls(contact_name, method, outcome) = 3 AND num_nonnulls(action, starts_on, ends_on) = 0
-    ELSE false END),
+  CONSTRAINT incident_entries_shape CHECK (
+    (kind = 'action' AND action IS NOT NULL AND num_nonnulls(contact_name, method, outcome) = 0)
+    OR (kind = 'contact' AND num_nonnulls(contact_name, method, outcome) = 3 AND num_nonnulls(action, starts_on, ends_on) = 0)),
   CONSTRAINT incident_entries_action_allowed CHECK (action IS NULL OR action IN ('conversation', 'warning', 'restorative', 'loss_of_privilege', 'detention', 'in_school_suspension', 'out_of_school_suspension', 'expulsion', 'referral', 'none', 'other')),
   CONSTRAINT incident_entries_method_allowed CHECK (method IS NULL OR method IN ('phone', 'email', 'in_person')),
   CONSTRAINT incident_entries_outcome_allowed CHECK (outcome IS NULL OR outcome IN ('reached', 'left_message', 'no_answer', 'wrong_details')),

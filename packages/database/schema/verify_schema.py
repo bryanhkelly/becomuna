@@ -721,6 +721,10 @@ WHERE extname = 'btree_gist';
                 expected_fks.append(
                     f"FOREIGN KEY ({column['name']}) REFERENCES {target_table}({target_column})"
                 )
+        # Forward 0260 adds this link to an earlier table, because the table it
+        # points to is created there. Require it exactly.
+        if name == "academic_progression_decisions":
+            expected_fks.append("FOREIGN KEY (rollover_id) REFERENCES school_year_rollovers(id)")
         expected_fks = sorted(expected_fks)
         if fks != expected_fks:
             raise SystemExit(f"foreign key mismatch on {name}:\n got {fks}\n want {expected_fks}")
@@ -779,6 +783,8 @@ WHERE extname = 'btree_gist';
         # about to expire without reading archived revisions.
         signature("on site_compliance_documents site_id where archived_at is null"),
         signature("on site_compliance_documents expires_on where archived_at is null and expires_on is not null"),
+        # Forward 0259 lists a student's current emergency contacts in call order.
+        signature("on emergency_contacts learner_id operation_id call_order where ended_at is null"),
     }
     got_scheduling = {signature(definition) for definition in scheduling_indexes}
     if got_scheduling != expected_scheduling:
