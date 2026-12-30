@@ -8,6 +8,8 @@ type WebsiteContentProps = {
   brandTokens: Record<string, unknown>;
   templateContract?: Record<string, unknown>;
   media: { purpose: string; url: string; contentType: string }[];
+  /** The website is the page itself, not a preview on another one. */
+  fillScreen?: boolean;
 };
 
 function plainText(value: unknown): string {
@@ -32,6 +34,7 @@ export function WebsiteContent({
   content,
   media,
   templateContract,
+  fillScreen = false,
 }: WebsiteContentProps) {
   const kind = templateContract?.['kind'];
   if (
@@ -68,7 +71,7 @@ export function WebsiteContent({
         }
         referrerPolicy="no-referrer"
         srcDoc={result['html']}
-        style={{ width: '100%', minHeight: '75vh' }}
+        style={{ width: '100%', minHeight: fillScreen ? '100vh' : '75vh' }}
       />
     );
   }
