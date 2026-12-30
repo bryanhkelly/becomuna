@@ -119,6 +119,14 @@ export interface IdentityService {
     input: ChildAccountRequest,
     address: string,
   ): Promise<{ asked: true }>;
+  parentRequest(credential: string): Promise<{
+    request: { guardianEmail: string; declined: boolean } | null;
+  }>;
+  changeParentEmail(
+    credential: string,
+    input: { guardianEmail: string },
+    address: string,
+  ): Promise<{ guardianEmail: string }>;
   completeAccountSignup(
     input: EmailProof & { accessCode: string },
     address: string,
@@ -325,7 +333,8 @@ export function createIdentityService(
       | 'send-code'
       | 'check-code'
       | 'site-signup'
-      | 'account-signup',
+      | 'account-signup'
+      | 'parent-email',
     email: string,
     clientAddress: string,
   ) {
@@ -620,6 +629,55 @@ export function createIdentityService(
           hasAccount: false,
         });
       return { asked: true };
+    },
+    parentRequest(credential) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const row = await repository.myParentRequest(sql);
+          return {
+            request: row
+              ? { guardianEmail: row.guardian_email, declined: row.declined }
+              : null,
+          };
+        },
+      );
+    },
+    async changeParentEmail(credential, input, address) {
+      const sender = requireDelivery(delivery);
+      const guardianEmail = normalizedEmail(input.guardianEmail);
+      const request = await withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        (sql) => repository.myParentRequest(sql),
+      );
+      if (!request)
+        throw new ApiError(
+          422,
+          'invalid_precondition',
+          'There is no parent request to change.',
+        );
+      // Few changes per teenager, and few emails per address.
+      await claimAttempts('parent-email', request.request_id, address);
+      await claimAttempts('parent-email', guardianEmail, address);
+      const givenName = await withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        (sql, principal) =>
+          repository.changeParentEmail(sql, principal, guardianEmail),
+      );
+      if (givenName)
+        void deliverGuardianRequest(sender, {
+          id: newId(),
+          to: guardianEmail,
+          givenName,
+          hasAccount: true,
+        });
+      return { guardianEmail };
     },
     async completeAccountSignup(input, address, deviceMarker) {
       const sender = requireDelivery(delivery);
