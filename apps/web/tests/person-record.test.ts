@@ -17,6 +17,14 @@ import {
   type PersonRecord,
 } from '../src/lib/person-record.js';
 import { personRecordLinks } from '../src/lib/person-record-links.js';
+import {
+  canChangeClassPlacement,
+  currentLearnerClassCount,
+  hasAcademicPath,
+  learnerCredentialStatus,
+  learnerWorkspaceAccess,
+  placementCreditSummary,
+} from '../src/lib/learner-record.js';
 
 const instant = '2026-12-01T00:00:00.000Z';
 
@@ -318,5 +326,261 @@ void test('a directory row says once that someone is a learner', () => {
       roles: [{ roleCode: 'teacher' }],
     }),
     null,
+  );
+});
+
+function learnerWorkspace(
+  capabilities: string[],
+  overrides: {
+    organizationId?: string;
+    operationId?: string | null;
+    siteScoped?: boolean;
+    delegated?: boolean;
+  } = {},
+) {
+  return {
+    actor: { personId: 'staff' },
+    context: {
+      grantKind: overrides.delegated ? 'guardian' : 'self',
+      representedPersonId: overrides.delegated ? 'learner' : 'staff',
+    },
+    workspace: {
+      organizationId: overrides.organizationId ?? 'org-1',
+      operationId:
+        overrides.operationId === undefined
+          ? 'operation-1'
+          : overrides.operationId,
+      siteScoped: overrides.siteScoped ?? false,
+      capabilities,
+    },
+  };
+}
+
+void test('learner administration derives from the effective personal workspace, never from readable records', () => {
+  const placement = { operationId: 'operation-1', state: 'active' };
+  const reader = learnerWorkspaceAccess(
+    'org-1',
+    learnerWorkspace(['read_academic_record', 'read_attendance']),
+  );
+  assert.equal(reader.enrollment, false);
+  assert.equal(reader.academic, true);
+  assert.equal(reader.attendance, true);
+  assert.equal(canChangeClassPlacement(reader, placement), false);
+  const registrar = learnerWorkspaceAccess(
+    'org-1',
+    learnerWorkspace(['write_enrollment']),
+  );
+  assert.equal(registrar.enrollment, true);
+  assert.equal(registrar.programEnrollment, true);
+  assert.equal(canChangeClassPlacement(registrar, placement), true);
+  assert.equal(
+    canChangeClassPlacement(registrar, {
+      ...placement,
+      operationId: 'operation-2',
+    }),
+    false,
+  );
+  assert.equal(
+    canChangeClassPlacement(registrar, { ...placement, state: 'completed' }),
+    false,
+  );
+  for (const scope of [
+    { organizationId: 'org-2' },
+    { operationId: null },
+    { delegated: true },
+  ]) {
+    const denied = learnerWorkspaceAccess(
+      'org-1',
+      learnerWorkspace(['write_enrollment', 'read_academic_record'], scope),
+    );
+    assert.equal(denied.enrollment, false);
+    assert.equal(denied.academic, false);
+  }
+  const site = learnerWorkspaceAccess(
+    'org-1',
+    learnerWorkspace(
+      ['write_enrollment', 'read_academic_record', 'read_attendance'],
+      { siteScoped: true },
+    ),
+  );
+  assert.equal(site.enrollment, true);
+  assert.equal(site.programEnrollment, false);
+  assert.equal(site.attendance, false);
+  assert.equal(site.academic, false);
+  assert.equal(learnerWorkspaceAccess('org-1', undefined).enrollment, false);
+});
+
+void test('applicant-only and credential-only records retain Learning without an academic identity', () => {
+  assert.ok(
+    personRecordTabs(record(), {
+      details: details({
+        admissions: [
+          {
+            applicationId: 'application-1',
+            deploymentId: 'deployment-1',
+            deploymentName: 'Adult workforce program',
+            state: 'submitted',
+            submittedAt: instant,
+            decision: null,
+            offerState: null,
+          },
+        ],
+      }),
+    }).includes('learning'),
+  );
+  assert.ok(
+    personRecordTabs(record(), {
+      details: details({
+        credentials: [
+          {
+            issuanceId: 'issued-1',
+            title: 'Digital skills badge',
+            issuedAt: instant,
+            expiresAt: null,
+            revokedAt: null,
+            verificationCode: 'verification-1',
+          },
+        ],
+      }),
+    }).includes('learning'),
+  );
+  assert.equal(
+    personRecordTabs(record(), { details: details() }).includes('learning'),
+    false,
+  );
+});
+
+function classPlacement(
+  overrides: Partial<PersonRecord['classEnrollments'][number]> = {},
+): PersonRecord['classEnrollments'][number] {
+  return {
+    classEnrollmentId: 'placement-1',
+    enrollmentId: 'enrollment-1',
+    classId: 'class-1',
+    classTitle: 'Digital skills',
+    classState: 'active',
+    deliveryMode: 'onsite',
+    classStartsAt: null,
+    classEndsAt: null,
+    deploymentId: 'deployment-1',
+    operationId: 'operation-1',
+    state: 'active',
+    creditMode: 'noncredit',
+    createdAt: instant,
+    startsAt: instant,
+    endsAt: null,
+    ...overrides,
+  };
+}
+
+void test('academic paths follow credit placements or actual institutional records, not age or badge recognition', () => {
+  const access = learnerWorkspaceAccess(
+    'org-1',
+    learnerWorkspace(['read_academic_record']),
+  );
+  const noncredit = classPlacement();
+  const credit = classPlacement({ classId: 'class-2', creditMode: 'credit' });
+  assert.equal(placementCreditSummary([]), null);
+  assert.equal(placementCreditSummary([noncredit]), 'Noncredit classes');
+  assert.equal(placementCreditSummary([credit]), 'Credit classes');
+  assert.equal(
+    placementCreditSummary([noncredit, credit]),
+    'Credit and noncredit classes',
+  );
+  assert.equal(
+    hasAcademicPath(record({ classEnrollments: [noncredit] }), access),
+    false,
+  );
+  assert.equal(
+    hasAcademicPath(record({ classEnrollments: [noncredit, credit] }), access),
+    true,
+  );
+  assert.equal(
+    hasAcademicPath(
+      record({
+        classEnrollments: [
+          classPlacement({ creditMode: 'credit', operationId: 'operation-2' }),
+        ],
+      }),
+      access,
+    ),
+    false,
+  );
+  assert.equal(
+    hasAcademicPath(
+      record({
+        academicRecords: [
+          {
+            academicStudentId: 'student-1',
+            studentNumber: '0001',
+            status: 'active',
+            createdAt: instant,
+          },
+        ],
+      }),
+      access,
+    ),
+    true,
+  );
+  assert.equal(
+    hasAcademicPath(
+      record({ classEnrollments: [credit] }),
+      learnerWorkspaceAccess('org-1', learnerWorkspace(['write_enrollment'])),
+    ),
+    false,
+  );
+});
+
+void test('current class count excludes history, future and duplicate placement records', () => {
+  const now = Date.parse('2026-12-20T00:00:00Z');
+  assert.equal(
+    currentLearnerClassCount(
+      [
+        classPlacement(),
+        classPlacement({ classEnrollmentId: 'duplicate-placement' }),
+        classPlacement({
+          classId: 'class-2',
+          creditMode: 'credit',
+          classState: 'planned',
+        }),
+        classPlacement({ classId: 'future', startsAt: '2026-12-21T00:00:00Z' }),
+        classPlacement({ classId: 'ended', endsAt: '2026-12-20T00:00:00Z' }),
+        classPlacement({ classId: 'completed', state: 'completed' }),
+        classPlacement({ classId: 'withdrawn', state: 'withdrawn' }),
+        classPlacement({ classId: 'cancelled', classState: 'cancelled' }),
+        classPlacement({ classId: 'finished-class', classState: 'completed' }),
+      ],
+      now,
+    ),
+    2,
+  );
+});
+
+void test('issued recognition distinguishes valid, expired and revoked awards', () => {
+  const now = Date.parse(instant);
+  assert.equal(
+    learnerCredentialStatus({ expiresAt: null, revokedAt: null }, now).label,
+    'Issued',
+  );
+  assert.equal(
+    learnerCredentialStatus(
+      { expiresAt: '2026-12-02T00:00:00Z', revokedAt: null },
+      now,
+    ).label,
+    'Issued',
+  );
+  assert.equal(
+    learnerCredentialStatus({ expiresAt: instant, revokedAt: null }, now).label,
+    'Expired',
+  );
+  assert.equal(
+    learnerCredentialStatus({ expiresAt: instant, revokedAt: instant }, now)
+      .label,
+    'Revoked',
+  );
+  assert.equal(
+    learnerCredentialStatus({ expiresAt: 'invalid', revokedAt: null }, now)
+      .label,
+    'Expiry unknown',
   );
 });

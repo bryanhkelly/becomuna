@@ -26,6 +26,8 @@ The product owner dispatched one end-to-end integration agent on December 17 for
 
 - Staff handoffs from a person record, class or site program must filter the enrollment table by the same exact record identities that initialize the forms. Changing or clearing a handoff resets its drafts and paging. The staff endpoint still authorizes the selected scope; a bounded or failed read must not imply that a learner has no enrollments. See the [person-to-enrollment handoff candidate](../log/2026-12/2026-12-29-person-enrollment-handoff.md).
 
+- Learner 360 serves adults and K–12 students in the same Learning tab. Actual class credit modes, age designation and issued recognition are independent. Applicant or issued-award history keeps Learning available even without a learner role or academic ID. Staff commands and official-record links require the relevant effective workspace and selected operation; award expiration and accessibility of additional records are not inferred from missing data. See the [learner pathway candidate](../log/2026-12/2026-12-30-learner-360-pathways.md).
+
 ## Acceptance
 
 - Verify each workflow end to end on disposable personas, with persisted readback, under the restricted runtime role:
