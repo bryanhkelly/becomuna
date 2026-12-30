@@ -8,8 +8,10 @@ import { useParams } from 'react-router-dom';
 import { formErrors, requiredError } from '../lib/administration-form.js';
 import { apiHeaders, unwrap } from '../lib/api.js';
 import { useCommandForm } from '../lib/command-form.js';
+import { enrolledLearners, listedChoices } from '../lib/listed-choices.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
+import { useRecordChoices } from '../lib/record-choice-queries.js';
 import { useSession } from '../lib/session.js';
 import { recordPath } from '../lib/record-routes.js';
 
@@ -92,6 +94,19 @@ function ServiceRequests({ organizationId }: { organizationId: string }) {
       );
     },
   });
+  const enrollments = useRecordChoices(organizationId, 'program_enrollment');
+  const learnersIn = (deploymentId: string) =>
+    listedChoices(
+      enrollments,
+      ({ items }) =>
+        enrolledLearners(
+          items.filter((item) =>
+            options.some((option) => option.value === item.reference),
+          ),
+          deploymentId,
+        ),
+      'No learners are enrolled in this program.',
+    );
   return (
     <BrentwoodProfessionalServicesPage
       presentation="request"
@@ -109,7 +124,20 @@ function ServiceRequests({ organizationId }: { organizationId: string }) {
       }
       onFirstPage={() => setCursor(undefined)}
       onNextPage={() => setCursor(deployments.data?.nextCursor || undefined)}
-      request={{ ...request, deploymentOptions: options }}
+      request={{
+        ...request,
+        // A learner of another program is not kept when the program changes.
+        onDraftChange: (draft) =>
+          request.onDraftChange(
+            learnersIn(draft.deploymentId).some(
+              (learner) => learner.value === draft.learnerId,
+            )
+              ? draft
+              : { ...draft, learnerId: '' },
+          ),
+        deploymentOptions: options,
+        choices: { learnerId: learnersIn(request.draft.deploymentId) },
+      }}
     />
   );
 }

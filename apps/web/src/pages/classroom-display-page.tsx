@@ -1,8 +1,5 @@
-import {
-  ClassroomDisplayPage as BrentwoodClassroomDisplayPage,
-  Notice,
-  type PresentationDisplayState,
-} from '@becomuna/brentwood';
+import { Notice, type PresentationDisplayState } from '@becomuna/brentwood';
+import { ClassroomDisplayPage as BrentwoodClassroomDisplayPage } from '@becomuna/brentwood/pages';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useClassroomState } from '../lib/classroom-state.js';

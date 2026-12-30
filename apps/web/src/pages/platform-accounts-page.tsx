@@ -1,3 +1,5 @@
+import { Field, Input, Stack } from '@becomuna/brentwood';
+import { useState } from 'react';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   type PlatformAccountStatusDraft,
@@ -10,7 +12,14 @@ import {
   useAdministrationForm,
 } from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
+import {
+  choiceNote,
+  listedChoices,
+  type ListedChoice,
+} from '../lib/listed-choices.js';
+import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { useDebounced } from '../lib/use-debounced.js';
 
 const statusOptions = [
   { value: 'active', label: 'Active' },
@@ -18,7 +27,7 @@ const statusOptions = [
 ];
 
 const notice =
-  'Account status affects access across organizations. Institutional access suspension remains in People and access. A global account directory is not yet exposed by the canonical API.';
+  'Account status affects access across organizations. Institutional access suspension remains in People and access.';
 
 export function PlatformAccountsPage() {
   const { session, scopeKey } = useSession();
@@ -33,6 +42,7 @@ export function PlatformAccountsPage() {
           command: { kind: 'idle' },
           onSubmit: () => undefined,
           statusOptions,
+          choices: { personId: [] },
         }}
       />
     );
@@ -41,7 +51,22 @@ export function PlatformAccountsPage() {
 }
 
 function PlatformAccountCommands() {
-  const { client, session } = useScopedSdk();
+  const { client, scopeKey, session } = useScopedSdk();
+  const [query, setQuery] = useState('');
+  const [chosen, setChosen] = useState<ListedChoice>();
+  const search = useDebounced(query.trim());
+  const accounts = useSdkQuery(
+    `${scopeKey}:platform:accounts:${search}`,
+    async (signal) =>
+      search.length < 2
+        ? null
+        : unwrap(
+            await client.GET('/api/v1/platform/accounts', {
+              signal,
+              params: { query: { query: search, limit: 50 } },
+            }),
+          ),
+  );
   const accountStatus = useAdministrationForm<PlatformAccountStatusDraft>({
     initial: { personId: '', status: '', confirmed: false },
     validate: (draft) =>
@@ -72,11 +97,60 @@ function PlatformAccountCommands() {
       );
     },
   });
+  const found =
+    search.length < 2
+      ? choiceNote('Find the person first')
+      : listedChoices(
+          accounts,
+          (data) =>
+            (data?.items ?? []).map((account) => ({
+              value: account.personId,
+              label: `${account.preferredName || account.givenName} ${account.familyName}`,
+              description: [
+                account.email,
+                account.accountStatus,
+                account.organizations.map(({ name }) => name).join(', '),
+              ]
+                .filter(Boolean)
+                .join(' · '),
+            })),
+          'No account matches',
+        );
+  const personId = accountStatus.draft.personId;
+  // A chosen person stays named when a later search no longer returns them.
+  const people =
+    chosen?.value === personId &&
+    !found.some((person) => person.value === personId)
+      ? [chosen, ...found]
+      : found;
   return (
     <PlatformAccountsView
       frameId="main-content"
-      notice={notice}
-      accountStatus={{ ...accountStatus, statusOptions }}
+      notice={
+        <Stack>
+          {notice}
+          <Field
+            label="Find a person"
+            description="Type at least two letters of a name or email, then choose the person below."
+          >
+            <Input
+              id="platform-account-search"
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </Field>
+        </Stack>
+      }
+      accountStatus={{
+        ...accountStatus,
+        onDraftChange: (draft) => {
+          setChosen(people.find((person) => person.value === draft.personId));
+          accountStatus.onDraftChange(draft);
+        },
+        statusOptions,
+        choices: { personId: people },
+      }}
     />
   );
 }

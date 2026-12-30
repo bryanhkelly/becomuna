@@ -5,15 +5,15 @@ The web app consumes the immutable tarball `apps/web/vendor/becomuna-brentwood-1
 | Evidence     | Current pin                                                                                            |
 | ------------ | ------------------------------------------------------------------------------------------------------ |
 | Package      | `@becomuna/brentwood@1.0.0-alpha.1`                                                                    |
-| Source       | [`ca34154b`](https://github.com/bryanhkelly/brentwood/commit/ca34154b41d16e3ae044c61deb157c3664df963b) |
+| Source       | [`6a02152f`](https://github.com/bryanhkelly/brentwood/commit/6a02152fadecc3d753633b6a764c05858ddff4ba) |
 | Verified run | None. This archive was packed locally from a clean commit on Brentwood main. `ciRunId` is null         |
-| SHA-256      | `2d70e9996bc63921c7e6868f79a596220fcb74ea4a31d9f378b7ec3f58c24d8e`                                     |
-| Integrity    | `sha512-cmw5IH3R3anKrjcfJJvf0FSE0FYU94sGfeDTHVd1ql2aBjOTLGK1rjqlhbweYc1d3RkpJKhfnQ23y610z3SY/Q==`      |
-| Node         | `v22.24.0`                                                                                             |
+| SHA-256      | `39f5c00961671c698a033fe5730e2c2f3210934072256c41ffac00cf4620c674`                                     |
+| Integrity    | `sha512-Y2LfNv2BgFTrE6fPViikJ/QthVUVFszU6mGsxTrnfNuivJpZUbRPifBPq9b24orauFfjy0583nJ4LtV8h5dCCg==`      |
+| Node         | `v24.24.0`                                                                                             |
 
-Pattern-layer page compositions ship from `@becomuna/brentwood/pages`. The package root re-exports `@becomuna/brentwood/core`, `@becomuna/brentwood/patterns`, `@becomuna/brentwood/domain` and `@becomuna/brentwood/analytics`. Becomuna imports those page exports and their types from `/pages`.
+Every page composition ships from `@becomuna/brentwood/pages`, including the pages that were in the domain, analytics and product layers. The package root re-exports `@becomuna/brentwood/core`, `@becomuna/brentwood/patterns`, `@becomuna/brentwood/domain` and `@becomuna/brentwood/analytics`. Becomuna imports page exports and their types from `/pages`.
 
-This pin is a local pack of a commit on Brentwood main. It carries snooze and mute in the notification feed, sharing and the name choice on `CredentialWalletPage`, and the award statement, end and signatory fields on `CredentialAdministrationPage`. It is not a Brentwood CI integration-candidate artifact, and it is not whole-system locked. Brentwood size budgets for the whole library, domain and analytics remain open.
+This pin is a local pack of a commit on Brentwood main. Beyond the page move it carries plain-language page copy, record fields that choose by name instead of asking for a reference, the `formatDate` helpers, one status vocabulary and an icon for each destination. It is not a Brentwood CI integration-candidate artifact, and it is not whole-system locked. Brentwood size budgets for the whole library and the domain layer remain open; analytics is within its budget.
 
 ## Subsequent consumer acceptance
 

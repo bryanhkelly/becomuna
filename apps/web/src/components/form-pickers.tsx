@@ -1,5 +1,5 @@
 import type { AdministrationFormState } from '@becomuna/brentwood/pages';
-import { Select } from '@becomuna/brentwood';
+import { Input, Select } from '@becomuna/brentwood';
 import { PersonSelector, ScopeSelector } from './record-selectors.js';
 
 /**
@@ -76,6 +76,23 @@ export function listPicker<D>(
         </option>
       ))}
     </Select>
+  );
+}
+
+/** A reference typed in, for records the API does not list yet. */
+export function referenceEntry<D>(
+  form: AdministrationFormState<D>,
+  key: StringKeys<D>,
+  placeholder: string,
+) {
+  const { onChange, ...control } = bind(form, key);
+  return (
+    <Input
+      {...control}
+      required
+      placeholder={placeholder}
+      onChange={(event) => onChange(event.target.value)}
+    />
   );
 }
 

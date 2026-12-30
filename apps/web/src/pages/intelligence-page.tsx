@@ -4,15 +4,17 @@ import {
   Button,
   DirectoryTable,
   EmptyState,
-  IntelligencePage as BrentwoodIntelligencePage,
   QueryState,
   RecordFacts,
   ReportChart,
   MetricCard,
   Notice,
   Panel,
-  type IntelligenceReportLink,
 } from '@becomuna/brentwood';
+import {
+  IntelligencePage as BrentwoodIntelligencePage,
+  type IntelligenceReportLink,
+} from '@becomuna/brentwood/pages';
 import { ContextualReportPage } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';

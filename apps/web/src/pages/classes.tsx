@@ -2,7 +2,6 @@ import { useAddressNames } from '../lib/use-address-name.js';
 import { useSession } from '../lib/session.js';
 import {
   Button,
-  ClassDirectoryPage as ClassDirectoryView,
   ClassInspector,
   Drawer,
   EmptyState,
@@ -10,6 +9,7 @@ import {
   RailNavigation,
   type RailNavigationGroup,
 } from '@becomuna/brentwood';
+import { ClassDirectoryPage as ClassDirectoryView } from '@becomuna/brentwood/pages';
 import { iterateCollection } from '@becomuna/sdk';
 import { useState } from 'react';
 import { inBatches } from '../lib/in-batches.js';

@@ -3,6 +3,7 @@ import {
   type RestrictedRecordLookup,
 } from '@becomuna/brentwood/pages';
 import { Inline, Link } from '@becomuna/brentwood';
+import { iterateCollection } from '@becomuna/sdk';
 import { useState, type ReactNode } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { OperationReceipt } from '../components/operation-receipt.js';
@@ -14,6 +15,13 @@ import {
 } from '../lib/administration-form.js';
 import { unwrap } from '../lib/api.js';
 import { CustodyHolds } from '../components/custody-holds.js';
+import { dailyAgenda, localDayRange } from '../lib/daily-agenda.js';
+import {
+  approvedCollectors,
+  listedChoices,
+  presentChildren,
+} from '../lib/listed-choices.js';
+import { useOptionalSdkQuery } from '../lib/query.js';
 import { custodyHoldsPath } from '../lib/child-release.js';
 import { SupportWorkspace } from '../components/student-support/support-workspace.js';
 import {
@@ -129,7 +137,7 @@ function StudentServices({
   operationId: string;
   canRead: boolean;
 }) {
-  const { client, session, headers } = useScopedSdk();
+  const { client, session, headers, scopeKey } = useScopedSdk();
   const organizationId = session?.workspace.organizationId || '';
   const capabilities = session?.workspace.capabilities ?? [];
   const canSupport = capabilities.includes('write_student_support');
@@ -227,22 +235,94 @@ function StudentServices({
     onAccepted: caseReceipt.onAccepted,
   });
   const pickupReceipt = useReceipt();
+  // Children signed in to the rooms this person supervises today.
+  const rooms = useOptionalSdkQuery(
+    canPickup,
+    `${scopeKey}:pickup-rooms:${operationId}`,
+    async (signal) => {
+      const duties = await iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/supervision-assignments', {
+              headers,
+              signal,
+              params: { query: { limit: 99, ...(cursor ? { cursor } : {}) } },
+            }),
+          ),
+        { maxPages: 4, signal },
+      );
+      const today = dailyAgenda(duties.items, localDayRange(new Date())).filter(
+        (duty) => !duty.releasedAt && duty.operationId === operationId,
+      );
+      const blocks = new Map(today.map((duty) => [duty.blockId, duty]));
+      return Promise.all(
+        [...blocks.values()].map(async ({ blockId, spaceName }) => {
+          const roster = await iterateCollection(
+            async (cursor) =>
+              unwrap(
+                await client.GET(
+                  '/api/v1/supervision-blocks/{blockId}/presence/roster',
+                  {
+                    headers,
+                    signal,
+                    params: {
+                      path: { blockId },
+                      query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                    },
+                  },
+                ),
+              ),
+            { maxPages: 20, signal },
+          );
+          return { spaceName, learners: roster.items };
+        }),
+      );
+    },
+  );
   const pickupDecision = useAdministrationForm({
     initial: { presenceId: '', collectorId: '' },
     validate: required('presenceId', 'collectorId'),
-    submit: async (draft, idempotencyKey) =>
-      unwrap(
+    submit: async (draft, idempotencyKey) => {
+      if (
+        !collectorChoices.some(
+          (adult) => !adult.disabled && adult.value === draft.collectorId,
+        )
+      )
+        throw new Error('Choose one of the adults listed for this child.');
+      return unwrap(
         await client.POST('/api/v1/pickup-decisions', {
           headers,
           body: {
-            presenceId: draft.presenceId.trim(),
-            collectorId: draft.collectorId.trim(),
+            presenceId: draft.presenceId,
+            collectorId: draft.collectorId,
             idempotencyKey,
           },
         }),
-      ),
+      );
+    },
     onAccepted: pickupReceipt.onAccepted,
+    refresh: [rooms.refetch],
   });
+  const presenceId = pickupDecision.draft.presenceId;
+  // Only the adults the server says may collect the chosen child.
+  const collectors = useOptionalSdkQuery(
+    canPickup && Boolean(presenceId),
+    `${scopeKey}:pickup-collectors:${presenceId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/room-presence/{presenceId}/release-collectors',
+          {
+            headers,
+            signal,
+            params: { path: { presenceId } },
+          },
+        ),
+      ),
+  );
+  const collectorChoices = presenceId
+    ? listedChoices(collectors, ({ items }) => approvedCollectors(items))
+    : [];
   const withReceipt = <T extends object>(form: T, receipt: ReactNode) =>
     receipt === undefined ? form : { ...form, receipt };
 
@@ -321,7 +401,23 @@ function StudentServices({
         ...(canPickup
           ? {
               pickupDecision: withReceipt(
-                pickupDecision,
+                {
+                  ...pickupDecision,
+                  onDraftChange: (draft: typeof pickupDecision.draft) =>
+                    pickupDecision.onDraftChange(
+                      draft.presenceId === presenceId
+                        ? draft
+                        : { ...draft, collectorId: '' },
+                    ),
+                  choices: {
+                    presenceId: listedChoices(
+                      rooms,
+                      presentChildren,
+                      'No children are signed in to a room you supervise today.',
+                    ),
+                    collectorId: collectorChoices,
+                  },
+                },
                 pickupReceipt.receipt,
               ),
             }
