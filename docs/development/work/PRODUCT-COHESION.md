@@ -85,7 +85,7 @@ These stay recorded. They do not interrupt the current connections for a refacto
 Entity profiles are the active focus. A later slice takes the next item only after the current one has a route and an API.
 
 1. Entity profiles. Open the person, class, program, site, and organization records that already exist.
-2. Global search. Pages, people, classes, programs and sites are found from one box ([log](../log/2026-12/2026-12-27-record-search.md)); other records are not.
+2. Global search. Pages, people, classes, programs and sites are found from one box ([log](../log/2026-12/2026-12-27-record-search.md)), and so are assignments, applications, events, conversations, certificates and invoices ([log](../log/2026-12/2026-12-30-search-more-records.md)).
 3. Calendar. Connect classes, sessions, events, assignments, and appointments.
 4. Communications. Connect messaging and notifications to the people and records they already name.
 5. Files. Connect documents, curriculum assets, submissions, and institutional records.

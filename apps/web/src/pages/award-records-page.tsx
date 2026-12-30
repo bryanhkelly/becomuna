@@ -2,6 +2,7 @@ import {
   CredentialWalletPage as CredentialWalletView,
   LearnerReportCardsPage as ReportCardsView,
 } from '@becomuna/brentwood/pages';
+import { Button } from '@becomuna/brentwood';
 import { useCredentialDownload } from '../lib/credential-download.js';
 import {
   awardDate,
@@ -20,6 +21,7 @@ import {
 import { queryView } from '../lib/page-state.js';
 import { recordPath } from '../lib/record-routes.js';
 import { useSession } from '../lib/session.js';
+import { useUrlText } from '../lib/url-state.js';
 
 function ReportCardResults({
   operationId,
@@ -86,9 +88,11 @@ function walletSharing(item: LearnerCredential) {
 
 function CredentialResults() {
   const records = useLearnerCredentials();
-  const items = (records.data?.items ?? []).filter(
-    (item) => item.kind !== null,
-  );
+  const all = (records.data?.items ?? []).filter((item) => item.kind !== null);
+  // A link can name one; without it, or when it is not here, all are shown.
+  const [named, setNamed] = useUrlText('credential');
+  const only = all.filter((item) => item.id === named);
+  const items = only.length ? only : all;
   const { download, downloadingId, downloadError } = useCredentialDownload(
     records.refetch,
   );
@@ -98,6 +102,15 @@ function CredentialResults() {
       frameId="main-content"
       workspaceHref="/learning"
       contextSelected
+      {...(items.length < all.length
+        ? {
+            actions: (
+              <Button variant="secondary" onClick={() => setNamed('')}>
+                All certificates and badges
+              </Button>
+            ),
+          }
+        : {})}
       credentials={queryView(
         records,
         'Loading your certificates and badges.',

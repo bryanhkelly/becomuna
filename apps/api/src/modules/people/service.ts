@@ -22,6 +22,19 @@ function contactOf(row: repository.ContactRow) {
   };
 }
 
+/** Matches whose page is addressed by more than the record's id. */
+const placedKinds: ReadonlySet<repository.RecordMatchRow['kind']> = new Set([
+  'assignment',
+  'class_assignment',
+  'application',
+  'my_application',
+  'credential',
+  'child_credential',
+]);
+/** Matches whose page opens within the selected program workspace. */
+const selectedProgramKinds: ReadonlySet<repository.RecordMatchRow['kind']> =
+  new Set(['class_assignment', 'application']);
+
 /** The most rows the circles read returns; more are reported as truncated. */
 const PEOPLE_LIMIT = 1000;
 
@@ -195,20 +208,51 @@ export function createPeopleService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
-          const result = await repository.searchMyRecords(sql, {
+          const scope = {
             sessionId: principal.sessionId,
             digest: principal.digest,
             organizationId,
+          };
+          const { rows } = await repository.searchMyRecords(sql, {
+            ...scope,
             query,
           });
+          // A database without these kinds finds none, and is not asked.
+          const ids = rows
+            .filter((row) => placedKinds.has(row.kind))
+            .map((row) => row.id);
+          const places = ids.length
+            ? (await repository.searchMatchPlaces(sql, { ...scope, ids })).rows
+            : [];
+          const operationId = principal.workspace.operationId;
           return {
-            items: result.rows.map((row) => ({
-              kind: row.kind,
-              id: row.id,
-              organizationId: row.organization_id,
-              title: row.title,
-              detail: row.detail,
-            })),
+            items: rows.flatMap((row) => {
+              const place = places.find(
+                (item) => item.kind === row.kind && item.id === row.id,
+              );
+              // Without its place there is no page to open. A page also refuses
+              // a class or application of a program other than the selected one.
+              if (
+                placedKinds.has(row.kind) &&
+                (!place ||
+                  (selectedProgramKinds.has(row.kind) &&
+                    operationId &&
+                    place.operation_id !== operationId))
+              )
+                return [];
+              return [
+                {
+                  kind: row.kind,
+                  id: row.id,
+                  organizationId: row.organization_id,
+                  title: row.title,
+                  detail: row.detail,
+                  classId: place?.class_id ?? null,
+                  deploymentId: place?.deployment_id ?? null,
+                  personId: place?.person_id ?? null,
+                },
+              ];
+            }),
           };
         },
       );

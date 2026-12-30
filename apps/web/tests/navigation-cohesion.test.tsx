@@ -11,7 +11,10 @@ import {
   navigationContext,
 } from '../src/navigation-model.js';
 import { matchPath, recordGroups } from '../src/lib/record-matches.js';
-import { searchNavigation } from '../src/lib/navigation-matches.js';
+import {
+  searchActions,
+  searchNavigation,
+} from '../src/lib/navigation-matches.js';
 import { workspaceRecordAction } from '../src/lib/workspace-actions.js';
 import type { SessionData } from '../src/lib/session.js';
 
@@ -158,16 +161,29 @@ void test('found records are grouped by kind and open their own page', () => {
   const match = (
     kind: Parameters<typeof matchPath>[0]['kind'],
     organizationId: string | null = null,
-  ) => ({ kind, id: 'x', organizationId, title: kind, detail: null });
+  ) => ({
+    kind,
+    id: 'x',
+    organizationId,
+    title: kind,
+    detail: null,
+    classId: null,
+    deploymentId: null,
+    personId: null,
+  });
+  const session = administrator();
   assert.deepEqual(
-    recordGroups([
-      match('class', 'o'),
-      match('person', 'o'),
-      match('contact'),
-      match('child'),
-      match('program', 'o'),
-      match('site', 'o'),
-    ]).map((group) => [group.label, ...group.items.map((item) => item.id)]),
+    recordGroups(
+      [
+        match('class', 'o'),
+        match('person', 'o'),
+        match('contact'),
+        match('child'),
+        match('program', 'o'),
+        match('site', 'o'),
+      ],
+      session,
+    ).map((group) => [group.label, ...group.items.map((item) => item.id)]),
     [
       ['My Family', '/family?learnerId=x'],
       ['People', '/organizations/o/people/x', '/people?person=x'],
@@ -177,7 +193,97 @@ void test('found records are grouped by kind and open their own page', () => {
     ],
   );
   // A record that names no organization its page needs is not offered.
-  assert.deepEqual(recordGroups([match('site')]), []);
+  assert.deepEqual(recordGroups([match('site')], session), []);
+
+  const found = (value: SessionData) =>
+    recordGroups(
+      [
+        { ...match('assignment'), classId: 'c' },
+        { ...match('class_assignment'), classId: 'c' },
+        match('application', organizationId),
+        { ...match('my_application'), deploymentId: 'd', personId: 'p' },
+        match('event', organizationId),
+        match('personal_event'),
+        match('conversation'),
+        match('credential'),
+        { ...match('child_credential'), personId: 'p' },
+        match('purchase'),
+        match('invoice', organizationId),
+      ],
+      value,
+    ).map((group) => [group.label, ...group.items.map((item) => item.id)]);
+  // Records everyone may hold open anywhere; the rest need the workspace
+  // their page belongs to.
+  const anywhere = {
+    applications: '/discover/d?personId=p',
+    events: ['Calendar', '/calendar/events/x', '/calendar/appointments/x'],
+    conversations: ['Conversations', '/messages?thread=x'],
+    purchases: ['Purchases', '/me/purchases/x'],
+  };
+  assert.deepEqual(found(session), [
+    ['Applications', anywhere.applications],
+    anywhere.events,
+    anywhere.conversations,
+    anywhere.purchases,
+  ]);
+  const everything = {
+    ...session,
+    workspace: {
+      ...session.workspace,
+      operationId: 'op',
+      roles: ['teacher', 'learner', 'guardian'],
+      capabilities: [
+        'manage_delivery',
+        'read_learner',
+        'guardian_relationship',
+        'write_enrollment',
+        'read_finance',
+      ],
+    },
+  } as SessionData;
+  assert.deepEqual(found(everything), [
+    [
+      'Assignments',
+      '/learning/classes/c?view=assignments&assignment=x',
+      '/teaching/classes/c?view=assignments&assignment=x',
+    ],
+    ['Applications', '/enrollments?application=x', anywhere.applications],
+    anywhere.events,
+    anywhere.conversations,
+    [
+      'Certificates and badges',
+      '/learning/credentials?credential=x',
+      '/family?learnerId=p&section=credentials&credential=x',
+    ],
+    anywhere.purchases,
+    ['Invoices', `/organizations/${organizationId}/billing/x`],
+  ]);
+});
+
+void test('quick actions follow what the person may start', () => {
+  const session = administrator();
+  const actions = (value: SessionData, query = '') =>
+    searchActions(value, query).flatMap((group) =>
+      group.items.map((item) => item.id),
+    );
+  // Curriculum is written in a program workspace, which is not selected here.
+  assert.deepEqual(actions(session), [
+    '/messages?new=1',
+    '/calendar/new',
+    '/programs/new',
+  ]);
+  assert.deepEqual(actions(session, 'new MESSAGE'), ['/messages?new=1']);
+  assert.deepEqual(actions(session, 'zebra'), []);
+  const family = {
+    ...session,
+    workspace: { ...session.workspace, roles: ['guardian'], capabilities: [] },
+  } as SessionData;
+  assert.deepEqual(actions(family), ['/messages?new=1', '/calendar/new']);
+  const acting = {
+    ...family,
+    context: { grantKind: 'guardian', representedPersonId: 'child' },
+  } as unknown as SessionData;
+  assert.deepEqual(actions(acting), []);
 });
 
 void test('More holds only pages the person can open and the menu lacks', () => {

@@ -6,7 +6,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { useGuardedNavigate } from './unsaved-changes-guard.js';
 import { queryFailure } from '../lib/collection-view.js';
-import { searchNavigation } from '../lib/navigation-matches.js';
+import { searchActions, searchNavigation } from '../lib/navigation-matches.js';
 import { recordGroups } from '../lib/record-matches.js';
 import { useRecordSearch } from '../lib/record-search.js';
 import type { SessionData } from '../lib/session.js';
@@ -21,15 +21,19 @@ export function NavigationSearch({ session }: { session: SessionData }) {
   const records = useRecordSearch(open ? settled : '');
   const searching = text.length >= 2 && (text !== settled || records.loading);
   const failure = queryFailure(records);
-  // Pages match at once; records follow when typing pauses, and only while
-  // they still answer the text shown.
-  const results = useMemo(
-    () => [
-      ...searchNavigation(session, query),
-      ...(text === settled ? recordGroups(records.data?.items ?? []) : []),
-    ],
-    [session, query, text, settled, records.data],
-  );
+  // Pages and actions match at once; records follow when typing pauses, and
+  // only while they still answer the text shown. Actions lead until something
+  // is typed; then a page of that name comes first.
+  const results = useMemo(() => {
+    const pages = searchNavigation(session, query);
+    const actions = searchActions(session, query);
+    return [
+      ...(text ? [...pages, ...actions] : [...actions, ...pages]),
+      ...(text === settled
+        ? recordGroups(records.data?.items ?? [], session)
+        : []),
+    ];
+  }, [session, query, text, settled, records.data]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {

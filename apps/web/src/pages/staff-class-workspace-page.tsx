@@ -56,6 +56,7 @@ export function StaffClassWorkspacePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const view = searchParams.get('view') || 'overview';
   const requestedSubmission = searchParams.get('submission');
+  const requestedAssignment = searchParams.get('assignment');
   const [gradeSearch, setGradeSearch] = useState('');
   const [gradeNotice, setGradeNotice] = useState<{
     submissionId: string;
@@ -70,7 +71,10 @@ export function StaffClassWorkspacePage() {
     confirmLeave(() =>
       setSearchParams((current) => {
         const next = new URLSearchParams(current);
-        if (view !== 'assignments') next.delete('submission');
+        if (view !== 'assignments') {
+          next.delete('submission');
+          next.delete('assignment');
+        }
         if (view === 'overview') next.delete('view');
         else next.set('view', view);
         return next;
@@ -256,6 +260,14 @@ export function StaffClassWorkspacePage() {
   const selectedDraft = assignments.data?.items.find(
     (item) => item.assignmentId === draftSelection && item.state === 'draft',
   );
+  // A link can name one; when it is not in this list, all are shown.
+  const allAssignments = assignments.data?.items ?? [];
+  const namedAssignment = allAssignments.filter(
+    (item) => item.assignmentId === requestedAssignment,
+  );
+  const shownAssignments = namedAssignment.length
+    ? namedAssignment
+    : allAssignments;
   const selectedPublished = assignments.data?.items.find(
     (item) =>
       item.assignmentId === publishedSelection && item.state === 'published',
@@ -533,8 +545,22 @@ export function StaffClassWorkspacePage() {
                     emptyLabel="No assignments"
                     incompleteLabel="More assignments may exist than are shown here."
                   >
+                    {shownAssignments.length < allAssignments.length ? (
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          setSearchParams((current) => {
+                            const next = new URLSearchParams(current);
+                            next.delete('assignment');
+                            return next;
+                          })
+                        }
+                      >
+                        All assignments
+                      </Button>
+                    ) : null}
                     <ul className="workspace-list">
-                      {assignments.data?.items.map((item) => (
+                      {shownAssignments.map((item) => (
                         <li key={item.assignmentId}>
                           <strong>{item.title}</strong>
                           <StatusBadge>{item.state}</StatusBadge>

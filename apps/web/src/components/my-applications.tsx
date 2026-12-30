@@ -20,11 +20,6 @@ import { readableCode } from '../lib/person-record.js';
 import { recordPath } from '../lib/record-routes.js';
 import { useUrlChoice } from '../lib/url-state.js';
 
-/** Where an application is opened: its opportunity, for that applicant. */
-function applicationPath(item: MyAdmissionApplication): string {
-  return `${recordPath({ kind: 'offering', deploymentId: item.deploymentId })}?personId=${encodeURIComponent(item.personId)}`;
-}
-
 function nextStep(item: MyAdmissionApplication): string {
   if (item.openInformationRequests > 0)
     return 'The registrar needs more information.';
@@ -81,7 +76,9 @@ export function MyApplications({ family = false }: { family?: boolean }) {
               }
             >
               <Link asChild>
-                <RouterLink to={applicationPath(item)}>
+                <RouterLink
+                  to={recordPath({ kind: 'own-application', ...item })}
+                >
                   {item.openInformationRequests > 0
                     ? 'Update application'
                     : 'View application'}
