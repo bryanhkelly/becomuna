@@ -24,3 +24,15 @@ Run on PostgreSQL 16 and Node 22 with the candidate registered in a scratch copy
 
 - Integration and browser tests that use categories fail on the branch until the migration has an id and is registered.
 - Extra credit, rubrics and a deduction for late work are not included.
+
+## Remaining work
+
+- Allocate an id on main, register the migration, and pass `verify` and `browser-regression`.
+- Apply it to primary, with the owner's authorization, before releasing the API that uses it.
+- The owner decides whether late work loses points.
+
+## References
+
+- [Work record](../../work/GRADEBOOK.md)
+- [Candidate migration](../../../../packages/database/schema/candidates/gradebook-categories.sql)
+- [Migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)
