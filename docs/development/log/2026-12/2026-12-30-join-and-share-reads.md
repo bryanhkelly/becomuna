@@ -14,7 +14,7 @@ Date: 2026-12-30. Base revision `6949c581a`. Closes the gaps listed in [the scre
 - `scenarios/join_and_share_reads.sql` passed on a disposable PostgreSQL 16 database. It shares with every offered teacher until the offered end, is refused one minute later, and is refused for each person not offered. It also covers a guardian without instruction, another teacher, a role in another organization, someone not in the session, a session in a room, and an ended enrollment.
 - The browser fixture loaded on the seeds the regression uses, and the reads answered for its learner and guardian.
 - Unit tests cover the form, the roster, Join class and the heartbeat.
-- The integration tests and `join-and-share-browser-journey.mjs` were extended but not run when this entry was made.
+- The integration tests and `join-and-share-browser-journey.mjs` were extended. The full browser regression (10 personas, 60 destinations, 217 checks), including this journey, and all 136 API integration tests passed before release. 0272 was applied to primary at 2026-12-30 21:56:21 UTC, ahead of the API release.
 
 ## Limitations
 
@@ -22,8 +22,6 @@ Date: 2026-12-30. Base revision `6949c581a`. Closes the gaps listed in [the scre
 - A learner already connected on another device sees that connection when they choose Join class, and can leave it there.
 
 ## Remaining work
-
-- Run the integration tests and the browser journey, then apply the migration to primary before the API release.
 
 ## References
 

@@ -12,7 +12,7 @@ Date: 2026-12-30. Base revision `ace397691`. Gives migration `0270-online-join-a
 ## Verification
 
 - Unit tests: `record-sharing.test.ts`, `online-class.test.ts` and `join-and-share.test.tsx` (share, take back, expired, refused, room open and closed, joining online with a retry).
-- `join-and-share-browser-journey.mjs` covers sharing, taking back, expiry and refusal with the teacher's roster read each time, and joining from the class, the calendar and Classroom Connect. It was written with this change and had not been run when this entry was made.
+- `join-and-share-browser-journey.mjs` covers sharing, taking back, expiry and refusal with the teacher's roster read each time, and joining from the class, the calendar and Classroom Connect. The full browser regression (10 personas, 60 destinations, 217 checks), including this journey, and all 136 API integration tests passed before release.
 
 ## Limitations
 
@@ -24,7 +24,6 @@ Date: 2026-12-30. Base revision `ace397691`. Gives migration `0270-online-join-a
 ## Remaining work
 
 - Add the run to the learner's session read, a read of the shares a teacher holds, and a read of the teachers a class enrollment may be shared with.
-- Run the browser journey.
 
 ## References
 
