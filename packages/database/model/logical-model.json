@@ -8110,6 +8110,11 @@
           "name": "position",
           "type": "integer",
           "nullable": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [
@@ -8218,6 +8223,12 @@
           "name": "counts_at",
           "type": "timestamptz",
           "nullable": true
+        },
+        {
+          "name": "extra_credit",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
         }
       ],
       "constraints": [

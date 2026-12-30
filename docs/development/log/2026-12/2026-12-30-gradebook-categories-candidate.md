@@ -34,5 +34,5 @@ Run on PostgreSQL 16 and Node 22 with the candidate registered in a scratch copy
 ## References
 
 - [Work record](../../work/GRADEBOOK.md)
-- [Candidate migration](../../../../packages/database/schema/candidates/gradebook-categories.sql)
+- [Candidate migration](../../../../packages/database/schema/forward/0259-gradebook-categories.sql)
 - [Migration sequence](../../../api/phases/PRIMARY-MIGRATION-SEQUENCE.md)

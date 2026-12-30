@@ -18,7 +18,7 @@
 -- A policy without categories, and a class without extra credit, is calculated
 -- exactly as before.
 
-ALTER TABLE public.gradebook_items ADD COLUMN extra_credit boolean NOT NULL DEFAULT false;
+ALTER TABLE public.gradebook_items ADD COLUMN IF NOT EXISTS extra_credit boolean NOT NULL DEFAULT false;
 COMMENT ON COLUMN public.gradebook_items.extra_credit IS 'Points earned are added to the grade; the points possible are not';
 
 -- ---------------------------------------------------------------------------

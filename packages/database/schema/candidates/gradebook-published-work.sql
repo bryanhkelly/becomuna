@@ -13,11 +13,11 @@
 --
 -- The API already running names the columns it reads and is not affected.
 
-ALTER TABLE public.assignments ADD COLUMN for_everyone boolean NOT NULL DEFAULT false;
+ALTER TABLE public.assignments ADD COLUMN IF NOT EXISTS for_everyone boolean NOT NULL DEFAULT false;
 COMMENT ON COLUMN public.assignments.for_everyone IS 'Learners who join the class before it is due receive it too';
-ALTER TABLE public.gradebook_items ADD COLUMN removed_at timestamptz;
+ALTER TABLE public.gradebook_items ADD COLUMN IF NOT EXISTS removed_at timestamptz;
 COMMENT ON COLUMN public.gradebook_items.removed_at IS 'When the class stopped counting this work; its results are kept';
-ALTER TABLE public.submission_annotations ADD COLUMN removed_at timestamptz;
+ALTER TABLE public.submission_annotations ADD COLUMN IF NOT EXISTS removed_at timestamptz;
 COMMENT ON COLUMN public.submission_annotations.removed_at IS 'When its author took the comment back';
 
 CREATE TABLE public.teacher_saved_comments (

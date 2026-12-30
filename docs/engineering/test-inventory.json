@@ -753,6 +753,20 @@
       "note": "Commands and projections under the application role; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/gradebook_categories.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Weighted categories, dropped scores and extra credit; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/gradebook_rubrics.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Rubric criteria, criterion scores and their release; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/program_sites_and_requests.sql",
       "layer": "database_function",
       "disposition": "keep",
