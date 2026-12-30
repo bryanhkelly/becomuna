@@ -364,9 +364,11 @@ The production ledger was independently read at 97 rows through `0097-session-pl
 
 **Allocated:** `0252-study-group-policy-text` (product-owner directed, December 30: "Do 1 and 2", where 1 is showing guardians the text of a study group policy). A manager publishes a policy with its text, a guardian reads that text and agrees to it by its digest, and every decision is kept with the text it was about. Adds one table and five functions and changes none. Marked release first because it follows release-first migrations; the new API works without it. It has not reached primary.
 
-**Allocated:** `0253-website-renderer-1-25` and `0254-website-design-catalog-1-25` (product-owner directed, December 30: "Do 1 and 2", where 2 is the public website host). 0253 trusts website-templates reference renderer 1.25.0 beside the earlier releases, and 0254 lists its designs; the host pages need that release. Not registered and not applied to primary.
+**Allocated:** `0253-website-renderer-1-25` (product-owner directed, December 30: "Do 1 and 2", where 2 is the public website host). Trusts website-templates reference renderer 1.25.0 (source `69524dbe`, manifest `d42fe116`) beside the earlier releases; the host pages need it. Release first. Registered after 0252; not applied to primary.
 
-**Next manifest id:** `0253`. Pending candidates do not occupy future manifest sequence slots. Allocate the next contiguous id only once an authored artifact, predecessor guard and acceptance evidence are ready. Do not append a lower-numbered reservation or skip ahead; the compiler and the runner must execute identical order. Previous reservations and dated logs are historical evidence, superseded for allocation purposes.
+**Allocated:** `0254-website-design-catalog-1-25` (same direction). Lists the 11 design packs of the pinned 1.25.0 release after 0253 trusts it, and retires their earlier versions. Release first. Registered after 0253; not applied to primary.
+
+**Next manifest id:** `0255`. Pending candidates do not occupy future manifest sequence slots. Allocate the next contiguous id only once an authored artifact, predecessor guard and acceptance evidence are ready. Do not append a lower-numbered reservation or skip ahead; the compiler and the runner must execute identical order. Previous reservations and dated logs are historical evidence, superseded for allocation purposes.
 
 | Pending candidate                                                                                                   | Owner                                                                  |
 | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |

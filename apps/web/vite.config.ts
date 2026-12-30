@@ -25,7 +25,15 @@ export default defineConfig(({ command, mode }) => {
   }
   return {
     plugins: [react()],
-    preview: { headers: productionHeaders() },
+    preview: {
+      headers: productionHeaders(),
+      // As worker/index.ts does in production.
+      proxy: {
+        '^/public/websites/[^/]+/(?:pages/[^/]+|inquiries)$':
+          loadEnv(mode, process.cwd(), 'VITE_')['VITE_API_BASE_URL'] ??
+          'http://127.0.0.1:3000',
+      },
+    },
     build: { manifest: 'bundle-manifest.json' },
   };
 });

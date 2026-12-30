@@ -2570,6 +2570,28 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0252-study-group-policy-text and recorded its artifact checksum",
       "skippedMessage": "skipped 0252-study-group-policy-text; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0253-website-renderer-1-25",
+      "sql": "0253-website-renderer-1-25.sql",
+      "modelSha256": "20236b0b3ccf4f230c0822e1cca48e7faae025bf92c6e0e9a2f7a572318fad40",
+      "schemaSha256": "c8576e750691f8eb2a38bb0d5072aad8d581a40e3a720c7d87136ac64b012d5c",
+      "artifact": "../forward/0253-website-renderer-1-25.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0253-website-renderer-1-25 and recorded its artifact checksum",
+      "skippedMessage": "skipped 0253-website-renderer-1-25; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0254-website-design-catalog-1-25",
+      "sql": "0254-website-design-catalog-1-25.sql",
+      "modelSha256": "20236b0b3ccf4f230c0822e1cca48e7faae025bf92c6e0e9a2f7a572318fad40",
+      "schemaSha256": "86f573461c49d10c77cf6dbdf5a158e19142cdfe02776d69c0d6d6c8562233c4",
+      "artifact": "../forward/0254-website-design-catalog-1-25.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0254-website-design-catalog-1-25 and recorded its artifact checksum",
+      "skippedMessage": "skipped 0254-website-design-catalog-1-25; recorded checksum matches the forward artifact"
     }
   ]
 }

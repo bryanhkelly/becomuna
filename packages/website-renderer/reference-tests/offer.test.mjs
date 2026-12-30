@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { URL } from 'node:url';
+import { URL, fileURLToPath } from 'node:url';
 import {
   offerError,
   offerHtml,
@@ -97,7 +97,7 @@ test('invalid offers are rejected and never rendered', () => {
 
 test('every collection variant presents the offer inside the card', () => {
   const registry = loadReferenceRegistry(
-    new URL('../bundle/', import.meta.url).pathname,
+    fileURLToPath(new URL('../bundle/', import.meta.url)),
   );
   const pack = registry
     .listPacks()
@@ -163,7 +163,7 @@ test('every collection variant presents the offer inside the card', () => {
 
 test('an editorial collection keeps the spotlighted offering actionable', () => {
   const registry = loadReferenceRegistry(
-    new URL('../bundle/', import.meta.url).pathname,
+    fileURLToPath(new URL('../bundle/', import.meta.url)),
   );
   const brand = registry.listBrands()[0];
   const website = {
@@ -235,7 +235,7 @@ test('an editorial collection keeps the spotlighted offering actionable', () => 
 
 test('a class detail page presents its governed offer once in every detail composition', () => {
   const registry = loadReferenceRegistry(
-    new URL('../bundle/', import.meta.url).pathname,
+    fileURLToPath(new URL('../bundle/', import.meta.url)),
   );
   const brand = registry.listBrands()[0];
   const website = (primary) => ({

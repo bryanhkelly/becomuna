@@ -227,7 +227,7 @@ void test('composition renderer serves identical preview and published readback'
     version: string;
     definitionDigest: string;
   };
-  assert.equal(rendered.version, '1.23.0');
+  assert.equal(rendered.version, '1.25.0');
   assert.equal(rendered.title, 'Synthetic Learning Commons');
   assert.match(rendered.html, /about:srcdoc#site-page-programs/);
   assert.match(rendered.html, /Content-Security-Policy/);
@@ -238,17 +238,9 @@ void test('composition renderer serves identical preview and published readback'
   );
 });
 
-void test('composition renderer rejects overrides, private fields and unbound actions', () => {
+void test('a form page is saved and says where it works, without a dead form', () => {
   const row = compositionRow('classic');
-  const failures = [
-    { ...row, content: { ...row.content, renderedWebsite: 'untrusted' } },
-    {
-      ...row,
-      template_contract: {
-        ...row.template_contract,
-        pack: buildInstalledSiteContract('summit')['pack'],
-      },
-    },
+  const rendered = projectRenderedWebsite(
     {
       ...row,
       content: {
@@ -259,6 +251,24 @@ void test('composition renderer rejects overrides, private fields and unbound ac
             { id: 'apply', intent: 'form', title: 'Apply' },
           ],
         },
+      },
+    },
+    [],
+  );
+  const html = JSON.stringify(rendered);
+  assert.match(html, /This page works on the published website/);
+  assert.doesNotMatch(html, /<(?:form|input|textarea)/);
+});
+
+void test('composition renderer rejects overrides and private fields', () => {
+  const row = compositionRow('classic');
+  const failures = [
+    { ...row, content: { ...row.content, renderedWebsite: 'untrusted' } },
+    {
+      ...row,
+      template_contract: {
+        ...row.template_contract,
+        pack: buildInstalledSiteContract('summit')['pack'],
       },
     },
     {

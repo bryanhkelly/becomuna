@@ -85,6 +85,8 @@ import { loadLaunchConversationAssistant } from './launch-conversation-assistant
 import type { LaunchConversationAssistant } from './modules/launch/conversation-service.js';
 import { loadDomainProvider } from './modules/launch/domain-configuration.js';
 import type { DomainProvider } from './modules/launch/domain-provider.js';
+import { registerWebsiteHostRoutes } from './modules/launch/host-routes.js';
+import { createWebsiteHost } from './website-host.js';
 import { registerLaunchRoutes } from './modules/launch/routes.js';
 import { registerCurriculumPlanImportRoutes } from './modules/programs/curriculum-plan-import-routes.js';
 import { registerApplicationDocumentRoutes } from './modules/files/application-document-files.js';
@@ -822,6 +824,14 @@ export async function createApp(
       ? loadDomainProvider()
       : (overrides.domainProvider ?? undefined),
     overrides.siteAddressDomain ?? config.SITE_ADDRESS_DOMAIN,
+  );
+  await registerWebsiteHostRoutes(
+    app,
+    createWebsiteHost(database, {
+      publicAppOrigin: config.PUBLIC_APP_ORIGIN,
+      inquirySecret: config.WEBSITE_INQUIRY_SECRET,
+    }),
+    config.PUBLIC_APP_ORIGIN,
   );
 
   const resourceAccessKeys =

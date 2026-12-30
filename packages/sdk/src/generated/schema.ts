@@ -146821,6 +146821,8 @@ export interface operations {
                             url: string;
                             expiresInSeconds: number;
                         }[];
+                        /** @description Whether each page also has its own address, /public/websites/{hostname}/pages/{pageId} on the origin that shows the website. */
+                        hostPages: boolean;
                     };
                 };
             };

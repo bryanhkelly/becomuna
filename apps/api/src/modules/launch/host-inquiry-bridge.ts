@@ -58,7 +58,7 @@ function requireHostname(hostname: string): void {
 }
 
 /**
- * Request-bound HTML form handoff for the 1.24 host renderer candidate.
+ * Request-bound HTML form handoff for the host renderer.
  * The HTTP owner must supply the actual authorized publication resolver and
  * SIS service callbacks, enforce a body limit, content type and public rate
  * limits, and keep the form and receipt responses no-store. No cookies,

@@ -13,17 +13,28 @@ export function pageForIntent(website, intents, excludeId = null) {
   return null;
 }
 
-export function itemDestination(website, item) {
+export function itemDestination(website, item, index) {
   if (!item?.id) return null;
+  if (index) return index.destinations.get(item.id) ?? null;
   return (website.pages ?? []).find(p => ['detail', 'editorial'].includes(p.intent) && p.items?.[0] === item.id) ?? null;
 }
 
-export function createPageLinker({ website, pack, brand, mode = 'query', viewport = 1280 }) {
+/** A host-owned base path, never authored by a tenant. No protocol,
+ * query, fragment, escape, or dot-segment can redirect public delivery. */
+export function isHostPageBase(value) {
+  return typeof value === 'string' && value.length <= 512 &&
+    (value === '/' || /^\/(?:[a-zA-Z0-9._~-]+\/)*[a-zA-Z0-9._~-]+$/.test(value)) &&
+    !value.split('/').some(segment => segment === '.' || segment === '..');
+}
+
+export function createPageLinker({ website, pack, brand, mode = 'query', viewport = 1280, pageBase }) {
+  if (mode === 'host' && !isHostPageBase(pageBase)) throw new Error('Invalid host page base');
   const pages = new Set((website.pages ?? []).map(p => p.id));
   for (const id of pages) staticPageFile(id);
   return function pageHref(pageId) {
     if (!pages.has(pageId)) return null;
     if (mode === 'static') return staticPageFile(pageId);
+    if (mode === 'host') return (pageBase === '/' ? '' : pageBase) + '/' + pageId;
     if (mode === 'site-path' && pack && brand) {
       return '/site/' + [pack.id, website.id, brand.id, pageId].map(encodeURIComponent).join('/') + (viewport !== 1280 ? '?viewport=' + encodeURIComponent(viewport) : '');
     }
