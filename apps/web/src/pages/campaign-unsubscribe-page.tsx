@@ -231,10 +231,11 @@ export function InvitationEmailStopPage() {
 
   return (
     <PageFrame id="main-content" width="reading" tabIndex={-1}>
-      <PageHeader title="Stop invitation email" />
+      <PageHeader title="Stop invitations and reference requests" />
       {status === 'done' ? (
         <Notice tone="success" announcement="polite">
-          Becomuna will not send event invitations to your address again.
+          Becomuna will not send event invitations or reference requests to your
+          address again.
         </Notice>
       ) : status === 'invalid' ? (
         <Notice tone="danger" announcement="assertive">
@@ -243,7 +244,7 @@ export function InvitationEmailStopPage() {
       ) : (
         <>
           <p>
-            Stop event invitations, changes and cancellations from everyone who
+            Stop event invitations and requests for references from everyone who
             uses Becomuna.
           </p>
           {status === 'failed' ? (
@@ -256,7 +257,7 @@ export function InvitationEmailStopPage() {
             disabled={status === 'pending'}
             onClick={() => void stop(token)}
           >
-            {status === 'pending' ? 'Stopping' : 'Stop invitation email'}
+            {status === 'pending' ? 'Stopping' : 'Stop these emails'}
           </Button>
         </>
       )}

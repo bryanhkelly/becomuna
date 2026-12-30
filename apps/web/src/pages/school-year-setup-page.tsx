@@ -1,5 +1,9 @@
 import { Stack } from '@becomuna/brentwood';
 import { SchoolYearSetupPage as SchoolYearView } from '@becomuna/brentwood/pages';
+import {
+  ClassCreditsPanel,
+  GradePointsPanel,
+} from '../components/grade-average.js';
 import { GraduationRequirementsPanel } from '../components/graduation.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { dateField } from '../components/school-operations.js';
@@ -182,7 +186,11 @@ export function SchoolYearSetupPage() {
               }}
             />
             {operationId && issuesRecords ? (
-              <GraduationRequirementsPanel operationId={operationId} />
+              <>
+                <GradePointsPanel operationId={operationId} />
+                <ClassCreditsPanel operationId={operationId} />
+                <GraduationRequirementsPanel operationId={operationId} />
+              </>
             ) : null}
           </Stack>
         ),

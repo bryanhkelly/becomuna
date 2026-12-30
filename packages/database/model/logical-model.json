@@ -27247,13 +27247,20 @@
             "published",
             "retired"
           ]
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "operations.id"
         }
       ],
       "constraints": [
         "Published policy immutable; GPA derived from eligible official grades and credits; issued records pin policy version."
       ],
       "index_candidates": [
-        "institution_id"
+        "institution_id",
+        "operation_id"
       ],
       "verbs": "See business transactions and verification plan",
       "history": "Stable business identity; audited changes",
@@ -27269,6 +27276,14 @@
           "name": "academic_gpa_policies_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "academic_gpa_policies_one_published",
+          "kind": "partial_unique",
+          "columns": [
+            "operation_id"
+          ],
+          "predicate": "state = 'published' AND operation_id IS NOT NULL"
         }
       ]
     },
@@ -48131,7 +48146,7 @@
         {
           "name": "guest_id",
           "type": "uuid",
-          "nullable": false,
+          "nullable": true,
           "references": "calendar_guests.id"
         },
         {
@@ -48163,11 +48178,21 @@
           "name": "attempted_at",
           "type": "timestamptz",
           "nullable": true
+        },
+        {
+          "name": "reference_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "application_references.id"
         }
       ],
       "unique": [
         [
           "guest_id",
+          "sequence"
+        ],
+        [
+          "reference_id",
           "sequence"
         ]
       ],
@@ -48175,12 +48200,17 @@
         {
           "name": "calendar_guest_deliveries_kind_allowed",
           "kind": "check",
-          "expression": "kind IN ('invitation', 'update', 'cancellation', 'removal')"
+          "expression": "kind IN ('invitation', 'update', 'cancellation', 'removal', 'reference_request', 'reference_reminder') AND (kind IN ('reference_request', 'reference_reminder')) = (reference_id IS NOT NULL)"
         },
         {
           "name": "calendar_guest_deliveries_state_allowed",
           "kind": "check",
           "expression": "state IN ('queued', 'unconfirmed', 'accepted', 'sent', 'delivered', 'failed', 'suppressed', 'bounced', 'complained')"
+        },
+        {
+          "name": "calendar_guest_deliveries_recipient_check",
+          "kind": "check",
+          "expression": "num_nonnulls(guest_id, reference_id) = 1"
         }
       ],
       "constraints": [
@@ -52271,6 +52301,758 @@
       "verbs": "Save or remove",
       "history": "Private convenience text; removal deletes it",
       "security": "No direct table access; only the teacher who saved it reads it"
+    },
+    "class_credit_values": {
+      "domain": "04 SIS and operations",
+      "meaning": "How many credits a class is worth in a grade point average, and the course it teaches",
+      "introduced_by_forward": "0263-gpa-and-academic-standing.sql",
+      "columns": [
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "credits",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "course_code",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "set_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "set_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "class_credit_values_credits",
+          "kind": "check",
+          "expression": "credits BETWEEN 0 AND 100"
+        },
+        {
+          "name": "class_credit_values_code",
+          "kind": "check",
+          "expression": "course_code = btrim(course_code) AND char_length(course_code) BETWEEN 1 AND 40"
+        },
+        {
+          "name": "class_credit_values_class_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "class_id"
+          ],
+          "target_table": "classes",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "class_credit_values_set_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "set_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Classes with the same course code in one program are attempts at the same course.",
+        "A failed class counts these credits although it earns none."
+      ],
+      "structured_indexes": [
+        {
+          "columns": [
+            "set_by"
+          ]
+        }
+      ],
+      "verbs": "Set, read",
+      "history": "The current value; each change records an audit event",
+      "index_candidates": [],
+      "security": "No direct table access; written only by governed functions"
+    },
+    "academic_standing_decisions": {
+      "domain": "04 SIS and operations",
+      "meaning": "A student's academic standing for one term, decided by staff",
+      "introduced_by_forward": "0263-gpa-and-academic-standing.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "student_record_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "term_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "standing",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "good",
+            "warning",
+            "probation",
+            "suspension",
+            "dismissal"
+          ]
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "gpa",
+          "type": "numeric(18,6)",
+          "nullable": true
+        },
+        {
+          "name": "gpa_credits",
+          "type": "numeric(18,6)",
+          "nullable": true
+        },
+        {
+          "name": "gpa_policy_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "decided_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "supersedes_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "is_current",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true"
+        }
+      ],
+      "unique": [
+        [
+          "supersedes_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "academic_standing_decisions_standing",
+          "kind": "check",
+          "expression": "standing IN ('good', 'warning', 'probation', 'suspension', 'dismissal')"
+        },
+        {
+          "name": "academic_standing_decisions_note",
+          "kind": "check",
+          "expression": "(standing = 'good' OR note IS NOT NULL) AND char_length(btrim(note)) BETWEEN 1 AND 500"
+        },
+        {
+          "name": "academic_standing_decisions_average",
+          "kind": "check",
+          "expression": "num_nonnulls(gpa, gpa_credits, gpa_policy_id) IN (0, 3)"
+        },
+        {
+          "name": "academic_standing_decisions_operation_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "operation_id"
+          ],
+          "target_table": "operations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "academic_standing_decisions_student_record_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "student_record_id"
+          ],
+          "target_table": "academic_student_records",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "academic_standing_decisions_term_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "term_id"
+          ],
+          "target_table": "academic_terms",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "academic_standing_decisions_gpa_policy_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "gpa_policy_id"
+          ],
+          "target_table": "academic_gpa_policies",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "academic_standing_decisions_decided_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "decided_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "academic_standing_decisions_supersedes_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "supersedes_id"
+          ],
+          "target_table": "academic_standing_decisions",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "academic_standing_decisions_one_current",
+          "kind": "partial_unique",
+          "columns": [
+            "operation_id",
+            "student_record_id",
+            "term_id"
+          ],
+          "predicate": "is_current"
+        }
+      ],
+      "constraints": [
+        "One current standing per student, program and term.",
+        "The average suggests; only staff decide."
+      ],
+      "structured_indexes": [
+        {
+          "columns": [
+            "student_record_id"
+          ]
+        },
+        {
+          "columns": [
+            "term_id"
+          ]
+        },
+        {
+          "columns": [
+            "gpa_policy_id"
+          ]
+        },
+        {
+          "columns": [
+            "decided_by"
+          ]
+        }
+      ],
+      "verbs": "Record, correct",
+      "history": "A correction supersedes and keeps the earlier decision",
+      "index_candidates": [],
+      "security": "No direct table access; written only by governed functions"
+    },
+    "admission_requirements": {
+      "domain": "03 LMS and participation",
+      "meaning": "What one program asks its applicants for beyond the shared details",
+      "introduced_by_forward": "0264-admission-questions-and-references.sql",
+      "columns": [
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "references_required",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "reference_guidance",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "admission_requirements_revision_check",
+          "kind": "check",
+          "expression": "revision >= 1"
+        },
+        {
+          "name": "admission_requirements_references_check",
+          "kind": "check",
+          "expression": "references_required BETWEEN 0 AND 5"
+        },
+        {
+          "name": "admission_requirements_guidance_check",
+          "kind": "check",
+          "expression": "length(reference_guidance) BETWEEN 1 AND 1000"
+        },
+        {
+          "name": "admission_requirements_deployment_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "deployment_id"
+          ],
+          "target_table": "deployments",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "admission_requirements_updated_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "updated_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "A program without a row asks for nothing more.",
+        "References are counted on the checklist and never decide an application."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [],
+      "verbs": "Set, read",
+      "history": "The current settings with a revision number",
+      "security": "No direct table access; written only by governed functions"
+    },
+    "admission_questions": {
+      "domain": "03 LMS and participation",
+      "meaning": "One question a program asks its applicants",
+      "introduced_by_forward": "0264-admission-questions-and-references.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "prompt",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "options",
+          "type": "text[]",
+          "nullable": false
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "retired_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "admission_questions_prompt_check",
+          "kind": "check",
+          "expression": "prompt = btrim(prompt) AND length(prompt) BETWEEN 1 AND 500"
+        },
+        {
+          "name": "admission_questions_kind_check",
+          "kind": "check",
+          "expression": "kind IN ('short', 'long', 'choice')"
+        },
+        {
+          "name": "admission_questions_options_check",
+          "kind": "check",
+          "expression": "(kind = 'choice') = (cardinality(options) >= 2) AND cardinality(options) <= 30"
+        },
+        {
+          "name": "admission_questions_deployment_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "deployment_id"
+          ],
+          "target_table": "deployments",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "The words, kind and choices never change; a changed question is retired and asked anew."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "deployment_id"
+          ]
+        }
+      ],
+      "verbs": "Ask, reorder, retire",
+      "history": "Retired questions are kept with the answers they have",
+      "security": "No direct table access; written only by governed functions"
+    },
+    "application_question_answers": {
+      "domain": "03 LMS and participation",
+      "meaning": "An applicant's answer to one question of the program",
+      "introduced_by_forward": "0264-admission-questions-and-references.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "application_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "question_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "answer",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "application_id",
+          "question_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "application_question_answers_answer_check",
+          "kind": "check",
+          "expression": "length(answer) BETWEEN 1 AND 4000"
+        },
+        {
+          "name": "application_question_answers_application_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "application_id"
+          ],
+          "target_table": "applications",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "application_question_answers_question_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "question_id"
+          ],
+          "target_table": "admission_questions",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Editable only while the application is a draft.",
+        "Any change removes the earlier signature.",
+        "Every required question is answered before signing or submitting."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "question_id"
+          ]
+        }
+      ],
+      "verbs": "Save answers",
+      "history": "The current answers",
+      "security": "No direct table access; written only by governed functions"
+    },
+    "application_references": {
+      "domain": "03 LMS and participation",
+      "meaning": "A reference asked of someone who knows the applicant, such as a pastor",
+      "introduced_by_forward": "0264-admission-questions-and-references.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "application_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "relationship",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "access_token",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "requested_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "requested_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'requested'"
+        },
+        {
+          "name": "responded_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "respondent_name",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "respondent_role",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "known_for",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "recommendation",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "statement",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "access_token"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "application_references_name_check",
+          "kind": "check",
+          "expression": "name = btrim(name) AND length(name) BETWEEN 1 AND 160"
+        },
+        {
+          "name": "application_references_email_check",
+          "kind": "check",
+          "expression": "email = lower(btrim(email)) AND length(email) BETWEEN 3 AND 254"
+        },
+        {
+          "name": "application_references_relationship_check",
+          "kind": "check",
+          "expression": "relationship IN ('pastor', 'church_leader', 'teacher', 'employer', 'other')"
+        },
+        {
+          "name": "application_references_state_check",
+          "kind": "check",
+          "expression": "state IN ('requested', 'received', 'declined', 'withdrawn') AND (state IN ('received', 'declined')) = (responded_at IS NOT NULL)"
+        },
+        {
+          "name": "application_references_content_check",
+          "kind": "check",
+          "expression": "num_nonnulls(respondent_name, respondent_role, known_for, recommendation, statement) IN (0, 5) AND (num_nonnulls(respondent_name, respondent_role, known_for, recommendation, statement) = 5) = (state = 'received')"
+        },
+        {
+          "name": "application_references_recommendation_check",
+          "kind": "check",
+          "expression": "recommendation IN ('strongly', 'yes', 'with_reservations', 'no')"
+        },
+        {
+          "name": "application_references_lengths",
+          "kind": "check",
+          "expression": "length(respondent_name) BETWEEN 1 AND 160 AND length(respondent_role) BETWEEN 1 AND 200 AND length(known_for) BETWEEN 1 AND 200 AND length(statement) BETWEEN 1 AND 6000"
+        },
+        {
+          "name": "application_references_application_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "application_id"
+          ],
+          "target_table": "applications",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "application_references_requested_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "requested_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Answered once, by whoever holds the emailed link, while the application is undecided.",
+        "The applicant and their guardian see whether it was answered, never what was written.",
+        "The person asked never becomes a person record."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "application_id"
+          ]
+        },
+        {
+          "columns": [
+            "requested_by",
+            "requested_at"
+          ]
+        }
+      ],
+      "verbs": "Request, remind, withdraw, answer, decline",
+      "history": "An answer never changes; a withdrawn request is kept",
+      "security": "No direct table access; written only by governed functions"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -52726,6 +53508,12 @@
     "absence_contacts": "module",
     "attendance_codes": "module",
     "attendance_code_marks": "module",
-    "teacher_saved_comments": "module"
+    "teacher_saved_comments": "module",
+    "class_credit_values": "module",
+    "academic_standing_decisions": "module",
+    "admission_requirements": "module",
+    "admission_questions": "module",
+    "application_question_answers": "module",
+    "application_references": "module"
   }
 }

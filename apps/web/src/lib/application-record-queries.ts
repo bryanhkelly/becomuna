@@ -17,6 +17,47 @@ const documents = defineSdkResource<[string], readonly ApplicationDocument[]>(
   'application-documents',
 );
 
+type Questions =
+  paths['/api/v1/applications/{applicationId}/questions']['get']['responses'][200]['content']['application/json']['items'];
+const questions = defineSdkResource<[string], Questions>(
+  'application-questions',
+);
+type References =
+  paths['/api/v1/applications/{applicationId}/references']['get']['responses'][200]['content']['application/json'];
+const references = defineSdkResource<[string], References>(
+  'application-references',
+);
+
+/** What this program asks beyond the shared details, with the answers. */
+export function useApplicationQuestions(applicationId: string) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  return questions.use(
+    scopeKey,
+    [applicationId],
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/applications/{applicationId}/questions', {
+          headers,
+          signal,
+          params: { path: { applicationId } },
+        }),
+      ).items,
+  );
+}
+
+export function useApplicationReferences(applicationId: string) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  return references.use(scopeKey, [applicationId], async (signal) =>
+    unwrap(
+      await client.GET('/api/v1/applications/{applicationId}/references', {
+        headers,
+        signal,
+        params: { path: { applicationId } },
+      }),
+    ),
+  );
+}
+
 type Checklist =
   paths['/api/v1/applications/{applicationId}/checklist']['get']['responses'][200]['content']['application/json'];
 const checklist = defineSdkResource<[string], Checklist>(

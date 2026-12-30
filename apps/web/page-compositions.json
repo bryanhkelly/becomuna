@@ -254,6 +254,10 @@
       "status": "canonical",
       "brentwood": "DocumentPage"
     },
+    "application-reference-page.tsx": {
+      "status": "exempt",
+      "reason": "Anonymous reference form for people without an account."
+    },
     "event-invitation-page.tsx": {
       "status": "exempt",
       "reason": "Anonymous invitation reply for people without an account."

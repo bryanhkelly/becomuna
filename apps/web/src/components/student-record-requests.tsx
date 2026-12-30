@@ -4,6 +4,7 @@ import { formatDateTime } from '../lib/format.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { CollectionState } from './collection-state.js';
+import { GradeAverage } from './grade-average.js';
 import { GraduationProgress } from './graduation.js';
 import {
   CredentialReleasePanel,
@@ -32,6 +33,15 @@ export function StudentRecordRequests({
     <Stack>
       {can('issue_academic_record') ? (
         <>
+          {studentRecordIds.map((id) => (
+            <Panel key={id} title="Grade point average and standing">
+              <GradeAverage
+                operationId={operationId}
+                studentRecordId={id}
+                canDecide
+              />
+            </Panel>
+          ))}
           {studentRecordIds.map((id) => (
             <Panel key={id} title="Graduation progress">
               <GraduationProgress

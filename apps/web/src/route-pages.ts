@@ -35,6 +35,11 @@ export const InvitationEmailStopPage = lazy(() =>
     default: module.InvitationEmailStopPage,
   })),
 );
+export const ApplicationReferencePage = lazy(() =>
+  import('./pages/application-reference-page.js').then((module) => ({
+    default: module.ApplicationReferencePage,
+  })),
+);
 export const EventInvitationPage = lazy(() =>
   import('./pages/event-invitation-page.js').then((module) => ({
     default: module.EventInvitationPage,

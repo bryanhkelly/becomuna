@@ -2676,6 +2676,26 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0262-gradebook-published-work and recorded its artifact checksum",
       "skippedMessage": "skipped 0262-gradebook-published-work; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0263-gpa-and-academic-standing",
+      "sql": "0263-gpa-and-academic-standing.sql",
+      "modelSha256": "efd31c3ceee58f1e608f52d931387a90e614b40094cadad5bcebf385a9f80f67",
+      "schemaSha256": "e1880f5f20514294f4e2ed3beb1f8bd344d078f34c75e5a00719bc5c47137332",
+      "artifact": "../forward/0263-gpa-and-academic-standing.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0263-gpa-and-academic-standing and recorded its artifact checksum",
+      "skippedMessage": "skipped 0263-gpa-and-academic-standing; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0264-admission-questions-and-references",
+      "sql": "0264-admission-questions-and-references.sql",
+      "modelSha256": "89ae8571744e003a3973c2249e9ff8cc5ce9b585d0b027da830fd0452b3f2ab5",
+      "schemaSha256": "1c56d246ac3e21094f89bdb927f4787952f5e70e5d9e51ff9850bf11e87d024d",
+      "artifact": "../forward/0264-admission-questions-and-references.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0264-admission-questions-and-references and recorded its artifact checksum",
+      "skippedMessage": "skipped 0264-admission-questions-and-references; recorded checksum matches the forward artifact"
     }
   ]
 }

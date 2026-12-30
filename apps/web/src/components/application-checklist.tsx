@@ -7,7 +7,7 @@ import {
 } from '@becomuna/brentwood';
 import {
   checklistLabel,
-  checklistStatus,
+  checklistState,
 } from '../lib/application-checklist.js';
 import { useApplicationChecklist } from '../lib/application-record-queries.js';
 import { queryView } from '../lib/page-state.js';
@@ -36,8 +36,8 @@ export function ApplicationChecklist({
               key={line.item}
               title={checklistLabel(line)}
               status={
-                <StatusBadge tone={checklistStatus[line.status].tone}>
-                  {checklistStatus[line.status].label}
+                <StatusBadge tone={checklistState(line).tone}>
+                  {checklistState(line).label}
                 </StatusBadge>
               }
             />

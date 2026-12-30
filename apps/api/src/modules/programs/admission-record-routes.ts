@@ -60,6 +60,7 @@ interface DetailsRow {
 interface DetailsBody extends Record<Answer, string | null> {
   expectedRevision: number;
   signedName: string | null;
+  answers?: { questionId: string; answer: string | null }[];
 }
 
 const errors = {
@@ -152,14 +153,18 @@ export function createAdmissionRecordService(database: Database) {
         signed_at: Date | null;
       }>(
         credential,
-        `SELECT * FROM becomuna_auth.save_application_details(
-           $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        body.answers
+          ? `SELECT * FROM becomuna_auth.save_application_with_answers(
+               $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`
+          : `SELECT * FROM becomuna_auth.save_application_details(
+               $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
         [
           applicationId,
           body.expectedRevision,
           ...answerKeys.map((name) => body[name]),
           body.signedName,
           body.signedName?.trim() ? applicationStatement : null,
+          ...(body.answers ? [JSON.stringify(body.answers)] : []),
         ],
       );
       return {
@@ -347,11 +352,24 @@ export function registerAdmissionRecordRoutes(
         tags: ['Programs'],
         security,
         params: applicationParams,
-        body: recordSchemaOf({
-          expectedRevision: revision,
-          ...answerSchemas,
-          signedName: { type: 'string', maxLength: 160, nullable: true },
-        }),
+        body: recordSchemaOf(
+          {
+            expectedRevision: revision,
+            ...answerSchemas,
+            signedName: { type: 'string', maxLength: 160, nullable: true },
+            answers: {
+              type: 'array',
+              maxItems: 40,
+              description:
+                'Every answer to the questions of this program; one left out is cleared. Leave the list out to keep the answers as they are.',
+              items: recordSchemaOf({
+                questionId: uuidSchema,
+                answer: { type: 'string', maxLength: 4000, nullable: true },
+              }),
+            },
+          },
+          ['answers'],
+        ),
         response: {
           200: recordSchemaOf({
             applicationId: uuidSchema,

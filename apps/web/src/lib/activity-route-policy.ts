@@ -686,6 +686,11 @@ export const activityRoutePolicies = {
     policy: 'system',
     pageId: 'system.surface',
   },
+  // The path carries the token of someone asked for a reference.
+  '/application-references/:token': {
+    policy: 'system',
+    pageId: 'system.surface',
+  },
   '/unsubscribe/invitations/:token': {
     policy: 'system',
     pageId: 'system.surface',

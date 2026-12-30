@@ -128,6 +128,10 @@ PRIVATE_EVIDENCE = {
     "school_office_entries", "absence_contacts", "attendance_codes", "attendance_code_marks",
     # Forward 0262 published work: restricted commands only.
     "teacher_saved_comments",
+    # Forward 0263 grade point average and academic standing: restricted commands only.
+    "academic_gpa_policies", "class_credit_values", "academic_standing_decisions",
+    # Forward 0264 admission questions and references: restricted commands only.
+    "admission_requirements", "admission_questions", "application_question_answers", "application_references",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }
@@ -135,6 +139,9 @@ EXPECTED_TRIGGERS = {
     # Forward 0256: muted notices arrive read, and reading a message reads its notice.
     ("notifications", "notifications_apply_mute"),
     ("communication_read_states", "communication_read_states_read_notifications"),
+    # Forward 0264: an application is complete only with its program's answers.
+    ("application_details", "application_details_required_answers"),
+    ("applications", "application_submission_answers"),
     # Forward 0262: a learner who joins receives the open assignments for everyone.
     ("class_enrollments", "class_enrollments_open_assignments"),
     # Forward 0242.

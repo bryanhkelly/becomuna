@@ -39,6 +39,8 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "gradebook_categories.sql",
     ROOT / "schema" / "scenarios" / "gradebook_rubrics.sql",
     ROOT / "schema" / "scenarios" / "gradebook_published_work.sql",
+    ROOT / "schema" / "scenarios" / "gpa_and_academic_standing.sql",
+    ROOT / "schema" / "scenarios" / "admission_questions_and_references.sql",
     ROOT / "schema" / "scenarios" / "program_sites_and_requests.sql",
     ROOT / "schema" / "scenarios" / "authorized_commands.sql",
     ROOT / "schema" / "scenarios" / "persona_operations.sql",

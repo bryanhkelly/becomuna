@@ -3318,6 +3318,200 @@ void test(
           originalSnapshot,
         );
 
+        // No grade points: no average, and transcripts carry none.
+        const averagePath =
+          '/api/v1/operations/{operationId}/academic-students/{studentRecordId}/grade-average';
+        const pointsPath = '/api/v1/operations/{operationId}/grade-points';
+        const creditsPath = '/api/v1/operations/{operationId}/class-credits';
+        const fields = { path: { operationId: IDS.fieldsOperation } };
+        const harbor = { path: { operationId: IDS.harborOperation } };
+        const miloRecord = { path: { ...fields.path, studentRecordId } };
+        const average = async () =>
+          (await client.GET(averagePath, { params: miloRecord })).data;
+        assert.equal((await average())?.average, null);
+        const publishPoints = (minimumGpa: string, idempotencyKey: string) =>
+          client.POST(pointsPath, {
+            params: fields,
+            body: {
+              grades: [
+                { grade: 'A', points: '4' },
+                { grade: 'A-', points: '3.7' },
+                { grade: 'P' },
+              ],
+              repeats: 'latest',
+              minimumGpa,
+              minimumCredits: '0',
+              idempotencyKey,
+            },
+          });
+        // No grade reaches a minimum above the highest points.
+        assert.equal(
+          (await publishPoints('5', 'fields-points-too-high')).response.status,
+          422,
+        );
+        const points = await publishPoints('3.8', 'fields-points-0001');
+        assert.equal(points.response.status, 200, JSON.stringify(points.error));
+        assert.deepEqual(
+          (await publishPoints('3.8', 'fields-points-0001')).data,
+          points.data,
+        );
+        const pointLists = await client.GET(pointsPath, { params: fields });
+        assert.deepEqual(
+          pointLists.data?.items.map((item) => [
+            item.id,
+            item.state,
+            item.minimumGpa,
+            item.grades[2]?.points,
+          ]),
+          [[points.data?.id, 'published', '3.8', null]],
+        );
+        // The awarded credit counts until the class has a value of its own.
+        assert.equal((await average())?.average?.credits, '1');
+        const setCredits = (operation: { path: { operationId: string } }) =>
+          client.PUT(
+            '/api/v1/operations/{operationId}/class-credits/{classId}',
+            {
+              params: { path: { ...operation.path, classId: IDS.fieldsClass } },
+              body: { credits: '3', courseCode: 'ENG 101' },
+            },
+          );
+        assert.equal((await setCredits(fields)).response.status, 200);
+        const classCredits = await client.GET(creditsPath, { params: fields });
+        assert.deepEqual(
+          classCredits.data?.items
+            .filter((item) => item.classId === IDS.fieldsClass)
+            .map((item) => [item.credits, item.courseCode]),
+          [['3', 'ENG 101']],
+        );
+        const counted = await average();
+        assert.equal(counted?.average?.cumulative, '3.70');
+        assert.equal(counted.average.credits, '3');
+        assert.equal(counted.average.complete, true);
+        assert.deepEqual(
+          counted.average.terms.map((item) => [item.termId, item.gpa]),
+          [[termId, '3.70']],
+        );
+        assert.equal(counted.suggestedStanding, 'probation');
+        assert.deepEqual(counted.standings, []);
+
+        // Staff decide. A reason is required, and a correction names the last.
+        const decideStanding = (
+          standing: 'good' | 'probation',
+          idempotencyKey: string,
+          more: { note?: string; priorStandingId?: string } = {},
+        ) =>
+          client.POST(
+            '/api/v1/operations/{operationId}/academic-students/{studentRecordId}/standings',
+            {
+              params: miloRecord,
+              body: { termId, standing, idempotencyKey, ...more },
+            },
+          );
+        assert.equal(
+          (await decideStanding('probation', 'milo-standing-no-reason'))
+            .response.status,
+          422,
+        );
+        const probation = await decideStanding(
+          'probation',
+          'milo-standing-0001',
+          { note: 'Average below 3.8' },
+        );
+        assert.equal(
+          probation.response.status,
+          200,
+          JSON.stringify(probation.error),
+        );
+        assert.equal(
+          (await decideStanding('good', 'milo-standing-stale')).response.status,
+          422,
+        );
+        const priorStandingId = field(probation.data ?? {}, 'standingId');
+        assert.equal(
+          (
+            await decideStanding('good', 'milo-standing-0002', {
+              priorStandingId,
+            })
+          ).response.status,
+          200,
+        );
+        assert.deepEqual(
+          (await average())?.standings.map((item) => [
+            item.standing,
+            item.note,
+            item.gpa,
+            item.corrected,
+          ]),
+          [['good', null, '3.70', true]],
+        );
+
+        // Another school's lists and students stay closed.
+        for (const result of [
+          await client.GET(pointsPath, { params: harbor }),
+          await client.GET(creditsPath, { params: harbor }),
+          await client.GET(averagePath, {
+            params: { path: { ...harbor.path, studentRecordId } },
+          }),
+          await setCredits(harbor),
+          await client.POST(pointsPath, {
+            params: harbor,
+            body: {
+              grades: [{ grade: 'A', points: '4' }],
+              repeats: 'latest',
+              minimumGpa: '2',
+              minimumCredits: '0',
+              idempotencyKey: 'harbor-points-0001',
+            },
+          }),
+          await client.POST(
+            '/api/v1/operations/{operationId}/academic-students/{studentRecordId}/standings',
+            {
+              params: { path: { ...harbor.path, studentRecordId } },
+              body: {
+                termId,
+                standing: 'good',
+                idempotencyKey: 'harbor-standing-0001',
+              },
+            },
+          ),
+        ])
+          assert.ok(
+            [403, 404].includes(result.response.status),
+            String(result.response.status),
+          );
+
+        // The next transcript keeps the average it was issued with.
+        const averaged = await client.POST('/api/v1/academic-transcripts', {
+          body: {
+            studentRecordId,
+            operationId: IDS.fieldsOperation,
+            priorIssuanceId: field(
+              transcriptCorrection.data ?? {},
+              'issuanceId',
+            ),
+            idempotencyKey: 'milo-transcript-3',
+          },
+        });
+        assert.equal(
+          averaged.response.status,
+          200,
+          JSON.stringify(averaged.error),
+        );
+        const issuedAverages = await client.GET(
+          '/api/v1/academic-transcripts',
+          {
+            params: {
+              query: { operationId: IDS.fieldsOperation },
+            },
+          },
+        );
+        assert.deepEqual(
+          issuedAverages.data?.items
+            .map((item) => item.snapshot.gpa?.cumulative ?? 'none')
+            .sort(),
+          ['3.70', 'none', 'none'],
+        );
+
         // Nothing published: no requirements, and nothing to approve against.
         const program = { path: { operationId: IDS.fieldsOperation } };
         const requirementsPath =
@@ -3694,7 +3888,7 @@ void test(
               (SELECT count(*) FROM official_academic_grades WHERE student_record_id='${studentRecordId}') AS grades,
               (SELECT count(*) FROM daily_attendance WHERE enrollment_id='${IDS.fieldsEnrollment}') AS attendance,
               (SELECT count(*) FROM credit_awards WHERE student_record_id='${studentRecordId}') AS credits`).trim();
-        assert.equal(formalRead, '2|2|2|1');
+        assert.equal(formalRead, '3|2|2|1');
 
         await signIn('learner-b');
         const learnerWorkspace = await client.GET('/api/v1/workspaces/me');
@@ -4273,12 +4467,27 @@ void test(
             grades: grades.data?.items.length,
             requirements: progress.data?.requirements.length,
             learners: records.data?.items.map((item) => item.learnerId),
+            average: (
+              await client.GET(
+                '/api/v1/operations/{operationId}/academic-students/{studentRecordId}/grade-average',
+                {
+                  params: {
+                    path: {
+                      operationId: IDS.fieldsOperation,
+                      studentRecordId: graduate.studentRecordId,
+                    },
+                  },
+                },
+              )
+            ).data,
           };
         };
         const closed404 = [404, 404, 404, 404, 404];
         await guardian();
         assert.deepEqual(await childPrograms(IDS.milo), []);
-        assert.deepEqual((await childReads()).statuses, closed404);
+        const unread = await childReads();
+        assert.deepEqual(unread.statuses, closed404);
+        assert.equal(unread.average, undefined);
         // The role alone does not open them, nor an authority without it.
         const guardianRole = randomUUID();
         await inFields('outsider');
@@ -4327,6 +4536,10 @@ void test(
         assert.ok(seen.transcripts);
         assert.equal(seen.grades, 1);
         assert.equal(seen.requirements, 3);
+        // The family reads the average and the decision, not the suggestion.
+        assert.equal(seen.average?.average?.cumulative, '3.70');
+        assert.equal(seen.average.standings[0]?.standing, 'good');
+        assert.equal(seen.average.suggestedStanding, null);
         assert.deepEqual(seen.learners, [IDS.milo]);
         // Another child of theirs, another school, and any change are refused.
         assert.deepEqual(await childPrograms(IDS.ada), []);

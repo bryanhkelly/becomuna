@@ -24,6 +24,12 @@ Adopt official evidence, issue immutable record, read/deliver authorized artifac
 
 A program keeps official records only after an organization manager turns them on with who reviewed it; turning them on gives registrars the permission to read and issue academic records, and it stays on once records exist. A registrar publishes one list of graduation requirements for each program at a time: credits in a subject, credits in total, or something staff confirm with a note, such as service hours or work at another school. The student, those acting for them and records staff see progress against that list. Approval needs a published list with every requirement met, and keeps the credits it rested on. An empty, draft or retired list never makes a student eligible.
 
+A program has a grade point average only after a registrar publishes what each grade is worth, the lowest average for good standing and which attempt counts when a course is taken again: the latest, the highest or all of them. A grade listed without points, such as a pass, is on the record but not in the average. Each class has its own credit value, so a failed class counts even though it earns no credit; until one is set, the credit awarded for the grade counts. Classes with the same course code are attempts at the same course. A term average counts every attempt in that term; the cumulative average leaves replaced attempts out. Only current official final grades count. The average is rounded once, to two decimals, and compared as shown.
+
+A class still without credits, or a grade not on the list, is named and makes the average incomplete. While a program has grade points, no transcript is issued with an incomplete average, and each new transcript keeps the average and the list it used. Later changes never alter one already issued.
+
+Academic standing is a person's decision for one student and term: good standing, warning, probation, suspension or dismissal. The average only suggests one, and only staff see the suggestion. Anything but good standing needs a reason, which the student and a verified guardian can read. A correction replaces the earlier decision and keeps it. Recording a standing does not change enrollment or send a message.
+
 An issued transcript or diploma opens as a PDF made from its permanent record. A replaced transcript is marked; a revoked diploma has no file. Downloading a released copy is recorded like opening it. The API server needs the pinned Chromium to make the files ([runtime configuration](../api/foundation/RUNTIME-CONFIGURATION.md)); without it the download answers 503.
 
 A certificate or badge can say what it shows, how it is earned, its skills and who signs it. Its author sets when awards end: never, a number of months after issue, or one date for everyone. A different person approves those words before anyone is issued it, and issued awards keep the words of their version.
@@ -42,7 +48,7 @@ A learner's certificates and badges page lists their awards from every school, w
 
 Issuer and operation grant, record subject, purpose-bound guardian access and restricted artifacts.
 
-A learner reads their own records. A guardian signed in as themself reads their child's directly, once the school has verified them, for as long as that authority stands and they hold the guardian role there. An authority naming academic records opens report card grades, transcripts, graduation progress and diplomas; one naming credentials opens awards. Each includes its files. The database decides on every read, for one child at one program, and a guardian changes nothing. A relationship a family only declared opens none of them.
+A learner reads their own records. A guardian signed in as themself reads their child's directly, once the school has verified them, for as long as that authority stands and they hold the guardian role there. An authority naming academic records opens report card grades, transcripts, the grade point average and standing, graduation progress and diplomas; one naming credentials opens awards. Each includes its files. The database decides on every read, for one child at one program, and a guardian changes nothing. A relationship a family only declared opens none of them.
 
 ## Dependencies
 

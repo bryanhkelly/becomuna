@@ -774,6 +774,20 @@
       "note": "Late joiners, corrected and removed work, and comments on handed-in work; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/gpa_and_academic_standing.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Grade points, class credits, averages with failed and repeated classes, and standing; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/admission_questions_and_references.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Program questions, required answers and references by email link; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/program_sites_and_requests.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1096,6 +1110,13 @@
       "rawWriteBaseline": 0,
       "ownHarness": false,
       "note": "Application details, documents, staff-entered applicants and leaving a program."
+    },
+    {
+      "path": "apps/api/tests/integration/application-references.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "A program's own questions, and references written from an emailed link."
     },
     {
       "path": "apps/api/tests/integration/ai-execution-crash-windows.test.ts",

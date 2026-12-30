@@ -15,6 +15,55 @@ const nullableInstant = {
 } as const;
 const boolean = { type: 'boolean' } as const;
 
+const optionalText = { ...text, nullable: true } as const;
+/** A grade point average, and how each final official grade counted in it. */
+export const gradeAverageSchema = recordSchemaOf({
+  policyId: uuidSchema,
+  policyRevision: integer,
+  repeats: { type: 'string', enum: ['latest', 'highest', 'all'] },
+  cumulative: optionalText,
+  credits: text,
+  qualityPoints: text,
+  complete: {
+    ...boolean,
+    description:
+      'False while a class still needs credits, or its grade needs points.',
+  },
+  terms: {
+    type: 'array',
+    items: recordSchemaOf({
+      termId: uuidSchema,
+      name: text,
+      gpa: optionalText,
+      credits: text,
+    }),
+  },
+  classes: {
+    type: 'array',
+    items: recordSchemaOf({
+      gradeId: uuidSchema,
+      classId: uuidSchema,
+      classTitle: text,
+      courseCode: optionalText,
+      termId: nullableUuid,
+      termName: optionalText,
+      grade: optionalText,
+      credits: optionalText,
+      points: optionalText,
+      treatment: {
+        type: 'string',
+        enum: [
+          'counted',
+          'repeated',
+          'not_counted',
+          'needs_credits',
+          'needs_points',
+        ],
+      },
+    }),
+  },
+} as const);
+
 export const sisProjections = {
   createAcademicYear: recordSchemaOf({
     academicYearId: uuidSchema,
@@ -333,6 +382,7 @@ export const sisProjections = {
             issuer_name: text,
             operation_id: uuidSchema,
           }),
+          gpa: gradeAverageSchema,
         }),
         required: ['student_number', 'grades'],
       },

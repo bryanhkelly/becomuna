@@ -93,9 +93,41 @@ export function totalCredits(values: readonly string[]): string {
   return creditText(`${digits.slice(0, -6)}.${digits.slice(-6)}`);
 }
 
+/** The grade point average a transcript was issued with, if it has one. */
+function averageLines(snapshot: Record<string, unknown>) {
+  const average = object(snapshot['gpa']);
+  const list = (key: string) =>
+    Array.isArray(average[key]) ? average[key].map(object) : [];
+  const over = (gpa: unknown, credits: unknown) =>
+    `${words(gpa)} over ${creditText(credits)} credits`;
+  const repeated = list('classes')
+    .filter((item) => item['treatment'] === 'repeated')
+    .map((item) => `${words(item['classTitle'])} (${words(item['grade'])})`);
+  return {
+    term: (name: string) =>
+      list('terms')
+        .filter((term) => term['name'] === name && words(term['gpa']))
+        .map(
+          (term) =>
+            `Grade point average this term: ${over(term['gpa'], term['credits'])}`,
+        ),
+    total: words(average['cumulative'])
+      ? [
+          `Cumulative grade point average: ${over(average['cumulative'], average['credits'])}`,
+          ...(repeated.length
+            ? [
+                `Repeated classes left out of the cumulative average: ${repeated.join(', ')}`,
+              ]
+            : []),
+        ]
+      : [],
+  };
+}
+
 export function transcriptContent(record: IssuedRecord): DocumentContent {
   const rows = gradeRows(record.snapshot);
   const terms = [...new Set(rows.map((row) => row.term))].sort();
+  const average = averageLines(record.snapshot);
   return {
     title: 'Academic transcript',
     issuer: record.issuer_name,
@@ -113,7 +145,7 @@ export function transcriptContent(record: IssuedRecord): DocumentContent {
       },
       ...terms.map((term) => ({
         heading: term === NOT_RECORDED ? 'Term not recorded' : term,
-        paragraphs: [],
+        paragraphs: average.term(term),
         table: {
           headers: ['Class', 'Subject', 'Grade', 'Credits'],
           rows: rows.filter((row) => row.term === term).map((row) => row.cells),
@@ -123,6 +155,7 @@ export function transcriptContent(record: IssuedRecord): DocumentContent {
         heading: 'Total',
         paragraphs: [
           `Credits earned: ${totalCredits(rows.flatMap((row) => row.credits))}`,
+          ...average.total,
           'A transcript does not certify graduation.',
         ],
       },

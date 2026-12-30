@@ -117,6 +117,13 @@ export function AcademicTranscriptRecord({
         rowKey={(row) => row.grade_id}
         empty={<EmptyState title="No coursework recorded in this issuance" />}
       />
+      {snapshot.gpa?.cumulative ? (
+        <p>
+          Cumulative grade point average:{' '}
+          <strong>{snapshot.gpa.cumulative}</strong> over {snapshot.gpa.credits}{' '}
+          credits
+        </p>
+      ) : null}
       <Notice tone="info">
         This is a view of the issued snapshot, not a certified document or
         graduation decision. Coursework credits exclude recognition-only awards.

@@ -96,6 +96,7 @@ import { registerApplicationDocumentRoutes } from './modules/files/application-d
 import { registerLearnerRequestRoutes } from './modules/learning/learner-request-routes.js';
 import { registerLessonContentRoutes } from './modules/programs/lesson-content-routes.js';
 import { registerProgramSupportRoutes } from './modules/programs/program-support-routes.js';
+import { registerApplicationReferenceRoutes } from './modules/programs/application-reference-routes.js';
 import { registerAdmissionRecordRoutes } from './modules/programs/admission-record-routes.js';
 import { registerProgramsRoutes } from './modules/programs/routes.js';
 import {
@@ -777,6 +778,7 @@ export async function createApp(
   registerOrganizationLogoRoutes(app, database, fileStorage, fileScanner);
   registerAdmissionRecordRoutes(app, database);
   registerProgramSupportRoutes(app, database);
+  registerApplicationReferenceRoutes(app, database);
   registerLessonContentRoutes(app, database);
   registerLearnerRequestRoutes(app, database);
   registerApplicationDocumentRoutes(app, database, fileStorage, fileScanner);
@@ -909,7 +911,7 @@ export async function createApp(
 /** Path segments that are themselves a secret: whoever has the link may
  * read a calendar feed, answer an invitation or unsubscribe someone. */
 const secretPath =
-  /^(\/api\/v1\/public\/(?:calendar-feeds|campaign-unsubscribes|notification-unsubscribes|event-invitations|event-invitation-email-stops)\/)[^/?#]+/;
+  /^(\/api\/v1\/public\/(?:calendar-feeds|campaign-unsubscribes|notification-unsubscribes|event-invitations|event-invitation-email-stops|application-references)\/)[^/?#]+/;
 const secretQuery = /^(?:token|code|state|key|signature|secret)$/i;
 
 /** A request address as the log keeps it: secret link segments and the
