@@ -94,6 +94,7 @@ import type { SiteMediaSigner } from './modules/launch/contracts.js';
 import { registerLaunchRoutes } from './modules/launch/routes.js';
 import { registerCurriculumPlanImportRoutes } from './modules/programs/curriculum-plan-import-routes.js';
 import { registerApplicationDocumentRoutes } from './modules/files/application-document-files.js';
+import { registerMyDocumentRoutes } from './modules/files/my-documents.js';
 import { registerLearnerRequestRoutes } from './modules/learning/learner-request-routes.js';
 import { registerLessonContentRoutes } from './modules/programs/lesson-content-routes.js';
 import { registerProgramSupportRoutes } from './modules/programs/program-support-routes.js';
@@ -790,6 +791,7 @@ export async function createApp(
   registerLessonContentRoutes(app, database);
   registerLearnerRequestRoutes(app, database);
   registerApplicationDocumentRoutes(app, database, fileStorage, fileScanner);
+  registerMyDocumentRoutes(app, database);
   registerConferenceRoutes(app, database);
   registerPeopleRoutes(app, database);
   registerMinorAccountRoutes(app, database);

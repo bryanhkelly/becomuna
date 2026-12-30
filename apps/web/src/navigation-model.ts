@@ -97,6 +97,15 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       visible: personal,
     },
     {
+      id: 'documents',
+      label: 'Documents',
+      icon: 'document',
+      href: fixed('/documents'),
+      visible: personal,
+      // Opened from search; each role's menu was set by the product owner.
+      elsewhere: true,
+    },
+    {
       id: 'intelligence',
       label: 'Reports',
       icon: 'reporting',

@@ -350,6 +350,10 @@
       "status": "canonical",
       "brentwood": "TeachingDashboardPage"
     },
+    "documents-page.tsx": {
+      "status": "canonical",
+      "brentwood": "DirectoryPage"
+    },
     "learning-hours-page.tsx": {
       "status": "canonical",
       "brentwood": "DirectoryPage"
