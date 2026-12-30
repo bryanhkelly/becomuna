@@ -2614,6 +2614,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0256-student-care-records and recorded its artifact checksum",
       "skippedMessage": "skipped 0256-student-care-records; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0257-attendance-letters-and-exit-codes",
+      "sql": "0257-attendance-letters-and-exit-codes.sql",
+      "modelSha256": "733435e0fae7c794ed1dc33c8ed7c06f9107bbd376a8757d295f3db0987dc861",
+      "schemaSha256": "ed90e9992cd7e7154078a0bc2fb04aba937bfd591d2856c987e0d8aee38573a9",
+      "artifact": "../forward/0257-attendance-letters-and-exit-codes.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0257-attendance-letters-and-exit-codes and recorded its artifact checksum",
+      "skippedMessage": "skipped 0257-attendance-letters-and-exit-codes; recorded checksum matches the forward artifact"
     }
   ]
 }

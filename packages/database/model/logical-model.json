@@ -49882,6 +49882,16 @@
           "name": "classes_ended",
           "type": "integer",
           "nullable": false
+        },
+        {
+          "name": "standard_reason",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "exit_code_id",
+          "type": "uuid",
+          "nullable": true
         }
       ],
       "unique": [
@@ -49923,6 +49933,22 @@
             "recorded_by"
           ],
           "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "enrollment_exits_reason_allowed",
+          "kind": "check",
+          "expression": "standard_reason IS NULL OR standard_reason IN ('transfer_district', 'transfer_state', 'transfer_other_state', 'transfer_private', 'home_school', 'left_country', 'dropped_out', 'illness', 'expelled', 'aged_out', 'deceased', 'other', 'unknown')"
+        },
+        {
+          "name": "enrollment_exits_exit_code_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "exit_code_id"
+          ],
+          "target_table": "exit_codes",
           "target_columns": [
             "id"
           ]
@@ -52629,6 +52655,542 @@
       "verbs": "Record",
       "history": "Append only",
       "security": "No direct table access; written and read only by governed functions"
+    },
+    "attendance_letter_levels": {
+      "domain": "04 SIS and operations",
+      "meaning": "The days missed at which a school sends a letter, and its words",
+      "introduced_by_forward": "0257-attendance-letters-and-exit-codes.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "counts",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "days",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "retired_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "retired_by",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "attendance_letter_levels_name_length",
+          "kind": "check",
+          "expression": "char_length(btrim(name)) BETWEEN 1 AND 80"
+        },
+        {
+          "name": "attendance_letter_levels_counts_allowed",
+          "kind": "check",
+          "expression": "counts IN ('missed', 'unexcused')"
+        },
+        {
+          "name": "attendance_letter_levels_days_range",
+          "kind": "check",
+          "expression": "days BETWEEN 1 AND 180"
+        },
+        {
+          "name": "attendance_letter_levels_body_length",
+          "kind": "check",
+          "expression": "char_length(btrim(body)) BETWEEN 1 AND 4000"
+        },
+        {
+          "name": "attendance_letter_levels_retired",
+          "kind": "check",
+          "expression": "num_nonnulls(retired_at, retired_by) IN (0, 2)"
+        },
+        {
+          "name": "attendance_letter_levels_operation_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "operation_id"
+          ],
+          "target_table": "operations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_letter_levels_created_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "created_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_letter_levels_retired_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "retired_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "attendance_letter_levels_in_use",
+          "columns": [
+            "operation_id",
+            "counts",
+            "days"
+          ],
+          "unique": true,
+          "where": "retired_at IS NULL"
+        }
+      ],
+      "verbs": "Add, retire",
+      "history": "Never edited; retired and replaced",
+      "security": "No direct table access; written and read only by governed functions"
+    },
+    "attendance_letters": {
+      "domain": "04 SIS and operations",
+      "meaning": "A letter about a student's absences, as it was worded when sent",
+      "introduced_by_forward": "0257-attendance-letters-and-exit-codes.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "level_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "letter_date",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "from_date",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "missed_days",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "excused_days",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "removed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "removed_by",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "removal_reason",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "attendance_letters_removed",
+          "kind": "check",
+          "expression": "num_nonnulls(removed_at, removed_by, removal_reason) IN (0, 3)"
+        },
+        {
+          "name": "attendance_letters_reason_length",
+          "kind": "check",
+          "expression": "removal_reason IS NULL OR char_length(removal_reason) BETWEEN 1 AND 500"
+        },
+        {
+          "name": "attendance_letters_operation_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "operation_id"
+          ],
+          "target_table": "operations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_letters_enrollment_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "enrollment_id"
+          ],
+          "target_table": "enrollments",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_letters_level_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "level_id"
+          ],
+          "target_table": "attendance_letter_levels",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_letters_recorded_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "recorded_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_letters_removed_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "removed_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "operation_id",
+            "created_at"
+          ]
+        },
+        {
+          "columns": [
+            "enrollment_id"
+          ]
+        }
+      ],
+      "verbs": "Send, remove with a reason",
+      "history": "Kept; removal is recorded",
+      "security": "No direct table access; written and read only by governed functions"
+    },
+    "attendance_letter_deliveries": {
+      "domain": "04 SIS and operations",
+      "meaning": "Who a letter was sent to, how and when",
+      "introduced_by_forward": "0257-attendance-letters-and-exit-codes.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "letter_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "method",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recipient_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "recipient_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "sent_on",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "attendance_letter_deliveries_method_allowed",
+          "kind": "check",
+          "expression": "method IN ('account', 'mail', 'email', 'in_person')"
+        },
+        {
+          "name": "attendance_letter_deliveries_account",
+          "kind": "check",
+          "expression": "(method = 'account') = (recipient_id IS NOT NULL)"
+        },
+        {
+          "name": "attendance_letter_deliveries_name_length",
+          "kind": "check",
+          "expression": "char_length(btrim(recipient_name)) BETWEEN 1 AND 200"
+        },
+        {
+          "name": "attendance_letter_deliveries_letter_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "letter_id"
+          ],
+          "target_table": "attendance_letters",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_letter_deliveries_recipient_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "recipient_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "attendance_letter_deliveries_recorded_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "recorded_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "letter_id"
+          ]
+        }
+      ],
+      "verbs": "Record",
+      "history": "Append only",
+      "security": "No direct table access; written and read only by governed functions"
+    },
+    "exit_codes": {
+      "domain": "04 SIS and operations",
+      "meaning": "A school's own state code for why a student left, tied to a standard reason",
+      "introduced_by_forward": "0257-attendance-letters-and-exit-codes.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "standard_reason",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "retired_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "retired_by",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "exit_codes_code_shape",
+          "kind": "check",
+          "expression": "code ~ '^[A-Z0-9][A-Z0-9.-]{0,9}$'"
+        },
+        {
+          "name": "exit_codes_name_length",
+          "kind": "check",
+          "expression": "char_length(btrim(name)) BETWEEN 1 AND 120"
+        },
+        {
+          "name": "exit_codes_reason_allowed",
+          "kind": "check",
+          "expression": "standard_reason IN ('transfer_district', 'transfer_state', 'transfer_other_state', 'transfer_private', 'home_school', 'left_country', 'dropped_out', 'illness', 'expelled', 'aged_out', 'deceased', 'other', 'unknown')"
+        },
+        {
+          "name": "exit_codes_retired",
+          "kind": "check",
+          "expression": "num_nonnulls(retired_at, retired_by) IN (0, 2)"
+        },
+        {
+          "name": "exit_codes_operation_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "operation_id"
+          ],
+          "target_table": "operations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "exit_codes_created_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "created_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "exit_codes_retired_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "retired_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "exit_codes_in_use",
+          "columns": [
+            "operation_id",
+            "code"
+          ],
+          "unique": true,
+          "where": "retired_at IS NULL"
+        }
+      ],
+      "verbs": "Add, retire",
+      "history": "Never edited; retired and replaced",
+      "security": "No direct table access; written and read only by governed functions"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -53087,6 +53649,10 @@
     "emergency_contacts": "module",
     "school_year_rollovers": "module",
     "health_alerts": "module",
-    "incident_entries": "module"
+    "incident_entries": "module",
+    "attendance_letter_levels": "module",
+    "attendance_letters": "module",
+    "attendance_letter_deliveries": "module",
+    "exit_codes": "module"
   }
 }

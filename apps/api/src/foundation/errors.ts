@@ -289,6 +289,31 @@ const schoolOfficeRefusals: readonly (readonly [string, string])[] = [
     'A student has changed since, so this can no longer be undone. Change students one at a time.',
   ],
   [
+    'attendance letter level is already in use',
+    'A letter for this number of days is already in use. Retire that one first.',
+  ],
+  [
+    'attendance letter level limit reached',
+    'A program can have 20 letters in use. Retire one first.',
+  ],
+  [
+    'attendance letter delivery is not valid',
+    'Use a day from the date of the letter up to today. A letter that was taken back cannot be sent.',
+  ],
+  [
+    'exit code is already in use',
+    'This code is already in use. Choose another, or retire that one first.',
+  ],
+  [
+    'exit code limit reached',
+    'A program can have 100 state codes. Retire one first.',
+  ],
+  [
+    'exit reason is not valid',
+    'Choose a reason or code in use. One for a transfer fits only a student who moved to another school.',
+  ],
+  ['exit report dates are not valid', 'Choose a period of at most 400 days.'],
+  [
     'household member is not in this program',
     'Choose students of this program, and guardians of the students you chose.',
   ],

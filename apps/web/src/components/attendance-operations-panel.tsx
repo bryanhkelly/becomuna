@@ -20,6 +20,7 @@ import {
   AttendancePeriodSummary,
   StaffAdvanceAttendance,
 } from './advance-attendance-panel.js';
+import { AttendanceLetters } from './attendance-letters.js';
 import { AttendanceCodesPanel } from './attendance-codes-panel.js';
 import { AttendanceConcerns, FrontDesk } from './school-office-desk.js';
 import { OperationForm, formText } from './operation-form.js';
@@ -137,6 +138,14 @@ export function AttendanceOperationsPanel({
         ) : null}
       </Panel>
       {canRead ? <AttendanceConcerns operationId={operationId} /> : null}
+      {canRead ? (
+        <AttendanceLetters
+          key={`${scopeKey}:${operationId}:letters`}
+          operationId={operationId}
+          canWrite={Boolean(canWrite)}
+          canSetUp={Boolean(managesCodes)}
+        />
+      ) : null}
       {canRead ? <AttendancePeriodSummary operationId={operationId} /> : null}
       {canWrite ? <StaffAdvanceAttendance operationId={operationId} /> : null}
       {managesCodes ? <AttendanceCodes operationId={operationId} /> : null}

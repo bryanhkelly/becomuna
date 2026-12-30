@@ -83,6 +83,14 @@ void test('a guardian is told which child and which day', () => {
   );
 });
 
+void test('a guardian is told which child an attendance letter is about', () => {
+  const letter = { event: 'attendance.letter.sent', letterId: 'l' };
+  const shown = present('workflow', letter, { learnerName: 'Mia' });
+  assert.equal(shown.title, 'Attendance letter: Mia');
+  assert.equal(shown.body, 'The school sent a letter about Mia’s absences.');
+  assert.match(present('workflow', letter).body, /a learner you support/);
+});
+
 void test('staff who can open a request are told who asked and about whom', () => {
   assert.deepEqual(
     present(

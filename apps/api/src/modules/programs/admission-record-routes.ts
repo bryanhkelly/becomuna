@@ -5,7 +5,7 @@ import {
   withSessionSql,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
-import { requireVisibleResult } from '../../foundation/errors.js';
+import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
 import {
   errorSchema,
   idempotencyKeySchema,
@@ -18,6 +18,7 @@ import {
   deterministicId,
 } from '../../foundation/identity.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
+import { exitReasons, type ExitReason } from '../../foundation/exit-reasons.js';
 
 /**
  * The record behind an application: its answers and signature, an applicant
@@ -73,6 +74,9 @@ const errors = {
 const security = [{ bearerAuth: [] }];
 const nullableText = { type: 'string', nullable: true } as const;
 const text = { type: 'string' } as const;
+const standardReason = { type: 'string', enum: exitReasons } as const;
+/** One or the other; a code brings its own standard reason. */
+const exitReason = { standardReason, exitCodeId: uuidSchema } as const;
 const revision = { type: 'integer', minimum: 0 } as const;
 
 const applicationParams = recordSchemaOf({ applicationId: uuidSchema });
@@ -240,9 +244,15 @@ export function createAdmissionRecordService(database: Database) {
                 classes_ended: number;
                 recorded_by_name: string;
                 recorded_at: Date;
-              }>('SELECT * FROM becomuna_auth.enrollment_exit_readback($1)', [
-                enrollmentId,
-              ])
+                standard_reason: ExitReason | null;
+                exit_code_id: string | null;
+                code: string | null;
+                code_name: string | null;
+              }>(
+                `SELECT * FROM becomuna_auth.enrollment_exit_readback($1)
+                  CROSS JOIN becomuna_auth.enrollment_exit_reason($1)`,
+                [enrollmentId],
+              )
             ).rows,
           ),
       );
@@ -250,6 +260,11 @@ export function createAdmissionRecordService(database: Database) {
         enrollmentId: row.enrollment_id,
         kind: row.kind,
         reason: row.reason,
+        standardReason: row.standard_reason,
+        code:
+          row.exit_code_id && row.code && row.code_name
+            ? { codeId: row.exit_code_id, code: row.code, name: row.code_name }
+            : null,
         destination: row.destination,
         classesEnded: row.classes_ended,
         recordedBy: row.recorded_by_name,
@@ -261,38 +276,68 @@ export function createAdmissionRecordService(database: Database) {
       credential: string,
       enrollmentId: string,
       body: {
-        kind: string;
+        kind?: string;
+        standardReason?: ExitReason;
+        exitCodeId?: string;
         reason: string;
         destination: string | null;
         idempotencyKey: string;
       },
     ) {
+      const exitId = deterministicId([
+        'enrollment-exit',
+        enrollmentId.toLowerCase(),
+        body.idempotencyKey,
+      ]);
+      const { kind, standardReason: why, exitCodeId: code } = body;
+      if (kind && (why ?? code))
+        throw new ApiError(
+          422,
+          'invalid_request',
+          'Give a standard reason or a code without a kind. It already says whether they transferred.',
+        );
+      const { reason, destination } = body;
+      const call: [string, unknown[]] = kind
+        ? [
+            'SELECT * FROM becomuna_auth.end_program_enrollment($1,$2,$3,$4,$5,$6,$7)',
+            [enrollmentId, exitId, kind, reason, destination],
+          ]
+        : [
+            'SELECT * FROM becomuna_auth.end_program_enrollment_with_reason($1,$2,$3,$4,$5,$6,$7,$8)',
+            [
+              enrollmentId,
+              exitId,
+              why ?? null,
+              code ?? null,
+              reason,
+              destination,
+            ],
+          ];
       const row = await command<{
         enrollment_id: string;
         state: string;
         classes_ended: number;
         ended_at: Date;
-      }>(
-        credential,
-        'SELECT * FROM becomuna_auth.end_program_enrollment($1,$2,$3,$4,$5,$6,$7)',
-        [
-          enrollmentId,
-          deterministicId([
-            'enrollment-exit',
-            enrollmentId.toLowerCase(),
-            body.idempotencyKey,
-          ]),
-          body.kind,
-          body.reason,
-          body.destination,
-        ],
-      );
+      }>(credential, ...call);
       return {
         enrollmentId: row.enrollment_id,
         state: row.state,
         classesEnded: row.classes_ended,
         endedAt: instant(row.ended_at),
       };
+    },
+
+    async setExitReason(
+      credential: string,
+      enrollmentId: string,
+      body: { standardReason?: ExitReason; exitCodeId?: string },
+    ) {
+      await command<{ id: string }>(
+        credential,
+        'SELECT becomuna_auth.set_enrollment_exit_reason($1,$2,$3,$4,$5) AS id',
+        [enrollmentId, body.standardReason ?? null, body.exitCodeId ?? null],
+      );
+      return { enrollmentId };
     },
   };
 }
@@ -420,6 +465,11 @@ export function registerAdmissionRecordRoutes(
             enrollmentId: uuidSchema,
             kind: { type: 'string', enum: ['withdrawn', 'transferred'] },
             reason: text,
+            standardReason: { ...standardReason, nullable: true },
+            code: {
+              ...recordSchemaOf({ codeId: uuidSchema, code: text, name: text }),
+              nullable: true,
+            },
             destination: nullableText,
             classesEnded: { type: 'integer' },
             recordedBy: text,
@@ -442,16 +492,22 @@ export function registerAdmissionRecordRoutes(
       schema: {
         operationId: 'endProgramEnrollment',
         description:
-          'Enrollment staff record that a learner left the program. Class places end with it and all records are kept.',
+          "Enrollment staff record that a learner left the program. Class places end with it and all records are kept. Give a standard reason or one of the school's codes, which says whether they transferred; kind alone is for callers that have neither.",
         tags: ['Programs'],
         security,
         params: recordSchemaOf({ enrollmentId: uuidSchema }),
-        body: recordSchemaOf({
-          kind: { type: 'string', enum: ['withdrawn', 'transferred'] },
-          reason: { type: 'string', minLength: 1, maxLength: 2000 },
-          destination: { type: 'string', maxLength: 200, nullable: true },
-          idempotencyKey: idempotencyKeySchema,
-        }),
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['reason', 'destination', 'idempotencyKey'],
+          properties: {
+            kind: { type: 'string', enum: ['withdrawn', 'transferred'] },
+            ...exitReason,
+            reason: { type: 'string', minLength: 1, maxLength: 2000 },
+            destination: { type: 'string', maxLength: 200, nullable: true },
+            idempotencyKey: idempotencyKeySchema,
+          },
+        },
         response: {
           200: recordSchemaOf({
             enrollmentId: uuidSchema,
@@ -465,6 +521,35 @@ export function registerAdmissionRecordRoutes(
     },
     async (request) =>
       service.endEnrollment(
+        bearerCredential(request.headers.authorization),
+        request.params.enrollmentId,
+        request.body,
+      ),
+  );
+
+  app.put(
+    '/api/v1/enrollments/:enrollmentId/exit/reason',
+    {
+      schema: {
+        operationId: 'setProgramEnrollmentExitReason',
+        description:
+          'Sets or corrects the standard reason or state code of someone who left. It cannot turn a transfer into a withdrawal.',
+        tags: ['Programs'],
+        security,
+        params: recordSchemaOf({ enrollmentId: uuidSchema }),
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          properties: exitReason,
+        },
+        response: {
+          200: recordSchemaOf({ enrollmentId: uuidSchema }),
+          ...errors,
+        },
+      },
+    },
+    async (request) =>
+      service.setExitReason(
         bearerCredential(request.headers.authorization),
         request.params.enrollmentId,
         request.body,

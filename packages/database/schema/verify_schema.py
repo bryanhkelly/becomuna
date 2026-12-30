@@ -124,6 +124,7 @@ PRIVATE_EVIDENCE = {
     "official_record_reviews", "person_home_sites", "graduation_confirmations",
     # Forward 0256 student care records: restricted commands only.
     "health_alerts", "incident_entries",
+    "attendance_letter_levels", "attendance_letters", "attendance_letter_deliveries", "exit_codes",
     # Forward 0255 school year rollover: restricted commands only.
     "school_year_rollovers",
     # Forward 0254 school office records: restricted commands only.

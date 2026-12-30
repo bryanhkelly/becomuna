@@ -64,6 +64,7 @@ export function notificationDestination(
         ? familyPath(undefined, 'attendance')
         : '/learning/attendance';
     case 'attendance_absence_recorded':
+    case 'attendance_letter_sent':
       return familyPath(undefined, 'attendance');
     case 'enrollment_changed':
       if (subject.family) return '/family';
@@ -223,6 +224,7 @@ function presentedTitle(
       return personName ? `${title} from ${personName}` : title;
     case 'attendance_absence_recorded':
       return learnerName ? `${learnerName} was marked absent` : title;
+    case 'attendance_letter_sent':
     case 'safety_alert':
       return learnerName ? `${title}: ${learnerName}` : title;
     case 'message_reported':
@@ -341,6 +343,8 @@ function notificationBody(
       return context.learnerName
         ? `Absent on ${calendarDay(subject.attendanceDate)}.`
         : `A learner you support was marked absent on ${calendarDay(subject.attendanceDate)}.`;
+    case 'attendance_letter_sent':
+      return `The school sent a letter about ${learner}’s absences.`;
     case 'enrollment_changed':
       return subject.family
         ? `The enrollment of ${learner}${inProgram} changed.`
@@ -525,6 +529,7 @@ function actionLabel(subject: NotificationSubject): string {
     case 'attendance_excuse_reviewed':
     case 'attendance_notice_acknowledged':
     case 'attendance_absence_recorded':
+    case 'attendance_letter_sent':
       return 'View attendance';
     case 'enrollment_changed':
       return subject.family ? 'Open family' : 'Open learning';

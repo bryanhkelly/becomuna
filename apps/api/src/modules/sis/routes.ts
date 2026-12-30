@@ -21,6 +21,8 @@ import { registerSchoolOfficeRecordsRoutes } from './school-office-records-route
 import { registerSchoolOfficeRoutes } from './school-office-routes.js';
 import { registerSchoolYearRolloverRoutes } from './school-year-rollover-routes.js';
 import { registerBehaviorIncidentRoutes } from './behavior-incident-routes.js';
+import { registerAttendanceLetterRoutes } from './attendance-letter-routes.js';
+import { registerSchoolExitRoutes } from './school-exit-routes.js';
 import { registerStudentHealthRoutes } from './student-health-routes.js';
 import { registerOfficialRecordRoutes } from './official-record-routes.js';
 import { registerSchoolOperationsRoutes } from './school-operations-routes.js';
@@ -55,6 +57,8 @@ export function registerSisRoutes(
   registerSchoolYearRolloverRoutes(app, database);
   registerBehaviorIncidentRoutes(app, database);
   registerStudentHealthRoutes(app, database);
+  registerAttendanceLetterRoutes(app, database);
+  registerSchoolExitRoutes(app, database);
   registerSchoolOperationsRoutes(app, database);
   registerOfficialRecordRoutes(app, database);
   const service = createSisService(database);

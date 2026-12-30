@@ -36,6 +36,7 @@ import { CollectionState } from '../collection-state.js';
 import { RecordCorrectionRequests } from '../learner-requests.js';
 import { CredentialReleaseList } from '../credential-release-list.js';
 import { OperationForm, formText } from '../operation-form.js';
+import { ChildAttendanceLetters } from './child-attendance-letters.js';
 import { LearnerAttendance } from '../personal-attendance-panel.js';
 import {
   RecordList as LoadedRecords,
@@ -368,7 +369,12 @@ export function ChildRecords({
           {...disclosure('attendance')}
         >
           {section !== 'attendance' ? null : mayReadAttendance || acting ? (
-            <LearnerAttendance learnerId={learnerId} canSubmit={!acting} />
+            <Stack>
+              {mayReadAttendance ? (
+                <ChildAttendanceLetters learnerId={learnerId} />
+              ) : null}
+              <LearnerAttendance learnerId={learnerId} canSubmit={!acting} />
+            </Stack>
           ) : (
             <p>
               Your relationship with {childName} does not cover attendance. Ask
