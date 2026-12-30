@@ -290,18 +290,24 @@ export async function openClass(
 export function accountMailbox(): {
   options: Pick<AppOptions, 'accountEmail'>;
   codes: ReadonlyMap<string, string>;
+  /** Every message accepted, in order. */
+  sent: readonly { to: string; subject: string; text: string }[];
   /** The code sent for a challenge, once delivery has settled. */
   codeFor: (challengeId: string) => Promise<string>;
 } {
   const codes = new Map<string, string>();
+  const sent: { to: string; subject: string; text: string }[] = [];
   return {
     codes,
+    sent,
     options: {
       accountEmail: {
         from: 'access@example.test',
         key: randomUUID(),
         provider: {
           send(message) {
+            const { to, subject, text } = message;
+            sent.push({ to, subject, text });
             const code = message.text.match(/\b[0-9]{8}\b/)?.[0];
             if (code) codes.set(message.deliveryId, code);
             return Promise.resolve({ state: 'accepted' });
@@ -325,11 +331,14 @@ export async function createAccount(
     purpose: 'personal' | 'family';
     givenName: string;
     familyName: string;
+    /** An adult's unless a test needs a teenager, who also names a parent. */
+    birthDate?: string;
+    guardianEmail?: string;
   },
 ) {
   api.credentials.replace('');
   const sent = await api.client.POST('/api/v1/account-signups', {
-    body: input,
+    body: { birthDate: '1990-05-04', ...input },
   });
   ok('account signup', sent, 202);
   const challengeId = sent.data?.challengeId ?? '';

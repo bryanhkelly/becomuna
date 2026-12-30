@@ -25,6 +25,7 @@ import {
 } from './accessibility-check.mjs';
 import { runGradebookJourney } from './gradebook-browser-journey.mjs';
 import { runGraduationJourney } from './graduation-browser-journey.mjs';
+import { runMinorAccountsJourney } from './minor-accounts-browser-journey.mjs';
 import { runLocationJourney } from './location-browser-journey.mjs';
 
 // Reuse the migrated, seeded CI database and the shared native-auth fixtures.
@@ -595,30 +596,42 @@ try {
   }
 
   fixture('scripts/bootstrap-synthetic-administrator.mjs');
-  const api = start(
-    ['apps/api/dist/index.js'],
-    {
-      ...process.env,
-      NODE_ENV: 'test',
-      HOST: '127.0.0.1',
-      PORT: '3418',
-      LOG_LEVEL: 'fatal',
-      DATABASE_URL: runtime.toString(),
-      DATABASE_NAME: 'becomuna_test_migration',
-      RUNTIME_ROLE: 'becomuna_api_runtime',
-      APP_ROLE: 'becomuna_app',
-      CORS_ORIGINS: webUrl,
-      // A synthetic hosting binding, matching the study group fixture. No
-      // step joins a room, so nothing is sent to this address.
-      LIVEKIT_URL: 'wss://media.test.invalid/',
-      LIVEKIT_API_KEY: 'browser-regression-key',
-      LIVEKIT_API_SECRET: 'browser-regression-secret-0123456789abcdef',
-      LIVEKIT_OWNER_ORGANIZATION_ID: '10000000-0000-4000-8000-000000000013',
-      LIVEKIT_PROVIDER_CONNECTION_ID: '1000000b-0000-4000-8000-000000000011',
-    },
-    process.cwd(),
-  );
+  const apiEnv = {
+    ...process.env,
+    NODE_ENV: 'test',
+    HOST: '127.0.0.1',
+    PORT: '3418',
+    LOG_LEVEL: 'fatal',
+    DATABASE_URL: runtime.toString(),
+    DATABASE_NAME: 'becomuna_test_migration',
+    RUNTIME_ROLE: 'becomuna_api_runtime',
+    APP_ROLE: 'becomuna_app',
+    CORS_ORIGINS: webUrl,
+    // A synthetic hosting binding, matching the study group fixture. No
+    // step joins a room, so nothing is sent to this address.
+    LIVEKIT_URL: 'wss://media.test.invalid/',
+    LIVEKIT_API_KEY: 'browser-regression-key',
+    LIVEKIT_API_SECRET: 'browser-regression-secret-0123456789abcdef',
+    LIVEKIT_OWNER_ORGANIZATION_ID: '10000000-0000-4000-8000-000000000013',
+    LIVEKIT_PROVIDER_CONNECTION_ID: '1000000b-0000-4000-8000-000000000011',
+  };
+  const api = start(['apps/api/dist/index.js'], apiEnv, process.cwd());
   await ready(apiUrl + '/api/v1/health/ready', api);
+  // The same API and database with email, which goes to a local file.
+  const startEmailApi = async (env) => {
+    const emailApi = start(
+      [
+        '--import',
+        './scripts/synthetic-email-provider.mjs',
+        'apps/api/dist/index.js',
+      ],
+      { ...apiEnv, PORT: '3419', ...env },
+      process.cwd(),
+    );
+    const url = 'http://127.0.0.1:3419';
+    await ready(url + '/api/v1/health/ready', emailApi);
+    return url;
+  };
   fixture('scripts/accept-synthetic-administrator.mjs');
   execFileSync(
     'psql',
@@ -7564,6 +7577,15 @@ try {
       assertWorkspace,
       inspect,
       coverage,
+      visited,
+    });
+    await runMinorAccountsJourney({
+      browser,
+      apiUrl,
+      webUrl,
+      startApi: startEmailApi,
+      evidence,
+      inspect,
       visited,
     });
   } finally {

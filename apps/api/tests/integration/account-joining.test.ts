@@ -165,7 +165,7 @@ void test(
         ).response.status,
         200,
       );
-      // Programs check ages. An adult gives their birth date once, for both.
+      // Programs check ages. The birth date given at sign-up counts for both.
       const required = async (classId: string) =>
         (
           await client.GET(
@@ -180,17 +180,20 @@ void test(
         read(
           `SELECT count(*) FROM person_operation_profiles WHERE person_id='${learner.personId}' AND birth_date='1970-05-01'`,
         );
-      assert.equal(await required(northClass.classId), true);
-      assert.equal(
-        (await join(northClass.classId, learner.personId)).response.status,
-        422,
-      );
       const minor = new Date();
       minor.setUTCFullYear(minor.getUTCFullYear() - 17);
       assert.equal(await giveBirthDate(minor.toISOString().slice(0, 10)), 422);
       assert.equal(await giveBirthDate('1970-05-02'), 200);
       assert.equal(await giveBirthDate('1970-05-01'), 200);
       assert.equal(await required(northClass.classId), false);
+      // An account from before sign-up asked is asked now.
+      const earlier = await signIn('outsider');
+      assert.equal(await required(northClass.classId), true);
+      assert.equal(
+        (await join(northClass.classId, earlier.personId)).response.status,
+        422,
+      );
+      as(learner);
       assert.equal(heldBySchools(), '0');
       for (const { classId } of [northClass, southClass]) {
         const joined = await join(classId, learner.personId);

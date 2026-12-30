@@ -325,6 +325,14 @@ EXPECTED_TRIGGERS = {
     ("persons", "erase_anonymized_person_activity"),
     # Forward 0138 account security: a removed device takes its session links.
     ("account_sign_in_devices", "remove_sign_in_device_links"),
+    ("account_signups", "account_signups_birth_date"),
+    ("applications", "applications_program_approval"),
+    ("class_enrollments", "class_enrollments_program_approval"),
+    ("declared_birth_dates", "declared_birth_dates_keep_minor"),
+    ("enrollments", "enrollments_program_approval"),
+    ("native_access_credentials", "native_access_credentials_child_username"),
+    ("purchase_orders", "purchase_orders_minor_buyer"),
+    ("role_assignments", "role_assignments_minor_staff"),
     ("funding_allocations", "funding_allocations_award_total"),
     ("session_participants", "session_participants_context"),
     ("session_activity_responses", "session_activity_responses_context"),
@@ -638,7 +646,7 @@ WHERE extname = 'btree_gist';
     enabled = {name for name, (rls, _force) in tables.items() if rls in {"t", "true"}}
     if enabled != PROTECTED | PRIVATE_EVIDENCE:
         raise SystemExit(f"unexpected row-level security coverage: {sorted(enabled)}")
-    private_names = ", ".join("'" + name + "'" for name in sorted(PRIVATE_EVIDENCE | {"product_activity_events", "native_access_credentials", "native_access_invitations", "native_login_attempts", "account_signups", "guardian_declarations", "application_details", "application_documents", "enrollment_exits", "declared_birth_dates"}))
+    private_names = ", ".join("'" + name + "'" for name in sorted(PRIVATE_EVIDENCE | {"product_activity_events", "native_access_credentials", "native_access_invitations", "native_login_attempts", "account_signups", "guardian_declarations", "application_details", "application_documents", "enrollment_exits", "declared_birth_dates", "guardian_requests", "program_approvals"}))
     exposed = run(
         "SELECT relname FROM pg_class WHERE relnamespace='public'::regnamespace "
         f"AND relname IN ({private_names}) AND "

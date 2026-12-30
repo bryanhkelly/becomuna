@@ -15,6 +15,10 @@ import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { dateField } from '../components/school-operations.js';
 import { OperationForm, formText } from '../components/operation-form.js';
+import {
+  ProgramApproval,
+  useProgramApproval,
+} from '../components/program-approval.js';
 import { unwrap } from '../lib/api.js';
 import { loadRegistration } from '../lib/learner-data.js';
 import { queryFailure } from '../lib/collection-view.js';
@@ -109,6 +113,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
           ),
   );
   const needsBirthDate = birthDate.data?.required === true;
+  const approval = useProgramApproval({ classId }, !selectedPerson);
   const [creditMode, setCreditMode] = useState<CreditMode>('noncredit');
   const [acknowledged, setAcknowledged] = useState('');
   const [pending, setPending] = useState<string>();
@@ -161,6 +166,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
       ready &&
       consentReady &&
       !needsBirthDate &&
+      !approval.blocked &&
       !activePlacement &&
       !pendingPlacement &&
       !liveEntry &&
@@ -384,6 +390,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
   const participant = (
     <>
       {attending}
+      <ProgramApproval approval={approval} />
       {needsBirthDate ? (
         <OperationForm
           compact

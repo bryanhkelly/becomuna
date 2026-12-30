@@ -191,6 +191,53 @@ export function deliverSecurityNotice(
   return track(settled);
 }
 
+/**
+ * Tells a parent that a child or teenager named them. It holds no link or
+ * code: the parent signs in with this address to decide.
+ */
+export function deliverGuardianRequest(
+  delivery: ChallengeDelivery,
+  request: { id: string; to: string; givenName: string; hasAccount: boolean },
+): Promise<void> {
+  const { id, to, givenName, hasAccount } = request;
+  const settled = delivery.provider
+    .send({
+      from: delivery.from,
+      to,
+      deliveryId: id,
+      idempotencyKey: 'guardian-request/' + id,
+      subject: `${givenName} needs your approval on Becomuna`,
+      text:
+        (hasAccount
+          ? `${givenName} created a Becomuna account and named you as their parent or guardian. They cannot join a program until you approve it.`
+          : `${givenName} would like a Becomuna account and named you as their parent or guardian. Nothing opens until you approve. If you do nothing, we delete the request in 14 days.`) +
+        ' To decide, go to Becomuna, sign in or create a family account with this email address, and open My Family. If you do not know this person, ignore this email.',
+    })
+    .then(
+      (result) =>
+        reportGuardianRequest(delivery, { requestId: id, state: result.state }),
+      () => reportGuardianRequest(delivery, { requestId: id, state: 'failed' }),
+    )
+    .catch(() => {
+      // A failing logger must not surface as an unhandled rejection.
+    });
+  return track(settled);
+}
+
+function reportGuardianRequest(
+  delivery: ChallengeDelivery,
+  details: { requestId: string; state: string },
+) {
+  if (details.state === 'accepted')
+    delivery.log?.info(details, 'Guardian request accepted by the provider.');
+  else if (delivery.log)
+    delivery.log.warn(
+      details,
+      'Guardian request was not accepted by the provider.',
+    );
+  else process.emitWarning('Guardian request submission was not confirmed.');
+}
+
 function reportNotice(
   delivery: ChallengeDelivery,
   details: { noticeId: string; notice: SecurityNotice; state: string },
