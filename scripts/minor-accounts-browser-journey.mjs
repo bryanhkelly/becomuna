@@ -115,7 +115,7 @@ export async function runMinorAccountsJourney({
     await teen.getByLabel(/^First name/).fill('Teo');
     await teen.getByLabel(/^Last name/).fill('Ortiz');
     await teen.getByLabel(/^Email/).fill('teo.teen@example.test');
-    await teen.getByLabel(/guardian's email/).fill('rosa.parent@example.test');
+    await teen.getByLabel(/guardian's email/).fill('rosa.typo@example.test');
     await capture(teen, 'teen sign-up');
     await press(teen, 'Email me a code');
     await confirmEmail(teen, 'teo.teen@example.test');
@@ -133,7 +133,15 @@ export async function runMinorAccountsJourney({
       await register.isEnabled({ timeout: 1000 }).catch(() => false),
       false,
     );
+    // The teenager corrects the address they mistyped.
+    await teen
+      .getByRole('button', { name: /^Your parent or guardian’s email/ })
+      .click();
+    await teen.getByLabel(/^Correct email/).fill('rosa.parent@example.test');
     await capture(teen, 'teen program approval');
+    await press(teen, 'Send to this email');
+    await teen.getByText(/^We emailed rosa\.parent@example\.test/).waitFor();
+    await received('rosa.parent@example.test', /Teo/);
 
     const parent = await open('/start/family');
     await giveBirthday(parent, yearsAgo(40));
