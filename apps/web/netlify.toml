@@ -5,6 +5,18 @@
   publish = "apps/web/dist"
 
 [[redirects]]
+  from = "/public/websites/:hostname/pages/:page"
+  to = "https://becomuna.onrender.com/public/websites/:hostname/pages/:page"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/public/websites/:hostname/inquiries"
+  to = "https://becomuna.onrender.com/public/websites/:hostname/inquiries"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

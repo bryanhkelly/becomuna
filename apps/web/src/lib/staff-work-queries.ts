@@ -9,7 +9,9 @@ import { useMySites } from './my-sites.js';
 import { isPersonalContext } from './personal-context.js';
 import { useOptionalSdkQuery } from './query.js';
 import { localDateKey } from './school-operations.js';
+import type { OfficeStudent } from './school-office.js';
 import {
+  absenceCallTasks,
   absenceNoticeTasks,
   applicationReviewTasks,
   attendanceGapTasks,
@@ -242,6 +244,21 @@ function useRegistrarWork(enabled: boolean) {
   const transfers =
     ready && (can('write_academic_record') || can('write_enrollment'));
   const applications = useRegistrarAdmissionQueue(operationId, null, enrolls);
+  // Today at the school, which the server decides.
+  const calls = useOptionalSdkQuery(
+    attends && can('read_attendance'),
+    `${scopeKey}:work:absence-calls:${operationId}`,
+    (signal) =>
+      pages<OfficeStudent>(signal, async (query) =>
+        unwrap(
+          await client.GET('/api/v1/school-office/students', {
+            headers,
+            signal,
+            params: { query: { operationId, view: 'follow_up', ...query } },
+          }),
+        ),
+      ),
+  );
   const notices = useOptionalSdkQuery(
     attends,
     `${scopeKey}:work:absence-notices:${operationId}`,
@@ -305,6 +322,13 @@ function useRegistrarWork(enabled: boolean) {
       complete: !applications.data?.nextCursor,
     },
     {
+      id: 'absence-calls',
+      title: 'Absence calls',
+      noun: ['family to call', 'families to call'],
+      items: absenceCallTasks(calls.data?.items ?? []),
+      complete: calls.data?.complete !== false,
+    },
+    {
       id: 'absence-notices',
       title: 'Absence notices',
       noun: ['absence notice to acknowledge', 'absence notices to acknowledge'],
@@ -344,6 +368,7 @@ function useRegistrarWork(enabled: boolean) {
     groups,
     reads: [
       applications,
+      calls,
       notices,
       excuses,
       changes,

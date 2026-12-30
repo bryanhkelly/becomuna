@@ -2,6 +2,7 @@ import type { Database, Sql } from '../../foundation/database.js';
 import { optionalWorkerRow, workerRecorded } from '../../foundation/errors.js';
 import type { CampaignReceiptRepository } from './dispatch-receipts.js';
 import type { CampaignDispatchRepository } from './dispatch-worker.js';
+import { notificationPath } from './notification-push-dispatch.js';
 
 /**
  * Sender and web origin for notification email; both come from deployment.
@@ -85,6 +86,19 @@ export function apiOriginSetting(
   return url.origin;
 }
 
+async function notificationOfDelivery(
+  sql: Sql,
+  deliveryId: string,
+): Promise<string> {
+  const result = await sql.query<{ id: string }>(
+    'SELECT becomuna_auth.notification_of_delivery($1) AS id',
+    [deliveryId],
+  );
+  const id = result.rows[0]?.id;
+  if (!id) throw new Error('A notification delivery has no notification');
+  return id;
+}
+
 async function notificationUnsubscribeToken(
   sql: Sql,
   aggregateType: 'notification_delivery' | 'notification_digest',
@@ -162,7 +176,8 @@ export function notificationEmailSettings(
 }
 
 /**
- * The whole email: the title and two fixed links. The title may name who sent
+ * The whole email: the title, a link that opens this notification once the
+ * person signs in, and one to their preferences. The title may name who sent
  * a message or announcement. `preview` is the start of its text, given only
  * for a person who turned previews on. No grade, child or record leaves the
  * product.
@@ -176,6 +191,7 @@ export function notificationEmailText(
   title: string,
   preference: string | null,
   origin: string,
+  notificationId: string,
   unsubscribeUrl?: string,
   preview?: string | null,
 ): string {
@@ -183,7 +199,7 @@ export function notificationEmailText(
     title,
     '',
     ...(preview ? [preview, ''] : []),
-    `Sign in to Becomuna to see the details: ${origin}/notifications`,
+    `Open it in Becomuna: ${origin}${notificationPath(notificationId)}`,
     '',
     preference
       ? `You receive this email because ${preference} email is on in your notification preferences. Change it at ${origin}/me/settings/notifications`
@@ -406,6 +422,9 @@ export function createNotificationDispatchRepository(
           [claim.deliveryId, claim.claimId, provider],
         );
         const row = optionalWorkerRow(result.rows);
+        const notificationId = row
+          ? await notificationOfDelivery(sql, claim.deliveryId)
+          : '';
         const mandatory = row ? mandatoryClasses.has(row.message_class) : true;
         const token =
           row && !mandatory
@@ -443,6 +462,7 @@ export function createNotificationDispatchRepository(
                   row.subject,
                   row.category,
                   settings.origin,
+                  notificationId,
                   token
                     ? notificationUnsubscribeUrl(settings.origin, token)
                     : undefined,

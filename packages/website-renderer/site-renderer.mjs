@@ -9,7 +9,7 @@ import { verifyReferenceBundle } from './verify-reference-bundle.mjs';
  *
  * The executable modules, governed compositions, component vocabulary and
  * design packs live in ./bundle, imported byte-for-byte from the
- * website-templates reference release 1.23.0 and pinned by the manifest
+ * website-templates reference release 1.25.0 and pinned by the manifest
  * digest below. Becomuna owns this copy; this adapter owns the production
  * delivery boundary: strict tenant input, no scripts or remote resources,
  * one sandboxed embedded document, and fail-closed handling of reference
@@ -23,13 +23,13 @@ import { verifyReferenceBundle } from './verify-reference-bundle.mjs';
  * content can never author an offer or an external link.
  */
 export const installedSiteKind = 'becomuna-website-pack/v2';
-export const siteRendererVersion = '1.23.0';
+export const siteRendererVersion = '1.25.0';
 export const bundleManifestPath =
-  'releases/candidate/reference-1.23.0/manifest.json';
+  'releases/candidate/reference-1.25.0/manifest.json';
 export const bundleManifestSha256 =
-  'd6a158cc1dba9a9c57906a6ff1e10494c88a253a14cea505356e6857093c8cd5';
+  'd42fe116e5a564f8afdd21fe091e37c9508414ef90502ae2009aa7f734ce3cf2';
 /** Upstream website-templates commit the bundle bytes were imported from. */
-export const bundleSourceRevision = '57b05ebbd3709ebe3d98f7087b194b39a1589e00';
+export const bundleSourceRevision = '69524dbeaba31d94b905d6bcb967a100cf26050d';
 export const bundleReleaseId = 'website-templates-reference';
 export const bundleRoot = fileURLToPath(new URL('./bundle/', import.meta.url));
 
@@ -60,6 +60,7 @@ try {
     contractModule,
     validateRegistryModule,
     offeringsModule,
+    hostCacheModule,
   ] = await Promise.all(
     [
       'registry.mjs',
@@ -77,6 +78,7 @@ try {
       'component-contract.mjs',
       'validate-registry.mjs',
       'becomuna-offerings.mjs',
+      'host-page-cache.mjs',
     ].map((name) => load('reference/' + name)),
   );
   const registry = registryModule.loadReferenceRegistry(bundleRoot);
@@ -115,6 +117,7 @@ try {
     assertRegion: contractModule.assertRegion,
     bindPublicOfferings: offeringsModule.bindPublicOfferings,
     applicationOrigin: offeringsModule.applicationOrigin,
+    hostPages: hostCacheModule.createHostPageCache({ registry }),
   };
 } catch (error) {
   runtimeError = error;
@@ -164,9 +167,9 @@ function allowedKeys(value, keys, label) {
 
 /**
  * Components whose reference behavior is a local demonstration (practice
- * form, client-side search, sample schedule). They have no canonical
- * operational binding yet, so a tenant site using them fails closed rather
- * than publishing a non-functional or synthetic action.
+ * form, client-side search, sample schedule). The embedded document cannot
+ * bind them, so a page using them says there where it works, rather than
+ * publishing a non-functional or synthetic action. Host pages bind them.
  */
 export const unboundOperationalComponents = Object.freeze([
   'form-block',
@@ -304,6 +307,8 @@ const pageKeys = [
   'questions',
   'media',
   'offerings',
+  'inquiryFormId',
+  'footerNavigation',
 ];
 /** The only page binding: append live open-registration offerings. */
 export const offeringsBinding = 'open-registration';
@@ -355,24 +360,18 @@ export function validateSiteWebsite(website) {
   walk(website.nav ?? []);
 }
 
-function assertBoundComponents(regions, rt, seen = new Set()) {
+/** Checks every component; true when one of them works only on host pages. */
+function checkComponents(regions, rt, seen = new Set()) {
+  let hostOnly = false;
   const visitNodes = (nodes) => {
     for (const node of nodes ?? []) {
       rt.assertComponentNode(node);
-      if (unboundOperationalComponents.includes(node.component)) {
-        throw new Error(
-          'Component requires an operational binding: ' + node.component,
-        );
-      }
-      if (node.component === 'composition-ref') {
-        if (!seen.has(node.ref)) {
-          seen.add(node.ref);
-          assertBoundComponents(
-            rt.registry.getComposition(node.ref).regions,
-            rt,
-            seen,
-          );
-        }
+      if (unboundOperationalComponents.includes(node.component))
+        hostOnly = true;
+      if (node.component === 'composition-ref' && !seen.has(node.ref)) {
+        seen.add(node.ref);
+        const { regions: inner } = rt.registry.getComposition(node.ref);
+        if (checkComponents(inner, rt, seen)) hostOnly = true;
       }
       visitNodes(node.children);
     }
@@ -381,6 +380,7 @@ function assertBoundComponents(regions, rt, seen = new Set()) {
     rt.assertRegion(region);
     visitNodes(region.components);
   }
+  return hostOnly;
 }
 
 /** Contract stored in website_template_versions for a v2 design pack. */
@@ -569,7 +569,7 @@ export function bindSiteSnapshot({ templateContract, brandTokens, content }) {
       page,
       rt.registry,
     );
-    assertBoundComponents(composition.regions, rt);
+    checkComponents(composition.regions, rt);
   }
   return {
     definition,
@@ -581,27 +581,6 @@ export function bindSiteSnapshot({ templateContract, brandTokens, content }) {
       }),
     ),
   };
-}
-
-/**
- * The pinned release's editorial collection features its first item without
- * a link. When that item is a class, its title opens the class page.
- */
-function linkFeaturedClass(html, page, classes, pageHref, rt) {
-  const featured = classes.get(page.items?.[0]);
-  if (!featured || featured.id === page.id) return html;
-  const title = rt.escapeHtml(featured.title);
-  const heading = '<aside class="wt-spotlight wt-card"><h2 class="wt-display">';
-  return html.replace(
-    heading + title + '</h2>',
-    () =>
-      heading +
-      '<a href="' +
-      pageHref(featured.id) +
-      '" data-activity-action="website.content.open">' +
-      title +
-      '</a></h2>',
-  );
 }
 
 /**
@@ -631,11 +610,6 @@ export function renderSiteDocument(
   // The footer lists every page of the site. Class pages open from their
   // offering's entry instead, so a long schedule never fills each footer.
   const classIds = new Set(classPageIds);
-  const classes = new Map(
-    website.pages
-      .filter((page) => classIds.has(page.id))
-      .map((page) => [page.id, page]),
-  );
   const authored = {
     ...website,
     pages: website.pages.filter((page) => !classIds.has(page.id)),
@@ -670,6 +644,7 @@ export function renderSiteDocument(
       ),
       introRendered: false,
     };
+    const hostOnly = checkComponents(composition.regions, rt);
     const budget = rt.createBudget();
     const regions = (composition.regions ?? []).flatMap((region) =>
       rt.renderRegions(
@@ -682,15 +657,13 @@ export function renderSiteDocument(
     const isChrome = (html, id) => html.includes('data-region="' + id + '"');
     const masthead = regions.filter((h) => isChrome(h, 'masthead')).join('');
     const footer = regions.filter((h) => isChrome(h, 'footer')).join('');
-    const body = linkFeaturedClass(
-      regions
-        .filter((h) => !isChrome(h, 'masthead') && !isChrome(h, 'footer'))
-        .join('\n'),
-      page,
-      classes,
-      pageHref,
-      rt,
-    );
+    const body = hostOnly
+      ? '<section class="wt-region"><h1 class="wt-display">' +
+        rt.escapeHtml(page.title) +
+        '</h1><p>This page works on the published website.</p></section>'
+      : regions
+          .filter((h) => !isChrome(h, 'masthead') && !isChrome(h, 'footer'))
+          .join('\n');
     const anchor = pageAnchor(page.id);
     return (
       '<article class="wt-shell site-page" id="' +
@@ -812,7 +785,7 @@ function withOfferings({ website, pack }, offerings, rt) {
   if (details.length) {
     rt.requireWebsiteSpec({ ...merged, pages: [...merged.pages, ...details] });
     const composition = rt.compositionForPage(pack, details[0], rt.registry);
-    assertBoundComponents(composition.regions, rt);
+    checkComponents(composition.regions, rt);
   }
   return {
     website: merged,
@@ -866,4 +839,43 @@ export function renderSiteSnapshot(snapshot, { offerings } = {}) {
     html,
     ...(embedded ? { offerings: embedded } : {}),
   };
+}
+
+/**
+ * Host pages: one server-delivered document per page, with its own address.
+ * Forms, search and schedules work there, because the host supplies their
+ * bindings.
+ */
+export function bindHostSnapshot(snapshot) {
+  const bound = bindSiteSnapshot(snapshot);
+  if (!bound) return null;
+  const { pack, brand, website } = bound.definition;
+  return { pack, brand, website };
+}
+
+/** The current offerings as website items carrying governed offers. */
+export function bindHostOfferings({ response, appOrigin, timeZone = 'UTC' }) {
+  const { items } = requireRuntime().bindPublicOfferings(response, {
+    appOrigin,
+    timeZone,
+  });
+  return items;
+}
+
+/** Input is the pinned host page contract; authorization stays with the API. */
+export function renderHostPage(input) {
+  const rendered = requireRuntime().hostPages.render(input);
+  // Host pages run no scripts either, so sub-page menus open as above.
+  const html = rendered.html.replace(
+    '</head>',
+    '<style>' + subnavCss + '</style></head>',
+  );
+  const body = html.slice(html.indexOf('<body')).toLowerCase();
+  if (/<(?:script|iframe|object|embed|base)\b/.test(body))
+    throw new Error('Rendered page contains unsafe markup');
+  for (const phrase of demonstrationCopy) {
+    if (body.includes(phrase.toLowerCase()))
+      throw new Error('Rendered page contains demonstration copy: ' + phrase);
+  }
+  return { html };
 }

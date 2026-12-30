@@ -6,10 +6,11 @@ import {
   Stack,
 } from '@becomuna/brentwood';
 import { unwrap } from '../lib/api.js';
-import { useSdkQuery } from '../lib/query.js';
+import { invalidateSdkQuery, useSdkQuery } from '../lib/query.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { MutationNotice } from './mutation-notice.js';
+import { MyGuardians } from './my-guardians.js';
 import { OperationForm, formText } from './operation-form.js';
 
 /** Whether the signed-in person needs a parent's approval of a program, and
@@ -64,9 +65,12 @@ export function ProgramApproval({
   if (!needed || !deploymentId) return null;
   if (state === 'approved')
     return (
-      <Notice tone="success">
-        Your parent or guardian approved this program.
-      </Notice>
+      <Stack>
+        <Notice tone="success">
+          Your parent or guardian approved this program.
+        </Notice>
+        <MyGuardians onRemoved={query.refetch} />
+      </Stack>
     );
   return (
     <Stack>
@@ -100,14 +104,18 @@ export function ProgramApproval({
         </Button>
       )}
       <MutationNotice error={ask.error} refreshError={ask.refreshError} />
-      {guardianLinked ? null : <ParentEmail />}
+      {guardianLinked ? (
+        <MyGuardians onRemoved={query.refetch} />
+      ) : (
+        <ParentEmail />
+      )}
     </Stack>
   );
 }
 
 /** Corrects the parent's email given at sign-up. Shows nothing to someone
- * without a request that still waits or was declined. */
-function ParentEmail() {
+ * without a request that waits, was declined, or whose parent was removed. */
+export function ParentEmail() {
   const { client, scopeKey } = useScopedSdk();
   const query = useSdkQuery(`${scopeKey}:parent-request`, async (signal) =>
     unwrap(await client.GET('/api/v1/me/parent-request', { signal })),
@@ -121,7 +129,7 @@ function ParentEmail() {
       title="Your parent or guardian’s email"
       description={
         request.declined
-          ? `The person at ${request.guardianEmail} said no. You can ask someone else.`
+          ? `Nobody at ${request.guardianEmail} is acting as your parent or guardian. You can ask someone else.`
           : `We emailed ${request.guardianEmail}. If that is wrong, change it here.`
       }
       defaultOpen={request.declined}
@@ -157,5 +165,21 @@ function ParentEmail() {
         }
       />
     </DisclosureSection>
+  );
+}
+
+/** Who acts for someone under 18, or whom they can ask, among their own
+ * settings. Shows nothing to anyone else. */
+export function AccountGuardians() {
+  const { scopeKey } = useScopedSdk();
+  return (
+    <>
+      <MyGuardians
+        onRemoved={async () => {
+          await invalidateSdkQuery(`${scopeKey}:parent-request`);
+        }}
+      />
+      <ParentEmail />
+    </>
   );
 }

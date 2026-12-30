@@ -18,9 +18,13 @@ Date: 2026-12-30. Product-owner directed: "Fix 1 and 2 in main". Base revision `
 
 - If the person at a mistyped address approves before the teenager notices, the teenager cannot remove them or name someone else.
 
+## Primary
+
+`0252-parent-email-and-full-name-search` was applied to primary `becomuna_v1` at 2026-12-30 05:24:04 UTC, after `0251-notifications-name-the-learner` and with API release `b575e965` live, as the product owner authorized ("Yes"). The artifact checksum was verified in the same transaction. The ledger read back 252 rows (model `87a430c76fd5c28d148096b5ce9fa6452571fd4777ed34af60f1728ade31a540`, schema `90e1f2938e8529d5daeda726549f4eecbfa81d555647c3ec5b78d01face95a37`). On primary the name match accepts a whole name in either order and refuses a wrong last name, all three people reads use it, and the live API refuses the new read without a sign-in.
+
 ## Remaining work
 
-- Apply `0252` to primary after `0251-notifications-name-the-learner`, with the product owner's authorization. Until then the correction does not appear and a whole name finds nobody, as before.
+- None. Undoing an approval given by a stranger is in [removing a wrong parent](2026-12-30-remove-a-wrong-parent.md).
 
 ## References
 

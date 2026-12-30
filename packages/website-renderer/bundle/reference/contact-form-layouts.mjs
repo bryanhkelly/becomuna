@@ -37,6 +37,24 @@ ${cta}
 
 export function formInnerHtml(variant, ctx) {
   const title = ctx.page.title ?? 'Form';
+  if (ctx.linkMode === 'host') {
+    const binding = ctx.hostInquiry;
+    // A host must explicitly provide a live POST endpoint and request-specific
+    // token. Never present a demonstration form as a working production form.
+    if (!binding) return `<section class="wt-form"><h1 class="wt-display">${escapeHtml(title)}</h1><p>Inquiries are not currently available.</p></section>`;
+    return `<section class="wt-form wt-form--${escapeHtml(variant)}" aria-labelledby="form-title">
+  <h1 id="form-title" class="wt-display">${escapeHtml(title)}</h1>
+  ${binding.consentText ? `<p>${escapeHtml(binding.consentText)}</p>` : ''}
+  <form class="wt-card" method="post" action="${escapeHtml(binding.action)}" data-activity-action="website.inquiry.submit" data-activity-trigger="submit">
+    <input type="hidden" name="submissionToken" value="${escapeHtml(binding.submissionToken)}" data-activity-ignore="form-token"/>
+    <label>Name<input name="name" data-activity-ignore="form-field" autocomplete="name" required maxlength="100"/></label>
+    <label>Email<input name="email" data-activity-ignore="form-field" type="email" autocomplete="email" required maxlength="160"/></label>
+    <label>Message<textarea name="message" data-activity-ignore="form-field" rows="4" required maxlength="1000"></textarea></label>
+    <button class="wt-btn" type="submit" data-activity-ignore="form-submit-control">Send inquiry</button>
+  </form>
+</section>`;
+  }
+
   const fields =
     variant === 'guided'
       ? `<fieldset><legend>Step 1 — About you</legend>

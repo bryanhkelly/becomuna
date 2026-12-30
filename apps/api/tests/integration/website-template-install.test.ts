@@ -135,7 +135,7 @@ void test(
       await signIn('staff-a');
       const body = siteReleaseInstallPayload();
       assert.equal(body.packs.length, 11);
-      // 0214 seeds the catalog: every design is offered before any install.
+      // 0255 seeds the catalog: every design is offered before any install.
       const shipped = await client.GET('/api/v1/website-templates', {
         headers,
       });
@@ -195,7 +195,7 @@ void test(
         body.packs.map((pack) => pack.code),
       );
       // Installing the release that shipped changes nothing.
-      assert.ok(rows.every((row) => row.replayed && row.revision === 6));
+      assert.ok(rows.every((row) => row.replayed && row.revision === 7));
       assert.deepEqual(
         rows.map((row) => row.versionId),
         shippedVersions,
@@ -237,7 +237,7 @@ void test(
           `SELECT count(*) FROM website_template_versions
            WHERE contract->>'kind' = 'becomuna-website-pack/v2'`,
         ),
-        '66',
+        '77',
       );
       // The migration is the record of the shipped designs; a replay writes
       // no audit event.
@@ -311,7 +311,7 @@ void test(
       for (const row of upgraded.data?.installed ?? []) {
         if (row.code === 'classic') {
           assert.equal(row.replayed, false);
-          assert.equal(row.revision, 7);
+          assert.equal(row.revision, 8);
           assert.notEqual(row.versionId, stale);
         } else {
           assert.equal(row.replayed, true, row.code);
@@ -843,6 +843,26 @@ void test(
       assert.equal(opened.response.status, 200);
       assert.equal(opened.data?.websiteId, published[0]!.id);
       assert.ok(opened.data?.content['renderedWebsite']);
+
+      // Its pages open at addresses of their own.
+      assert.equal(opened.data?.hostPages, true);
+      const pages = '/public/websites/harbor-designs.platform.example/pages/';
+      const home = await fetch(api.baseUrl + pages + 'home');
+      assert.equal(home.status, 200);
+      assert.equal(home.headers.get('x-frame-options'), 'SAMEORIGIN');
+      const html = await home.text();
+      assert.match(html, /Harbor Learning Collective/);
+      assert.ok(html.includes(`href="${pages}people"`));
+      assert.ok(
+        html.includes(
+          `href="https://harbor-designs.platform.example${pages}home"`,
+        ),
+      );
+      assert.equal((await fetch(api.baseUrl + pages + 'none')).status, 404);
+      const unknown = await fetch(
+        api.baseUrl + pages.replace('harbor-designs', 'nobody') + 'home',
+      );
+      assert.equal(unknown.status, 404);
 
       // The institutional publication probe, over real HTTP and unsigned.
       const probe = (websiteId: string) =>

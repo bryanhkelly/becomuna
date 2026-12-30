@@ -1,6 +1,7 @@
 import { Button, Combobox, Notice, Panel } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
 import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
 import {
@@ -13,6 +14,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { useDebounced } from '../lib/use-debounced.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formText, OperationForm } from './operation-form.js';
+import { RequestScope } from './request-scope.js';
 import { useSafetyAlertPlaces } from './safety-alerts.js';
 import { useGuardedNavigate } from './unsaved-changes-guard.js';
 
@@ -278,6 +280,8 @@ export function ReportedMessages({
   organizationId: string;
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
+  const [params] = useSearchParams();
+  const requested = params.get('request');
   const reports = useSdkQuery(
     `${scopeKey}:message-reports:${organizationId}`,
     (signal) =>
@@ -312,60 +316,72 @@ export function ReportedMessages({
         </Button>
       </Notice>
     );
-  const items = reports.data?.items ?? [];
-  if (!items.length) return null;
+  const items = (reports.data?.items ?? []).filter(
+    (item) => !requested || item.reportId === requested,
+  );
+  if (!items.length && !requested) return null;
   return (
-    <Panel
-      title="Reported messages"
-      description="You see only the message that was reported. Removing it takes it out of the conversation for everyone."
+    <RequestScope
+      requested={requested}
+      ready={Boolean(reports.data)}
+      found={items.length > 0}
+      allHref="/messages"
+      allLabel="Show all reported messages"
     >
-      <ul className="workspace-list">
-        {items.map((report) => (
-          <li key={report.reportId}>
-            <p>
-              {report.authorName}, {formatDateTime(report.sentAt)}
-            </p>
-            <blockquote>{report.body}</blockquote>
-            <p>
-              Reported by {report.reporterName}: {report.reason}
-            </p>
-            <OperationForm
-              fields={[
-                {
-                  name: 'decision',
-                  label: 'Decision',
-                  type: 'select',
-                  required: true,
-                  options: [
-                    { value: 'remove', label: 'Remove the message' },
-                    { value: 'keep', label: 'Leave it in place' },
-                  ],
-                },
-                { name: 'reason', label: 'Reason', required: true },
-              ]}
-              submitLabel="Save decision"
-              onSubmit={async (values) =>
-                unwrap(
-                  await client.POST(
-                    '/api/v1/organizations/{organizationId}/message-reports/{reportId}/decision',
+      {items.length ? (
+        <Panel
+          title="Reported messages"
+          description="You see only the message that was reported. Removing it takes it out of the conversation for everyone."
+        >
+          <ul className="workspace-list">
+            {items.map((report) => (
+              <li key={report.reportId}>
+                <p>
+                  {report.authorName}, {formatDateTime(report.sentAt)}
+                </p>
+                <blockquote>{report.body}</blockquote>
+                <p>
+                  Reported by {report.reporterName}: {report.reason}
+                </p>
+                <OperationForm
+                  fields={[
                     {
-                      headers,
-                      params: {
-                        path: { organizationId, reportId: report.reportId },
-                      },
-                      body: {
-                        remove: formText(values['decision']) === 'remove',
-                        reason: formText(values['reason']).trim(),
-                      },
+                      name: 'decision',
+                      label: 'Decision',
+                      type: 'select',
+                      required: true,
+                      options: [
+                        { value: 'remove', label: 'Remove the message' },
+                        { value: 'keep', label: 'Leave it in place' },
+                      ],
                     },
-                  ),
-                )
-              }
-              onSuccess={() => reports.refetch()}
-            />
-          </li>
-        ))}
-      </ul>
-    </Panel>
+                    { name: 'reason', label: 'Reason', required: true },
+                  ]}
+                  submitLabel="Save decision"
+                  onSubmit={async (values) =>
+                    unwrap(
+                      await client.POST(
+                        '/api/v1/organizations/{organizationId}/message-reports/{reportId}/decision',
+                        {
+                          headers,
+                          params: {
+                            path: { organizationId, reportId: report.reportId },
+                          },
+                          body: {
+                            remove: formText(values['decision']) === 'remove',
+                            reason: formText(values['reason']).trim(),
+                          },
+                        },
+                      ),
+                    )
+                  }
+                  onSuccess={() => reports.refetch()}
+                />
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ) : null}
+    </RequestScope>
   );
 }

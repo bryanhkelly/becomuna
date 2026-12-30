@@ -15,9 +15,12 @@ Date: 2026-12-30. The product owner directed: "Do 1 and 2", where 1 is showing g
 - Database scenarios, migration equivalence and `study-groups.test.ts` on PostgreSQL 18, with the refusals for a missing text, another text, a learner, a teacher and an outsider.
 - The browser regression publishes a policy with its text and reads it back.
 
+## Primary
+
+The product owner authorized 0253. It was applied at 2026-12-30 05:58:12 UTC with API release `c82318fc` live, and read back: 253 rows, matching checksums, five functions open to the application role only.
+
 ## Remaining work
 
-- Apply 0253 to primary once its API release is live. That needs the product owner's authorization.
 - A later migration withdraws the two functions that work from a name alone.
 
 ## References

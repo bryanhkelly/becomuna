@@ -16,7 +16,7 @@ Passed locally: the new database scenario on a disposable database, notification
 
 ## Remaining work
 
-Apply 0251 to primary once `0250-child-and-teen-accounts` is applied and this API release is live. Look at a named notice and a grouped conversation on screen.
+Applied to primary at 2026-12-30 05:15:40 UTC with API release `8875974a` live, as the product owner authorized (251 rows, schema `53ddff3330406edf4c9e2ae0e499afc137cc020441578917847621fe99ef2de2`). Still to do: look at a named notice and a grouped conversation on screen.
 
 ## References
 

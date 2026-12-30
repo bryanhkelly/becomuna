@@ -18,7 +18,15 @@ const principal: Principal = {
   representedFamilyName: 'Actor',
   expiresAt: '2026-12-05T12:00:00Z',
   authenticationMethod: 'password',
-  organizations: [{ organizationId: 'organization', name: 'Synthetic' }],
+  organizations: [
+    {
+      organizationId: 'organization',
+      name: 'Synthetic',
+      roles: [],
+      experiences: [],
+      operationIds: [],
+    },
+  ],
   workspace: {
     state: 'resolved',
     organizationId: 'organization',

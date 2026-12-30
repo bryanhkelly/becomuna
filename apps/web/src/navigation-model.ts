@@ -379,6 +379,15 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       elsewhere: true,
     },
     {
+      id: 'front-desk',
+      label: 'Front desk',
+      icon: 'check',
+      // The first section of the Attendance page.
+      href: fixed('/attendance'),
+      visible: (context) => context.can('read_attendance'),
+      elsewhere: true,
+    },
+    {
       id: 'attendance',
       label: 'Official attendance',
       icon: 'calendar',
@@ -663,7 +672,8 @@ export type WorkspaceRole =
 /**
  * The menu for each role, approved by the product owner on 2026-12-27
  * (docs/development/intake/product-cohesion/PLACEMENT-MAP.md). Facilitators
- * open the Work queue from Home.
+ * open the Work queue from Home. Front desk joined the registrar's menu on
+ * 2026-12-30, also approved by the product owner.
  */
 export const roleMenus: Readonly<Record<WorkspaceRole, readonly string[]>> = {
   'site-leader': [
@@ -680,6 +690,7 @@ export const roleMenus: Readonly<Record<WorkspaceRole, readonly string[]>> = {
   registrar: [
     'home',
     'work',
+    'front-desk',
     'enrollments',
     'registrar',
     'people',
@@ -746,6 +757,7 @@ const menuOrder: readonly string[] = [
   'family',
   'teaching',
   'facilitation',
+  'front-desk',
   'enrollments',
   'registrar',
   'people',
@@ -921,6 +933,7 @@ export const shellOwnedRoutes: readonly string[] = [
   '/start/staff',
   '/me/activity',
   '/notifications',
+  '/notifications/:notificationId',
   '/purchases/:outcome',
   '/finance/payout-return',
   '/surveys/:invitationId',

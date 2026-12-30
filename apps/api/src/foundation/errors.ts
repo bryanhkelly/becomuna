@@ -165,6 +165,54 @@ const officialRecordRefusals = [
   ],
 ] as const;
 
+/** What the front desk can act on when a sign-in, sign-out or call is refused. */
+const schoolOfficeRefusals: readonly (readonly [string, string])[] = [
+  [
+    'office release is not authorized',
+    'Do not release this student to this person. Check who may collect them, or ask the safeguarding team.',
+  ],
+  [
+    'office release needs an authorized collector',
+    'Choose who is collecting this student. Only people their guardian named can.',
+  ],
+  ['office student already signed in', 'This student is already signed in.'],
+  ['office student already signed out', 'This student is already signed out.'],
+  [
+    'office entry is before the last one',
+    'Enter a time after the last sign-in or sign-out.',
+  ],
+  [
+    'office entry is not the last one',
+    'Remove the later sign-in or sign-out first.',
+  ],
+  ['office entry already removed', 'This was already removed.'],
+  [
+    'office entry time is out of range',
+    'Enter a time from the last 7 days that has already passed.',
+  ],
+  [
+    'office student is not enrolled',
+    'This student is no longer enrolled in this program.',
+  ],
+  [
+    'attendance code is not available',
+    'This attendance code is no longer in use, or does not fit. Refresh and choose again.',
+  ],
+  [
+    'attendance code is already in use',
+    'This code is already in use. Choose another, or retire that one first.',
+  ],
+  [
+    'attendance code limit reached',
+    'A program can have 40 attendance codes. Retire one first.',
+  ],
+  ['school office day has not come', 'Choose today or an earlier day.'],
+  [
+    'absence contact is invalid',
+    'Choose a guardian, or say in the note who you spoke to. Use a day from the last 30.',
+  ],
+];
+
 const minorRefusals: readonly (readonly [string, string])[] = [
   [
     'a parent must approve this program first',
@@ -436,6 +484,7 @@ function translateKnownDatabaseError(error: unknown): ApiError {
       ...roleRefusals,
       ...studyGroupPolicyRefusals,
       ...minorRefusals,
+      ...schoolOfficeRefusals,
       ...familySaleRefusals,
     ].find(([text]) => message.includes(text));
     if (completionRefusal) {

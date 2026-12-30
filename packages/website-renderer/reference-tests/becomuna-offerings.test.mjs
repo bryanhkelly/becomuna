@@ -218,3 +218,38 @@ test('bound paid and free offerings share classified, top-level actions across p
     );
   }
 });
+
+test('price facts compare exact amounts independently of API response order', () => {
+  const price = (amount, currency = 'USD') => ({
+    amount,
+    currency,
+    validTo: null,
+  });
+  const bind = (prices) =>
+    bindPublicOfferings(
+      { items: [entry(first, { prices })] },
+      { appOrigin: 'https://app.example.test' },
+    ).items[0].offer.facts[0].value;
+  assert.equal(
+    bind([price('120'), price('9.25'), price('9.250001')]),
+    'From USD 9.25',
+  );
+  assert.equal(
+    bind([
+      price('999999999999999999.000002'),
+      price('999999999999999999.000001'),
+    ]),
+    'From USD 999,999,999,999,999,999.000001',
+  );
+  assert.equal(bind([price('9'), price('9.0000')]), 'USD 9.00');
+  assert.equal(bind([price('20'), price('0.0')]), 'Free option available');
+  assert.equal(
+    bind([price('20', 'USD'), price('5', 'EUR')]),
+    'See pricing options by currency',
+  );
+  assert.equal(
+    bind([price('5', 'EUR'), price('20', 'USD')]),
+    'See pricing options by currency',
+  );
+  assert.equal(priceLabel(12, 'USD'), undefined);
+});

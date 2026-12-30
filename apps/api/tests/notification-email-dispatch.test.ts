@@ -54,18 +54,19 @@ void test('notification email is off unless sender and origin are both set', () 
   }
 });
 
-void test('notification email text holds only the title and fixed links', () => {
+void test('notification email text holds only the title and its links', () => {
   const text = notificationEmailText(
     'Grade released',
     'Learning updates',
     'https://app.example.test',
+    'n1',
   );
   assert.equal(
     text,
     [
       'Grade released',
       '',
-      'Sign in to Becomuna to see the details: https://app.example.test/notifications',
+      'Open it in Becomuna: https://app.example.test/notifications/n1',
       '',
       'You receive this email because Learning updates email is on in your notification preferences. Change it at https://app.example.test/me/settings/notifications',
     ].join('\n'),
@@ -77,6 +78,7 @@ void test('an email that cannot be turned off says why it was sent', () => {
     'Purchase complete',
     null,
     'https://app.example.test',
+    'n1',
   );
   assert.match(
     text,
@@ -91,15 +93,16 @@ void test('a preview follows the title only when there is one', () => {
       'New message from Theo Marsh',
       'Messages',
       'https://app.example.test',
+      'n1',
       undefined,
       preview,
     );
   assert.ok(
     email('Red clay').startsWith(
-      'New message from Theo Marsh\n\nRed clay\n\nSign in',
+      'New message from Theo Marsh\n\nRed clay\n\nOpen it',
     ),
   );
-  assert.ok(email(null).startsWith('New message from Theo Marsh\n\nSign in'));
+  assert.ok(email(null).startsWith('New message from Theo Marsh\n\nOpen it'));
   assert.equal(email(), email(null));
 });
 
@@ -297,6 +300,7 @@ void test('optional email and summaries link a one-click unsubscribe page', () =
       'Absence recorded',
       'learning',
       'https://app.example.test',
+      'n1',
       url,
     ).endsWith(`\n\nStop this kind of email: ${url}`),
   );
@@ -305,6 +309,7 @@ void test('optional email and summaries link a one-click unsubscribe page', () =
       'Password changed',
       null,
       'https://app.example.test',
+      'n1',
       url,
     ).includes('Stop this kind of email'),
   );

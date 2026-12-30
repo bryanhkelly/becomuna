@@ -22,8 +22,8 @@ export function topicDestinations(ctx, limit = 4) {
 export function relatedDestinations(ctx, limit = 3) {
   const seen = new Set();
   const out = [];
-  for(const item of pageItems(ctx.page,ctx.website)) {
-    const page = itemDestination(ctx.website,item);
+  for(const item of pageItems(ctx.page,ctx.website,ctx.websiteIndex)) {
+    const page = itemDestination(ctx.website,item,ctx.websiteIndex);
     if(!page || page.id===ctx.page.id || seen.has(page.id)) continue;
     const href=ctx.pageHref(page.id);
     if(!href)continue;

@@ -64,6 +64,16 @@ BEGIN
   RESET ROLE;
   RETURN v_told;
 END $$;
+CREATE FUNCTION pg_temp.opens(p_reader integer) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v_opens text;
+BEGIN
+  PERFORM set_config('becomuna.actor_person_id',pg_temp.k(p_reader)::text,true);
+  SET LOCAL ROLE becomuna_app;
+  SELECT string_agg(DISTINCT concat_ws('/',right(learner_id::text,2),right(class_id::text,2)),', ') INTO v_opens
+    FROM becomuna_auth.my_notification_learners(ARRAY(SELECT pg_temp.k(n) FROM generate_series(501,504) n));
+  RESET ROLE;
+  RETURN v_opens;
+END $$;
 CREATE FUNCTION pg_temp.expect(p_reader integer,p_told text) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE v_told text := pg_temp.told(p_reader);
 BEGIN
@@ -73,6 +83,12 @@ END $$;
 SELECT pg_temp.expect(10,'Ada/Kiln safety, Ada/Pottery, Ada/Pottery');
 SELECT pg_temp.expect(12,'Ada Bell, Ada Bell');
 SELECT pg_temp.expect(11,NULL);
+-- A guardian is taken to the one child and class, a coordinator to the student.
+DO $$ BEGIN
+  IF pg_temp.opens(10) IS DISTINCT FROM '20/56' OR pg_temp.opens(12) IS DISTINCT FROM '20' THEN
+    RAISE EXCEPTION 'opens % and %',pg_temp.opens(10),pg_temp.opens(12);
+  END IF;
+END $$;
 -- The names go with the access.
 SET LOCAL session_replication_role = replica;
 UPDATE guardian_authorities SET scope='{"credentials":true}' WHERE id=pg_temp.k(33);

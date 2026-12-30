@@ -1,8 +1,15 @@
 {
   "name": "becomuna",
+  "main": "./worker/index.ts",
   "compatibility_date": "2026-12-05",
+  // The API that draws published website pages. The same one the build names in
+  // VITE_API_BASE_URL.
+  "vars": { "API_ORIGIN": "https://becomuna.onrender.com" },
   "assets": {
+    "binding": "ASSETS",
     "directory": "./dist",
     "not_found_handling": "single-page-application",
+    // Every other path is a file and never starts the Worker.
+    "run_worker_first": ["/public/websites/*"],
   },
 }

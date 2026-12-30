@@ -384,6 +384,7 @@ void test(
       await signIn('guardian-a');
       assert.deepEqual(await contextOf('attendance.absence.recorded'), {
         learnerName: 'Ada',
+        learnerId,
       });
       const excuse = await client.POST(
         '/api/v1/daily-attendance/{attendanceId}/excuse-requests',
@@ -411,6 +412,7 @@ void test(
       await signIn('guardian-a');
       assert.deepEqual(await contextOf('attendance.excuse.reviewed'), {
         learnerName: 'Ada',
+        learnerId,
         day: attendanceDate,
       });
     } finally {

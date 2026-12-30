@@ -260,11 +260,12 @@ export function guardianDeclarations(
     learner_family_name: string;
     birth_date: string;
     can_grant_all: boolean;
+    authority_id: string;
   }>(
     `SELECT declaration_id, declared_at, relationship, guardian_id,
             guardian_given_name, guardian_family_name, guardian_email,
             learner_id, learner_given_name, learner_family_name,
-            birth_date::text AS birth_date, can_grant_all
+            birth_date::text AS birth_date, can_grant_all, authority_id
      FROM becomuna_auth.guardian_declarations_to_confirm($1, $2, $3)`,
     [organizationId, limit, after],
   );

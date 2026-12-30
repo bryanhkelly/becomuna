@@ -12,7 +12,7 @@ import type { Database } from '../src/foundation/database.js';
 import {
   dispatchNotificationPushes,
   fetchPushTransport,
-  pushDestination,
+  notificationPath,
   pushPayload,
 } from '../src/modules/communications/notification-push-dispatch.js';
 import {
@@ -281,29 +281,12 @@ void test('push service answers map to accepted, gone or failed', () => {
 });
 
 void test('a push shows the stored title and opens an in-app route', () => {
-  assert.equal(
-    pushDestination({ source: 'organization_alert', alertId: 'a/b' }),
-    '/alerts/a%2Fb',
-  );
-  assert.equal(
-    pushDestination({ source: 'class_announcement', classId: 'c1' }),
-    '/classes/c1/announcements',
-  );
-  assert.equal(pushDestination({ source: 'grade' }), '/notifications');
-  assert.equal(
-    pushDestination({ source: 'private_message', threadId: 't1' }),
-    '/messages?thread=t1',
-  );
-  assert.equal(
-    pushDestination({ source: 'safety_alert_reply', threadId: 't1' }),
-    '/notifications',
-  );
+  assert.equal(notificationPath('a/b'), '/notifications/a%2Fb');
   assert.equal(
     pushPayload({
       notificationId: 'n1',
       messageClass: 'activity',
       title: 'New message from Theo Marsh',
-      payload: {},
       preview: 'Red clay',
     }).body,
     'Red clay',
@@ -313,13 +296,12 @@ void test('a push shows the stored title and opens an in-app route', () => {
       notificationId: 'n1',
       messageClass: 'action_required',
       title: 'Missing work',
-      payload: { source: 'grade', points: 3 },
     }),
     {
       notificationId: 'n1',
       title: 'Missing work',
       body: 'Open Becomuna to see what needs your attention.',
-      url: '/notifications',
+      url: '/notifications/n1',
       tag: 'n1',
     },
   );
@@ -414,7 +396,10 @@ void test('the push pass sends to every browser and records each answer', async 
       };
       assert.equal(payload.title, 'Missing work');
       assert.equal(payload.body, 'Red clay');
-      assert.equal(payload.url, '/notifications');
+      assert.equal(
+        payload.url,
+        '/notifications/11111111-2222-4333-8444-555555555555',
+      );
       return 201;
     },
   );

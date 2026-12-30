@@ -1,5 +1,6 @@
 import type { Sql } from '../../foundation/database.js';
 import { newId } from '../../foundation/identity.js';
+import type { ChildRelationship } from './repository.js';
 
 export type Actor = { sessionId: string; digest: string };
 type Decision = 'approved' | 'declined';
@@ -117,6 +118,23 @@ export function programApprovals(sql: Sql) {
     `SELECT approval_id, person_id, given_name, family_name, deployment_id,
             program_name, organization_name, state, own, requested_at
      FROM becomuna_auth.my_program_approvals()`,
+  );
+}
+
+/** Whoever the reader named as a parent or guardian, or who added them. */
+export function myGuardians(sql: Sql) {
+  return sql.query<{
+    authority_id: string;
+    given_name: string;
+    family_name: string;
+    relationship: ChildRelationship;
+    since: Date;
+    confirmed: boolean;
+    removable: boolean;
+  }>(
+    `SELECT authority_id, given_name, family_name, relationship, since,
+            confirmed, removable
+     FROM becomuna_auth.my_declared_guardians()`,
   );
 }
 

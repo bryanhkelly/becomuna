@@ -10,6 +10,8 @@ type WebsiteContentProps = {
   media: { purpose: string; url: string; contentType: string }[];
   /** The website is the page itself, not a preview on another one. */
   fillScreen?: boolean;
+  /** The address of the website's own first page, when its pages have one. */
+  pageAddress?: string | undefined;
 };
 
 function plainText(value: unknown): string {
@@ -35,6 +37,7 @@ export function WebsiteContent({
   media,
   templateContract,
   fillScreen = false,
+  pageAddress,
 }: WebsiteContentProps) {
   const kind = templateContract?.['kind'];
   if (
@@ -56,6 +59,19 @@ export function WebsiteContent({
     ) {
       return <Notice tone="danger">Website preview unavailable.</Notice>;
     }
+    // The website's own pages: forms work, scripts and Becomuna's session do
+    // not, and only a click may open an offering in the whole window.
+    if (pageAddress)
+      return (
+        <iframe
+          key={pageAddress}
+          title={result['title']}
+          sandbox="allow-forms allow-top-navigation-by-user-activation"
+          referrerPolicy="no-referrer"
+          src={pageAddress}
+          style={{ width: '100%', minHeight: '100vh' }}
+        />
+      );
     // This is the public partner document, not authenticated app styling.
     // No scripts, same-origin access, forms or popups. A document that
     // embeds live offerings may navigate the top level only on a person's

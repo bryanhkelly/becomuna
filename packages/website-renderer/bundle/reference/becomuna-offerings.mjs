@@ -38,6 +38,7 @@ export function applicationOrigin(value) {
 
 /** Exact display of a decimal amount; never converts money through floating point. */
 export function priceLabel(amount, code) {
+  if (typeof amount !== 'string' || typeof code !== 'string') return undefined;
   const match = decimal.exec(amount);
   if (!match || !currency.test(code)) return undefined;
   const whole = match[1].replace(/^0+(?=\d)/, '');
@@ -54,7 +55,11 @@ function offeringPrices(prices) {
     if (!record(price) || !instantOrNull(price.validTo)) return undefined;
     const label = priceLabel(price.amount, price.currency);
     if (!label) return undefined;
-    labels.push(label);
+    // Compare exact scaled decimals only within one currency. The response
+    // order is not a pricing contract, and currencies have no common scale.
+    const [, whole, fraction = ''] = decimal.exec(price.amount);
+    const units = BigInt(whole) * 1000000n + BigInt(fraction.padEnd(6, '0'));
+    labels.push({ label, units, currency: price.currency });
   }
   return labels;
 }
@@ -79,7 +84,19 @@ function dateLabel(value, timeZone) {
 
 function offerFacts(value, timeZone) {
   const facts = [];
-  if (value.prices.length) facts.push({ label: 'Price', value: (value.prices.length > 1 ? 'From ' : '') + value.prices[0] });
+  if (value.prices.length) {
+    const currencies = new Set(value.prices.map(price => price.currency));
+    if (currencies.size > 1) {
+      facts.push({ label: 'Price', value: 'See pricing options by currency' });
+    } else {
+      const minimum = value.prices.reduce((min, price) => price.units < min.units ? price : min);
+      const varies = value.prices.some(price => price.units !== minimum.units);
+      facts.push({
+        label: 'Price',
+        value: varies && minimum.units === 0n ? 'Free option available' : (varies ? 'From ' : '') + minimum.label,
+      });
+    }
+  }
   if (value.startsAt) facts.push({ label: 'Starts', value: dateLabel(value.startsAt, timeZone) });
   if (value.registrationClosesAt) facts.push({ label: 'Registration closes', value: dateLabel(value.registrationClosesAt, timeZone) });
   if (value.creditEligible) facts.push({ label: 'Credit', value: 'Credit eligible' });
