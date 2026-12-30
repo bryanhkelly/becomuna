@@ -47,6 +47,10 @@ test('Brentwood gate accepts layout composition and rejects override regressions
     mkdirSync(src, { recursive: true });
     copyFileSync(join(repo, 'scripts/check-brentwood.mjs'), script);
     copyFileSync(
+      join(repo, 'scripts/brentwood-verification.mjs'),
+      join(fixture, 'scripts/brentwood-verification.mjs'),
+    );
+    copyFileSync(
       join(repo, 'package-lock.json'),
       join(fixture, 'package-lock.json'),
     );
@@ -66,6 +70,12 @@ test('Brentwood gate accepts layout composition and rejects override regressions
     writeFileSync(join(src, 'styles.css'), '');
     const baseline = run();
     assert.equal(baseline.status, 0, baseline.stderr || baseline.stdout);
+
+    const baselinePin = join(fixture, 'apps/web/vendor/approved-baseline.json');
+    const unverified = JSON.parse(readFileSync(baselinePin, 'utf8'));
+    unverified.ciRunId = null;
+    delete unverified.exception;
+    reject(baselinePin, JSON.stringify(unverified), 'is not verified');
 
     reject(css, '.local-layout { color: red; }', 'non-layout property color');
     reject(css, ':root { --brand: red; }', 'cascade override');

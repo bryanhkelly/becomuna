@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
+import { verificationFailures } from './brentwood-verification.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root));
@@ -28,6 +29,7 @@ for (const key of [
   if (provenance[key] !== pin[key])
     fail('Brentwood provenance mismatch: ' + key);
 }
+failures.push(...verificationFailures(pin));
 if (provenance.sourceClean !== true) fail('Brentwood source must be clean');
 if (sha256 !== pin.sha256 || integrity !== pin.integrity)
   fail('Brentwood archive digest does not match approved baseline');
@@ -287,4 +289,8 @@ if (failures.length) {
   console.log(
     'Brentwood approved artifact, package lock and zero visual override checks passed.',
   );
+  if (pin.exception)
+    console.log(
+      `Not CI verified. ${pin.exception.approvedBy} allowed this archive on ${pin.exception.approvedOn}: ${pin.exception.reason}`,
+    );
 }

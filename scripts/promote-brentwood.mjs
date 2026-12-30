@@ -1,8 +1,13 @@
 import console from 'node:console';
 import process from 'node:process';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  runFailures,
+  verificationFailures,
+} from './brentwood-verification.mjs';
 const directory = process.argv[2];
 if (!directory)
   throw new Error(
@@ -30,6 +35,17 @@ if (
 ) {
   throw new Error('Unapproved artifact');
 }
+const unverified = verificationFailures(pin);
+if (!unverified.length && !pin.exception) {
+  // Ask GitHub rather than trust the archive's own account of its run.
+  const run = execFileSync(
+    'gh',
+    ['api', `repos/bryanhkelly/brentwood/actions/runs/${pin.ciRunId}`],
+    { encoding: 'utf8' },
+  );
+  unverified.push(...runFailures(pin, JSON.parse(run)));
+}
+if (unverified.length) throw new Error(unverified.join('\n'));
 const checksums = readFileSync(join(directory, 'SHA256SUMS'), 'utf8');
 if (checksums.trim() !== pin.sha256 + '  ' + pin.filename)
   throw new Error('Checksum manifest mismatch');
@@ -45,6 +61,8 @@ writeFileSync(
 );
 writeFileSync(join(vendor, 'SHA256SUMS'), checksums);
 writeFileSync('package-lock.json', JSON.stringify(lock, null, 2) + '\n');
+if (pin.exception)
+  console.log('Recorded exception: this archive is not CI verified.');
 console.log(
   'Promoted exact approved Brentwood archive. Run npm ci and the full verification suite.',
 );
