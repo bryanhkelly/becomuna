@@ -311,7 +311,7 @@ export function registerPeopleRoutes(
       ),
   );
 
-  app.get<{ Querystring: { query: string; organizationId?: string } }>(
+  app.get(
     '/api/v1/me/record-search',
     {
       schema: {
@@ -328,7 +328,7 @@ export function registerPeopleRoutes(
             query: { type: 'string', minLength: 2, maxLength: 80 },
             organizationId: uuidSchema,
           },
-        },
+        } as const,
         response: { 200: recordSearchSchema, 400: errorSchema, ...errors },
       },
     },

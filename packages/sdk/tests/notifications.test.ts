@@ -473,6 +473,7 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
     { type: 'attendance_excuse_reviewed', requestId: id, decision: 'approved' },
     { type: 'attendance_excuse_reviewed', requestId: id, decision: 'denied' },
     { type: 'attendance_notice_acknowledged', noticeId: id },
+    { type: 'attendance_letter_sent', letterId: id },
     {
       type: 'attendance_absence_recorded',
       attendanceId: id,
