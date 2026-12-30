@@ -305,28 +305,35 @@ export function MyPeoplePage({
     async (signal) => {
       const reads = await Promise.allSettled(
         workplaces.map(async ({ organizationId: id, name }) => {
-          const page = unwrap(
-            await client.GET(
-              '/api/v1/organizations/{organizationId}/people-view',
-              {
-                headers: { 'x-becomuna-organization': id },
-                signal,
-                params: {
-                  path: { organizationId: id },
-                  query: {
-                    limit: 99,
-                    ...(everyoneQuery ? { name: everyoneQuery } : {}),
+          const read = async (state?: 'former') =>
+            unwrap(
+              await client.GET(
+                '/api/v1/organizations/{organizationId}/people-view',
+                {
+                  headers: { 'x-becomuna-organization': id },
+                  signal,
+                  params: {
+                    path: { organizationId: id },
+                    query: {
+                      limit: 99,
+                      ...(everyoneQuery ? { name: everyoneQuery } : {}),
+                      ...(state ? { state } : {}),
+                    },
                   },
                 },
-              },
-            ),
-          );
+              ),
+            );
+          // A search also finds learners whose classes have ended.
+          const pages = await Promise.all([
+            read(),
+            ...(everyoneQuery ? [read('former')] : []),
+          ]);
           const loaded: OrganizationPeople<OrganizationPerson> = {
             organizationId: id,
             name,
-            people: page.items,
+            people: pages.flatMap((page) => page.items),
           };
-          return { loaded, partial: Boolean(page.nextCursor) };
+          return { loaded, partial: pages.some((page) => page.nextCursor) };
         }),
       );
       return {

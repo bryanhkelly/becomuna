@@ -6374,6 +6374,16 @@ try {
     await alertSetting.getByText(/Safety reporting is on\./).waitFor();
     // Official records go on after a review; then a registrar says what
     // students need to graduate.
+    // Harbor is a community program, so it is not offered them until it is a
+    // school.
+    await managerPage.reload();
+    await alertSetting
+      .getByText(/^Only a program of the type School keeps official records/)
+      .waitFor();
+    execFileSync('psql', [
+      ...['-d', owner.toString(), '-qX', '-v', 'ON_ERROR_STOP=1', '-c'],
+      "UPDATE operations SET kind='school' WHERE id='10000000-0000-4000-8000-000000003001'",
+    ]);
     await managerPage.reload();
     const recordsForm = reviewForm('Turn official records on');
     await fillReview(recordsForm);

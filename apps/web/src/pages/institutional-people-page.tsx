@@ -5,6 +5,7 @@ import {
 import { useOrganizationStructure } from '../lib/use-organization-structure.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
+  Button,
   Drawer,
   EmptyState,
   EntityPicker,
@@ -1139,7 +1140,26 @@ export function InstitutionalPeoplePage({
           rows,
           state: queryView(people, 'Loading people.'),
           onRetry: () => void people.refetch(),
-          empty: <EmptyState title="No people found" kind="records" />,
+          empty: (
+            <EmptyState
+              title="No people found"
+              kind="records"
+              {...(name && currentView === 'all'
+                ? {
+                    description:
+                      'Someone whose classes have ended is listed with former learners.',
+                    actions: (
+                      <Button
+                        variant="outline"
+                        onClick={() => selectView('former')}
+                      >
+                        Search former learners
+                      </Button>
+                    ),
+                  }
+                : {})}
+            />
+          ),
           ...(canManage
             ? {
                 rowActions: [
