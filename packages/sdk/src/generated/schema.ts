@@ -48766,6 +48766,8 @@ export interface operations {
                             expiresOn: string | null;
                             requiredClassIds: string[];
                             minimumVerifiedMinutes: string | null;
+                            /** @description The related organization the program names as issuer. */
+                            namedIssuer: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -49975,6 +49977,7 @@ export interface operations {
                             supersedesId: string | null;
                             /** @enum {string} */
                             status: "current" | "expired" | "revoked" | "superseded" | "source_invalid";
+                            deliveredBy: string | null;
                             verificationCode: string | null;
                             showsName: boolean;
                             mayChooseName: boolean;
@@ -50197,6 +50200,8 @@ export interface operations {
                         /** @enum {string} */
                         source: "class_completion" | "program_completion" | "verified_activity_time";
                         issuerName: string;
+                        /** @description Who ran the program, when another organization issues. */
+                        deliveredBy: string | null;
                         /** @description Null unless the learner or their guardian shows it. */
                         recipientName: string | null;
                         /** Format: date-time */

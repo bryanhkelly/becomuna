@@ -566,6 +566,7 @@ export function createLearningService(database: Database) {
               ...awardVersionTerms(row),
               requiredClassIds: row.required_class_ids,
               minimumVerifiedMinutes: row.minimum_minutes,
+              namedIssuer: row.named_issuer ?? null,
             })),
             nextCursor: page.nextCursor,
           };
@@ -943,6 +944,7 @@ export function createLearningService(database: Database) {
               deploymentId: row.deployment_id,
               source: row.award_source,
               verifiedMinutes: row.verified_minutes,
+              deliveredBy: row.delivered_by ?? null,
               verificationCode: row.verification_code ?? null,
               showsName: row.shows_name ?? false,
               mayChooseName: row.may_choose_name ?? false,
@@ -971,6 +973,7 @@ export function createLearningService(database: Database) {
         kind: row.kind,
         source: row.award_source,
         issuerName: row.issuer_name,
+        deliveredBy: row.delivered_by,
         recipientName: row.recipient_name,
         issuedAt: row.issued_at.toISOString(),
         expiresAt: instant(row.expires_at),

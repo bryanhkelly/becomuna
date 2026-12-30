@@ -1174,12 +1174,14 @@ export interface SourceBackedCredentialRow
   award_source:
     'class_completion' | 'program_completion' | 'verified_activity_time' | null;
   verified_minutes: string | null;
+  delivered_by?: string | null;
   verification_code?: string | null;
   shows_name?: boolean;
   may_choose_name?: boolean;
 }
 
 export interface PublicCredentialRow extends QueryResultRow, AwardStatementRow {
+  delivered_by: string | null;
   title: string;
   kind: AwardKind;
   award_source:
@@ -1505,6 +1507,7 @@ export interface DeploymentAwardIssueInput {
 export interface DeploymentAwardVersionRow extends AwardVersionRow {
   required_class_ids: string[];
   minimum_minutes: string | null;
+  named_issuer?: string | null;
 }
 
 export function deploymentAwardCommandScope(

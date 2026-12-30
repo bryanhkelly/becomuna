@@ -192,4 +192,54 @@ BEGIN
  IF r.status<>'revoked' OR r.name IS NOT NULL THEN RAISE EXCEPTION 'a withdrawn award still names the learner'; END IF;
 END $guardian$;
 RESET ROLE;
+
+-- A program award carries the related organization its program names, says who
+-- delivered it, and is refused once that relationship ends.
+INSERT INTO organizations(id,name,status) VALUES('ad000000-0000-4000-8000-000000000060','Synthetic national body','active');
+INSERT INTO entity_refs(id,kind,organization_id)
+SELECT gen_random_uuid(),'organization',o.id FROM organizations o
+WHERE o.id IN ('ad000000-0000-4000-8000-000000000060',(SELECT op.operator_id FROM deployments d JOIN operations op ON op.id=d.operation_id WHERE d.id='00000000-0000-4000-8000-000000001500'))
+  AND NOT EXISTS(SELECT 1 FROM entity_refs e WHERE e.kind='organization' AND e.organization_id=o.id);
+INSERT INTO relationships(id,source_id,target_id,type_id,state,proposed_by,accepted_by,valid_from)
+SELECT 'ad000000-0000-4000-8000-000000000061',mine.id,other.id,(SELECT id FROM relationship_types ORDER BY id LIMIT 1),'accepted',
+ '00000000-0000-4000-8000-00000000000c','00000000-0000-4000-8000-000000001800',now()-interval '1 day'
+FROM entity_refs mine,entity_refs other
+WHERE mine.kind='organization' AND other.kind='organization' AND other.organization_id='ad000000-0000-4000-8000-000000000060'
+  AND mine.organization_id=(SELECT op.operator_id FROM deployments d JOIN operations op ON op.id=d.operation_id WHERE d.id='00000000-0000-4000-8000-000000001500');
+INSERT INTO program_version_settings(program_version_id,organization_id,audience,minor_basis,minor_bands,min_age,created_by,updated_by)
+SELECT ov.program_version_id,op.operator_id,'minors','age','{age_8_10}',0,
+  '00000000-0000-4000-8000-00000000000c','00000000-0000-4000-8000-00000000000c'
+FROM deployments d JOIN offering_versions ov ON ov.id=d.offering_version_id JOIN operations op ON op.id=d.operation_id
+WHERE d.id='00000000-0000-4000-8000-000000001500';
+INSERT INTO program_version_credentials(id,program_version_id,outcome,credential_type,issuer_organization_id,completion_rule,position)
+SELECT gen_random_uuid(),ov.program_version_id,'certificate','completion_certificate','ad000000-0000-4000-8000-000000000060','Finish the course.',1
+FROM deployments d JOIN offering_versions ov ON ov.id=d.offering_version_id WHERE d.id='00000000-0000-4000-8000-000000001500';
+INSERT INTO credential_definitions(id,issuer_id,title)
+SELECT 'ce000000-0000-4000-8000-000000000020',op.operator_id,'Program certificate' FROM deployments d JOIN operations op ON op.id=d.operation_id WHERE d.id='00000000-0000-4000-8000-000000001500';
+INSERT INTO credential_versions(id,definition_id,revision,requires_completion,requirements,state,award_kind,award_deployment_id,award_author_id,award_approver_id)
+VALUES('ce000000-0000-4000-8000-000000000021','ce000000-0000-4000-8000-000000000020',1,true,'{}','published','completion_certificate',
+ '00000000-0000-4000-8000-000000001500','00000000-0000-4000-8000-00000000000c','00000000-0000-4000-8000-000000001800');
+CREATE FUNCTION pg_temp.issue(p uuid,p_prior uuid) RETURNS void LANGUAGE sql AS $$
+INSERT INTO credential_issuances(id,credential_version_id,person_id,issued_by,issued_at,snapshot,issuer_id,verification_code,award_enrollment_id,supersedes_id)
+SELECT p,'ce000000-0000-4000-8000-000000000021',e.person_id,'00000000-0000-4000-8000-000000001800',now(),
+ jsonb_build_object('title','Program certificate','issuerName',o.name),o.id,p::text,e.id,p_prior
+FROM enrollments e JOIN deployments d ON d.id=e.deployment_id JOIN operations op ON op.id=d.operation_id JOIN organizations o ON o.id=op.operator_id
+WHERE e.id='00000000-0000-4000-8000-000000001502' $$;
+SELECT pg_temp.issue('ce000000-0000-4000-8000-000000000022',NULL);
+DO $$
+DECLARE r record; operator text;
+BEGIN
+ SELECT o.name INTO operator FROM deployments d JOIN operations op ON op.id=d.operation_id JOIN organizations o ON o.id=op.operator_id WHERE d.id='00000000-0000-4000-8000-000000001500';
+ SELECT * INTO r FROM becomuna_auth.verify_credential('ce000000-0000-4000-8000-000000000022');
+ IF r.issuer_name IS DISTINCT FROM 'Synthetic national body' OR r.delivered_by IS DISTINCT FROM operator THEN RAISE EXCEPTION 'the award does not name its issuer: %',r; END IF;
+ IF (SELECT issuer_id FROM credential_issuances WHERE id='ce000000-0000-4000-8000-000000000022')='ad000000-0000-4000-8000-000000000060'
+ THEN RAISE EXCEPTION 'the named issuer was given the record'; END IF;
+ UPDATE relationships SET valid_to=now() WHERE id='ad000000-0000-4000-8000-000000000061';
+ BEGIN
+  PERFORM pg_temp.issue('ce000000-0000-4000-8000-000000000023','ce000000-0000-4000-8000-000000000022');
+  RAISE EXCEPTION 'an unrelated organization was named as issuer';
+ EXCEPTION WHEN check_violation THEN IF SQLERRM<>'award issuer relationship has ended' THEN RAISE; END IF; END;
+ SELECT * INTO r FROM becomuna_auth.verify_credential('ce000000-0000-4000-8000-000000000022');
+ IF r.issuer_name IS DISTINCT FROM 'Synthetic national body' THEN RAISE EXCEPTION 'an earlier award lost its issuer'; END IF;
+END $$;
 ROLLBACK;

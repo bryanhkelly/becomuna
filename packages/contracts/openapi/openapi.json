@@ -91852,7 +91852,8 @@
                           "validMonths",
                           "expiresOn",
                           "requiredClassIds",
-                          "minimumVerifiedMinutes"
+                          "minimumVerifiedMinutes",
+                          "namedIssuer"
                         ],
                         "properties": {
                           "id": {
@@ -91950,6 +91951,13 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "namedIssuer": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "The related organization the program names as issuer."
                           }
                         }
                       }
@@ -95069,6 +95077,7 @@
                           "revokedAt",
                           "supersedesId",
                           "status",
+                          "deliveredBy",
                           "verificationCode",
                           "showsName",
                           "mayChooseName",
@@ -95196,6 +95205,12 @@
                               "revoked",
                               "superseded",
                               "source_invalid"
+                            ]
+                          },
+                          "deliveredBy": {
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "verificationCode": {
@@ -95750,6 +95765,7 @@
                     "kind",
                     "source",
                     "issuerName",
+                    "deliveredBy",
                     "recipientName",
                     "issuedAt",
                     "expiresAt",
@@ -95781,6 +95797,13 @@
                     },
                     "issuerName": {
                       "type": "string"
+                    },
+                    "deliveredBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Who ran the program, when another organization issues."
                     },
                     "recipientName": {
                       "type": [

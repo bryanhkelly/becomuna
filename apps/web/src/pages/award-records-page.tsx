@@ -109,7 +109,9 @@ function CredentialResults() {
         kind: credentialKind(item),
         statusLabel: item.status.replaceAll('_', ' '),
         current: item.status === 'current',
-        issuerName: item.issuerName ?? 'Issuer name unavailable',
+        issuerName: item.deliveredBy
+          ? `${item.issuerName ?? 'Issuer name unavailable'}, delivered by ${item.deliveredBy}`
+          : (item.issuerName ?? 'Issuer name unavailable'),
         classTitle: item.classId
           ? (item.classTitle ?? 'Class')
           : (item.classTitle ?? 'Learning experience unavailable'),

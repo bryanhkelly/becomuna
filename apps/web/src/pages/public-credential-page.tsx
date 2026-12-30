@@ -63,6 +63,9 @@ function facts(award: Award) {
       ? [{ label: 'Awarded to', value: award.recipientName }]
       : []),
     { label: 'Issued by', value: award.issuerName },
+    ...(award.deliveredBy
+      ? [{ label: 'Delivered by', value: award.deliveredBy }]
+      : []),
     { label: 'Issued', value: awardDate(award.issuedAt) },
     {
       label: 'Valid until',

@@ -12,7 +12,8 @@ Base revision: `c82318f`, main with `0253-study-group-policy-text`.
 - A learner's wallet lists awards from every school, with a public link, LinkedIn's form filled in and the name choice. Before, a learner without an organization workspace was refused their own awards.
 - A guardian shows or hides a child's name from the child's record.
 - Staff write the statement, end and signatory in the draft form. The approver reads them in the list. A revision starts from the version it revises.
-- Brentwood `50f73295` widens the wallet and administration pages. It is on the Brentwood branch `claude/great-albattani-082n0m`, not on Brentwood main.
+- A program award names the related organization its program chose as issuer, and who delivered the program, on the certificate, public page and wallet. It is refused once that relationship ends. Class awards are unchanged.
+- Brentwood `50f73295` widens the wallet and administration pages. It is on Brentwood main through `32bb464`.
 
 ## Verification
 
@@ -23,18 +24,20 @@ Run locally on this change merged with the base revision:
 - Web: unit tests, typecheck, lint, format, architecture, page compositions, Brentwood, bundle and release checks. The full browser suite passed: 55 destinations, 206 checks, with a new credential journey for a teacher, registrar, learner, guardian and signed-out visitor at 390 and 1440 pixels, and no blocking accessibility findings.
 - Brentwood: 1,148 Storybook tests and its other checks passed. Its size budgets fail, as they did before this change.
 
+The named issuer was added after those runs. Only its database scenario, the typecheck and the pre-push checks ran on it; the integration and browser suites did not.
+
 `verify` and `browser-regression` have not run in CI on this revision.
 
 ## Limitations
 
-- The number 0254 is provisional. Main reserves 0254 and 0255 for the website renderer, so the coordinator allocates this one on main, as 0256 if that pair lands first. It has not reached primary, and primary application needs the product owner's authorization.
+- The number 0254 is a stand-in. 0260 is claimed for this migration, which is renumbered once 0254 to 0259 are on main. It has not reached primary, and primary application needs the product owner's authorization.
 - Until it is applied, the wallet works as before for a person in a school workspace; checking a code, choosing a name and saving a statement do not.
 - An award file made before 0254 keeps its earlier design, without the link.
 - The browser suite has no file storage, so no certificate is downloaded there.
 
 ## Remaining work
 
-Take the Brentwood commit to Brentwood main before this pin reaches main. A delivering organization separate from the issuer and an issuer logo (slices 2 and 3), Open Badges 3.0 files and issuing on completion are not built.
+An issuer logo, Open Badges 3.0 files and issuing on completion are not built.
 
 ## References
 

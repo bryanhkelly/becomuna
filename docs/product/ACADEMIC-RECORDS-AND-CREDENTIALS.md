@@ -32,6 +32,8 @@ Every award has a public page at `/verify/<code>`, and its certificate and badge
 
 The learner's name is off that page until the learner puts it there. For a minor, only a guardian the school verified for credentials decides; a choice the minor made does not count. The name also goes when an award is withdrawn or replaced.
 
+When a program names a related organization as issuer of its certificate or badge, the program's awards carry that name and say who delivered the program. The delivering organization still holds the record, and the named one gains no access to it. Once their relationship ends, new awards are refused and earlier ones keep their issuer. An outside issuer known only by name cannot issue here.
+
 A learner's certificates and badges page lists their awards from every school, whichever workspace is open, with a link to copy and LinkedIn's own form filled in. A school still sees only what it issued.
 
 ## Authorization
@@ -59,6 +61,6 @@ Start with [reference-workflows integration scenarios](../../apps/api/tests/inte
 
 ## Limitations
 
-Awards are issued by staff, not automatically on completion. The issuer is the organization that runs the program; a separate delivering organization, an issuer logo and Open Badges 3.0 files are not built. An award file made before the `credential-verification` migration keeps its earlier design, without the link.
+Awards are issued by staff, not automatically on completion. A class award is always issued by the organization that runs the class. An issuer logo and Open Badges 3.0 files are not built. An award file made before the `credential-verification` migration keeps its earlier design, without the link.
 
 Migration 0059 adds new snapshot metadata. Reassess original restoration gaps including transfer, delivery, issuer discovery and browser acceptance. Review [active development state](../development/STATE.json) before assigning work.

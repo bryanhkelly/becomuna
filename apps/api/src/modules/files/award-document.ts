@@ -11,6 +11,8 @@ export interface AwardDocument {
   award_kind: 'completion_certificate' | 'digital_badge';
   title: string;
   issuer_name: string;
+  /** Who ran the program, when another organization issues. */
+  delivered_by?: string | null;
   class_title: string;
   recipient_name: string;
   issued_at: Date;
@@ -168,6 +170,7 @@ export function certificateMarkup(
     ...(award.class_title && award.class_title !== award.title
       ? [award.class_title]
       : []),
+    ...(award.delivered_by ? [`Delivered by ${award.delivered_by}`] : []),
     ...(Number.isFinite(minutes) && minutes > 0
       ? [`${Math.round((minutes / 60) * 100) / 100} verified hours`]
       : []),

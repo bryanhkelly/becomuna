@@ -192,14 +192,16 @@ CREATE FUNCTION becomuna_auth.deployment_award_versions(
  p_session uuid,p_digest text,p_deployment uuid,p_permission text,p_limit integer,p_after uuid
 ) RETURNS TABLE(version_id uuid,definition_id uuid,title text,kind text,revision integer,state text,author_id uuid,
  approver_id uuid,required_class_ids uuid[],minimum_minutes text,
- summary text,criteria text,skills text[],valid_months integer,expires_on text,signatory_name text,signatory_title text)
+ summary text,criteria text,skills text[],valid_months integer,expires_on text,signatory_name text,signatory_title text,
+ named_issuer text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
  PERFORM becomuna_auth.deployment_award_command_scope(p_session,p_digest,p_deployment,p_permission);
  RETURN QUERY SELECT v.id,d.id,d.title,v.award_kind,v.revision,v.state,v.award_author_id,v.award_approver_id,
   ARRAY(SELECT r.class_id FROM public.credential_version_class_requirements r WHERE r.credential_version_id=v.id ORDER BY r.class_id),
   v.minimum_verified_minutes::text,
-  v.summary,v.criteria,v.skills,v.valid_months,v.expires_on::text,v.signatory_name,v.signatory_title
+  v.summary,v.criteria,v.skills,v.valid_months,v.expires_on::text,v.signatory_name,v.signatory_title,
+  (SELECT n.name FROM becomuna_auth.award_named_issuer(v.id) n)
  FROM public.credential_versions v JOIN public.credential_definitions d ON d.id=v.definition_id
  WHERE v.award_deployment_id=p_deployment AND v.award_kind IS NOT NULL AND (p_after IS NULL OR v.id>p_after)
  ORDER BY v.id LIMIT greatest(1,least(coalesce(p_limit,50),101));
@@ -227,6 +229,46 @@ END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.set_award_expiry() FROM PUBLIC,becomuna_app;
 CREATE TRIGGER credential_issuance_expiry BEFORE INSERT ON public.credential_issuances
 FOR EACH ROW EXECUTE FUNCTION becomuna_auth.set_award_expiry();
+
+-- Who issues it -------------------------------------------------------------
+-- A program can name a related organization as the issuer of its certificate or
+-- badge. The award then carries that name and says who delivered the program.
+-- The operating organization still holds the record and is the only one that
+-- sees it. A name that is not an organization here cannot issue.
+CREATE FUNCTION becomuna_auth.award_named_issuer(p_version uuid)
+RETURNS TABLE(name text,delivered_by text,available boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT named.name,operator.name,EXISTS (
+    SELECT 1 FROM becomuna_auth.program_issuer_organizations(operator.id) i WHERE i.organization_id=named.id)
+  FROM credential_versions v
+  JOIN deployments d ON d.id=v.award_deployment_id
+  JOIN operations op ON op.id=d.operation_id
+  JOIN organizations operator ON operator.id=op.operator_id
+  JOIN offering_versions ov ON ov.id=d.offering_version_id
+  JOIN program_version_credentials c ON c.program_version_id=ov.program_version_id
+    AND c.credential_type=CASE WHEN v.award_kind='digital_badge' THEN 'badge'
+      WHEN v.requires_completion THEN 'completion_certificate' ELSE 'participation_certificate' END
+  JOIN organizations named ON named.id=c.issuer_organization_id
+  WHERE v.id=p_version AND named.id<>operator.id
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.award_named_issuer(uuid) FROM PUBLIC;
+
+CREATE FUNCTION becomuna_auth.set_award_issuer() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE named record;
+BEGIN
+  SELECT * INTO named FROM becomuna_auth.award_named_issuer(NEW.credential_version_id);
+  IF FOUND THEN
+    IF NOT named.available THEN
+      RAISE EXCEPTION 'award issuer relationship has ended' USING ERRCODE='check_violation';
+    END IF;
+    NEW.snapshot:=NEW.snapshot||jsonb_build_object('issuerName',named.name,'deliveredBy',named.delivered_by);
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.set_award_issuer() FROM PUBLIC,becomuna_app;
+CREATE TRIGGER credential_issuance_issuer BEFORE INSERT ON public.credential_issuances
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.set_award_issuer();
 
 -- 3. Whose name shows --------------------------------------------------------
 CREATE TABLE public.credential_name_choices (
@@ -418,7 +460,8 @@ CREATE FUNCTION becomuna_auth.my_source_backed_credentials(
   award_kind text, title text, class_id uuid, issuer_name text, class_title text, recipient_name text,
   deployment_id uuid, award_source text, verified_minutes text,
   verification_code text, shows_name boolean, may_choose_name boolean,
-  summary text, criteria text, skills text[], signatory_name text, signatory_title text
+  summary text, criteria text, skills text[], signatory_name text, signatory_title text,
+  delivered_by text
 )
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path=pg_catalog,public,pg_temp AS $credential_status$
@@ -434,7 +477,8 @@ SET search_path=pg_catalog,public,pg_temp AS $credential_status$
     i.snapshot->>'verifiedMinutes',
     CASE WHEN v.award_kind IS NOT NULL THEN i.verification_code END,
     becomuna_auth.credential_shows_name(i.id), becomuna_auth.may_choose_credential_name(i.id),
-    v.summary, v.criteria, v.skills, v.signatory_name, v.signatory_title
+    v.summary, v.criteria, v.skills, v.signatory_name, v.signatory_title,
+    i.snapshot->>'deliveredBy'
   FROM public.credential_issuances i
   JOIN public.credential_versions v ON v.id=i.credential_version_id
   JOIN public.credential_definitions d ON d.id=v.definition_id
@@ -466,7 +510,8 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.my_source_backed_credentials(uuid,intege
 CREATE FUNCTION becomuna_auth.verify_credential(p_code text) RETURNS TABLE(
   title text,kind text,award_source text,issuer_name text,recipient_name text,
   issued_at timestamptz,expires_at timestamptz,status text,
-  summary text,criteria text,skills text[],signatory_name text,signatory_title text
+  summary text,criteria text,skills text[],signatory_name text,signatory_title text,
+  delivered_by text
 ) LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   SELECT i.snapshot->>'title',v.award_kind,
     CASE WHEN v.award_class_id IS NOT NULL THEN 'class_completion'
@@ -474,7 +519,8 @@ CREATE FUNCTION becomuna_auth.verify_credential(p_code text) RETURNS TABLE(
     i.snapshot->>'issuerName',
     CASE WHEN s.status IN ('current','expired') AND becomuna_auth.credential_shows_name(i.id)
       THEN i.snapshot->>'recipientName' END,
-    i.issued_at,i.expires_at,s.status,v.summary,v.criteria,v.skills,v.signatory_name,v.signatory_title
+    i.issued_at,i.expires_at,s.status,v.summary,v.criteria,v.skills,v.signatory_name,v.signatory_title,
+    i.snapshot->>'deliveredBy'
   FROM credential_issuances i JOIN credential_versions v ON v.id=i.credential_version_id
   CROSS JOIN LATERAL (SELECT becomuna_auth.credential_status(i.id) AS status) s
   WHERE i.verification_code=p_code AND v.award_kind IS NOT NULL AND i.issued_at<=now()

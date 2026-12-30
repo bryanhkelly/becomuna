@@ -50,6 +50,9 @@ const modes: Record<CredentialPermission, CredentialResponsibilityMode> = {
 /** What an approver should read before an award carries it. */
 function statementLine(row: CredentialVersion) {
   return [
+    'namedIssuer' in row && row.namedIssuer
+      ? `Issued by ${row.namedIssuer}`
+      : null,
     row.summary,
     row.criteria ? `Earned by: ${row.criteria}` : null,
     row.skills.length ? `Skills: ${row.skills.join(', ')}` : null,

@@ -78,6 +78,10 @@ export const publicCredentialSchema = recordSchemaOf({
     enum: ['class_completion', 'program_completion', 'verified_activity_time'],
   },
   issuerName: text,
+  deliveredBy: {
+    ...nullableText,
+    description: 'Who ran the program, when another organization issues.',
+  },
   recipientName: {
     ...nullableText,
     description: 'Null unless the learner or their guardian shows it.',
@@ -198,6 +202,10 @@ export const learningProjections = {
       ...awardTerms,
       requiredClassIds: { type: 'array', items: uuidSchema },
       minimumVerifiedMinutes: nullableText,
+      namedIssuer: {
+        ...nullableText,
+        description: 'The related organization the program names as issuer.',
+      },
     }),
   ),
   deploymentAwardClasses: collectionSchemaOf(
@@ -263,6 +271,7 @@ export const learningProjections = {
         type: 'string',
         enum: ['current', 'expired', 'revoked', 'superseded', 'source_invalid'],
       },
+      deliveredBy: nullableText,
       verificationCode: nullableText,
       showsName: { type: 'boolean' },
       mayChooseName: { type: 'boolean' },
