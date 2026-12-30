@@ -368,6 +368,8 @@ The production ledger was independently read at 97 rows through `0097-session-pl
 
 **Allocated:** `0254-website-renderer-1-25` and `0255-website-design-catalog-1-25` (product-owner directed, December 30: "Do 1 and 2", where 2 is the public website host). 0254 trusts website-templates reference renderer 1.25.0 beside the earlier releases, and 0255 lists its designs; the host pages need that release. Not registered and not applied to primary.
 
+**Allocated:** `0256-school-office-front-desk` (product-owner directed, December 30: "Work on k-12 school office", and "yes, claim the migration number and register it"). The office signs students in late or out early under the pickup and custody rules, logs absence calls and lists students who miss too many days. Adds two tables and their functions, and replaces `record_daily_attendance_decision`, which now also accepts an office entry as evidence that a student attended. Release first, because it changes what an existing command accepts. To be registered after `0255-website-design-catalog-1-25`. Not registered and not applied to primary, which needs separate owner authorization.
+
 **Next manifest id:** `0254`. Pending candidates do not occupy future manifest sequence slots. Allocate the next contiguous id only once an authored artifact, predecessor guard and acceptance evidence are ready. Do not append a lower-numbered reservation or skip ahead; the compiler and the runner must execute identical order. Previous reservations and dated logs are historical evidence, superseded for allocation purposes.
 
 | Pending candidate                                                                                                   | Owner                                                                  |
