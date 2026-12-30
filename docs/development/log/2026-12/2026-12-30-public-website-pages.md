@@ -24,7 +24,7 @@ Date: 2026-12-30. The product owner directed: "Do 1 and 2", where 2 is the publi
 
 ## Remaining work
 
-- Apply 0254 and 0255 to primary once their API release is live. That needs the product owner's authorization. Until then the designs offered are for 1.23.0 and cannot be saved. Primary has no website, so none stops working.
+- Apply 0254 and 0255 to primary once their API release is live. The product owner authorized both. Until then the designs offered are for 1.23.0 and cannot be saved. Primary has no website, so none stops working.
 - Pictures on these pages. The studio has no way to place one.
 - Previews still use the one-document view.
 
