@@ -15,6 +15,7 @@ Date: 2026-12-30. Product-owner directed: "yes, fix the wrong parent gap in main
 - `minor-accounts.test.ts`: a stranger approves a teenager and a program; the teenager removes them, the program waits again, and the stranger's old answer gives nothing back. Another organization and a school the teenager has not applied to are refused. The school removes an unconfirmed parent; the same parent is linked again and listed once; after confirmation the teenager is refused; removing a child's parent ends the child's sign-in.
 - `family-self-service.test.ts`: a site leader removes a guardian a registrar confirmed; the guardian and another organization are refused.
 - `minor-accounts-browser-journey.mjs` runs the teenager's removal in the production build at 390 and 1440 pixels.
+- Ending a guardian's authority now has a refused request in the integration tests, so it left the operation evidence gaps.
 
 ## Limitations
 

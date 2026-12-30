@@ -340,7 +340,6 @@
       "requestEmailCode",
       "requestSessionConfirmationCode",
       "requestSiteSignup",
-      "revokeGuardianAuthority",
       "revokeMyProfessionalProfilePublication",
       "saveMyProfessionalProfile",
       "setMyLaunchStudioMode"
