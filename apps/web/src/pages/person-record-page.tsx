@@ -35,7 +35,10 @@ import {
 import { useSdkQuery } from '../lib/query.js';
 import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
-import { canReadSupport } from '../lib/student-support.js';
+import {
+  currentLearnerClassCount,
+  learnerWorkspaceAccess,
+} from '../lib/learner-record.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { recordPath } from '../lib/record-routes.js';
 import { organizationPeopleHref } from '../lib/my-people-presentation.js';
@@ -160,10 +163,10 @@ export function PersonRecordPage() {
     </nav>
   );
 
-  const support =
-    Boolean(session?.workspace.operationId) &&
-    canReadSupport(session?.workspace.capabilities ?? []);
-  const available = data ? personRecordTabs(data, { support }) : [];
+  const access = learnerWorkspaceAccess(organizationId, session);
+  const available = data
+    ? personRecordTabs(data, { support: access.support, details })
+    : [];
   const requested = search.get('section');
   const selectedTab =
     requested && available.some((tab) => tab === requested)
@@ -198,6 +201,11 @@ export function PersonRecordPage() {
             <PersonLearningTab
               record={data}
               details={details}
+              detailsLoading={detailsQuery.loading}
+              detailsFailed={Boolean(detailsQuery.error)}
+              retryDetails={() =>
+                void detailsQuery.refetch().catch(() => undefined)
+              }
               refresh={refresh}
             />
           ) : id === 'support' ? (
@@ -243,11 +251,8 @@ export function PersonRecordPage() {
             },
             {
               id: 'learning',
-              label: 'Classes enrolled',
-              value: String(
-                data.classEnrollments.filter((item) => item.state === 'active')
-                  .length,
-              ),
+              label: 'Current classes enrolled',
+              value: String(currentLearnerClassCount(data.classEnrollments)),
             },
             {
               id: 'relationships',

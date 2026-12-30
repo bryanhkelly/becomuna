@@ -94,8 +94,7 @@ export type PersonRecordTab =
  */
 export function personRecordTabs(
   record: PersonRecord,
-  /** The workspace may read student support in its operation. */
-  options: { support?: boolean } = {},
+  options: { support?: boolean; details?: PersonDetails | undefined } = {},
 ): PersonRecordTab[] {
   const roles = record.roles.filter(current).map((role) => role.roleCode);
   const tabs: PersonRecordTab[] = ['access'];
@@ -109,7 +108,9 @@ export function personRecordTabs(
     roles.includes('learner') ||
     record.programEnrollments.length ||
     record.classEnrollments.length ||
-    record.academicRecords.length
+    record.academicRecords.length ||
+    options.details?.admissions?.length ||
+    options.details?.credentials?.length
   )
     tabs.push('learning');
   if (options.support && tabs.includes('learning')) tabs.push('support');

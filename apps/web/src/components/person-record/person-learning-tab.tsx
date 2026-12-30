@@ -10,7 +10,17 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { unwrap } from '../../lib/api.js';
 import { formatDate } from '../../lib/format.js';
+import { creditModeLabels } from '../../lib/enrollment-rows.js';
 import {
+  canChangeClassPlacement,
+  hasAcademicPath,
+  learnerCredentialStatus,
+  learnerWorkspaceAccess,
+  placementCreditSummary,
+} from '../../lib/learner-record.js';
+import { learnerSupportPath } from '../../lib/student-support.js';
+import {
+  personName,
   readableCode,
   stateTone,
   type PersonClassEnrollment,
@@ -31,47 +41,80 @@ function period(from: string | null, to: string | null) {
 }
 
 /**
- * Student 360: admissions and program enrollment, class placements and
+ * Learner 360: admissions and program enrollment, class placements and
  * schedules, academic standing, and the learner's attendance, grade and
  * credential records, each opened where the canonical record already lives.
  */
 export function PersonLearningTab({
   record,
   details,
+  detailsLoading,
+  detailsFailed,
+  retryDetails,
   refresh,
 }: {
   record: PersonRecord;
   details: PersonDetails | undefined;
+  detailsLoading: boolean;
+  detailsFailed: boolean;
+  retryDetails: () => void;
   refresh: () => Promise<void>;
 }) {
+  const { session } = useScopedSdk();
+  const access = learnerWorkspaceAccess(record.organizationId, session);
   const personId = encodeURIComponent(record.personId);
-  const name = `${record.givenName} ${record.familyName}`;
-  // Enrollment managers read admissions; the class commands enforce the rest.
-  const managesEnrollment =
-    record.canManage || (details !== undefined && details.admissions !== null);
+  const name = personName(record);
+  const academic = hasAcademicPath(record, access);
+  const links = [
+    ...(access.attendance
+      ? [
+          {
+            href: `/attendance?learnerId=${personId}`,
+            label: 'Official attendance',
+          },
+        ]
+      : []),
+    ...(academic
+      ? [
+          {
+            href: `/registrar?learnerId=${personId}`,
+            label: 'Grades, transcripts and academic records',
+          },
+        ]
+      : []),
+    ...(access.support
+      ? [
+          {
+            href: learnerSupportPath(record.personId),
+            label: 'Learning support',
+          },
+        ]
+      : []),
+  ];
   return (
     <>
-      {details ? <LearnerSafety name={name} details={details} /> : null}
-      <Panel
-        title="Learning records"
-        description="Attendance, grades and issued records open filtered to this learner."
-      >
-        <RecordLinks
-          label={`Learning records for ${name}`}
-          links={[
-            { href: `/attendance?learnerId=${personId}`, label: 'Attendance' },
-            {
-              href: `/registrar?learnerId=${personId}`,
-              label: 'Grades, transcripts and academic records',
-            },
-          ]}
-        />
-        <Button asChild variant="outline">
-          <Link to={`/enrollments?personId=${personId}`}>
-            Admit or enroll {record.givenName}
-          </Link>
-        </Button>
-      </Panel>
+      {detailsFailed ? (
+        <Notice tone="attention">
+          Additional learner records could not be loaded.
+          <Button variant="outline" onClick={retryDetails}>
+            Try again
+          </Button>
+        </Notice>
+      ) : detailsLoading && !details ? (
+        <Notice tone="info">Loading additional learner records.</Notice>
+      ) : null}
+      {links.length || access.enrollment ? (
+        <Panel title="Learning records">
+          <RecordLinks label={`Learning records for ${name}`} links={links} />
+          {access.enrollment ? (
+            <Button asChild variant="outline">
+              <Link to={`/enrollments?personId=${personId}`}>
+                Admit or enroll {record.givenName}
+              </Link>
+            </Button>
+          ) : null}
+        </Panel>
+      ) : null}
       <Panel
         title="Programs"
         description="Program enrollments, including the admission offer each came from, with their requirements and history."
@@ -89,7 +132,16 @@ export function PersonLearningTab({
                 kind: 'deployment',
                 deploymentId: item.deploymentId,
               })}
-              context={item.admissionOfferId ? 'Admitted' : 'Direct enrollment'}
+              context={[
+                item.admissionOfferId ? 'Admitted' : 'Direct enrollment',
+                placementCreditSummary(
+                  record.classEnrollments.filter(
+                    (placement) => placement.enrollmentId === item.enrollmentId,
+                  ),
+                ),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
               detail={period(item.startsAt, item.endsAt)}
               status={
                 <StatusBadge tone={stateTone(item.state)}>
@@ -126,7 +178,7 @@ export function PersonLearningTab({
               key={item.classEnrollmentId}
               title={item.classTitle}
               href={recordPath({ kind: 'class', classId: item.classId })}
-              context={`${readableCode(item.creditMode)} · ${readableCode(item.deliveryMode)}`}
+              context={`${creditModeLabels[item.creditMode] ?? readableCode(item.creditMode)} · ${readableCode(item.deliveryMode)}`}
               detail={`Class runs ${period(item.classStartsAt, item.classEndsAt)} · Placed ${formatDate(item.startsAt)}`}
               status={
                 <StatusBadge tone={stateTone(item.state)}>
@@ -134,7 +186,7 @@ export function PersonLearningTab({
                 </StatusBadge>
               }
             >
-              {managesEnrollment && item.state === 'active' ? (
+              {canChangeClassPlacement(access, item) ? (
                 <ClassPlacementActions
                   organizationId={record.organizationId}
                   item={item}
@@ -148,17 +200,23 @@ export function PersonLearningTab({
                     href: recordPath({ kind: 'class', classId: item.classId }),
                     label: 'Roster and schedule',
                   },
-                  {
-                    href: `/teaching/classes/${encodeURIComponent(item.classId)}/support/${personId}`,
-                    label: 'Support and safety',
-                  },
+                  ...(access.support && access.operationId === item.operationId
+                    ? [
+                        {
+                          href: learnerSupportPath(record.personId),
+                          label: 'Learning support',
+                        },
+                      ]
+                    : []),
                 ]}
               />
             </RecordRow>
           ))}
         </RecordList>
       </Panel>
-      {record.canManage ? <PersonGradebookSharing record={record} /> : null}
+      {record.canManage && access.manageOrganization ? (
+        <PersonGradebookSharing record={record} />
+      ) : null}
       {record.academicRecords.length ? (
         <Panel title="Academic standing">
           <RecordList
@@ -169,7 +227,9 @@ export function PersonLearningTab({
               <RecordRow
                 key={item.academicStudentId}
                 title={`Student number ${item.studentNumber}`}
-                href={`/registrar?learnerId=${personId}`}
+                {...(academic
+                  ? { href: `/registrar?learnerId=${personId}` }
+                  : {})}
                 detail={`Opened ${formatDate(item.createdAt)}`}
                 status={
                   <StatusBadge tone={stateTone(item.status)}>
@@ -181,7 +241,16 @@ export function PersonLearningTab({
           </RecordList>
         </Panel>
       ) : null}
-      {details ? <LearnerAccounts name={name} details={details} /> : null}
+      {details ? (
+        <>
+          <LearnerAccounts
+            name={name}
+            details={details}
+            canReviewAdmissions={access.programEnrollment}
+          />
+          <LearnerSafety name={name} details={details} />
+        </>
+      ) : null}
     </>
   );
 }
@@ -199,7 +268,7 @@ function ClassPlacementActions({
   item: PersonClassEnrollment;
   refresh: () => Promise<void>;
 }) {
-  const { client } = useScopedSdk();
+  const { client, scopeKey } = useScopedSdk();
   const headers = useMemo(
     () => ({ 'x-becomuna-organization': organizationId }),
     [organizationId],
@@ -220,7 +289,7 @@ function ClassPlacementActions({
             'class',
           ),
         ]}
-        draftKey={`transfer:${item.classEnrollmentId}`}
+        draftKey={`${scopeKey}:transfer:${item.classEnrollmentId}`}
         submitLabel="Transfer placement"
         successLabel="Placement transferred."
         refresh={[refresh]}
@@ -243,7 +312,7 @@ function ClassPlacementActions({
       <OperationForm
         compact
         fields={[]}
-        draftKey={`withdraw:${item.classEnrollmentId}`}
+        draftKey={`${scopeKey}:withdraw:${item.classEnrollmentId}`}
         submitTone="danger"
         submitLabel={`Withdraw from ${item.classTitle}`}
         successLabel="Withdrawn from the class."
@@ -278,29 +347,37 @@ function LearnerSafety({
   name: string;
   details: PersonDetails;
 }) {
-  const showsSafety =
-    details.classAge.length > 0 ||
-    details.collectors !== null ||
-    details.adult !== null;
+  const adult = details.adult === true;
+  const showsSafety = adult
+    ? details.classAge.length > 0 || details.custodyHold === true
+    : details.classAge.length > 0 ||
+      details.collectors !== null ||
+      details.adult !== null;
   if (!showsSafety) return null;
   const pickupRequired = details.classAge.some(
     (item) => item.authorizedPickupRequired === true,
   );
   return (
     <Panel
-      title="Safety and release"
-      description="Age designation from the recorded birth date, each class's age policy, and who may collect this learner."
+      title={adult ? 'Class age eligibility' : 'Safety and release'}
+      description={
+        adult
+          ? "Age designation from the recorded birth date and each class's age policy."
+          : "Age designation from the recorded birth date, each class's age policy, and who may collect this learner."
+      }
     >
       {details.custodyHold ? (
         <Notice tone="danger">
-          A custody hold is in effect. Release only as the hold directs.
+          {adult
+            ? 'A custody hold is recorded for an adult. Review the discrepancy with authorized staff.'
+            : 'A custody hold is in effect. Release only as the hold directs.'}
         </Notice>
       ) : null}
       <p>
         {details.adult === null
           ? 'No birth date is recorded, so the age designation is unknown.'
           : details.adult
-            ? `${name} is an adult. Guardian authority and release collection do not apply unless a program policy grants them.`
+            ? `${name} is an adult. Minor pickup and release requirements do not apply.`
             : `${name} is a minor.`}
       </p>
       {details.classAge.length ? (
@@ -319,11 +396,16 @@ function LearnerSafety({
                     readableCode(item.ageClassification))
                   : 'No age designation'
               }
-              detail={
-                item.authorizedPickupRequired
-                  ? 'Release only to a verified collector'
-                  : 'No pickup verification required'
-              }
+              {...(!adult
+                ? {
+                    detail:
+                      item.authorizedPickupRequired === true
+                        ? 'Release only to a verified collector'
+                        : item.authorizedPickupRequired === false
+                          ? 'No pickup verification required'
+                          : 'Pickup policy not recorded',
+                  }
+                : {})}
             />
           ))}
         </RecordList>
@@ -373,9 +455,11 @@ function money(amount: string, currency: string) {
 function LearnerAccounts({
   name,
   details,
+  canReviewAdmissions,
 }: {
   name: string;
   details: PersonDetails;
+  canReviewAdmissions: boolean;
 }) {
   return (
     <>
@@ -417,15 +501,19 @@ function LearnerAccounts({
                     {readableCode(item.state)}
                   </StatusBadge>
                 }
-                actions={
-                  <Button asChild variant="secondary">
-                    <Link
-                      to={`/enrollments?application=${encodeURIComponent(item.applicationId)}`}
-                    >
-                      Review application
-                    </Link>
-                  </Button>
-                }
+                {...(canReviewAdmissions
+                  ? {
+                      actions: (
+                        <Button asChild variant="secondary">
+                          <Link
+                            to={`/enrollments?application=${encodeURIComponent(item.applicationId)}`}
+                          >
+                            Review application
+                          </Link>
+                        </Button>
+                      ),
+                    }
+                  : {})}
               />
             ))}
           </RecordList>
@@ -478,33 +566,34 @@ function LearnerAccounts({
       ) : null}
       {details.credentials !== null ? (
         <Panel
-          title="Credentials"
-          description="Credentials this organization issued to the learner."
+          title="Credentials and recognition"
+          description="Issued learning awards, separate from official academic credit."
         >
           <RecordList
             label={`Credentials for ${name}`}
             presentation="plain"
             empty="No credentials issued."
           >
-            {details.credentials.map((item) => (
-              <RecordRow
-                key={item.issuanceId}
-                title={item.title}
-                lead={formatDate(item.issuedAt)}
-                detail={
-                  item.revokedAt
-                    ? `Revoked ${formatDate(item.revokedAt)}`
-                    : item.expiresAt
-                      ? `Expires ${formatDate(item.expiresAt)}`
-                      : `Verification code ${item.verificationCode}`
-                }
-                status={
-                  <StatusBadge tone={item.revokedAt ? 'neutral' : 'success'}>
-                    {item.revokedAt ? 'Revoked' : 'Issued'}
-                  </StatusBadge>
-                }
-              />
-            ))}
+            {details.credentials.map((item) => {
+              const status = learnerCredentialStatus(item);
+              return (
+                <RecordRow
+                  key={item.issuanceId}
+                  title={item.title}
+                  lead={formatDate(item.issuedAt)}
+                  detail={
+                    item.revokedAt
+                      ? `Revoked ${formatDate(item.revokedAt)}`
+                      : item.expiresAt
+                        ? `Expires ${formatDate(item.expiresAt)}`
+                        : `Verification code ${item.verificationCode}`
+                  }
+                  status={
+                    <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+                  }
+                />
+              );
+            })}
           </RecordList>
         </Panel>
       ) : null}

@@ -11,6 +11,10 @@ import {
 import { Link } from 'react-router-dom';
 import { formatDate } from '../../lib/format.js';
 import {
+  learnerWorkspaceAccess,
+  placementCreditSummary,
+} from '../../lib/learner-record.js';
+import {
   useDeploymentProgram,
   useLearnerOutcomes,
 } from '../../lib/learning-requirement-queries.js';
@@ -57,9 +61,15 @@ export function PersonProgramEnrollment({
     (item) => item.enrollmentId === enrollmentId,
   );
   const deployment = useDeploymentProgram(enrollment?.deploymentId);
-  const capabilities = session?.workspace.capabilities ?? [];
-  const manages = capabilities.includes('write_enrollment');
-  const reconciles = manages || capabilities.includes('write_gradebook');
+  const access = learnerWorkspaceAccess(organizationId, session);
+  const inOperation = enrollment?.operationId === access.operationId;
+  const manages = inOperation && access.programEnrollment;
+  const reconciles = inOperation && (manages || access.gradebook);
+  const creditSummary = placementCreditSummary(placements);
+  const academic =
+    access.academic &&
+    inOperation &&
+    placements.some((item) => item.creditMode === 'credit');
   const outcomes = useLearnerOutcomes(personId, placements, reconciles);
   const outcomeOptions = outcomes.data?.options ?? [];
   const unreadOutcomes = outcomes.data?.unread ?? [];
@@ -124,6 +134,9 @@ export function PersonProgramEnrollment({
                   ? 'Admitted'
                   : 'Direct enrollment',
               },
+              ...(creditSummary
+                ? [{ label: 'Class credit modes', value: creditSummary }]
+                : []),
               { label: 'Starts', value: formatDate(enrollment.startsAt) },
               {
                 label: 'Ends',
@@ -138,10 +151,14 @@ export function PersonProgramEnrollment({
                 href: recordPath({ kind: 'class', classId: item.classId }),
                 label: item.classTitle,
               })),
-              {
-                href: `/registrar?learnerId=${encodeURIComponent(personId)}`,
-                label: 'Grades, transcripts and academic records',
-              },
+              ...(academic
+                ? [
+                    {
+                      href: `/registrar?learnerId=${encodeURIComponent(personId)}`,
+                      label: 'Grades, transcripts and academic records',
+                    },
+                  ]
+                : []),
             ]}
           />
         </Panel>
