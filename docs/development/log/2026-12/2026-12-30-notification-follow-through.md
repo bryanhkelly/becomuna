@@ -19,6 +19,10 @@ Assignment: product owner, December 30: "Make all of the updates and changes" to
 
 Passed locally: web and API unit tests, the database scenarios for this change, and the integration suites for messages, child safety, communications, learning, minor accounts, organizations and reference workflows. They ran with the migration placed after 0253, before 0254 and 0255 were merged. `verify` and `browser-regression` run in CI. The feed, snoozing, a missing notification, and opening a child's, a custody and a health notice were looked at in a browser, the child's from another workspace.
 
+## Primary
+
+Applied to `becomuna_v1` at 2026-12-30 12:27:51 UTC, before the release, as the product owner authorized. The 14 functions and their grants were compared with a fresh load of the compiled schema and match. The API release `c94b1490`, which contains this work, was live and ready at 12:55 UTC. The web app was released before the API, so for up to about 20 minutes links from email, snoozing and muting had no server behind them.
+
 ## Remaining work
 
 Look at muting and a real email link on screen.
