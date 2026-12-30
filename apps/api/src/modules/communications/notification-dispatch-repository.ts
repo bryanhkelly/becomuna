@@ -162,8 +162,10 @@ export function notificationEmailSettings(
 }
 
 /**
- * The whole email: the stored title and two fixed links. Nothing from the
- * notification payload, so no grade, name or message text leaves the product.
+ * The whole email: the title and two fixed links. The title may name who sent
+ * a message or announcement. `preview` is the start of its text, given only
+ * for a person who turned previews on. No grade, child or record leaves the
+ * product.
  * `preference` names the preference row that turned the email on; it is
  * absent for a class that is always emailed (security, emergency and
  * transactional), and the footer then says so. `unsubscribeUrl`, given only
@@ -175,10 +177,12 @@ export function notificationEmailText(
   preference: string | null,
   origin: string,
   unsubscribeUrl?: string,
+  preview?: string | null,
 ): string {
   return [
     title,
     '',
+    ...(preview ? [preview, ''] : []),
     `Sign in to Becomuna to see the details: ${origin}/notifications`,
     '',
     preference
@@ -191,8 +195,8 @@ export function notificationEmailText(
 }
 
 /**
- * A summary of activity notifications: the stored titles and fixed links,
- * nothing from the payloads. `remaining` counts titles left out of the list.
+ * A summary of activity notifications: their titles and fixed links, never a
+ * preview. `remaining` counts titles left out of the list.
  * `unsubscribeUrl` adds a link that stops the summary without signing in.
  */
 export function notificationDigestText(
@@ -396,6 +400,7 @@ export function createNotificationDispatchRepository(
           category: string | null;
           idempotency_key: string;
           message_class: string;
+          preview?: string | null;
         }>(
           'SELECT * FROM becomuna_auth.begin_notification_delivery($1,$2,$3)',
           [claim.deliveryId, claim.claimId, provider],
@@ -441,6 +446,7 @@ export function createNotificationDispatchRepository(
                   token
                     ? notificationUnsubscribeUrl(settings.origin, token)
                     : undefined,
+                  row.preview,
                 ),
                 deliveryId: claim.deliveryId,
                 idempotencyKey: row.idempotency_key,

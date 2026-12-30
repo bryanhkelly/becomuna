@@ -13,6 +13,7 @@ void test('rows follow the message classes with their email defaults', () => {
       ['Learning updates', ['in_app', 'push']],
       ['Messages', ['in_app', 'push']],
       ['Receipts, confirmations and records', ['in_app', 'email']],
+      ['Show message previews', []],
       ['News and offers', []],
     ],
   );
@@ -44,6 +45,16 @@ void test('a saved choice overrides the class default', () => {
   const enabled = (id: string) => items.find((item) => item.id === id)?.enabled;
   assert.deepEqual(enabled('action_required'), ['in_app', 'push']);
   assert.deepEqual(enabled('activity:Learning'), ['in_app', 'email', 'push']);
+});
+
+void test('previews are off on each channel until turned on there', () => {
+  const { items, purposeOf } = notificationPreferenceRows(
+    new Map(),
+    new Map([['previews', { id: 'p', on: true }]]),
+  );
+  const row = items.find((item) => item.id === 'previews');
+  assert.deepEqual(row?.enabled, ['push']);
+  assert.equal(purposeOf.get('previews'), 'previews');
 });
 
 void test('a saved push choice turns push off for its row only', () => {

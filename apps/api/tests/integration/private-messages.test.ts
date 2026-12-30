@@ -7,6 +7,7 @@ import {
   startDisposableApi,
   type DisposableApi,
 } from './support/disposable-api.js';
+import { sendNotificationEmail } from './support/notification-email.js';
 
 const DATABASE = 'becomuna_test_private_messages';
 
@@ -22,7 +23,7 @@ void test(
         poolMax: 2,
         app: mailbox.options,
       });
-      const { client, credentials } = api;
+      const { client, credentials, database } = api;
       const psql = api.database.read;
       const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -105,6 +106,7 @@ void test(
       );
       const as = (session: { credential?: string | null }) =>
         credentials.replace(session.credential ?? '');
+      const sendEmail = () => sendNotificationEmail(database);
       const contacts = async (query: { search?: string } = {}) => {
         const read = await client.GET('/api/v1/me/message-contacts', {
           headers,
@@ -206,11 +208,37 @@ void test(
           )
         ).data;
       assert.equal((await context())?.canBlock, true);
-      const reply = await client.POST(
-        '/api/v1/me/communication-threads/{threadId}/messages',
-        { ...thread, body: { body: 'Red clay', idempotencyKey: randomUUID() } },
-      );
+      // The learner asks for message email, and to see how a message starts.
+      const choose = async (purpose: string) => {
+        as(learner);
+        const saved = await client.PUT('/api/v1/me/channel-choices', {
+          body: {
+            id: randomUUID(),
+            channel: 'email',
+            purpose,
+            state: 'opted_in',
+          },
+        });
+        assert.equal(saved.response.status, 200, JSON.stringify(saved.error));
+      };
+      await choose('communications');
+      await choose('previews');
+      as(teacher);
+      const answerWith = (body: string) =>
+        client.POST('/api/v1/me/communication-threads/{threadId}/messages', {
+          ...thread,
+          body: { body, idempotencyKey: randomUUID() },
+        });
+      const reply = await answerWith('Red clay');
       assert.equal(reply.response.status, 200, JSON.stringify(reply.error));
+      const emails = (await sendEmail()).filter(({ subject }) =>
+        subject.startsWith('New message'),
+      );
+      assert.deepEqual(
+        emails.map(({ to, subject }) => [to, subject]),
+        [['learner@example.test', 'New message from Theo Lovelace']],
+      );
+      assert.match(emails[0]?.text ?? '', /\n\nRed clay\n\n/);
       // The inbox says who and what, and each reader's marks are their own.
       const readInbox = async () => {
         const read = await client.GET('/api/v1/me/communication-threads', {
@@ -643,6 +671,11 @@ void test(
       assert.equal(
         (await childMessages(sent.data?.reportId ?? '')).response.status,
         404,
+      );
+      // Nor does the learner's inbox or phone.
+      assert.deepEqual(
+        (await sendEmail()).filter(({ to }) => to === 'learner@example.test'),
+        [],
       );
       const told = await client.GET('/api/v1/me/notifications', {
         params: { query: { limit: 50 } },

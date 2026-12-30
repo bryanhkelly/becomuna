@@ -2526,6 +2526,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0248-privileged-role-eligibility and recorded its artifact checksum",
       "skippedMessage": "skipped 0248-privileged-role-eligibility; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0249-alerts-name-the-sender",
+      "sql": "0249-alerts-name-the-sender.sql",
+      "modelSha256": "32c490ff78c2c90b6dd46007f58f967ece802845c8f65a68488ae248daf2a3ef",
+      "schemaSha256": "28e752078618027aeb6d88c7180a4495f63b3ee548d6c319c49a4420094c0dc7",
+      "artifact": "../forward/0249-alerts-name-the-sender.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0249-alerts-name-the-sender and recorded its artifact checksum",
+      "skippedMessage": "skipped 0249-alerts-name-the-sender; recorded checksum matches the forward artifact"
     }
   ]
 }

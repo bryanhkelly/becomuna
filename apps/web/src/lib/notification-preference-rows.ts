@@ -1,5 +1,6 @@
 import type { NotificationPreference } from '@becomuna/brentwood';
 import {
+  alertPreviewPurpose,
   marketingEmailPurpose,
   notificationChannelPolicy,
   notificationPreferenceGroups,
@@ -121,6 +122,18 @@ export function notificationPreferenceRows(
       };
     },
   );
+  purposeOf.set('previews', alertPreviewPurpose);
+  items.push({
+    id: 'previews',
+    label: 'Show message previews',
+    description:
+      'Email and push say who sent a message or announcement. Turn this on to also show how it starts. Anyone who can see your screen or inbox can read it.',
+    channels: [email, push],
+    enabled: [
+      ...(emailChoices.get(alertPreviewPurpose)?.on ? [email.id] : []),
+      ...(pushChoices.get(alertPreviewPurpose)?.on ? [push.id] : []),
+    ],
+  });
   purposeOf.set('marketing', marketingEmailPurpose);
   items.push({
     id: 'marketing',
