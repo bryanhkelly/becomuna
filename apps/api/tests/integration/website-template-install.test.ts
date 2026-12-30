@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { siteReleaseInstallPayload } from '../../../../packages/website-renderer/site-release.mjs';
 import {
   adminPsql,
@@ -112,7 +115,7 @@ async function session() {
   const files = fileStore();
   const api = await startDisposableApi({
     database: DATABASE,
-    app: files.options,
+    app: { ...files.options, siteAddressDomain: 'platform.example' },
   });
   const signIn = async (subject: string) => {
     await api.signIn(subject);
@@ -433,6 +436,18 @@ void test(
       );
       assert.equal(brand.response.status, 200);
       const brandVersionId = field(brand.data, 'versionId');
+
+      const claimedNames = await client.POST(
+        '/api/v1/organizations/{organizationId}/sites/{siteId}/route-identity',
+        {
+          params: {
+            path: { organizationId: IDS.organization, siteId: IDS.site },
+          },
+          headers,
+          body: { organizationSlug: 'harbor-designs', siteSlug: 'main' },
+        },
+      );
+      assert.equal(claimedNames.response.status, 200);
 
       const published: Array<{ code: string; hostname: string; id: string }> =
         [];
@@ -776,9 +791,18 @@ void test(
       assert.equal(deniedSites.response.status, 404);
       await signIn('staff-a');
 
-      // Controlled domain-verification fixture, not a live DNS assertion.
+      // Publishing assigned the default addresses, verified but closed: this
+      // site has no launch approval.
+      assert.equal(
+        psql(`SELECT string_agg(hostname||'='||state,',' ORDER BY hostname)
+           FROM website_domains WHERE hostname LIKE '%.platform.example'`),
+        'harbor-designs--main.platform.example=verified,harbor-designs.platform.example=verified',
+      );
+      // Controlled fixture for domain verification and launch approval, not a
+      // live DNS assertion.
       psql(`UPDATE website_domains SET state='active',verified_at=now()
-         WHERE hostname LIKE '%.templates.example.test'`);
+         WHERE hostname LIKE '%.templates.example.test'
+            OR hostname LIKE '%.platform.example'`);
       const digests = new Set<string>();
       for (const item of published) {
         const pack = body.packs.find((entry) => entry.code === item.code)!;
@@ -796,6 +820,59 @@ void test(
       }
       // Each pack yields its own rendered definition of the same content.
       assert.equal(digests.size, 11);
+
+      // A website made from a template is given a default address and opens
+      // there: the organization's name for the first, both names for the next.
+      const defaults = await Promise.all(
+        published.slice(0, 3).map(async ({ id }) => {
+          const read = await client.GET(
+            '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/address',
+            { params: { path: { ...path, websiteId: id } }, headers },
+          );
+          return read.data?.siteAddress;
+        }),
+      );
+      assert.deepEqual(defaults, [
+        'harbor-designs.platform.example',
+        'harbor-designs--main.platform.example',
+        null,
+      ]);
+      const opened = await client.GET('/api/v1/public/websites/{hostname}', {
+        params: { path: { hostname: 'harbor-designs.platform.example' } },
+      });
+      assert.equal(opened.response.status, 200);
+      assert.equal(opened.data?.websiteId, published[0]!.id);
+      assert.ok(opened.data?.content['renderedWebsite']);
+
+      // The institutional publication probe, over real HTTP and unsigned.
+      const probe = (websiteId: string) =>
+        promisify(execFile)(
+          process.execPath,
+          [
+            'scripts/check-institution-publication.mjs',
+            api.baseUrl,
+            'harbor-designs.platform.example',
+            websiteId,
+          ],
+          { cwd: fileURLToPath(new URL('../../../../', import.meta.url)) },
+        );
+      const verified = JSON.parse(
+        (await probe(published[0]!.id)).stdout,
+      ) as Record<string, unknown>;
+      assert.deepEqual(verified, {
+        apiOrigin: api.baseUrl,
+        hostname: 'harbor-designs.platform.example',
+        websiteId: published[0]!.id,
+        publicationId: opened.data?.publicationId,
+        revisionId: opened.data?.revisionId,
+        revision: opened.data?.revision,
+        publishedAt: opened.data?.publishedAt,
+        status: 'publication_readback_verified',
+      });
+      await assert.rejects(
+        probe(published[1]!.id),
+        /Unexpected website identity/,
+      );
     } finally {
       await close();
     }
