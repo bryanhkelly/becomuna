@@ -476,7 +476,16 @@ export async function runGradebookJourney({
   await desk.getByText('Write one clear page.').waitFor();
   await desk.getByLabel(/^Submission response/).fill('My essay.');
   await desk.getByRole('button', { name: 'Submit assignment' }).click();
+  // Handing it in closes the reopening and its form, but not the confirmation.
+  await desk.getByText('My essay.', { exact: true }).waitFor();
+  await desk
+    .getByRole('button', { name: 'Submit assignment' })
+    .waitFor({ state: 'hidden' });
   await desk.getByText('Assignment submitted.').waitFor();
+  assert.equal(
+    await desk.getByText('This assignment is past its due time').count(),
+    0,
+  );
   await capture(learner, 'learner', 'gradebook-learner-rubric');
   await visit(teacher, `${teaching}?view=assignments`);
   await main.getByLabel(/^Ideas \(0–6\)/).fill('5');
