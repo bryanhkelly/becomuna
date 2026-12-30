@@ -262,6 +262,10 @@
       "status": "exempt",
       "reason": "Public partner-branded website surface."
     },
+    "public-credential-page.tsx": {
+      "status": "exempt",
+      "reason": "Public page that says what one certificate or badge is and whether it still counts; readable without signing in."
+    },
     "public-program-page.tsx": {
       "status": "exempt",
       "reason": "Public program page an organization puts live; readable without signing in."

@@ -26,6 +26,14 @@ A program keeps official records only after an organization manager turns them o
 
 An issued transcript or diploma opens as a PDF made from its permanent record. A replaced transcript is marked; a revoked diploma has no file. Downloading a released copy is recorded like opening it. The API server needs the pinned Chromium to make the files ([runtime configuration](../api/foundation/RUNTIME-CONFIGURATION.md)); without it the download answers 503.
 
+A certificate or badge can say what it shows, how it is earned, its skills and who signs it. Its author sets when awards end: never, a number of months after issue, or one date for everyone. A different person approves those words before anyone is issued it, and issued awards keep the words of their version.
+
+Every award has a public page at `/verify/<code>`, and its certificate and badge carry that link; the certificate also has a QR code. The page gives the title, issuer, dates, statement, signatory and current status without signing in: valid, expired, replaced or not valid. It never gives grades, contact details, the class or site, other awards or the reason an award was withdrawn. An unknown code and a malformed one get the same answer, and lookups share the API's limit for each address.
+
+The learner's name is off that page until the learner puts it there. For a minor, only a guardian the school verified for credentials decides; a choice the minor made does not count. The name also goes when an award is withdrawn or replaced.
+
+A learner's certificates and badges page lists their awards from every school, whichever workspace is open, with a link to copy and LinkedIn's own form filled in. A school still sees only what it issued.
+
 ## Authorization
 
 Issuer and operation grant, record subject, purpose-bound guardian access and restricted artifacts.
@@ -50,5 +58,7 @@ Assessment, programs, SIS and file services.
 Start with [reference-workflows integration scenarios](../../apps/api/tests/integration/reference-workflows.test.ts), the [business scenario index](../scenarios/README.md) and relevant canonical database scenarios. Verify actual business outcomes, denied operations, persisted readback, replay/corrections and applicable browser workflows. Use the existing capability registry for evidence status.
 
 ## Limitations
+
+Awards are issued by staff, not automatically on completion. The issuer is the organization that runs the program; a separate delivering organization, an issuer logo and Open Badges 3.0 files are not built. An award file made before the `credential-verification` migration keeps its earlier design, without the link.
 
 Migration 0059 adds new snapshot metadata. Reassess original restoration gaps including transfer, delivery, issuer discovery and browser acceptance. Review [active development state](../development/STATE.json) before assigning work.

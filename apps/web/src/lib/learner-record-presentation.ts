@@ -63,7 +63,7 @@ export function reportCardPeriods(
 
 /** How a credential is presented, from how it was earned. */
 export function credentialKind(
-  item: Credential,
+  item: Pick<Credential, 'kind' | 'source'>,
 ): 'digital_badge' | 'participation_certificate' | 'completion_certificate' {
   if (item.kind === 'digital_badge') return 'digital_badge';
   return item.source === 'verified_activity_time'

@@ -93,13 +93,19 @@ export function registerFileUploadRoutes(
   database: Database,
   storage: FileStorage | undefined,
   scanner?: FileScanner,
+  publicOrigin?: string,
 ): void {
   const app = server.withTypeProvider<SchemaTypes>();
   const service = createFileUploadService(database, storage, scanner);
 
   registerIssuedRecordDocumentRoutes(app, database);
 
-  const awards = createPrivateAwardArtifactService(database, storage, scanner);
+  const awards = createPrivateAwardArtifactService(
+    database,
+    storage,
+    scanner,
+    publicOrigin,
+  );
   app.get(
     '/api/v1/issuers/:issuerId/credentials/:issuanceId/artifact',
     {

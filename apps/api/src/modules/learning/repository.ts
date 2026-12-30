@@ -1144,7 +1144,17 @@ export function revokeLearnerGradebookAccess(
   );
 }
 
-export interface SourceBackedCredentialRow extends QueryResultRow {
+/** Absent until the credential verification migration is applied. */
+interface AwardStatementRow {
+  summary?: string | null;
+  criteria?: string | null;
+  skills?: string[] | null;
+  signatory_name?: string | null;
+  signatory_title?: string | null;
+}
+
+export interface SourceBackedCredentialRow
+  extends QueryResultRow, AwardStatementRow {
   id: string;
   credential_version_id: string;
   person_id: string;
@@ -1164,22 +1174,54 @@ export interface SourceBackedCredentialRow extends QueryResultRow {
   award_source:
     'class_completion' | 'program_completion' | 'verified_activity_time' | null;
   verified_minutes: string | null;
+  verification_code?: string | null;
+  shows_name?: boolean;
+  may_choose_name?: boolean;
+}
+
+export interface PublicCredentialRow extends QueryResultRow, AwardStatementRow {
+  title: string;
+  kind: AwardKind;
+  award_source:
+    'class_completion' | 'program_completion' | 'verified_activity_time';
+  issuer_name: string;
+  recipient_name: string | null;
+  issued_at: Date;
+  expires_at: Date | null;
+  status: SourceBackedCredentialRow['status'];
+}
+
+export function publicCredential(sql: Sql, code: string) {
+  return sql.query<PublicCredentialRow>(
+    'SELECT * FROM becomuna_auth.verify_credential($1)',
+    [code],
+  );
+}
+
+export function setCredentialNameChoice(
+  sql: Sql,
+  command: Command,
+  issuanceId: string,
+  showsName: boolean,
+) {
+  return sql.query<{ shows_name: boolean }>(
+    'SELECT becomuna_auth.set_credential_name_choice($1,$2,$3,$4) AS shows_name',
+    [command.sessionId, command.digest, issuanceId, showsName],
+  );
 }
 
 export function sourceBackedCredentials(
   sql: Sql,
-  issuerId: string,
+  issuerId: string | null,
   limit: number,
   after: string | null,
   recipientId: string | null = null,
   operationId: string | null = null,
 ) {
   return sql.query<SourceBackedCredentialRow>(
-    `SELECT issuance_id AS id, credential_version_id, person_id, issuer_id,
-            issued_at, expires_at, revoked_at, supersedes_id, status,
-            award_kind, title, class_id, issuer_name, class_title, recipient_name,
-            deployment_id, award_source, verified_minutes
-     FROM becomuna_auth.my_source_backed_credentials($1,$2,$3,NULL,$4,$5)`,
+    // That migration adds columns; a ledger behind it simply lacks them.
+    `SELECT issuance_id AS id, credential.*
+     FROM becomuna_auth.my_source_backed_credentials($1,$2,$3,NULL,$4,$5) credential`,
     [issuerId, limit, after, recipientId, operationId],
   );
 }
@@ -1203,7 +1245,35 @@ export function awardCommandScope(
   );
 }
 
-export interface AwardDraftInput {
+export interface AwardTerms {
+  summary: string | null;
+  criteria: string | null;
+  skills: string[] | null;
+  validMonths: number | null;
+  expiresOn: string | null;
+  signatoryName: string | null;
+  signatoryTitle: string | null;
+}
+
+/** Nothing when an award states no terms, so the command that existed before
+ * it answers. */
+function termValues(terms: AwardTerms): unknown[] {
+  const values = [
+    terms.summary,
+    terms.criteria,
+    terms.skills,
+    terms.validMonths,
+    terms.expiresOn,
+    terms.signatoryName,
+    terms.signatoryTitle,
+  ];
+  return values.some((value) => value !== null) ? values : [];
+}
+
+const placeholders = (values: readonly unknown[]) =>
+  values.map((_value, index) => `$${index + 1}`).join(',');
+
+export interface AwardDraftInput extends Partial<AwardTerms> {
   definitionId?: string;
   revision: number;
   title: string;
@@ -1218,19 +1288,22 @@ export function createAwardDraft(
   definitionId: string,
   versionId: string,
   body: AwardDraftInput,
+  terms: AwardTerms,
 ) {
+  const values = [
+    command.sessionId,
+    command.digest,
+    classId,
+    definitionId,
+    versionId,
+    body.revision,
+    body.title,
+    body.kind,
+    ...termValues(terms),
+  ];
   return sql.query<{ id: string }>(
-    'SELECT becomuna_auth.create_class_award_draft($1,$2,$3,$4,$5,$6,$7,$8) AS id',
-    [
-      command.sessionId,
-      command.digest,
-      classId,
-      definitionId,
-      versionId,
-      body.revision,
-      body.title,
-      body.kind,
-    ],
+    `SELECT becomuna_auth.create_class_award_draft(${placeholders(values)}) AS id`,
+    values,
   );
 }
 
@@ -1288,7 +1361,9 @@ export function revokeAward(
   );
 }
 
-export interface AwardVersionRow extends QueryResultRow {
+export interface AwardVersionRow extends QueryResultRow, AwardStatementRow {
+  valid_months?: number | null;
+  expires_on?: string | null;
   version_id: string;
   definition_id: string;
   title: string;
@@ -1511,21 +1586,24 @@ export function createDeploymentAwardDraft(
   definitionId: string,
   versionId: string,
   body: DeploymentAwardDraftInput,
+  terms: AwardTerms,
 ) {
+  const values = [
+    command.sessionId,
+    command.digest,
+    deploymentId,
+    definitionId,
+    versionId,
+    body.revision,
+    body.title,
+    body.kind,
+    body.requiredClassIds,
+    body.minimumVerifiedMinutes ?? null,
+    ...termValues(terms),
+  ];
   return sql.query<{ id: string }>(
-    'SELECT becomuna_auth.create_deployment_award_draft($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS id',
-    [
-      command.sessionId,
-      command.digest,
-      deploymentId,
-      definitionId,
-      versionId,
-      body.revision,
-      body.title,
-      body.kind,
-      body.requiredClassIds,
-      body.minimumVerifiedMinutes ?? null,
-    ],
+    `SELECT becomuna_auth.create_deployment_award_draft(${placeholders(values)}) AS id`,
+    values,
   );
 }
 

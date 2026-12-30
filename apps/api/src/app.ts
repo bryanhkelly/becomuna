@@ -756,7 +756,13 @@ export async function createApp(
   registerStudyGroupRoutes(app, database);
   const fileStorage = overrides.fileStorage ?? loadFileStorage();
   const fileScanner = overrides.fileScanner ?? loadFileScanner(fileStorage);
-  registerFileUploadRoutes(app, database, fileStorage, fileScanner);
+  registerFileUploadRoutes(
+    app,
+    database,
+    fileStorage,
+    fileScanner,
+    config.PUBLIC_APP_ORIGIN || undefined,
+  );
   registerSiteComplianceFileRoutes(app, database, fileStorage, fileScanner);
   registerAdmissionRecordRoutes(app, database);
   registerProgramSupportRoutes(app, database);

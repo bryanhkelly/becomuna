@@ -13,12 +13,15 @@ import {
 import { useState, type ReactNode } from 'react';
 import { useAcademicTranscripts } from '../../lib/academic-record-queries.js';
 import { unwrap } from '../../lib/api.js';
+import {
+  awardDate,
+  credentialUrl,
+  useCredentialNameChoice,
+} from '../../lib/credential-sharing.js';
+import { ShareLinkActions } from '../share-actions.js';
 import { useCredentialDownload } from '../../lib/credential-download.js';
 import { type ChildSection } from '../../lib/family.js';
-import {
-  recordedDate,
-  reportCardPeriods,
-} from '../../lib/learner-record-presentation.js';
+import { reportCardPeriods } from '../../lib/learner-record-presentation.js';
 import {
   useChildRecordPrograms,
   useLearnerCredentials,
@@ -134,13 +137,16 @@ function Credentials({
   operationId: string;
   learnerId: string;
 }) {
-  const credentials = useLearnerCredentials(issuerId, operationId, learnerId);
-  const { download, downloadingId, downloadError } = useCredentialDownload(
+  const credentials = useLearnerCredentials({
     issuerId,
     operationId,
-    credentials.refetch,
     learnerId,
+  });
+  const { download, downloadingId, downloadError } = useCredentialDownload(
+    credentials.refetch,
+    { operationId, learnerId },
   );
+  const { choice, choose } = useCredentialNameChoice(credentials.refetch);
   const items = (credentials.data?.items ?? []).filter(
     (item) => item.kind !== null && item.personId === learnerId,
   );
@@ -154,6 +160,11 @@ function Credentials({
     >
       <Stack>
         {downloadError ? <Notice tone="danger">{downloadError}</Notice> : null}
+        {choice.kind === 'accepted' || choice.kind === 'failed' ? (
+          <Notice tone={choice.kind === 'failed' ? 'danger' : 'success'}>
+            {choice.detail}
+          </Notice>
+        ) : null}
         <RecordList label="Certificates and badges" presentation="plain">
           {items.map((item) => (
             <RecordRow
@@ -162,9 +173,13 @@ function Credentials({
               context={item.issuerName ?? 'Issuer name unavailable'}
               detail={[
                 item.classTitle,
-                `Issued ${recordedDate(item.issuedAt)}`,
-                item.expiresAt
-                  ? `Expires ${recordedDate(item.expiresAt)}`
+                item.skills.length ? item.skills.join(', ') : null,
+                `Issued ${awardDate(item.issuedAt)}`,
+                item.expiresAt ? `Expires ${awardDate(item.expiresAt)}` : null,
+                item.verificationCode
+                  ? item.showsName
+                    ? 'Public page shows the name'
+                    : 'Public page does not show the name'
                   : null,
               ]
                 .filter(Boolean)
@@ -177,19 +192,43 @@ function Credentials({
                 </StatusBadge>
               }
               actions={
-                item.status === 'current' ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    aria-label={`Download ${item.title ?? 'credential'}`}
-                    loading={downloadingId === item.id}
-                    disabled={Boolean(downloadingId)}
-                    onClick={() => void download(item)}
-                  >
-                    Download
-                  </Button>
-                ) : undefined
+                <>
+                  {item.status === 'current' ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      aria-label={`Download ${item.title ?? 'credential'}`}
+                      loading={downloadingId === item.id}
+                      disabled={Boolean(downloadingId)}
+                      onClick={() => void download(item)}
+                    >
+                      Download
+                    </Button>
+                  ) : null}
+                  {item.verificationCode ? (
+                    <ShareLinkActions
+                      url={credentialUrl(item.verificationCode)}
+                      title={item.title ?? 'Credential record'}
+                      copyLabel="Copy public link"
+                    />
+                  ) : null}
+                  {item.mayChooseName ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      aria-label={`${item.showsName ? 'Hide' : 'Show'} name on the public page for ${item.title ?? 'this credential'}`}
+                      loading={
+                        choice.kind === 'pending' && choice.id === item.id
+                      }
+                      disabled={choice.kind === 'pending'}
+                      onClick={() => void choose(item.id, !item.showsName)}
+                    >
+                      {item.showsName ? 'Hide name' : 'Show name'}
+                    </Button>
+                  ) : null}
+                </>
               }
             />
           ))}

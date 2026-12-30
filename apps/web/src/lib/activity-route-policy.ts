@@ -647,6 +647,10 @@ export const activityRoutePolicies = {
     policy: 'public',
     pageId: 'public.go-link',
   },
+  '/verify/:code': {
+    policy: 'public',
+    pageId: 'public.credential',
+  },
   '/public/programs/:programId': {
     policy: 'public',
     pageId: 'public.program',

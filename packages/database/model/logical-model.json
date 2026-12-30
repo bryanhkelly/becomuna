@@ -9287,6 +9287,41 @@
           "type": "uuid",
           "nullable": true,
           "references": "persons.id"
+        },
+        {
+          "name": "summary",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "criteria",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "skills",
+          "type": "text[]",
+          "nullable": true
+        },
+        {
+          "name": "valid_months",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "expires_on",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "signatory_name",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "signatory_title",
+          "type": "text",
+          "nullable": true
         }
       ],
       "unique": [
@@ -9299,7 +9334,8 @@
         "revision >= 1.",
         "Trigger: after first publication, freeze definition payload and parent/version identity; allow authorized retirement only; no return to draft.",
         "When specified, award eligibility uses distinct current authorized verified time, not telemetry; issued credential pins exact evidence.",
-        "requires_completion and minimum_verified_minutes decide the credential gate. requirements is a non-authoritative note."
+        "requires_completion and minimum_verified_minutes decide the credential gate. requirements is a non-authoritative note.",
+        "An award states one end at most: months after issue, or a fixed date. The approver sees and freezes everything the certificate says."
       ],
       "index_candidates": [
         "definition_id"
@@ -9327,6 +9363,26 @@
           "name": "credential_versions_class_award_shape",
           "kind": "check",
           "expression": "(award_kind IS NULL AND award_class_id IS NULL AND award_deployment_id IS NULL AND award_author_id IS NULL AND award_approver_id IS NULL) OR (award_kind IS NOT NULL AND award_kind IN ('completion_certificate','digital_badge') AND num_nonnulls(award_class_id,award_deployment_id)=1 AND award_author_id IS NOT NULL AND ((award_class_id IS NOT NULL AND requires_completion AND minimum_verified_minutes IS NULL) OR (award_deployment_id IS NOT NULL AND ((requires_completion AND minimum_verified_minutes IS NULL) OR (NOT requires_completion AND minimum_verified_minutes IS NOT NULL AND minimum_verified_minutes>0)))) AND ((state='draft' AND award_approver_id IS NULL) OR (state IN ('published','retired') AND award_approver_id IS NOT NULL)))"
+        },
+        {
+          "name": "credential_versions_public_text",
+          "kind": "check",
+          "expression": "(summary IS NULL OR char_length(summary) BETWEEN 1 AND 600) AND (criteria IS NULL OR char_length(criteria) BETWEEN 1 AND 1000)"
+        },
+        {
+          "name": "credential_versions_skills",
+          "kind": "check",
+          "expression": "skills IS NULL OR (cardinality(skills) BETWEEN 1 AND 12 AND array_position(skills, NULL) IS NULL AND char_length(array_to_string(skills, '')) BETWEEN 1 AND 720)"
+        },
+        {
+          "name": "credential_versions_expiry_rule",
+          "kind": "check",
+          "expression": "num_nonnulls(valid_months, expires_on) <= 1 AND (valid_months IS NULL OR valid_months BETWEEN 1 AND 120)"
+        },
+        {
+          "name": "credential_versions_signatory",
+          "kind": "check",
+          "expression": "(signatory_name IS NULL OR char_length(signatory_name) BETWEEN 1 AND 120) AND (signatory_title IS NULL OR (signatory_name IS NOT NULL AND char_length(signatory_title) BETWEEN 1 AND 120))"
         }
       ]
     },
@@ -37183,6 +37239,89 @@
       ],
       "index_candidates": [],
       "security": "Deny direct app table access; reserved and finished only through credential artifact commands."
+    },
+    "credential_name_choices": {
+      "domain": "04 Learning and credentials",
+      "meaning": "Whether the learner's name shows when anyone checks a certificate or badge",
+      "introduced_by_forward": "0254-credential-verification.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "issuance_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "shows_name",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "decided_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "issuance_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "credential_name_choices_issuance_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "issuance_id"
+          ],
+          "target_table": "credential_issuances",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "credential_name_choices_decided_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "decided_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Without a row the name does not show.",
+        "A verified guardian decides for a minor; a minor's own choice never counts."
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "decided_by"
+          ]
+        }
+      ],
+      "verbs": "Show or hide",
+      "history": "Each decision is an audit event",
+      "security": "No direct table access; written only by set_credential_name_choice"
     },
     "generation_budgets": {
       "domain": "01 Foundation",

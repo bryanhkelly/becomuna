@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  credentialStatement,
+  credentialStatementDraft,
+  credentialStatementErrors,
   credentialTransitionCandidates,
   latestCredentialVersions,
   type CredentialVersion,
@@ -69,5 +72,44 @@ void test('a site leader can publish and retire their own credential versions', 
   assert.deepEqual(
     credentialTransitionCandidates(versions, undefined, 'published', true),
     [],
+  );
+});
+
+void test('an award statement is checked and sent only where it says something', () => {
+  const blank = credentialStatementDraft();
+  assert.deepEqual(credentialStatement(blank), {});
+  const draft = {
+    ...blank,
+    summary: ' Listens well. ',
+    skills: 'Listening, Prayer, listening, ',
+    ends: 'months' as const,
+    validMonths: '24',
+    expiresOn: '2020-01-01',
+    signatoryName: 'Miriam Cole',
+  };
+  assert.deepEqual(credentialStatement(draft), {
+    summary: 'Listens well.',
+    skills: ['Listening', 'Prayer'],
+    validMonths: 24,
+    signatoryName: 'Miriam Cole',
+  });
+  assert.deepEqual(
+    Object.values(credentialStatementErrors(draft)).filter(Boolean),
+    [],
+  );
+  const wrong = credentialStatementErrors(
+    {
+      ...blank,
+      skills: Array.from({ length: 13 }, (_, n) => `skill ${n}`).join(','),
+      ends: 'date',
+      expiresOn: '2026-12-29',
+      signatoryTitle: 'Director',
+    },
+    '2026-12-30',
+  );
+  assert.ok(wrong.skills && wrong.expiresOn && wrong.signatoryName);
+  assert.ok(
+    credentialStatementErrors({ ...blank, ends: 'months', validMonths: '1.5' })
+      .validMonths,
   );
 });

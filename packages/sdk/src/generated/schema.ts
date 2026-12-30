@@ -3321,7 +3321,51 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The learner's own certificates and badges, or a child's
+         * @description Without issuerId, everything any school issued to the signed-in person. Reading for a child names the issuer and operation.
+         */
         get: operations["listMySourceBackedCredentials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-learning/credentials/{issuanceId}/name-choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Show or hide the learner's name when an award is checked
+         * @description The learner decides for themself. For a minor, a guardian the school verified for credentials decides. Until then the name does not show.
+         */
+        put: operations["setCredentialNameChoice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/credentials/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check a certificate or badge by its code
+         * @description Current status, issuer, dates and what the award shows. The learner is named only when they or their guardian allow it. Any other code is not found.
+         */
+        get: operations["verifyPublicCredential"];
         put?: never;
         post?: never;
         delete?: never;
@@ -47655,6 +47699,14 @@ export interface operations {
                             state: "draft" | "published" | "retired";
                             authorId: string;
                             approverId: string | null;
+                            summary: string | null;
+                            criteria: string | null;
+                            skills: string[];
+                            signatoryName: string | null;
+                            signatoryTitle: string | null;
+                            validMonths: number | null;
+                            /** Format: date */
+                            expiresOn: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -47791,6 +47843,20 @@ export interface operations {
                     title: string;
                     /** @enum {string} */
                     kind: "completion_certificate" | "digital_badge";
+                    /** @description What the learner did or can do. */
+                    summary?: string | null;
+                    /** @description How it was earned. */
+                    criteria?: string | null;
+                    skills?: string[];
+                    /** @description Months each award lasts after it is issued. Not with expiresOn. */
+                    validMonths?: number | null;
+                    /**
+                     * Format: date
+                     * @description The last day every award is valid. Not with validMonths.
+                     */
+                    expiresOn?: string | null;
+                    signatoryName?: string | null;
+                    signatoryTitle?: string | null;
                     idempotencyKey: string;
                 };
             };
@@ -48690,6 +48756,14 @@ export interface operations {
                             state: "draft" | "published" | "retired";
                             authorId: string;
                             approverId: string | null;
+                            summary: string | null;
+                            criteria: string | null;
+                            skills: string[];
+                            signatoryName: string | null;
+                            signatoryTitle: string | null;
+                            validMonths: number | null;
+                            /** Format: date */
+                            expiresOn: string | null;
                             requiredClassIds: string[];
                             minimumVerifiedMinutes: string | null;
                         }[];
@@ -48830,6 +48904,20 @@ export interface operations {
                     title: string;
                     /** @enum {string} */
                     kind: "completion_certificate" | "digital_badge";
+                    /** @description What the learner did or can do. */
+                    summary?: string | null;
+                    /** @description How it was earned. */
+                    criteria?: string | null;
+                    skills?: string[];
+                    /** @description Months each award lasts after it is issued. Not with expiresOn. */
+                    validMonths?: number | null;
+                    /**
+                     * Format: date
+                     * @description The last day every award is valid. Not with validMonths.
+                     */
+                    expiresOn?: string | null;
+                    signatoryName?: string | null;
+                    signatoryTitle?: string | null;
                     idempotencyKey: string;
                 };
             };
@@ -49837,10 +49925,10 @@ export interface operations {
     };
     listMySourceBackedCredentials: {
         parameters: {
-            query: {
+            query?: {
                 limit?: number;
                 cursor?: string;
-                issuerId: string;
+                issuerId?: string;
                 operationId?: string;
                 /** @description The learner the record is about. A guardian the school has verified names their child. Without it, the signed-in person or the one they act for. */
                 learnerId?: string;
@@ -49887,6 +49975,14 @@ export interface operations {
                             supersedesId: string | null;
                             /** @enum {string} */
                             status: "current" | "expired" | "revoked" | "superseded" | "source_invalid";
+                            verificationCode: string | null;
+                            showsName: boolean;
+                            mayChooseName: boolean;
+                            summary: string | null;
+                            criteria: string | null;
+                            skills: string[];
+                            signatoryName: string | null;
+                            signatoryTitle: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -49943,6 +50039,177 @@ export interface operations {
                                 [key: string]: string[];
                             };
                         };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    setCredentialNameChoice: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                issuanceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    showsName: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        issuanceId: string;
+                        showsName: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    verifyPublicCredential: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        title: string;
+                        /** @enum {string} */
+                        kind: "completion_certificate" | "digital_badge";
+                        /** @enum {string} */
+                        source: "class_completion" | "program_completion" | "verified_activity_time";
+                        issuerName: string;
+                        /** @description Null unless the learner or their guardian shows it. */
+                        recipientName: string | null;
+                        /** Format: date-time */
+                        issuedAt: string;
+                        /** Format: date-time */
+                        expiresAt: string | null;
+                        /** @enum {string} */
+                        status: "current" | "expired" | "revoked" | "superseded" | "source_invalid";
+                        summary: string | null;
+                        criteria: string | null;
+                        skills: string[];
+                        signatoryName: string | null;
+                        signatoryTitle: string | null;
                     };
                 };
             };

@@ -223,6 +223,10 @@ const completionRefusals: readonly (readonly [string, string])[] = [
   ],
   ['completion final grade unmet', 'This learner has no final grade yet.'],
   [
+    'award end date has passed',
+    'The end date of this award has passed. Publish a new version first.',
+  ],
+  [
     'completion policy not adopted for class',
     'The completion policy of this class changed. Refresh and try again.',
   ],

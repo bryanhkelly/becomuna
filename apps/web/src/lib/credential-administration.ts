@@ -8,6 +8,7 @@ import type {
   CredentialIssuance,
   CredentialPermission,
   CredentialScope,
+  CredentialStatement,
   CredentialVersion,
   RequiredClass,
 } from './credential-administration-model.js';
@@ -185,7 +186,7 @@ type Draft = {
   revision: number;
   kind: 'completion_certificate' | 'digital_badge';
   idempotencyKey: string;
-};
+} & CredentialStatement;
 type Evidence = {
   requiredClassIds: string[];
   minimumVerifiedMinutes: number | null;

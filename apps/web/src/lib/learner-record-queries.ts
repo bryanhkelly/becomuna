@@ -35,15 +35,19 @@ export function useReportCardGrades(operationId: string, learnerId: string) {
   );
 }
 
-/** Certificates and badges one organization issued to the learner. */
-export function useLearnerCredentials(
-  issuerId: string,
-  operationId?: string,
-  learnerId?: string,
-) {
+/** A child whose awards a guardian reads, in one program that allows it. */
+export interface ChildCredentialScope {
+  issuerId: string;
+  operationId: string;
+  learnerId: string;
+}
+
+/** The person's own certificates and badges from every school, or a child's
+ * from one program. */
+export function useLearnerCredentials(child?: ChildCredentialScope) {
   const { client, headers, scopeKey } = useScopedSdk();
   return useSdkQuery(
-    `${scopeKey}:credentials:${issuerId}:${operationId ?? ''}:${learnerId ?? ''}`,
+    `${scopeKey}:credentials:${child ? `${child.issuerId}:${child.operationId}:${child.learnerId}` : 'own'}`,
     (signal) =>
       iterateCollection<LearnerCredential>(
         async (cursor) =>
@@ -53,9 +57,7 @@ export function useLearnerCredentials(
               signal,
               params: {
                 query: {
-                  issuerId,
-                  ...(operationId ? { operationId } : {}),
-                  ...(learnerId ? { learnerId } : {}),
+                  ...child,
                   limit: 50,
                   ...(cursor ? { cursor } : {}),
                 },

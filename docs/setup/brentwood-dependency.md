@@ -5,15 +5,15 @@ The web app consumes the immutable tarball `apps/web/vendor/becomuna-brentwood-1
 | Evidence     | Current pin                                                                                            |
 | ------------ | ------------------------------------------------------------------------------------------------------ |
 | Package      | `@becomuna/brentwood@1.0.0-alpha.1`                                                                    |
-| Source       | [`781600dc`](https://github.com/bryanhkelly/brentwood/commit/781600dcf8bf548d7206c4cc5b8c1b400ea3283c) |
-| Verified run | None. This archive was packed locally from a clean commit on Brentwood main. `ciRunId` is null         |
-| SHA-256      | `ad749689a2e9365a2a272cd9fd028af45acc81f768220dfc59edc6efbf9423a4`                                     |
-| Integrity    | `sha512-IATjaH8gOZLvF8WAs6Iq2AlUeCU1v+2jdLpdA6Cd0Lmz9gW6YKBB+guchepFTIKVar2O2MGHzxgl09dj5G3nzA==`      |
-| Node         | `v22.24.0`                                                                                             |
+| Source       | [`50f73295`](https://github.com/bryanhkelly/brentwood/commit/50f7329567802311f893e3b9b639709f90c79b67) |
+| Verified run | None. Packed locally from a clean commit on a Brentwood branch, not main. `ciRunId` is null            |
+| SHA-256      | `e9a837572785c9fa0b8da2917fb2bdb043a0feac5d0cd2911a19f4922140757e`                                     |
+| Integrity    | `sha512-QQqubO7bfN7+gB1XX91G7yIPO/HAoFHknFPu/oEJlMqdMMR7FpkTYtFgdOeBvZk8tx1JeLjNJ0rf62312X0j8Q==`      |
+| Node         | `v24.22.1`                                                                                             |
 
 Pattern-layer page compositions ship from `@becomuna/brentwood/pages`. The package root re-exports `@becomuna/brentwood/core`, `@becomuna/brentwood/patterns`, `@becomuna/brentwood/domain` and `@becomuna/brentwood/analytics`. Becomuna imports those page exports and their types from `/pages`.
 
-This pin is a local pack of a commit that is on Brentwood main. It adds the birth date and parent request steps and username sign-in to `AccountAccessPage`. It is not a Brentwood CI integration-candidate artifact, and it is not whole-system locked. Promoting it to main stays with the integration coordinator. Brentwood size budgets for the whole library, domain and analytics remain open.
+This pin is a local pack of a commit on the Brentwood branch `claude/great-albattani-082n0m`, one commit ahead of Brentwood main. That commit must reach Brentwood main before this pin does. It adds sharing and the name choice to `CredentialWalletPage`, and the award statement, end and signatory fields to `CredentialAdministrationPage`. It is not a Brentwood CI integration-candidate artifact, and it is not whole-system locked. Promoting it to main stays with the integration coordinator. Brentwood size budgets for the whole library, domain and analytics remain open.
 
 ## Subsequent consumer acceptance
 

@@ -32,6 +32,7 @@
     "jose": "6.3.1",
     "pg": "8.23.1",
     "playwright": "1.66.1",
+    "qrcode-generator": "2.0.4",
     "saxes": "6.0.0",
     "zod": "4.6.7"
   },

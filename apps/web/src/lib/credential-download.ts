@@ -7,10 +7,8 @@ import { useScopedSdk } from './use-scoped-sdk.js';
 
 /** Downloads one current credential at a time, checking its integrity. */
 export function useCredentialDownload(
-  issuerId: string,
-  operationId: string | undefined,
   refresh: () => Promise<void>,
-  learnerId?: string,
+  child?: { operationId: string; learnerId: string },
 ) {
   const { client, headers } = useScopedSdk();
   const epoch = useQueryEpoch();
@@ -28,11 +26,10 @@ export function useCredentialDownload(
           {
             headers,
             params: {
-              path: { issuerId, issuanceId: item.id },
-              query: {
-                ...(operationId ? { operationId } : {}),
-                ...(learnerId ? { learnerId } : {}),
-              },
+              path: { issuerId: item.issuerId, issuanceId: item.id },
+              query: child
+                ? { operationId: child.operationId, learnerId: child.learnerId }
+                : {},
             },
           },
         ),

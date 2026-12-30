@@ -93,6 +93,7 @@ PRIVATE_EVIDENCE = {
     "attendance_absence_notices",
     "credential_version_class_requirements",
     "credential_artifact_uploads",
+    "credential_name_choices",
     # Forward 0066 generation accounting: restricted commands only.
     "generation_budgets",
     "generation_executions",
@@ -208,6 +209,7 @@ EXPECTED_TRIGGERS = {
     ("credential_version_class_requirements", "credential_class_requirement_guard"),
     ("credential_versions", "class_award_version_guard"),
     ("credential_issuances", "class_award_issuance_guard"),
+    ("credential_issuances", "credential_issuance_expiry"),
     ("credential_outcome_evidence", "class_award_outcome_pin_guard"),
     ("credential_time_pins", "class_award_time_pin_guard"),
     ("credential_artifacts", "private_credential_artifact_guard"),

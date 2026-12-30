@@ -8,7 +8,12 @@ import {
   uuidSchema,
   learnerIdSchema,
 } from '../../foundation/http.js';
-import { learningProjections } from './contracts.js';
+import {
+  awardTermsInput,
+  credentialNameChoiceSchema,
+  learningProjections,
+  publicCredentialSchema,
+} from './contracts.js';
 import { registerGradebookRoutes } from './gradebook-routes.js';
 import { createLearningService } from './service.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
@@ -269,6 +274,7 @@ export function registerLearningRoutes(
               type: 'string',
               enum: ['completion_certificate', 'digital_badge'],
             },
+            ...awardTermsInput,
             idempotencyKey: idempotency,
           },
         },
@@ -593,6 +599,7 @@ export function registerLearningRoutes(
               type: 'string',
               enum: ['completion_certificate', 'digital_badge'],
             },
+            ...awardTermsInput,
             idempotencyKey: idempotency,
           },
         },
@@ -736,10 +743,12 @@ export function registerLearningRoutes(
       schema: {
         operationId: 'listMySourceBackedCredentials',
         tags: ['Learning'],
+        summary: "The learner's own certificates and badges, or a child's",
+        description:
+          'Without issuerId, everything any school issued to the signed-in person. Reading for a child names the issuer and operation.',
         security: [{ bearerAuth: [] }],
         querystring: {
           ...pageQuerySchema,
-          required: ['issuerId'],
           properties: {
             ...pageQuerySchema.properties,
             issuerId: uuidSchema,
@@ -763,6 +772,70 @@ export function registerLearningRoutes(
         query.issuerId,
         query,
       );
+    },
+  );
+
+  app.put(
+    '/api/v1/my-learning/credentials/:issuanceId/name-choice',
+    {
+      schema: {
+        operationId: 'setCredentialNameChoice',
+        tags: ['Learning'],
+        summary: "Show or hide the learner's name when an award is checked",
+        description:
+          'The learner decides for themself. For a minor, a guardian the school verified for credentials decides. Until then the name does not show.',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['issuanceId'],
+          properties: { issuanceId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['showsName'],
+          properties: { showsName: { type: 'boolean' } },
+        },
+        response: {
+          200: credentialNameChoiceSchema,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.setCredentialNameChoice(
+        bearerCredential(request.headers.authorization),
+        request.params.issuanceId,
+        request.body.showsName,
+      ),
+  );
+
+  app.get(
+    '/api/v1/public/credentials/:code',
+    {
+      schema: {
+        operationId: 'verifyPublicCredential',
+        tags: ['Learning'],
+        summary: 'Check a certificate or badge by its code',
+        description:
+          'Current status, issuer, dates and what the award shows. The learner is named only when they or their guardian allow it. Any other code is not found.',
+        security: [],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['code'],
+          properties: { code: { type: 'string' } },
+        },
+        response: { 200: publicCredentialSchema, 404: errorSchema },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.publicCredential(request.params.code);
     },
   );
 

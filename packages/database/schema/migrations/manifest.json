@@ -2581,6 +2581,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0253-study-group-policy-text and recorded its artifact checksum",
       "skippedMessage": "skipped 0253-study-group-policy-text; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0254-credential-verification",
+      "sql": "0254-credential-verification.sql",
+      "modelSha256": "9a611e750e9394d8e4db258971116d63a1cc1560164acfea3a1aa9f231b192cc",
+      "schemaSha256": "404e06e393033c32c789eafc142e40d30c91b9cfa2f4116623dd663fca4d934a",
+      "artifact": "../forward/0254-credential-verification.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0254-credential-verification and recorded its artifact checksum",
+      "skippedMessage": "skipped 0254-credential-verification; recorded checksum matches the forward artifact"
     }
   ]
 }

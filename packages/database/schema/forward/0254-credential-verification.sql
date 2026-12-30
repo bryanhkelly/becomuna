@@ -1,0 +1,483 @@
+-- Certificates and badges people can check and share.
+--
+-- An award says what it shows, how it was earned, who signs it and when it
+-- ends. Anyone holding its code can check it without signing in. The learner's
+-- name stays off that page until they allow it; for a minor, a guardian the
+-- school verified for credentials decides.
+--
+-- The API goes first and answers without these until this is applied.
+
+-- 1. What an award says ------------------------------------------------------
+-- Part of the version, so the approver sees it and publication freezes it
+-- (guard_class_award_version compares every column).
+ALTER TABLE public.credential_versions
+  ADD COLUMN IF NOT EXISTS summary text,
+  ADD COLUMN IF NOT EXISTS criteria text,
+  ADD COLUMN IF NOT EXISTS skills text[],
+  ADD COLUMN IF NOT EXISTS valid_months integer,
+  ADD COLUMN IF NOT EXISTS expires_on date,
+  ADD COLUMN IF NOT EXISTS signatory_name text,
+  ADD COLUMN IF NOT EXISTS signatory_title text;
+ALTER TABLE public.credential_versions DROP CONSTRAINT IF EXISTS credential_versions_public_text;
+ALTER TABLE public.credential_versions ADD CONSTRAINT credential_versions_public_text
+  CHECK ((summary IS NULL OR char_length(summary) BETWEEN 1 AND 600) AND (criteria IS NULL OR char_length(criteria) BETWEEN 1 AND 1000));
+ALTER TABLE public.credential_versions DROP CONSTRAINT IF EXISTS credential_versions_skills;
+ALTER TABLE public.credential_versions ADD CONSTRAINT credential_versions_skills
+  CHECK (skills IS NULL OR (cardinality(skills) BETWEEN 1 AND 12 AND array_position(skills, NULL) IS NULL AND char_length(array_to_string(skills, '')) BETWEEN 1 AND 720));
+ALTER TABLE public.credential_versions DROP CONSTRAINT IF EXISTS credential_versions_expiry_rule;
+ALTER TABLE public.credential_versions ADD CONSTRAINT credential_versions_expiry_rule
+  CHECK (num_nonnulls(valid_months, expires_on) <= 1 AND (valid_months IS NULL OR valid_months BETWEEN 1 AND 120));
+ALTER TABLE public.credential_versions DROP CONSTRAINT IF EXISTS credential_versions_signatory;
+ALTER TABLE public.credential_versions ADD CONSTRAINT credential_versions_signatory
+  CHECK ((signatory_name IS NULL OR char_length(signatory_name) BETWEEN 1 AND 120) AND (signatory_title IS NULL OR (signatory_name IS NOT NULL AND char_length(signatory_title) BETWEEN 1 AND 120)));
+
+-- The commands and lists as before, with the new columns. The earlier draft
+-- signatures stay for the API already running.
+CREATE FUNCTION becomuna_auth.create_class_award_draft(
+  p_session uuid,p_digest text,p_class uuid,p_definition uuid,p_version uuid,
+  p_revision integer,p_title text,p_kind text,
+  p_summary text,p_criteria text,p_skills text[],p_valid_months integer,p_expires_on date,p_signatory_name text,p_signatory_title text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE actor_id uuid; dep public.deployments%ROWTYPE; cls public.classes%ROWTYPE;
+  issuer uuid; def public.credential_definitions%ROWTYPE; ver public.credential_versions%ROWTYPE;
+BEGIN
+  SELECT * INTO cls FROM public.classes WHERE id=p_class;
+  SELECT * INTO dep FROM public.deployments WHERE id=cls.deployment_id;
+  IF dep.id IS NULL THEN RAISE EXCEPTION 'award not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+  actor_id:=becomuna_auth.require_operation_actor(p_session,p_digest,dep.operation_id,dep.id,cls.id,'author_learning_credential');
+  SELECT operator_id INTO issuer FROM public.operations WHERE id=dep.operation_id;
+  IF p_definition IS NULL OR p_version IS NULL OR p_revision IS NULL OR p_revision<1
+     OR p_title IS NULL OR char_length(btrim(p_title)) NOT BETWEEN 1 AND 200
+     OR p_kind IS NULL OR p_kind NOT IN ('completion_certificate','digital_badge') THEN
+    RAISE EXCEPTION 'invalid award definition' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('class-award:'||p_definition::text,0));
+  SELECT * INTO def FROM public.credential_definitions WHERE id=p_definition FOR UPDATE;
+  IF def.id IS NULL THEN
+    IF p_revision<>1 THEN RAISE EXCEPTION 'first award version must be revision one' USING ERRCODE='check_violation'; END IF;
+    INSERT INTO public.credential_definitions(id,issuer_id,title) VALUES(p_definition,issuer,btrim(p_title));
+  ELSIF def.issuer_id<>issuer OR def.title<>btrim(p_title)
+    OR NOT EXISTS(SELECT 1 FROM public.credential_versions v
+                  WHERE v.definition_id=def.id AND v.award_class_id=p_class AND v.award_kind=p_kind)
+    OR EXISTS(SELECT 1 FROM public.credential_versions v
+              WHERE v.definition_id=def.id AND
+                (v.award_class_id IS DISTINCT FROM p_class OR v.award_kind IS DISTINCT FROM p_kind)) THEN
+    RAISE EXCEPTION 'award definition not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT * INTO ver FROM public.credential_versions WHERE id=p_version;
+  IF FOUND THEN
+    IF ver.definition_id IS DISTINCT FROM p_definition OR ver.revision IS DISTINCT FROM p_revision
+      OR ver.award_kind IS DISTINCT FROM p_kind OR ver.award_class_id IS DISTINCT FROM p_class
+      OR ver.award_author_id IS DISTINCT FROM actor_id
+      OR (ver.summary,ver.criteria,ver.skills,ver.valid_months,ver.expires_on,ver.signatory_name,ver.signatory_title)
+      IS DISTINCT FROM (p_summary,p_criteria,p_skills,p_valid_months,p_expires_on,p_signatory_name,p_signatory_title) THEN
+      RAISE EXCEPTION 'award draft replay conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN p_version;
+  END IF;
+  IF p_revision<>(SELECT coalesce(max(v.revision),0)+1 FROM public.credential_versions v WHERE v.definition_id=p_definition) THEN
+    RAISE EXCEPTION 'award revision must advance' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO public.credential_versions(id,definition_id,revision,requires_completion,requirements,state,
+    award_kind,award_class_id,award_author_id,summary,criteria,skills,valid_months,expires_on,signatory_name,signatory_title)
+  VALUES(p_version,p_definition,p_revision,true,'{}','draft',p_kind,p_class,actor_id,p_summary,p_criteria,p_skills,p_valid_months,p_expires_on,p_signatory_name,p_signatory_title);
+  INSERT INTO public.audit_events(id,actor_id,action,object_type,object_id,occurred_at,details,auth_session_id)
+  VALUES(gen_random_uuid(),actor_id,'credential.draft','credential_version',p_version,now(),'{}',p_session);
+  RETURN p_version;
+END $$;
+CREATE OR REPLACE FUNCTION becomuna_auth.create_class_award_draft(
+  p_session uuid,p_digest text,p_class uuid,p_definition uuid,p_version uuid,
+  p_revision integer,p_title text,p_kind text
+) RETURNS uuid LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT becomuna_auth.create_class_award_draft(p_session,p_digest,p_class,p_definition,p_version,
+    p_revision,p_title,p_kind,NULL,NULL,NULL,NULL,NULL,NULL,NULL)
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.create_class_award_draft(uuid,text,uuid,uuid,uuid,integer,text,text,text,text,text[],integer,date,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.create_class_award_draft(uuid,text,uuid,uuid,uuid,integer,text,text,text,text,text[],integer,date,text,text) TO becomuna_app;
+
+CREATE FUNCTION becomuna_auth.create_deployment_award_draft(
+ p_session uuid,p_digest text,p_deployment uuid,p_definition uuid,p_version uuid,p_revision integer,
+ p_title text,p_kind text,p_classes uuid[],p_minimum_minutes numeric,
+ p_summary text,p_criteria text,p_skills text[],p_valid_months integer,p_expires_on date,p_signatory_name text,p_signatory_title text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE actor_id uuid; issuer uuid; def public.credential_definitions%ROWTYPE;
+ ver public.credential_versions%ROWTYPE; actual uuid[]; requested uuid[];
+BEGIN
+ PERFORM becomuna_auth.deployment_award_command_scope(p_session,p_digest,p_deployment,'author_learning_credential');
+ actor_id:=becomuna_auth.actor();
+ SELECT o.operator_id INTO STRICT issuer FROM public.deployments d JOIN public.operations o ON o.id=d.operation_id WHERE d.id=p_deployment;
+ IF p_definition IS NULL OR p_version IS NULL OR p_revision IS NULL OR p_revision<1
+ OR p_title IS NULL OR char_length(btrim(p_title)) NOT BETWEEN 1 AND 200
+ OR p_kind IS NULL OR p_kind NOT IN ('completion_certificate','digital_badge')
+ OR p_classes IS NULL OR cardinality(p_classes) NOT BETWEEN 1 AND 200
+ OR array_position(p_classes,NULL::uuid) IS NOT NULL
+ OR (p_minimum_minutes IS NOT NULL AND (p_minimum_minutes<=0 OR p_minimum_minutes>1000000
+   OR p_minimum_minutes<>round(p_minimum_minutes,6))) THEN
+  RAISE EXCEPTION 'invalid deployment award definition' USING ERRCODE='check_violation';
+ END IF;
+ SELECT array_agg(DISTINCT x ORDER BY x) INTO requested FROM unnest(p_classes) AS t(x);
+ IF cardinality(requested)<>cardinality(p_classes) OR EXISTS (
+  SELECT 1 FROM unnest(requested) x WHERE NOT EXISTS(
+   SELECT 1 FROM public.classes c WHERE c.id=x AND c.deployment_id=p_deployment AND c.state<>'cancelled')
+ ) THEN RAISE EXCEPTION 'award Class requirements invalid' USING ERRCODE='check_violation'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('class-award:'||p_definition::text,0));
+ SELECT * INTO def FROM public.credential_definitions WHERE id=p_definition FOR UPDATE;
+ IF def.id IS NULL THEN
+  IF p_revision<>1 THEN RAISE EXCEPTION 'first award version must be revision one' USING ERRCODE='check_violation'; END IF;
+  INSERT INTO public.credential_definitions(id,issuer_id,title) VALUES(p_definition,issuer,btrim(p_title));
+ ELSIF def.issuer_id<>issuer OR def.title<>btrim(p_title)
+ OR NOT EXISTS(SELECT 1 FROM public.credential_versions v WHERE v.definition_id=def.id AND v.award_deployment_id=p_deployment AND v.award_kind=p_kind)
+ OR EXISTS(SELECT 1 FROM public.credential_versions v WHERE v.definition_id=def.id AND
+  (v.award_deployment_id IS DISTINCT FROM p_deployment OR v.award_kind IS DISTINCT FROM p_kind)) THEN
+  RAISE EXCEPTION 'award definition unavailable' USING ERRCODE='insufficient_privilege';
+ END IF;
+ SELECT * INTO ver FROM public.credential_versions WHERE id=p_version;
+ IF FOUND THEN
+  SELECT array_agg(r.class_id ORDER BY r.class_id) INTO actual
+  FROM public.credential_version_class_requirements r WHERE r.credential_version_id=p_version;
+  IF ver.definition_id IS DISTINCT FROM p_definition OR ver.revision IS DISTINCT FROM p_revision
+  OR ver.award_deployment_id IS DISTINCT FROM p_deployment OR ver.award_kind IS DISTINCT FROM p_kind
+  OR ver.award_author_id IS DISTINCT FROM actor_id OR ver.minimum_verified_minutes IS DISTINCT FROM p_minimum_minutes
+  OR actual IS DISTINCT FROM requested
+  OR (ver.summary,ver.criteria,ver.skills,ver.valid_months,ver.expires_on,ver.signatory_name,ver.signatory_title)
+      IS DISTINCT FROM (p_summary,p_criteria,p_skills,p_valid_months,p_expires_on,p_signatory_name,p_signatory_title) THEN RAISE EXCEPTION 'award draft replay conflict' USING ERRCODE='unique_violation'; END IF;
+  RETURN p_version;
+ END IF;
+ IF p_revision<>(SELECT coalesce(max(v.revision),0)+1 FROM public.credential_versions v WHERE v.definition_id=p_definition) THEN
+  RAISE EXCEPTION 'award revision must advance' USING ERRCODE='check_violation';
+ END IF;
+ INSERT INTO public.credential_versions(id,definition_id,revision,requires_completion,requirements,state,
+ award_kind,award_deployment_id,award_author_id,minimum_verified_minutes,
+ summary,criteria,skills,valid_months,expires_on,signatory_name,signatory_title)
+ VALUES(p_version,p_definition,p_revision,p_minimum_minutes IS NULL,'{}','draft',
+ p_kind,p_deployment,actor_id,p_minimum_minutes,
+ p_summary,p_criteria,p_skills,p_valid_months,p_expires_on,p_signatory_name,p_signatory_title);
+ INSERT INTO public.credential_version_class_requirements(credential_version_id,class_id)
+ SELECT p_version,x FROM unnest(requested) AS t(x);
+ INSERT INTO public.audit_events(id,actor_id,action,object_type,object_id,occurred_at,details,auth_session_id)
+ VALUES(gen_random_uuid(),actor_id,'credential.draft','credential_version',p_version,now(),'{}',p_session);
+ RETURN p_version;
+END $$;
+CREATE OR REPLACE FUNCTION becomuna_auth.create_deployment_award_draft(
+ p_session uuid,p_digest text,p_deployment uuid,p_definition uuid,p_version uuid,p_revision integer,
+ p_title text,p_kind text,p_classes uuid[],p_minimum_minutes numeric
+) RETURNS uuid LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT becomuna_auth.create_deployment_award_draft(p_session,p_digest,p_deployment,p_definition,p_version,
+    p_revision,p_title,p_kind,p_classes,p_minimum_minutes,NULL,NULL,NULL,NULL,NULL,NULL,NULL)
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.create_deployment_award_draft(uuid,text,uuid,uuid,uuid,integer,text,text,uuid[],numeric,text,text,text[],integer,date,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.create_deployment_award_draft(uuid,text,uuid,uuid,uuid,integer,text,text,uuid[],numeric,text,text,text[],integer,date,text,text) TO becomuna_app;
+
+DROP FUNCTION becomuna_auth.class_award_versions(uuid,text,uuid,text,integer,uuid);
+CREATE FUNCTION becomuna_auth.class_award_versions(
+  p_session uuid,p_digest text,p_class uuid,p_permission text,p_limit integer,p_after uuid
+) RETURNS TABLE(version_id uuid,definition_id uuid,title text,kind text,revision integer,state text,author_id uuid,approver_id uuid,
+ summary text,criteria text,skills text[],valid_months integer,expires_on text,signatory_name text,signatory_title text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.class_award_command_scope(p_session,p_digest,p_class,p_permission);
+  RETURN QUERY SELECT v.id,d.id,d.title,v.award_kind,v.revision,v.state,v.award_author_id,v.award_approver_id,
+  v.summary,v.criteria,v.skills,v.valid_months,v.expires_on::text,v.signatory_name,v.signatory_title
+  FROM public.credential_versions v JOIN public.credential_definitions d ON d.id=v.definition_id
+  WHERE v.award_class_id=p_class AND v.award_kind IS NOT NULL
+    AND (p_after IS NULL OR v.id>p_after)
+  ORDER BY v.id LIMIT greatest(1,least(coalesce(p_limit,50),101));
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.class_award_versions(uuid,text,uuid,text,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.class_award_versions(uuid,text,uuid,text,integer,uuid) TO becomuna_app;
+
+DROP FUNCTION becomuna_auth.deployment_award_versions(uuid,text,uuid,text,integer,uuid);
+CREATE FUNCTION becomuna_auth.deployment_award_versions(
+ p_session uuid,p_digest text,p_deployment uuid,p_permission text,p_limit integer,p_after uuid
+) RETURNS TABLE(version_id uuid,definition_id uuid,title text,kind text,revision integer,state text,author_id uuid,
+ approver_id uuid,required_class_ids uuid[],minimum_minutes text,
+ summary text,criteria text,skills text[],valid_months integer,expires_on text,signatory_name text,signatory_title text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ PERFORM becomuna_auth.deployment_award_command_scope(p_session,p_digest,p_deployment,p_permission);
+ RETURN QUERY SELECT v.id,d.id,d.title,v.award_kind,v.revision,v.state,v.award_author_id,v.award_approver_id,
+  ARRAY(SELECT r.class_id FROM public.credential_version_class_requirements r WHERE r.credential_version_id=v.id ORDER BY r.class_id),
+  v.minimum_verified_minutes::text,
+  v.summary,v.criteria,v.skills,v.valid_months,v.expires_on::text,v.signatory_name,v.signatory_title
+ FROM public.credential_versions v JOIN public.credential_definitions d ON d.id=v.definition_id
+ WHERE v.award_deployment_id=p_deployment AND v.award_kind IS NOT NULL AND (p_after IS NULL OR v.id>p_after)
+ ORDER BY v.id LIMIT greatest(1,least(coalesce(p_limit,50),101));
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.deployment_award_versions(uuid,text,uuid,text,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.deployment_award_versions(uuid,text,uuid,text,integer,uuid) TO becomuna_app;
+
+-- 2. When an award ends ------------------------------------------------------
+-- Every way of issuing inserts here, so the rule is set once.
+CREATE FUNCTION becomuna_auth.set_award_expiry() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE ver public.credential_versions%ROWTYPE;
+BEGIN
+  SELECT * INTO ver FROM public.credential_versions WHERE id=NEW.credential_version_id;
+  IF ver.valid_months IS NOT NULL THEN
+    NEW.expires_at:=((NEW.issued_at AT TIME ZONE 'UTC')+make_interval(months=>ver.valid_months)) AT TIME ZONE 'UTC';
+  ELSIF ver.expires_on IS NOT NULL THEN
+    NEW.expires_at:=(ver.expires_on+time '23:59:59') AT TIME ZONE 'UTC';
+    IF NEW.expires_at<=NEW.issued_at THEN
+      RAISE EXCEPTION 'award end date has passed' USING ERRCODE='check_violation';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.set_award_expiry() FROM PUBLIC,becomuna_app;
+CREATE TRIGGER credential_issuance_expiry BEFORE INSERT ON public.credential_issuances
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.set_award_expiry();
+
+-- 3. Whose name shows --------------------------------------------------------
+CREATE TABLE public.credential_name_choices (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  issuance_id uuid NOT NULL REFERENCES public.credential_issuances(id),
+  shows_name boolean NOT NULL,
+  decided_by uuid NOT NULL REFERENCES public.persons(id),
+  decided_at timestamptz NOT NULL,
+  UNIQUE (issuance_id)
+);
+CREATE INDEX credential_name_choices_decided_by ON public.credential_name_choices(decided_by);
+ALTER TABLE public.credential_name_choices ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.credential_name_choices FROM PUBLIC,becomuna_app;
+
+-- A birth date under 18 anywhere decides it. Without any birth date, someone
+-- who has a verified guardian is treated as a minor.
+CREATE FUNCTION becomuna_auth.credential_recipient_minor(p_person uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT becomuna_auth.declared_minor(p_person)
+    OR EXISTS (SELECT 1 FROM person_operation_profiles pp WHERE pp.person_id=p_person
+      AND pp.birth_date>current_date-interval '18 years')
+    OR (EXISTS (SELECT 1 FROM guardian_authorities ga WHERE ga.dependent_id=p_person
+        AND ga.revoked_at IS NULL AND ga.valid_from<=now() AND (ga.valid_to IS NULL OR ga.valid_to>now()))
+      AND NOT EXISTS (SELECT 1 FROM person_operation_profiles pp WHERE pp.person_id=p_person AND pp.birth_date IS NOT NULL)
+      AND NOT EXISTS (SELECT 1 FROM declared_birth_dates b WHERE b.person_id=p_person))
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.credential_recipient_minor(uuid) FROM PUBLIC;
+
+CREATE FUNCTION becomuna_auth.may_choose_credential_name(p_issuance uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT coalesce((SELECT CASE WHEN becomuna_auth.credential_recipient_minor(i.person_id)
+      THEN becomuna_auth.can_guardian_read_achievement(i.person_id,d.operation_id,'credentials')
+      ELSE i.person_id=becomuna_auth.actor() END
+    FROM credential_issuances i JOIN credential_versions v ON v.id=i.credential_version_id
+    LEFT JOIN classes c ON c.id=v.award_class_id
+    JOIN deployments d ON d.id=coalesce(v.award_deployment_id,c.deployment_id)
+    WHERE i.id=p_issuance AND v.award_kind IS NOT NULL),false)
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.may_choose_credential_name(uuid) FROM PUBLIC;
+
+-- A minor's own choice never counts, even one made before the school knew.
+CREATE FUNCTION becomuna_auth.credential_shows_name(p_issuance uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT coalesce((SELECT n.shows_name AND (n.decided_by<>i.person_id
+      OR NOT becomuna_auth.credential_recipient_minor(i.person_id))
+    FROM credential_name_choices n JOIN credential_issuances i ON i.id=n.issuance_id
+    WHERE n.issuance_id=p_issuance),false)
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.credential_shows_name(uuid) FROM PUBLIC;
+
+CREATE FUNCTION becomuna_auth.set_credential_name_choice(
+  p_session uuid,p_digest text,p_issuance uuid,p_shows_name boolean
+) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; current_choice boolean;
+BEGIN
+  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM 1 FROM credential_issuances WHERE id=p_issuance FOR UPDATE;
+  IF p_shows_name IS NULL OR NOT becomuna_auth.may_choose_credential_name(p_issuance) THEN
+    RAISE EXCEPTION 'credential name choice unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT n.shows_name INTO current_choice FROM credential_name_choices n
+    WHERE n.issuance_id=p_issuance AND n.decided_by=actor_id;
+  IF current_choice IS NOT DISTINCT FROM p_shows_name THEN RETURN p_shows_name; END IF;
+  INSERT INTO credential_name_choices(id,issuance_id,shows_name,decided_by,decided_at)
+  VALUES(gen_random_uuid(),p_issuance,p_shows_name,actor_id,now())
+  ON CONFLICT (issuance_id) DO UPDATE SET shows_name=EXCLUDED.shows_name,
+    decided_by=EXCLUDED.decided_by,decided_at=EXCLUDED.decided_at;
+  INSERT INTO audit_events(id,actor_id,action,object_type,object_id,occurred_at,details,auth_session_id)
+  VALUES(gen_random_uuid(),actor_id,'credential.name_choice','credential_issuance',p_issuance,now(),
+    jsonb_build_object('showsName',p_shows_name),p_session);
+  RETURN p_shows_name;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.set_credential_name_choice(uuid,text,uuid,boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.set_credential_name_choice(uuid,text,uuid,boolean) TO becomuna_app;
+
+-- 4. One status, for the holder and for anyone checking ------------------------
+CREATE FUNCTION becomuna_auth.credential_status(p_issuance uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT
+    CASE
+      WHEN i.revoked_at IS NOT NULL THEN 'revoked'
+      WHEN EXISTS (SELECT 1 FROM public.credential_issuances n
+                   WHERE n.supersedes_id=i.id) THEN 'superseded'
+      WHEN i.expires_at IS NOT NULL AND i.expires_at<=transaction_timestamp()
+        THEN 'expired'
+      WHEN v.state NOT IN ('published','retired') OR d.issuer_id<>i.issuer_id
+        THEN 'source_invalid'
+      WHEN v.requires_completion AND NOT EXISTS (
+        SELECT 1 FROM public.credential_outcome_evidence pin
+        JOIN public.class_outcomes o ON o.id=pin.outcome_id
+        JOIN public.class_enrollments ce ON ce.id=o.class_enrollment_id
+        JOIN public.operations op ON op.id=ce.operation_id
+        WHERE pin.issuance_id=i.id AND ce.person_id=i.person_id
+          AND op.operator_id=i.issuer_id AND o.kind='completion'
+          AND (v.award_class_id IS NULL OR ce.class_id=v.award_class_id)
+          AND o.is_current AND o.completion_policy_version_id IS NOT NULL
+          AND ce.state='completed' AND o.decided_at<=i.issued_at
+      ) THEN 'source_invalid'
+      WHEN v.award_deployment_id IS NOT NULL AND (
+        NOT EXISTS (SELECT 1 FROM public.enrollments e WHERE e.id=i.award_enrollment_id
+          AND e.person_id=i.person_id AND e.deployment_id=v.award_deployment_id
+          AND e.state IN ('active','completed'))
+        OR NOT EXISTS(SELECT 1 FROM public.credential_version_class_requirements r WHERE r.credential_version_id=v.id)
+        OR (v.requires_completion AND EXISTS (
+          SELECT 1 FROM public.credential_version_class_requirements r
+          WHERE r.credential_version_id=v.id AND NOT EXISTS (
+            SELECT 1 FROM public.credential_outcome_evidence pin
+            JOIN public.class_outcomes o ON o.id=pin.outcome_id
+            JOIN public.class_enrollments ce ON ce.id=o.class_enrollment_id
+            WHERE pin.issuance_id=i.id AND ce.enrollment_id=i.award_enrollment_id
+              AND ce.class_id=r.class_id AND ce.state='completed' AND o.kind='completion'
+              AND o.is_current AND o.completion_policy_version_id IS NOT NULL
+              AND o.decided_at<=i.issued_at
+          )
+        ))
+        OR EXISTS (SELECT 1 FROM public.credential_outcome_evidence pin
+          JOIN public.class_outcomes o ON o.id=pin.outcome_id
+          JOIN public.class_enrollments ce ON ce.id=o.class_enrollment_id
+          WHERE pin.issuance_id=i.id AND (
+            NOT v.requires_completion OR ce.enrollment_id IS DISTINCT FROM i.award_enrollment_id
+            OR NOT EXISTS (SELECT 1 FROM public.credential_version_class_requirements r
+              WHERE r.credential_version_id=v.id AND r.class_id=ce.class_id)
+          ))
+        OR EXISTS (SELECT 1 FROM public.credential_time_pins pin
+          JOIN public.verified_learning_time vt ON vt.id=pin.verified_time_id
+          WHERE pin.issuance_id=i.id AND (
+            v.requires_completion OR vt.enrollment_id IS DISTINCT FROM i.award_enrollment_id
+            OR vt.verified_by IN (i.issued_by,i.person_id)
+            OR NOT EXISTS (SELECT 1 FROM public.class_enrollments ce
+              JOIN public.credential_version_class_requirements r ON r.class_id=ce.class_id
+              WHERE ce.id=vt.class_enrollment_id AND r.credential_version_id=v.id
+                AND ce.enrollment_id=i.award_enrollment_id)
+          ))
+      ) THEN 'source_invalid'
+      WHEN v.award_kind IS NOT NULL AND (i.snapshot->>'kind' IS DISTINCT FROM v.award_kind
+        OR nullif(i.snapshot->>'title','') IS NULL OR nullif(i.snapshot->>'issuerName','') IS NULL
+        OR nullif(i.snapshot->>'recipientName','') IS NULL OR nullif(i.snapshot->>'classTitle','') IS NULL)
+        THEN 'source_invalid'
+      WHEN EXISTS (
+        SELECT 1 FROM public.credential_outcome_evidence pin
+        JOIN public.class_outcomes o ON o.id=pin.outcome_id
+        JOIN public.class_enrollments ce ON ce.id=o.class_enrollment_id
+        JOIN public.operations op ON op.id=ce.operation_id
+        WHERE pin.issuance_id=i.id AND (
+          NOT o.is_current OR ce.person_id<>i.person_id
+          OR op.operator_id<>i.issuer_id OR o.decided_at>i.issued_at
+        )
+      ) THEN 'source_invalid'
+      WHEN EXISTS (
+        SELECT 1 FROM public.credential_time_pins pin
+        JOIN public.verified_learning_time vt ON vt.id=pin.verified_time_id
+        JOIN public.enrollments e ON e.id=vt.enrollment_id
+        JOIN public.deployments dep ON dep.id=e.deployment_id
+        JOIN public.operations op ON op.id=dep.operation_id
+        WHERE pin.issuance_id=i.id AND (
+          NOT vt.is_current OR vt.decision<>'verified'
+          OR e.person_id<>i.person_id OR op.operator_id<>i.issuer_id
+          OR vt.verified_at>i.issued_at
+        )
+      ) THEN 'source_invalid'
+      WHEN NOT v.requires_completion AND NOT EXISTS (
+        SELECT 1 FROM public.credential_time_pins pin WHERE pin.issuance_id=i.id
+      ) THEN 'source_invalid'
+      WHEN v.minimum_verified_minutes IS NOT NULL AND (
+        SELECT coalesce(sum(vt.minutes),0)
+        FROM public.verified_learning_time vt
+        WHERE vt.id IN (SELECT pin.verified_time_id FROM public.credential_time_pins pin
+                        WHERE pin.issuance_id=i.id)
+      )<v.minimum_verified_minutes THEN 'source_invalid'
+      ELSE 'current'
+    END
+  FROM public.credential_issuances i
+  JOIN public.credential_versions v ON v.id=i.credential_version_id
+  JOIN public.credential_definitions d ON d.id=v.definition_id
+  WHERE i.id=p_issuance
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.credential_status(uuid) FROM PUBLIC;
+
+-- Without an issuer, people read everything issued to them, from any school.
+DROP FUNCTION becomuna_auth.my_source_backed_credentials(uuid,integer,uuid,uuid,uuid,uuid);
+CREATE FUNCTION becomuna_auth.my_source_backed_credentials(
+  p_issuer uuid, p_limit integer DEFAULT 50, p_after uuid DEFAULT NULL,
+  p_issuance uuid DEFAULT NULL,p_recipient uuid DEFAULT NULL,p_operation uuid DEFAULT NULL
+) RETURNS TABLE(
+  issuance_id uuid, credential_version_id uuid, person_id uuid,
+  issuer_id uuid, issued_at timestamptz, expires_at timestamptz,
+  revoked_at timestamptz, supersedes_id uuid, status text,
+  award_kind text, title text, class_id uuid, issuer_name text, class_title text, recipient_name text,
+  deployment_id uuid, award_source text, verified_minutes text,
+  verification_code text, shows_name boolean, may_choose_name boolean,
+  summary text, criteria text, skills text[], signatory_name text, signatory_title text
+)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $credential_status$
+  SELECT i.id,i.credential_version_id,i.person_id,i.issuer_id,
+    i.issued_at,i.expires_at,i.revoked_at,i.supersedes_id,
+    becomuna_auth.credential_status(i.id),
+    v.award_kind, i.snapshot->>'title', v.award_class_id,
+    i.snapshot->>'issuerName', i.snapshot->>'classTitle', i.snapshot->>'recipientName',
+    v.award_deployment_id,
+    CASE WHEN v.award_class_id IS NOT NULL THEN 'class_completion'
+         WHEN v.award_deployment_id IS NOT NULL AND v.requires_completion THEN 'program_completion'
+         WHEN v.award_deployment_id IS NOT NULL THEN 'verified_activity_time' END,
+    i.snapshot->>'verifiedMinutes',
+    CASE WHEN v.award_kind IS NOT NULL THEN i.verification_code END,
+    becomuna_auth.credential_shows_name(i.id), becomuna_auth.may_choose_credential_name(i.id),
+    v.summary, v.criteria, v.skills, v.signatory_name, v.signatory_title
+  FROM public.credential_issuances i
+  JOIN public.credential_versions v ON v.id=i.credential_version_id
+  JOIN public.credential_definitions d ON d.id=v.definition_id
+  WHERE becomuna_auth.actor() IS NOT NULL
+    AND i.person_id=coalesce(p_recipient,becomuna_auth.actor())
+    AND (i.person_id=becomuna_auth.actor() OR (
+      v.award_kind IS NOT NULL AND p_operation IS NOT NULL
+      AND EXISTS (SELECT 1 FROM public.deployments dp WHERE dp.operation_id=p_operation
+          AND (dp.id=v.award_deployment_id OR EXISTS (SELECT 1 FROM public.classes cl WHERE cl.id=v.award_class_id AND cl.deployment_id=dp.id)))
+      AND becomuna_auth.can_guardian_read_achievement(i.person_id,p_operation,'credentials')
+    ))
+    AND (p_operation IS NULL OR EXISTS (
+      SELECT 1 FROM public.deployments dp WHERE dp.operation_id=p_operation
+        AND (dp.id=v.award_deployment_id OR EXISTS (SELECT 1 FROM public.classes cl WHERE cl.id=v.award_class_id AND cl.deployment_id=dp.id))
+    ))
+    AND (i.issuer_id=p_issuer OR (p_issuer IS NULL AND i.person_id=becomuna_auth.actor()))
+    AND i.issued_at<=transaction_timestamp()
+    AND (v.requires_completion OR v.minimum_verified_minutes IS NOT NULL)
+    AND (p_after IS NULL OR i.id>p_after)
+    AND (p_issuance IS NULL OR i.id=p_issuance)
+  ORDER BY i.id
+  LIMIT greatest(1,least(coalesce(p_limit,50),101))
+$credential_status$;
+REVOKE ALL ON FUNCTION becomuna_auth.my_source_backed_credentials(uuid,integer,uuid,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_source_backed_credentials(uuid,integer,uuid,uuid,uuid,uuid) TO becomuna_app;
+
+-- The code is the only authority. It says nothing about the class, the site,
+-- results or other awards, and never why an award was withdrawn.
+CREATE FUNCTION becomuna_auth.verify_credential(p_code text) RETURNS TABLE(
+  title text,kind text,award_source text,issuer_name text,recipient_name text,
+  issued_at timestamptz,expires_at timestamptz,status text,
+  summary text,criteria text,skills text[],signatory_name text,signatory_title text
+) LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT i.snapshot->>'title',v.award_kind,
+    CASE WHEN v.award_class_id IS NOT NULL THEN 'class_completion'
+      WHEN v.requires_completion THEN 'program_completion' ELSE 'verified_activity_time' END,
+    i.snapshot->>'issuerName',
+    CASE WHEN s.status IN ('current','expired') AND becomuna_auth.credential_shows_name(i.id)
+      THEN i.snapshot->>'recipientName' END,
+    i.issued_at,i.expires_at,s.status,v.summary,v.criteria,v.skills,v.signatory_name,v.signatory_title
+  FROM credential_issuances i JOIN credential_versions v ON v.id=i.credential_version_id
+  CROSS JOIN LATERAL (SELECT becomuna_auth.credential_status(i.id) AS status) s
+  WHERE i.verification_code=p_code AND v.award_kind IS NOT NULL AND i.issued_at<=now()
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.verify_credential(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.verify_credential(text) TO becomuna_app;

@@ -19,6 +19,78 @@ const awardKind = {
   enum: ['completion_certificate', 'digital_badge'],
 } as const;
 
+/** What an award says to anyone who checks it, frozen when it is approved. */
+const awardStatement = {
+  summary: nullableText,
+  criteria: nullableText,
+  skills: { type: 'array', items: text },
+  signatoryName: nullableText,
+  signatoryTitle: nullableText,
+} as const;
+const awardTerms = {
+  ...awardStatement,
+  validMonths: { ...integer, nullable: true },
+  expiresOn: { type: 'string', format: 'date', nullable: true },
+} as const;
+
+const statementText = (maxLength: number) =>
+  ({ type: 'string', maxLength, nullable: true }) as const;
+
+export const awardTermsInput = {
+  summary: {
+    ...statementText(600),
+    description: 'What the learner did or can do.',
+  },
+  criteria: { ...statementText(1000), description: 'How it was earned.' },
+  skills: {
+    type: 'array',
+    maxItems: 12,
+    items: { type: 'string', minLength: 1, maxLength: 60, pattern: '\\S' },
+  },
+  validMonths: {
+    type: 'integer',
+    minimum: 1,
+    maximum: 120,
+    nullable: true,
+    description:
+      'Months each award lasts after it is issued. Not with expiresOn.',
+  },
+  expiresOn: {
+    type: 'string',
+    format: 'date',
+    nullable: true,
+    description: 'The last day every award is valid. Not with validMonths.',
+  },
+  signatoryName: statementText(120),
+  signatoryTitle: statementText(120),
+} as const;
+
+export const credentialNameChoiceSchema = recordSchemaOf({
+  issuanceId: uuidSchema,
+  showsName: { type: 'boolean' },
+});
+
+export const publicCredentialSchema = recordSchemaOf({
+  title: text,
+  kind: awardKind,
+  source: {
+    type: 'string',
+    enum: ['class_completion', 'program_completion', 'verified_activity_time'],
+  },
+  issuerName: text,
+  recipientName: {
+    ...nullableText,
+    description: 'Null unless the learner or their guardian shows it.',
+  },
+  issuedAt: { type: 'string', format: 'date-time' },
+  expiresAt: nullableInstant,
+  status: {
+    type: 'string',
+    enum: ['current', 'expired', 'revoked', 'superseded', 'source_invalid'],
+  },
+  ...awardStatement,
+});
+
 export const learningProjections = {
   classRoleCandidates: collectionSchemaOf(
     recordSchemaOf({
@@ -110,6 +182,7 @@ export const learningProjections = {
       state: { type: 'string', enum: ['draft', 'published', 'retired'] },
       authorId: uuidSchema,
       approverId: nullableUuid,
+      ...awardTerms,
     }),
   ),
   deploymentAwardVersions: collectionSchemaOf(
@@ -122,6 +195,7 @@ export const learningProjections = {
       state: { type: 'string', enum: ['draft', 'published', 'retired'] },
       authorId: uuidSchema,
       approverId: nullableUuid,
+      ...awardTerms,
       requiredClassIds: { type: 'array', items: uuidSchema },
       minimumVerifiedMinutes: nullableText,
     }),
@@ -189,6 +263,10 @@ export const learningProjections = {
         type: 'string',
         enum: ['current', 'expired', 'revoked', 'superseded', 'source_invalid'],
       },
+      verificationCode: nullableText,
+      showsName: { type: 'boolean' },
+      mayChooseName: { type: 'boolean' },
+      ...awardStatement,
     }),
   ),
   curriculumActivities: collectionSchemaOf(

@@ -879,6 +879,7 @@
         "apps/api/tests/integration/programs-enrollment.test.ts",
         "apps/api/tests/integration/launch-workflows.test.ts",
         "apps/api/tests/integration/reference-workflows.test.ts",
+        "apps/api/tests/integration/credential-verification.test.ts",
         "apps/api/tests/integration/program-configuration.test.ts"
       ],
       "activates_operations": [
@@ -998,6 +999,17 @@
           "test_ref": "apps/api/tests/integration/program-configuration.test.ts",
           "positive": "assert.equal(shown.response.status, 200)",
           "negative": "assert.equal((await publicPage()).response.status, 404)"
+        },
+        {
+          "operation_id": "verifyPublicCredential",
+          "method": "get",
+          "path": "/api/v1/public/credentials/{code}",
+          "mode": "public",
+          "workstream": "WS-07",
+          "policy": "Anyone holding an award's random code reads its title, issuer, dates, skills, criteria, signatory and current status. The learner is named only while the award is in force and the learner, or a verified guardian of a minor, allows it. Grades, contact details, site affiliations, other awards and the reason for a withdrawal are never returned, and an unknown or malformed code gets the same not-found answer.",
+          "test_ref": "apps/api/tests/integration/credential-verification.test.ts",
+          "positive": "assert.equal(checked.response.status, 200)",
+          "negative": "assert.equal(unknown.response.status, 404)"
         },
         {
           "operation_id": "listPublicWebsiteInquiryForms",

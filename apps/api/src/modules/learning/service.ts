@@ -38,6 +38,58 @@ const learnerGrantReceiptFailure = new ApiError(
   'Learner grant receipt unavailable.',
 );
 
+const blankless = (value: string | null | undefined) => value?.trim() || null;
+
+function awardStatement(row: {
+  summary?: string | null;
+  criteria?: string | null;
+  skills?: string[] | null;
+  signatory_name?: string | null;
+  signatory_title?: string | null;
+}) {
+  return {
+    summary: row.summary ?? null,
+    criteria: row.criteria ?? null,
+    skills: row.skills ?? [],
+    signatoryName: row.signatory_name ?? null,
+    signatoryTitle: row.signatory_title ?? null,
+  };
+}
+
+function awardTerms(
+  body: Partial<repository.AwardTerms>,
+): repository.AwardTerms {
+  const skills = [...new Set((body.skills ?? []).map((skill) => skill.trim()))];
+  const refuse = (field: string, message: string) =>
+    new ApiError(400, 'invalid_request', message, {
+      fields: { [field]: [message] },
+    });
+  if (body.validMonths && body.expiresOn)
+    throw refuse(
+      'expiresOn',
+      'Choose either months after issue or one end date.',
+    );
+  if (blankless(body.signatoryTitle) && !blankless(body.signatoryName))
+    throw refuse('signatoryName', 'Name the person who signs.');
+  return {
+    summary: blankless(body.summary),
+    criteria: blankless(body.criteria),
+    skills: skills.length ? skills : null,
+    validMonths: body.validMonths ?? null,
+    expiresOn: body.expiresOn ?? null,
+    signatoryName: blankless(body.signatoryName),
+    signatoryTitle: blankless(body.signatoryTitle),
+  };
+}
+
+function awardVersionTerms(row: repository.AwardVersionRow) {
+  return {
+    ...awardStatement(row),
+    validMonths: row.valid_months ?? null,
+    expiresOn: row.expires_on ?? null,
+  };
+}
+
 function instructionsText(value: unknown): string {
   if (typeof value === 'string') {
     return value;
@@ -222,6 +274,7 @@ export function createLearningService(database: Database) {
               state: row.state,
               authorId: row.author_id,
               approverId: row.approver_id,
+              ...awardVersionTerms(row),
             })),
             nextCursor: page.nextCursor,
           };
@@ -353,6 +406,7 @@ export function createLearningService(database: Database) {
             definitionId,
             versionId,
             body,
+            awardTerms(body),
           );
           return {
             definitionId,
@@ -509,6 +563,7 @@ export function createLearningService(database: Database) {
               state: row.state,
               authorId: row.author_id,
               approverId: row.approver_id,
+              ...awardVersionTerms(row),
               requiredClassIds: row.required_class_ids,
               minimumVerifiedMinutes: row.minimum_minutes,
             })),
@@ -683,6 +738,7 @@ export function createLearningService(database: Database) {
             definitionId,
             versionId,
             body,
+            awardTerms(body),
           );
           return {
             definitionId,
@@ -801,7 +857,7 @@ export function createLearningService(database: Database) {
 
     sourceBackedCredentials(
       credential: string,
-      issuerId: string,
+      issuerId: string | undefined,
       query: {
         limit?: number;
         cursor?: string;
@@ -810,7 +866,7 @@ export function createLearningService(database: Database) {
       },
     ) {
       const { limit, fetchLimit, after } = pageInput(query);
-      return withWorkspacePrincipal(
+      return withSessionPrincipal(
         database,
         credential,
         true,
@@ -825,20 +881,23 @@ export function createLearningService(database: Database) {
           );
           const subject = child ?? principal.representedPersonId;
           const dependent = subject !== principal.actorPersonId;
+          // People read their own awards from any school; acting for someone
+          // else needs that school's context.
           if (
-            !child &&
-            (principal.workspace.organizationId !== issuerId ||
-              principal.workspace.siteScoped ||
-              (query.operationId &&
-                !classInWorkspace(principal, {
-                  organization_id: issuerId,
-                  operation_id: query.operationId,
-                })) ||
-              (dependent &&
-                (!query.operationId ||
-                  !principal.workspace.capabilities.includes(
-                    'guardian_relationship',
-                  ))))
+            (child && !issuerId) ||
+            (!child &&
+              dependent &&
+              (principal.workspace.organizationId !== issuerId ||
+                principal.workspace.siteScoped ||
+                (query.operationId &&
+                  !classInWorkspace(principal, {
+                    organization_id: issuerId,
+                    operation_id: query.operationId,
+                  })) ||
+                !query.operationId ||
+                !principal.workspace.capabilities.includes(
+                  'guardian_relationship',
+                )))
           ) {
             throw new ApiError(
               403,
@@ -846,14 +905,23 @@ export function createLearningService(database: Database) {
               'Choose an authorized issuer and learner context.',
             );
           }
-          const result = await repository.sourceBackedCredentials(
-            sql,
-            issuerId,
-            fetchLimit,
-            after,
-            subject,
-            query.operationId ?? (principal.workspace.operationId || null),
-          );
+          const read = (issuer: string | null) =>
+            repository.sourceBackedCredentials(
+              sql,
+              issuer,
+              fetchLimit,
+              after,
+              subject,
+              query.operationId ?? null,
+            );
+          let result = await read(issuerId ?? null);
+          // Before credential verification the database needs an issuer named.
+          if (
+            !issuerId &&
+            !result.rows[0] &&
+            principal.workspace.organizationId
+          )
+            result = await read(principal.workspace.organizationId);
           const page = pageOf(result.rows, limit, (row) => row.id);
           return {
             items: page.items.map((row) => ({
@@ -875,12 +943,66 @@ export function createLearningService(database: Database) {
               deploymentId: row.deployment_id,
               source: row.award_source,
               verifiedMinutes: row.verified_minutes,
+              verificationCode: row.verification_code ?? null,
+              showsName: row.shows_name ?? false,
+              mayChooseName: row.may_choose_name ?? false,
+              ...awardStatement(row),
             })),
             nextCursor: page.nextCursor,
           };
         },
       );
     },
+
+    /** What anyone holding the code may know. Unknown, malformed and never
+     * issued codes all get the same answer. */
+    async publicCredential(code: string) {
+      const row = /^[\w-]{1,100}$/.test(code)
+        ? await database.run(
+            { readOnly: true },
+            async (sql) =>
+              (await repository.publicCredential(sql, code)).rows[0],
+          )
+        : undefined;
+      if (!row)
+        throw new ApiError(404, 'not_found', 'The resource was not found.');
+      return {
+        title: row.title,
+        kind: row.kind,
+        source: row.award_source,
+        issuerName: row.issuer_name,
+        recipientName: row.recipient_name,
+        issuedAt: row.issued_at.toISOString(),
+        expiresAt: instant(row.expires_at),
+        status: row.status,
+        ...awardStatement(row),
+      };
+    },
+
+    setCredentialNameChoice(
+      credential: string,
+      issuanceId: string,
+      showsName: boolean,
+    ) {
+      return withSessionPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const result = await repository.setCredentialNameChoice(
+            sql,
+            { sessionId: principal.sessionId, digest: principal.digest },
+            issuanceId,
+            showsName,
+          );
+          return {
+            issuanceId,
+            showsName: result.rows[0]?.shows_name ?? false,
+          };
+        },
+      );
+    },
+
     grantLearnerGradebookAccess(
       credential: string,
       path: { organizationId: string; operationId: string },

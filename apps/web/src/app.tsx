@@ -63,6 +63,7 @@ import {
   PublicWebsite,
   PublicWebsitePage,
   PublicEventPage,
+  PublicCredentialPage,
   PublicProgramPage,
   AuthCallbackPage,
   PublicDocumentPage,
@@ -839,6 +840,15 @@ export function App() {
           path="/unsubscribe/:token"
           element={<CampaignUnsubscribePage />}
         />
+      </Routes>
+    );
+  }
+
+  // An award's page is public to whoever holds its link.
+  if (matchPath('/verify/:code', location.pathname)) {
+    return (
+      <Routes>
+        <Route path="/verify/:code" element={<PublicCredentialPage />} />
       </Routes>
     );
   }

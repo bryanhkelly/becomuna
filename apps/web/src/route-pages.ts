@@ -45,6 +45,11 @@ export const PublicEventPage = lazy(() =>
     default: module.PublicEventPage,
   })),
 );
+export const PublicCredentialPage = lazy(() =>
+  import('./pages/public-credential-page.js').then((module) => ({
+    default: module.PublicCredentialPage,
+  })),
+);
 export const PublicProgramPage = lazy(() =>
   import('./pages/public-program-page.js').then((module) => ({
     default: module.PublicProgramPage,

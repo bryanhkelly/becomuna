@@ -788,6 +788,13 @@
       "note": "Learner names in a person's own notices, and that they go with the access; fixtures roll back."
     },
     {
+      "path": "packages/database/schema/scenarios/credential_verification.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Award end dates, whose name a public check shows, who may decide it and what anyone else is told; fixtures roll back."
+    },
+    {
       "path": "packages/database/schema/scenarios/safety_roles_and_reporting.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1320,6 +1327,13 @@
       "rawWriteBaseline": 1,
       "ownHarness": false,
       "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/credential-verification.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "A class award from draft to withdrawal, checked signed out, with the learner's name choice."
     },
     {
       "path": "apps/api/tests/integration/program-configuration.test.ts",
