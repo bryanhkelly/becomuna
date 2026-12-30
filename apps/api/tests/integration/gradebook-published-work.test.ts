@@ -88,6 +88,17 @@ void test(
       assert.equal(mine.response.status, 200, JSON.stringify(mine.error));
       return (mine.data?.items ?? []).map((entry) => entry.title).sort();
     };
+    const found = async (query: string) => {
+      const read = await client.GET('/api/v1/me/record-search', {
+        params: { query: { query, organizationId: HARBOR } },
+      });
+      assert.equal(read.response.status, 200, JSON.stringify(read.error));
+      return read.data?.items.map(({ kind, id, classId }) => [
+        kind,
+        id,
+        classId,
+      ]);
+    };
     let story = '';
     let chosen = '';
     let revisionId = '';
@@ -122,6 +133,14 @@ void test(
         chosen = await publish('Chosen', [
           joined.data?.classEnrollmentId ?? '',
         ]);
+        // Search finds work for its teacher and for whoever it was given to,
+        // with the class its page is in.
+        assert.deepEqual(await found('chosen'), [
+          ['class_assignment', chosen, WRITING],
+        ]);
+        await as('learner-a');
+        assert.deepEqual(await found('chosen'), []);
+        await as('teacher-a');
         assert.equal((await staffAssignment(story)).forEveryone, true);
         assert.equal((await staffAssignment(chosen)).forEveryone, false);
         const path = {
@@ -149,6 +168,9 @@ void test(
         assert.equal(given.response.status, 200, JSON.stringify(given.error));
         await as('learner-a');
         assert.ok((await received()).includes('Chosen'));
+        assert.deepEqual(await found('chosen'), [
+          ['assignment', chosen, WRITING],
+        ]);
       });
 
       await context.test('a correction keeps what was handed in', async () => {

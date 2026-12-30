@@ -21,6 +21,7 @@ export type RecordRef =
     }
   | { kind: 'class'; classId: string; view?: ClassView }
   | { kind: 'assignment'; classId: string; assignmentId: string }
+  | { kind: 'class-assignment'; classId: string; assignmentId: string }
   | { kind: 'session'; occurrenceId: string }
   | { kind: 'conference'; conferenceId: string }
   // Calendars and clash notices know a conference by when it happens.
@@ -28,6 +29,11 @@ export type RecordRef =
   | { kind: 'deployment'; deploymentId: string }
   | { kind: 'program'; programId: string }
   | { kind: 'offering'; deploymentId: string }
+  | { kind: 'application'; applicationId: string }
+  | { kind: 'own-application'; deploymentId: string; personId: string }
+  | { kind: 'conversation'; threadId: string }
+  | { kind: 'credential'; credentialId: string }
+  | { kind: 'child-credential'; credentialId: string; learnerId: string }
   | { kind: 'event'; eventId: string }
   | { kind: 'personal-event'; eventId: string }
   | { kind: 'alert'; alertId: string }
@@ -60,12 +66,18 @@ const recordLabels: Record<RecordKind, string> = {
   'program-enrollment': 'Requirements and history',
   class: 'Class',
   assignment: 'Assignment',
+  'class-assignment': 'Assignment',
   session: 'Session',
   conference: 'Conference',
   'conference-at': 'Conference',
   deployment: 'Site program',
   program: 'Program',
   offering: 'Offering',
+  application: 'Application',
+  'own-application': 'Application',
+  conversation: 'Conversation',
+  credential: 'Certificate or badge',
+  'child-credential': 'Certificate or badge',
   event: 'Event',
   'personal-event': 'Event',
   alert: 'Alert',
@@ -156,6 +168,11 @@ export function recordPath(ref: RecordRef): string {
         classPath(ref.classId, { as: 'learner', tab: 'assignments' }) +
         `&assignment=${segment(ref.assignmentId)}`
       );
+    case 'class-assignment':
+      return (
+        classPath(ref.classId, { as: 'teaching', tab: 'assignments' }) +
+        `&assignment=${segment(ref.assignmentId)}`
+      );
     case 'conference':
       return (
         classifiedPath('/conferences', {}) +
@@ -183,6 +200,33 @@ export function recordPath(ref: RecordRef): string {
       return classifiedPath('/discover/:deploymentId', {
         deploymentId: ref.deploymentId,
       });
+    case 'application':
+      return (
+        classifiedPath('/enrollments', {}) +
+        `?application=${segment(ref.applicationId)}`
+      );
+    // Its opportunity, opened for that applicant.
+    case 'own-application':
+      return (
+        classifiedPath('/discover/:deploymentId', {
+          deploymentId: ref.deploymentId,
+        }) + `?personId=${segment(ref.personId)}`
+      );
+    case 'conversation':
+      return (
+        classifiedPath('/messages', {}) + `?thread=${segment(ref.threadId)}`
+      );
+    case 'credential':
+      return (
+        classifiedPath('/learning/credentials', {}) +
+        `?credential=${segment(ref.credentialId)}`
+      );
+    case 'child-credential':
+      return (
+        classifiedPath('/family', {}) +
+        `?learnerId=${segment(ref.learnerId)}&section=credentials` +
+        `&credential=${segment(ref.credentialId)}`
+      );
     case 'event':
       return classifiedPath('/calendar/events/:eventId', {
         eventId: ref.eventId,

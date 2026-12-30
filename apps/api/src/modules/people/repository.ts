@@ -118,7 +118,24 @@ export function platformFindAccounts(
 }
 
 export type RecordMatchRow = {
-  kind: 'child' | 'person' | 'contact' | 'class' | 'program' | 'site';
+  kind:
+    | 'child'
+    | 'person'
+    | 'contact'
+    | 'class'
+    | 'assignment'
+    | 'class_assignment'
+    | 'program'
+    | 'site'
+    | 'application'
+    | 'my_application'
+    | 'event'
+    | 'personal_event'
+    | 'conversation'
+    | 'credential'
+    | 'child_credential'
+    | 'purchase'
+    | 'invoice';
   id: string;
   organization_id: string | null;
   title: string;
@@ -139,6 +156,32 @@ export function searchMyRecords(
     `SELECT kind, id, organization_id, title, detail
      FROM becomuna_auth.search_my_records($1, $2, $3, $4)`,
     [input.sessionId, input.digest, input.organizationId ?? null, input.query],
+  );
+}
+
+export type RecordPlaceRow = {
+  kind: RecordMatchRow['kind'];
+  id: string;
+  class_id: string | null;
+  operation_id: string | null;
+  deployment_id: string | null;
+  person_id: string | null;
+};
+
+/** What the pages of these matches are addressed by, besides the record. */
+export function searchMatchPlaces(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId?: string | undefined;
+    ids: string[];
+  },
+) {
+  return sql.query<RecordPlaceRow>(
+    `SELECT kind, id, class_id, operation_id, deployment_id, person_id
+     FROM becomuna_auth.my_search_match_places($1, $2, $3, $4)`,
+    [input.sessionId, input.digest, input.organizationId ?? null, input.ids],
   );
 }
 

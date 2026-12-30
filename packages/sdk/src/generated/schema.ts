@@ -6120,7 +6120,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Records whose name matches and whose page the reader may open: their children, people and classes, and, for the organization they are working in, its people, classes, programs and sites. Every word must begin a word of the name. At most five of each kind, best match first. What was typed is not stored. */
+        /** @description Records whose name matches and whose page the reader may open: their children, people, classes, assignments, applications, calendar entries, conversations, certificates and purchases, and, for the organization they are working in, its people, classes, programs, sites, applications, events and invoices. Conversations match by subject and people, never by what was written. Every word must begin a word of the name. At most five of each kind, best match first. What was typed is not stored. */
         get: operations["searchMyRecords"];
         put?: never;
         post?: never;
@@ -78067,14 +78067,20 @@ export interface operations {
                     "application/json": {
                         items: {
                             /**
-                             * @description child: one of the reader's children. person: someone in the organization's People. contact: someone on the reader's own People page.
+                             * @description child: one of the reader's children. person: someone in the organization's People. contact: someone on the reader's own People page. assignment: work given to the reader. class_assignment: work of a class the reader teaches. application: one the reader reviews. my_application: the reader's own or a child's. event: one the organization runs. personal_event: one on the reader's calendar. purchase: an invoice the reader pays. invoice: one of the organization's.
                              * @enum {string}
                              */
-                            kind: "child" | "person" | "contact" | "class" | "program" | "site";
+                            kind: "child" | "person" | "contact" | "class" | "assignment" | "class_assignment" | "program" | "site" | "application" | "my_application" | "event" | "personal_event" | "conversation" | "credential" | "child_credential" | "purchase" | "invoice";
                             id: string;
                             organizationId: string | null;
                             title: string;
                             detail: string | null;
+                            /** @description An assignment's class, for the address of its page. */
+                            classId: string | null;
+                            /** @description What an application is for. */
+                            deploymentId: string | null;
+                            /** @description Whose application or certificate it is. */
+                            personId: string | null;
                         }[];
                     };
                 };

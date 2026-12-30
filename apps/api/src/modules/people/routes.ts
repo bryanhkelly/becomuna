@@ -110,14 +110,44 @@ const recordSearchSchema = recordSchemaOf({
     items: recordSchemaOf({
       kind: {
         type: 'string',
-        enum: ['child', 'person', 'contact', 'class', 'program', 'site'],
+        enum: [
+          'child',
+          'person',
+          'contact',
+          'class',
+          'assignment',
+          'class_assignment',
+          'program',
+          'site',
+          'application',
+          'my_application',
+          'event',
+          'personal_event',
+          'conversation',
+          'credential',
+          'child_credential',
+          'purchase',
+          'invoice',
+        ],
         description:
-          "child: one of the reader's children. person: someone in the organization's People. contact: someone on the reader's own People page.",
+          "child: one of the reader's children. person: someone in the organization's People. contact: someone on the reader's own People page. assignment: work given to the reader. class_assignment: work of a class the reader teaches. application: one the reader reviews. my_application: the reader's own or a child's. event: one the organization runs. personal_event: one on the reader's calendar. purchase: an invoice the reader pays. invoice: one of the organization's.",
       },
       id: uuidSchema,
       organizationId: nullableUuid,
       title: text,
       detail: nullableText,
+      classId: {
+        ...nullableUuid,
+        description: "An assignment's class, for the address of its page.",
+      },
+      deploymentId: {
+        ...nullableUuid,
+        description: 'What an application is for.',
+      },
+      personId: {
+        ...nullableUuid,
+        description: 'Whose application or certificate it is.',
+      },
     }),
   },
 });
@@ -319,7 +349,7 @@ export function registerPeopleRoutes(
         tags,
         security,
         description:
-          'Records whose name matches and whose page the reader may open: their children, people and classes, and, for the organization they are working in, its people, classes, programs and sites. Every word must begin a word of the name. At most five of each kind, best match first. What was typed is not stored.',
+          'Records whose name matches and whose page the reader may open: their children, people, classes, assignments, applications, calendar entries, conversations, certificates and purchases, and, for the organization they are working in, its people, classes, programs, sites, applications, events and invoices. Conversations match by subject and people, never by what was written. Every word must begin a word of the name. At most five of each kind, best match first. What was typed is not stored.',
         querystring: {
           type: 'object',
           additionalProperties: false,

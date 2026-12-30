@@ -506,4 +506,4 @@ A page leaves the menu only after its new entry point works. Until then it stays
 - Placements marked Proposed are judgments from reading code. The journeys in the order above are the real test.
 - Some merged views may need names or lists the API does not return. Where that would need a database change, the view ships without that detail.
 - Public pages, sign-in and the classroom display are outside this map.
-- Search finds pages and people, classes, programs and sites from one box ([log](../../log/2026-12/2026-12-27-record-search.md)). Other records are not searched yet.
+- Search finds pages and people, classes, programs and sites from one box ([log](../../log/2026-12/2026-12-27-record-search.md)). Assignments, applications, events, conversations, certificates and invoices are found too ([log](../../log/2026-12/2026-12-30-search-more-records.md)). Documents are not.

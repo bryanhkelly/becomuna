@@ -32,6 +32,7 @@ import {
   returnedSupersededTranscripts,
 } from '../../lib/learner-records.js';
 import { useSdkQuery } from '../../lib/query.js';
+import { useUrlText } from '../../lib/url-state.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { LearnerGraduation } from '../graduation.js';
 import { AcademicTranscriptRecord } from '../academic-transcript-record.js';
@@ -149,9 +150,13 @@ function Credentials({
     { operationId, learnerId },
   );
   const { choice, choose } = useCredentialNameChoice(credentials.refetch);
-  const items = (credentials.data?.items ?? []).filter(
+  const all = (credentials.data?.items ?? []).filter(
     (item) => item.kind !== null && item.personId === learnerId,
   );
+  // A link can name one; without it, or when it is not here, all are shown.
+  const [named, setNamed] = useUrlText('credential');
+  const only = all.filter((item) => item.id === named);
+  const items = only.length ? only : all;
   return (
     <CollectionState
       query={credentials}
@@ -161,6 +166,17 @@ function Credentials({
       incompleteLabel="Additional certificates or badges may exist."
     >
       <Stack>
+        {items.length < all.length ? (
+          <span>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setNamed('')}
+            >
+              All certificates and badges
+            </Button>
+          </span>
+        ) : null}
         {downloadError ? <Notice tone="danger">{downloadError}</Notice> : null}
         {choice.kind === 'accepted' || choice.kind === 'failed' ? (
           <Notice tone={choice.kind === 'failed' ? 'danger' : 'success'}>
