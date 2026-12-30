@@ -398,6 +398,15 @@ export const destinationDefinitions: readonly NavigationDestinationDefinition[] 
       elsewhere: true,
     },
     {
+      id: 'learning-hours',
+      label: 'Learning hours',
+      icon: 'calendar',
+      href: fixed('/learning-hours'),
+      visible: manages,
+      // Opened from Site settings and the Work queue.
+      elsewhere: true,
+    },
+    {
       id: 'student-services',
       label: 'Student services',
       icon: 'help',

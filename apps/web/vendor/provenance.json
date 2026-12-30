@@ -2,12 +2,12 @@
   "name": "@becomuna/brentwood",
   "version": "1.0.0-alpha.1",
   "filename": "becomuna-brentwood-1.0.0-alpha.1.tgz",
-  "integrity": "sha512-QCICXaKzKFY1+4d+IpUb9NfHgyItRXeahKDFE5OUAAflExyBi3ajJ3z3kvp2zXjbNEcL4cHYb0Mf95f4vrw1aA==",
-  "sha256": "1d914cb1868abc0ec0ef954ae1ff16b58b57d295903fca11cb994c4f55d4630f",
-  "sourceRevision": "5e1d6b31cce116176253633816e575c3ad2ed4b2",
+  "integrity": "sha512-cmw5IH3R3anKrjcfJJvf0FSE0FYU94sGfeDTHVd1ql2aBjOTLGK1rjqlhbweYc1d3RkpJKhfnQ23y610z3SY/Q==",
+  "sha256": "2d70e9996bc63921c7e6868f79a596220fcb74ea4a31d9f378b7ec3f58c24d8e",
+  "sourceRevision": "ca34154b41d16e3ae044c61deb157c3664df963b",
   "sourceClean": true,
   "node": "v22.24.0",
   "ciRunId": null,
   "ciRunAttempt": null,
-  "verification": "installed package, typed production consumer and browser workflow at 320/1280"
+  "verification": "library build only; installed-package and browser checks not run on this archive"
 }

@@ -525,6 +525,10 @@ export const activityRoutePolicies = {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },
+  '/learning-hours': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
   '/attendance': {
     policy: 'restricted',
     pageId: 'restricted.surface',
@@ -651,6 +655,10 @@ export const activityRoutePolicies = {
   '/go/:code': {
     policy: 'public',
     pageId: 'public.go-link',
+  },
+  '/verify/:code': {
+    policy: 'public',
+    pageId: 'public.credential',
   },
   '/public/programs/:programId': {
     policy: 'public',

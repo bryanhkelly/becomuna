@@ -24,6 +24,7 @@ import {
   describeFindings,
 } from './accessibility-check.mjs';
 import { runGradebookJourney } from './gradebook-browser-journey.mjs';
+import { runCredentialJourney } from './credential-browser-journey.mjs';
 import { runGraduationJourney } from './graduation-browser-journey.mjs';
 import { runMinorAccountsJourney } from './minor-accounts-browser-journey.mjs';
 import { runLocationJourney } from './location-browser-journey.mjs';
@@ -7654,6 +7655,17 @@ try {
       visited,
     });
     await runGraduationJourney({
+      database: owner.toString(),
+      webUrl,
+      evidence,
+      openPage: openSchoolPage,
+      assertWorkspace,
+      inspect,
+      coverage,
+      visited,
+    });
+    await runCredentialJourney({
+      browser,
       database: owner.toString(),
       webUrl,
       evidence,

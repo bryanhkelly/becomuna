@@ -260,6 +260,26 @@ const programRefusals: readonly (readonly [string, string])[] = [
   ['this request is closed', 'This request is closed.'],
 ];
 
+const learningHoursRefusals: readonly (readonly [string, string])[] = [
+  [
+    'learning hours need a finished session',
+    'Hours can be confirmed once the session is over.',
+  ],
+  [
+    'learning hours need every learner',
+    'Decide the time for every learner who attended.',
+  ],
+  ['learning hours are your own', 'Someone else must confirm your own time.'],
+  [
+    'learning hours do not match attendance',
+    'Time can only be given to a learner who attended. Correct the attendance first.',
+  ],
+  [
+    'learning hours change needs a reason',
+    'Say why the time differs from what was proposed or confirmed.',
+  ],
+];
+
 const completionRefusals: readonly (readonly [string, string])[] = [
   [
     'verified learning time requirement unmet',
@@ -270,6 +290,14 @@ const completionRefusals: readonly (readonly [string, string])[] = [
     'This learner has not finished every activity in the course yet.',
   ],
   ['completion final grade unmet', 'This learner has no final grade yet.'],
+  [
+    'award issuer relationship has ended',
+    'The organization named as issuer is no longer connected to yours. Change the issuer in the program first.',
+  ],
+  [
+    'award end date has passed',
+    'The end date of this award has passed. Publish a new version first.',
+  ],
   [
     'completion policy not adopted for class',
     'The completion policy of this class changed. Refresh and try again.',
@@ -450,6 +478,7 @@ function translateKnownDatabaseError(error: unknown): ApiError {
     }
     const completionRefusal = [
       ...completionRefusals,
+      ...learningHoursRefusals,
       ...officialRecordRefusals,
       ...programRefusals,
       ...roleRefusals,

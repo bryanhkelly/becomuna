@@ -80,6 +80,9 @@ import { loadFileStorage } from './modules/files/configuration.js';
 import type { FileScanner } from './modules/files/quarantine.js';
 import { loadFileScanner } from './modules/files/clamav-scanner.js';
 import { registerSiteComplianceFileRoutes } from './modules/files/site-compliance-files.js';
+import { badgeSigning, type BadgeSigning } from './modules/files/open-badge.js';
+import { registerOpenBadgeRoutes } from './modules/files/open-badge-routes.js';
+import { registerOrganizationLogoRoutes } from './modules/files/organization-logo-files.js';
 import type { FileStorage } from './modules/files/storage.js';
 import { loadLaunchConversationAssistant } from './launch-conversation-assistant.js';
 import type { LaunchConversationAssistant } from './modules/launch/conversation-service.js';
@@ -223,6 +226,8 @@ export interface AppOverrides {
   paymentWebhookTarget?: PaymentWebhookTarget | null;
   nativeLiveKitBinding?: NativeLiveKitBinding | null;
   nativeMediaWebhookTarget?: NativeMediaWebhookTarget | null;
+  /** Signs badges as Open Badges; read from the environment when unset. */
+  badgeSigning?: BadgeSigning;
   /** VAPID public key; null turns web push off. Read from the environment when omitted. */
   webPushPublicKey?: string | null;
   /** Launch Studio's assistant; null turns it off. Read from the environment when omitted. */
@@ -758,8 +763,18 @@ export async function createApp(
   registerStudyGroupRoutes(app, database);
   const fileStorage = overrides.fileStorage ?? loadFileStorage();
   const fileScanner = overrides.fileScanner ?? loadFileScanner(fileStorage);
-  registerFileUploadRoutes(app, database, fileStorage, fileScanner);
+  const signing = overrides.badgeSigning ?? (await badgeSigning(process.env));
+  registerFileUploadRoutes(
+    app,
+    database,
+    fileStorage,
+    fileScanner,
+    config.PUBLIC_APP_ORIGIN || undefined,
+    signing,
+  );
+  registerOpenBadgeRoutes(app, database, signing);
   registerSiteComplianceFileRoutes(app, database, fileStorage, fileScanner);
+  registerOrganizationLogoRoutes(app, database, fileStorage, fileScanner);
   registerAdmissionRecordRoutes(app, database);
   registerProgramSupportRoutes(app, database);
   registerLessonContentRoutes(app, database);

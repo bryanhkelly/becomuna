@@ -5,6 +5,7 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formText, OperationForm } from './operation-form.js';
 import { OrganizationNativeMediaPanel } from './organization-native-media-panel.js';
 import { OrganizationSecurityEventsPanel } from './organization-security-events-panel.js';
+import { OrganizationLogoSetting } from './organization-logo-setting.js';
 import { OrganizationStructureSetting } from './organization-structure-setting.js';
 import { OfficialRecordsSetting } from './official-records-setting.js';
 import { SafetyReportingSetting } from './safety-reporting-setting.js';
@@ -30,6 +31,7 @@ export function OrganizationSettings({
     <Stack>
       <OrganizationStructureSetting organizationId={organizationId} />
       <ContactSettings organizationId={organizationId} />
+      <OrganizationLogoSetting organizationId={organizationId} />
       <OrganizationSessionPolicyPanel organizationId={organizationId} />
       <OfficialRecordsSetting organizationId={organizationId} />
       <SafetyReportingSetting organizationId={organizationId} />

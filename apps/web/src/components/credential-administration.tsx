@@ -17,6 +17,9 @@ import {
 } from '../lib/administration-form.js';
 import {
   credentialResponsibilities,
+  credentialStatement,
+  credentialStatementDraft,
+  credentialStatementErrors,
   credentialTransitionCandidates,
   latestCredentialVersions,
   useCredentialCommands,
@@ -44,7 +47,35 @@ const modes: Record<CredentialPermission, CredentialResponsibilityMode> = {
   revoke_learning_credential: 'revoke',
 };
 
+/** What an approver should read before an award carries it. */
+function statementLine(row: CredentialVersion) {
+  return [
+    'namedIssuer' in row && row.namedIssuer
+      ? `Issued by ${row.namedIssuer}`
+      : null,
+    row.summary,
+    row.criteria ? `Earned by: ${row.criteria}` : null,
+    row.skills.length ? `Skills: ${row.skills.join(', ')}` : null,
+    row.signatoryName
+      ? `Signed by ${[row.signatoryName, row.signatoryTitle].filter(Boolean).join(', ')}`
+      : null,
+    row.validMonths
+      ? `Lasts ${row.validMonths} ${row.validMonths === 1 ? 'month' : 'months'}`
+      : row.expiresOn
+        ? `Ends ${formatDate(row.expiresOn)}`
+        : null,
+    row.issuesAutomatically
+      ? 'minimumVerifiedMinutes' in row && row.minimumVerifiedMinutes !== null
+        ? 'Issued automatically once enough time is verified'
+        : 'Issued automatically when a completion is recorded'
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 function definitionRow(row: CredentialVersion): CredentialDefinitionRow {
+  const statement = statementLine(row);
   return {
     id: row.id,
     title: row.title,
@@ -57,6 +88,7 @@ function definitionRow(row: CredentialVersion): CredentialDefinitionRow {
         : 'Class completion',
     revision: String(row.revision),
     state: row.state,
+    ...(statement ? { statement } : {}),
   };
 }
 
@@ -96,6 +128,7 @@ const emptyDraft: CredentialDefinitionDraft = {
   requiredClassIds: [],
   source: '',
   minutes: '',
+  ...credentialStatementDraft(),
 };
 
 /** The typed number as the old number field read it: empty, or a number. */
@@ -118,6 +151,7 @@ function draftValues(draft: CredentialDefinitionDraft, idempotencyKey: string) {
     revision,
     kind,
     idempotencyKey,
+    ...credentialStatement(draft),
   } as const;
 }
 
@@ -275,6 +309,7 @@ export function useCredentialAdministrationProps({
           ? undefined
           : choiceError(draft.source, sourceOptions, true),
         minutes: undefined,
+        ...credentialStatementErrors(draft),
       });
     },
     submit: (draft, idempotencyKey) => {
@@ -411,6 +446,26 @@ export function useCredentialAdministrationProps({
       ? {
           draftForm: {
             ...draftForm,
+            // A revision starts from the words it revises.
+            onDraftChange: (next) => {
+              const latest =
+                next.definitionId !== draftForm.draft.definitionId
+                  ? latestCredentialVersions(versions).find(
+                      (row) => row.definitionId === next.definitionId,
+                    )
+                  : undefined;
+              draftForm.onDraftChange(
+                latest
+                  ? {
+                      ...next,
+                      title: latest.title,
+                      kind: latest.kind,
+                      revision: String(latest.revision + 1),
+                      ...credentialStatementDraft(latest),
+                    }
+                  : next,
+              );
+            },
             existingDefinitions,
             ...(isClass
               ? {}

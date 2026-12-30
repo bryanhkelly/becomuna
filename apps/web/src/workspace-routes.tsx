@@ -52,6 +52,7 @@ import {
   ProfessionalServicesPage,
   OrganizationInvoicePage,
   AttendancePage,
+  LearningHoursPage,
   AssessmentScoringPage,
   ClassDetailPage,
   StudyGroupGuardianPage,
@@ -820,6 +821,7 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
   { path: '/enrollments', element: <EnrollmentsPage /> },
   { path: '/registrar', element: <RegistrarPage /> },
   { path: '/attendance', element: <AttendancePage /> },
+  { path: '/learning-hours', element: <LearningHoursPage /> },
   { path: '/learning/support', element: <PersonalStudentCarePage /> },
   { path: '/family/support', element: <PersonalStudentCarePage family /> },
   {

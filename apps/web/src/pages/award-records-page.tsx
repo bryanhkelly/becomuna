@@ -4,13 +4,18 @@ import {
 } from '@becomuna/brentwood/pages';
 import { useCredentialDownload } from '../lib/credential-download.js';
 import {
+  awardDate,
+  credentialSharing,
+  useCredentialNameChoice,
+} from '../lib/credential-sharing.js';
+import {
   credentialKind,
-  recordedDate,
   reportCardPeriods,
 } from '../lib/learner-record-presentation.js';
 import {
   useLearnerCredentials,
   useReportCardGrades,
+  type LearnerCredential,
 } from '../lib/learner-record-queries.js';
 import { queryView } from '../lib/page-state.js';
 import { recordPath } from '../lib/record-routes.js';
@@ -74,22 +79,20 @@ export function ReportCardsPage() {
   );
 }
 
-function CredentialResults({
-  issuerId,
-  operationId,
-}: {
-  issuerId: string;
-  operationId?: string;
-}) {
-  const records = useLearnerCredentials(issuerId, operationId);
+function walletSharing(item: LearnerCredential) {
+  const sharing = credentialSharing(item);
+  return sharing ? { sharing } : {};
+}
+
+function CredentialResults() {
+  const records = useLearnerCredentials();
   const items = (records.data?.items ?? []).filter(
     (item) => item.kind !== null,
   );
   const { download, downloadingId, downloadError } = useCredentialDownload(
-    issuerId,
-    operationId,
     records.refetch,
   );
+  const { choice, choose } = useCredentialNameChoice(records.refetch);
   return (
     <CredentialWalletView
       frameId="main-content"
@@ -106,7 +109,9 @@ function CredentialResults({
         kind: credentialKind(item),
         statusLabel: item.status.replaceAll('_', ' '),
         current: item.status === 'current',
-        issuerName: item.issuerName ?? 'Issuer name unavailable',
+        issuerName: item.deliveredBy
+          ? `${item.issuerName ?? 'Issuer name unavailable'}, delivered by ${item.deliveredBy}`
+          : (item.issuerName ?? 'Issuer name unavailable'),
         classTitle: item.classId
           ? (item.classTitle ?? 'Class')
           : (item.classTitle ?? 'Learning experience unavailable'),
@@ -122,10 +127,13 @@ function CredentialResults({
         ...(item.verifiedMinutes
           ? { verifiedMinutes: item.verifiedMinutes }
           : {}),
-        issued: recordedDate(item.issuedAt),
-        ...(item.expiresAt ? { expires: recordedDate(item.expiresAt) } : {}),
-        ...(item.revokedAt ? { revoked: recordedDate(item.revokedAt) } : {}),
+        issued: awardDate(item.issuedAt),
+        ...(item.expiresAt ? { expires: awardDate(item.expiresAt) } : {}),
+        ...(item.revokedAt ? { revoked: awardDate(item.revokedAt) } : {}),
         replacement: Boolean(item.supersedesId),
+        ...(item.summary ? { summary: item.summary } : {}),
+        skills: item.skills,
+        ...walletSharing(item),
       }))}
       onRetry={() => void records.refetch().catch(() => undefined)}
       incomplete={records.data?.complete === false}
@@ -141,16 +149,18 @@ function CredentialResults({
         const item = items.find((candidate) => candidate.id === id);
         if (item) void download(item);
       }}
+      onShowNameChange={(id, showsName) => void choose(id, showsName)}
+      nameChoice={choice}
+      {...('id' in choice ? { nameChoiceId: choice.id } : {})}
     />
   );
 }
 
 export function CredentialWalletPage() {
-  const { session, scopeKey, operationId } = useSession();
-  const issuerId = session?.workspace.organizationId;
+  const { session, scopeKey } = useSession();
   const self =
     session && session.actor.personId === session.context.representedPersonId;
-  if (!issuerId || !self)
+  if (!self)
     return (
       <CredentialWalletView
         frameId="main-content"
@@ -162,11 +172,5 @@ export function CredentialWalletPage() {
         onDownload={() => undefined}
       />
     );
-  return (
-    <CredentialResults
-      key={scopeKey}
-      issuerId={issuerId}
-      {...(operationId ? { operationId } : {})}
-    />
-  );
+  return <CredentialResults key={scopeKey} />;
 }

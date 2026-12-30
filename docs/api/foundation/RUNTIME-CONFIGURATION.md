@@ -136,6 +136,12 @@ without it the routes report push as off and saving a browser returns 503.
 Generate the pair once per environment and keep the private key in the
 secret store: replacing it invalidates every saved browser subscription.
 
+## Open Badges
+
+`BECOMUNA_BADGE_SIGNING_KEYS` turns downloaded badges into signed Open Badges 3.0 files. It holds an RSA private key of 2048 bits or more in PEM form (`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`); line breaks may be written as `\n`. It requires `BECOMUNA_API_ORIGIN`, the public HTTPS origin of this API. Unusable settings stop the API from starting. Without a key, badges are plain images.
+
+Issued badges point to that origin for their key, issuer and status, so use an address that will not change: moving it, or losing the key, makes badges already downloaded fail to check. To replace the key, put the new private key first and keep the earlier key's public half after it. Keep the private key in the secret store.
+
 ## Private storage provider
 
 `FILE_STORAGE_PROVIDER=r2` explicitly selects the existing R2 adapter. Legacy

@@ -167,6 +167,7 @@ def main() -> None:
     psql_file(ROOT / "schema" / "candidates" / "report-cards-credential-read-projections-scenario.sql", database)
     print("report card and credential read projections passed (rolled back)")
     psql_file(ROOT / "schema" / "candidates" / "class-completion-award-lifecycle-scenario.sql", database)
+    psql_file(ROOT / "schema" / "scenarios" / "credential_verification.sql", database)
     print("class and deployment award lifecycle and private artifacts passed (rolled back)")
     psql_file(ROOT / "schema" / "scenarios" / "report_card_configuration.sql", database)
     print("report card configuration and teacher checkpoints passed (rolled back)")

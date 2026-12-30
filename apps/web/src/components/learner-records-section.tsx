@@ -45,16 +45,14 @@ const latestOf = (dates: readonly (string | null)[]) =>
 
 function IssuedRecords({
   operationId,
-  issuerId,
   learnerId,
 }: {
   operationId: string;
-  issuerId: string;
   learnerId: string;
 }) {
   const transcripts = useAcademicTranscripts(operationId, 50);
   const grades = useReportCardGrades(operationId, learnerId);
-  const credentials = useLearnerCredentials(issuerId, operationId);
+  const credentials = useLearnerCredentials();
   const issued = representedRecords(
     transcripts.data?.items ?? [],
     learnerId,
@@ -102,7 +100,6 @@ function IssuedRecords({
 export function LearnerRecordsSection() {
   const { session, operationId } = useSession();
   const learnerId = session?.context.representedPersonId;
-  const issuerId = session?.workspace.organizationId;
   const [correcting, setCorrecting] = useState(false);
   const [graduation, setGraduation] = useState(false);
   return (
@@ -123,12 +120,8 @@ export function LearnerRecordsSection() {
             detail="Your official daily attendance and excuse requests"
             href="/learning/attendance"
           />
-          {operationId && issuerId && learnerId ? (
-            <IssuedRecords
-              operationId={operationId}
-              issuerId={issuerId}
-              learnerId={learnerId}
-            />
+          {operationId && learnerId ? (
+            <IssuedRecords operationId={operationId} learnerId={learnerId} />
           ) : null}
         </RecordList>
         {operationId && learnerId ? (

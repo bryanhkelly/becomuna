@@ -42,6 +42,7 @@ const areas: readonly {
         },
       ],
       ['attendance', 'Mark each day and answer absence requests.'],
+      ['learning-hours', 'Confirm the time learners spent in class.'],
       ['student-services', 'Support plans, care and safeguarding.'],
       [
         'registrar',

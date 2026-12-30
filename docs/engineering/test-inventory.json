@@ -753,6 +753,20 @@
       "note": "Commands and projections under the application role; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/gradebook_categories.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Weighted categories, dropped scores and extra credit; rolls back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/gradebook_rubrics.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Rubric criteria, criterion scores and their release; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/program_sites_and_requests.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -793,6 +807,13 @@
       "disposition": "keep",
       "dependents": [],
       "note": "Learner names in a person's own notices, and that they go with the access; fixtures roll back."
+    },
+    {
+      "path": "packages/database/schema/scenarios/credential_verification.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Award end dates, whose name a public check shows, who may decide it and what anyone else is told; fixtures roll back."
     },
     {
       "path": "packages/database/schema/scenarios/safety_roles_and_reporting.sql",
@@ -1341,6 +1362,13 @@
       "rawWriteBaseline": 1,
       "ownHarness": false,
       "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/credential-verification.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "A class award from draft to withdrawal, checked signed out, with the learner's name choice."
     },
     {
       "path": "apps/api/tests/integration/program-configuration.test.ts",

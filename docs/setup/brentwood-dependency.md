@@ -5,15 +5,15 @@ The web app consumes the immutable tarball `apps/web/vendor/becomuna-brentwood-1
 | Evidence     | Current pin                                                                                            |
 | ------------ | ------------------------------------------------------------------------------------------------------ |
 | Package      | `@becomuna/brentwood@1.0.0-alpha.1`                                                                    |
-| Source       | [`5e1d6b31`](https://github.com/bryanhkelly/brentwood/commit/5e1d6b31cce116176253633816e575c3ad2ed4b2) |
+| Source       | [`ca34154b`](https://github.com/bryanhkelly/brentwood/commit/ca34154b41d16e3ae044c61deb157c3664df963b) |
 | Verified run | None. This archive was packed locally from a clean commit on Brentwood main. `ciRunId` is null         |
-| SHA-256      | `1d914cb1868abc0ec0ef954ae1ff16b58b57d295903fca11cb994c4f55d4630f`                                     |
-| Integrity    | `sha512-QCICXaKzKFY1+4d+IpUb9NfHgyItRXeahKDFE5OUAAflExyBi3ajJ3z3kvp2zXjbNEcL4cHYb0Mf95f4vrw1aA==`      |
+| SHA-256      | `2d70e9996bc63921c7e6868f79a596220fcb74ea4a31d9f378b7ec3f58c24d8e`                                     |
+| Integrity    | `sha512-cmw5IH3R3anKrjcfJJvf0FSE0FYU94sGfeDTHVd1ql2aBjOTLGK1rjqlhbweYc1d3RkpJKhfnQ23y610z3SY/Q==`      |
 | Node         | `v22.24.0`                                                                                             |
 
 Pattern-layer page compositions ship from `@becomuna/brentwood/pages`. The package root re-exports `@becomuna/brentwood/core`, `@becomuna/brentwood/patterns`, `@becomuna/brentwood/domain` and `@becomuna/brentwood/analytics`. Becomuna imports those page exports and their types from `/pages`.
 
-This pin is a local pack of a commit that is on Brentwood main. It adds the birth date and parent request steps and username sign-in to `AccountAccessPage`. It is not a Brentwood CI integration-candidate artifact, and it is not whole-system locked. Promoting it to main stays with the integration coordinator. Brentwood size budgets for the whole library, domain and analytics remain open.
+This pin is a local pack of a commit on Brentwood main. It carries snooze and mute in the notification feed, sharing and the name choice on `CredentialWalletPage`, and the award statement, end and signatory fields on `CredentialAdministrationPage`. It is not a Brentwood CI integration-candidate artifact, and it is not whole-system locked. Brentwood size budgets for the whole library, domain and analytics remain open.
 
 ## Subsequent consumer acceptance
 

@@ -45,6 +45,11 @@ export const PublicEventPage = lazy(() =>
     default: module.PublicEventPage,
   })),
 );
+export const PublicCredentialPage = lazy(() =>
+  import('./pages/public-credential-page.js').then((module) => ({
+    default: module.PublicCredentialPage,
+  })),
+);
 export const PublicProgramPage = lazy(() =>
   import('./pages/public-program-page.js').then((module) => ({
     default: module.PublicProgramPage,
@@ -132,6 +137,11 @@ export const OrganizationInvoicePage = lazy(() =>
   })),
 );
 
+export const LearningHoursPage = lazy(() =>
+  import('./pages/learning-hours-page.js').then((module) => ({
+    default: module.LearningHoursPage,
+  })),
+);
 export const AttendancePage = lazy(() =>
   import('./pages/attendance-page.js').then((module) => ({
     default: module.AttendancePage,
