@@ -36,7 +36,7 @@ It must be applied before the API that uses it is released: the existing period 
 
 A class, program or organization groups work into categories, weights them, and drops the lowest scores of each. Work is placed by its kind and can be moved one piece at a time. Staff, learners and guardians see what each category adds. The grid shows all work graded by points beside each learner's current grade.
 
-The migration is an unregistered candidate: [forward SQL](../../../packages/database/schema/candidates/gradebook-categories.sql) and [acceptance scenario](../../../packages/database/schema/candidates/gradebook-categories-scenario.sql). It needs an id allocated on main by the product owner. Until it is registered, integration and browser tests that use categories fail on this branch. Like 0229 it goes before the API release that uses it, and the API already running keeps working.
+The migration is an unregistered candidate: [forward SQL](../../../packages/database/schema/candidates/gradebook-categories.sql) and [acceptance scenario](../../../packages/database/schema/candidates/gradebook-categories-scenario.sql). Id 0258 is being claimed on main (product owner, December 30). Until it is registered, integration and browser tests that use categories fail on this branch. Like 0229 it goes before the API release that uses it, and the API already running keeps working.
 
 Not included: extra credit and a deduction for late work. Late work is accepted only when a teacher reopens it, so an automatic deduction would penalize an extension the teacher gave. The product owner asked for best practice here (December 30): an extension moves the due date, so extended work is not late, and a teacher lowers a score by hand when they mean to.
 
@@ -46,6 +46,12 @@ Evidence: [development log](../log/2026-12/2026-12-30-gradebook-categories-candi
 
 A teacher gives assignments and offline work up to 20 criteria that add up to the work's points, or copies them from other work in the class. Criterion scores and comments save with the grade or not at all. Learners and guardians see the criteria with the work and the scores once released. Changed criteria start a new version, and earlier scores keep theirs.
 
-The migration is a second unregistered candidate, applied after categories: [forward SQL](../../../packages/database/schema/candidates/gradebook-rubrics.sql) and [acceptance scenario](../../../packages/database/schema/candidates/gradebook-rubrics-scenario.sql). It needs its own id from the product owner, and goes before the API release that uses it. When it is registered, add `rubric_criteria.description` to the logical model.
+The migration is a second unregistered candidate, applied after categories: [forward SQL](../../../packages/database/schema/candidates/gradebook-rubrics.sql) and [acceptance scenario](../../../packages/database/schema/candidates/gradebook-rubrics-scenario.sql). Id 0259 is being claimed with it. It goes before the API release that uses it. When it is registered, add `rubric_criteria.description` to the logical model.
 
 Evidence: [development log](../log/2026-12/2026-12-30-gradebook-rubrics-candidate.md).
+
+## Slice 4 in progress: scores in a spreadsheet
+
+A teacher downloads the scores of a class, or of one category, as a CSV file, changes them in Excel or Google Sheets, and chooses the file to bring them back. Only scores that differ are loaded into the grid, where they are checked and saved like typed ones. It needs no migration or API change.
+
+Evidence: [development log](../log/2026-12/2026-12-30-gradebook-spreadsheet.md).

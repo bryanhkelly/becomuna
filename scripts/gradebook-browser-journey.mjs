@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 
@@ -210,7 +212,8 @@ export async function runGradebookJourney({
   // The teacher weights the work, and what has no category is named.
   await main
     .getByRole('link', { name: 'Set up categories, weights and final grades' })
-    .click();
+    // By keyboard: the link moves while the table above it refreshes.
+    .press('Enter');
   await main
     .getByRole('combobox', { name: /^How the grade adds up/ })
     .selectOption('weighted_categories');
@@ -258,6 +261,52 @@ export async function runGradebookJourney({
     .getByRole('columnheader', { name: /Browser paper test/ })
     .waitFor();
   await capture(teacher, 'teacher', 'gradebook-weighted-scores');
+
+  // The scores go out to a spreadsheet, and only what changed comes back.
+  await main.getByRole('button', { name: /^Use a spreadsheet/ }).click();
+  const [file] = await Promise.all([
+    teacher.waitForEvent('download'),
+    main.getByRole('button', { name: 'Download scores' }).click(),
+  ]);
+  assert.match(file.suggestedFilename(), /^scores-.*\.csv$/);
+  const lines = readFileSync(await file.path(), 'utf8').split('\r\n');
+  assert.match(lines[0], /Browser paper test \(out of 50\) \[/);
+  assert.doesNotMatch(lines[0], /Browser essay/);
+  const paper = lines[0].split(',').findIndex((cell) => /paper/.test(cell));
+  const sheet = lines.map((line) => {
+    const cells = line.split(',');
+    if (cells[1] === 'Ada') cells[paper] = '45.50';
+    return cells.join(',');
+  });
+  const choose = (text) =>
+    main.getByLabel(/^Changed scores/).setInputFiles({
+      name: 'scores.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(text),
+    });
+  await choose('Name\nAda');
+  await main
+    .getByText(/^This file has no Learner ID column/)
+    .first()
+    .waitFor();
+  await choose(sheet.join('\r\n'));
+  await main.getByText(/^1 changed score is in the table/).waitFor();
+  await capture(teacher, 'teacher', 'gradebook-spreadsheet');
+  await main.getByRole('button', { name: 'Save scores' }).click();
+  await main.getByText('Scores saved.').waitFor();
+  assert.equal(
+    psql(
+      '-At',
+      '-c',
+      `SELECT trim_scale(r.points) FROM evaluation_revisions r
+         JOIN evaluations e ON e.id = r.evaluation_id
+         JOIN gradebook_items i ON i.id = e.item_id
+         JOIN class_enrollments c ON c.id = e.class_enrollment_id
+         JOIN persons p ON p.id = c.person_id
+        WHERE i.title = 'Browser paper test' AND p.given_name = 'Ada'`,
+    ),
+    '45.5',
+  );
 
   await visit(teacher, `${teaching}?view=period-grades`);
   const finalize = async () => {

@@ -39,13 +39,13 @@ export function pointsWork<T extends ScoreItem>(
     .sort((a, b) => (b.countsAt ?? '').localeCompare(a.countsAt ?? ''));
 }
 
-const recordedScore = (row: ScoreRow) =>
+export const recordedScore = (row: ScoreRow) =>
   row.disposition === 'scored' && row.points !== null
     ? gradeNumber(row.points)
     : '';
 
 /** An assessment is scored from its result, and submitted work in its review. */
-const editable = (row: ScoreRow, item: ScoreItem | undefined) =>
+export const editable = (row: ScoreRow, item: ScoreItem | undefined) =>
   item?.source !== 'assessment' &&
   !row.submitted &&
   (row.disposition === null || row.disposition === 'scored');
