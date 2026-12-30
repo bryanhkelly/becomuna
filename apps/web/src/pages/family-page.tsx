@@ -18,6 +18,7 @@ import { ChildFunding } from '../components/my-funding.js';
 import { ChildTutoring } from '../components/my-tutoring.js';
 import { ChildConferences } from '../components/family/child-conferences.js';
 import { ChildEmergencyContacts } from '../components/family/child-emergency-contacts.js';
+import { ChildHealthRecord } from '../components/family/child-health-record.js';
 import { ChildPickup } from '../components/family/child-pickup.js';
 import { ChildMessages } from '../components/family/child-messages.js';
 import { ChildRecords } from '../components/family/child-records.js';
@@ -348,6 +349,12 @@ function ChildPage({ child }: { child: Child }) {
               learnerId={child.personId}
               childName={child.name}
               mayRequest={mayRequest}
+            />
+          ) : null}
+          {self && may('health') ? (
+            <ChildHealthRecord
+              learnerId={child.personId}
+              childName={child.name}
             />
           ) : null}
           {self ? (

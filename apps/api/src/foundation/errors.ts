@@ -213,6 +213,54 @@ const schoolOfficeRefusals: readonly (readonly [string, string])[] = [
     'Enter a household name, choose 1 to 20 people, and check the phone number.',
   ],
   [
+    'behavior record is about your own child',
+    'Someone else has to record an incident about your own child.',
+  ],
+  [
+    'behavior incident is not valid',
+    'Choose what kind of incident it was, say what happened, and use a time in the past year.',
+  ],
+  [
+    'behavior incident is finished',
+    'This incident is finished, so nothing more can be added.',
+  ],
+  [
+    'behavior entry is not valid',
+    'Check the entry. The last day cannot be before the first.',
+  ],
+  [
+    'behavior incident needs an action',
+    'Record what the school did first. Choose “No further action” if there was none.',
+  ],
+  [
+    'immunization requirement is not valid',
+    'Enter the immunization, 1 to 10 doses, and a last grade that is not before the first.',
+  ],
+  [
+    'immunization record is not valid',
+    'Use each dose date once and none in the future. A due date or exemption end must be today or later, and an exemption has no due date.',
+  ],
+  [
+    'medication needs a guardian permission',
+    'Choose the guardian who signed the permission, or enter their name.',
+  ],
+  [
+    'medication permission is not valid',
+    'Enter the medicine, dose and instructions, and dates that end today or later and cover at most a year.',
+  ],
+  [
+    'medication dose is not valid',
+    'Use a time in the last 7 days, and say why if the medicine was not given.',
+  ],
+  [
+    'medication permission does not cover this time',
+    'The permission does not cover this time. Check its dates, or whether it was stopped.',
+  ],
+  [
+    'medication dose is too soon',
+    'This is too soon after or before another dose. Check the doses already recorded.',
+  ],
+  [
     'rollover years are not valid',
     'Choose a next year that starts after this one ends and is not closed.',
   ],

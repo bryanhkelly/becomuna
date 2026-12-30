@@ -2603,6 +2603,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0255-school-year-rollover and recorded its artifact checksum",
       "skippedMessage": "skipped 0255-school-year-rollover; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0256-student-care-records",
+      "sql": "0256-student-care-records.sql",
+      "modelSha256": "14990a44c26a429155de7cae4ab6979886e3b297a043311cb8290edcefc5e650",
+      "schemaSha256": "3087350b8c88ebbed072d2a2a4c9949c6ef18e312b8723df506ac49cbfe8b455",
+      "artifact": "../forward/0256-student-care-records.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0256-student-care-records and recorded its artifact checksum",
+      "skippedMessage": "skipped 0256-student-care-records; recorded checksum matches the forward artifact"
     }
   ]
 }

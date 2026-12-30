@@ -6,6 +6,7 @@ import type { Database, Sql } from '../../foundation/database.js';
 import { requireMutationRowReceipt } from '../../foundation/errors.js';
 import { instant, pageInput, pageOf } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
+import type { HealthRecord } from './student-care-records-service.js';
 
 export const officeEntryKinds = ['arrival', 'departure'] as const;
 export const officeReasons = [
@@ -123,6 +124,7 @@ type Day = { operationId: string; date?: string };
 
 /** What the database returns for one student; times are not yet API instants. */
 type OfficeStudent = {
+  healthAlerts: Omit<HealthRecord['alerts'][number], 'shownAtDesk'>[];
   leavesAlone: boolean;
   releaseStopped: boolean;
   /** Class time that day and how much was missed, once the desk has an entry. */

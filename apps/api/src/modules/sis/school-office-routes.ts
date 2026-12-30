@@ -25,6 +25,7 @@ import {
   officeStatuses,
   officeViews,
 } from './school-office-service.js';
+import { alertKinds } from './student-care-records-service.js';
 
 const text = { type: 'string' } as const;
 const nullableText = { ...text, nullable: true } as const;
@@ -146,6 +147,17 @@ export function registerSchoolOfficeRoutes(
         querystring: dayQuery,
         response: {
           200: recordSchemaOf({
+            /** Only the alerts health staff chose to show the desk. */
+            healthAlerts: {
+              type: 'array',
+              items: recordSchemaOf({
+                alertId: uuidSchema,
+                kind: { type: 'string', enum: alertKinds },
+                name: text,
+                instructions: nullableText,
+                severe: bool,
+              }),
+            },
             leavesAlone: bool,
             releaseStopped: bool,
             classTime: {

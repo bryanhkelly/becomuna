@@ -115,6 +115,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "school_office_front_desk.sql",
     ROOT / "schema" / "scenarios" / "school_office_records.sql",
     ROOT / "schema" / "scenarios" / "school_year_rollover.sql",
+    ROOT / "schema" / "scenarios" / "student_care_records.sql",
 ]
 
 

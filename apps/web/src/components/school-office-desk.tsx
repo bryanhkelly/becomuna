@@ -45,6 +45,7 @@ import {
   type OfficeTask,
   type OfficeView,
 } from '../lib/school-office.js';
+import { alertKinds } from '../lib/student-care-records.js';
 import { useUrlChoice } from '../lib/url-state.js';
 import { useDebounced } from '../lib/use-debounced.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -438,6 +439,15 @@ function StudentDrawer({
                 school and ask the safeguarding team.
               </Notice>
             ) : null}
+            {card.data.healthAlerts.map((alert) => (
+              <Notice
+                key={alert.alertId}
+                tone={alert.severe ? 'danger' : 'attention'}
+              >
+                <strong>{`${alertKinds[alert.kind]}: ${alert.name}.`}</strong>
+                {alert.instructions ? ` ${alert.instructions}` : ''}
+              </Notice>
+            ))}
             <SegmentedControl
               label="What to record"
               value={task}

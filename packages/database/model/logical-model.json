@@ -12895,7 +12895,7 @@
         {
           "name": "consent_id",
           "type": "uuid",
-          "nullable": false,
+          "nullable": true,
           "references": "consents.id"
         },
         {
@@ -12911,6 +12911,50 @@
         {
           "name": "valid_to",
           "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "operations.id"
+        },
+        {
+          "name": "permitted_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "signed_by_name",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "min_hours_between",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "ended_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "ended_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "request_digest",
+          "type": "text",
           "nullable": true
         }
       ],
@@ -12929,6 +12973,16 @@
           "name": "medication_authorizations_positive_validity",
           "kind": "check",
           "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        },
+        {
+          "name": "medication_authorizations_permission",
+          "kind": "check",
+          "expression": "num_nonnulls(consent_id, permitted_by, signed_by_name) > 0"
+        },
+        {
+          "name": "medication_authorizations_min_hours",
+          "kind": "check",
+          "expression": "min_hours_between IS NULL OR min_hours_between BETWEEN 1 AND 168"
         }
       ]
     },
@@ -12969,6 +13023,32 @@
           "name": "details",
           "type": "jsonb",
           "nullable": false
+        },
+        {
+          "name": "outcome",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "removed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "removed_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "removal_reason",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "request_digest",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [],
@@ -12978,7 +13058,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Restricted: explicit need-to-know, scoped access and audited reads"
+      "security": "Restricted: explicit need-to-know, scoped access and audited reads",
+      "structured_constraints": [
+        {
+          "name": "medication_administrations_outcome_allowed",
+          "kind": "check",
+          "expression": "outcome IS NULL OR outcome IN ('given', 'refused', 'missed')"
+        }
+      ]
     },
     "field_trips": {
       "domain": "04 SIS and operations",
@@ -16034,6 +16121,32 @@
             "resolved",
             "closed"
           ]
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "finished_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "finished_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "removal_reason",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "request_digest",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [],
@@ -16050,6 +16163,16 @@
           "name": "incidents_state_allowed",
           "kind": "check",
           "expression": "state IN ('open', 'under_review', 'resolved', 'closed')"
+        },
+        {
+          "name": "incidents_category_allowed",
+          "kind": "check",
+          "expression": "category IS NULL OR category IN ('disruption', 'disrespect', 'bullying', 'fighting', 'property', 'substance', 'weapon', 'technology', 'attendance', 'other')"
+        },
+        {
+          "name": "incidents_removal_reason_length",
+          "kind": "check",
+          "expression": "removal_reason IS NULL OR char_length(removal_reason) BETWEEN 1 AND 500"
         }
       ]
     },
@@ -27434,6 +27557,26 @@
           "name": "reviewed_at",
           "type": "timestamptz",
           "nullable": true
+        },
+        {
+          "name": "dose_dates",
+          "type": "text[]",
+          "nullable": true
+        },
+        {
+          "name": "exemption",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "superseded_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "request_digest",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [
@@ -27454,6 +27597,11 @@
           "name": "health_compliance_records_state_allowed",
           "kind": "check",
           "expression": "state IN ('pending', 'verified', 'rejected', 'expired')"
+        },
+        {
+          "name": "health_compliance_records_exemption_allowed",
+          "kind": "check",
+          "expression": "exemption IS NULL OR exemption IN ('medical', 'religious', 'personal')"
         }
       ]
     },
@@ -52182,6 +52330,305 @@
       "verbs": "Record, undo",
       "history": "Undone, never deleted; each student's decision is kept",
       "security": "No direct table access; written and read only by governed functions"
+    },
+    "health_alerts": {
+      "domain": "04 SIS and operations",
+      "meaning": "An allergy or condition staff must know about, and what to do",
+      "introduced_by_forward": "0256-student-care-records.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "learner_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "instructions",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "severe",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "shown_at_desk",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "request_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "ended_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "ended_by",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "health_alerts_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('allergy', 'condition', 'other')"
+        },
+        {
+          "name": "health_alerts_name_length",
+          "kind": "check",
+          "expression": "char_length(btrim(name)) BETWEEN 1 AND 120"
+        },
+        {
+          "name": "health_alerts_instructions_length",
+          "kind": "check",
+          "expression": "instructions IS NULL OR char_length(btrim(instructions)) BETWEEN 1 AND 500"
+        },
+        {
+          "name": "health_alerts_ended",
+          "kind": "check",
+          "expression": "num_nonnulls(ended_at, ended_by) IN (0, 2)"
+        },
+        {
+          "name": "health_alerts_operation_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "operation_id"
+          ],
+          "target_table": "operations",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "health_alerts_learner_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "learner_id"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "health_alerts_recorded_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "recorded_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "health_alerts_ended_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "ended_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "operation_id",
+            "learner_id"
+          ]
+        }
+      ],
+      "verbs": "Record, end",
+      "history": "Ended, never deleted",
+      "security": "No direct table access; written and read only by governed functions"
+    },
+    "incident_entries": {
+      "domain": "04 SIS and operations",
+      "meaning": "An action taken or a family contact about a behavior incident",
+      "introduced_by_forward": "0256-student-care-records.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "incident_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "starts_on",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "ends_on",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "contact_name",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "method",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "outcome",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "request_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "structured_constraints": [
+        {
+          "name": "incident_entries_shape",
+          "kind": "check",
+          "expression": "CASE kind WHEN 'action' THEN action IS NOT NULL AND num_nonnulls(contact_name, method, outcome) = 0 WHEN 'contact' THEN num_nonnulls(contact_name, method, outcome) = 3 AND num_nonnulls(action, starts_on, ends_on) = 0 ELSE false END"
+        },
+        {
+          "name": "incident_entries_action_allowed",
+          "kind": "check",
+          "expression": "action IS NULL OR action IN ('conversation', 'warning', 'restorative', 'loss_of_privilege', 'detention', 'in_school_suspension', 'out_of_school_suspension', 'expulsion', 'referral', 'none', 'other')"
+        },
+        {
+          "name": "incident_entries_method_allowed",
+          "kind": "check",
+          "expression": "method IS NULL OR method IN ('phone', 'email', 'in_person')"
+        },
+        {
+          "name": "incident_entries_outcome_allowed",
+          "kind": "check",
+          "expression": "outcome IS NULL OR outcome IN ('reached', 'left_message', 'no_answer', 'wrong_details')"
+        },
+        {
+          "name": "incident_entries_days",
+          "kind": "check",
+          "expression": "ends_on IS NULL OR ends_on >= starts_on"
+        },
+        {
+          "name": "incident_entries_contact_length",
+          "kind": "check",
+          "expression": "contact_name IS NULL OR char_length(btrim(contact_name)) BETWEEN 1 AND 200"
+        },
+        {
+          "name": "incident_entries_note_length",
+          "kind": "check",
+          "expression": "note IS NULL OR char_length(btrim(note)) BETWEEN 1 AND 2000"
+        },
+        {
+          "name": "incident_entries_incident_id_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "incident_id"
+          ],
+          "target_table": "incidents",
+          "target_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "incident_entries_recorded_by_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "recorded_by"
+          ],
+          "target_table": "persons",
+          "target_columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "columns": [
+            "incident_id",
+            "created_at"
+          ]
+        }
+      ],
+      "verbs": "Record",
+      "history": "Append only",
+      "security": "No direct table access; written and read only by governed functions"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -52638,6 +53085,8 @@
     "attendance_codes": "module",
     "attendance_code_marks": "module",
     "emergency_contacts": "module",
-    "school_year_rollovers": "module"
+    "school_year_rollovers": "module",
+    "health_alerts": "module",
+    "incident_entries": "module"
   }
 }
