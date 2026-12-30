@@ -28,6 +28,12 @@ The product owner dispatched one end-to-end integration agent on December 17 for
 
 - Learner 360 serves adults and K–12 students in the same Learning tab. Actual class credit modes, age designation and issued recognition are independent. Applicant or issued-award history keeps Learning available even without a learner role or academic ID. Staff commands and official-record links require the relevant effective workspace and selected operation; award expiration and accessibility of additional records are not inferred from missing data. See the [learner pathway candidate](../log/2026-12/2026-12-30-learner-360-pathways.md).
 
+- The Teacher 360 person-to-class assignment handoff resolves the exact authorized person independently of the directory result window. Changing the class or person resets the staffing draft; a refused handoff cannot seed the command. Accepted assignments link back to the authorized Teaching record. See the [staffing handoff candidate](../log/2026-12/2026-12-29-teacher-class-staffing-handoff.md).
+
+- The person profile's current teaching count follows the same distinct Class and validity rules as the canonical teaching-load read. The Teaching tab names its rows as individual role assignments and identifies upcoming, current and ended placement validity. See the [teaching workload correction](../log/2026-12/2026-12-29-teacher-workload-validity.md).
+
+- The cumulative Teacher 360 candidate has been reconciled onto current main for exact-revision verification. See the [December 30 reconciliation](../log/2026-12/2026-12-30-teacher-360-reconciliation.md).
+
 ## Acceptance
 
 - Verify each workflow end to end on disposable personas, with persisted readback, under the restricted runtime role:

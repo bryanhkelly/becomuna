@@ -13,6 +13,8 @@ import { formatDate, formatDateTime } from '../../lib/format.js';
 import {
   readableCode,
   stateTone,
+  staffAssignmentPhase,
+  type StatusTone,
   type PersonDetails,
   type PersonRecord,
 } from '../../lib/person-record.js';
@@ -25,6 +27,7 @@ import { PersonProfessionalRecords } from './person-professional-records.js';
 import { PersonRoomSupervision } from './person-room-supervision.js';
 import { recordField, ScopeSelector } from '../record-selectors.js';
 import { recordPath } from '../../lib/record-routes.js';
+import { classStaffingPath } from '../../lib/class-staffing.js';
 
 const staffRoles = [
   'teacher',
@@ -51,8 +54,22 @@ function period(from: string | null, to: string | null) {
   return to ? `${start} to ${formatDate(to)}` : `From ${start}`;
 }
 
-function ended(validTo: string | null) {
-  return !!validTo && Date.parse(validTo) <= Date.now();
+function assignmentStatus(
+  phase: ReturnType<typeof staffAssignmentPhase>,
+  classState?: string,
+): { label: string; tone: StatusTone } {
+  if (phase === 'current' && classState)
+    return { label: readableCode(classState), tone: stateTone(classState) };
+  const statuses: Record<
+    ReturnType<typeof staffAssignmentPhase>,
+    { label: string; tone: StatusTone }
+  > = {
+    upcoming: { label: 'Upcoming', tone: 'info' },
+    current: { label: 'Current', tone: 'success' },
+    ended: { label: 'Ended', tone: 'neutral' },
+    unknown: { label: 'Validity unavailable', tone: 'neutral' },
+  };
+  return statuses[phase];
 }
 
 /**
@@ -80,65 +97,66 @@ export function PersonTeachingTab({
   return (
     <>
       <Panel
-        title="Classes"
-        description="Each class opens its record, schedule and roster."
+        title="Class assignments"
+        description="Each row is a staff role assignment. It opens the class record, schedule and roster."
       >
         <RecordList
-          label={`Classes taught by ${name}`}
+          label={`Class assignments for ${name}`}
           presentation="plain"
           empty="Not assigned to any class you can see."
         >
-          {record.classStaff.map((item) => (
-            <RecordRow
-              key={item.assignmentId}
-              title={item.classTitle}
-              href={recordPath({ kind: 'class', classId: item.classId })}
-              context={`${readableCode(item.role)} · ${item.deploymentName}`}
-              detail={
-                <>
-                  Class runs {period(item.classStartsAt, item.classEndsAt)} ·{' '}
-                  {readableCode(item.deliveryMode)} · Assigned{' '}
-                  {period(item.validFrom, item.validTo).toLowerCase()}
-                </>
-              }
-              status={
-                <StatusBadge
-                  tone={
-                    ended(item.validTo) ? 'neutral' : stateTone(item.classState)
-                  }
-                >
-                  {ended(item.validTo)
-                    ? 'Ended'
-                    : readableCode(item.classState)}
-                </StatusBadge>
-              }
-            >
-              <RecordLinks
-                label={`Work for ${item.classTitle}`}
-                links={[
-                  {
-                    href: recordPath({ kind: 'class', classId: item.classId }),
-                    label: 'Roster and schedule',
-                  },
-                  {
-                    href: recordPath({
-                      kind: 'class',
-                      classId: item.classId,
-                      view: { as: 'teaching' },
-                    }),
-                    label: 'Teaching workspace',
-                  },
-                  {
-                    href: recordPath({
-                      kind: 'deployment',
-                      deploymentId: item.deploymentId,
-                    }),
-                    label: 'Site program',
-                  },
-                ]}
-              />
-            </RecordRow>
-          ))}
+          {record.classStaff.map((item) => {
+            const status = assignmentStatus(
+              staffAssignmentPhase(item),
+              item.classState,
+            );
+            return (
+              <RecordRow
+                key={item.assignmentId}
+                title={item.classTitle}
+                href={recordPath({ kind: 'class', classId: item.classId })}
+                context={`${readableCode(item.role)} · ${item.deploymentName}`}
+                detail={
+                  <>
+                    Class runs {period(item.classStartsAt, item.classEndsAt)} ·{' '}
+                    {readableCode(item.deliveryMode)} · Assigned{' '}
+                    {period(item.validFrom, item.validTo).toLowerCase()}
+                  </>
+                }
+                status={
+                  <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+                }
+              >
+                <RecordLinks
+                  label={`Work for ${item.classTitle}`}
+                  links={[
+                    {
+                      href: recordPath({
+                        kind: 'class',
+                        classId: item.classId,
+                      }),
+                      label: 'Roster and schedule',
+                    },
+                    {
+                      href: recordPath({
+                        kind: 'class',
+                        classId: item.classId,
+                        view: { as: 'teaching' },
+                      }),
+                      label: 'Teaching workspace',
+                    },
+                    {
+                      href: recordPath({
+                        kind: 'deployment',
+                        deploymentId: item.deploymentId,
+                      }),
+                      label: 'Site program',
+                    },
+                  ]}
+                />
+              </RecordRow>
+            );
+          })}
         </RecordList>
       </Panel>
       <Panel
@@ -150,57 +168,60 @@ export function PersonTeachingTab({
           presentation="plain"
           empty="No program placements you can see."
         >
-          {record.operationStaff.map((item) => (
-            <RecordRow
-              key={item.assignmentId}
-              title={item.operationName}
-              context={readableCode(item.role)}
-              detail={`${formatDateTime(item.validFrom)}${item.validTo ? ` to ${formatDateTime(item.validTo)}` : ''}`}
-              status={
-                <StatusBadge tone={ended(item.validTo) ? 'neutral' : 'success'}>
-                  {ended(item.validTo) ? 'Ended' : 'Current'}
-                </StatusBadge>
-              }
-              actions={
-                record.canManage && !ended(item.validTo) ? (
-                  <OperationForm
-                    compact
-                    draftKey={`end:${item.assignmentId}`}
-                    fields={[
-                      {
-                        name: 'validTo',
-                        label: 'Ends at',
-                        type: 'datetime-local',
-                        required: true,
-                      },
-                    ]}
-                    submitTone="danger"
-                    submitLabel={`End placement in ${item.operationName}`}
-                    successLabel="Placement ended."
-                    refresh={[refresh]}
-                    onSubmit={async (values) =>
-                      unwrap(
-                        await client.POST(
-                          '/api/v1/organizations/{organizationId}/operations/{operationId}/staff-assignments/{assignmentId}/end',
-                          {
-                            headers,
-                            params: {
-                              path: {
-                                organizationId,
-                                operationId: item.operationId,
-                                assignmentId: item.assignmentId,
+          {record.operationStaff.map((item) => {
+            const phase = staffAssignmentPhase(item);
+            const status = assignmentStatus(phase);
+            return (
+              <RecordRow
+                key={item.assignmentId}
+                title={item.operationName}
+                context={readableCode(item.role)}
+                detail={`${formatDateTime(item.validFrom)}${item.validTo ? ` to ${formatDateTime(item.validTo)}` : ''}`}
+                status={
+                  <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+                }
+                actions={
+                  record.canManage &&
+                  (phase === 'current' || phase === 'upcoming') ? (
+                    <OperationForm
+                      compact
+                      draftKey={`end:${item.assignmentId}`}
+                      fields={[
+                        {
+                          name: 'validTo',
+                          label: 'Ends at',
+                          type: 'datetime-local',
+                          required: true,
+                        },
+                      ]}
+                      submitTone="danger"
+                      submitLabel={`End placement in ${item.operationName}`}
+                      successLabel="Placement ended."
+                      refresh={[refresh]}
+                      onSubmit={async (values) =>
+                        unwrap(
+                          await client.POST(
+                            '/api/v1/organizations/{organizationId}/operations/{operationId}/staff-assignments/{assignmentId}/end',
+                            {
+                              headers,
+                              params: {
+                                path: {
+                                  organizationId,
+                                  operationId: item.operationId,
+                                  assignmentId: item.assignmentId,
+                                },
                               },
+                              body: { validTo: isoInstant(values['validTo']) },
                             },
-                            body: { validTo: isoInstant(values['validTo']) },
-                          },
-                        ),
-                      )
-                    }
-                  />
-                ) : undefined
-              }
-            />
-          ))}
+                          ),
+                        )
+                      }
+                    />
+                  ) : undefined
+                }
+              />
+            );
+          })}
         </RecordList>
       </Panel>
       {record.canManage ? (
@@ -335,9 +356,7 @@ function ClassStaffHandoff({
       onSubmit={(event) => {
         event.preventDefault();
         if (!classId) return;
-        void navigate(
-          `/classes/${encodeURIComponent(classId)}?staffPersonId=${encodeURIComponent(personId)}#assign-staff`,
-        );
+        void navigate(classStaffingPath(classId, personId));
       }}
     >
       <Field label="Class">
