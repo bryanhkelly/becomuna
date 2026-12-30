@@ -22,7 +22,11 @@ import { useUrlChoice } from '../lib/url-state.js';
 
 /** Where an application is opened: its opportunity, for that applicant. */
 function applicationPath(item: MyAdmissionApplication): string {
-  return `${recordPath({ kind: 'offering', deploymentId: item.deploymentId })}?personId=${encodeURIComponent(item.personId)}`;
+  return recordPath({
+    kind: 'applicant',
+    deploymentId: item.deploymentId,
+    personId: item.personId,
+  });
 }
 
 function nextStep(item: MyAdmissionApplication): string {

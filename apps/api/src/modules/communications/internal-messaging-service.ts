@@ -7,6 +7,7 @@ import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
 import { instant, pageInput, pageOf } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 import * as repository from './internal-messaging-repository.js';
+import { recordsOfThreads } from './message-records.js';
 
 export type Page = { limit?: number; cursor?: string };
 export type InboxPage = Page & { sessionRunId?: string };
@@ -50,9 +51,15 @@ export function createInternalMessagingService(database: Database) {
           after,
           query.sessionRunId ?? null,
         );
+        const about = await recordsOfThreads(
+          sql,
+          context(principal),
+          result.rows.map((row) => row.thread_id),
+        );
         return pageOf(
           result.rows.map((row) => ({
             threadId: row.thread_id,
+            about: about.get(row.thread_id) ?? null,
             subject: row.subject,
             threadKind: row.thread_kind,
             classId: row.class_id,

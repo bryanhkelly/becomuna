@@ -11,6 +11,7 @@ import {
   type MessageClass,
   type Recipient,
 } from '../../lib/messages.js';
+import type { MessageRecordRef } from '../../lib/message-records.js';
 import {
   contactOption,
   useMessageContacts,
@@ -18,8 +19,10 @@ import {
 import { useUnsavedChangesRegistration } from '../../lib/unsaved-changes.js';
 import { useDebounced } from '../../lib/use-debounced.js';
 import { useClassPeople } from '../../lib/use-messages.js';
+import { useMessageRecord } from '../../lib/use-message-record.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../../lib/use-sdk-mutation.js';
+import { ComposeRecord } from './message-record.js';
 
 /** A new message to one person, or a new post to a class. */
 export function useCompose(input: {
@@ -29,6 +32,9 @@ export function useCompose(input: {
   /** The class being read. People in it are offered, and messages carry its tag. */
   classId: string | undefined;
   classes: readonly MessageClass[];
+  /** A record the message is about. Only people who belong to it are offered. */
+  about: MessageRecordRef | undefined;
+  onRemoveAbout: () => void;
   onClose: () => void;
   onSent: (threadId: string, recipient: Recipient) => void;
 }): MessageCompose | undefined {
@@ -42,12 +48,16 @@ export function useCompose(input: {
   const [checked, setChecked] = useState(false);
   const send = useSdkMutation<{ threadId: string }>('new-message');
   const search = useDebounced(query.trim());
+  const recordRead = useMessageRecord(open ? input.about : undefined);
+  // A record they cannot open is left out, and the message can still be sent.
+  const about = recordRead.error ? undefined : input.about;
+  const record = about ? recordRead.data?.about : undefined;
   const contacts = useMessageContacts({
-    enabled: open && !classId,
+    enabled: open && !classId && !about,
     ...(search ? { search } : {}),
   });
   const known = useMessageContacts({
-    enabled: open && Boolean(personId) && !classId,
+    enabled: open && Boolean(personId) && !classId && !about,
     ...(personId ? { personId } : {}),
   });
   const classPeople = useClassPeople(classId ? [classId] : [], open);
@@ -94,11 +104,25 @@ export function useCompose(input: {
         })),
       ])
     : [];
-  const people = classId ? fromClass : fromContacts(contacts.data?.items ?? []);
+  // Written inside the class when the class itself connects the two people.
+  const fromRecord: Recipient[] = fromContacts(
+    recordRead.data?.people ?? [],
+  ).map((person) =>
+    classId &&
+    fromClass.some((item) => item.kind === 'person' && item.id === person.id)
+      ? { ...person, classId }
+      : person,
+  );
+  const people = about
+    ? fromRecord
+    : classId
+      ? fromClass
+      : fromContacts(contacts.data?.items ?? []);
   const words = query.trim().toLocaleLowerCase();
   const matching = [
     ...classes
-      .filter((item) => item.canStartDiscussion)
+      // A post to a whole class is never about one person's record.
+      .filter((item) => item.canStartDiscussion && !about)
       .filter((item) => !classId || item.classId === classId)
       .map((item): Recipient => ({
         kind: 'class',
@@ -109,14 +133,19 @@ export function useCompose(input: {
     ...people,
   ].filter((item) => item.name.toLocaleLowerCase().includes(words));
   const preset = personId
-    ? classId
-      ? fromClass.filter((item) => item.id.startsWith(personId))
-      : fromContacts(known.data?.items ?? [])
+    ? about
+      ? fromRecord.filter((item) => item.id === personId)
+      : classId
+        ? fromClass.filter((item) => item.id.startsWith(personId))
+        : fromContacts(known.data?.items ?? [])
     : [];
   const recipient =
     chosen ?? (!cleared && preset.length === 1 ? preset[0] : undefined);
-  const source = classId ? classPeople : contacts;
-  const looking = classId ? classPeople : known;
+  // Both are read before anyone is offered, so nobody changes place after.
+  const classReady = !classId || classPeople.data || classPeople.error;
+  const recordSource = classReady ? recordRead : classPeople;
+  const source = about ? recordSource : classId ? classPeople : contacts;
+  const looking = about ? recordSource : classId ? classPeople : known;
 
   if (!open) return undefined;
 
@@ -143,8 +172,9 @@ export function useCompose(input: {
       : undefined;
   function submit() {
     setChecked(true);
-    if (!recipient || subjectError || bodyError) return;
+    if (!recipient || subjectError || bodyError || (about && !record)) return;
     const text = { subject: subject.trim(), body: body.trim() };
+    const mention = about ? { about } : {};
     void send.execute(
       async (idempotencyKey) => {
         if (recipient.kind === 'class')
@@ -162,6 +192,7 @@ export function useCompose(input: {
               params: { path: { classId: recipient.classId } },
               body: {
                 ...text,
+                ...mention,
                 recipientId: recipient.personId,
                 ...(recipient.guardianAuthorityId
                   ? { guardianAuthorityId: recipient.guardianAuthorityId }
@@ -189,6 +220,7 @@ export function useCompose(input: {
               params: { path: { organizationId: contact.organizationId } },
               body: {
                 ...text,
+                ...mention,
                 recipientId: recipient.personId,
                 idempotencyKey,
               },
@@ -197,7 +229,7 @@ export function useCompose(input: {
         );
       },
       {
-        intent: JSON.stringify([recipient.id, text]),
+        intent: JSON.stringify([recipient.id, text, mention]),
         onAccepted: (result) => {
           reset();
           setSubject('');
@@ -207,7 +239,7 @@ export function useCompose(input: {
       },
     );
   }
-  const partial = !classId && Boolean(contacts.data?.nextCursor);
+  const partial = !about && !classId && Boolean(contacts.data?.nextCursor);
   return defined({
     onClose: close,
     recipient: recipient
@@ -261,15 +293,29 @@ export function useCompose(input: {
     error: send.error
       ? `Not sent. ${requestErrorMessage(send.error, 'Check your connection and try again.')}`
       : undefined,
-    notice:
-      personId && looking.data && !preset.length && !chosen ? (
-        <Notice tone="info">
-          You cannot message that person now. Choose someone else.
-        </Notice>
-      ) : partial && !recipient ? (
-        <Notice tone="info">
-          Not everyone is listed. Type a name to find someone.
-        </Notice>
-      ) : undefined,
+    notice: input.about ? (
+      <ComposeRecord
+        title={record?.title}
+        pending={send.pending}
+        problem={
+          recordRead.error
+            ? 'The record this message was about could not be opened, so it will not be mentioned.'
+            : recordRead.data && !fromRecord.length
+              ? 'There is nobody you can write to about this right now. Remove it to write to someone else.'
+              : personId && looking.data && !preset.length && !chosen
+                ? 'You cannot write to that person about this. Choose someone else.'
+                : undefined
+        }
+        onRemove={input.onRemoveAbout}
+      />
+    ) : personId && looking.data && !preset.length && !chosen ? (
+      <Notice tone="info">
+        You cannot message that person now. Choose someone else.
+      </Notice>
+    ) : partial && !recipient ? (
+      <Notice tone="info">
+        Not everyone is listed. Type a name to find someone.
+      </Notice>
+    ) : undefined,
   });
 }

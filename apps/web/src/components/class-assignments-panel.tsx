@@ -2,6 +2,7 @@ import { AssignmentRubric } from './rubric.js';
 import { useLearnerRubrics } from '../lib/use-rubrics.js';
 import { useLearnerComments } from '../lib/submission-comments.js';
 import { LearnerComments } from './learner-comments.js';
+import { RecordMessageLink } from './messages/message-record.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { iterateCollection } from '@becomuna/sdk';
 import { CollectionState } from './collection-state.js';
@@ -223,6 +224,12 @@ function AssignmentSubmission({
       }
     >
       <p>{assignment.instructions}</p>
+      <RecordMessageLink
+        record={{ kind: 'assignment', id: assignment.assignmentId }}
+        classId={classId}
+      >
+        Ask your teacher
+      </RecordMessageLink>
       <AssignmentRubric
         assignmentId={assignment.assignmentId}
         title={assignment.title}

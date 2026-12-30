@@ -54446,6 +54446,103 @@
       "verbs": "Add, retire",
       "history": "Never edited; retired and replaced",
       "security": "No direct table access; written and read only by governed functions"
+    },
+    "communication_thread_records": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "The one record a private conversation was started about",
+      "introduced_by_forward": "0275-messages-about-records.sql",
+      "columns": [
+        {
+          "name": "thread_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "references": "communication_threads.id"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "assignment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "assignments.id"
+        },
+        {
+          "name": "application_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "applications.id"
+        },
+        {
+          "name": "invoice_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "invoices.id"
+        },
+        {
+          "name": "conference_booking_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "conference_bookings.id"
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "communication_thread_records_one_record",
+          "kind": "check",
+          "expression": "num_nonnulls(assignment_id, application_id, invoice_id, conference_booking_id) = 1"
+        }
+      ],
+      "constraints": [
+        "Written with the conversation, after the contact rules, for a record the sender can open and the other person belongs to"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "communication_thread_records_created_by_idx",
+          "columns": [
+            "created_by"
+          ]
+        },
+        {
+          "name": "communication_thread_records_assignment_idx",
+          "columns": [
+            "assignment_id"
+          ]
+        },
+        {
+          "name": "communication_thread_records_application_idx",
+          "columns": [
+            "application_id"
+          ]
+        },
+        {
+          "name": "communication_thread_records_invoice_idx",
+          "columns": [
+            "invoice_id"
+          ]
+        },
+        {
+          "name": "communication_thread_records_conference_idx",
+          "columns": [
+            "conference_booking_id"
+          ]
+        }
+      ],
+      "verbs": "Written by start_private_thread_about and start_private_class_thread_about",
+      "history": "Never changed or deleted",
+      "security": "No direct table access; a reader learns of the record only while they can open it"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -54915,6 +55012,7 @@
     "attendance_letter_levels": "module",
     "attendance_letters": "module",
     "attendance_letter_deliveries": "module",
-    "exit_codes": "module"
+    "exit_codes": "module",
+    "communication_thread_records": "module"
   }
 }

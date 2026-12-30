@@ -10,6 +10,7 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { createInternalMessagingService } from './internal-messaging-service.js';
+import { aboutSchema } from './message-records.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
 
 const text = { type: 'string' } as const;
@@ -17,6 +18,8 @@ const bool = { type: 'boolean' } as const;
 const timestamp = { type: 'string', format: 'date-time' } as const;
 const threadProjection = recordSchemaOf({
   threadId: uuidSchema,
+  /** The record it was started about, while this reader can open it. */
+  about: aboutSchema,
   subject: text,
   threadKind: {
     type: 'string',

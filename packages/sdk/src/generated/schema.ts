@@ -11527,6 +11527,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/message-records/{kind}/{recordId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMessageRecord"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/private-threads": {
         parameters: {
             query?: never;
@@ -129336,6 +129352,11 @@ export interface operations {
                     recipientId: string;
                     subject: string;
                     guardianAuthorityId?: string;
+                    about?: {
+                        /** @enum {string} */
+                        kind: "assignment" | "application" | "invoice" | "conference";
+                        id: string;
+                    };
                 };
             };
         };
@@ -131572,6 +131593,18 @@ export interface operations {
                     "application/json": {
                         items: {
                             threadId: string;
+                            about: {
+                                /** @enum {string} */
+                                kind: "assignment" | "application" | "invoice" | "conference";
+                                id: string;
+                                title: string;
+                                /** @enum {string} */
+                                side: "own" | "staff" | "family";
+                                organizationId: string;
+                                classId: string | null;
+                                deploymentId: string | null;
+                                personId: string | null;
+                            } | null;
                             subject: string;
                             /** @enum {string} */
                             threadKind: "private" | "class_discussion" | "lesson_discussion" | "study_group" | "session_chat";
@@ -133033,6 +133066,181 @@ export interface operations {
             };
         };
     };
+    getMessageRecord: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                kind: "assignment" | "application" | "invoice" | "conference";
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        about: {
+                            /** @enum {string} */
+                            kind: "assignment" | "application" | "invoice" | "conference";
+                            id: string;
+                            title: string;
+                            /** @enum {string} */
+                            side: "own" | "staff" | "family";
+                            organizationId: string;
+                            classId: string | null;
+                            deploymentId: string | null;
+                            personId: string | null;
+                        };
+                        people: {
+                            personId: string;
+                            displayName: string;
+                            relationship: string;
+                            about: string | null;
+                            organizationId: string;
+                            organizationName: string;
+                            guardiansCanRead: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     startPrivateThread: {
         parameters: {
             query?: never;
@@ -133053,6 +133261,11 @@ export interface operations {
                     subject: string;
                     body: string;
                     idempotencyKey: string;
+                    about?: {
+                        /** @enum {string} */
+                        kind: "assignment" | "application" | "invoice" | "conference";
+                        id: string;
+                    };
                 };
             };
         };
@@ -133219,6 +133432,18 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        about: {
+                            /** @enum {string} */
+                            kind: "assignment" | "application" | "invoice" | "conference";
+                            id: string;
+                            title: string;
+                            /** @enum {string} */
+                            side: "own" | "staff" | "family";
+                            organizationId: string;
+                            classId: string | null;
+                            deploymentId: string | null;
+                            personId: string | null;
+                        } | null;
                         organizationId: string;
                         peerId: string;
                         peerName: string;
@@ -133705,6 +133930,18 @@ export interface operations {
                     "application/json": {
                         items: {
                             threadId: string;
+                            about: {
+                                /** @enum {string} */
+                                kind: "assignment" | "application" | "invoice" | "conference";
+                                id: string;
+                                title: string;
+                                /** @enum {string} */
+                                side: "own" | "staff" | "family";
+                                organizationId: string;
+                                classId: string | null;
+                                deploymentId: string | null;
+                                personId: string | null;
+                            } | null;
                             subject: string;
                             staffName: string;
                             organizationName: string;

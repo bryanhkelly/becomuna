@@ -20,6 +20,7 @@ import {
   Field,
 } from '@becomuna/brentwood';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { RecordMessageLink } from './messages/message-record.js';
 import { ReopenWork } from './reopen-work.js';
 import { FeedbackInput } from './saved-comments.js';
 import { SubmissionComments } from './submission-comments.js';
@@ -234,6 +235,7 @@ export function AssignmentAuthoringPanel({
 
 export function SubmissionReviewItem({
   classId,
+  assignmentId,
   submissionRevisionId,
   assignmentTitle,
   responseText,
@@ -256,6 +258,7 @@ export function SubmissionReviewItem({
   onNotice,
 }: {
   classId: string;
+  assignmentId: string;
   submissionRevisionId: string;
   assignmentTitle: string;
   responseText: string | null;
@@ -436,6 +439,15 @@ export function SubmissionReviewItem({
           attachments={attachments}
         />
       ) : null}
+      <div className="action-row">
+        <RecordMessageLink
+          record={{ kind: 'assignment', id: assignmentId }}
+          personId={learnerPersonId}
+          classId={classId}
+        >
+          Message {learner}
+        </RecordMessageLink>
+      </div>
       <small>
         Current points {points ? gradeNumber(points) : 'not recorded'} ·
         submission revision {revision}

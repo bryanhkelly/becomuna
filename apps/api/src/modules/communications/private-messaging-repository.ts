@@ -1,4 +1,5 @@
 import type { Sql } from '../../foundation/database.js';
+import type { MessageRecordRef, MessageRecordRow } from './message-records.js';
 
 type ActorContext = readonly [string, string];
 type ScopedContext = readonly [string, string, string];
@@ -73,10 +74,11 @@ export function startThread(
     eventId: string;
     subject: string;
     body: string;
+    about: MessageRecordRef | null;
   },
 ) {
   return sql.query<{ id: string }>(
-    'SELECT becomuna_auth.start_private_thread($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS id',
+    'SELECT becomuna_auth.start_private_thread_about($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) AS id',
     [
       ...context,
       input.recipientId,
@@ -87,7 +89,31 @@ export function startThread(
       input.eventId,
       input.subject,
       input.body,
+      input.about?.kind ?? null,
+      input.about?.id ?? null,
     ],
+  );
+}
+
+export function readRecord(
+  sql: Sql,
+  context: ActorContext,
+  record: MessageRecordRef,
+) {
+  return sql.query<MessageRecordRow>(
+    'SELECT * FROM becomuna_auth.read_message_record($1,$2,$3,$4)',
+    [...context, record.kind, record.id],
+  );
+}
+
+export function recordPeople(
+  sql: Sql,
+  context: ActorContext,
+  record: MessageRecordRef,
+) {
+  return sql.query<ContactRow>(
+    'SELECT * FROM becomuna_auth.list_message_record_people($1,$2,$3,$4)',
+    [...context, record.kind, record.id],
   );
 }
 

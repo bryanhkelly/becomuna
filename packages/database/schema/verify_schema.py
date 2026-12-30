@@ -82,6 +82,8 @@ PROTECTED = {
     "verified_learning_time",
 }
 PRIVATE_EVIDENCE = {
+    # Forward 0275 what a conversation is about: governed functions only.
+    "communication_thread_records",
     "professional_profile_versions",
     "professional_profile_publication_releases",
     "asset_derivatives",
@@ -142,7 +144,12 @@ PRIVATE_EVIDENCE = {
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }
+# Private evidence that also forces row-level security on its owner. It has no
+# policy, so no role reads it except through a function that bypasses the rule.
+FORCED_PRIVATE = {"communication_thread_records"}
 EXPECTED_TRIGGERS = {
+    # Forward 0275: what a conversation is about never changes.
+    ("communication_thread_records", "communication_thread_records_immutable"),
     # Forward 0256: muted notices arrive read, and reading a message reads its notice.
     ("notifications", "notifications_apply_mute"),
     ("communication_read_states", "communication_read_states_read_notifications"),
@@ -665,8 +672,8 @@ WHERE extname = 'btree_gist';
         extra = sorted(set(tables) - set(expected_tables))
         raise SystemExit(f"table mismatch missing={missing} extra={extra}")
     rls_on = {name for name, (rls, force) in tables.items() if rls in {"t", "true"} and force in {"t", "true"}}
-    if rls_on != PROTECTED:
-        raise SystemExit(f"row-level security mismatch enabled={sorted(rls_on)} expected={sorted(PROTECTED)}")
+    if rls_on != PROTECTED | FORCED_PRIVATE:
+        raise SystemExit(f"row-level security mismatch enabled={sorted(rls_on)} expected={sorted(PROTECTED | FORCED_PRIVATE)}")
     forced_off = sorted(
         name for name, (rls, force) in tables.items()
         if name in PROTECTED and force not in {"t", "true"}

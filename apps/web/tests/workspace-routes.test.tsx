@@ -150,9 +150,14 @@ void test('every record address opens a registered page, not a redirect or the f
     { kind: 'campaign', organizationId: id, campaignId: id },
     { kind: 'invoice', organizationId: id, invoiceId: id },
     { kind: 'purchase', invoiceId: id },
+    { kind: 'assignment', classId: id, assignmentId: id },
+    { kind: 'assignment', classId: id, assignmentId: id, as: 'teaching' },
+    { kind: 'conference', conferenceId: id },
+    { kind: 'application', applicationId: id },
+    { kind: 'applicant', deploymentId: id, personId: id },
   ];
   const kinds = new Set(refs.map((ref) => ref.kind));
-  assert.equal(kinds.size, 15, 'every record kind is covered');
+  assert.equal(kinds.size, 19, 'every record kind is covered');
   for (const ref of refs) {
     const location = recordPath(ref).split('?')[0] ?? '';
     const match = matchRoutes([...workspaceRoutes], location)?.at(-1);
