@@ -2539,3 +2539,73 @@ export function enrollmentOutcomeOptions(sql: Sql, enrollmentId: string) {
     [enrollmentId],
   );
 }
+
+export interface LearnerRecordShareRow {
+  grant_id: string;
+  consent_id: string;
+  subject_id: string;
+  grantee_id: string;
+  class_id: string;
+  valid_from: Date;
+  valid_to: Date;
+}
+
+/** A learner or guardian shares the learner record with a class teacher. */
+export function shareLearnerRecord(
+  sql: Sql,
+  input: Command & {
+    grantId: string;
+    classEnrollmentId: string;
+    granteeId: string;
+    validTo: string;
+  },
+) {
+  return sql.query<LearnerRecordShareRow>(
+    `SELECT grant_id, consent_id, subject_id, grantee_id, class_id, valid_from, valid_to
+     FROM becomuna_auth.share_learner_record($1,$2,$3,$4,$5,$6::timestamptz)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.grantId,
+      input.classEnrollmentId,
+      input.granteeId,
+      input.validTo,
+    ],
+  );
+}
+
+export function revokeLearnerRecordShare(
+  sql: Sql,
+  input: Command & { grantId: string },
+) {
+  return sql.query<{ grant_id: string; revoked_at: Date }>(
+    `SELECT grant_id, revoked_at
+     FROM becomuna_auth.revoke_learner_record_share($1,$2,$3)`,
+    [input.sessionId, input.digest, input.grantId],
+  );
+}
+
+export interface LearnerRecordShareListRow {
+  grant_id: string;
+  class_id: string;
+  class_title: string;
+  grantee_id: string;
+  grantee_given_name: string;
+  grantee_family_name: string;
+  valid_from: Date;
+  valid_to: Date;
+  revoked_at: Date | null;
+  state: 'active' | 'expired' | 'revoked';
+}
+
+export function listLearnerRecordShares(
+  sql: Sql,
+  input: Command & { learnerId: string },
+) {
+  return sql.query<LearnerRecordShareListRow>(
+    `SELECT grant_id, class_id, class_title, grantee_id, grantee_given_name,
+            grantee_family_name, valid_from, valid_to, revoked_at, state
+     FROM becomuna_auth.list_learner_record_shares($1,$2,$3)`,
+    [input.sessionId, input.digest, input.learnerId],
+  );
+}

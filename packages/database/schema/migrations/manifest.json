@@ -2746,6 +2746,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0269-record-search and recorded its artifact checksum",
       "skippedMessage": "skipped 0269-record-search; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0270-online-join-and-learner-record-sharing",
+      "sql": "0270-online-join-and-learner-record-sharing.sql",
+      "modelSha256": "cd2bb8c2b65f4805a62de1384f2c8615465188aea55b5e991e61a98fc2ca5e6f",
+      "schemaSha256": "54c13e1bc8e185e07b0dd121613a7aa57a66ce15b467b1ade340dcc6c380937b",
+      "artifact": "../forward/0270-online-join-and-learner-record-sharing.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0270-online-join-and-learner-record-sharing and recorded its artifact checksum",
+      "skippedMessage": "skipped 0270-online-join-and-learner-record-sharing; recorded checksum matches the forward artifact"
     }
   ]
 }

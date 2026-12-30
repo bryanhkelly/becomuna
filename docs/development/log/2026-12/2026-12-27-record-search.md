@@ -35,7 +35,7 @@ Search now reaches every page and record from anywhere, so a merged item would s
 
 - Invoices, events, messages, files and assignments are not searched.
 - A person who works in several organizations finds work records in the one they have selected.
-- Migration 0221 is not applied to primary. It only adds a read, so it can be applied before or after its API release. Until it is, the box still finds pages and says that records could not be loaded.
+- Migration 0269 is not applied to primary. It only adds a read, so it can be applied before or after its API release. Until it is, the box still finds pages and says that records could not be loaded.
 
 ## References
 

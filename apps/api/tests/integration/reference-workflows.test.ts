@@ -647,12 +647,57 @@ void test(
         );
         assert.equal(unjoined.response.status, 200);
         assert.equal(unjoined.data?.items.length, 0);
-        // Synthetic joined-device evidence; device pairing has its own
-        // canonical delivery acceptance, not a second chat identity.
-        psql(`INSERT INTO session_device_connections(id,run_id,participant_id,client_id,connected_at)
-           SELECT gen_random_uuid(),'${runId}',sp.id,gen_random_uuid(),clock_timestamp()
-           FROM session_participants sp JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
-           WHERE sp.session_id='${occurrenceId}' AND ce.person_id='${learnerId}';`);
+        // Ada joins the online session; the join opens the session chat.
+        const joinPath = { params: { path: { runId } }, headers };
+        const joinBody = {
+          connectionId: 'f1000000-0000-4000-8000-0000000000e4',
+          clientId: 'f1000000-0000-4000-8000-0000000000e5',
+        };
+        const joinedRun = await client.POST(
+          '/api/v1/class-runs/{runId}/online-connections',
+          { ...joinPath, body: joinBody },
+        );
+        assert.equal(
+          joinedRun.response.status,
+          200,
+          JSON.stringify(joinedRun.error),
+        );
+        assert.equal(joinedRun.data?.state, 'connected');
+        const rejoined = await client.POST(
+          '/api/v1/class-runs/{runId}/online-connections',
+          { ...joinPath, body: joinBody },
+        );
+        assert.deepEqual(rejoined.data, joinedRun.data);
+        const secondClient = await client.POST(
+          '/api/v1/class-runs/{runId}/online-connections',
+          {
+            ...joinPath,
+            body: {
+              connectionId: 'f1000000-0000-4000-8000-0000000000e6',
+              clientId: 'f1000000-0000-4000-8000-0000000000e7',
+            },
+          },
+        );
+        assert.equal(secondClient.response.status, 409);
+        await signIn('learner-b');
+        const notEnrolled = await client.POST(
+          '/api/v1/class-runs/{runId}/online-connections',
+          {
+            ...joinPath,
+            body: {
+              connectionId: 'f1000000-0000-4000-8000-0000000000e8',
+              clientId: 'f1000000-0000-4000-8000-0000000000e9',
+            },
+          },
+        );
+        assert.equal(notEnrolled.response.status, 404);
+        assert.equal(
+          psql(
+            `SELECT count(*) FROM session_device_connections WHERE run_id='${runId}'`,
+          ).trim(),
+          '1',
+        );
+        await signIn('learner-a');
         const joined = await client.GET(
           '/api/v1/me/communication-threads',
           inboxRequest,

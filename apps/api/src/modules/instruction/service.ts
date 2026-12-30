@@ -735,6 +735,39 @@ export function createInstructionService(database: Database) {
         },
       );
     },
+    joinOnlineSession(
+      credential: string,
+      runId: string,
+      body: { connectionId: string; clientId: string },
+    ) {
+      return withCommandAttributionBoundary(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const scope = (await repository.resourceScope(sql, 'run', runId))
+            .rows[0];
+          requireResourceInWorkspace(principal, scope, { participants: true });
+          const result = await repository.joinOnlineSession(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            runId,
+            connectionId: body.connectionId,
+            clientId: body.clientId,
+          });
+          const joined = result.rows[0];
+          return {
+            connectionId: instructionReceipt(
+              joined?.connection_id,
+              body.connectionId,
+            ),
+            runId,
+            participantId: joined?.participant_id ?? '',
+            state: 'connected' as const,
+          };
+        },
+      );
+    },
     closeActivity(
       credential: string,
       releaseId: string,

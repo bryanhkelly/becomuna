@@ -1119,6 +1119,30 @@ export function pairPersonalDevice(
   );
 }
 
+/** An enrolled learner joins a running online session from a client. */
+export function joinOnlineSession(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    runId: string;
+    connectionId: string;
+    clientId: string;
+  },
+) {
+  return sql.query<{ connection_id: string; participant_id: string }>(
+    `SELECT connection_id, participant_id
+     FROM becomuna_auth.instruction_join_online_session($1,$2,$3,$4,$5)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.runId,
+      input.connectionId,
+      input.clientId,
+    ],
+  );
+}
+
 export function closeActivity(
   sql: Sql,
   input: {

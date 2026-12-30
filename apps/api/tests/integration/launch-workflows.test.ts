@@ -2514,31 +2514,63 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       'Enrollment alone does not grant access to a learner record.',
     );
 
-    // Synthetic explicit learner consent and scoped teacher grant. The
-    // disposable fixture mirrors api_foundation_seed.sql; no production
-    // permission is inferred from enrollment or class assignment.
-    adminPsql(
-      DATABASE,
-      `INSERT INTO consents (
-           id,subject_id,actor_id,purpose,policy_revision,decision,
-           recorded_at,is_current,consent_scope_id
-         ) VALUES (
-           'f5000000-0000-4000-8000-0000000000a1','${IDS.outsider}',
-           '${IDS.outsider}','instruction','2026-01','granted',now(),true,
-           'f1000000-0000-4000-8000-000000000083'
-         );
-         INSERT INTO individual_access_grants (
-           id,subject_id,grantee_id,scope_id,role_assignment_id,permission_id,
-           granted_by,purpose,basis,consent_id,valid_from,valid_to
-         ) VALUES (
-           'f5000000-0000-4000-8000-0000000000a2','${IDS.outsider}',
-           '${IDS.teacher}','f1000000-0000-4000-8000-000000000070',
-           'f1000000-0000-4000-8000-000000000080',
-           (SELECT id FROM permissions WHERE code='read_learner'),
-           '${IDS.outsider}','instruction','consent',
-           'f5000000-0000-4000-8000-0000000000a1',now(),now()+interval '1 day'
-         );`,
-    );
+    // The learner shares their record with the class teacher, recording an
+    // instruction consent; enrollment alone never grants it.
+    const shares =
+      '/api/v1/class-enrollments/{classEnrollmentId}/record-shares' as const;
+    // The learner belongs to no organization, so sends no organization header.
+    const shareRequest = {
+      params: { path: { classEnrollmentId: enrollmentId } },
+    };
+    const shareBody = {
+      granteeId: IDS.teacher,
+      validTo: new Date(Date.now() + 86_400_000).toISOString(),
+      idempotencyKey: 'ws06-learner-record-share',
+    };
+    const teacherOnBehalf = await client.POST(shares, {
+      ...shareRequest,
+      headers: harborHeaders,
+      body: shareBody,
+    });
+    assert.equal(teacherOnBehalf.response.status, 404);
+    await signIn('outsider');
+    const notTeacher = await client.POST(shares, {
+      ...shareRequest,
+      body: {
+        ...shareBody,
+        granteeId: IDS.staff,
+        idempotencyKey: 'ws06-learner-record-assistant',
+      },
+    });
+    assert.equal(notTeacher.response.status, 422);
+    const tooLong = await client.POST(shares, {
+      ...shareRequest,
+      body: {
+        ...shareBody,
+        validTo: new Date(Date.now() + 400 * 86_400_000).toISOString(),
+        idempotencyKey: 'ws06-learner-record-too-long',
+      },
+    });
+    assert.equal(tooLong.response.status, 422);
+    const shared = await client.POST(shares, {
+      ...shareRequest,
+      body: shareBody,
+    });
+    assert.equal(shared.response.status, 200, JSON.stringify(shared.error));
+    assert.equal(shared.data?.granteeId, IDS.teacher);
+    assert.equal(shared.data?.learnerId, IDS.outsider);
+    const sharedReplay = await client.POST(shares, {
+      ...shareRequest,
+      body: shareBody,
+    });
+    assert.deepEqual(sharedReplay.data, shared.data);
+    const sharedTwice = await client.POST(shares, {
+      ...shareRequest,
+      body: { ...shareBody, idempotencyKey: 'ws06-learner-record-again' },
+    });
+    assert.equal(sharedTwice.response.status, 409);
+    const shareGrantId = text(shared.data, 'grantId');
+    await signIn('teacher-a');
     const instructorRoster = await client.GET(
       '/api/v1/classes/{classId}/roster',
       {
@@ -2556,6 +2588,35 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
           item.creditMode === 'noncredit',
       ),
     );
+    // Ending the share ends the teacher's access to the learner record.
+    await signIn('outsider');
+    const unshared = await client.POST(
+      '/api/v1/learner-record-shares/{grantId}/revocation',
+      { params: { path: { grantId: shareGrantId } } },
+    );
+    assert.equal(unshared.response.status, 200);
+    const shareList = await client.GET(
+      '/api/v1/learners/{learnerId}/record-shares',
+      { params: { path: { learnerId: IDS.outsider } } },
+    );
+    assert.equal(shareList.response.status, 200);
+    assert.deepEqual(
+      shareList.data?.items.map((item) => [item.grantId, item.state]),
+      [[shareGrantId, 'revoked']],
+    );
+    await signIn('teacher-a');
+    const revokedRoster = await client.GET('/api/v1/classes/{classId}/roster', {
+      params: { path: { classId: linkedClassId } },
+      headers: harborHeaders,
+    });
+    assert.ok(
+      !revokedRoster.data?.items.some((item) => item.id === enrollmentId),
+    );
+    const othersShares = await client.GET(
+      '/api/v1/learners/{learnerId}/record-shares',
+      { params: { path: { learnerId: IDS.outsider } }, headers: harborHeaders },
+    );
+    assert.equal(othersShares.response.status, 404);
     await signIn('staff-a');
     assert.equal(
       scalar(
