@@ -51281,7 +51281,7 @@
     "study_group_policy_texts": {
       "domain": "03 LMS and participation",
       "meaning": "Exact text of a study group participation policy",
-      "introduced_by_forward": "0252-study-group-policy-text.sql",
+      "introduced_by_forward": "0253-study-group-policy-text.sql",
       "columns": [
         {
           "name": "consent_scope_id",

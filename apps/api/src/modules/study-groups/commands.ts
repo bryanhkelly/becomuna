@@ -31,7 +31,7 @@ export async function command(
   });
 }
 
-/** Whether 0252, which gives a participation policy its text, is applied. */
+/** Whether 0253, which gives a participation policy its text, is applied. */
 export async function policyTextAvailable(sql: Sql): Promise<boolean> {
   const installed = await sql.query<{ available: boolean }>(
     "SELECT to_regprocedure('becomuna_auth.decide_study_group_participation(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text)') IS NOT NULL AS available",

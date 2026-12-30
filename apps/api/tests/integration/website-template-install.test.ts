@@ -135,7 +135,7 @@ void test(
       await signIn('staff-a');
       const body = siteReleaseInstallPayload();
       assert.equal(body.packs.length, 11);
-      // 0254 seeds the catalog: every design is offered before any install.
+      // 0255 seeds the catalog: every design is offered before any install.
       const shipped = await client.GET('/api/v1/website-templates', {
         headers,
       });

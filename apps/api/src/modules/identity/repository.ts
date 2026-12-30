@@ -460,6 +460,32 @@ export async function signupGuardian(
   return result.rows[0];
 }
 
+/** The parent's email the signed-in teenager gave, until that parent agrees. */
+export async function myParentRequest(sql: Sql) {
+  const result = await sql.query<{
+    request_id: string;
+    guardian_email: string;
+    declined: boolean;
+  }>(
+    `SELECT request_id, guardian_email, declined
+     FROM becomuna_auth.my_parent_request()`,
+  );
+  return result.rows[0];
+}
+
+/** The first name to put in the email, or null when nothing changed. */
+export async function changeParentEmail(
+  sql: Sql,
+  principal: { sessionId: string; digest: string },
+  guardianEmail: string,
+) {
+  const result = await sql.query<{ given_name: string | null }>(
+    'SELECT becomuna_auth.change_parent_email($1,$2,$3) AS given_name',
+    [principal.sessionId, principal.digest, guardianEmail],
+  );
+  return result.rows[0]?.given_name ?? null;
+}
+
 /** Keeps a child's request to a parent; false when there is nothing to send. */
 export async function requestChildAccount(
   sql: Sql,

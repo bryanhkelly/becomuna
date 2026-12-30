@@ -1,4 +1,4 @@
--- 0254-website-design-catalog-1-25: the website design catalog ships with the release.
+-- 0255-website-design-catalog-1-25: the website design catalog ships with the release.
 --
 -- Registers the 11 becomuna-website-pack/v2 design packs of the pinned
 -- website-templates-reference 1.25.0 release (manifest d42fe116,
