@@ -1225,6 +1225,14 @@ export interface SiteSessionAttendanceRow extends QueryResultRow {
   run_id: string | null;
   verification_closes_at: Date | null;
   can_record: boolean;
+  /** What the front desk recorded that touches this class. */
+  desk: {
+    kind: 'arrival' | 'departure';
+    at: string;
+    backAt: string | null;
+    excused: boolean;
+    suggested: 'absent' | 'excused' | 'late' | 'partial';
+  } | null;
 }
 
 export function siteSessionAttendanceRoster(
@@ -1238,7 +1246,7 @@ export function siteSessionAttendanceRoster(
   return sql.query<SiteSessionAttendanceRow>(
     `SELECT participant_id, occurrence_id, class_id, class_title, enrollment_id,
             learner_id, given_name, family_name, starts_at, ends_at, session_state,
-            revision_id, attendance_state, run_id, verification_closes_at, can_record
+            revision_id, attendance_state, run_id, verification_closes_at, can_record, desk
      FROM becomuna_auth.site_session_attendance_roster($1,$2,$3,$4,$5)`,
     [operationId, siteId, date, limit, after],
   );

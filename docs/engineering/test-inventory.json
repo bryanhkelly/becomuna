@@ -907,6 +907,13 @@
       "note": "Front desk room release, adult sign-out and absence thresholds; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/school_office_records.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Emergency contacts, households, siblings and the desk's note on a class; rolls back."
+    },
+    {
       "path": "packages/database/schema/candidates/attendance-operations-scenario.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1211,6 +1218,13 @@
     },
     {
       "path": "apps/api/tests/integration/school-office.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/school-office-records.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 0,
       "ownHarness": false,

@@ -186,7 +186,35 @@ const schoolOfficeRefusals: readonly (readonly [string, string])[] = [
   ['school office day has not come', 'Choose today or an earlier day.'],
   [
     'absence contact is invalid',
-    'Choose a guardian, or say in the note who you spoke to. Use a day from the last 30.',
+    'Choose a guardian or an emergency contact, or say in the note who you spoke to. Use a day from the last 30.',
+  ],
+  [
+    'emergency contact is invalid',
+    'Enter a first name, a last name and how they know the student.',
+  ],
+  [
+    'emergency contact phone is invalid',
+    'Enter a phone number, such as 555 010 0100.',
+  ],
+  [
+    'emergency contact limit reached',
+    'A student can have 10 emergency contacts. Remove one first.',
+  ],
+  [
+    'only a guardian names a collector',
+    'Only a guardian can say who may collect their child.',
+  ],
+  [
+    'emergency contacts have changed',
+    'These contacts have changed. Refresh and set the order again.',
+  ],
+  [
+    'household is invalid',
+    'Enter a household name, choose 1 to 20 people, and check the phone number.',
+  ],
+  [
+    'household member is not in this program',
+    'Choose students of this program, and guardians of the students you chose.',
   ],
 ];
 

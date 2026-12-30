@@ -2,7 +2,7 @@ import {
   withAttributedPrincipal as withActor,
   type Principal,
 } from '../../foundation/context.js';
-import type { Database } from '../../foundation/database.js';
+import type { Database, Sql } from '../../foundation/database.js';
 import { requireMutationRowReceipt } from '../../foundation/errors.js';
 import { instant, pageInput, pageOf } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
@@ -79,10 +79,45 @@ export type AbsenceContactInput = {
   enrollmentId: string;
   date: string;
   guardianId?: string;
+  emergencyContactId?: string;
   method: (typeof contactMethods)[number];
   outcome: (typeof contactOutcomes)[number];
   note?: string;
   idempotencyKey: string;
+};
+/** One arrival or departure of several students together, such as siblings. */
+export type OfficeGroupInput = Omit<
+  OfficeEntryInput,
+  'enrollmentId' | 'authorizationId'
+> & { students: { enrollmentId: string; authorizationId?: string }[] };
+export type EmergencyContactInput = {
+  operationId: string;
+  learnerId: string;
+  givenName: string;
+  familyName: string;
+  relationship: string;
+  phone: string;
+  otherPhone?: string;
+  mayCollect?: boolean;
+  idempotencyKey: string;
+};
+export type HouseholdInput = {
+  operationId: string;
+  name: string;
+  address?: string;
+  phone?: string;
+  memberIds: string[];
+};
+export type EmergencyContact = {
+  contactId: string;
+  givenName: string;
+  familyName: string;
+  relationship: string;
+  phone: string;
+  otherPhone: string | null;
+  addedByFamily: boolean;
+  /** A guardian named them, and pickup is open now. */
+  mayCollect: boolean;
 };
 type Day = { operationId: string; date?: string };
 
@@ -105,6 +140,23 @@ type OfficeStudent = {
     phone: string | null;
     email: string | null;
   }[];
+  emergencyContacts: EmergencyContact[];
+  households: {
+    householdId: string;
+    name: string;
+    address: string | null;
+    phone: string | null;
+    members: { personId: string; givenName: string; familyName: string }[];
+  }[];
+  siblings: {
+    enrollmentId: string;
+    givenName: string;
+    familyName: string;
+    gradeLevel: string | null;
+    status: (typeof officeStatuses)[number];
+    /** Collectors of this student who may also take the sibling. */
+    release: { authorizationId: string; siblingAuthorizationId: string }[];
+  }[];
   entries: {
     entryId: string;
     kind: EntryKind;
@@ -120,6 +172,7 @@ type OfficeStudent = {
     contactId: string;
     recordedAt: string;
     guardianName: string | null;
+    emergencyContactName: string | null;
     method: (typeof contactMethods)[number];
     outcome: (typeof contactOutcomes)[number];
     note: string | null;
@@ -132,6 +185,41 @@ type EntryReceipt = {
 };
 
 const at = (value: string) => instant(new Date(value));
+
+/** One desk entry; a group is several of these in one transaction. */
+async function recordEntry(
+  sql: Sql,
+  principal: Principal,
+  body: OfficeEntryInput,
+) {
+  const id = (kind: string) =>
+    commandId(principal, kind, body.enrollmentId, body.idempotencyKey);
+  const entryId = id('school-office-entry');
+  const result = await sql.query<EntryReceipt>(
+    `SELECT * FROM becomuna_auth.record_school_office_entry(
+       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+    [
+      principal.sessionId,
+      principal.digest,
+      entryId,
+      id('school-office-attendance'),
+      body.enrollmentId,
+      body.kind,
+      body.occurredAt,
+      body.reason,
+      body.excused,
+      body.note ?? null,
+      body.authorizationId ?? null,
+      body.codeId ?? null,
+    ],
+  );
+  const row = requireMutationRowReceipt(
+    result.rows,
+    entryId,
+    (receipt) => receipt.entry_id,
+  );
+  return { entryId, attendanceState: row.attendance_state };
+}
 
 function commandId(principal: Principal, kind: string, ...keys: string[]) {
   return deterministicId([kind, principal.actorPersonId, ...keys]);
@@ -250,34 +338,23 @@ export function createSchoolOfficeService(database: Database) {
       });
     },
     recordEntry(credential: string, body: OfficeEntryInput) {
+      return withActor(database, credential, false, (sql, principal) =>
+        recordEntry(sql, principal, body),
+      );
+    },
+    /** All of them or none; each needs what they would need alone. */
+    recordGroup(credential: string, { students, ...shared }: OfficeGroupInput) {
       return withActor(database, credential, false, async (sql, principal) => {
-        const id = (kind: string) =>
-          commandId(principal, kind, body.enrollmentId, body.idempotencyKey);
-        const entryId = id('school-office-entry');
-        const result = await sql.query<EntryReceipt>(
-          `SELECT * FROM becomuna_auth.record_school_office_entry(
-             $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-          [
-            principal.sessionId,
-            principal.digest,
-            entryId,
-            id('school-office-attendance'),
-            body.enrollmentId,
-            body.kind,
-            body.occurredAt,
-            body.reason,
-            body.excused,
-            body.note ?? null,
-            body.authorizationId ?? null,
-            body.codeId ?? null,
-          ],
-        );
-        const row = requireMutationRowReceipt(
-          result.rows,
-          entryId,
-          (receipt) => receipt.entry_id,
-        );
-        return { entryId, attendanceState: row.attendance_state };
+        const items = [];
+        // One order for everyone, so two desks cannot wait on each other.
+        for (const student of [...students].sort((a, b) =>
+          a.enrollmentId.localeCompare(b.enrollmentId),
+        ))
+          items.push({
+            enrollmentId: student.enrollmentId,
+            ...(await recordEntry(sql, principal, { ...shared, ...student })),
+          });
+        return { items };
       });
     },
     voidEntry(credential: string, entryId: string, reason: string) {
@@ -304,7 +381,7 @@ export function createSchoolOfficeService(database: Database) {
         );
         const result = await sql.query<{ id: string }>(
           `SELECT becomuna_auth.record_absence_contact(
-             $1,$2,$3,$4,$5,$6,$7,$8,$9) AS id`,
+             $1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS id`,
           [
             principal.sessionId,
             principal.digest,
@@ -315,6 +392,7 @@ export function createSchoolOfficeService(database: Database) {
             body.method,
             body.outcome,
             body.note ?? null,
+            body.emergencyContactId ?? null,
           ],
         );
         requireMutationRowReceipt(result.rows, contactId, (row) => row.id);

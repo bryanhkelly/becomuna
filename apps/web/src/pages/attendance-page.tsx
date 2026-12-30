@@ -221,14 +221,23 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
       state={recordWindow(
         attendance,
         () =>
-          visibleRows.map((item) => {
+          visibleRows.map((item, index) => {
+            // Links once for each student, so no two link groups share a name.
+            const first =
+              visibleRows.findIndex(
+                (row) => row.learnerId === item.learnerId,
+              ) === index;
             return {
               id: item.id,
               learner: item.learnerName,
-              recordLinks: personRecordLinks({
-                personId: item.learnerId,
-                organizationId: personPageOrganization(item.learnerId),
-              }),
+              ...(first
+                ? {
+                    recordLinks: personRecordLinks({
+                      personId: item.learnerId,
+                      organizationId: personPageOrganization(item.learnerId),
+                    }),
+                  }
+                : {}),
               date: formatDate(item.attendanceDate),
               status: {
                 label: attendanceDayLabel(item),

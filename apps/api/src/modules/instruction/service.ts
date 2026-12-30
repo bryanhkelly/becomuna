@@ -1124,6 +1124,13 @@ export function createInstructionService(database: Database) {
               verificationClosesAt:
                 row.verification_closes_at?.toISOString() ?? null,
               canRecord: row.can_record,
+              desk: row.desk && {
+                ...row.desk,
+                at: new Date(row.desk.at).toISOString(),
+                backAt: row.desk.backAt
+                  ? new Date(row.desk.backAt).toISOString()
+                  : null,
+              },
             })),
             nextCursor: page.nextCursor,
           };

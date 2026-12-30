@@ -35,6 +35,8 @@ import {
   options,
   schoolClock,
   schoolInstant,
+  siblingAuthorization,
+  siblingsFor,
   type ContactMethod,
   type ContactOutcome,
   type OfficeCard,
@@ -46,8 +48,11 @@ import {
 import { useUrlChoice } from '../lib/url-state.js';
 import { useDebounced } from '../lib/use-debounced.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useSession } from '../lib/session.js';
+import { EmergencyContacts } from './emergency-contacts.js';
 import { LearnerName } from './learner-name.js';
 import { OperationForm, formText } from './operation-form.js';
+import { StudentHouseholds } from './student-households.js';
 
 const PAGE = 50;
 const nameOf = (person: { givenName: string; familyName: string }) =>
@@ -359,6 +364,7 @@ function StudentDrawer({
 }: DeskDay & { onRefresh: () => Promise<void>; onClose: () => void }) {
   const { client, headers, scopeKey } = useScopedSdk();
   const { operationId, student, date, zone, onDone } = day;
+  const { session } = useSession();
   const [task, setTask] = useState<OfficeTask>(() => likelyTask(student));
   const card = useSdkQuery(
     `${scopeKey}:school-office:${operationId}:${date}:student:${student.enrollmentId}`,
@@ -374,24 +380,34 @@ function StudentDrawer({
         }),
       ),
   );
-  const guardians = card.data ? (
-    <RecordList
-      label="Guardians to call"
-      headingLevel="h3"
-      presentation="plain"
-      empty="No guardian is on record for attendance."
-    >
-      {card.data.guardians.map((guardian) => (
-        <RecordRow
-          key={guardian.personId}
-          title={nameOf(guardian)}
-          detail={
-            [guardian.phone, guardian.email].filter(Boolean).join(' · ') ||
-            'No phone or email on record'
-          }
-        />
-      ))}
-    </RecordList>
+  const people = card.data ? (
+    <>
+      <RecordList
+        label="Guardians to call"
+        headingLevel="h3"
+        presentation="plain"
+        empty="No guardian is on record for attendance."
+      >
+        {card.data.guardians.map((guardian) => (
+          <RecordRow
+            key={guardian.personId}
+            title={nameOf(guardian)}
+            detail={
+              [guardian.phone, guardian.email].filter(Boolean).join(' · ') ||
+              'No phone or email on record'
+            }
+          />
+        ))}
+      </RecordList>
+      <EmergencyContacts
+        side="school"
+        operationId={operationId}
+        learnerId={student.learnerId}
+        studentName={student.givenName}
+        items={card.data.emergencyContacts}
+        refresh={[card.refetch]}
+      />
+    </>
   ) : null;
   return (
     <Drawer
@@ -432,13 +448,23 @@ function StudentDrawer({
                 { value: 'call', label: 'Log a call' },
               ]}
             />
-            {task === 'call' ? guardians : null}
+            {task === 'call' ? people : null}
             {task === 'call' ? (
               <ContactForm {...day} card={card.data} />
             ) : (
               <EntryForm key={task} {...day} kind={task} card={card.data} />
             )}
-            {task === 'call' ? null : guardians}
+            {task === 'call' ? null : people}
+            <StudentHouseholds
+              operationId={operationId}
+              learnerId={student.learnerId}
+              learnerName={nameOf(student)}
+              households={card.data.households}
+              canEdit={Boolean(
+                session?.workspace.capabilities.includes('write_enrollment'),
+              )}
+              refresh={[card.refetch]}
+            />
             {card.data.classTime ? (
               <p>
                 Missed {card.data.classTime.missedMinutes} of{' '}
@@ -479,6 +505,7 @@ function EntryForm({
       code.state === (leaving ? 'partial' : 'late') &&
       (leaving || card.entries.length === 0),
   );
+  const siblings = siblingsFor(kind, card.siblings);
   const now = schoolClock(new Date(), zone);
   if (leaving && card.releaseStopped) return null;
   if (leaving && !card.leavesAlone && card.collectors.length === 0)
@@ -529,6 +556,22 @@ function EntryForm({
               },
             ]
           : []),
+        ...siblings.map((sibling) => ({
+          name: `sibling:${sibling.enrollmentId}`,
+          label: leaving
+            ? `Also sign out ${nameOf(sibling)}`
+            : `Also sign in ${nameOf(sibling)}`,
+          type: 'checkbox' as const,
+          validate: (
+            value: unknown,
+            values: Readonly<Record<string, unknown>>,
+          ) =>
+            leaving &&
+            value === true &&
+            !siblingAuthorization(sibling, formText(values['authorizationId']))
+              ? `This person may not collect ${sibling.givenName}.`
+              : undefined,
+        })),
         {
           name: 'reason',
           label: 'Reason',
@@ -570,18 +613,33 @@ function EntryForm({
         const note = formText(values['note']).trim();
         const authorizationId = formText(values['authorizationId']);
         const code = codes.find((item) => item.codeId === values['codeId']);
+        // Together or not at all, so a refusal never leaves half a family.
+        const together = siblings
+          .filter((item) => values[`sibling:${item.enrollmentId}`] === true)
+          .map((item) => {
+            const theirs = siblingAuthorization(item, authorizationId);
+            return {
+              enrollmentId: item.enrollmentId,
+              ...(leaving && theirs ? { authorizationId: theirs } : {}),
+            };
+          });
         return unwrap(
-          await client.POST('/api/v1/school-office/entries', {
+          await client.POST('/api/v1/school-office/entries/group', {
             headers,
             body: {
-              enrollmentId: student.enrollmentId,
+              students: [
+                {
+                  enrollmentId: student.enrollmentId,
+                  ...(authorizationId ? { authorizationId } : {}),
+                },
+                ...together,
+              ],
               kind,
               occurredAt,
               reason: formText(values['reason']) as OfficeReason,
               excused: code ? code.excused : values['excused'] === true,
               ...(code ? { codeId: code.codeId } : {}),
               ...(note ? { note } : {}),
-              ...(authorizationId ? { authorizationId } : {}),
               idempotencyKey: values.idempotencyKey,
             },
           }),
@@ -591,7 +649,7 @@ function EntryForm({
   );
 }
 
-/** Stands for a person who is not one of the listed guardians. */
+/** Stands for a person who is on neither list. */
 const SOMEONE_ELSE = 'someone-else';
 
 function ContactForm({
@@ -614,7 +672,11 @@ function ContactForm({
           options: [
             ...card.guardians.map((guardian) => ({
               value: guardian.personId,
-              label: nameOf(guardian),
+              label: `${nameOf(guardian)} (Guardian)`,
+            })),
+            ...card.emergencyContacts.map((contact) => ({
+              value: contact.contactId,
+              label: `${nameOf(contact)} (${contact.relationship})`,
             })),
             { value: SOMEONE_ELSE, label: 'Someone else' },
           ],
@@ -651,6 +713,9 @@ function ContactForm({
       onSuccess={onDone}
       onSubmit={async (values) => {
         const who = formText(values['who']);
+        const emergency = card.emergencyContacts.some(
+          (contact) => contact.contactId === who,
+        );
         const note = formText(values['note']).trim();
         return unwrap(
           await client.POST('/api/v1/school-office/absence-contacts', {
@@ -658,7 +723,11 @@ function ContactForm({
             body: {
               enrollmentId: student.enrollmentId,
               date,
-              ...(who === SOMEONE_ELSE ? {} : { guardianId: who }),
+              ...(who === SOMEONE_ELSE
+                ? {}
+                : emergency
+                  ? { emergencyContactId: who }
+                  : { guardianId: who }),
               method: formText(values['method']) as ContactMethod,
               outcome: formText(values['outcome']) as ContactOutcome,
               ...(note ? { note } : {}),
@@ -769,7 +838,7 @@ function DayLog({
           <RecordRow
             key={contact.contactId}
             lead={time(contact.recordedAt)}
-            title={`${contact.guardianName ?? 'Someone else'}: ${contactOutcomes[contact.outcome].toLowerCase()}`}
+            title={`${contact.guardianName ?? contact.emergencyContactName ?? 'Someone else'}: ${contactOutcomes[contact.outcome].toLowerCase()}`}
             detail={`${contactMethods[contact.method]}. Recorded by ${contact.recordedByName}.${contact.note ? ` ${contact.note}` : ''}`}
           />
         ))}

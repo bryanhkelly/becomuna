@@ -2581,6 +2581,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0253-school-office-front-desk and recorded its artifact checksum",
       "skippedMessage": "skipped 0253-school-office-front-desk; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0254-school-office-records",
+      "sql": "0254-school-office-records.sql",
+      "modelSha256": "c3198a9d714f4a4b8477f53b5ace63fd77841eede9f14b4a384ba2c75a58d627",
+      "schemaSha256": "c3058d7b73db2d1bb2df31ae4a6077d9726aabad511d8a2fc2ffdd3cc70041e7",
+      "artifact": "../forward/0254-school-office-records.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0254-school-office-records and recorded its artifact checksum",
+      "skippedMessage": "skipped 0254-school-office-records; recorded checksum matches the forward artifact"
     }
   ]
 }

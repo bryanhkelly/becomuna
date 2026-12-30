@@ -30,6 +30,7 @@ import { RecordLinks } from './person-record-links.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { formatDateTime } from '../lib/format.js';
+import { deskNote } from '../lib/school-office.js';
 
 type RosterRow =
   paths['/api/v1/operations/{operationId}/sites/{siteId}/session-attendance']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -155,7 +156,7 @@ function SiteRoster({
           <span>{`${row.givenName} ${row.familyName}`}</span>
           <RecordLinks
             links={sessionLinks(row).slice(1)}
-            label={`Records for ${row.givenName} ${row.familyName}`}
+            label={`Records for ${row.givenName} ${row.familyName} in ${row.classTitle}, ${formatDateTime(row.startsAt)}`}
           />
         </div>
       ),
@@ -184,6 +185,11 @@ function SiteRoster({
       render: (row) => (
         <StatusBadge>{row.attendanceState ?? 'Unmarked'}</StatusBadge>
       ),
+    },
+    {
+      id: 'desk',
+      title: 'Front desk',
+      render: (row) => (row.desk ? deskNote(row.desk) : '—'),
     },
     {
       id: 'action',
@@ -252,6 +258,14 @@ function SiteRoster({
                 label: 'Attendance',
                 type: 'select',
                 required: true,
+                ...(selected.desk
+                  ? {
+                      description: `${deskNote(selected.desk)}. Record what happened in this class.`,
+                      ...(selected.revisionId
+                        ? {}
+                        : { initialValue: selected.desk.suggested }),
+                    }
+                  : {}),
                 options: [
                   { value: 'present', label: 'Present' },
                   { value: 'late', label: 'Late' },
