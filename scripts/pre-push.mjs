@@ -91,6 +91,7 @@ async function main() {
     script('migrations and register', 'migrations:check'),
     script('documentation', 'docs:check'),
     script('structure', 'architecture:check'),
+    script('operations and their screens', 'features:check'),
     code(changedFiles()),
   ]);
   if (!passed.every(Boolean)) process.exitCode = 1;

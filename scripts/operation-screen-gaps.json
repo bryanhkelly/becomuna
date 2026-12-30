@@ -1,0 +1,87 @@
+{
+  "machine": {
+    "Files": [
+      "getOpenBadgeIssuer",
+      "getOpenBadgeKey",
+      "getOpenBadgeStatus",
+      "listOpenBadgeKeys"
+    ],
+    "Health": ["getLiveness", "getReadiness"],
+    "Workspaces": ["readCalendarFeed"]
+  },
+  "webhook": {
+    "Commerce": ["receiveStripePaymentEvent"],
+    "Communications": ["receiveResendDeliveryReceipt"],
+    "Resources": ["receiveNativeMediaObservation"]
+  },
+  "internal": {
+    "Commerce": [
+      "allocatePersonalPurchasePayment",
+      "fulfillPaidPersonalPurchase"
+    ],
+    "Launch": ["installWebsiteTemplateRelease"]
+  },
+  "another operation": {
+    "Commerce": ["getCurriculumPurchase", "getMyBenefitBalance"],
+    "Communications": ["markInternalThreadRead"],
+    "Conferences": ["createConferenceSlot"],
+    "Files": ["beginFileUpload", "getFileUpload"],
+    "Launch": [
+      "captureWebsiteInterest",
+      "createLaunchInterestEvent",
+      "createSiteQualificationApplication",
+      "decideSiteQualification",
+      "getLaunchBriefRevision",
+      "grantSiteOperatingAuthorization",
+      "publishSiteQualification",
+      "requestSiteQualificationEvidence",
+      "resolveWebsiteGoLink",
+      "submitLaunchProposal",
+      "submitSiteQualificationApplication",
+      "submitSiteQualificationEvidence"
+    ],
+    "Learning": [
+      "createStudyGroupPost",
+      "hideStudyGroupPost",
+      "listClassGradebook",
+      "listStudyGroupPosts"
+    ],
+    "Organization": [
+      "bindStaffIdentity",
+      "getOrganizationAccount",
+      "listOrganizationPeople",
+      "listPersonOperationProfiles"
+    ],
+    "Programs": ["getAdmissionApplication"],
+    "SIS": ["recordSchoolOfficeEntry"]
+  },
+  "not built yet": {
+    "Commerce": [
+      "cancelSubscription",
+      "completeProfessionalEngagement",
+      "matchProfessionalEngagement",
+      "reserveOrReleaseLearnerBenefit"
+    ],
+    "Files": [
+      "cancelFileUpload",
+      "createOwnedUploadDownload",
+      "createUploadedDocumentVersion",
+      "setAssignmentFiles"
+    ],
+    "Launch": [
+      "assignLaunchTask",
+      "evaluateSiteRequirement",
+      "linkLaunchOutput",
+      "listSiteRequirementEvaluations",
+      "publishLaunchCommunicationPackage",
+      "publishSiteRequirement",
+      "publishWebsiteForm"
+    ],
+    "Organization": ["updateTag"],
+    "Resources": [
+      "getExternalResource",
+      "issueExternalResourceGrant",
+      "revokeExternalResourceGrant"
+    ]
+  }
+}
