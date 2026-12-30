@@ -387,7 +387,8 @@ export function createSchoolOfficeService(database: Database) {
           given_name: string;
           family_name: string;
           grade_level: string | null;
-          recorded_days: number;
+          enrolled_days: number;
+          unmarked_days: number;
           missed_days: number;
           excused_days: number;
           late_days: number;
@@ -398,7 +399,8 @@ export function createSchoolOfficeService(database: Database) {
           total: number;
         }>(
           `SELECT enrollment_id, learner_id, given_name, family_name, grade_level,
-                  recorded_days::integer, missed_days::integer,
+                  enrolled_days::integer, unmarked_days::integer,
+                  missed_days::integer,
                   excused_days::integer, late_days::integer,
                   unexcused_late_days::integer, level,
                   from_date::text, to_date::text, total::integer
@@ -416,7 +418,8 @@ export function createSchoolOfficeService(database: Database) {
             givenName: row.given_name,
             familyName: row.family_name,
             gradeLevel: row.grade_level,
-            recordedDays: row.recorded_days,
+            enrolledDays: row.enrolled_days,
+            unmarkedDays: row.unmarked_days,
             missedDays: row.missed_days,
             excusedDays: row.excused_days,
             lateDays: row.late_days,

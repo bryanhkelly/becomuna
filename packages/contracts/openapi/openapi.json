@@ -175817,7 +175817,7 @@
     "/api/v1/school-office/attendance-concerns": {
       "get": {
         "operationId": "listAttendanceConcerns",
-        "summary": "Students who have missed a twentieth or more of their days",
+        "summary": "Students who have missed a twentieth or more of their enrolled days",
         "tags": [
           "SIS"
         ],
@@ -175917,7 +175917,8 @@
                           "givenName",
                           "familyName",
                           "gradeLevel",
-                          "recordedDays",
+                          "enrolledDays",
+                          "unmarkedDays",
                           "missedDays",
                           "excusedDays",
                           "lateDays",
@@ -175945,7 +175946,10 @@
                               "null"
                             ]
                           },
-                          "recordedDays": {
+                          "enrolledDays": {
+                            "type": "integer"
+                          },
+                          "unmarkedDays": {
                             "type": "integer"
                           },
                           "missedDays": {

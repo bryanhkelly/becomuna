@@ -383,7 +383,8 @@ export function registerSchoolOfficeRoutes(
       schema: {
         ...shared,
         operationId: 'listAttendanceConcerns',
-        summary: 'Students who have missed a twentieth or more of their days',
+        summary:
+          'Students who have missed a twentieth or more of their enrolled days',
         querystring: {
           type: 'object',
           additionalProperties: false,
@@ -406,7 +407,10 @@ export function registerSchoolOfficeRoutes(
                 givenName: text,
                 familyName: text,
                 gradeLevel: nullableText,
-                recordedDays: count,
+                /** Days school was held for the student. */
+                enrolledDays: count,
+                /** Of those, days nobody marked; not counted as missed. */
+                unmarkedDays: count,
                 missedDays: count,
                 excusedDays: count,
                 lateDays: count,

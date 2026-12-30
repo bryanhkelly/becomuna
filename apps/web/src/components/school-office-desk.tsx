@@ -784,7 +784,8 @@ type Concern = {
   givenName: string;
   familyName: string;
   gradeLevel: string | null;
-  recordedDays: number;
+  enrolledDays: number;
+  unmarkedDays: number;
   missedDays: number;
   excusedDays: number;
   lateDays: number;
@@ -815,7 +816,13 @@ const concernColumns: DirectoryColumn<Concern>[] = [
     title: 'Days missed',
     align: 'end',
     render: (row) =>
-      `${row.missedDays} of ${row.recordedDays} (${Math.round((row.missedDays / row.recordedDays) * 100)}%)`,
+      `${row.missedDays} of ${row.enrolledDays} (${Math.round((row.missedDays / row.enrolledDays) * 100)}%)`,
+  },
+  {
+    id: 'unmarked',
+    title: 'Not marked',
+    align: 'end',
+    render: (row) => row.unmarkedDays,
   },
   {
     id: 'excused',
@@ -852,7 +859,7 @@ export function AttendanceConcerns({ operationId }: { operationId: string }) {
   return (
     <Panel
       title="Attendance concerns"
-      description="Students who have missed 5% or more of their recorded days this school year. At 10% a student is chronically absent, and at 20% severely absent. Excused days count, and so does a day when the front desk recorded them away for half their class time or more. A student is listed once 10 days are recorded."
+      description="Students who have missed 5% or more of the school days they were enrolled this school year. At 10% a student is chronically absent, and at 20% severely absent. Excused days count, and so does a day when the front desk recorded them away for half their class time or more. A day nobody marked is not counted as missed, so mark it to get the true figure. A student is listed after 10 school days."
     >
       <Stack>
         {data?.from && data.to ? (

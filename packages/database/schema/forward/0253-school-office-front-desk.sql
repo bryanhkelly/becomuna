@@ -921,11 +921,56 @@ END $$;
 -- Chronic absence is missing a tenth of the days for any reason, excused or
 -- not; a twentieth is the early warning and a fifth is severe. A late or partial
 -- day is missed when the office's entries show half the class time or more gone,
--- the federal reporting measure. Counted from days with a recorded decision in the current school year, or the last 180 days without one, once
--- ten are recorded.
+-- the federal reporting measure. Out of the days the student was enrolled and
+-- school was held, in the current school year or the last 180 days without one,
+-- once there are ten. A day nobody marked is not an absence, so it is reported
+-- beside the result, which it can only understate.
+
+-- The days each student had an onsite class, as expected_daily_attendance_rows
+-- decides them for one day, read once for a whole school year.
+CREATE FUNCTION becomuna_auth.school_office_enrolled_days(p_operation uuid, p_from date, p_to date)
+RETURNS TABLE(enrollment_id uuid, school_date date)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  WITH programs AS MATERIALIZED (
+    SELECT d.id, o.id AS operation, o.kind, o.operator_id FROM deployments d JOIN operations o ON o.id = d.operation_id
+     WHERE d.operation_id = p_operation AND becomuna_auth.require_workspace_operation(p_operation) = p_operation
+       AND becomuna_auth.has_role_permission(p_operation, d.id, NULL, 'read_attendance')
+  ), held AS MATERIALIZED (
+    SELECT cs.class_id, d.id AS program, d.kind, d.operation, d.operator_id, ev.starts_at, ev.ends_at,
+      (ev.starts_at AT TIME ZONE site.timezone)::date AS day
+      FROM class_sessions cs JOIN classes c ON c.id = cs.class_id AND c.state IN ('active', 'completed')
+      JOIN programs d ON d.id = c.deployment_id
+      JOIN calendar_events ev ON ev.id = cs.event_id AND ev.kind = 'instruction' AND ev.state IN ('scheduled', 'completed')
+      JOIN calendars cal ON cal.id = ev.calendar_id AND cal.operation_id = p_operation
+      JOIN LATERAL (SELECT min(s.id::text)::uuid AS site_id FROM resource_reservations rr
+          JOIN spaces sp ON sp.id = rr.space_id AND sp.kind <> 'virtual' JOIN sites s ON s.id = sp.site_id AND s.kind = 'physical'
+         WHERE rr.event_id = ev.id AND rr.state IN ('confirmed', 'released')
+        HAVING count(DISTINCT s.id) = 1) place ON true
+      JOIN sites site ON site.id = place.site_id
+     WHERE cs.state IN ('scheduled', 'in_progress', 'completed') AND cs.delivery_mode IN ('onsite', 'facilitated')
+       AND ev.starts_at >= p_from - 1 AND ev.starts_at < p_to + 2
+       AND (ev.starts_at AT TIME ZONE site.timezone)::date BETWEEN p_from AND p_to
+       AND EXISTS (SELECT 1 FROM operation_sites os WHERE os.operation_id = p_operation AND os.site_id = site.id
+         AND os.valid_from <= ev.starts_at AND (os.valid_to IS NULL OR os.valid_to > ev.starts_at))
+       AND EXISTS (SELECT 1 FROM deployment_sites ds WHERE ds.deployment_id = d.id AND ds.site_id = site.id)
+  )
+  SELECT DISTINCT e.id, h.day FROM held h
+    JOIN class_enrollments ce ON ce.class_id = h.class_id AND ce.state IN ('active', 'completed', 'transferred', 'withdrawn')
+     AND (ce.state = 'active' OR ce.ends_at IS NOT NULL)
+     AND ce.starts_at < h.ends_at AND (ce.ends_at IS NULL OR ce.ends_at > h.starts_at)
+    JOIN enrollments e ON e.id = ce.enrollment_id AND e.person_id = ce.person_id AND e.deployment_id = h.program
+     AND e.state IN ('active', 'completed', 'transferred', 'withdrawn') AND (e.state = 'active' OR e.ends_at IS NOT NULL)
+     AND e.starts_at < h.ends_at AND (e.ends_at IS NULL OR e.ends_at > h.starts_at)
+   WHERE h.kind <> 'school' OR EXISTS (SELECT 1 FROM academic_placements ap JOIN academic_years ay ON ay.id = ap.year_id
+       JOIN academic_student_records sr ON sr.id = ap.student_record_id
+      WHERE ap.enrollment_id = e.id AND sr.person_id = e.person_id AND sr.institution_id = h.operator_id
+        AND ay.operation_id = h.operation AND h.day BETWEEN ay.starts_on AND ay.ends_on
+        AND (ap.valid_from IS NULL OR ap.valid_from < h.ends_at) AND (ap.valid_to IS NULL OR ap.valid_to > h.starts_at))
+$$;
+
 CREATE FUNCTION becomuna_auth.school_attendance_concerns(p_operation uuid, p_limit integer)
 RETURNS TABLE(enrollment_id uuid, learner_id uuid, given_name text, family_name text, grade_level text,
-  recorded_days bigint, missed_days bigint, excused_days bigint, late_days bigint,
+  enrolled_days bigint, unmarked_days bigint, missed_days bigint, excused_days bigint, late_days bigint,
   unexcused_late_days bigint, level text,
   from_date date, to_date date, total bigint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
@@ -948,25 +993,33 @@ BEGIN
     JOIN deployments d ON d.id = e.deployment_id AND d.operation_id = p_operation
     WHERE a.is_current AND a.attendance_date BETWEEN v_from AND v_to
       AND becomuna_auth.has_role_permission(p_operation, d.id, NULL, 'read_attendance')
+  ), unmarked AS (
+    -- Today is still being marked, so it counts once it is.
+    SELECT s.enrollment_id AS id, count(*) AS days
+      FROM becomuna_auth.school_office_enrolled_days(p_operation, v_from, v_to - 1) s
+     WHERE NOT EXISTS (SELECT 1 FROM decided q WHERE q.id = s.enrollment_id AND q.attendance_date = s.school_date)
+     GROUP BY s.enrollment_id
   ), counted AS (
-    SELECT q.id, q.person_id, count(*) AS recorded, count(*) FILTER (WHERE q.missed) AS missed,
+    SELECT q.id, q.person_id, count(*) + coalesce(max(u.days), 0) AS enrolled, coalesce(max(u.days), 0) AS unmarked, count(*) FILTER (WHERE q.missed) AS missed,
       count(*) FILTER (WHERE q.missed AND (q.state = 'excused' OR q.day_excused)) AS excused,
       count(*) FILTER (WHERE NOT q.missed AND q.state IN ('late', 'partial')) AS late,
       count(*) FILTER (WHERE NOT q.missed AND NOT q.day_excused) AS late_unexcused
-    FROM decided q GROUP BY q.id, q.person_id
+    FROM decided q LEFT JOIN unmarked u ON u.id = q.id GROUP BY q.id, q.person_id
   )
   SELECT c.id, c.person_id, p.given_name, p.family_name,
     (SELECT ap.grade_level FROM academic_placements ap WHERE ap.enrollment_id = c.id
       AND ap.valid_from <= now() AND (ap.valid_to IS NULL OR ap.valid_to > now()) ORDER BY ap.valid_from DESC, ap.id LIMIT 1),
-    c.recorded, c.missed, c.excused, c.late, c.late_unexcused,
-    CASE WHEN c.missed * 5 >= c.recorded THEN 'severe' WHEN c.missed * 10 >= c.recorded THEN 'chronic' ELSE 'at_risk' END, v_from, v_to, count(*) OVER ()
+    c.enrolled, c.unmarked, c.missed, c.excused, c.late, c.late_unexcused,
+    CASE WHEN c.missed * 5 >= c.enrolled THEN 'severe' WHEN c.missed * 10 >= c.enrolled THEN 'chronic' ELSE 'at_risk' END,
+    v_from, v_to, count(*) OVER ()
   FROM counted c JOIN persons p ON p.id = c.person_id
-  WHERE c.recorded >= 10 AND c.missed * 20 >= c.recorded
-  ORDER BY c.missed::numeric / c.recorded DESC, c.missed DESC, c.id
+  WHERE c.enrolled >= 10 AND c.missed * 20 >= c.enrolled
+  ORDER BY c.missed::numeric / c.enrolled DESC, c.missed DESC, c.id
   LIMIT greatest(1, least(coalesce(p_limit, 50), 100));
 END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.school_office_timezone(uuid),
+  becomuna_auth.school_office_enrolled_days(uuid, date, date),
   becomuna_auth.school_office_class_time(uuid, uuid, date), becomuna_auth.school_office_excused(uuid, date),
   becomuna_auth.attendance_day_code(uuid), becomuna_auth.attendance_day_excused(uuid),
   becomuna_auth.create_attendance_code(uuid, text, uuid, uuid, text, text, text, boolean),

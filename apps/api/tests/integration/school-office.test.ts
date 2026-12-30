@@ -483,7 +483,7 @@ void test(
       assert.equal((await remove(departureId, 'Other')).response.status, 422);
       assert.equal((await summary(day)).data?.here, 1);
 
-      // Nine recorded days say too little; on the tenth, three missed is
+      // Nine school days say too little; on the tenth, three missed is
       // severe, excused or not. Six more late days come from the desk.
       for (let ago = 2; ago <= 7; ago += 1) {
         const late = await enter({
@@ -503,7 +503,7 @@ void test(
       assert.deepEqual(
         listed.data?.items.map((row) => [
           row.givenName,
-          row.recordedDays,
+          row.enrolledDays - row.unmarkedDays,
           row.missedDays,
           row.excusedDays,
           row.lateDays,

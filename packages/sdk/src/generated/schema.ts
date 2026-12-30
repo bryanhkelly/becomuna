@@ -6460,7 +6460,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Students who have missed a twentieth or more of their days */
+        /** Students who have missed a twentieth or more of their enrolled days */
         get: operations["listAttendanceConcerns"];
         put?: never;
         post?: never;
@@ -81455,7 +81455,8 @@ export interface operations {
                             givenName: string;
                             familyName: string;
                             gradeLevel: string | null;
-                            recordedDays: number;
+                            enrolledDays: number;
+                            unmarkedDays: number;
                             missedDays: number;
                             excusedDays: number;
                             lateDays: number;

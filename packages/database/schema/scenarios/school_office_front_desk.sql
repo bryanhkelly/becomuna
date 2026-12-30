@@ -1,5 +1,5 @@
 -- Front desk rules an API test cannot stage: a room arrival in the past, an
--- adult student, and enough recorded days to cross each attendance threshold.
+-- adult student, and enough school days to cross each attendance threshold.
 -- Sign-ins, calls, custody holds and denied readers are proven over HTTP in
 -- school-office.test.ts. Rolled back.
 \set ON_ERROR_STOP on
@@ -28,6 +28,7 @@ DECLARE
  day date:=(now() AT TIME ZONE zone)::date-1;
  morning timestamptz:=(day::timestamp+interval '9 hours') AT TIME ZONE zone;
  leaving uuid:=gen_random_uuid(); lesson uuid:=gen_random_uuid(); entry uuid; gone record; state text; missed bigint; found text; d integer;
+ held timestamptz; enrolled bigint; unmarked bigint;
 BEGIN
  INSERT INTO entity_refs(id,kind,operation_id) SELECT gen_random_uuid(),'operation',op
   WHERE NOT EXISTS(SELECT 1 FROM entity_refs WHERE kind='operation' AND operation_id=op);
@@ -133,7 +134,7 @@ BEGIN
   IF SQLERRM<>'office release needs an authorized collector' THEN RAISE; END IF;
  END;
 
- -- One missed day of nine recorded is too soon to say; of ten it is a tenth,
+ -- One missed day of nine is too soon to say; of ten it is a tenth,
  -- of twenty a twentieth, and of twenty-one it is no concern.
  RESET ROLE;
  PERFORM set_config('becomuna.actor_person_id',staff::text,true);
@@ -142,8 +143,28 @@ BEGIN
   VALUES(gen_random_uuid(),en_child,day-d,CASE d WHEN 1 THEN 'excused' ELSE 'present' END,staff,true);
   SELECT c.level,c.missed_days INTO found,missed FROM becomuna_auth.school_attendance_concerns(op,100) c WHERE c.enrollment_id=en_child;
   IF found IS DISTINCT FROM (CASE WHEN d+1<10 THEN NULL WHEN d+1=10 THEN 'chronic' WHEN d+1<=20 THEN 'at_risk' END)
-  THEN RAISE EXCEPTION '1 missed of % recorded days is %',d+1,found; END IF;
+  THEN RAISE EXCEPTION '1 missed of % days is %',d+1,found; END IF;
  END LOOP;
+
+ -- Four earlier days had class and nobody marked them: enrolled, not missed.
+ -- A cancelled class, and one before the child enrolled, are not school days.
+ FOREACH d IN ARRAY ARRAY[22,23,24,25,26,52] LOOP
+  held:=((day-d)::timestamp+interval '9 hours') AT TIME ZONE zone; event:=gen_random_uuid();
+  INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+  VALUES(event,cal,'Homeroom','instruction',held,held+interval '5 hours',CASE d WHEN 26 THEN 'cancelled' ELSE 'completed' END);
+  INSERT INTO resource_reservations(id,event_id,space_id,starts_at,ends_at,state)
+  VALUES(gen_random_uuid(),event,room,held,held+interval '5 hours','confirmed');
+  INSERT INTO class_sessions(id,class_id,delivery_mode,event_id,state)
+  VALUES(gen_random_uuid(),lesson,'onsite',event,CASE d WHEN 26 THEN 'cancelled' ELSE 'completed' END);
+ END LOOP;
+ -- The year's days are the ones the daily roster expects, day by day.
+ IF EXISTS((SELECT s.enrollment_id,s.school_date FROM becomuna_auth.school_office_enrolled_days(op,day-60,day) s
+    EXCEPT SELECT x.enrollment_id,day-n FROM generate_series(0,60) n,becomuna_auth.expected_daily_attendance_rows(op,day-n) x)
+   UNION ALL (SELECT x.enrollment_id,day-n FROM generate_series(0,60) n,becomuna_auth.expected_daily_attendance_rows(op,day-n) x
+    EXCEPT SELECT s.enrollment_id,s.school_date FROM becomuna_auth.school_office_enrolled_days(op,day-60,day) s))
+ THEN RAISE EXCEPTION 'enrolled days differ from the daily roster'; END IF;
+ IF has_function_privilege('becomuna_app','becomuna_auth.school_office_enrolled_days(uuid,date,date)','EXECUTE')
+ THEN RAISE EXCEPTION 'enrolled days are open to the application'; END IF;
 
  -- Leaving with exactly half of class left makes it a missed day; a minute
  -- later does not, and neither does leaving early on a school activity.
@@ -152,7 +173,10 @@ BEGIN
   entry:=gen_random_uuid();
   PERFORM becomuna_auth.record_school_office_entry(sid,digest,entry,gen_random_uuid(),en_child,'departure',
    morning+gone.minutes*interval '1 minute',gone.why,false,NULL,pickup,NULL);
-  SELECT c.missed_days INTO missed FROM becomuna_auth.school_attendance_concerns(op,100) c WHERE c.enrollment_id=en_child;
+  SELECT c.missed_days,c.enrolled_days,c.unmarked_days INTO missed,enrolled,unmarked
+   FROM becomuna_auth.school_attendance_concerns(op,100) c WHERE c.enrollment_id=en_child;
+  IF gone.counts AND (enrolled,unmarked) IS DISTINCT FROM (25::bigint,4::bigint)
+  THEN RAISE EXCEPTION '% enrolled and % unmarked days',enrolled,unmarked; END IF;
   IF missed IS DISTINCT FROM (CASE WHEN gone.counts THEN 2 END) THEN
    RAISE EXCEPTION 'leaving after % minutes for % gives % missed days',gone.minutes,gone.why,missed; END IF;
   PERFORM becomuna_auth.void_school_office_entry(sid,digest,entry,'Next case');

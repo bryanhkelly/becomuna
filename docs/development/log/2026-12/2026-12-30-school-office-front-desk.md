@@ -11,6 +11,7 @@ Date: 2026-12-30 UTC. The product owner asked for work on the K-12 school office
 - **Attendance codes.** A school adds and retires its own codes on the Attendance page. The roster, corrections and front desk offer them, and official attendance shows them. Each stands for an existing state.
 - **Work queue.** Registrars see the students to call today, and each opens on that student.
 - **Families.** Students and guardians see whether a day was excused, and its code.
+- **Enrolled days.** Absence is measured against the school days a student was enrolled, not the days somebody marked. Unmarked days are shown beside the figure.
 - **Partial days.** Each entry keeps the class minutes the student missed. Missing half of the day's class time or more counts as a missed day.
 - **Attendance concerns.** Students at 5%, 10% and 20% of days missed, worst first, with unexcused lateness.
 - **Menu.** Front desk is in the registrar's menu, as the product owner approved on December 30. Student names open the student's page, and a Work queue link opens the desk on its day.
