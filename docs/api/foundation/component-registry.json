@@ -1043,6 +1043,50 @@
           "test_ref": "apps/api/tests/integration/reference-workflows.test.ts",
           "positive": "assert.equal(publishedSeasons.response.status, 200)",
           "negative": "assert.deepEqual(unpublishedSeasons.data?.items, [])"
+        },
+        {
+          "operation_id": "listOpenBadgeKeys",
+          "method": "get",
+          "path": "/.well-known/jwks.json",
+          "mode": "public",
+          "workstream": "WS-07",
+          "policy": "Lists only the public halves of the keys that signed badges, so anyone can check a badge without an account. Private keys and people are never returned; an unknown key id is not found by the single-key read.",
+          "test_ref": "apps/api/tests/integration/credential-verification.test.ts",
+          "positive": "assert.equal(keys.data?.keys.length, 1)",
+          "negative": "[404, 404, 404, 404]"
+        },
+        {
+          "operation_id": "getOpenBadgeKey",
+          "method": "get",
+          "path": "/api/v1/open-badges/keys/{keyId}",
+          "mode": "public",
+          "workstream": "WS-07",
+          "policy": "Returns only the public half of the named signing key. An unknown key is not found and no private key or person is disclosed.",
+          "test_ref": "apps/api/tests/integration/credential-verification.test.ts",
+          "positive": "assert.equal(key.data?.kid, kid)",
+          "negative": "[404, 404, 404, 404]"
+        },
+        {
+          "operation_id": "getOpenBadgeIssuer",
+          "method": "get",
+          "path": "/api/v1/open-badges/issuers/{organizationId}",
+          "mode": "public",
+          "workstream": "WS-07",
+          "policy": "Returns only the name of an organization that has issued an award. Any other organization is not found, and no person is disclosed.",
+          "test_ref": "apps/api/tests/integration/credential-verification.test.ts",
+          "positive": "assert.equal(profile.data?.name, unnamed.issuer.name)",
+          "negative": "[404, 404, 404, 404]"
+        },
+        {
+          "operation_id": "getOpenBadgeStatus",
+          "method": "get",
+          "path": "/api/v1/open-badges/status/{code}",
+          "mode": "public",
+          "workstream": "WS-07",
+          "policy": "Anyone holding a badge's random code learns only whether it was withdrawn, as a signed status list. The reason and the learner are never returned, and an unknown code or a certificate's code is not found.",
+          "test_ref": "apps/api/tests/integration/credential-verification.test.ts",
+          "positive": "assert.equal(answer.status, 200)",
+          "negative": "[404, 404, 404, 404]"
         }
       ]
     },
@@ -1270,7 +1314,7 @@
       "verification_mode": "disposable-postgres-and-controlled-provider",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "Verified assignment, submission, institutional evidence, curriculum, brand, website and public/preview consumers through authenticated HTTP/SDK, plus bounded maintenance using dedicated authority and controlled storage responses. Primary migrations 0023\u20130024, live R2/scanner, worker runtime provisioning, retention/legal-hold policy and further consumer cutovers remain outstanding.",
+      "limitations": "Verified assignment, submission, institutional evidence, curriculum, brand, website and public/preview consumers through authenticated HTTP/SDK, plus bounded maintenance using dedicated authority and controlled storage responses. Primary migrations 0023–0024, live R2/scanner, worker runtime provisioning, retention/legal-hold policy and further consumer cutovers remain outstanding.",
       "evidence": {
         "contains": "PLAT-03 authenticated SDK attachment journey with persisted readback."
       },

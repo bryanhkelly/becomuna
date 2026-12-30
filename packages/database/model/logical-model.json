@@ -37418,6 +37418,14 @@
           "target_columns": [
             "id"
           ]
+        },
+        {
+          "name": "organization_logos_current",
+          "kind": "partial_unique",
+          "columns": [
+            "organization_id"
+          ],
+          "predicate": "scanned_at IS NOT NULL AND removed_at IS NULL"
         }
       ],
       "constraints": [
