@@ -472,6 +472,35 @@ const curriculumRefundRefusals: readonly (readonly [string, string])[] = [
 
 const programRefusals: readonly (readonly [string, string])[] = [
   [
+    'earlier program classes come first',
+    'Register for the earlier classes of this program first, or finish them. Your program shows which ones.',
+  ],
+  [
+    'requirement is already in use',
+    'Learners or other requirements already depend on this, so it cannot change here. Offer a new version of the program to change it.',
+  ],
+  [
+    'requirement section is not empty',
+    'Move or remove the requirements in this section first.',
+  ],
+  [
+    'requirements wait for each other',
+    'These requirements would wait for each other. Choose an earlier one.',
+  ],
+  [
+    'requirement arrangement is invalid',
+    'Choose a section and earlier requirements from this program.',
+  ],
+  ['too many requirement sections', 'A program can have up to 50 sections.'],
+  [
+    'program pathway has no classes',
+    'Add requirements, and at least one class that teaches one of them, before the certificate.',
+  ],
+  [
+    'program pathway is unfinished',
+    'This learner has not finished the program yet, or a class still needs its completion recorded.',
+  ],
+  [
     'classes of this program meet at a site you left out',
     'Classes of this program meet at a site you left out. Move or cancel those sessions first, or keep the site.',
   ],

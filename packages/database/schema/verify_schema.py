@@ -81,7 +81,7 @@ PROTECTED = {
     "session_activity_responses",
     "verified_learning_time",
 }
-PRIVATE_EVIDENCE = {
+PRIVATE_EVIDENCE = {"learning_requirement_sections", "learning_requirement_placements", "learning_requirement_prerequisites", "credential_version_pathways", 
     # Forward 0275 what a conversation is about: governed functions only.
     "communication_thread_records",
     "professional_profile_versions",
@@ -331,6 +331,10 @@ EXPECTED_TRIGGERS = {
     ("session_delivery_runs", "session_delivery_runs_close_devices"),
     ("payment_line_allocations", "payment_line_allocations_payment_total"),
     ("refunds", "refunds_payment_total"),
+    # Forward 0288 program pathways.
+    ("class_enrollments", "class_enrollments_prerequisites"),
+    ("waitlist_entries", "waitlist_entries_prerequisites"),
+    ("learner_requirement_assignments", "requirement_change_issues_awards"),
     # Forward 0114 calendar notifications.
     ("calendar_events", "notify_calendar_event_change"),
     ("class_enrollments", "class_enrollments_age_policy"),
@@ -863,6 +867,9 @@ WHERE extname = 'btree_gist';
     # Forward 0261 finds whether an organization has issued any award. The index
     # is on an expression, which the shared pattern reads up to its first ")".
     expected_plain.append(signature("on credential_issuances ((COALESCE((snapshot ->> 'issuerOrganizationId'::text"))
+    # Forward 0287 finds a person's classes and a class's evaluations.
+    expected_plain.append(signature("on class_enrollments person_id"))
+    expected_plain.append(signature("on evaluations class_id"))
     # Forward 0034 owns six exact derived GIN search indexes; validate them separately.
     expected_search_indexes = {
         "CREATE INDEX shared_search_class_title_idx ON public.classes USING gin (to_tsvector('simple'::regconfig, title))",

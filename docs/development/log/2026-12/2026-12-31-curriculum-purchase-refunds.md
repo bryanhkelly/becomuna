@@ -4,7 +4,7 @@ Date: 2026-12-31. Replacing test fixtures showed that finance could refund a per
 
 ## Meaningful changes
 
-- **Migration `0287-curriculum-purchase-refunds`.** Adds three functions and changes no rows or existing functions.
+- **Migration `0289-curriculum-purchase-refunds`.** Adds three functions and changes no rows or existing functions.
 - **Request a refund (`requestCurriculumRefund`).** Finance of the selling organization returns all or part of what the buyer paid online. The provider step is shared with refunds of personal purchases (`provider-refund.ts`), which behave as before.
 - **Read payments and refunds (`listCurriculumPurchasePayments`).** For finance of the seller and of the buyer.
 - **Rules.** Before the license is issued, only the whole payment can go back: a license needs an invoice paid in full, so a part refund would leave an order nobody can finish. A payment under an open bank dispute waits for the decision, and an amount lost to a dispute is not refunded again. Simultaneous requests can't return more than was paid.
@@ -28,7 +28,7 @@ Date: 2026-12-31. Replacing test fixtures showed that finance could refund a per
 
 ## Remaining work
 
-- Apply `0287` to primary before the API release that uses it, with the product owner's approval.
+- Apply `0289` to primary before the API release that uses it, with the product owner's approval.
 - [Test setup through the API](2026-12-31-test-setup-through-the-api.md) continues with `learning-journeys`.
 
 ## References

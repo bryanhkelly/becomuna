@@ -5,6 +5,7 @@ import {
   OrganizationRecordPage as OrganizationRecordView,
   type OrganizationRecordPageProps,
 } from '@becomuna/brentwood/pages';
+import { iterateCollection } from '@becomuna/sdk';
 import { useMemo, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { OrganizationAlerts } from '../components/organization-alerts.js';
@@ -123,29 +124,42 @@ export function OrganizationPage() {
   const operations = useSdkQuery(
     `${scopeKey}:organization:${organizationId}:operations`,
     async (signal) => {
-      const response = await client.GET(
-        '/api/v1/organizations/{organizationId}/operations',
-        {
-          headers,
-          signal,
-          params: { path: { organizationId }, query: { limit: 25 } },
-        },
+      return iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/operations',
+              {
+                headers,
+                signal,
+                params: {
+                  path: { organizationId },
+                  query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                },
+              },
+            ),
+          ),
+        { signal },
       );
-      return unwrap(response);
     },
   );
   const sites = useSdkQuery(
     `${scopeKey}:organization:${organizationId}:sites`,
     async (signal) => {
-      const response = await client.GET(
-        '/api/v1/organizations/{organizationId}/sites',
-        {
-          headers,
-          signal,
-          params: { path: { organizationId }, query: { limit: 25 } },
-        },
+      return iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/organizations/{organizationId}/sites', {
+              headers,
+              signal,
+              params: {
+                path: { organizationId },
+                query: { limit: 99, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { signal },
       );
-      return unwrap(response);
     },
   );
 
@@ -256,6 +270,9 @@ export function OrganizationPage() {
                   onRetry: () => void operations.refetch(),
                   description: 'Schools and programs this organization runs.',
                   caption: 'Operations of this organization',
+                  ...(operations.data?.complete === false
+                    ? { partial: 'More operations exist than are shown here.' }
+                    : {}),
                   empty: { title: 'No operations found' },
                 },
               }),
@@ -277,6 +294,9 @@ export function OrganizationPage() {
             description:
               'Places where this organization teaches. Open one for its settings.',
             caption: 'Sites of this organization',
+            ...(sites.data?.complete === false
+              ? { partial: 'More sites exist than are shown here.' }
+              : {}),
             empty: { title: 'No sites found' },
           },
         },

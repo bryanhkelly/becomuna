@@ -81,11 +81,13 @@ function definitionRow(row: CredentialVersion): CredentialDefinitionRow {
     title: row.title,
     type: row.kind === 'digital_badge' ? 'Badge' : 'Certificate',
     evidence:
-      'requiredClassIds' in row && 'minimumVerifiedMinutes' in row
-        ? row.minimumVerifiedMinutes === null
-          ? `${row.requiredClassIds.length} completed Classes`
-          : `${row.minimumVerifiedMinutes} verified minutes`
-        : 'Class completion',
+      'followsPathway' in row && row.followsPathway
+        ? 'Finishing the program'
+        : 'requiredClassIds' in row && 'minimumVerifiedMinutes' in row
+          ? row.minimumVerifiedMinutes === null
+            ? `${row.requiredClassIds.length} completed Classes`
+            : `${row.minimumVerifiedMinutes} verified minutes`
+          : 'Class completion',
     revision: String(row.revision),
     state: row.state,
     ...(statement ? { statement } : {}),

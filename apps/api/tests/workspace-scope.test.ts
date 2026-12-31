@@ -353,3 +353,78 @@ void test('attributed commands require self context before workspace selection',
   );
   assert.doesNotThrow(() => requireAttributedWorkspace(principal([])));
 });
+
+/** The organization choices as first written: every row looks through all rows. */
+function organizationsByRow(rows: WorkspaceRow[]) {
+  const seen = new Set<string>();
+  return rows
+    .map((item) => {
+      const own = rows.filter(
+        (other) => other.organization_id === item.organization_id,
+      );
+      const may = (permission: string) =>
+        own.some((other) => other.permission_code === permission);
+      return {
+        organizationId: item.organization_id,
+        name: item.organization_name,
+        roles: [...new Set(own.map((other) => other.role_code))],
+        experiences: [
+          ...(may('read_learner') ? ['learner'] : []),
+          ...(may('guardian_relationship') ? ['family'] : []),
+        ],
+        operationIds: [
+          ...new Set(own.flatMap((other) => other.operation_id ?? [])),
+        ],
+      };
+    })
+    .filter(
+      (item) => !seen.has(item.organizationId) && seen.add(item.organizationId),
+    );
+}
+
+void test('one pass over the rows lists the same organizations in the same order', () => {
+  let state = 7;
+  const pick = <T>(choices: readonly T[]): T => {
+    state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
+    return choices[Math.floor((state / 2_147_483_648) * choices.length)] as T;
+  };
+  for (let round = 0; round < 300; round += 1) {
+    const rows = Array.from({ length: round % 40 }, () => {
+      const organization = pick(['c', 'a', 'd', 'b']);
+      const operation = pick([null, '3', '1', '2']);
+      return {
+        ...row(pick(['registrar', 'teacher', 'site_leader']), {
+          operation: operation && `${organization}${operation}`,
+        }),
+        organization_id: organization,
+        // A name that differs between rows: the first one is kept.
+        organization_name: pick(['First name', 'Second name']),
+        permission_code: pick([
+          'read_attendance',
+          'read_learner',
+          'guardian_relationship',
+        ]),
+      };
+    });
+    assert.deepEqual(
+      projectWorkspace(rows).organizations,
+      organizationsByRow(rows),
+    );
+  }
+});
+
+void test('a workspace of many operations is described without rereading its rows', () => {
+  const reads = { count: 0 };
+  const rows = Array.from({ length: 4_000 }, (_, index) => {
+    const base = row('organization_admin', { operation: `op-${index % 400}` });
+    return Object.defineProperty(base, 'organization_id', {
+      enumerable: true,
+      get: () => {
+        reads.count += 1;
+        return ORG;
+      },
+    });
+  });
+  assert.equal(projectWorkspace(rows).workspace.operationIds.length, 400);
+  assert.ok(reads.count <= rows.length * 5, `${reads.count} reads`);
+});

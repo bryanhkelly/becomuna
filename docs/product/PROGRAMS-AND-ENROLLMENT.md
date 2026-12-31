@@ -28,6 +28,14 @@ A live public program page lists where the program can be joined now: each runni
 
 A learner, or a guardian with enrollment authority, may record a program requirement as met only by citing a current class outcome of that learner that meets it (the same course or competency match the automatic reconciliation applies); waiving or cancelling a requirement stays a registrar decision. Requesting information keeps an application's submission time, and cancelling its last open request returns it to review. Applicants, registrars, learners and guardians are notified of submissions, decisions, offer responses and changes, information requests and requirement changes (migration 0173).
 
+A program's author arranges its pathway on the program's Requirements tab: courses everyone completes, sections where a learner chooses some, and which requirements come first. Any class of the program that teaches the same course version counts. While no learner has a requirement it can be moved or removed; after that it stays as the learner was given it. Requirements added later reach enrolled learners only when enrollment staff give them, and classes already finished count.
+
+A class whose requirement waits for an earlier one can be joined, by any route including the waiting list, once the learner has met the earlier one or holds a place in its class. Staff let someone go ahead by waiving the earlier requirement. Moving between classes is never held back.
+
+One evaluator, `becomuna_auth.program_pathway_items`, says where a learner stands. The learner, their family, enrollment staff and the certificate all use its answer; no page counts for itself. A requirement counts when it is waived or its class is completed; a grade in an unfinished class does not finish it. `listMyProgramPathways` is the learner's read. Days are the operation's, not the browser's.
+
+Enrollment staff see everyone in a program on its Learner progress tab: on track, past due (a due date or the last day of their class has passed), stalled (nothing under way and nothing finished for 30 days), not started, finished or left.
+
 ## Lifecycle
 
 Publish curriculum/offering, deploy with authorization, open registration, reserve/claim or waitlist, enroll, transfer or withdraw with lineage.
@@ -48,7 +56,7 @@ Identity, commerce, learning and SIS.
 
 ## Acceptance
 
-Start with [programs-enrollment integration scenarios](../../apps/api/tests/integration/programs-enrollment.test.ts), the [business scenario index](../scenarios/README.md) and relevant canonical database scenarios. Verify actual business outcomes, denied operations, persisted readback, replay/corrections and applicable browser workflows. Use the existing capability registry for evidence status.
+Start with [programs-enrollment integration scenarios](../../apps/api/tests/integration/programs-enrollment.test.ts), the [program pathway chain](../../apps/api/tests/integration/program-pathways.test.ts), the [business scenario index](../scenarios/README.md) and relevant canonical database scenarios. Verify actual business outcomes, denied operations, persisted readback, replay/corrections and applicable browser workflows. Use the existing capability registry for evidence status.
 
 ## Limitations
 

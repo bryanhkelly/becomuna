@@ -29,6 +29,7 @@ import { runCredentialJourney } from './credential-browser-journey.mjs';
 import { runGraduationJourney } from './graduation-browser-journey.mjs';
 import { runJoinAndShareJourney } from './join-and-share-browser-journey.mjs';
 import { runMinorAccountsJourney } from './minor-accounts-browser-journey.mjs';
+import { runProgramPathwayJourney } from './program-pathway-browser-journey.mjs';
 import { runLocationJourney } from './location-browser-journey.mjs';
 import { runWebsiteFileJourney } from './website-file-browser-journey.mjs';
 
@@ -7977,6 +7978,16 @@ try {
     });
     await runCredentialJourney({
       browser,
+      database: owner.toString(),
+      webUrl,
+      evidence,
+      openPage: openSchoolPage,
+      assertWorkspace,
+      inspect,
+      coverage,
+      visited,
+    });
+    await runProgramPathwayJourney({
       database: owner.toString(),
       webUrl,
       evidence,
