@@ -1103,6 +1103,13 @@
       "note": "Extra days become a later date and never an earlier one, for the class's own teachers only; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/prospect_follow_up.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Which emails people who ask about a program get and when they stop, what a source counts as, and who reads it; rolls back."
+    },
+    {
       "path": "packages/database/schema/candidates/attendance-operations-scenario.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1415,6 +1422,13 @@
       "rawWriteBaseline": 0,
       "ownHarness": false,
       "note": "When applications and class registration open and close, for applicants and for staff."
+    },
+    {
+      "path": "apps/api/tests/integration/program-interest.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "A stranger finds a program, asks, signs up for an event and applies; staff see the source, follow up and read the figures; refused calls and the emails sent."
     },
     {
       "path": "apps/api/tests/integration/resend-receipt-http.test.ts",

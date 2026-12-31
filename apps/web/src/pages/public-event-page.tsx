@@ -116,7 +116,7 @@ export function PublicEventPage() {
                 ]}
               />
               {event.state === 'scheduled' && eventId ? (
-                <EventRegistration eventId={eventId} />
+                <EventRegistration eventId={eventId} eventTitle={event.title} />
               ) : null}
               {event.state === 'scheduled' ? (
                 <div className="action-row">

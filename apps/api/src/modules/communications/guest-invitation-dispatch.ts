@@ -21,6 +21,8 @@ export interface GuestEmailContent {
   timezone: string;
   organizationName: string | null;
   organizerName: string | null;
+  /** The guest signed up on a public page; nobody invited them. */
+  registered?: boolean;
 }
 
 /** One line for a subject or sentence; a title may hold line breaks. */
@@ -60,16 +62,22 @@ export function guestEmail(
   const open = kind === 'invitation' || kind === 'update';
   const link = guestInvitationUrl(origin, token);
   const lead = {
-    invitation: `${from} invited you to ${title}.`,
+    invitation: content.registered
+      ? `You signed up for ${title}${content.organizationName ? `, by ${oneLine(content.organizationName)}` : ''}.`
+      : `${from} invited you to ${title}.`,
     update: `${from} changed ${title}. These are the current details.`,
     cancellation: `${from} cancelled ${title}.`,
-    removal: `${from} withdrew your invitation to ${title}.`,
+    removal: content.registered
+      ? `${from} took you off the list for ${title}.`
+      : `${from} withdrew your invitation to ${title}.`,
   }[kind];
   const subject = {
-    invitation: 'Invitation',
-    update: 'Updated invitation',
+    invitation: content.registered ? 'You signed up' : 'Invitation',
+    update: content.registered ? 'New details' : 'Updated invitation',
     cancellation: 'Cancelled',
-    removal: 'Invitation withdrawn',
+    removal: content.registered
+      ? 'No longer signed up'
+      : 'Invitation withdrawn',
   }[kind];
   return {
     subject: `${subject}: ${title}`,
@@ -79,13 +87,22 @@ export function guestEmail(
       `Starts: ${eventTime(content.startsAt, content.timezone)}`,
       `Ends: ${eventTime(content.endsAt, content.timezone)}`,
       `Time zone: ${content.timezone}`,
-      ...(open ? ['', `See the details and accept or decline: ${link}`] : []),
+      ...(open
+        ? [
+            '',
+            content.registered
+              ? `See the details, or say you cannot come: ${link}`
+              : `See the details and accept or decline: ${link}`,
+          ]
+        : []),
       '',
       open
         ? 'Open the attached file to add this to your calendar.'
         : 'Open the attached file to take this off your calendar.',
       '',
-      'You received this because someone using Becomuna entered your email address. You do not need an account.',
+      content.registered
+        ? 'You received this because someone signed up with your email address. You do not need an account.'
+        : 'You received this because someone using Becomuna entered your email address. You do not need an account.',
       `Stop invitation email from Becomuna: ${guestEmailStopUrl(origin, token)}`,
     ].join('\n'),
     attachments: [
@@ -146,12 +163,100 @@ export function referenceEmail(
   };
 }
 
+export type InquiryEmailKind =
+  'inquiry_received' | 'program_opened' | 'program_closing';
+
+/** The program as the first attempt fixed it. It holds nothing the person
+ * wrote, because anyone can enter anyone's address on a public page. */
+export interface InquiryEmailContent {
+  programId: string;
+  programTitle: string;
+  organizationName: string;
+  timezone: string;
+  closesAt: string | null;
+  startsAt: string | null;
+  keepInformed: boolean;
+}
+
+export function programPageUrl(origin: string, programId: string): string {
+  return `${origin}/public/programs/${encodeURIComponent(programId)}`;
+}
+
+export function programUpdatesStopUrl(origin: string, token: string): string {
+  return `${origin}/unsubscribe/programs/${encodeURIComponent(token)}`;
+}
+
+/** Subject and text of one email to someone who asked about a program. */
+export function inquiryEmail(
+  kind: InquiryEmailKind,
+  content: InquiryEmailContent,
+  token: string,
+  origin: string,
+) {
+  const program = oneLine(content.programTitle);
+  const school = oneLine(content.organizationName);
+  const day = (value: string) =>
+    new Intl.DateTimeFormat('en-US', {
+      dateStyle: 'full',
+      timeZone: content.timezone,
+    }).format(new Date(value));
+  const starts = content.startsAt
+    ? [`It starts on ${day(content.startsAt)}.`]
+    : [];
+  const closes = content.closesAt
+    ? [
+        `This closes on ${eventTime(content.closesAt, content.timezone)} (${content.timezone}).`,
+      ]
+    : [];
+  const [subject, ...lead] = {
+    inquiry_received: [
+      `We received your message about ${program}`,
+      `${school} received your message about ${program}. Someone there reads it and can reply to this address.`,
+      ...(content.keepInformed
+        ? [
+            'We will email you when places open and before they close, and nothing else.',
+          ]
+        : []),
+    ],
+    program_opened: [
+      `Places are open: ${program}`,
+      `You asked to hear when places open in ${program} at ${school}. They are open now.`,
+      ...starts,
+      ...closes,
+    ],
+    program_closing: [
+      `Places close soon: ${program}`,
+      `You asked to hear before places close in ${program} at ${school}.`,
+      ...closes,
+      ...starts,
+    ],
+  }[kind];
+  return {
+    subject: subject ?? program,
+    text: [
+      ...lead,
+      '',
+      `${kind === 'inquiry_received' ? 'Read about the program' : 'Read more and take your place'}: ${programPageUrl(origin, content.programId)}`,
+      '',
+      'You received this because someone entered your email address on the page of this program. If it was not you, ignore this message or use the link below.',
+      `Stop email about programs from ${school}: ${programUpdatesStopUrl(origin, token)}`,
+    ].join('\n'),
+  };
+}
+
+const inquiryKinds: readonly string[] = [
+  'inquiry_received',
+  'program_opened',
+  'program_closing',
+] satisfies InquiryEmailKind[];
+
 const referenceKinds: readonly string[] = [
   'reference_request',
   'reference_reminder',
 ] satisfies ReferenceEmailKind[];
 
-/** One claimed email: an event invitation, or a request for a reference. */
+/** One claimed email: an event invitation, a request for a reference, or news
+ * for someone who asked about a program. */
 interface ClaimedEmail {
   attempt_id: string;
   provider: string;
@@ -164,12 +269,34 @@ type ClaimedMessage = ClaimedEmail &
   (
     | { kind: GuestEmailKind; content: GuestEmailContent }
     | { kind: ReferenceEmailKind; content: ReferenceEmailContent }
+    | { kind: InquiryEmailKind; content: InquiryEmailContent }
   );
 
 function isReference(
   row: ClaimedMessage,
 ): row is Extract<ClaimedMessage, { kind: ReferenceEmailKind }> {
   return referenceKinds.includes(row.kind);
+}
+
+function isInquiry(
+  row: ClaimedMessage,
+): row is Extract<ClaimedMessage, { kind: InquiryEmailKind }> {
+  return inquiryKinds.includes(row.kind);
+}
+
+/** Subject, text and any file of a claimed email, and its stop page. */
+function messageOf(row: ClaimedMessage, origin: string) {
+  if (isReference(row))
+    return referenceEmail(row.kind, row.content, row.access_token, origin);
+  if (isInquiry(row))
+    return inquiryEmail(row.kind, row.content, row.access_token, origin);
+  return guestEmail(
+    row.kind,
+    row.content,
+    row.sequence,
+    row.access_token,
+    origin,
+  );
 }
 
 /** Guest email on the same worker connection and dispatch contract. */
@@ -219,22 +346,9 @@ export function createGuestInvitationDispatchRepository(
                       row.access_token,
                     )
                   : {
-                      'List-Unsubscribe': `<${guestEmailStopUrl(settings.origin, row.access_token)}>`,
+                      'List-Unsubscribe': `<${(isInquiry(row) ? programUpdatesStopUrl : guestEmailStopUrl)(settings.origin, row.access_token)}>`,
                     },
-                ...(isReference(row)
-                  ? referenceEmail(
-                      row.kind,
-                      row.content,
-                      row.access_token,
-                      settings.origin,
-                    )
-                  : guestEmail(
-                      row.kind,
-                      row.content,
-                      row.sequence,
-                      row.access_token,
-                      settings.origin,
-                    )),
+                ...messageOf(row, settings.origin),
                 deliveryId: claim.deliveryId,
                 idempotencyKey: row.idempotency_key,
               },

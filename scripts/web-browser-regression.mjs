@@ -5893,7 +5893,7 @@ try {
       ['/registrar/records-transfer', 'Work queue'],
       ['/registrar/credential-delivery', 'Graduates awaiting a diploma'],
       ['/registrar/diplomas', 'Graduates awaiting a diploma'],
-      ['/registrar/inquiries', 'Website inquiries'],
+      ['/registrar/inquiries', 'People who asked'],
       ['/site-day', 'Official daily attendance'],
       ['/field-trips', 'Field trips'],
     ])

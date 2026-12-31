@@ -12,12 +12,13 @@ import { ApplicationProgressPanel } from './application-progress.js';
 import { ClassWaitlists } from './class-waitlists.js';
 import { DeferredEnrollments } from './deferred-enrollments.js';
 import { GuardianConfirmations } from './guardian-confirmations.js';
+import { ProspectFollowUp } from './prospect-follow-up.js';
+import { ProgramReachPanel } from './program-reach.js';
 import { ProgramAgeExceptions } from './program-age-exceptions.js';
 import { RegistrarAdmissionQueue } from './registrar-admission-queue.js';
 import {
   CourseChangeReviewPanel,
   HealthReviewPanel,
-  WebsiteInquiryPanel,
 } from './registrar-school-panels.js';
 
 /**
@@ -49,12 +50,10 @@ export function EnrollmentQueues() {
   }, [named]);
   const contents = {
     inquiries: (
-      <Panel
-        title="Website inquiries"
-        description="Questions sent from your public website, before anyone applies."
-      >
-        <WebsiteInquiryPanel operationId={operationId} />
-      </Panel>
+      <>
+        <ProspectFollowUp operationId={operationId} />
+        <ProgramReachPanel operationId={operationId} />
+      </>
     ),
     applications: (
       <>

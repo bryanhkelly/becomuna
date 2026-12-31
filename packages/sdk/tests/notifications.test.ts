@@ -570,6 +570,7 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
       deploymentId: id,
       operationId: id,
     },
+    { type: 'prospect_asked', prospectId: id, operationId: id },
     {
       type: 'admission_decided',
       applicationId: id,

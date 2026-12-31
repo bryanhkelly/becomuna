@@ -10,12 +10,16 @@ import {
   RecordFacts,
 } from '@becomuna/brentwood';
 import { decodeUuidPathParam } from '@becomuna/sdk';
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { publicApi, unwrap } from '../lib/api.js';
 import { formatDate } from '../lib/format.js';
 import { offeringDates } from '../lib/registration-dates.js';
 import { useSdkQuery } from '../lib/query.js';
 import { applicationUrl } from '../lib/share.js';
+import { signInRequest } from '../lib/sign-in-request.js';
+import { countsAsVisit, visitOrigin } from '../lib/visit-origin.js';
+import { ProgramContact } from '../components/public-contact-forms.js';
 import { ShareLinkActions } from '../components/share-actions.js';
 
 /** A stored code such as "in_person" as words, for example "In person". */
@@ -60,7 +64,19 @@ export function PublicProgramPage() {
   useAddressName(programId, program?.title);
   useCanonicalAddress(
     programId && program ? `/public/programs/${programId}` : undefined,
+    program ? `${program.title}, ${program.organizationName}` : undefined,
   );
+  const live = Boolean(programId && program);
+  // Counted once the page has opened; the count holds nothing about the visitor.
+  useEffect(() => {
+    if (!live || !programId || !countsAsVisit(programId)) return;
+    void publicApi()
+      .POST('/api/v1/public/programs/{programId}/visits', {
+        params: { path: { programId } },
+        body: { origin: visitOrigin() },
+      })
+      .catch(() => undefined);
+  }, [live, programId]);
   const settings = program?.settings;
   const calendar = settings?.calendar;
   const pricing = settings?.pricing;
@@ -185,6 +201,7 @@ export function PublicProgramPage() {
                     <Button asChild>
                       <Link
                         to={`/discover/${offering.deploymentId}`}
+                        state={signInRequest}
                         aria-label={`${offering.takesApplications ? 'Apply' : 'Join'} at ${offering.organizationName}`}
                       >
                         {offering.takesApplications ? 'Apply' : 'Join'}
@@ -228,7 +245,32 @@ export function PublicProgramPage() {
                 </section>
               ) : null}
               {programId ? (
+                <ProgramContact
+                  programId={programId}
+                  offerings={program.offerings.map((offering) => ({
+                    deploymentId: offering.deploymentId,
+                    organizationName: offering.organizationName,
+                    label: [
+                      offering.organizationName,
+                      offering.siteNames.join(', '),
+                      offering.startsAt
+                        ? `starts ${formatDate(offering.startsAt, {
+                            ...(offering.timeZone
+                              ? { timeZone: offering.timeZone }
+                              : {}),
+                          })}`
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join(', '),
+                  }))}
+                />
+              ) : null}
+              {programId ? (
                 <div className="action-row">
+                  <Button asChild variant="outline">
+                    <Link to="/public/programs">All programs</Link>
+                  </Button>
                   <ShareLinkActions
                     url={applicationUrl(`/public/programs/${programId}`)}
                     title={program.title}

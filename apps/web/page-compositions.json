@@ -274,6 +274,14 @@
       "status": "exempt",
       "reason": "Public program page an organization puts live; readable without signing in."
     },
+    "public-programs-page.tsx": {
+      "status": "canonical",
+      "brentwood": "DiscoveryPage"
+    },
+    "shared-offering-page.tsx": {
+      "status": "exempt",
+      "reason": "Sends someone who is not signed in from an offering link to its public program page, or to sign-in; it shows no page of its own."
+    },
     "public-website-page.tsx": {
       "status": "exempt",
       "reason": "Public partner-branded website surface."

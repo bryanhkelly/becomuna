@@ -164,6 +164,8 @@ export function notificationDestination(
           ? `?personId=${encodeURIComponent(learnerId)}`
           : ''
       }`;
+    case 'prospect_asked':
+      return atRequest(enrollmentQueuePath('inquiries'), subject.prospectId);
     case 'admission_submitted':
     case 'admission_offer_responded':
       return `/enrollments?application=${encodeURIComponent(subject.applicationId)}`;
@@ -489,6 +491,8 @@ function notificationBody(
         ? `A seat${context.title ? ` in ${context.title}` : ''} is held for ${learner}${until}. Take it or let it go.`
         : `A seat${context.title ? ` in ${context.title}` : ''} is held for you${until}. Take it or let it go.`;
     }
+    case 'prospect_asked':
+      return 'Someone asked about a program or wants to hear from you. Answer them, and write down what you did.';
     case 'admission_submitted':
       return `An application${toProgram} is ready for review.`;
     case 'admission_offer_responded':
@@ -688,6 +692,8 @@ function actionLabel(subject: NotificationSubject): string {
       return 'Review report';
     case 'class_seat_offered':
       return 'Open registration';
+    case 'prospect_asked':
+      return 'See who asked';
     case 'admission_submitted':
     case 'admission_offer_responded':
       return 'Review application';

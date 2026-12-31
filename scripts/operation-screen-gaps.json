@@ -57,7 +57,7 @@
       "listEnrollmentRequirements",
       "listLearnerRequirementAssignments"
     ],
-    "SIS": ["recordSchoolOfficeEntry"]
+    "SIS": ["listWebsiteInquiries", "recordSchoolOfficeEntry"]
   },
   "not built yet": {
     "Commerce": [

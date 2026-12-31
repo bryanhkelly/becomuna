@@ -26,7 +26,7 @@ Invitee search, invitations, meeting hosts and members-only events share one rul
 
 The organizer of a personal appointment or an organization event can invite anyone by email address, whatever the event's purpose or visibility (migration `0197-calendar-guests`). Visibility decides only who can find or register for an event without an invitation.
 
-- An address that belongs to someone the organizer may already invite by name invites that person. Any other address becomes a guest of that one event. A guest is not a person, a prospect or a contact, and has no account.
+- An address that belongs to someone the organizer may already invite by name invites that person. Any other address becomes a guest of that one event. A guest someone invites is not a person, a prospect or a contact, and has no account. Someone who signs up for a public event on its page without an account is a guest in the same way, and also a prospect of the organization, because they asked to come.
 - Guests appear in the event's invitee list with an External tag, their answer and whether the email was delivered. Only organizers see them.
 - A guest gets an email with the event's time in its own time zone, a calendar file and a link. The link shows that event only, with its meeting link, and accepts Accept, Maybe or Decline until the event ends. Opening it answers nothing. A calendar's own reply buttons do not reach Becomuna.
 - An organization event's guests are emailed when it is published, or at once if it is already published. Later changes to the title or time, cancellation and removal are emailed too.

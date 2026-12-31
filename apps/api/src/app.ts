@@ -63,6 +63,7 @@ import { registerMinorAccountRoutes } from './modules/people/minor-account-route
 import { registerRecordConnectionRoutes } from './modules/people/record-connections.js';
 import { registerShortcutRoutes } from './modules/people/shortcut-routes.js';
 import { registerPeopleRoutes } from './modules/people/routes.js';
+import { registerProgramInterestRoutes } from './modules/crm/program-interest-routes.js';
 import { registerCrmRoutes } from './modules/crm/routes.js';
 import { registerIdentityRoutes } from './modules/identity/routes.js';
 import { registerSessionAdministrationRoutes } from './modules/identity/session-administration-routes.js';
@@ -846,6 +847,7 @@ export async function createApp(
     overrides.resendReceiptTarget ?? loadResendReceiptTarget(process.env);
   await registerResendReceiptRoute(app, receiptTarget);
   registerCrmRoutes(app, database);
+  registerProgramInterestRoutes(app, database, config.PUBLIC_APP_ORIGIN);
   registerProgramsRoutes(app, database);
   registerCurriculumPlanImportRoutes(
     app,

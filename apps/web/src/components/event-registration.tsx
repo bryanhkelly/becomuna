@@ -3,14 +3,18 @@ import { useApiContext } from '../lib/api-context.js';
 import { unwrap } from '../lib/api.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { useSdkQuery } from '../lib/query.js';
+import { EventGuestForm } from './public-contact-forms.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 
-/** Register for a published public or members event, or cancel that registration. */
+/** Register for a published public or members event, or cancel that
+ * registration. Someone without an account signs up with an email address. */
 export function EventRegistration({
   eventId,
+  eventTitle,
   onChanged,
 }: {
   eventId: string;
+  eventTitle: string;
   onChanged?: () => void;
 }) {
   const { client, context } = useApiContext();
@@ -29,11 +33,7 @@ export function EventRegistration({
   );
   const change = useSdkMutation<unknown>();
   if (!signedIn) {
-    return (
-      <Notice tone="info">
-        Sign in, then return to this event to register.
-      </Notice>
-    );
+    return <EventGuestForm eventId={eventId} eventTitle={eventTitle} />;
   }
   if (registration.error) {
     return (

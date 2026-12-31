@@ -88,7 +88,7 @@ export function WebsiteQuestionForm({
           <p>
             Messages go to{' '}
             <Link to={enrollmentQueuePath('inquiries')}>
-              Website inquiries in Enrollment
+              Inquiries in Enrollment
             </Link>
             . Staff who handle enrollment read them there and answer by email.
           </p>

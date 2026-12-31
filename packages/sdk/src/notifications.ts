@@ -242,6 +242,12 @@ export type NotificationSubject =
       operationId: string;
     }
   | {
+      /** Someone asked about a program, or signed up for a public event. */
+      type: 'prospect_asked';
+      prospectId: string;
+      operationId: string;
+    }
+  | {
       type: 'admission_decided';
       applicationId: string;
       deploymentId: string;
@@ -673,6 +679,12 @@ export const notificationTypes: Readonly<
   admission_submitted: {
     kind: 'workflow',
     producerKey: { field: 'event', value: 'admission.application.submitted' },
+    category: 'Learning',
+    messageClass: 'action_required',
+  },
+  prospect_asked: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'prospect.inquiry.received' },
     category: 'Learning',
     messageClass: 'action_required',
   },
@@ -1138,6 +1150,13 @@ export function classifyNotification(notification: {
         }
       : undefined;
   }
+  if (kind === 'workflow' && event === 'prospect.inquiry.received') {
+    const prospectId = text(payload['prospectId']);
+    const operationId = text(payload['operationId']);
+    return prospectId && operationId
+      ? { type: 'prospect_asked', prospectId, operationId }
+      : undefined;
+  }
   if (kind === 'workflow' && event === 'admission.decided') {
     const applicationId = text(payload['applicationId']);
     const deploymentId = text(payload['deploymentId']);
@@ -1597,6 +1616,8 @@ export function notificationTitle(subject: NotificationSubject): string {
           : 'New safety report to review';
     case 'admission_submitted':
       return 'New application to review';
+    case 'prospect_asked':
+      return 'New question or interest in a program';
     case 'admission_decided':
       return 'Admission decision';
     case 'class_seat_offered':

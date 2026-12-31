@@ -200,6 +200,36 @@ export function NotificationUnsubscribePage() {
  * from every organizer to the address that received the link.
  */
 export function InvitationEmailStopPage() {
+  return (
+    <EmailStopPage
+      title="Stop invitations and reference requests"
+      about="Stop event invitations and requests for references from everyone who uses Becomuna."
+      done="Becomuna will not send event invitations or reference requests to your address again."
+    />
+  );
+}
+
+/** Public page behind the link in email about a program someone asked about.
+ * It stops only that organization's email about its programs. */
+export function ProgramEmailStopPage() {
+  return (
+    <EmailStopPage
+      title="Stop email about programs"
+      about="Stop email about programs from the organization that sent this message. What you asked them stays with them, and they can still answer you."
+      done="You will not get more email about this organization’s programs, unless you ask for it again on one of their pages."
+    />
+  );
+}
+
+function EmailStopPage({
+  title,
+  about,
+  done,
+}: {
+  title: string;
+  about: string;
+  done: string;
+}) {
   const { token: tokenParam = '' } = useParams();
   const token = decodeUuidPathParam(tokenParam);
   const [status, setStatus] = useState<
@@ -231,11 +261,10 @@ export function InvitationEmailStopPage() {
 
   return (
     <PageFrame id="main-content" width="reading" tabIndex={-1}>
-      <PageHeader title="Stop invitations and reference requests" />
+      <PageHeader title={title} />
       {status === 'done' ? (
         <Notice tone="success" announcement="polite">
-          Becomuna will not send event invitations or reference requests to your
-          address again.
+          {done}
         </Notice>
       ) : status === 'invalid' ? (
         <Notice tone="danger" announcement="assertive">
@@ -243,10 +272,7 @@ export function InvitationEmailStopPage() {
         </Notice>
       ) : (
         <>
-          <p>
-            Stop event invitations and requests for references from everyone who
-            uses Becomuna.
-          </p>
+          <p>{about}</p>
           {status === 'failed' ? (
             <Notice tone="danger" announcement="assertive">
               Your choice was not saved. Try again.

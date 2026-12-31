@@ -616,35 +616,3 @@ export function DiplomaPanel({
     </Stack>
   );
 }
-
-export function WebsiteInquiryPanel({ operationId }: { operationId: string }) {
-  const { client, headers, scopeKey } = useScopedSdk();
-  const inquiries = useSdkQuery(
-    `${scopeKey}:website-inquiries:${operationId}`,
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/website-inquiries', {
-          headers,
-          signal,
-          params: { query: { operationId } },
-        }),
-      ),
-  );
-  return (
-    <RecordList
-      query={inquiries}
-      items={inquiries.data?.items}
-      empty="No website inquiries."
-    >
-      {(item) => (
-        <Stack key={item.id}>
-          <p>
-            {item.name}, {item.email}
-            {item.submittedAt ? `, ${formatDateTime(item.submittedAt)}` : ''}
-          </p>
-          <p>{item.message}</p>
-        </Stack>
-      )}
-    </RecordList>
-  );
-}

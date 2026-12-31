@@ -91,6 +91,92 @@ void test('a page the API cannot answer says so', async (t) => {
   assert.match(await answer.text(), /unavailable right now/);
 });
 
+void test('a program page is described for search engines and link previews', async (t) => {
+  const programId = '00000000-0000-4000-8000-0000000000aa';
+  const program = {
+    programId,
+    title: 'Associate of Arts',
+    organizationName: 'Harbor </script><b>College',
+    offerings: [
+      {
+        organizationName: 'Harbor',
+        siteNames: ['Main'],
+        startsAt: '2027-01-18T14:00:00.000Z',
+        endsAt: null,
+      },
+    ],
+    settings: {
+      page: { headline: null, summary: 'Study "from" home & church.' },
+      calendar: { deliveryMode: 'online_live' },
+      pricing: { priceModel: 'free' },
+    },
+  };
+  let answer: () => Promise<Response> = () =>
+    Promise.resolve(Response.json(program));
+  const asked: string[] = [];
+  t.mock.method(globalThis, 'fetch', (address: URL) => {
+    asked.push(address.href);
+    return answer();
+  });
+  const app = '<html><head><title>Becomuna</title></head><body></body></html>';
+  const env = {
+    API_ORIGIN: api,
+    ASSETS: {
+      fetch: (request: Request) =>
+        Promise.resolve(
+          request.url.endsWith('/robots.txt')
+            ? new Response('User-agent: *\n')
+            : new Response(app, {
+                headers: { 'content-type': 'text/html', etag: 'x' },
+              }),
+        ),
+    },
+  };
+  const origin = 'https://school.example.test';
+  const open = async (path: string) =>
+    worker.fetch(new Request(origin + path), env);
+  const page = await open(`/public/programs/${programId}`);
+  const html = await page.text();
+  assert.deepEqual(asked, [`${api}/api/v1/public/programs/${programId}`]);
+  assert.equal(page.headers.get('etag'), null);
+  assert.match(html, /<title>Associate of Arts, Harbor &#60;/);
+  assert.match(html, /name="description" content="Study &#34;from&#34; home/);
+  assert.equal(html.split('</script>').length, 2, 'text cannot end the script');
+  const data = JSON.parse(
+    /<script type="application\/ld\+json">(.*)<\/script>/.exec(html)?.[1] ?? '',
+  ) as Record<string, unknown>;
+  assert.equal(data['@type'], 'Course');
+  assert.deepEqual(data['hasCourseInstance'], [
+    {
+      '@type': 'CourseInstance',
+      startDate: '2027-01-18T14:00:00.000Z',
+      courseMode: 'Online',
+      location: { '@type': 'Place', name: 'Main' },
+      organizer: { '@type': 'Organization', name: 'Harbor' },
+    },
+  ]);
+  // A program that cannot be read still opens the web app.
+  for (const failure of [
+    () => Promise.reject(new Error('down')),
+    () => Promise.resolve(new Response('', { status: 404 })),
+  ]) {
+    answer = failure;
+    assert.equal(
+      await (await open(`/public/programs/${programId}`)).text(),
+      app,
+    );
+  }
+  assert.equal(await (await open('/public/programs/unknown')).text(), app);
+  assert.equal(
+    await (await open('/robots.txt')).text(),
+    `User-agent: *\n\nSitemap: ${origin}/sitemap.xml\n`,
+  );
+  assert.equal(
+    forwardedRequest(new Request(`${origin}/sitemap.xml?x=1`), api)?.url,
+    `${api}/public/sitemap.xml`,
+  );
+});
+
 void test('Netlify forwards the same paths to the same API', () => {
   const read = (name: string) =>
     readFileSync(new URL('../' + name, import.meta.url), 'utf8');
@@ -103,4 +189,7 @@ void test('Netlify forwards the same paths to the same API', () => {
       ),
       path,
     );
+  assert.ok(
+    read('netlify.toml').includes(`to = "${origin}/public/sitemap.xml"`),
+  );
 });
