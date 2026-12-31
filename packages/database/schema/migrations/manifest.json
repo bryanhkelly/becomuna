@@ -3084,6 +3084,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0302-teaching-follow-up and recorded its artifact checksum",
       "skippedMessage": "skipped 0302-teaching-follow-up; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0303-class-dates",
+      "sql": "0303-class-dates.sql",
+      "modelSha256": "2391c2417c7a40dd36b849e349fe84b7de32717e91d77081ac694dc28a3c625f",
+      "schemaSha256": "4340e0314028277c3011104213f1fbd3cf01148fdc795b2ee358ab4275700d35",
+      "artifact": "../forward/0303-class-dates.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0303-class-dates and recorded its artifact checksum",
+      "skippedMessage": "skipped 0303-class-dates; recorded checksum matches the forward artifact"
     }
   ]
 }

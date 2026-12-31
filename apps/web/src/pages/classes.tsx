@@ -176,13 +176,15 @@ export function ClassesPage() {
   );
 
   const [created, setCreated] = useState<string | null>(null);
+  const [meets, setMeets] = useState(false);
   const create = useAdministrationForm({
     initial: {
       deploymentId: deploymentFilter || '',
       title: '',
       deliveryMode: 'onsite',
       capacity: '',
-      sessionCount: '1',
+      // Dates are set on the class afterwards.
+      sessionCount: '0',
       startsAt: '',
       endsAt: '',
     },
@@ -194,8 +196,15 @@ export function ClassesPage() {
         deliveryMode: requiredError(draft.deliveryMode),
         capacity: wholeNumberError(draft.capacity, false),
         sessionCount: wholeNumberError(draft.sessionCount, true),
-        startsAt: undefined,
-        endsAt: undefined,
+        // A class that meets needs its first and last day.
+        startsAt:
+          draft.deliveryMode === 'self_paced'
+            ? undefined
+            : requiredError(draft.startsAt),
+        endsAt:
+          draft.deliveryMode === 'self_paced'
+            ? undefined
+            : requiredError(draft.endsAt),
       }),
     accepted: 'Class created.',
     submit: async (draft, idempotencyKey) =>
@@ -217,7 +226,10 @@ export function ClassesPage() {
           },
         }),
       ),
-    onAccepted: (result) => setCreated(result.classId),
+    onAccepted: (result) => {
+      setCreated(result.classId);
+      setMeets(result.deliveryMode !== 'self_paced');
+    },
     refresh: [query.refetch],
   });
 
@@ -510,6 +522,14 @@ export function ClassesPage() {
                         href: recordPath({ kind: 'class', classId: created }),
                         label: 'Open the new class',
                       },
+                      ...(!meets
+                        ? []
+                        : [
+                            {
+                              href: `${recordPath({ kind: 'class', classId: created })}?tab=dates`,
+                              label: 'Set up its dates',
+                            },
+                          ]),
                       {
                         href: `/enrollments?classId=${encodeURIComponent(created)}`,
                         label: 'Enroll learners',

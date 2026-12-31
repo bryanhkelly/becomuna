@@ -57,6 +57,8 @@ export type NotificationSubject =
       family: boolean;
       /** The event has Becomuna-hosted video. */
       online?: true;
+      /** How many sessions changed together; `startsAt` is the first. */
+      sessions?: number;
     }
   | {
       type: 'study_group_invited';
@@ -1055,7 +1057,19 @@ export function classifyNotification(notification: {
       'cancelled',
       'invited',
     ] as const);
-    return change ? { type: 'calendar_change', change, ...common } : undefined;
+    const sessions = payload['sessions'];
+    return change
+      ? {
+          type: 'calendar_change',
+          change,
+          ...common,
+          ...(typeof sessions === 'number' &&
+          Number.isInteger(sessions) &&
+          sessions > 1
+            ? { sessions }
+            : {}),
+        }
+      : undefined;
   }
   if (kind === 'workflow' && event?.startsWith('study_group.')) {
     const classId = text(payload['classId']);

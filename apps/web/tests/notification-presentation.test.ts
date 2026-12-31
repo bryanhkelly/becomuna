@@ -242,4 +242,21 @@ void test('a notice about a learner names them, and stays general without a name
     plainSession?.body,
     'A class session for a learner you support was cancelled.',
   );
+  const [together] = named(
+    'workflow',
+    {
+      event: 'calendar.event.changed',
+      change: 'rescheduled',
+      context: 'class_session',
+      eventId: 'e',
+      classId: 'c',
+      startsAt: '2026-12-31T15:00:00Z',
+      sessions: 4,
+    },
+    { className: 'Pottery' },
+  );
+  assert.match(
+    together?.body ?? '',
+    /^4 Pottery sessions moved\. The first is now /,
+  );
 });

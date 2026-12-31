@@ -1781,24 +1781,25 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       { params: { path: { hostname: 'unknown-launch.example.test' } } },
     );
     // Offering dates follow the owner organization's time zone.
-    const ownerZone = await client.PUT(
-      '/api/v1/organizations/{organizationId}/settings',
-      {
-        params: { path: { organizationId: IDS.organization } },
-        headers: harborHeaders,
-        body: {
-          id: randomUUID(),
-          email: 'office@harbor.example.test',
-          timezone: 'America/Chicago',
-        },
-      },
-    );
-    assert.equal(ownerZone.response.status, 200);
+    const saveZone = async (timezone: string) =>
+      (
+        await client.PUT('/api/v1/organizations/{organizationId}/settings', {
+          params: { path: { organizationId: IDS.organization } },
+          headers: harborHeaders,
+          body: {
+            id: randomUUID(),
+            email: 'office@harbor.example.test',
+            timezone,
+          },
+        })
+      ).response.status;
+    assert.equal(await saveZone('Mars/Base'), 422);
+    assert.equal(await saveZone('America/Phoenix'), 200);
     const zonedOfferings = await client.GET(
       '/api/v1/public/websites/{hostname}/offerings',
       { params: { path: { hostname: includedAddress } } },
     );
-    assert.equal(zonedOfferings.data?.timeZone, 'America/Chicago');
+    assert.equal(zonedOfferings.data?.timeZone, 'America/Phoenix');
     await setRegistration(false);
     assert.equal(publicOfferings.response.status, 200);
     assert.equal(publicOfferings.data?.timeZone, 'UTC');

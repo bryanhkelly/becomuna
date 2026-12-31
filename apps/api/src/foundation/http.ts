@@ -444,3 +444,13 @@ export function assertOrganization(
     throw new ApiError(404, 'not_found', 'The resource was not found.');
   }
 }
+
+/** Whether the runtime knows this IANA time zone. */
+export function isTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}

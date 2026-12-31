@@ -18,7 +18,9 @@ import { unwrap } from '../lib/api.js';
 
 import { useSdkQuery } from '../lib/query.js';
 import { inStartOrder, withTimeThere } from '../lib/calendar-span.js';
-import { formatDateTime as dateTime } from '../lib/format.js';
+import { placeText } from '../lib/class-dates.js';
+import { codeLabel, formatDateTime as dateTime } from '../lib/format.js';
+import { deliveryLabels } from '../lib/program-detail.js';
 import { messageOf } from '../lib/error-message.js';
 export function SchedulePanel({
   sessions,
@@ -45,7 +47,7 @@ export function SchedulePanel({
         <Panel
           key={session.id}
           title={session.title || 'Class session'}
-          description={`${session.deliveryMode} · ${session.state}`}
+          description={`${placeText(session.place) ?? deliveryLabels[session.deliveryMode] ?? session.deliveryMode} · ${codeLabel(session.state)}`}
         >
           <RecordFacts
             columns={2}

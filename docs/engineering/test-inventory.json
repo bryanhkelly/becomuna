@@ -1082,6 +1082,13 @@
       "note": "What clashes with a class session, how much of it staff are told, and which accepted clashes the audit keeps; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/class_dates.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Dates of a class from the plan of its course, a change and a cancellation of those that remain, and lessons that move along only when asked; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/class_session_patterns.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1252,7 +1259,7 @@
       "note": ""
     },
     {
-      "path": "apps/api/tests/integration/class-session-patterns.test.ts",
+      "path": "apps/api/tests/integration/class-dates.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 0,
       "ownHarness": false,

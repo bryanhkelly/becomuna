@@ -1791,6 +1791,7 @@ export function createInstructionService(database: Database) {
               actualStart: instant(item.actual_start),
               actualEnd: instant(item.actual_end),
               timezone: item.time_zone,
+              place: item.place,
             })),
             nextCursor: page.nextCursor,
           };

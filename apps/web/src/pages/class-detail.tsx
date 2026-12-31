@@ -19,7 +19,8 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { choiceField, type RecordChoice } from '../components/record-choice.js';
-import { ClassWeeklySessions } from '../components/class-weekly-sessions.js';
+import { ClassDates } from '../components/class-dates.js';
+import { placeText } from '../lib/class-dates.js';
 import { ClassStaffAssignment } from '../components/class-staff-assignment.js';
 import {
   classOccurrenceLink,
@@ -76,7 +77,9 @@ export function ClassDetailPage() {
   const canSchedule =
     session?.workspace.capabilities.includes('write_catalog') ?? false;
   const chosenSessions = useRef(new Map<string, RecordChoice>());
-  const [selectedTab, setSelectedTab] = useState('overview');
+  const [selectedTab, setSelectedTab] = useState(
+    search.get('tab') === 'dates' ? 'dates' : 'overview',
+  );
   const meetingScheduleRequests = useRef(
     new Map<string, { occurrenceId: string; eventId: string }>(),
   );
@@ -299,14 +302,15 @@ export function ClassDetailPage() {
         data.registration.deliveryMode !== 'self_paced'
           ? [
               {
-                id: 'weekly',
-                label: 'Weekly sessions',
+                id: 'dates',
+                label: 'Class dates',
                 content:
-                  selectedTab === 'weekly' ? (
-                    <ClassWeeklySessions
+                  selectedTab === 'dates' ? (
+                    <ClassDates
                       key={`${scopeKey}:${classId}`}
                       classId={classId}
                       organizationId={session?.workspace.organizationId ?? ''}
+                      operationId={session?.workspace.operationId ?? undefined}
                       timeZone={placeZone}
                       refresh={query.refetch}
                     />
@@ -935,7 +939,7 @@ export function ClassDetailPage() {
                           : {}),
                         status: { label: row.state, tone: 'neutral' as const },
                         planned: row.startsAt
-                          ? `${formatDateTime(row.startsAt, { timeZone: placeZone })} to ${row.endsAt ? formatDateTime(row.endsAt, { timeZone: placeZone }) : 'unspecified'}`
+                          ? `${formatDateTime(row.startsAt, { timeZone: placeZone })} to ${row.endsAt ? formatDateTime(row.endsAt, { timeZone: placeZone }) : 'unspecified'}${row.place ? ` · ${placeText(row.place)}` : ''}`
                           : 'Not scheduled',
                         actual: row.actualStart
                           ? `${formatDateTime(row.actualStart, { timeZone: placeZone })}${row.actualEnd ? ` to ${formatDateTime(row.actualEnd, { timeZone: placeZone })}` : ''}`

@@ -69,9 +69,20 @@ Staff who may schedule a class (`write_catalog` for it) are warned before a sess
 
 They may go ahead with the clashes they were shown, and each is recorded with who accepted it. A clash that appears in between stops the request. A room already reserved, and a session that overlaps another of the same class, are always refused. The check is the one appointments use for invitees (`calendar_person_bookings`, migration `0297-class-schedule-clashes`). The same staff may read the class's schedule; its roster has its own permission.
 
-### Weekly class sessions
+### The dates of a class
 
-Staff who may schedule a class can place it on chosen weekdays between two dates, for up to a year and 200 sessions. Every date is shown first with its closures, booked teachers and anything that makes it impossible; closed days start left out. The chosen dates are created together or not at all, and repeating the request creates nothing more (`class_session_patterns`, migration `0298-class-session-patterns`). Each date keeps its clock time at the school when clocks change. Afterwards each session is moved or cancelled on its own.
+Staff who may schedule a class set up, move and cancel its dates on the Class dates tab of the class (migration `0303-class-dates`). A new class that meets starts without sessions.
+
+- **Set up.** They choose a delivery plan of the course the class uses, or no plan, a first day, and one or more times for each weekday. The list stops when every planned session has a date, after a number of sessions, on a last day, or at the end of a chosen term. Each date gets the next planned session with its title, its lessons and, when no end is given, its planned length. Without a course plan, somebody chooses the number of sessions or the last day.
+- **Look first.** Every date is shown before anything is saved: its planned session and lessons, booked teachers, closures, what holds the room, and whatever makes it impossible. Closed days start left out. Leaving a date out passes its planned session to the next one. The chosen dates are created together or not at all, as they were shown, and repeating the request creates nothing more.
+- **In person or online.** An on-site class is in person and a live online class is online. In a blended class each time says which. Online sessions take no room. A facilitated class says neither.
+- **Move the rest.** Chosen sessions that have not begun move to new days and times in their order, with their lessons, room and length. Everyone gets one notice for all of them.
+- **Cancel the rest.** Chosen sessions that have not begun are cancelled together, and their room is free again. The lessons of the plan move along to the sessions that remain only when somebody asks for it, also after a closure. The order is shown first. A planned session that began or passed keeps its place, and one without a date left can be given a new one.
+- **Limits.** 200 sessions and one year for one request. Each date keeps its clock time at the school when clocks change.
+
+`class_session_plans` links a dated session to its delivery plan and planned session by their keys. The lessons of a session are its `session_activities`, as before. Because of them, a class cannot move to a newer course version once a session holds lessons.
+
+Before somebody joins the staff of a class, they are checked against its sessions to come. Staff see which sessions the person is busy during, and may go ahead.
 
 ## Lifecycle
 
@@ -103,6 +114,6 @@ Start with [instruction-delivery integration scenarios](../../apps/api/tests/int
 
 ## Limitations
 
-A program's registration windows are stored settings: nothing opens, closes or refuses a registration by them. Scheduling a class session does not check the teacher's other sessions or a closure in advance. The form that creates a class takes its times on the reader's clock and cannot name another. A public program page shows its dates on the reader's clock, since the public read does not name the program's zone.
+A program's registration windows are stored settings: nothing opens, closes or refuses a registration by them. A person who joins the staff of a class is not added to sessions that already have dates. The form that creates a class takes its times on the reader's clock and cannot name another. A course has a plan to choose only when it was imported from a curriculum package. Equipment cannot be booked. The use of rooms is not reported. `availability_windows` has no screen or API, and appointments have no waiting list. A public program page shows its dates on the reader's clock, since the public read does not name the program's zone.
 
 Verify mixed online/physical schedules and bounded completeness; route optimization must preserve calendar sources. My Calendar and the workspace calendar remain separate reads: the account read is class sessions, community events, and personal appointments, which belong to the person and need no organization; the workspace read is learning, teaching, conferences, supervision, and facilitation for the selected workspace. Review [active development state](../development/STATE.json) before assigning work.

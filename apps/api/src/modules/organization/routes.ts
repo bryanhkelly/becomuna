@@ -39,18 +39,9 @@ const organizationDetail = recordSchemaOf({
   status: text,
   entityRefId: uuidSchema,
 });
-const organizationTimezones = [
-  'America/Los_Angeles',
-  'America/Chicago',
-  'America/New_York',
-] as const;
 const organizationSettings = recordSchemaOf({
   email: text,
-  timezone: {
-    type: 'string',
-    enum: [...organizationTimezones],
-    nullable: true,
-  },
+  timezone: nullableText,
 });
 const organizationSettingsCommand = {
   type: 'object',
@@ -59,7 +50,12 @@ const organizationSettingsCommand = {
   properties: {
     id: uuidSchema,
     email: text,
-    timezone: { type: 'string', enum: [...organizationTimezones] },
+    timezone: {
+      type: 'string',
+      minLength: 1,
+      maxLength: 64,
+      description: 'IANA time zone, for example America/Denver.',
+    },
   },
 } as const;
 const operationRecord = recordSchemaOf({

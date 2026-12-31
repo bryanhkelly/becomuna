@@ -5,7 +5,7 @@ import {
 import type { Database, Sql } from '../../foundation/database.js';
 import { ApiError, workerRecorded } from '../../foundation/errors.js';
 import { newId } from '../../foundation/identity.js';
-import { instant } from '../../foundation/http.js';
+import { instant, isTimeZone } from '../../foundation/http.js';
 import {
   ACCESS_ATTEMPT_WINDOW_SECONDS,
   accessAttemptLimits,
@@ -154,14 +154,10 @@ export function canonicalLocale(value: string): string {
 
 /** An IANA time zone the runtime knows. The database checks it again. */
 export function validTimeZone(value: string): string {
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: value });
-    return value;
-  } catch {
-    throw new ApiError(400, 'invalid_request', 'Choose a valid time zone.', {
-      fields: { timeZone: ['IANA time zone'] },
-    });
-  }
+  if (isTimeZone(value)) return value;
+  throw new ApiError(400, 'invalid_request', 'Choose a valid time zone.', {
+    fields: { timeZone: ['IANA time zone'] },
+  });
 }
 
 export function createAccountSelfServiceService(

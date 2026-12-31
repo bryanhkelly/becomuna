@@ -21,6 +21,7 @@ import {
 import {
   assertOrganization,
   instant,
+  isTimeZone,
   pageInput,
   pageOf,
 } from '../../foundation/http.js';
@@ -451,14 +452,9 @@ export function createOrganizationService(
     ) {
       assertOrganization(header, organizationId);
       const email = body.email.trim().toLowerCase();
-      const timezones = [
-        'America/Los_Angeles',
-        'America/Chicago',
-        'America/New_York',
-      ] as const;
       if (
         !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-        !timezones.includes(body.timezone as (typeof timezones)[number])
+        !isTimeZone(body.timezone)
       ) {
         throw new ApiError(
           422,
@@ -467,7 +463,7 @@ export function createOrganizationService(
           {
             fields: {
               email: ['Enter an email address like office@example.org.'],
-              timezone: ['Choose Pacific, Central or Eastern.'],
+              timezone: ['Choose a time zone from the list.'],
             },
           },
         );

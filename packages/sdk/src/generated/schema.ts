@@ -2210,16 +2210,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/classes/{classId}/session-pattern-check": {
+    "/api/v1/classes/{classId}/date-setup": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["checkClassSessionPattern"];
+        /** @description The delivery plans of the course the class uses, with what has a date, and the sessions to come. */
+        get: operations["getClassDateSetup"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{classId}/date-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Every date of a request before anything changes: new sessions, or present sessions that move when sessionIds is given. */
+        post: operations["checkClassDates"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2234,8 +2252,76 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Creates the sessions of a weekly pattern together, or none of them. The same request again creates nothing more. */
-        put: operations["createClassSessionPattern"];
+        /** @description Creates the sessions on these dates together, or none of them. The same request again creates nothing more. */
+        put: operations["createClassDates"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{classId}/date-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Moves sessions that have not begun together, or none of them. Their lessons and rooms go with them. */
+        post: operations["changeClassDates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{classId}/lesson-order-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Which planned session each date would hold if lessons moved along, with these sessions cancelled. */
+        post: operations["checkClassLessonOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{classId}/date-cancellations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Cancels sessions that have not begun together. With moveLessons, planned lessons move along to the dates that remain; without sessions it only does that. */
+        post: operations["cancelClassDates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{classId}/staff-clashes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The sessions to come during which a person on the staff of the school is already teaching or booked. */
+        get: operations["listClassStaffClashes"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -26461,8 +26547,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         email: string;
-                        /** @enum {string|null} */
-                        timezone: "America/Los_Angeles" | "America/Chicago" | "America/New_York" | null;
+                        timezone: string | null;
                     };
                 };
             };
@@ -26558,8 +26643,8 @@ export interface operations {
                 "application/json": {
                     id: string;
                     email: string;
-                    /** @enum {string} */
-                    timezone: "America/Los_Angeles" | "America/Chicago" | "America/New_York";
+                    /** @description IANA time zone, for example America/Denver. */
+                    timezone: string;
                 };
             };
         };
@@ -26572,8 +26657,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         email: string;
-                        /** @enum {string|null} */
-                        timezone: "America/Los_Angeles" | "America/Chicago" | "America/New_York" | null;
+                        timezone: string | null;
                     };
                 };
             };
@@ -41099,10 +41183,10 @@ export interface operations {
                             /** @description Names this clash when it is accepted. */
                             key: string;
                             /** @enum {string} */
-                            kind: "staff" | "closure";
+                            kind: "staff" | "closure" | "room";
                             /** @description The teacher who is already teaching or booked. */
                             personName: string | null;
-                            /** @description The other class or the closure. Null for a booking the caller may not see. */
+                            /** @description The other class, the closure or what holds the room. Null for a booking the caller may not see. */
                             title: string | null;
                             /** Format: date-time */
                             startsAt: string | null;
@@ -41205,18 +41289,9 @@ export interface operations {
             };
         };
     };
-    checkClassSessionPattern: {
+    getClassDateSetup: {
         parameters: {
-            query: {
-                /** @description Days of the week, 1 for Monday to 7 for Sunday, such as "2,4". */
-                weekdays: string;
-                firstDate: string;
-                lastDate: string;
-                startTime: string;
-                endTime: string;
-                /** @description The clock the times are on. Each date keeps them when clocks change. */
-                timezone: string;
-            };
+            query?: never;
             header?: {
                 "x-becomuna-organization"?: string;
                 "x-becomuna-operation"?: string;
@@ -41236,26 +41311,216 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        items: {
-                            /** Format: date */
-                            date: string;
+                        deliveryMode: string;
+                        plans: {
+                            key: string;
+                            mode: string;
+                            sessions: {
+                                number: number;
+                                title: string;
+                                minutes: number;
+                                /** @description Titles of the lessons, in order. */
+                                lessons: string[];
+                                /**
+                                 * Format: date-time
+                                 * @description Null while it has no date.
+                                 */
+                                startsAt: string | null;
+                            }[];
+                        }[];
+                        upcoming: {
+                            sessionId: string;
+                            title: string;
                             /** Format: date-time */
                             startsAt: string;
                             /** Format: date-time */
                             endsAt: string;
                             /**
-                             * @description Why no session can be placed on this date. Null when one can.
+                             * @description Null when the class has not said.
                              * @enum {string|null}
                              */
-                            problem: "class_closed" | "outside_class" | "already_scheduled" | "no_teacher" | "no_such_time" | null;
+                            place: "in_person" | "online" | null;
+                            /** @description It holds a session of the delivery plan. */
+                            planned: boolean;
+                            changeable: boolean;
+                            room: string | null;
+                            /** @description Titles of the lessons, in order. */
+                            lessons: string[];
+                        }[];
+                        upcomingComplete: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    checkClassDates: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The weekdays of class with their times. A weekday can have several. */
+                    slots: {
+                        /** @description 1 for Monday to 7 for Sunday. */
+                        weekday: number;
+                        startTime: string;
+                        /** @description Left out, a session is as long as the course plans it, or as long as it was. */
+                        endTime?: string;
+                        /**
+                         * @description Only for a blended class.
+                         * @enum {string}
+                         */
+                        place?: "in_person" | "online";
+                    }[];
+                    /** Format: date */
+                    firstDate: string;
+                    /** Format: date */
+                    lastDate?: string;
+                    /** @description Stop after this many sessions. */
+                    sessions?: number;
+                    /** @description The clock the times are on. Each date keeps them when clocks change. */
+                    timezone: string;
+                    /** @description Dates and times that get no session. */
+                    skipDates?: {
+                        /** Format: date */
+                        date: string;
+                        /** @description One of the times in slots. */
+                        startTime: string;
+                    }[];
+                    /** @description Dates and times on closed days that get a session anyway. */
+                    includeDates?: {
+                        /** Format: date */
+                        date: string;
+                        /** @description One of the times in slots. */
+                        startTime: string;
+                    }[];
+                    /** @description A delivery plan of the course the class uses. Each date gets its next session that has no date yet. */
+                    planKey?: string;
+                    /** @description The present sessions that move, not with planKey. */
+                    sessionIds?: string[];
+                    /** @description A room for the sessions that are not online. */
+                    spaceId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: date */
+                            date: string;
+                            startTime: string;
+                            /** Format: date-time */
+                            startsAt: string;
+                            /** Format: date-time */
+                            endsAt: string;
+                            /**
+                             * @description Null when the class has not said.
+                             * @enum {string|null}
+                             */
+                            place: "in_person" | "online" | null;
+                            /** @description It gets a session. A closed day does not unless it was asked for. */
+                            chosen: boolean;
+                            /**
+                             * @description Why no session can be then. Null when one can. With room_taken, clashes say what holds the room.
+                             * @enum {string|null}
+                             */
+                            problem: "class_closed" | "outside_class" | "already_scheduled" | "no_teacher" | "no_such_time" | "in_the_past" | "staff_not_assigned" | "room_taken" | "room_too_small" | null;
                             clashes: {
                                 /** @description Names this clash when it is accepted. */
                                 key: string;
                                 /** @enum {string} */
-                                kind: "staff" | "closure";
+                                kind: "staff" | "closure" | "room";
                                 /** @description The teacher who is already teaching or booked. */
                                 personName: string | null;
-                                /** @description The other class or the closure. Null for a booking the caller may not see. */
+                                /** @description The other class, the closure or what holds the room. Null for a booking the caller may not see. */
                                 title: string | null;
                                 /** Format: date-time */
                                 startsAt: string | null;
@@ -41263,6 +41528,18 @@ export interface operations {
                                 endsAt: string | null;
                                 timezone: string | null;
                             }[];
+                            /** @description Its number in the delivery plan. */
+                            plannedSession: number | null;
+                            title: string | null;
+                            /** @description How long the course plans it. */
+                            minutes: number | null;
+                            /** @description Titles of the lessons, in order. */
+                            lessons: string[];
+                            sessionId: string | null;
+                            /** Format: date-time */
+                            movesFrom: string | null;
+                            /** Format: date-time */
+                            movesFromEnd: string | null;
                         }[];
                     };
                 };
@@ -41359,7 +41636,7 @@ export interface operations {
             };
         };
     };
-    createClassSessionPattern: {
+    createClassDates: {
         parameters: {
             query?: never;
             header?: {
@@ -41376,19 +41653,36 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    calendarId: string;
-                    title: string;
-                    weekdays: number[];
-                    /** Format: date */
-                    firstDate: string;
-                    /** Format: date */
-                    lastDate: string;
-                    startTime: string;
-                    endTime: string;
+                    /** @description Left out, the calendar of the school, which is made when it has none. */
+                    calendarId?: string;
+                    /** @description For sessions without a planned title. Left out, the title of the class. */
+                    title?: string;
+                    /** @description The weekdays of class with their times. A weekday can have several. */
+                    slots: {
+                        /** @description 1 for Monday to 7 for Sunday. */
+                        weekday: number;
+                        startTime: string;
+                        /** @description Left out, a session is as long as the course plans it, or as long as it was. */
+                        endTime?: string;
+                        /**
+                         * @description Only for a blended class.
+                         * @enum {string}
+                         */
+                        place?: "in_person" | "online";
+                    }[];
+                    dates: {
+                        /** Format: date */
+                        date: string;
+                        /** @description One of the times in slots. */
+                        startTime: string;
+                        /** @description The planned session it was shown with. Another one by now refuses the request. */
+                        plannedSession?: number;
+                    }[];
                     /** @description The clock the times are on. Each date keeps them when clocks change. */
                     timezone: string;
-                    /** @description Dates of the pattern that get no session. */
-                    skipDates?: string[];
+                    /** @description A delivery plan of the course the class uses. Each date gets its next session that has no date yet. */
+                    planKey?: string;
+                    spaceId?: string;
                     /** @description Keys of the clashes the caller has seen and accepts. A clash that is not named refuses the request; accepted ones are recorded. */
                     acceptedClashes?: string[];
                 };
@@ -41501,6 +41795,564 @@ export interface operations {
             };
             /** @description Default Response */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    changeClassDates: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The weekdays of class with their times. A weekday can have several. */
+                    slots: {
+                        /** @description 1 for Monday to 7 for Sunday. */
+                        weekday: number;
+                        startTime: string;
+                        /** @description Left out, a session is as long as the course plans it, or as long as it was. */
+                        endTime?: string;
+                        /**
+                         * @description Only for a blended class.
+                         * @enum {string}
+                         */
+                        place?: "in_person" | "online";
+                    }[];
+                    sessions: {
+                        sessionId: string;
+                        /**
+                         * Format: date-time
+                         * @description When the session was planned as it was shown.
+                         */
+                        expectedStart: string;
+                        /** Format: date-time */
+                        expectedEnd: string;
+                        /** Format: date */
+                        date: string;
+                        /** @description One of the times in slots. */
+                        startTime: string;
+                    }[];
+                    /** @description The clock the times are on. Each date keeps them when clocks change. */
+                    timezone: string;
+                    /** @description Keys of the clashes the caller has seen and accepts. A clash that is not named refuses the request; accepted ones are recorded. */
+                    acceptedClashes?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    checkClassLessonOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    cancelSessionIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            plannedSession: number;
+                            title: string;
+                            /** @description Titles of the lessons, in order. */
+                            lessons: string[];
+                            sessionId: string | null;
+                            /**
+                             * Format: date-time
+                             * @description Null when no date is left for it.
+                             */
+                            startsAt: string | null;
+                            moves: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    cancelClassDates: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sessions: {
+                        sessionId: string;
+                        /**
+                         * Format: date-time
+                         * @description When the session was planned as it was shown.
+                         */
+                        expectedStart: string;
+                        /** Format: date-time */
+                        expectedEnd: string;
+                    }[];
+                    moveLessons: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        cancelled: number;
+                        lessonsMoved: number;
+                        /** @description Planned sessions that have no date now. */
+                        withoutDate: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    listClassStaffClashes: {
+        parameters: {
+            query: {
+                personId: string;
+                from?: string;
+                to?: string;
+            };
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            sessionId: string;
+                            title: string;
+                            /** Format: date-time */
+                            startsAt: string;
+                            /** Format: date-time */
+                            endsAt: string;
+                            /** @description The other class. Null for a booking the caller may not see. */
+                            otherTitle: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -42589,6 +43441,11 @@ export interface operations {
                             id: string;
                             state: string;
                             deliveryMode: string;
+                            /**
+                             * @description Where the session is. Null when the class has not said.
+                             * @enum {string|null}
+                             */
+                            place: "in_person" | "online" | null;
                             title: string | null;
                             /** Format: date-time */
                             startsAt: string | null;
