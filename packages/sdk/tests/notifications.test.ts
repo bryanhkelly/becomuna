@@ -380,6 +380,14 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
   const subjects: NotificationSubject[] = [
     { type: 'conference_booking', bookingId: id },
     { type: 'conference_class_clash', slotId: id, startsAt },
+    ...(['room', 'room_ended', 'substitute', 'replaced'] as const).map(
+      (change) => ({
+        type: 'session_staff_change' as const,
+        change,
+        classSessionId: id,
+        startsAt,
+      }),
+    ),
     ...(['rescheduled', 'cancelled'] as const).flatMap((change) =>
       (
         [

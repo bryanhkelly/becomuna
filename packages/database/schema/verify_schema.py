@@ -149,6 +149,10 @@ PRIVATE_EVIDENCE = {"class_session_patterns", "learning_requirement_sections", "
     "enrollment_deferrals",
     # Forward 0300 when a program takes applications: restricted commands only.
     "application_windows",
+    # Forward 0296 where a learner left off: restricted commands only.
+    "learner_class_positions",
+    # Forward 0301 rooms of a class session: governed functions only.
+    "session_room_staff", "session_room_learners", "session_room_updates",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }
@@ -701,7 +705,7 @@ WHERE extname = 'btree_gist';
     enabled = {name for name, (rls, _force) in tables.items() if rls in {"t", "true"}}
     if enabled != PROTECTED | PRIVATE_EVIDENCE:
         raise SystemExit(f"unexpected row-level security coverage: {sorted(enabled)}")
-    private_names = ", ".join("'" + name + "'" for name in sorted(PRIVATE_EVIDENCE | {"product_activity_events", "native_access_credentials", "native_access_invitations", "native_login_attempts", "account_signups", "guardian_declarations", "application_details", "application_documents", "enrollment_exits", "declared_birth_dates", "guardian_requests", "program_approvals", "saved_views", "record_favorites", "learner_class_positions"}))
+    private_names = ", ".join("'" + name + "'" for name in sorted(PRIVATE_EVIDENCE | {"product_activity_events", "native_access_credentials", "native_access_invitations", "native_login_attempts", "account_signups", "guardian_declarations", "application_details", "application_documents", "enrollment_exits", "declared_birth_dates", "guardian_requests", "program_approvals", "saved_views", "record_favorites"}))
     exposed = run(
         "SELECT relname FROM pg_class WHERE relnamespace='public'::regnamespace "
         f"AND relname IN ({private_names}) AND "

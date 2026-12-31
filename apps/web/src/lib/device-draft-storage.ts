@@ -20,7 +20,9 @@ export type DraftForm =
   | 'class-announcement'
   | 'organization-announcement'
   | 'new-message'
-  | 'message-reply';
+  | 'message-reply'
+  /** Marks waiting to be sent: record ids and states, no names. */
+  | 'session-attendance';
 
 export interface DraftScope {
   accountId: string;

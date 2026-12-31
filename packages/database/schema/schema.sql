@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: dcc7f24f8fc172f50fcfac20bd50f6fe863f46319b7d067514ba3db627cf11e7
+-- SHA256: 141704b6b9096ab4604e21b3952e6615e9b3855bab0376be18c8cb01e2bafd25
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -133371,5 +133371,1370 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.application_window(uuid) TO becomuna_app
 GRANT EXECUTE ON FUNCTION becomuna_auth.set_application_window(uuid, text, uuid, integer, timestamptz, timestamptz) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.set_registration_dates(uuid, text, uuid, uuid, boolean, text, timestamptz, timestamptz, uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.class_registration_dates(uuid) TO becomuna_app;
+
+-- forward/0301-classroom-connect-rooms.sql
+-- 0301-classroom-connect-rooms: running one class across several rooms.
+-- 1. Everyone who leads a session can open it and take its attendance, by the
+--    same rule that already lets them read it. Before, writing needed a grant
+--    for each learner that nothing in the product gives out.
+-- 2. The rooms of a session: who is in charge of each room, which learners sit
+--    where, and what somebody in the room last reported about its connection
+--    and equipment. Nothing here claims that a room is on a call.
+-- Adds tables and functions and replaces functions with the same signatures.
+-- No stored row is changed when it is applied. Clearances, supervision duty,
+-- room check-in and pickup keep their own rules and are not touched.
+
+CREATE TABLE public.session_room_staff (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  session_id uuid NOT NULL REFERENCES public.class_sessions(id),
+  space_id uuid NOT NULL REFERENCES public.spaces(id),
+  person_id uuid NOT NULL REFERENCES public.persons(id),
+  assigned_by uuid NOT NULL REFERENCES public.persons(id),
+  last_contact_at timestamptz,
+  ended_at timestamptz,
+  ended_by uuid REFERENCES public.persons(id),
+  end_reason text,
+  CONSTRAINT session_room_staff_end_check CHECK ((ended_at IS NULL) = (ended_by IS NULL)),
+  CONSTRAINT session_room_staff_reason_check CHECK (end_reason = btrim(end_reason) AND char_length(end_reason) BETWEEN 1 AND 500)
+);
+CREATE UNIQUE INDEX session_room_staff_one_place ON public.session_room_staff(session_id, person_id) WHERE ended_at IS NULL;
+CREATE INDEX session_room_staff_space_idx ON public.session_room_staff(space_id);
+CREATE INDEX session_room_staff_person_idx ON public.session_room_staff(person_id);
+CREATE INDEX session_room_staff_assigned_by_idx ON public.session_room_staff(assigned_by);
+CREATE INDEX session_room_staff_ended_by_idx ON public.session_room_staff(ended_by);
+COMMENT ON TABLE public.session_room_staff IS
+  'Who is in charge of a room during one class session. Somebody replaced keeps an ended row.';
+
+CREATE TABLE public.session_room_learners (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  session_id uuid NOT NULL REFERENCES public.class_sessions(id),
+  class_enrollment_id uuid NOT NULL REFERENCES public.class_enrollments(id),
+  space_id uuid REFERENCES public.spaces(id),
+  placed_by uuid NOT NULL REFERENCES public.persons(id),
+  placed_at timestamptz NOT NULL,
+  UNIQUE (session_id, class_enrollment_id)
+);
+CREATE INDEX session_room_learners_class_enrollment_idx ON public.session_room_learners(class_enrollment_id);
+CREATE INDEX session_room_learners_space_idx ON public.session_room_learners(space_id);
+CREATE INDEX session_room_learners_placed_by_idx ON public.session_room_learners(placed_by);
+COMMENT ON TABLE public.session_room_learners IS
+  'Where a learner takes part in one class session. No room means online. Later sessions keep the last place.';
+
+CREATE TABLE public.session_room_updates (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  session_id uuid NOT NULL REFERENCES public.class_sessions(id),
+  space_id uuid REFERENCES public.spaces(id),
+  author_id uuid NOT NULL REFERENCES public.persons(id),
+  connection text,
+  equipment text,
+  needs_help boolean,
+  note text,
+  CONSTRAINT session_room_updates_connection_check CHECK (connection IN ('connected', 'unstable', 'lost', 'not_used')),
+  CONSTRAINT session_room_updates_equipment_check CHECK (equipment IN ('working', 'problem')),
+  CONSTRAINT session_room_updates_note_check CHECK (note = btrim(note) AND char_length(note) BETWEEN 1 AND 1000),
+  CONSTRAINT session_room_updates_content_check CHECK (num_nonnulls(connection, equipment, needs_help, note) > 0),
+  CONSTRAINT session_room_updates_everyone_check CHECK (space_id IS NOT NULL OR num_nonnulls(connection, equipment, needs_help) = 0)
+);
+CREATE INDEX session_room_updates_session_idx ON public.session_room_updates(session_id, created_at);
+CREATE INDEX session_room_updates_space_idx ON public.session_room_updates(space_id);
+CREATE INDEX session_room_updates_author_idx ON public.session_room_updates(author_id);
+COMMENT ON TABLE public.session_room_updates IS
+  'What staff reported from a room, and notes between the rooms. Never changed; the latest report counts.';
+
+ALTER TABLE public.session_room_staff ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.session_room_learners ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.session_room_updates ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.session_room_staff, public.session_room_learners, public.session_room_updates FROM PUBLIC, becomuna_app;
+
+-- ---------------------------------------------------------------------------
+-- 1. Rooms, places and who may act
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION becomuna_auth.session_rooms(p_session uuid)
+RETURNS TABLE(space_id uuid,room_name text,site_id uuid,site_name text,capacity integer)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT DISTINCT sp.id,sp.name,si.id,si.name,sp.capacity
+  FROM class_sessions s JOIN resource_reservations rr ON rr.event_id=s.event_id AND rr.state IN ('confirmed','released')
+  JOIN spaces sp ON sp.id=rr.space_id AND sp.kind<>'virtual' JOIN sites si ON si.id=sp.site_id
+  WHERE s.id=p_session
+$$;
+
+-- Where one learner takes part: what staff said for this session, the only
+-- room of a class that meets in person, or where they sat last time. No row
+-- means nobody has said yet.
+CREATE FUNCTION becomuna_auth.session_learner_room(p_session uuid,p_enrollment uuid)
+RETURNS TABLE(space_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH this AS (
+    SELECT s.id,s.class_id,s.delivery_mode,e.starts_at
+    FROM class_sessions s JOIN calendar_events e ON e.id=s.event_id WHERE s.id=p_session
+  ), rooms AS MATERIALIZED (
+    SELECT r.space_id FROM becomuna_auth.session_rooms(p_session) r
+  ), known AS (
+    SELECT 1 AS rank,l.space_id,NULL::timestamptz AS held FROM session_room_learners l
+    WHERE l.session_id=p_session AND l.class_enrollment_id=p_enrollment
+    UNION ALL
+    SELECT 2,r.space_id,NULL FROM rooms r
+    WHERE (SELECT count(*) FROM rooms)=1 AND (SELECT delivery_mode FROM this) IN ('onsite','facilitated')
+    UNION ALL
+    (SELECT 3,l.space_id,e.starts_at FROM this
+     JOIN class_sessions s ON s.class_id=this.class_id AND s.id<>this.id
+     JOIN calendar_events e ON e.id=s.event_id AND e.starts_at<this.starts_at
+     JOIN session_room_learners l ON l.session_id=s.id AND l.class_enrollment_id=p_enrollment
+     ORDER BY e.starts_at DESC,s.id LIMIT 1)
+  )
+  SELECT k.space_id FROM known k
+  WHERE k.space_id IS NULL OR EXISTS(SELECT 1 FROM rooms r WHERE r.space_id=k.space_id)
+  ORDER BY k.rank LIMIT 1
+$$;
+
+-- Everyone expected: the session's participants once it has opened, before
+-- that the learners enrolled when it starts.
+CREATE FUNCTION becomuna_auth.session_expected_learners(p_session uuid)
+RETURNS TABLE(class_enrollment_id uuid,person_id uuid,participant_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT ce.id,ce.person_id,sp.id
+  FROM class_sessions s JOIN calendar_events e ON e.id=s.event_id
+  JOIN class_enrollments ce ON ce.class_id=s.class_id
+  LEFT JOIN session_participants sp ON sp.session_id=s.id AND sp.class_enrollment_id=ce.id
+  WHERE s.id=p_session AND CASE WHEN s.state IN ('in_progress','completed') THEN sp.id IS NOT NULL
+    ELSE s.state='scheduled' AND ce.state='active' AND ce.starts_at<=greatest(e.starts_at,now())
+      AND (ce.ends_at IS NULL OR ce.ends_at>greatest(e.starts_at,now())) END
+$$;
+
+CREATE FUNCTION becomuna_auth.staff_member_may(p_person uuid,p_operation uuid,p_deployment uuid,p_class uuid,p_permissions text[])
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS(SELECT 1 FROM role_assignments ra JOIN role_permissions rp ON rp.role_id=ra.role_id
+    JOIN permissions p ON p.id=rp.permission_id
+    WHERE ra.person_id=p_person AND p.code=ANY(p_permissions) AND ra.revoked_at IS NULL
+      AND ra.valid_from<=now() AND (ra.valid_to IS NULL OR ra.valid_to>now())
+      AND becomuna_auth.scope_matches(ra.scope_id,p_operation,p_deployment,p_class))
+$$;
+
+-- Why this person cannot take a room of this session, or null: they are not
+-- working in the program then, have no role for it, are under 18, or need the
+-- room supervision approval that working with minors takes. Every learner who
+-- is not known to be an adult counts as a minor.
+CREATE FUNCTION becomuna_auth.session_room_staff_blocker(p_session uuid,p_person uuid)
+RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT CASE
+    WHEN NOT becomuna_auth.staff_member_may(p_person,t.operation_id,t.deployment_id,t.class_id,ARRAY['facilitate_room','manage_delivery'])
+      OR NOT EXISTS(SELECT 1 FROM staff_assignments a WHERE a.operation_id=t.operation_id AND a.person_id=p_person
+        AND a.valid_from<=t.starts_at AND (a.valid_to IS NULL OR a.valid_to>=t.ends_at)) THEN 'role'
+    WHEN EXISTS(SELECT 1 FROM person_operation_profiles pp WHERE pp.person_id=p_person
+      AND pp.birth_date>becomuna_auth.operation_earliest_date(pp.operation_id)-interval '18 years') THEN 'minor'
+    WHEN EXISTS(SELECT 1 FROM becomuna_auth.session_expected_learners(t.id) x WHERE NOT EXISTS(
+        SELECT 1 FROM person_operation_profiles pp WHERE pp.person_id=x.person_id AND pp.operation_id=t.operation_id
+          AND pp.birth_date<=becomuna_auth.operation_earliest_date(t.operation_id)-interval '18 years'))
+      AND NOT EXISTS(SELECT 1 FROM staff_assignments a JOIN staffing_eligibility_decisions ed ON ed.staff_assignment_id=a.id
+        WHERE a.operation_id=t.operation_id AND a.person_id=p_person AND ed.is_current AND ed.decision='eligible'
+          AND a.valid_from<=t.starts_at AND (a.valid_to IS NULL OR a.valid_to>=t.ends_at)
+          AND (ed.valid_to IS NULL OR ed.valid_to>=t.ends_at)) THEN 'clearance'
+  END
+  FROM (SELECT s.id,s.class_id,d.id AS deployment_id,d.operation_id,e.starts_at,e.ends_at
+    FROM class_sessions s JOIN calendar_events e ON e.id=s.event_id JOIN classes c ON c.id=s.class_id
+    JOIN deployments d ON d.id=c.deployment_id WHERE s.id=p_session) t
+$$;
+
+-- The actor is in charge of this room now, or of any room of the session. The
+-- learners of a room are open to them from a day before to two days after.
+CREATE FUNCTION becomuna_auth.runs_session_room(p_session uuid,p_space uuid,p_with_learners boolean)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS(
+    SELECT 1 FROM session_room_staff rs JOIN class_sessions s ON s.id=rs.session_id
+    JOIN calendar_events e ON e.id=s.event_id JOIN classes c ON c.id=s.class_id
+    JOIN deployments d ON d.id=c.deployment_id
+    WHERE rs.session_id=p_session AND rs.person_id=becomuna_auth.actor() AND rs.ended_at IS NULL
+      AND (p_space IS NULL OR rs.space_id=p_space)
+      AND EXISTS(SELECT 1 FROM becomuna_auth.session_rooms(p_session) r WHERE r.space_id=rs.space_id)
+      AND (NOT p_with_learners OR (now() BETWEEN e.starts_at-interval '1 day' AND e.ends_at+interval '2 days'
+        -- Whoever could not be placed today, because a minor joined or an
+        -- approval or place ended, no longer sees the learners either.
+        AND becomuna_auth.session_room_staff_blocker(p_session,rs.person_id) IS NULL))
+      AND (becomuna_auth.has_role_permission(d.operation_id,d.id,c.id,'facilitate_room')
+        OR becomuna_auth.has_role_permission(d.operation_id,d.id,c.id,'manage_delivery')))
+$$;
+
+-- The adult now in charge of the learner's supervised room, checked in as its
+-- primary. After a handoff that is the person who took over.
+CREATE FUNCTION becomuna_auth.supervises_session_room(p_session uuid,p_space uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS(
+    SELECT 1 FROM class_sessions s JOIN supervision_blocks b ON b.event_id=s.event_id
+    JOIN calendar_events e ON e.id=s.event_id
+    JOIN supervision_staff ss ON ss.block_id=b.id AND ss.role='primary' AND ss.released_at IS NULL
+    WHERE s.id=p_session AND ss.person_id=becomuna_auth.actor() AND (p_space IS NULL OR b.space_id=p_space)
+      AND now()<=e.ends_at+interval '2 days'
+      AND (SELECT de.kind FROM supervision_duty_events de WHERE de.supervision_staff_id=ss.id
+        ORDER BY de.occurred_at DESC,de.id DESC LIMIT 1) IN ('check_in','check_out')
+      AND (becomuna_auth.has_role_permission(b.operation_id,NULL,NULL,'facilitate_room')
+        OR becomuna_auth.has_role_permission(b.operation_id,NULL,NULL,'manage_delivery')))
+$$;
+
+-- Leads the whole session: its teaching staff, with the permission to deliver.
+CREATE FUNCTION becomuna_auth.leads_session(p_session uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS(
+    SELECT 1 FROM session_staff ss JOIN class_sessions s ON s.id=ss.session_id
+    JOIN classes c ON c.id=s.class_id JOIN deployments d ON d.id=c.deployment_id
+    WHERE ss.session_id=p_session AND ss.person_id=becomuna_auth.actor()
+      AND ss.role IN ('teacher','instructor','facilitator')
+      AND becomuna_auth.has_role_permission(d.operation_id,d.id,c.id,'manage_delivery'))
+$$;
+
+-- Who takes and reads a learner's attendance in this session: its teaching
+-- staff, whoever runs the learner's room, or its checked-in supervisor.
+CREATE FUNCTION becomuna_auth.takes_session_attendance(p_session uuid,p_enrollment uuid)
+RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_room uuid;
+BEGIN
+  IF becomuna_auth.leads_session(p_session) THEN RETURN true; END IF;
+  SELECT r.space_id INTO v_room FROM becomuna_auth.session_learner_room(p_session,p_enrollment) r;
+  RETURN v_room IS NOT NULL AND (becomuna_auth.runs_session_room(p_session,v_room,true)
+    OR becomuna_auth.supervises_session_room(p_session,v_room));
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 2. Leading a session: opening it, attendance, answers and the meeting link
+-- ---------------------------------------------------------------------------
+-- Everyone who leads the session, and whoever runs one of its rooms. Before,
+-- only a person named "facilitator" found it.
+CREATE OR REPLACE FUNCTION becomuna_auth.my_facilitated_sessions(
+ p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL
+) RETURNS TABLE(
+ session_id uuid,class_id uuid,run_id uuid,state text,title text,
+ starts_at timestamptz,ends_at timestamptz,actual_start timestamptz,actual_end timestamptz,
+ operation_id uuid,site_id uuid
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT s.id,s.class_id,r.id,s.state,e.title,e.starts_at,e.ends_at,
+  s.actual_start,s.actual_end,d.operation_id,location.site_id
+ FROM class_sessions s JOIN calendar_events e ON e.id=s.event_id
+ JOIN classes c ON c.id=s.class_id JOIN deployments d ON d.id=c.deployment_id
+ LEFT JOIN LATERAL (
+  SELECT rr.id AS run_id FROM session_delivery_runs rr
+  WHERE rr.session_id=s.id ORDER BY rr.started_at DESC NULLS LAST,rr.id DESC LIMIT 1
+ ) r0 ON true
+ LEFT JOIN session_delivery_runs r ON r.id=r0.run_id
+ LEFT JOIN LATERAL (
+  SELECT CASE WHEN count(DISTINCT sp.site_id)=1 THEN min(sp.site_id::text)::uuid END AS site_id
+  FROM resource_reservations rr JOIN spaces sp ON sp.id=rr.space_id
+  WHERE rr.event_id=e.id AND rr.state IN ('confirmed','released')
+ ) location ON true
+ WHERE EXISTS(
+  SELECT 1 FROM session_staff ss WHERE ss.session_id=s.id
+   AND ss.person_id=becomuna_auth.actor() AND ss.role IN ('teacher','instructor','facilitator')
+  UNION ALL SELECT 1 FROM session_room_staff rs WHERE rs.session_id=s.id
+   AND rs.person_id=becomuna_auth.actor() AND rs.ended_at IS NULL
+ ) AND (p_after IS NULL OR s.id>p_after)
+ ORDER BY s.id
+ LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$$;
+
+-- As before, and written by the people who may read it. A supervised session
+-- still takes its exact run and an explanation; after a handoff the person who
+-- took over the room records it, not only whoever opened the run.
+CREATE OR REPLACE FUNCTION becomuna_auth.record_attendance(
+ p_session uuid,p_token_digest text,p_participant uuid,p_revision uuid,
+ p_expected_head uuid,p_state text,p_run uuid,p_reason text,p_site uuid
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+ v_actor uuid:=becomuna_auth.require_command_actor(p_session,p_token_digest);
+ ce class_enrollments%ROWTYPE; sp session_participants%ROWTYPE;
+ cs class_sessions%ROWTYPE; prior session_attendance%ROWTYPE;
+ existing session_attendance%ROWTYPE; r session_delivery_runs%ROWTYPE;
+ receipt audit_events%ROWTYPE; v_end timestamptz; v_now timestamptz:=clock_timestamp();
+ reason_text text:=nullif(btrim(p_reason),''); audit_key uuid;
+BEGIN
+ IF p_revision IS NULL OR p_state IS NULL OR p_state NOT IN ('present','absent','late','excused','partial')
+ THEN RAISE EXCEPTION 'invalid session attendance decision' USING ERRCODE='check_violation'; END IF;
+ SELECT * INTO sp FROM session_participants WHERE id=p_participant FOR UPDATE;
+ SELECT * INTO ce FROM class_enrollments WHERE id=sp.class_enrollment_id;
+ SELECT * INTO cs FROM class_sessions WHERE id=sp.session_id;
+ IF ce.id IS NULL OR NOT (becomuna_auth.takes_session_attendance(sp.session_id,ce.id)
+   OR (becomuna_auth.effective_grant(ce.person_id,ce.operation_id,ce.deployment_id,ce.class_id,'write_attendance')
+     AND EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=sp.session_id
+       AND ss.person_id=v_actor AND ss.role IN ('teacher','instructor','facilitator'))))
+ THEN RAISE EXCEPTION 'attendance command not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ PERFORM becomuna_auth.require_workspace_operation(ce.operation_id);
+ IF p_site IS NOT NULL AND (
+   NOT (becomuna_auth.takes_session_attendance(sp.session_id,ce.id)
+     OR becomuna_auth.site_attendance_authorized(ce.operation_id,p_site,ce.deployment_id,ce.class_id,ce.person_id,'write_attendance'))
+   OR NOT EXISTS(SELECT 1 FROM resource_reservations rr JOIN spaces s ON s.id=rr.space_id
+     WHERE rr.event_id=cs.event_id AND rr.state IN ('confirmed','released') AND s.site_id=p_site AND s.kind<>'virtual')
+   OR EXISTS(SELECT 1 FROM resource_reservations rr JOIN spaces s ON s.id=rr.space_id
+     WHERE rr.event_id=cs.event_id AND rr.state IN ('confirmed','released') AND s.site_id<>p_site)
+ ) THEN RAISE EXCEPTION 'attendance outside authorized site' USING ERRCODE='insufficient_privilege'; END IF;
+ IF cs.delivery_mode='facilitated' OR p_run IS NOT NULL THEN
+   SELECT * INTO r FROM session_delivery_runs WHERE id=p_run AND session_id=cs.id FOR SHARE;
+   IF r.id IS NULL OR r.delivery_mode<>'facilitated' OR NOT (r.facilitator_id=v_actor
+        OR becomuna_auth.runs_session_room(cs.id,(SELECT x.space_id FROM becomuna_auth.session_learner_room(cs.id,ce.id) x),true)
+        OR becomuna_auth.supervises_session_room(cs.id,(SELECT x.space_id FROM becomuna_auth.session_learner_room(cs.id,ce.id) x)))
+      OR r.started_at IS NULL OR r.state NOT IN ('running','ended')
+   THEN RAISE EXCEPTION 'exact facilitated run and host required' USING ERRCODE='insufficient_privilege'; END IF;
+   IF reason_text IS NULL OR length(reason_text)>2000
+   THEN RAISE EXCEPTION 'independent verification explanation required' USING ERRCODE='check_violation'; END IF;
+ ELSIF reason_text IS NOT NULL THEN
+   RAISE EXCEPTION 'verification explanation requires an exact run' USING ERRCODE='check_violation';
+ END IF;
+ audit_key:=md5('session-attendance-verification:'||p_revision::text)::uuid;
+ SELECT * INTO existing FROM session_attendance WHERE id=p_revision;
+ IF FOUND THEN
+   IF existing.participant_id<>p_participant OR existing.recorded_by<>v_actor OR existing.state<>p_state
+      OR existing.supersedes_id IS DISTINCT FROM p_expected_head
+   THEN RAISE EXCEPTION 'session attendance replay conflict' USING ERRCODE='unique_violation'; END IF;
+   SELECT * INTO receipt FROM audit_events WHERE id=audit_key;
+   IF p_run IS NOT NULL AND (receipt.id IS NULL OR receipt.details->>'runId' IS DISTINCT FROM p_run::text
+      OR receipt.details->>'explanation' IS DISTINCT FROM reason_text)
+   THEN RAISE EXCEPTION 'verification replay conflict' USING ERRCODE='unique_violation'; END IF;
+   RETURN existing.id;
+ END IF;
+ IF cs.state NOT IN ('in_progress','completed')
+ THEN RAISE EXCEPTION 'attendance requires open or completed session' USING ERRCODE='check_violation'; END IF;
+ IF p_run IS NOT NULL THEN
+   v_end:=least(coalesce(r.ended_at,r.started_at+interval '8 hours'),r.started_at+interval '8 hours');
+   IF v_now<r.started_at OR v_now>=v_end+interval '48 hours'
+   THEN RAISE EXCEPTION 'independent verification window closed' USING ERRCODE='check_violation'; END IF;
+ END IF;
+ SELECT * INTO prior FROM session_attendance WHERE participant_id=sp.id AND is_current FOR UPDATE;
+ IF prior.id IS DISTINCT FROM p_expected_head
+ THEN RAISE EXCEPTION 'attendance revision conflict' USING ERRCODE='serialization_failure'; END IF;
+ IF prior.id IS NOT NULL THEN UPDATE session_attendance SET is_current=false WHERE id=prior.id; END IF;
+ INSERT INTO session_attendance(id,participant_id,recorded_by,state,observed_at,supersedes_id,is_current)
+ VALUES(p_revision,p_participant,v_actor,p_state,v_now,prior.id,true);
+ IF p_run IS NOT NULL THEN
+   INSERT INTO audit_events(id,actor_id,action,object_type,object_id,occurred_at,details,auth_session_id)
+   VALUES(audit_key,v_actor,'session.attendance.independently_verified','session_attendance',p_revision,v_now,
+     jsonb_build_object('runId',p_run,'participantId',p_participant,'explanation',reason_text,
+       'effectiveEnd',v_end,'windowClosesAt',v_end+interval '48 hours'),p_session);
+ END IF;
+ RETURN p_revision;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.session_attendance_history(
+  p_occurrence uuid,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL,p_subject uuid DEFAULT NULL
+) RETURNS TABLE(revision_id uuid, participant_id uuid, learner_id uuid, state text, recorded_by uuid,
+  observed_at timestamptz, is_current boolean, supersedes_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH named AS MATERIALIZED (
+    SELECT sp.id AS participant_id,sp.session_id,ce.id AS enrollment_id,ce.person_id,ce.operation_id,ce.deployment_id,ce.class_id
+    FROM session_participants sp JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
+    WHERE sp.session_id=p_occurrence AND (p_subject IS NULL OR ce.person_id=p_subject)
+  )
+  SELECT a.id,n.participant_id,n.person_id,a.state,a.recorded_by,a.observed_at,a.is_current,a.supersedes_id
+  FROM named n JOIN session_attendance a ON a.participant_id=n.participant_id
+  WHERE becomuna_auth.require_workspace_operation(n.operation_id)=n.operation_id
+    AND (
+      n.person_id=becomuna_auth.actor()
+      OR (
+        EXISTS (SELECT 1 FROM session_staff ss WHERE ss.session_id=n.session_id
+          AND ss.person_id=becomuna_auth.actor() AND ss.role IN ('teacher','instructor','facilitator'))
+        AND (becomuna_auth.has_role_permission(n.operation_id,n.deployment_id,n.class_id,'manage_delivery')
+          OR becomuna_auth.effective_grant(n.person_id,n.operation_id,n.deployment_id,n.class_id,'write_attendance'))
+      )
+      OR becomuna_auth.effective_grant(n.person_id,n.operation_id,n.deployment_id,n.class_id,'read_attendance')
+      OR becomuna_auth.takes_session_attendance(n.session_id,n.enrollment_id)
+      OR EXISTS (SELECT 1 FROM guardian_authorities ga
+        WHERE ga.guardian_id=becomuna_auth.actor() AND ga.dependent_id=n.person_id AND ga.revoked_at IS NULL
+          AND ga.valid_from<=now() AND (ga.valid_to IS NULL OR ga.valid_to>now())
+          AND ga.scope @> '{"attendance":true}'::jsonb)
+    )
+    AND (p_after IS NULL OR a.id>p_after)
+  ORDER BY a.id
+  LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.session_attendance_verification_context(p_occurrence uuid)
+RETURNS TABLE(requires_verification boolean, run_id uuid, closes_at timestamptz, verification_open boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH named AS MATERIALIZED (
+    SELECT cs.id,cs.delivery_mode,cs.state,c.id AS class_id,d.id AS deployment_id,d.operation_id
+    FROM class_sessions cs JOIN classes c ON c.id=cs.class_id JOIN deployments d ON d.id=c.deployment_id
+    WHERE cs.id=p_occurrence
+  )
+  SELECT n.delivery_mode='facilitated',r.id,r.closes_at,
+    n.state IN ('in_progress','completed') AND
+    (n.delivery_mode<>'facilitated' OR (r.id IS NOT NULL AND now()>=r.started_at AND now()<r.closes_at))
+  FROM named n
+  LEFT JOIN LATERAL (
+    SELECT run.id,run.started_at,
+      least(coalesce(run.ended_at,run.started_at+interval '8 hours'),run.started_at+interval '8 hours')+interval '48 hours' closes_at
+    FROM session_delivery_runs run
+    WHERE run.session_id=n.id AND run.delivery_mode='facilitated'
+      AND (run.facilitator_id=becomuna_auth.actor() OR becomuna_auth.runs_session_room(n.id,NULL,true)
+        OR becomuna_auth.supervises_session_room(n.id,NULL)) AND run.state IN ('running','ended') AND run.started_at IS NOT NULL
+    ORDER BY run.started_at DESC,run.id LIMIT 1
+  ) r ON true
+  WHERE becomuna_auth.require_workspace_operation(n.operation_id)=n.operation_id
+    AND (becomuna_auth.runs_session_room(n.id,NULL,true) OR becomuna_auth.supervises_session_room(n.id,NULL)
+      OR EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=n.id AND ss.person_id=becomuna_auth.actor()
+      AND ss.role IN ('teacher','instructor','facilitator'))
+    AND (becomuna_auth.has_role_permission(n.operation_id,n.deployment_id,n.class_id,'manage_delivery')
+      OR EXISTS(SELECT 1 FROM session_participants sp JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
+        WHERE sp.session_id=n.id AND becomuna_auth.effective_grant(ce.person_id,n.operation_id,n.deployment_id,n.class_id,'write_attendance'))))
+$$;
+
+-- An answer given aloud in a room can be entered by whoever runs that room.
+CREATE OR REPLACE FUNCTION becomuna_auth.instruction_record_activity_response(
+ p_session uuid,p_digest text,p_release uuid,p_participant uuid,p_response_id uuid,
+ p_submission uuid,p_response jsonb,p_assisted boolean
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $classroom$
+DECLARE actor_id uuid; in_room boolean; rel session_activity_releases%ROWTYPE; r session_delivery_runs%ROWTYPE;
+ sp session_participants%ROWTYPE; ce class_enrollments%ROWTYPE; prior session_activity_responses%ROWTYPE;
+BEGIN
+ actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ SELECT * INTO rel FROM session_activity_releases WHERE id=p_release;
+ SELECT * INTO r FROM session_delivery_runs WHERE id=rel.run_id FOR UPDATE;
+ SELECT * INTO rel FROM session_activity_releases WHERE id=p_release FOR UPDATE;
+ SELECT * INTO sp FROM session_participants WHERE id=p_participant;
+ SELECT * INTO ce FROM class_enrollments WHERE id=sp.class_enrollment_id;
+ in_room:=p_assisted AND NOT EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=r.session_id
+   AND ss.person_id=actor_id AND ss.role IN ('teacher','instructor','facilitator'))
+  AND EXISTS(SELECT 1 FROM becomuna_auth.session_learner_room(r.session_id,ce.id) x
+   WHERE x.space_id IS NOT NULL AND becomuna_auth.runs_session_room(r.session_id,x.space_id,true));
+ IF rel.id IS NULL OR r.id IS NULL OR sp.id IS NULL OR sp.session_id<>r.session_id OR ce.id IS NULL
+  OR ce.state<>'active' OR ce.starts_at>clock_timestamp()
+  OR (ce.ends_at IS NOT NULL AND ce.ends_at<=clock_timestamp())
+  OR NOT EXISTS(SELECT 1 FROM enrollments e WHERE e.id=ce.enrollment_id AND e.state='active'
+     AND e.starts_at<=clock_timestamp() AND (e.ends_at IS NULL OR e.ends_at>clock_timestamp()))
+  OR p_response IS NULL OR p_assisted IS NULL
+  OR NOT (p_assisted=false AND ce.person_id=actor_id OR p_assisted=true AND (EXISTS(
+    SELECT 1 FROM session_staff ss WHERE ss.session_id=r.session_id AND ss.person_id=actor_id
+    AND ss.role IN ('teacher','instructor','facilitator')) OR in_room))
+ THEN RAISE EXCEPTION 'activity response not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ PERFORM becomuna_auth.require_workspace_operation(ce.operation_id);
+ IF p_assisted AND NOT in_room THEN PERFORM becomuna_auth.require_session_staff(r.session_id,actor_id); END IF;
+ SELECT * INTO prior FROM session_activity_responses WHERE id=p_response_id;
+ IF prior.id IS NOT NULL THEN
+  IF prior.release_id=rel.id AND prior.participant_id=sp.id
+    AND prior.client_submission_id=p_submission AND prior.response=p_response
+    AND prior.recorded_by=actor_id AND prior.assisted=p_assisted THEN RETURN prior.id; END IF;
+  RAISE EXCEPTION 'activity response replay mismatch' USING ERRCODE='unique_violation';
+ END IF;
+ IF r.state<>'running' OR rel.closed_at IS NOT NULL
+ THEN RAISE EXCEPTION 'activity response not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ INSERT INTO session_activity_responses(id,release_id,participant_id,recorded_by,client_submission_id,response,assisted,submitted_at)
+ VALUES(p_response_id,rel.id,sp.id,actor_id,p_submission,p_response,p_assisted,clock_timestamp());
+ RETURN p_response_id;
+END $classroom$;
+
+CREATE OR REPLACE FUNCTION enforce_delivery_response() RETURNS trigger
+LANGUAGE plpgsql SET search_path=public,pg_temp AS $$
+DECLARE release_row session_activity_releases%ROWTYPE; run_row session_delivery_runs%ROWTYPE; learner uuid;
+BEGIN
+  SELECT * INTO release_row FROM session_activity_releases WHERE id=NEW.release_id;
+  SELECT * INTO run_row FROM session_delivery_runs WHERE id=release_row.run_id;
+  SELECT e.person_id INTO learner FROM session_participants sp JOIN class_enrollments e ON e.id=sp.class_enrollment_id
+    WHERE sp.id=NEW.participant_id AND sp.session_id=run_row.session_id;
+  IF learner IS NULL OR NEW.submitted_at<release_row.released_at OR
+     (release_row.closed_at IS NOT NULL AND NEW.submitted_at>release_row.closed_at) OR
+     (run_row.ended_at IS NOT NULL AND NEW.submitted_at>run_row.ended_at) OR
+     (NOT NEW.assisted AND NEW.recorded_by<>learner) OR
+     (NEW.assisted AND NOT EXISTS(SELECT 1 FROM session_staff WHERE session_id=run_row.session_id AND person_id=NEW.recorded_by)
+       AND NOT EXISTS(SELECT 1 FROM session_room_staff WHERE session_id=run_row.session_id AND person_id=NEW.recorded_by AND ended_at IS NULL)) THEN
+    RAISE EXCEPTION 'invalid session response context' USING ERRCODE='check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+
+-- The meeting link also opens for whoever runs a room, so the room can join.
+-- Staff can open it half an hour early, to set up and test the room.
+CREATE OR REPLACE FUNCTION becomuna_auth.resolve_class_session_meeting_eligibility(
+  p_session uuid,p_digest text,p_occurrence uuid,p_organization uuid,
+  p_operation uuid,p_site uuid,p_kind text
+) RETURNS TABLE(association_id uuid,meeting_id uuid,resource_id uuid,
+  version_id uuid,owner_id uuid,provider text,canonical_url text,access_envelope text,
+  connection_id uuid,actor_id uuid,participation text,consumer_id uuid)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_now timestamptz := clock_timestamp();
+  v_scope record;
+  v_session record;
+  v_launch record;
+  v_is_learner boolean;
+  v_is_staff boolean;
+BEGIN
+  IF p_kind IS NULL OR p_kind NOT IN ('external','native') THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_scope FROM becomuna_auth.instruction_resource_scope('occurrence',p_occurrence);
+  IF NOT FOUND OR v_scope.organization_id IS DISTINCT FROM p_organization
+    OR (p_operation IS NOT NULL AND v_scope.operation_id IS DISTINCT FROM p_operation)
+    OR (p_site IS NOT NULL AND v_scope.site_id IS DISTINCT FROM p_site) THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT s.id,s.class_id,s.event_id,s.delivery_mode,d.id AS deployment_id,e.starts_at
+    INTO v_session
+    FROM public.class_sessions s
+    JOIN public.classes c ON c.id=s.class_id
+    JOIN public.deployments d ON d.id=c.deployment_id
+    JOIN public.operations o ON o.id=d.operation_id
+    JOIN public.organizations org ON org.id=o.operator_id
+    JOIN public.calendar_events e ON e.id=s.event_id
+    JOIN public.calendars cal ON cal.id=e.calendar_id AND cal.operation_id=o.id
+    WHERE s.id=p_occurrence AND s.state IN ('scheduled','in_progress')
+      AND s.delivery_mode IN ('online_live','blended','facilitated')
+      AND e.state='scheduled' AND e.starts_at-interval '30 minutes'<=v_now AND e.ends_at>v_now
+      AND c.state='active' AND (c.ends_at IS NULL OR c.ends_at>v_now)
+      AND d.state='active' AND (d.ends_at IS NULL OR d.ends_at>v_now)
+      AND o.status='active' AND org.status='active';
+  IF NOT FOUND THEN RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501'; END IF;
+  -- Only active enrolled learners and assigned instructional staff may launch.
+  -- Facilitated delivery uses the local staff-controlled shared launch.
+  v_is_learner := v_session.starts_at<=v_now AND v_session.delivery_mode IN ('online_live','blended') AND EXISTS(
+    SELECT 1 FROM public.class_enrollments ce JOIN public.enrollments en ON en.id=ce.enrollment_id
+    WHERE ce.class_id=v_session.class_id AND ce.person_id=v_actor
+      AND ce.state='active' AND ce.starts_at<=v_now AND (ce.ends_at IS NULL OR ce.ends_at>v_now)
+      AND en.state='active' AND en.starts_at<=v_now AND (en.ends_at IS NULL OR en.ends_at>v_now)
+  );
+  v_is_staff := EXISTS(
+    SELECT 1 FROM public.session_staff ss
+    WHERE ss.session_id=p_occurrence AND ss.person_id=v_actor
+      AND ss.role IN ('teacher','instructor','facilitator')
+  ) AND becomuna_auth.has_role_permission(v_scope.operation_id,v_session.deployment_id,v_session.class_id,'manage_delivery');
+  IF NOT v_is_staff AND v_session.delivery_mode IN ('online_live','blended') THEN
+    v_is_staff := EXISTS(
+      SELECT 1 FROM public.class_staff_assignments a
+      WHERE a.class_id=v_session.class_id AND a.person_id=v_actor
+        AND a.role IN ('teacher','instructor','facilitator')
+        AND a.valid_from<=v_now AND (a.valid_to IS NULL OR a.valid_to>v_now)
+    );
+  END IF;
+  IF NOT v_is_staff THEN v_is_staff := becomuna_auth.runs_session_room(p_occurrence,NULL,true); END IF;
+  IF NOT COALESCE(v_is_learner,false) AND NOT COALESCE(v_is_staff,false) THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  IF v_session.delivery_mode='facilitated' THEN
+    PERFORM becomuna_auth.require_session_staff(p_occurrence,v_actor);
+  END IF;
+  SELECT a.id AS association_id,m.id AS meeting_id,r.id AS resource_id,
+    v.id AS version_id,r.owner_id,r.provider,v.canonical_url,v.access_envelope,r.connection_id
+    INTO v_launch
+    FROM public.event_virtual_meetings a
+    JOIN public.virtual_meetings m ON m.id=a.meeting_id AND m.resource_id=a.resource_id
+    JOIN public.external_resources r ON r.id=m.resource_id
+    JOIN public.organizations own ON own.id=r.owner_id
+    JOIN public.external_resource_versions v ON v.id=a.resource_version_id AND v.resource_id=r.id
+    LEFT JOIN public.external_resource_grants g ON g.id=a.grant_id
+      AND g.resource_id=r.id AND g.grantee_id=a.consumer_id
+    WHERE a.event_id=v_session.event_id AND a.consumer_id=v_scope.organization_id
+      AND a.detached_at IS NULL AND m.state='active' AND r.state='active'
+      AND own.status='active' AND r.resource_kind='meeting'
+      AND ((p_kind='external' AND r.provider IN ('zoom','teams','google_meet'))
+        OR (p_kind='native' AND r.provider='native' AND EXISTS (
+          SELECT 1 FROM public.provider_connections pc
+          WHERE pc.id=r.connection_id AND pc.owner_id=r.owner_id
+            AND pc.provider='native' AND pc.state='active'
+        )))
+      AND v.resolution_state IN ('recognized','resolved','restricted')
+      AND ((r.owner_id=a.consumer_id AND a.grant_id IS NULL) OR
+        (r.owner_id<>a.consumer_id AND g.purpose='meeting' AND g.revoked_at IS NULL
+          AND g.valid_from<=v_now AND (g.valid_to IS NULL OR g.valid_to>v_now)));
+  IF NOT FOUND THEN RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501'; END IF;
+  RETURN QUERY SELECT v_launch.association_id,v_launch.meeting_id,v_launch.resource_id,
+    v_launch.version_id,v_launch.owner_id,v_launch.provider,v_launch.canonical_url,v_launch.access_envelope,
+    v_launch.connection_id,v_actor,
+    CASE WHEN COALESCE(v_is_staff,false) THEN 'presenter' ELSE 'participant' END,
+    v_scope.organization_id;
+END $$;
+
+-- Rooms of one class can share its learners when some of them join online, so
+-- a room need not hold the whole class. Its places are checked when learners
+-- are put in it. Without a chosen site the room's own site is used, so one
+-- session can take rooms at several sites.
+CREATE OR REPLACE FUNCTION becomuna_auth.instruction_reserve_room(p_session uuid, p_digest text, p_occurrence uuid, p_space uuid, p_reservation uuid, p_organization uuid, p_operation uuid, p_site uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE s class_sessions%ROWTYPE; c classes%ROWTYPE; d deployments%ROWTYPE;
+ e calendar_events%ROWTYPE; sp spaces%ROWTYPE; prior resource_reservations%ROWTYPE;
+BEGIN
+ PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+ SELECT * INTO s FROM class_sessions WHERE id=p_occurrence FOR UPDATE;
+ SELECT * INTO c FROM classes WHERE id=s.class_id;
+ SELECT * INTO d FROM deployments WHERE id=c.deployment_id;
+ IF s.id IS NULL OR d.operation_id IS DISTINCT FROM p_operation OR NOT EXISTS(
+  SELECT 1 FROM operations o WHERE o.id=d.operation_id AND o.operator_id=p_organization
+ ) THEN RAISE EXCEPTION 'resource not found' USING ERRCODE='insufficient_privilege'; END IF;
+ PERFORM becomuna_auth.require_operation_actor(p_session,p_digest,d.operation_id,d.id,c.id,'write_catalog');
+  PERFORM becomuna_auth.require_led_sites(d.operation_id,d.id,c.id,'write_catalog',ARRAY[(SELECT x.site_id FROM spaces x WHERE x.id=p_space)]);
+ SELECT * INTO e FROM calendar_events WHERE id=s.event_id FOR UPDATE;
+ SELECT * INTO sp FROM spaces WHERE id=p_space FOR UPDATE;
+ IF sp.id IS NULL OR (p_site IS NOT NULL AND sp.site_id IS DISTINCT FROM p_site) OR NOT EXISTS(
+  SELECT 1 FROM operation_sites os WHERE os.operation_id=d.operation_id AND os.site_id=sp.site_id
+   AND os.valid_from<=e.starts_at AND (os.valid_to IS NULL OR os.valid_to>=e.ends_at)
+ ) THEN RAISE EXCEPTION 'room not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ IF s.state<>'scheduled' OR e.state<>'scheduled' OR e.ends_at<=e.starts_at
+  OR s.delivery_mode NOT IN ('onsite','blended','facilitated') OR sp.status<>'active' THEN
+  RAISE EXCEPTION 'room reservation unavailable' USING ERRCODE='check_violation';
+ END IF;
+ SELECT * INTO prior FROM resource_reservations WHERE id=p_reservation;
+ IF prior.id IS NOT NULL THEN
+  IF prior.event_id=e.id AND prior.space_id=sp.id AND prior.starts_at=e.starts_at
+    AND prior.ends_at=e.ends_at AND prior.state='confirmed' THEN RETURN prior.id; END IF;
+  RAISE EXCEPTION 'reservation replay mismatch' USING ERRCODE='unique_violation';
+ END IF;
+ IF EXISTS(
+  SELECT 1 FROM resource_reservations rr WHERE rr.space_id=sp.id
+   AND rr.state IN ('held','confirmed') AND rr.starts_at<e.ends_at AND rr.ends_at>e.starts_at
+ ) THEN RAISE EXCEPTION 'room already reserved' USING ERRCODE='unique_violation'; END IF;
+ IF s.delivery_mode<>'blended' AND sp.capacity IS NOT NULL AND (
+  SELECT count(*) FROM class_enrollments ce
+  WHERE ce.class_id=c.id AND ce.state='active'
+   AND ce.starts_at<e.ends_at AND (ce.ends_at IS NULL OR ce.ends_at>e.starts_at)
+ )>sp.capacity THEN
+  RAISE EXCEPTION 'room capacity conflict' USING ERRCODE='unique_violation';
+ END IF;
+ INSERT INTO resource_reservations(id,event_id,space_id,starts_at,ends_at,state)
+ VALUES(p_reservation,e.id,sp.id,e.starts_at,e.ends_at,'confirmed');
+ RETURN p_reservation;
+END $function$;
+
+-- ---------------------------------------------------------------------------
+-- 3. The rooms of a session on one page
+-- ---------------------------------------------------------------------------
+-- 'lead' sees every room, 'room' only their own. Whoever schedules the class
+-- sees it as a lead does.
+CREATE FUNCTION becomuna_auth.session_room_access(p_session uuid)
+RETURNS TABLE(role text,can_place_staff boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH target AS MATERIALIZED (
+    SELECT s.id,s.class_id,d.operation_id FROM class_sessions s JOIN classes c ON c.id=s.class_id
+    JOIN deployments d ON d.id=c.deployment_id WHERE s.id=p_session AND becomuna_auth.actor() IS NOT NULL
+  ), rights AS MATERIALIZED (
+    SELECT t.operation_id,becomuna_auth.can_schedule_class(t.class_id) AS schedules,
+      becomuna_auth.leads_session(t.id) AS leads,becomuna_auth.runs_session_room(t.id,NULL,false) AS runs
+    FROM target t
+  )
+  SELECT CASE WHEN r.leads OR r.schedules THEN 'lead' ELSE 'room' END,r.schedules
+  FROM rights r WHERE (r.leads OR r.schedules OR r.runs)
+    AND becomuna_auth.require_workspace_operation(r.operation_id)=r.operation_id
+$$;
+
+CREATE FUNCTION becomuna_auth.session_room_overview(p_session uuid)
+RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_role text; v_place boolean; v_leads boolean; v_run session_delivery_runs%ROWTYPE; v_result jsonb;
+BEGIN
+  SELECT a.role,a.can_place_staff INTO v_role,v_place FROM becomuna_auth.session_room_access(p_session) a;
+  IF v_role IS NULL THEN RETURN NULL; END IF;
+  v_leads:=becomuna_auth.leads_session(p_session);
+  SELECT * INTO v_run FROM session_delivery_runs r WHERE r.session_id=p_session AND r.started_at IS NOT NULL
+  ORDER BY r.started_at DESC,r.id LIMIT 1;
+  -- Names and marks go to whoever leads the session or runs the room. Somebody
+  -- who only schedules sees the counts of places, and a name or a mark only
+  -- where they may already read it.
+  WITH rooms AS MATERIALIZED (
+    SELECT r.*,v_leads OR becomuna_auth.runs_session_room(p_session,r.space_id,true) AS taught
+    FROM becomuna_auth.session_rooms(p_session) r
+    WHERE v_role='lead' OR becomuna_auth.runs_session_room(p_session,r.space_id,false)
+  ), people AS MATERIALIZED (
+    SELECT x.class_enrollment_id,x.person_id,x.participant_id,place.space_id,place.known,
+      att.id AS revision_id,att.state AS mark,ce.operation_id,ce.deployment_id,ce.class_id,
+      v_leads OR EXISTS(SELECT 1 FROM rooms r WHERE r.space_id=place.space_id AND r.taught) AS taught
+    FROM becomuna_auth.session_expected_learners(p_session) x
+    JOIN class_enrollments ce ON ce.id=x.class_enrollment_id
+    LEFT JOIN LATERAL (SELECT l.space_id,true AS known
+      FROM becomuna_auth.session_learner_room(p_session,x.class_enrollment_id) l) place ON true
+    LEFT JOIN session_attendance att ON att.participant_id=x.participant_id AND att.is_current
+  ), seen AS MATERIALIZED (
+    SELECT p.*,p.taught OR becomuna_auth.effective_grant(p.person_id,p.operation_id,p.deployment_id,p.class_id,'read_learner') AS named,
+      p.taught OR becomuna_auth.effective_grant(p.person_id,p.operation_id,p.deployment_id,p.class_id,'read_attendance') AS marks_shown
+    FROM people p WHERE v_role='lead' OR p.taught
+  ), answers AS MATERIALIZED (
+    SELECT DISTINCT rel.id AS release_id,s.space_id,s.class_enrollment_id,resp.response->>'answer' AS answer
+    FROM session_activity_releases rel JOIN session_activity_responses resp ON resp.release_id=rel.id
+    JOIN seen s ON s.participant_id=resp.participant_id
+    WHERE rel.run_id=v_run.id AND s.taught
+  )
+  SELECT jsonb_build_object(
+    'occurrenceId',s.id,'classId',s.class_id,'title',e.title,'state',s.state,'deliveryMode',s.delivery_mode,
+    'startsAt',e.starts_at,'endsAt',e.ends_at,'timezone',becomuna_auth.event_time_zone(e.id),
+    'readAt',clock_timestamp(),'runId',v_run.id,'running',coalesce(v_run.state='running',false),
+    'role',v_role,'canPlaceStaff',v_place,'teaches',v_leads,
+    'learnersShown',v_leads OR EXISTS(SELECT 1 FROM rooms r WHERE r.taught),
+    'explanationNeeded',s.delivery_mode='facilitated',
+    'attendanceOpen',s.state IN ('in_progress','completed') AND (s.delivery_mode<>'facilitated'
+      OR now()<least(coalesce(v_run.ended_at,v_run.started_at+interval '8 hours'),v_run.started_at+interval '8 hours')+interval '48 hours'),
+    'lead',coalesce((SELECT jsonb_agg(DISTINCT concat_ws(' ',coalesce(nullif(btrim(p.preferred_name),''),p.given_name),p.family_name))
+      FROM session_staff ss JOIN persons p ON p.id=ss.person_id
+      WHERE ss.session_id=s.id AND ss.role IN ('teacher','instructor','facilitator')),'[]'::jsonb),
+    'rooms',coalesce((SELECT jsonb_agg(jsonb_build_object(
+      'spaceId',r.space_id,'name',r.room_name,'siteName',r.site_name,'capacity',r.capacity,
+      'expected',(SELECT count(*) FROM seen x WHERE x.space_id=r.space_id),
+      'attendanceShown',r.taught,
+      'marked',(SELECT count(*) FROM seen x WHERE x.space_id=r.space_id AND x.taught AND x.mark IS NOT NULL),
+      'present',(SELECT count(*) FROM seen x WHERE x.space_id=r.space_id AND x.taught AND x.mark IN ('present','late','partial')),
+      'staff',coalesce((SELECT jsonb_agg(jsonb_build_object('id',rs.id,'personId',rs.person_id,
+          'name',concat_ws(' ',coalesce(nullif(btrim(p.preferred_name),''),p.given_name),p.family_name),
+          'isActor',rs.person_id=becomuna_auth.actor(),'lastContactAt',rs.last_contact_at,
+          'recentlySeen',coalesce(rs.last_contact_at>=now()-interval '90 seconds',false)) ORDER BY rs.created_at,rs.id)
+        FROM session_room_staff rs JOIN persons p ON p.id=rs.person_id
+        WHERE rs.session_id=s.id AND rs.space_id=r.space_id AND rs.ended_at IS NULL),'[]'::jsonb),
+      'connection',(SELECT jsonb_build_object('state',u.connection,'reportedAt',u.created_at,'reportedBy',
+          concat_ws(' ',coalesce(nullif(btrim(p.preferred_name),''),p.given_name),p.family_name),
+          'old',u.created_at<now()-interval '15 minutes')
+        FROM session_room_updates u JOIN persons p ON p.id=u.author_id
+        WHERE u.session_id=s.id AND u.space_id=r.space_id AND u.connection IS NOT NULL ORDER BY u.created_at DESC,u.id LIMIT 1),
+      'equipment',(SELECT jsonb_build_object('state',u.equipment,'reportedAt',u.created_at,'reportedBy',
+          concat_ws(' ',coalesce(nullif(btrim(p.preferred_name),''),p.given_name),p.family_name),
+          'old',u.created_at<now()-interval '15 minutes')
+        FROM session_room_updates u JOIN persons p ON p.id=u.author_id
+        WHERE u.session_id=s.id AND u.space_id=r.space_id AND u.equipment IS NOT NULL ORDER BY u.created_at DESC,u.id LIMIT 1),
+      'helpAskedAt',(SELECT CASE WHEN u.needs_help THEN u.created_at END FROM session_room_updates u
+        WHERE u.session_id=s.id AND u.space_id=r.space_id AND u.needs_help IS NOT NULL ORDER BY u.created_at DESC,u.id LIMIT 1)
+      ) ORDER BY r.site_name,r.room_name,r.space_id) FROM rooms r),'[]'::jsonb),
+    'learners',coalesce((SELECT jsonb_agg(jsonb_build_object('classEnrollmentId',x.class_enrollment_id,
+        'participantId',x.participant_id,'personId',x.person_id,
+        'name',concat_ws(' ',coalesce(nullif(btrim(p.preferred_name),''),p.given_name),p.family_name),
+        'spaceId',x.space_id,'placed',coalesce(x.known,false),'canMark',x.taught,
+        'attendance',CASE WHEN x.marks_shown AND x.revision_id IS NOT NULL THEN jsonb_build_object('revisionId',x.revision_id,'state',x.mark) END)
+        ORDER BY p.family_name,p.given_name,x.class_enrollment_id)
+      FROM seen x JOIN persons p ON p.id=x.person_id WHERE x.named),'[]'::jsonb),
+    'unnamedLearners',(SELECT count(*) FROM seen x WHERE NOT x.named),
+    'updates',coalesce((SELECT jsonb_agg(jsonb_build_object('id',u.id,'at',u.created_at,'spaceId',u.space_id,
+        'by',concat_ws(' ',coalesce(nullif(btrim(p.preferred_name),''),p.given_name),p.family_name),
+        'connection',u.connection,'equipment',u.equipment,'needsHelp',u.needs_help,'note',u.note)
+        ORDER BY u.created_at DESC,u.id)
+      FROM (SELECT x.* FROM session_room_updates x WHERE x.session_id=s.id
+          AND (v_role='lead' OR x.space_id IS NULL OR x.space_id IN (SELECT r.space_id FROM rooms r))
+        ORDER BY x.created_at DESC,x.id LIMIT 50) u JOIN persons p ON p.id=u.author_id),'[]'::jsonb),
+    'activities',coalesce((SELECT jsonb_agg(jsonb_build_object('id',a.id,
+        'title',CASE WHEN jsonb_typeof(a.prompt->'title')='string' THEN a.prompt->>'title' ELSE 'Activity' END,
+        'body',CASE WHEN jsonb_typeof(a.prompt->'body')='string' THEN a.prompt->>'body' ELSE '' END,
+        'options',CASE WHEN a.prompt->>'kind'='poll' THEN a.prompt->'options' ELSE '[]'::jsonb END,
+        'releasedAt',a.released_at,'closedAt',a.closed_at,
+        'places',(SELECT coalesce(jsonb_agg(jsonb_build_object('spaceId',pl.space_id,
+            'expected',(SELECT count(*) FROM seen x WHERE x.space_id IS NOT DISTINCT FROM pl.space_id),
+            'answered',(SELECT count(DISTINCT w.class_enrollment_id) FROM answers w
+              WHERE w.release_id=a.id AND w.space_id IS NOT DISTINCT FROM pl.space_id),
+            'counts',CASE WHEN a.prompt->>'kind'='poll' THEN (SELECT jsonb_agg((SELECT count(DISTINCT w.class_enrollment_id)
+                FROM answers w WHERE w.release_id=a.id AND w.space_id IS NOT DISTINCT FROM pl.space_id AND w.answer=o.value) ORDER BY o.ordinality)
+              FROM jsonb_array_elements_text(a.prompt->'options') WITH ORDINALITY o(value,ordinality)) ELSE '[]'::jsonb END)
+            ORDER BY pl.position),'[]'::jsonb)
+          FROM (SELECT r.space_id,row_number() OVER (ORDER BY r.site_name,r.room_name,r.space_id) AS position FROM rooms r WHERE r.taught
+            UNION ALL SELECT NULL,1000000 WHERE EXISTS(SELECT 1 FROM seen x WHERE x.taught AND x.space_id IS NULL)) pl))
+        ORDER BY a.released_at DESC,a.id)
+      FROM (SELECT rel.* FROM session_activity_releases rel WHERE rel.run_id=v_run.id AND EXISTS(SELECT 1 FROM rooms r WHERE r.taught)
+        ORDER BY rel.released_at DESC,rel.id LIMIT 20) a),'[]'::jsonb)
+  ) INTO v_result
+  FROM class_sessions s JOIN calendar_events e ON e.id=s.event_id WHERE s.id=p_session;
+  RETURN v_result;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 4. Putting somebody in charge of a room, and replacing them
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION becomuna_auth.session_person_busy(p_session uuid,p_person uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS(SELECT 1 FROM class_sessions s JOIN calendar_events e ON e.id=s.event_id
+    CROSS JOIN LATERAL becomuna_auth.calendar_person_bookings(p_person,e.starts_at,e.ends_at) b
+    WHERE s.id=p_session AND b.event_id<>e.id)
+$$;
+
+CREATE FUNCTION becomuna_auth.session_room_staff_choices(p_session uuid)
+RETURNS TABLE(person_id uuid,person_name text,busy boolean,needs_approval boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH target AS MATERIALIZED (
+    SELECT s.id,d.operation_id FROM class_sessions s JOIN classes c ON c.id=s.class_id
+    JOIN deployments d ON d.id=c.deployment_id WHERE s.id=p_session AND becomuna_auth.can_schedule_class(c.id)
+  ), allowed AS MATERIALIZED (
+    SELECT t.* FROM target t WHERE becomuna_auth.require_workspace_operation(t.operation_id)=t.operation_id
+  ), working AS MATERIALIZED (
+    SELECT DISTINCT t.id AS session_id,a.person_id FROM allowed t JOIN staff_assignments a ON a.operation_id=t.operation_id
+    WHERE NOT EXISTS(SELECT 1 FROM session_room_staff rs
+      WHERE rs.session_id=t.id AND rs.person_id=a.person_id AND rs.ended_at IS NULL)
+  ), judged AS MATERIALIZED (
+    SELECT w.*,becomuna_auth.session_room_staff_blocker(w.session_id,w.person_id) AS blocker FROM working w
+  )
+  SELECT j.person_id,concat_ws(' ',coalesce(nullif(btrim(p.preferred_name),''),p.given_name),p.family_name),
+    becomuna_auth.session_person_busy(j.session_id,j.person_id),j.blocker IS NOT NULL
+  FROM judged j JOIN persons p ON p.id=j.person_id AND p.status='active'
+  WHERE j.blocker IS NULL OR j.blocker='clearance'
+  ORDER BY p.family_name,p.given_name,j.person_id LIMIT 201
+$$;
+
+-- Tells a person that their part in a session changed.
+CREATE FUNCTION becomuna_auth.notify_session_staff(p_source uuid,p_session uuid,p_person uuid,p_change text)
+RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  INSERT INTO notifications(id,person_id,kind,payload,state)
+  SELECT md5('session-staff:'||p_change||':'||p_source::text||':'||p_person::text)::uuid,p_person,'workflow',
+    jsonb_build_object('event','session.staff.changed','change',p_change,'classSessionId',s.id::text,
+      'startsAt',to_char(e.starts_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')),'unread'
+  FROM class_sessions s JOIN calendar_events e ON e.id=s.event_id
+  WHERE s.id=p_session AND p_person IS DISTINCT FROM becomuna_auth.actor()
+  ON CONFLICT (id) DO NOTHING
+$$;
+
+-- Places somebody in a room, in the same step replacing whoever had it when
+-- one is named. With p_later the same change is made to the class's later
+-- sessions in that room; a session they cannot take is left as it is.
+CREATE FUNCTION becomuna_auth.place_session_room_staff(
+  p_session uuid,p_digest text,p_id uuid,p_occurrence uuid,p_space uuid,p_person uuid,
+  p_replaces uuid,p_reason text,p_accept_busy boolean,p_later boolean
+) RETURNS TABLE(placement_id uuid,later_placed integer,later_left integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE v_actor uuid:=becomuna_auth.require_command_actor(p_session,p_digest); v_reason text:=nullif(btrim(p_reason),'');
+  v_scope record; v_old session_room_staff%ROWTYPE; v_prior session_room_staff%ROWTYPE; v_now timestamptz:=clock_timestamp();
+  v_blocker text; v_later record; v_placed integer:=0; v_left integer:=0;
+BEGIN
+  SELECT s.id,s.class_id,s.state,d.operation_id,d.id AS deployment_id,e.starts_at,e.ends_at,r.site_id INTO v_scope
+  FROM class_sessions s JOIN calendar_events e ON e.id=s.event_id JOIN classes c ON c.id=s.class_id
+  JOIN deployments d ON d.id=c.deployment_id
+  JOIN LATERAL (SELECT x.site_id FROM becomuna_auth.session_rooms(s.id) x WHERE x.space_id=p_space) r ON true
+  WHERE s.id=p_occurrence FOR UPDATE OF s;
+  IF v_scope.id IS NULL OR NOT becomuna_auth.can_schedule_class(v_scope.class_id) THEN
+    RAISE EXCEPTION 'session room not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.require_workspace_operation(v_scope.operation_id);
+  PERFORM becomuna_auth.require_led_sites(v_scope.operation_id,v_scope.deployment_id,v_scope.class_id,'write_catalog',ARRAY[v_scope.site_id]);
+  SELECT * INTO v_prior FROM session_room_staff WHERE id=p_id;
+  IF v_prior.id IS NOT NULL THEN
+    IF v_prior.session_id=p_occurrence AND v_prior.space_id=p_space AND v_prior.person_id=p_person
+      AND v_prior.assigned_by=v_actor THEN RETURN QUERY SELECT v_prior.id,NULL::integer,NULL::integer; RETURN; END IF;
+    RAISE EXCEPTION 'room placement replay mismatch' USING ERRCODE='unique_violation';
+  END IF;
+  IF v_scope.state NOT IN ('scheduled','in_progress') OR (v_scope.state='scheduled' AND v_scope.ends_at<=v_now) THEN
+    RAISE EXCEPTION 'session staffing is closed' USING ERRCODE='check_violation';
+  END IF;
+  IF p_replaces IS NOT NULL THEN
+    SELECT * INTO v_old FROM session_room_staff
+    WHERE id=p_replaces AND session_id=p_occurrence AND space_id=p_space FOR UPDATE;
+    IF v_old.id IS NULL OR v_old.ended_at IS NOT NULL OR v_old.person_id=p_person THEN
+      RAISE EXCEPTION 'room placement has changed' USING ERRCODE='serialization_failure';
+    END IF;
+    IF v_reason IS NULL OR char_length(v_reason)>500 THEN
+      RAISE EXCEPTION 'room replacement needs a reason' USING ERRCODE='check_violation';
+    END IF;
+  END IF;
+  IF EXISTS(SELECT 1 FROM session_room_staff WHERE session_id=p_occurrence AND person_id=p_person AND ended_at IS NULL) THEN
+    RAISE EXCEPTION 'person already has a room in this session' USING ERRCODE='check_violation';
+  END IF;
+  v_blocker:=becomuna_auth.session_room_staff_blocker(p_occurrence,p_person);
+  IF v_blocker='clearance' THEN
+    RAISE EXCEPTION 'room supervision approval needed' USING ERRCODE='check_violation';
+  ELSIF v_blocker IS NOT NULL THEN
+    RAISE EXCEPTION 'person cannot take this room' USING ERRCODE='check_violation';
+  END IF;
+  IF becomuna_auth.session_person_busy(p_occurrence,p_person) AND p_accept_busy IS NOT TRUE THEN
+    RAISE EXCEPTION 'class session clash not accepted' USING ERRCODE='exclusion_violation';
+  END IF;
+  IF v_old.id IS NOT NULL THEN
+    UPDATE session_room_staff SET ended_at=v_now,ended_by=v_actor,end_reason=v_reason WHERE id=v_old.id;
+    PERFORM becomuna_auth.notify_session_staff(v_old.id,p_occurrence,v_old.person_id,'room_ended');
+  END IF;
+  INSERT INTO session_room_staff(id,session_id,space_id,person_id,assigned_by) VALUES(p_id,p_occurrence,p_space,p_person,v_actor);
+  PERFORM becomuna_auth.notify_session_staff(p_id,p_occurrence,p_person,'room');
+  IF p_later THEN
+    FOR v_later IN SELECT s.id FROM class_sessions s JOIN calendar_events e ON e.id=s.event_id
+      WHERE s.class_id=v_scope.class_id AND s.state='scheduled' AND e.state='scheduled' AND e.starts_at>v_scope.starts_at
+        AND EXISTS(SELECT 1 FROM becomuna_auth.session_rooms(s.id) r WHERE r.space_id=p_space)
+      ORDER BY e.starts_at,s.id LIMIT 200 FOR UPDATE OF s
+    LOOP
+      IF EXISTS(SELECT 1 FROM session_room_staff x WHERE x.session_id=v_later.id AND x.person_id=p_person AND x.ended_at IS NULL)
+        OR becomuna_auth.session_room_staff_blocker(v_later.id,p_person) IS NOT NULL
+        OR becomuna_auth.session_person_busy(v_later.id,p_person) THEN
+        v_left:=v_left+1;
+        CONTINUE;
+      END IF;
+      IF v_old.id IS NOT NULL THEN
+        UPDATE session_room_staff SET ended_at=v_now,ended_by=v_actor,end_reason=v_reason
+        WHERE session_id=v_later.id AND space_id=p_space AND person_id=v_old.person_id AND ended_at IS NULL;
+      END IF;
+      INSERT INTO session_room_staff(id,session_id,space_id,person_id,assigned_by)
+      VALUES(md5('session-room-later:'||p_id::text||':'||v_later.id::text)::uuid,v_later.id,p_space,p_person,v_actor);
+      v_placed:=v_placed+1;
+    END LOOP;
+  END IF;
+  INSERT INTO audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+  VALUES(gen_random_uuid(),v_actor,p_session,'class_session.room_staff_placed','class_session',p_occurrence,v_now,
+    jsonb_strip_nulls(jsonb_build_object('placementId',p_id,'spaceId',p_space,'personId',p_person,
+      'replacedPersonId',v_old.person_id,'reason',CASE WHEN v_old.id IS NOT NULL THEN v_reason END,'laterSessions',v_placed)));
+  RETURN QUERY SELECT p_id,v_placed,v_left;
+END $$;
+
+CREATE FUNCTION becomuna_auth.end_session_room_staff(p_session uuid,p_digest text,p_occurrence uuid,p_placement uuid,p_reason text)
+RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid:=becomuna_auth.require_command_actor(p_session,p_digest); v_reason text:=nullif(btrim(p_reason),'');
+  v_old session_room_staff%ROWTYPE; v_class uuid; v_operation uuid; v_now timestamptz:=clock_timestamp();
+BEGIN
+  SELECT * INTO v_old FROM session_room_staff WHERE id=p_placement AND session_id=p_occurrence FOR UPDATE;
+  SELECT s.class_id,d.operation_id INTO v_class,v_operation FROM class_sessions s JOIN classes c ON c.id=s.class_id
+  JOIN deployments d ON d.id=c.deployment_id WHERE s.id=v_old.session_id;
+  IF v_class IS NULL OR NOT becomuna_auth.can_schedule_class(v_class) THEN
+    RAISE EXCEPTION 'session room not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.require_workspace_operation(v_operation);
+  IF v_reason IS NULL OR char_length(v_reason)>500 THEN
+    RAISE EXCEPTION 'room replacement needs a reason' USING ERRCODE='check_violation';
+  END IF;
+  IF v_old.ended_at IS NOT NULL THEN RETURN v_old.id; END IF;
+  UPDATE session_room_staff SET ended_at=v_now,ended_by=v_actor,end_reason=v_reason WHERE id=v_old.id;
+  PERFORM becomuna_auth.notify_session_staff(v_old.id,v_old.session_id,v_old.person_id,'room_ended');
+  INSERT INTO audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+  VALUES(gen_random_uuid(),v_actor,p_session,'class_session.room_staff_ended','class_session',v_old.session_id,v_now,
+    jsonb_build_object('placementId',v_old.id,'spaceId',v_old.space_id,'personId',v_old.person_id,'reason',v_reason));
+  RETURN v_old.id;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 5. Learners' places, reports from a room, and the open page of its staff
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION becomuna_auth.place_session_learners(
+  p_session uuid,p_digest text,p_occurrence uuid,p_space uuid,p_enrollments uuid[]
+) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid:=becomuna_auth.require_command_actor(p_session,p_digest); v_role text; v_state text; v_capacity integer;
+  v_wanted uuid[];
+BEGIN
+  SELECT a.role INTO v_role FROM becomuna_auth.session_room_access(p_occurrence) a;
+  IF v_role IS DISTINCT FROM 'lead' THEN
+    RAISE EXCEPTION 'session room not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT s.state INTO v_state FROM class_sessions s WHERE s.id=p_occurrence FOR UPDATE;
+  SELECT array_agg(DISTINCT x.class_enrollment_id) INTO v_wanted FROM becomuna_auth.session_expected_learners(p_occurrence) x
+  WHERE x.class_enrollment_id=ANY(p_enrollments);
+  IF v_state='cancelled' OR coalesce(cardinality(p_enrollments),0) NOT BETWEEN 1 AND 500
+    OR cardinality(v_wanted) IS DISTINCT FROM (SELECT count(DISTINCT i)::integer FROM unnest(p_enrollments) i)
+    OR (p_space IS NOT NULL AND NOT EXISTS(SELECT 1 FROM becomuna_auth.session_rooms(p_occurrence) r WHERE r.space_id=p_space)) THEN
+    RAISE EXCEPTION 'learner places have changed' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO session_room_learners(id,session_id,class_enrollment_id,space_id,placed_by,placed_at)
+  SELECT gen_random_uuid(),p_occurrence,i,p_space,v_actor,clock_timestamp() FROM unnest(v_wanted) i
+  ON CONFLICT (session_id,class_enrollment_id)
+  DO UPDATE SET space_id=EXCLUDED.space_id,placed_by=EXCLUDED.placed_by,placed_at=EXCLUDED.placed_at
+  WHERE session_room_learners.space_id IS DISTINCT FROM EXCLUDED.space_id;
+  SELECT r.capacity INTO v_capacity FROM becomuna_auth.session_rooms(p_occurrence) r WHERE r.space_id=p_space;
+  IF v_capacity<(SELECT count(*) FROM becomuna_auth.session_expected_learners(p_occurrence) x
+    CROSS JOIN LATERAL becomuna_auth.session_learner_room(p_occurrence,x.class_enrollment_id) l WHERE l.space_id=p_space) THEN
+    RAISE EXCEPTION 'room has no space for these learners' USING ERRCODE='check_violation';
+  END IF;
+  RETURN cardinality(v_wanted);
+END $$;
+
+CREATE FUNCTION becomuna_auth.post_session_room_update(
+  p_session uuid,p_digest text,p_id uuid,p_occurrence uuid,p_space uuid,
+  p_connection text,p_equipment text,p_needs_help boolean,p_note text
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid:=becomuna_auth.require_command_actor(p_session,p_digest); v_role text; v_prior session_room_updates%ROWTYPE;
+  v_note text:=nullif(btrim(p_note),''); v_open boolean;
+BEGIN
+  SELECT a.role INTO v_role FROM becomuna_auth.session_room_access(p_occurrence) a;
+  IF v_role IS NULL OR (v_role='room' AND (p_space IS NULL OR NOT becomuna_auth.runs_session_room(p_occurrence,p_space,false)))
+    OR (p_space IS NOT NULL AND NOT EXISTS(SELECT 1 FROM becomuna_auth.session_rooms(p_occurrence) r WHERE r.space_id=p_space)) THEN
+    RAISE EXCEPTION 'session room not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT * INTO v_prior FROM session_room_updates WHERE id=p_id;
+  IF v_prior.id IS NOT NULL THEN
+    IF v_prior.session_id=p_occurrence AND v_prior.author_id=v_actor AND v_prior.space_id IS NOT DISTINCT FROM p_space
+      AND v_prior.connection IS NOT DISTINCT FROM p_connection AND v_prior.equipment IS NOT DISTINCT FROM p_equipment
+      AND v_prior.needs_help IS NOT DISTINCT FROM p_needs_help AND v_prior.note IS NOT DISTINCT FROM v_note THEN RETURN v_prior.id; END IF;
+    RAISE EXCEPTION 'room update replay mismatch' USING ERRCODE='unique_violation';
+  END IF;
+  SELECT s.state<>'cancelled' AND now() BETWEEN e.starts_at-interval '1 day' AND e.ends_at+interval '1 day' INTO v_open
+  FROM class_sessions s JOIN calendar_events e ON e.id=s.event_id WHERE s.id=p_occurrence;
+  IF v_open IS NOT TRUE THEN RAISE EXCEPTION 'room updates are closed' USING ERRCODE='check_violation'; END IF;
+  INSERT INTO session_room_updates(id,session_id,space_id,author_id,connection,equipment,needs_help,note)
+  VALUES(p_id,p_occurrence,p_space,v_actor,p_connection,p_equipment,p_needs_help,v_note);
+  RETURN p_id;
+END $$;
+
+-- The room's page is open on its staff's device. It says nothing about a call.
+CREATE FUNCTION becomuna_auth.touch_session_room(p_session uuid,p_digest text,p_occurrence uuid)
+RETURNS timestamptz
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid:=becomuna_auth.require_command_actor(p_session,p_digest); v_now timestamptz:=clock_timestamp();
+BEGIN
+  IF NOT becomuna_auth.runs_session_room(p_occurrence,NULL,false) THEN
+    RAISE EXCEPTION 'session room not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  UPDATE session_room_staff SET last_contact_at=v_now WHERE session_id=p_occurrence AND person_id=v_actor AND ended_at IS NULL;
+  RETURN v_now;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 6. Being busy: a room to run, or learners to supervise, counts as booked
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION becomuna_auth.calendar_person_bookings(
+  p_person uuid,p_start timestamptz,p_end timestamptz
+) RETURNS TABLE(event_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+  SELECT e.id FROM public.calendar_events e JOIN public.calendars c ON c.id=e.calendar_id
+  WHERE c.owner_person_id=p_person AND e.state='scheduled'
+    AND e.starts_at<p_end AND e.ends_at>p_start
+  UNION
+  SELECT e.id FROM public.calendar_participants cp JOIN public.calendar_events e ON e.id=cp.event_id
+  WHERE cp.person_id=p_person AND e.state='scheduled'
+    AND coalesce(cp.response_state,'accepted') IN ('accepted','tentative')
+    AND e.starts_at<p_end AND e.ends_at>p_start
+  UNION
+  SELECT e.id FROM public.class_staff_assignments a JOIN public.class_sessions s ON s.class_id=a.class_id
+  JOIN public.calendar_events e ON e.id=s.event_id
+  WHERE a.person_id=p_person AND e.state='scheduled'
+    AND e.starts_at<p_end AND e.ends_at>p_start
+    AND a.valid_from<=e.starts_at AND (a.valid_to IS NULL OR a.valid_to>e.starts_at)
+  UNION
+  SELECT e.id FROM public.class_enrollments ce JOIN public.class_sessions s ON s.class_id=ce.class_id
+  JOIN public.calendar_events e ON e.id=s.event_id
+  WHERE ce.person_id=p_person AND ce.state='active' AND e.state='scheduled'
+    AND e.starts_at<p_end AND e.ends_at>p_start
+    AND ce.starts_at<=e.starts_at AND (ce.ends_at IS NULL OR ce.ends_at>e.starts_at)
+  UNION
+  SELECT e.id FROM public.conference_series cs JOIN public.conference_slots sl ON sl.series_id=cs.id
+  JOIN public.calendar_events e ON e.id=sl.event_id
+  WHERE cs.organizer_id=p_person AND e.state='scheduled'
+    AND EXISTS(SELECT 1 FROM public.conference_bookings b WHERE b.slot_id=sl.id AND b.state='booked')
+    AND e.starts_at<p_end AND e.ends_at>p_start
+  UNION
+  SELECT e.id FROM public.session_room_staff rs JOIN public.class_sessions s ON s.id=rs.session_id
+  JOIN public.calendar_events e ON e.id=s.event_id
+  WHERE rs.person_id=p_person AND rs.ended_at IS NULL AND e.state='scheduled'
+    AND e.starts_at<p_end AND e.ends_at>p_start
+  UNION
+  SELECT e.id FROM public.supervision_staff st JOIN public.supervision_blocks b ON b.id=st.block_id
+  JOIN public.calendar_events e ON e.id=b.event_id
+  WHERE st.person_id=p_person AND st.released_at IS NULL AND e.state='scheduled'
+    AND e.starts_at<p_end AND e.ends_at>p_start
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.class_session_clashes(
+  p_class uuid,p_session uuid,p_start timestamptz,p_end timestamptz
+) RETURNS TABLE(clash_key text,kind text,person_id uuid,person_name text,closure_id uuid,
+  title text,starts_at timestamptz,ends_at timestamptz,time_zone text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH staff AS (
+    SELECT ss.person_id FROM session_staff ss WHERE ss.session_id=p_session
+    UNION
+    SELECT rs.person_id FROM session_room_staff rs WHERE rs.session_id=p_session AND rs.ended_at IS NULL
+    UNION
+    SELECT a.person_id FROM class_staff_assignments a
+    WHERE p_session IS NULL AND a.class_id=p_class
+      AND a.role IN ('teacher','instructor','facilitator','assistant')
+      AND a.valid_from<=p_start AND (a.valid_to IS NULL OR a.valid_to>=p_end)
+  ), booked AS MATERIALIZED (
+    SELECT staff.person_id,b.event_id,other.class_id
+    FROM staff
+    CROSS JOIN LATERAL becomuna_auth.calendar_person_bookings(staff.person_id,p_start,p_end) b
+    LEFT JOIN class_sessions other ON other.event_id=b.event_id
+    WHERE b.event_id IS DISTINCT FROM (SELECT s.event_id FROM class_sessions s WHERE s.id=p_session)
+  ), known AS MATERIALIZED (
+    SELECT cls.class_id FROM (SELECT DISTINCT booked.class_id FROM booked WHERE booked.class_id IS NOT NULL) cls
+    WHERE becomuna_auth.can_schedule_class(cls.class_id)
+  )
+  SELECT md5('staff:'||b.person_id::text||':'||b.event_id::text),'staff'::text,b.person_id,
+    coalesce(nullif(btrim(p.preferred_name),''),p.given_name)||' '||p.family_name,NULL::uuid,
+    CASE WHEN k.class_id IS NOT NULL THEN e.title END,
+    CASE WHEN k.class_id IS NOT NULL THEN e.starts_at END,
+    CASE WHEN k.class_id IS NOT NULL THEN e.ends_at END,
+    CASE WHEN k.class_id IS NOT NULL THEN becomuna_auth.event_time_zone(e.id) END
+  FROM booked b JOIN persons p ON p.id=b.person_id JOIN calendar_events e ON e.id=b.event_id
+  LEFT JOIN known k ON k.class_id=b.class_id
+  UNION ALL
+  SELECT md5('closure:'||oc.id::text),'closure',NULL,NULL,oc.id,oc.name,e.starts_at,e.ends_at,cal.timezone
+  FROM classes c JOIN deployments d ON d.id=c.deployment_id
+  JOIN operation_closures oc ON oc.operation_id=d.operation_id AND oc.withdrawn_at IS NULL
+  JOIN calendar_events e ON e.id=oc.event_id AND e.state='scheduled'
+  JOIN calendars cal ON cal.id=e.calendar_id
+  WHERE c.id=p_class AND e.starts_at<p_end AND e.ends_at>p_start
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.my_schedule_time_zones(p_kind text,p_ids uuid[])
+RETURNS TABLE(id uuid,time_zone text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  WITH asked AS MATERIALIZED (
+    SELECT DISTINCT i.id FROM unnest(p_ids[1:200]) i(id) WHERE becomuna_auth.actor() IS NOT NULL
+  )
+  SELECT c.id,becomuna_auth.school_office_timezone(d.operation_id)
+  FROM asked JOIN classes c ON c.id=asked.id JOIN deployments d ON d.id=c.deployment_id
+  WHERE p_kind='class' AND (
+    EXISTS(SELECT 1 FROM class_enrollments ce WHERE ce.class_id=c.id AND ce.person_id=becomuna_auth.actor())
+    OR EXISTS(SELECT 1 FROM class_staff_assignments a WHERE a.class_id=c.id AND a.person_id=becomuna_auth.actor())
+    OR EXISTS(SELECT 1 FROM class_sessions s JOIN session_staff ss ON ss.session_id=s.id
+      WHERE s.class_id=c.id AND ss.person_id=becomuna_auth.actor()))
+  UNION ALL
+  SELECT s.id,becomuna_auth.event_time_zone(s.event_id)
+  FROM asked JOIN class_sessions s ON s.id=asked.id
+  WHERE p_kind='session' AND (EXISTS(SELECT 1 FROM session_staff ss
+    WHERE ss.session_id=s.id AND ss.person_id=becomuna_auth.actor())
+    OR EXISTS(SELECT 1 FROM session_room_staff rs
+    WHERE rs.session_id=s.id AND rs.person_id=becomuna_auth.actor() AND rs.ended_at IS NULL))
+  UNION ALL
+  SELECT ss.id,becomuna_auth.event_time_zone(b.event_id)
+  FROM asked JOIN supervision_staff ss ON ss.id=asked.id JOIN supervision_blocks b ON b.id=ss.block_id
+  WHERE p_kind='duty' AND ss.person_id=becomuna_auth.actor()
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 7. The notice a person gets when their part in a session changes
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_email_title(p_kind text, p_payload jsonb)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+  SELECT CASE
+    WHEN p_kind='other' AND p_payload->>'event'='account.sign_in.new_device' THEN 'New sign-in to your account'
+    WHEN p_kind='other' AND p_payload->>'event'='account.sessions.revoked_by_administrator' THEN 'Signed out by an administrator'
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'Conference booked'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN CASE p_payload->>'context'
+      WHEN 'appointment' THEN 'Upcoming appointment'
+      WHEN 'class_session' THEN 'Upcoming class session'
+      WHEN 'study_group' THEN 'Upcoming study group session'
+      WHEN 'organization_event' THEN 'Upcoming event' END
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'Assignment due tomorrow'
+    WHEN p_kind='academic' AND p_payload->>'source'='work_reopened' THEN 'Your teacher reopened an assignment'
+    WHEN p_kind='reminder' AND p_payload->>'source'='launch_approval' THEN CASE p_payload->>'stage'
+      WHEN 'ending' THEN 'Launch approval ending soon'
+      WHEN 'ended' THEN 'Launch approval ended'
+      WHEN 'withdrawn' THEN 'Launch approval withdrawn' END
+    WHEN p_kind='reminder' AND p_payload->>'source'='site_compliance' THEN CASE p_payload->>'stage'
+      WHEN 'expiring' THEN 'Site document expiring soon'
+      WHEN 'expired' THEN 'Site document expired' END
+    WHEN p_kind='message' AND p_payload->>'source' IN ('private_class_message','private_message','safety_alert_reply') THEN 'New message'
+    WHEN p_kind='workflow' AND p_payload->>'event'='message.reported' THEN 'Message reported'
+    WHEN p_kind='announcement' AND p_payload->>'source'='class_announcement' THEN 'New class announcement'
+    WHEN p_kind='announcement' AND p_payload->>'source'='organization_announcement' THEN 'New announcement'
+    WHEN p_kind='reminder' AND p_payload->>'source'='class_starting' THEN 'Your class starts soon'
+    WHEN p_kind='reminder' AND p_payload->>'source'='application_waiting' THEN 'Your application still needs information'
+    WHEN p_kind='reminder' AND p_payload->>'source'='offer_ending' THEN 'Your offer ends soon'
+    WHEN p_kind='safety' AND p_payload->>'source'='safety_alert' AND p_payload->>'stage'='overdue' THEN 'Safety alert still waiting'
+    WHEN p_kind='safety' AND p_payload->>'source'='safety_alert' AND p_payload->>'stage'='unattended' THEN 'Safety alert not answered'
+    WHEN p_kind='safety' AND p_payload->>'source'='safety_alert' THEN 'Safety alert needs attention'
+    WHEN p_kind='safety' AND p_payload->>'source'='organization_alert' THEN 'Urgent notice'
+    WHEN p_kind='safety' AND p_payload->>'source'='safeguarding_report' AND p_payload->>'stage'='overdue' THEN 'Safety report still waiting'
+    WHEN p_kind='safety' AND p_payload->>'source'='safeguarding_report' AND p_payload->>'stage'='unattended' THEN 'Safety report not taken up'
+    WHEN p_kind='safety' AND p_payload->>'source'='safeguarding_report' THEN 'New safety report to review'
+    WHEN p_kind='workflow' AND p_payload->>'event'='purchase.fulfilled' THEN 'Purchase complete'
+    WHEN p_kind='workflow' AND p_payload->>'event'='purchase.refunded' THEN 'Refund issued'
+    WHEN p_kind='workflow' THEN CASE p_payload->>'event'
+      WHEN 'calendar.event.changed' THEN CASE p_payload->>'context'||'.'||(p_payload->>'change')
+        WHEN 'appointment.rescheduled' THEN 'Appointment rescheduled'
+        WHEN 'appointment.cancelled' THEN 'Appointment cancelled'
+        WHEN 'class_session.rescheduled' THEN 'Class session rescheduled'
+        WHEN 'class_session.cancelled' THEN 'Class session cancelled'
+        WHEN 'study_group.scheduled' THEN 'Study group session scheduled'
+        WHEN 'study_group.rescheduled' THEN 'Study group session rescheduled'
+        WHEN 'study_group.cancelled' THEN 'Study group session cancelled'
+        WHEN 'organization_event.rescheduled' THEN 'Event rescheduled'
+        WHEN 'organization_event.cancelled' THEN 'Event cancelled'
+        WHEN 'organization_event.invited' THEN 'Event invitation' END
+      WHEN 'conference.class.clash' THEN 'Class clashes with your conference'
+      WHEN 'session.staff.changed' THEN CASE p_payload->>'change'
+        WHEN 'room' THEN 'You are running a room for a class'
+        WHEN 'room_ended' THEN 'You no longer run a room for a class'
+        WHEN 'substitute' THEN 'You are teaching a class session'
+        WHEN 'replaced' THEN 'Someone else is teaching your class session' END
+      WHEN 'study_group.invited' THEN 'Study group invitation'
+      WHEN 'study_group.permission.requested' THEN 'Your permission is needed for a study group'
+      WHEN 'study_group.permission.granted' THEN 'You can take part in a study group'
+      WHEN 'attendance.excuse.reviewed' THEN CASE p_payload->>'decision'
+        WHEN 'approved' THEN 'Absence excuse approved'
+        WHEN 'denied' THEN 'Absence excuse declined' END
+      WHEN 'attendance.notice.acknowledged' THEN 'Absence notice acknowledged'
+      WHEN 'attendance.absence.recorded' THEN 'Absence recorded'
+      WHEN 'attendance.letter.sent' THEN 'Attendance letter'
+      WHEN 'enrollment.changed' THEN CASE p_payload->>'state'
+        WHEN 'active' THEN 'Enrollment confirmed'
+        WHEN 'withdrawn' THEN 'Enrollment withdrawn'
+        WHEN 'transferred' THEN 'Enrollment transferred'
+        WHEN 'completed' THEN 'Enrollment completed'
+        WHEN 'cancelled' THEN 'Enrollment cancelled' END
+      WHEN 'class.seat.offered' THEN 'A class seat is being held'
+      WHEN 'admission.application.submitted' THEN 'New application to review'
+      WHEN 'admission.decided' THEN 'Admission decision'
+      WHEN 'admission.offer.responded' THEN CASE p_payload->>'state'
+        WHEN 'accepted' THEN 'Admission offer accepted'
+        WHEN 'declined' THEN 'Admission offer declined' END
+      WHEN 'admission.offer.changed' THEN CASE p_payload->>'state'
+        WHEN 'expired' THEN 'Admission offer expired'
+        WHEN 'withdrawn' THEN 'Admission offer withdrawn' END
+      WHEN 'admission.information.requested' THEN 'More information needed for an application'
+      WHEN 'requirement.changed' THEN CASE p_payload->>'state'
+        WHEN 'satisfied' THEN 'Program requirement met'
+        WHEN 'waived' THEN 'Program requirement waived'
+        WHEN 'cancelled' THEN 'Program requirement removed'
+        WHEN 'expired' THEN 'Program requirement expired' END
+      WHEN 'assessment.scorer.appointed' THEN 'You were asked to score an assessment'
+      WHEN 'assessment.access.granted' THEN 'An assessment is open to you'
+      WHEN 'health.update.submitted' THEN CASE p_payload->>'stage'
+        WHEN 'overdue' THEN 'Health update still waiting'
+        WHEN 'unattended' THEN 'Health update not reviewed'
+        ELSE 'Health update to review' END
+      WHEN 'health.update.reviewed' THEN CASE p_payload->>'state'
+        WHEN 'accepted' THEN 'Health update accepted'
+        WHEN 'returned' THEN 'Health update returned' END
+      WHEN 'health.visit.recorded' THEN 'Health visit recorded'
+      WHEN 'support.referral.submitted' THEN CASE p_payload->>'stage'
+        WHEN 'overdue' THEN 'Support referral still waiting'
+        WHEN 'unattended' THEN 'Support referral not taken up'
+        ELSE 'New support referral' END
+      WHEN 'support.referral.answered' THEN CASE p_payload->>'state'
+        WHEN 'accepted' THEN 'Support referral accepted'
+        WHEN 'declined' THEN 'Support referral declined'
+        WHEN 'completed' THEN 'Support referral completed' END
+      WHEN 'custody.release.requested' THEN CASE p_payload->>'stage'
+        WHEN 'overdue' THEN 'Custody hold request still waiting'
+        WHEN 'unattended' THEN 'Custody hold request not reviewed'
+        ELSE 'Custody hold request to review' END
+      WHEN 'custody.release.decided' THEN CASE p_payload->>'state'
+        WHEN 'approved' THEN 'Custody hold lifted'
+        WHEN 'declined' THEN 'Custody hold kept' END
+      END
+    WHEN p_kind='academic' THEN CASE p_payload->>'source'
+      WHEN 'report_card' THEN CASE p_payload->>'event'
+        WHEN 'published' THEN 'Report card published'
+        WHEN 'corrected' THEN 'Report card corrected' END
+      WHEN 'learning_credential' THEN CASE p_payload->>'event'
+        WHEN 'issued' THEN 'Credential issued'
+        WHEN 'reissued' THEN 'Credential replaced'
+        WHEN 'revoked' THEN 'Credential revoked' END
+      WHEN 'grade' THEN CASE p_payload->>'event'
+        WHEN 'feedback' THEN 'New feedback'
+        WHEN 'missing' THEN 'Missing work'
+        WHEN 'corrected' THEN 'Grade updated'
+        WHEN 'released' THEN CASE WHEN p_payload->>'hasFeedback'='true'
+          THEN 'Grade and feedback released' ELSE 'Grade released' END
+        END
+      END
+  END
+$function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_class(p_kind text, p_payload jsonb)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+  SELECT CASE
+    WHEN p_kind='other' AND p_payload->>'event' IN (
+      'account.sign_in.new_device','account.sessions.revoked_by_administrator')
+      THEN 'security'
+    WHEN p_kind='academic' AND p_payload->>'source'='grade' THEN
+      CASE WHEN p_payload->>'event'='missing' THEN 'action_required' ELSE 'activity' END
+    WHEN p_kind='academic' AND p_payload->>'source' IN ('report_card','learning_credential')
+      THEN 'transactional'
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'transactional'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN 'action_required'
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'action_required'
+    WHEN p_kind='academic' AND p_payload->>'source'='work_reopened' THEN 'action_required'
+    WHEN p_kind='reminder' AND p_payload->>'source'='launch_approval' THEN 'action_required'
+    WHEN p_kind='reminder' AND p_payload->>'source'='site_compliance' THEN 'action_required'
+    WHEN p_kind='message' AND p_payload->>'source' IN ('private_class_message','private_message','safety_alert_reply') THEN 'activity'
+    WHEN p_kind='workflow' AND p_payload->>'event'='message.reported' THEN 'action_required'
+    WHEN p_kind='announcement' AND p_payload->>'source' IN ('class_announcement','organization_announcement') THEN 'activity'
+    WHEN p_kind='reminder' AND p_payload->>'source' IN ('class_starting','application_waiting','offer_ending') THEN 'action_required'
+    WHEN p_kind='safety' AND p_payload->>'source' IN ('organization_alert','safety_alert','safeguarding_report') THEN 'emergency'
+    WHEN p_kind='workflow' THEN CASE p_payload->>'event'
+      WHEN 'calendar.event.changed' THEN 'action_required'
+      WHEN 'conference.class.clash' THEN 'action_required'
+      WHEN 'session.staff.changed' THEN 'action_required'
+      WHEN 'study_group.invited' THEN 'action_required'
+      WHEN 'study_group.permission.requested' THEN 'action_required'
+      WHEN 'study_group.permission.granted' THEN 'action_required'
+      WHEN 'attendance.absence.recorded' THEN 'action_required'
+      WHEN 'attendance.letter.sent' THEN 'transactional'
+      WHEN 'attendance.excuse.reviewed' THEN 'transactional'
+      WHEN 'attendance.notice.acknowledged' THEN 'transactional'
+      WHEN 'enrollment.changed' THEN 'transactional'
+      WHEN 'purchase.fulfilled' THEN 'transactional'
+      WHEN 'purchase.refunded' THEN 'transactional'
+      WHEN 'class.seat.offered' THEN 'action_required'
+      WHEN 'admission.application.submitted' THEN 'action_required'
+      WHEN 'admission.decided' THEN 'transactional'
+      WHEN 'admission.offer.responded' THEN 'action_required'
+      WHEN 'admission.offer.changed' THEN 'transactional'
+      WHEN 'admission.information.requested' THEN 'action_required'
+      WHEN 'requirement.changed' THEN 'transactional'
+      WHEN 'assessment.scorer.appointed' THEN 'action_required'
+      WHEN 'assessment.access.granted' THEN 'action_required'
+      WHEN 'health.update.submitted' THEN 'action_required'
+      WHEN 'health.visit.recorded' THEN 'action_required'
+      WHEN 'support.referral.submitted' THEN 'action_required'
+      WHEN 'custody.release.requested' THEN 'action_required'
+      WHEN 'health.update.reviewed' THEN 'transactional'
+      WHEN 'support.referral.answered' THEN 'transactional'
+      WHEN 'custody.release.decided' THEN 'transactional'
+      END
+  END
+$function$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.notification_email_purpose(p_kind text, p_payload jsonb)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+  SELECT CASE
+    WHEN p_kind='reminder' AND p_payload->>'source'='conference_booking' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='calendar_reminder' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='assignment_due' THEN 'learning'
+    WHEN p_kind='academic' AND p_payload->>'source'='work_reopened' THEN 'learning'
+    WHEN p_kind='reminder' AND p_payload->>'source'='launch_approval' THEN 'schedule'
+    WHEN p_kind='reminder' AND p_payload->>'source'='site_compliance' THEN 'schedule'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN ('calendar.event.changed','conference.class.clash','session.staff.changed') THEN 'schedule'
+    WHEN p_kind='message' AND p_payload->>'source' IN ('private_class_message','private_message','safety_alert_reply') THEN 'communications'
+    WHEN p_kind='workflow' AND p_payload->>'event'='message.reported' THEN 'communications'
+    WHEN p_kind='announcement' AND p_payload->>'source' IN ('class_announcement','organization_announcement') THEN 'communications'
+    WHEN p_kind='reminder' AND p_payload->>'source' IN ('class_starting','application_waiting','offer_ending') THEN 'learning'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN ('purchase.fulfilled','purchase.refunded') THEN 'purchases'
+    WHEN p_kind='workflow' AND p_payload->>'event' IN (
+      'attendance.excuse.reviewed','attendance.notice.acknowledged',
+      'attendance.absence.recorded','attendance.letter.sent','enrollment.changed',
+      'class.seat.offered','admission.application.submitted','admission.decided','admission.offer.responded',
+      'admission.offer.changed','admission.information.requested','requirement.changed',
+      'assessment.scorer.appointed','assessment.access.granted',
+      'health.update.submitted','health.update.reviewed','health.visit.recorded',
+      'support.referral.submitted','support.referral.answered',
+      'custody.release.requested','custody.release.decided',
+      'study_group.invited','study_group.permission.requested','study_group.permission.granted') THEN 'learning'
+    WHEN p_kind='academic' AND p_payload->>'source' IN (
+      'report_card','learning_credential','grade') THEN 'learning'
+  END
+$function$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.session_rooms(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.session_learner_room(uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.session_expected_learners(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.staff_member_may(uuid, uuid, uuid, uuid, text[]) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.session_room_staff_blocker(uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.runs_session_room(uuid, uuid, boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.supervises_session_room(uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.leads_session(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.takes_session_attendance(uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.session_room_access(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.session_room_overview(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.session_person_busy(uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.session_room_staff_choices(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.notify_session_staff(uuid, uuid, uuid, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.place_session_room_staff(uuid, text, uuid, uuid, uuid, uuid, uuid, text, boolean, boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.end_session_room_staff(uuid, text, uuid, uuid, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.place_session_learners(uuid, text, uuid, uuid, uuid[]) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.post_session_room_update(uuid, text, uuid, uuid, uuid, text, text, boolean, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.touch_session_room(uuid, text, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.session_room_overview(uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.session_room_staff_choices(uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.place_session_room_staff(uuid, text, uuid, uuid, uuid, uuid, uuid, text, boolean, boolean) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.end_session_room_staff(uuid, text, uuid, uuid, text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.place_session_learners(uuid, text, uuid, uuid, uuid[]) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.post_session_room_update(uuid, text, uuid, uuid, uuid, text, text, boolean, text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.touch_session_room(uuid, text, uuid) TO becomuna_app;
 
 COMMIT;

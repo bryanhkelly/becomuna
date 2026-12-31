@@ -1075,6 +1075,13 @@
       "note": "Which zone decides a day or an event's clock, classes across both clock changes, and who is told a workspace's zone; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/classroom_connect_rooms.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "How long whoever runs a room sees its learners, and what an ended approval, place or role takes away; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/class_schedule_clashes.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1239,6 +1246,13 @@
   "apiSuites": [
     {
       "path": "apps/api/tests/integration/class-schedule-clashes.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
+      "path": "apps/api/tests/integration/classroom-connect-rooms.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 0,
       "ownHarness": false,

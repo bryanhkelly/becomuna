@@ -38,12 +38,27 @@ export type NotificationCategory = (typeof notificationCategories)[number];
 export type WaitingStage = 'overdue' | 'unattended';
 const waitingStages = ['overdue', 'unattended'] as const;
 
+const sessionStaffChanges = [
+  'room',
+  'room_ended',
+  'substitute',
+  'replaced',
+] as const;
+export type SessionStaffChange = (typeof sessionStaffChanges)[number];
+
 export type NotificationSubject =
   | { type: 'conference_booking'; bookingId: string }
   | {
       /** A class the organizer staffs overlaps a conference they have booked. */
       type: 'conference_class_clash';
       slotId: string;
+      startsAt: string;
+    }
+  | {
+      /** Who runs one class session, or one of its rooms, changed. */
+      type: 'session_staff_change';
+      change: SessionStaffChange;
+      classSessionId: string;
       startsAt: string;
     }
   | {
@@ -451,6 +466,12 @@ export const notificationTypes: Readonly<
   conference_class_clash: {
     kind: 'workflow',
     producerKey: { field: 'event', value: 'conference.class.clash' },
+    category: 'Schedule',
+    messageClass: 'action_required',
+  },
+  session_staff_change: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'session.staff.changed' },
     category: 'Schedule',
     messageClass: 'action_required',
   },
@@ -1018,6 +1039,14 @@ export function classifyNotification(notification: {
       ? { type: 'conference_class_clash', slotId, startsAt }
       : undefined;
   }
+  if (kind === 'workflow' && event === 'session.staff.changed') {
+    const change = oneOf(payload['change'], sessionStaffChanges);
+    const classSessionId = text(payload['classSessionId']);
+    const startsAt = text(payload['startsAt']);
+    return change && classSessionId && startsAt
+      ? { type: 'session_staff_change', change, classSessionId, startsAt }
+      : undefined;
+  }
   if (
     (kind === 'workflow' && event === 'calendar.event.changed') ||
     (kind === 'reminder' && source === 'calendar_reminder')
@@ -1501,6 +1530,13 @@ const requirementTitles = {
   expired: 'Program requirement expired',
 } as const;
 
+const sessionStaffTitles: Record<SessionStaffChange, string> = {
+  room: 'You are running a room for a class',
+  room_ended: 'You no longer run a room for a class',
+  substitute: 'You are teaching a class session',
+  replaced: 'Someone else is teaching your class session',
+};
+
 /** A short, plain title for a classified notification. */
 export function notificationTitle(subject: NotificationSubject): string {
   switch (subject.type) {
@@ -1508,6 +1544,8 @@ export function notificationTitle(subject: NotificationSubject): string {
       return 'Conference booked';
     case 'conference_class_clash':
       return 'Class clashes with your conference';
+    case 'session_staff_change':
+      return sessionStaffTitles[subject.change];
     case 'study_group_invited':
       return 'Study group invitation';
     case 'study_group_permission_requested':

@@ -552,7 +552,7 @@ export function reserveRoom(
   sql: Sql,
   scope: CommandScope,
   occurrenceId: string,
-  siteId: string,
+  siteId: string | null,
   input: { spaceId: string; reservationId: string },
 ) {
   return sql.query<{ id: string }>(

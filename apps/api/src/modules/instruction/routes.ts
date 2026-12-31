@@ -8,6 +8,7 @@ import {
 } from '../../foundation/http.js';
 import { createInstructionService } from './service.js';
 import { registerRoomSupervisionRoutes } from './room-supervision-routes.js';
+import { registerSessionRoomRoutes } from './session-room-routes.js';
 import {
   acceptedClashes,
   registerClassScheduleRoutes,
@@ -570,6 +571,7 @@ export function registerInstructionRoutes(
   registerLearningHoursRoutes(app, database);
   registerClassScheduleRoutes(app, database);
   registerRoomSupervisionRoutes(app, database);
+  registerSessionRoomRoutes(app, database);
   const service = createInstructionService(database);
   app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/staff-assignments',

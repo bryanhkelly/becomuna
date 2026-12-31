@@ -3064,6 +3064,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0300-registration-deadlines and recorded its artifact checksum",
       "skippedMessage": "skipped 0300-registration-deadlines; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0301-classroom-connect-rooms",
+      "sql": "0301-classroom-connect-rooms.sql",
+      "modelSha256": "141704b6b9096ab4604e21b3952e6615e9b3855bab0376be18c8cb01e2bafd25",
+      "schemaSha256": "b74361bbd41841afd5c04d06a2fc70c602423d2ad5122c954322dec4f8822deb",
+      "artifact": "../forward/0301-classroom-connect-rooms.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0301-classroom-connect-rooms and recorded its artifact checksum",
+      "skippedMessage": "skipped 0301-classroom-connect-rooms; recorded checksum matches the forward artifact"
     }
   ]
 }

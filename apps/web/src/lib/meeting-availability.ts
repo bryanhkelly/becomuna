@@ -70,11 +70,15 @@ export function meetingAvailability(
       message: 'The session schedule is not available.',
     };
   }
-  if (at < startsAt) {
+  // Staff check the room before the learners arrive.
+  if (at < startsAt - (audience === 'staff' ? 30 * 60_000 : 0)) {
     return {
       status: 'upcoming',
       canJoin: false,
-      message: 'Meeting access opens when the scheduled session begins.',
+      message:
+        audience === 'staff'
+          ? 'The meeting link opens for you 30 minutes before the start.'
+          : 'Meeting access opens when the scheduled session begins.',
     };
   }
   if (at >= endsAt) {

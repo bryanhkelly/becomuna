@@ -13,9 +13,13 @@ const scheduled = {
 
 void test('the join action respects the canonical session window', () => {
   assert.equal(
-    meetingAvailability(scheduled, Date.parse(startsAt) - 1).status,
+    meetingAvailability(scheduled, Date.parse(startsAt) - 1, 'learner').status,
     'upcoming',
   );
+  // Staff open it half an hour early, to set up the room.
+  const early = Date.parse(startsAt) - 30 * 60_000;
+  assert.equal(meetingAvailability(scheduled, early).canJoin, true);
+  assert.equal(meetingAvailability(scheduled, early - 1).status, 'upcoming');
   assert.equal(
     meetingAvailability(scheduled, Date.parse(startsAt)).canJoin,
     true,
