@@ -1,24 +1,40 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { setTimeout } from 'node:timers/promises';
 import type { createBecomunaClient } from '../../../../../packages/sdk/src/index.js';
+import type { replaceGuardianAuthority } from './builders.js';
+import type { DisposableApi } from './disposable-api.js';
+import { runScheduledReminders } from './reminder-pass.js';
 
 /**
  * Keyed scoring, returned and late work, automatic missing work and what a
- * guardian sees assigned, inside the WS-04 Class.
+ * guardian sees assigned, inside the WS-04 Class. Due times pass by waiting.
  */
 export async function exerciseReturnsAndKeys({
   client,
+  school,
   teacher,
   learner,
   guardian,
-  sql,
+  guardianCovers,
+  offboardTeacher,
+  reappointTeacher,
+  database,
   ids,
 }: {
   client: ReturnType<typeof createBecomunaClient>;
-  teacher: () => Promise<void>;
-  learner: () => Promise<void>;
-  guardian: () => Promise<void>;
-  sql: (statement: string) => string;
+  school: () => void;
+  teacher: () => void;
+  learner: () => void;
+  guardian: () => void;
+  /** The school replaces what the guardian may do for the learner. */
+  guardianCovers: (
+    scope: Parameters<typeof replaceGuardianAuthority>[1]['scope'],
+  ) => Promise<void>;
+  offboardTeacher: () => Promise<void>;
+  /** Brings the teacher back and returns their new role assignment. */
+  reappointTeacher: () => Promise<string>;
+  database: DisposableApi['database'];
   ids: {
     classId: string;
     enrollmentId: string;
@@ -26,7 +42,6 @@ export async function exerciseReturnsAndKeys({
     teacherId: string;
     ownerId: string;
     bankId: string;
-    roleAssignmentId: string;
   };
 }): Promise<void> {
   const { classId } = ids;
@@ -59,19 +74,48 @@ export async function exerciseReturnsAndKeys({
       },
     );
     assert.equal(published.response.status, 200);
-    const evaluationId = sql(
+    const evaluationId = database.read(
       `SELECT e.id FROM evaluations e JOIN gradebook_items i ON i.id=e.item_id
         WHERE i.assignment_id='${assignmentId}' AND e.class_enrollment_id='${ids.enrollmentId}'`,
     );
     return { assignmentId, evaluationId };
   };
-  // Time passes: the due time is moved back rather than waited for.
-  const passDue = (assignmentId: string, hours = 2) =>
-    sql(
-      `ALTER TABLE assignment_revisions DISABLE TRIGGER USER;
-       UPDATE assignment_revisions SET due_at=now()-interval '${hours} hours' WHERE assignment_id='${assignmentId}';
-       ALTER TABLE assignment_revisions ENABLE TRIGGER USER;`,
+  /** The teacher brings the due time of all this work forward, and it passes. */
+  const passDue = async (...works: Awaited<ReturnType<typeof assign>>[]) => {
+    teacher();
+    const listed = await client.GET(
+      '/api/v1/classes/{classId}/staff-assignments',
+      { params: { path: { classId } } },
     );
+    const dueAt = new Date(Date.now() + 2_000).toISOString();
+    for (const { assignmentId } of works) {
+      const row = listed.data?.items.find(
+        (item) => item.assignmentId === assignmentId,
+      );
+      assert.ok(row?.maxPoints);
+      const corrected = await client.PUT(
+        '/api/v1/classes/{classId}/assignments/{assignmentId}/correction',
+        {
+          params: { path: { classId, assignmentId } },
+          body: {
+            expectedRevision: row.revision,
+            title: row.title,
+            instructions: row.instructions,
+            dueAt,
+            maxPoints: row.maxPoints,
+            forEveryone: row.forEveryone,
+            idempotencyKey: `due-soon-${assignmentId}`,
+          },
+        },
+      );
+      assert.equal(
+        corrected.response.status,
+        200,
+        JSON.stringify(corrected.error),
+      );
+    }
+    await setTimeout(Math.max(0, Date.parse(dueAt) - Date.now()) + 50);
+  };
   const submit = (assignmentId: string, words: string) =>
     client.POST('/api/v1/assignments/{assignmentId}/submissions', {
       params: { path: { assignmentId } },
@@ -115,16 +159,16 @@ export async function exerciseReturnsAndKeys({
       ?.status;
   };
 
-  await teacher();
+  teacher();
   const essay = await assign('essay');
   const late = await assign('late');
 
-  await learner();
+  learner();
   const first = await submit(essay.assignmentId, 'First draft');
   assert.equal(first.response.status, 201, JSON.stringify(first.error));
   const firstId = first.data!.submissionId;
-  passDue(essay.assignmentId);
-  passDue(late.assignmentId);
+  await passDue(essay, late);
+  learner();
   // The accepted submission is answered again; new work is past due.
   assert.equal(
     (await submit(essay.assignmentId, 'First draft')).data?.submissionId,
@@ -143,7 +187,7 @@ export async function exerciseReturnsAndKeys({
     ),
   );
 
-  await teacher();
+  teacher();
   assert.equal(
     (await reopen(essay.evaluationId, undefined, 'stale-reopen', until))
       .response.status,
@@ -171,20 +215,20 @@ export async function exerciseReturnsAndKeys({
     409,
   );
 
-  await guardian();
+  guardian();
   assert.equal(await childStatus(essay.assignmentId), 'returned');
   assert.equal(await childStatus(late.assignmentId), 'past_due');
   // A guardian sees what was assigned, never what the learner wrote.
   assert.deepEqual((await myWork(essay.assignmentId))?.items, []);
 
-  await learner();
+  learner();
   const before = await myWork(essay.assignmentId);
   assert.equal(before?.items[0]?.text, 'First draft');
   assert.equal(before?.items[0]?.state, 'returned');
   assert.equal(before?.items[0]?.returnNote, 'Add a source.');
   assert.equal(before?.reopening?.open, true);
   assert.equal(
-    sql(
+    database.read(
       `SELECT count(*) FROM notifications WHERE person_id='${ids.learnerId}'
          AND payload->>'source'='work_reopened' AND payload->>'assignmentId'='${essay.assignmentId}'`,
     ),
@@ -235,7 +279,7 @@ export async function exerciseReturnsAndKeys({
         contentType: 'application/pdf',
         size: 16,
         sha256: 'a'.repeat(64),
-        recipientId: sql(
+        recipientId: database.read(
           `SELECT ar.id FROM assignment_recipients ar JOIN assignment_revisions v ON v.id=ar.assignment_revision_id
             WHERE v.assignment_id='${late.assignmentId}' AND ar.class_enrollment_id='${ids.enrollmentId}'`,
         ),
@@ -244,32 +288,26 @@ export async function exerciseReturnsAndKeys({
     });
   };
   assert.equal((await attach('file-past-due')).response.status, 404);
-  await teacher();
+  teacher();
   assert.equal(
     (await reopen(late.evaluationId, undefined, 'accept-late', until)).response
       .status,
     200,
   );
-  await learner();
+  learner();
   const attached = await attach('file-reopened');
   assert.equal(attached.response.status, 200, JSON.stringify(attached.error));
   assert.equal((await submit(late.assignmentId, 'Late')).response.status, 201);
-  await guardian();
+  guardian();
   assert.equal(await childStatus(late.assignmentId), 'submitted');
   // Authority that does not cover the gradebook reads none of it.
-  const guardianScope = (scope: string) =>
-    sql(
-      `ALTER TABLE guardian_authorities DISABLE TRIGGER USER;
-       UPDATE guardian_authorities SET scope='${scope}' WHERE dependent_id='${ids.learnerId}';
-       ALTER TABLE guardian_authorities ENABLE TRIGGER USER;`,
-    );
-  guardianScope('{"enrollment":true}');
+  await guardianCovers({ enrollment: true });
+  guardian();
   const unscoped = await client.GET(
     '/api/v1/learners/{learnerId}/classes/{classId}/assignments',
     { params: { path: { learnerId: ids.learnerId, classId } } },
   );
   assert.deepEqual(unscoped.data?.items ?? [], []);
-  guardianScope('{"gradebook":true}');
 
   // --- Automatic missing work -------------------------------------------
   const rulePath = { params: { path: { classId } } };
@@ -278,16 +316,16 @@ export async function exerciseReturnsAndKeys({
       ...rulePath,
       body: { active, afterHours },
     });
-  const record = () =>
-    Number(
-      sql(
-        `SET ROLE becomuna_communications_worker;
-         SELECT becomuna_auth.record_due_missing_work(100);`,
-      )
-        .split('\n')
-        .at(-1),
+  /** What the scheduled pass records as missing in this Class. */
+  const missing = async () => {
+    await runScheduledReminders(database);
+    return database.read(
+      `SELECT string_agg(v.evaluation_id || ':' || (v.released_at IS NOT NULL) || ':' || (v.evaluator_id='${ids.teacherId}'), ',')
+         FROM evaluation_revisions v
+        WHERE v.class_id='${classId}' AND v.disposition='missing'`,
     );
-  await learner();
+  };
+  learner();
   assert.ok([403, 404].includes((await setRule(true, 0)).response.status));
   assert.ok(
     [403, 404].includes(
@@ -299,57 +337,38 @@ export async function exerciseReturnsAndKeys({
       ).response.status,
     ),
   );
-  await teacher();
+  teacher();
   const older = await assign('older');
   const reopened = await assign('reopened');
   const answered = await assign('answered');
   const absent = await assign('absent');
-  passDue(older.assignmentId);
+  await passDue(older);
   const turnedOn = await setRule(true, 1);
   assert.equal(turnedOn.response.status, 200, JSON.stringify(turnedOn.error));
   assert.equal(turnedOn.data?.active, true);
-  assert.equal(record(), 0);
-  // Backdate the choice so the next work falls due after it.
-  sql(
-    `UPDATE class_missing_work_rules SET since=now()-interval '100 minutes' WHERE class_id='${classId}'`,
-  );
-  await learner();
+  learner();
   assert.equal(
     (await submit(answered.assignmentId, 'Answered')).response.status,
     201,
   );
-  await teacher();
-  for (const work of [reopened, answered, absent]) {
-    passDue(work.assignmentId, 1);
-    sql(
-      `ALTER TABLE assignment_revisions DISABLE TRIGGER USER;
-       UPDATE assignment_revisions SET due_at=now()-interval '61 minutes' WHERE assignment_id='${work.assignmentId}';
-       ALTER TABLE assignment_revisions ENABLE TRIGGER USER;`,
-    );
-  }
+  await passDue(reopened, answered, absent);
   assert.equal(
     (await reopen(reopened.evaluationId, undefined, 'extend-work', until))
       .response.status,
     200,
   );
+  // The rule waits its hour. Without the wait, only work that fell due after
+  // the rule was turned on counts, and changing the wait keeps that moment.
+  assert.equal(await missing(), '');
+  assert.equal((await setRule(true, 0)).data?.active, true);
   // Nothing is recorded in the name of someone who left the Class.
-  sql(
-    `UPDATE class_staff_assignments SET valid_to=now()-interval '1 minute' WHERE class_id='${classId}' AND person_id='${ids.teacherId}'`,
-  );
-  assert.equal(record(), 0);
-  sql(
-    `UPDATE class_staff_assignments SET valid_to=NULL WHERE class_id='${classId}' AND person_id='${ids.teacherId}'`,
-  );
-  assert.equal(record(), 1);
-  assert.equal(record(), 0);
-  assert.equal(
-    sql(
-      `SELECT string_agg(e.id || ':' || v.disposition || ':' || (v.released_at IS NOT NULL) || ':' || (v.evaluator_id='${ids.teacherId}'), ',')
-         FROM evaluation_revisions v JOIN evaluations e ON e.id=v.evaluation_id
-        WHERE e.id IN ('${older.evaluationId}','${reopened.evaluationId}','${answered.evaluationId}','${absent.evaluationId}')`,
-    ),
-    `${absent.evaluationId}:missing:true:true`,
-  );
+  await offboardTeacher();
+  assert.equal(await missing(), '');
+  const roleAssignmentId = await reappointTeacher();
+  const recorded = `${absent.evaluationId}:true:true`;
+  assert.equal(await missing(), recorded);
+  assert.equal(await missing(), recorded);
+  teacher();
   assert.equal((await setRule(false, 1)).data?.active, false);
 
   // --- Scoring from the key ---------------------------------------------
@@ -368,6 +387,7 @@ export async function exerciseReturnsAndKeys({
     ['single_choice', '', options, 'o1', null],
     ['text', 'Two', undefined, 'Two', null],
   ] as const;
+  school();
   const itemVersionIds: string[] = [];
   for (const [index, [kind, answer, choices]] of questions.entries()) {
     const item = await client.POST(
@@ -406,6 +426,7 @@ export async function exerciseReturnsAndKeys({
   await client.POST('/api/v1/assessment-versions/{versionId}/publish', {
     params: { path: { versionId } },
   });
+  teacher();
   const administration = await client.POST(
     '/api/v1/classes/{classId}/assessment-administrations',
     {
@@ -432,7 +453,7 @@ export async function exerciseReturnsAndKeys({
       params: { path: { administrationId } },
       body: {
         scorerId: ids.teacherId,
-        roleAssignmentId: ids.roleAssignmentId,
+        roleAssignmentId,
         validFrom: inHours(-1),
         validTo: inHours(1),
         idempotencyKey: 'keyed-scorer',
@@ -446,7 +467,7 @@ export async function exerciseReturnsAndKeys({
       { params: { path: { scoringAssignmentId: id } } },
     );
 
-  await learner();
+  learner();
   const attempt = await client.POST(
     '/api/v1/assessment-administrations/{administrationId}/attempts',
     {
@@ -491,7 +512,7 @@ export async function exerciseReturnsAndKeys({
   assert.equal(await openAssessment(), undefined);
   assert.ok([403, 404].includes((await scoreKeys()).response.status));
 
-  await teacher();
+  teacher();
   assert.ok(
     [403, 404].includes((await scoreKeys(randomUUID())).response.status),
   );

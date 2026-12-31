@@ -1378,9 +1378,9 @@
     {
       "path": "apps/api/tests/integration/learning-journeys.test.ts",
       "layer": "business_workflow",
-      "rawWriteBaseline": 26,
+      "rawWriteBaseline": 0,
       "ownHarness": false,
-      "note": "support/returns-and-keys-journey.ts moves due times into the past, ends a teaching assignment and widens a guardian authority with labelled checkpoints: no operation backdates work."
+      "note": "support/returns-and-keys-journey.ts waits for due times that a teacher brought forward, and runs the scheduled pass with its worker role. The question bank id is read back: no operation lists banks."
     },
     {
       "path": "apps/api/tests/integration/organization-journeys.test.ts",
