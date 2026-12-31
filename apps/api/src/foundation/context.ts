@@ -160,28 +160,31 @@ export function projectWorkspace(
   rows: WorkspaceRow[],
   selection?: string | RequestSelection,
 ): { workspace: Workspace; organizations: OrganizationChoice[] } {
-  const organizations = unique(
-    rows.map((row) => {
-      const own = rows.filter(
-        (item) => item.organization_id === row.organization_id,
-      );
-      const may = (permission: string) =>
-        own.some((item) => item.permission_code === permission);
-      return {
-        organizationId: row.organization_id,
-        name: row.organization_name,
-        roles: [...new Set(own.map((item) => item.role_code))],
-        experiences: [
-          ...(may('read_learner') ? (['learner'] as const) : []),
-          ...(may('guardian_relationship') ? (['family'] as const) : []),
-        ],
-        operationIds: [
-          ...new Set(own.flatMap((item) => item.operation_id ?? [])),
-        ],
-      };
-    }),
-    'organizationId',
-  );
+  // One pass over the rows: a broad administrator has thousands of them, and
+  // this runs on every request. Organizations keep the order they first appear.
+  const byOrganization = new Map<string, WorkspaceRow[]>();
+  for (const row of rows) {
+    const own = byOrganization.get(row.organization_id);
+    if (own) own.push(row);
+    else byOrganization.set(row.organization_id, [row]);
+  }
+  const organizations = [...byOrganization].map(([organizationId, own]) => {
+    const permissions = new Set(own.map((item) => item.permission_code));
+    return {
+      organizationId,
+      name: (own[0] as WorkspaceRow).organization_name,
+      roles: [...new Set(own.map((item) => item.role_code))],
+      experiences: [
+        ...(permissions.has('read_learner') ? (['learner'] as const) : []),
+        ...(permissions.has('guardian_relationship')
+          ? (['family'] as const)
+          : []),
+      ],
+      operationIds: [
+        ...new Set(own.flatMap((item) => item.operation_id ?? [])),
+      ],
+    };
+  });
   // An actor with no workspace at all (a learner or guardian without a staff
   // role) has nothing to select: workspace headers are then ignored and
   // participant reads stay authorized by the database. An actor with any

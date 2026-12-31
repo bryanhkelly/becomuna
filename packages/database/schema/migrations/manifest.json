@@ -2922,6 +2922,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0286-finish-launch-and-retire-room and recorded its artifact checksum",
       "skippedMessage": "skipped 0286-finish-launch-and-retire-room; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0287-read-lookup-indexes",
+      "sql": "0287-read-lookup-indexes.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "0c759b42dff41acc874d6c6b85a2133582443cf00a7ab36069286efb8848853f",
+      "artifact": "../forward/0287-read-lookup-indexes.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0287-read-lookup-indexes and recorded its artifact checksum",
+      "skippedMessage": "skipped 0287-read-lookup-indexes; recorded checksum matches the forward artifact"
     }
   ]
 }

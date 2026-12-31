@@ -861,6 +861,9 @@ WHERE extname = 'btree_gist';
     # Forward 0261 finds whether an organization has issued any award. The index
     # is on an expression, which the shared pattern reads up to its first ")".
     expected_plain.append(signature("on credential_issuances ((COALESCE((snapshot ->> 'issuerOrganizationId'::text"))
+    # Forward 0287 finds a person's classes and a class's evaluations.
+    expected_plain.append(signature("on class_enrollments person_id"))
+    expected_plain.append(signature("on evaluations class_id"))
     # Forward 0034 owns six exact derived GIN search indexes; validate them separately.
     expected_search_indexes = {
         "CREATE INDEX shared_search_class_title_idx ON public.classes USING gin (to_tsvector('simple'::regconfig, title))",
