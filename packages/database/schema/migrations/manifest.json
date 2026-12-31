@@ -2914,15 +2914,15 @@
       "skippedMessage": "skipped 0285-curriculum-planned-work; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0286-admission-to-class",
-      "sql": "0286-admission-to-class.sql",
-      "modelSha256": "59cef7d762f18972253ea9c45dd58fe4b74c4e8333ba1e22079ed0b813019027",
-      "schemaSha256": "c8f959e5400b82ca322699aeb1ccf22504ebfac523a476aa31d4027bcc8ec2e6",
-      "artifact": "../forward/0286-admission-to-class.sql",
+      "version": "0288-admission-to-class",
+      "sql": "0288-admission-to-class.sql",
+      "modelSha256": "74b32b000471dd16fe2fa567ee82357866bcf5d785d338816be71859a0eb662a",
+      "schemaSha256": "77ed450e55ba7140dc07bdf403fdbdb3cdbc1967510c5e20251e68ca2adb1cac",
+      "artifact": "../forward/0288-admission-to-class.sql",
       "recordChecksums": true,
       "releaseFirst": true,
-      "appliedMessage": "applied 0286-admission-to-class and recorded its artifact checksum",
-      "skippedMessage": "skipped 0286-admission-to-class; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0288-admission-to-class and recorded its artifact checksum",
+      "skippedMessage": "skipped 0288-admission-to-class; recorded checksum matches the forward artifact"
     }
   ]
 }

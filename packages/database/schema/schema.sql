@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 59cef7d762f18972253ea9c45dd58fe4b74c4e8333ba1e22079ed0b813019027
+-- SHA256: 74b32b000471dd16fe2fa567ee82357866bcf5d785d338816be71859a0eb662a
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -125176,8 +125176,8 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.publish_curriculum_assessments(uuid,text
   becomuna_auth.add_class_planned_assignments(uuid,text,uuid,uuid[]),
   becomuna_auth.apply_planned_grading(uuid,text,uuid,uuid,uuid) TO becomuna_app;
 
--- forward/0286-admission-to-class.sql
--- 0286-admission-to-class: what stood between an adult applicant and the first
+-- forward/0288-admission-to-class.sql
+-- 0288-admission-to-class: what stood between an adult applicant and the first
 -- day of class.
 -- 1. A program that takes applications can be found and applied to, also when
 --    it carries no credit and its classes are open to admitted people only.

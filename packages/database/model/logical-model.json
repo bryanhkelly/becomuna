@@ -54711,7 +54711,7 @@
     "enrollment_deferrals": {
       "domain": "03 LMS and participation",
       "meaning": "An offer or enrollment put off to a later date",
-      "introduced_by_forward": "0286-admission-to-class.sql",
+      "introduced_by_forward": "0288-admission-to-class.sql",
       "columns": [
         {
           "name": "id",
