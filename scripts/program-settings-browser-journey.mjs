@@ -69,11 +69,11 @@ export async function programSettingsJourney({
   await capture(leaderPage, 'program-sites');
   await leaderMain.getByRole('button', { name: 'Save sites' }).click();
   await leaderMain.getByText('Sites saved.').waitFor();
-  assert.equal(
-    await leaderMain.getByRole('tab', { name: 'Seats by grade' }).count(),
-    0,
-    'seats need enrollment authority',
-  );
+  // The leader of the program's only site also manages its seats.
+  await leaderMain.getByRole('tab', { name: 'Seats by grade' }).click();
+  await leaderMain
+    .getByRole('textbox', { name: /^Grades and seats/ })
+    .waitFor();
 
   await registrarPage.goto(`${webUrl}/deployments/${deploymentId}`);
   await registrarMain.getByRole('tab', { name: 'Seats by grade' }).click();

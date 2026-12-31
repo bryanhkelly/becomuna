@@ -1,0 +1,265 @@
+{
+  "schemaVersion": "curriculum-plan/v1",
+  "packageKey": "example-air-quality",
+  "revision": 1,
+  "title": "Example: Air quality basics",
+  "modules": [
+    {
+      "key": "m1-know-your-air",
+      "title": "Know your air",
+      "lessonKeys": ["m1-l1-read-the-aqi", "m1-l2-smoke-day-plan"]
+    }
+  ],
+  "lessons": [
+    {
+      "key": "m1-l1-read-the-aqi",
+      "title": "Read the Air Quality Index",
+      "objectives": [
+        "Find today's Air Quality Index for a Hayward ZIP code",
+        "Explain what the index color means for one group that is more sensitive to air pollution"
+      ],
+      "assetKeys": ["m1-l1-reading", "m1-l1-worksheet", "m1-l1-video"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: What the index tells you",
+          "kind": "reading",
+          "assetKeys": ["m1-l1-reading"],
+          "instructions": "Read the page, then find the color for an index of 120."
+        },
+        {
+          "key": "watch",
+          "title": "Watch: Air quality explainer",
+          "kind": "video",
+          "assetKeys": ["m1-l1-video"]
+        },
+        {
+          "key": "web-video",
+          "title": "Watch on the web: DIY air cleaner",
+          "kind": "other",
+          "assetKeys": [],
+          "link": "https://www.youtube.com/watch?v=x8fcyfPhbjc",
+          "instructions": "Watch the first five minutes. Write down the parts you would need."
+        },
+        {
+          "key": "practice",
+          "title": "Practice: Check the air where you live",
+          "kind": "practice",
+          "assetKeys": ["m1-l1-worksheet"],
+          "instructions": "Fill in the worksheet for the place where you live."
+        }
+      ],
+      "teacherGuide": "60 minutes. Welcome and introductions (10). Read together (15). Pairs look up their own ZIP code and fill in the worksheet (25). Share one thing each person will tell a neighbor (10). Bring printed worksheets in case phones are not available.",
+      "assessments": [
+        {
+          "key": "index-check",
+          "title": "Quiz: Read the index",
+          "purpose": "assessed",
+          "questions": [
+            {
+              "key": "hazardous-from",
+              "kind": "numeric",
+              "prompt": "At what index number does the hazardous range start?",
+              "answer": 301,
+              "points": 2
+            },
+            {
+              "key": "color-120",
+              "kind": "single_choice",
+              "prompt": "The index is 120. Which color is that?",
+              "choices": [
+                {
+                  "key": "green",
+                  "text": "Green"
+                },
+                {
+                  "key": "yellow",
+                  "text": "Yellow"
+                },
+                {
+                  "key": "orange",
+                  "text": "Orange"
+                },
+                {
+                  "key": "red",
+                  "text": "Red"
+                }
+              ],
+              "answer": "orange",
+              "points": 2
+            },
+            {
+              "key": "who-first",
+              "kind": "multiple_choice",
+              "prompt": "Who should be careful first when the index is orange?",
+              "instructions": "Choose every correct answer.",
+              "choices": [
+                {
+                  "key": "asthma",
+                  "text": "People with asthma"
+                },
+                {
+                  "key": "older",
+                  "text": "Older adults"
+                },
+                {
+                  "key": "nobody",
+                  "text": "Nobody"
+                }
+              ],
+              "answer": ["asthma", "older"],
+              "points": 2
+            },
+            {
+              "key": "higher-is-worse",
+              "kind": "true_false",
+              "prompt": "A higher number means dirtier air.",
+              "answer": true,
+              "points": 1
+            },
+            {
+              "key": "tell-a-neighbor",
+              "kind": "long_text",
+              "prompt": "The index is 160 today. What would you tell a neighbor who has asthma?",
+              "answer": "Stay indoors, close the windows, and follow their care plan.",
+              "criteria": "3 points: names one thing to do and why. 1 to 2 points: names one thing to do. 0 points: no action.",
+              "points": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "m1-l2-smoke-day-plan",
+      "title": "Make a smoke-day plan",
+      "objectives": ["Write a one-page plan for a household on a smoky day"],
+      "assetKeys": ["m1-l2-plan-template"],
+      "activities": [
+        {
+          "key": "discuss",
+          "title": "Discuss: Who needs help first on a smoky day?",
+          "kind": "discussion",
+          "assetKeys": [],
+          "instructions": "Think of your home and your street. Who would feel the smoke first?"
+        },
+        {
+          "key": "project",
+          "title": "Project: Our smoke-day plan",
+          "kind": "project",
+          "assetKeys": ["m1-l2-plan-template"],
+          "instructions": "Fill in the plan with the people you live with."
+        }
+      ],
+      "teacherGuide": "60 minutes. Discussion (15). Each person fills in the plan (30). Two volunteers share theirs (10). Close (5). Do not ask anyone to share health details.",
+      "assignments": [
+        {
+          "key": "household-plan",
+          "title": "Hand in your smoke-day plan",
+          "instructions": "Finish the smoke-day plan for your home. Write it here or attach a photo of the page. Leave out names and health details.",
+          "points": 20,
+          "gradeCategory": "plan",
+          "rubric": [
+            {
+              "title": "Where we get the index",
+              "description": "Names one place to check the air and when to check it.",
+              "points": 5
+            },
+            {
+              "title": "What we do on a smoky day",
+              "description": "Lists at least three steps, in order.",
+              "points": 10
+            },
+            {
+              "title": "Who may need help",
+              "description": "Says who to check on first, without health details.",
+              "points": 5
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "key": "m1-l1-reading",
+      "title": "What the Air Quality Index tells you",
+      "kind": "reading"
+    },
+    {
+      "key": "m1-l1-video",
+      "title": "Air quality explainer video",
+      "kind": "video"
+    },
+    {
+      "key": "m1-l1-worksheet",
+      "title": "Check the air where you live",
+      "kind": "activity"
+    },
+    {
+      "key": "m1-l2-plan-template",
+      "title": "Household smoke-day plan",
+      "kind": "activity"
+    }
+  ],
+  "courses": [
+    {
+      "key": "air-quality-basics",
+      "title": "Example: Air quality basics",
+      "moduleKeys": ["m1-know-your-air"],
+      "grading": {
+        "method": "weighted_categories",
+        "categories": [
+          {
+            "key": "quizzes",
+            "name": "Quizzes",
+            "weight": 40,
+            "kinds": ["assessment"]
+          },
+          {
+            "key": "plan",
+            "name": "Smoke-day plan",
+            "weight": 60
+          }
+        ],
+        "missing": "zero",
+        "missingGraceDays": 7,
+        "bands": [
+          {
+            "label": "Complete",
+            "minPercent": 70
+          },
+          {
+            "label": "Not yet",
+            "minPercent": 0
+          }
+        ]
+      },
+      "deliveryPlans": [
+        {
+          "key": "onsite",
+          "mode": "onsite",
+          "sessions": [
+            {
+              "key": "s1",
+              "title": "Session 1: Read the air",
+              "minutes": 60,
+              "lessonKeys": ["m1-l1-read-the-aqi"]
+            },
+            {
+              "key": "s2",
+              "title": "Session 2: Plan for smoke",
+              "minutes": 60,
+              "lessonKeys": ["m1-l2-smoke-day-plan"]
+            }
+          ],
+          "requiredAssetKeys": [
+            "m1-l1-reading",
+            "m1-l1-worksheet",
+            "m1-l2-plan-template"
+          ],
+          "optionalAssetKeys": ["m1-l1-video"]
+        }
+      ]
+    }
+  ]
+}

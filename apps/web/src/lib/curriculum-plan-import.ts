@@ -2,6 +2,14 @@ import type { paths } from '@becomuna/sdk';
 import type { createApi } from './api.js';
 import { ApiRequestError, unwrap } from './api-error.js';
 import {
+  contentBatches,
+  contentBatchMaximumBytes,
+  contentBatchMaximumFiles,
+  contentFileMaximumBytes,
+  contentTypes,
+  type CurriculumPackage,
+} from './curriculum-package.js';
+import {
   fileSha256,
   uploadDocument,
   type UploadTarget,
@@ -12,41 +20,9 @@ type OrganizationHeaders = { 'x-becomuna-organization'?: string };
 
 export type CurriculumPlanImport =
   paths['/api/v1/curriculum/plan-imports/{importId}']['get']['responses'][200]['content']['application/json'];
+export type CurriculumPlanCheck =
+  paths['/api/v1/curriculum/plan-checks']['post']['responses'][200]['content']['application/json'];
 export type PlannedContent = CurriculumPlanImport['content'][number];
-
-/** The API's limits for one content batch. */
-export const contentBatchMaximumFiles = 20;
-export const contentBatchMaximumBytes = 200 * 1024 * 1024;
-export const contentFileMaximumBytes = 100 * 1024 * 1024;
-
-const contentTypes: Readonly<Record<string, readonly string[]>> = {
-  reading: ['application/pdf', 'text/plain', 'text/html'],
-  guide: ['application/pdf', 'text/plain', 'text/html'],
-  transcript: ['application/pdf', 'text/plain', 'text/html'],
-  assessment: ['application/pdf', 'text/plain', 'text/html'],
-  captions: ['text/vtt', 'text/plain'],
-  presentation: [
-    'application/pdf',
-    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  ],
-  image: ['image/png', 'image/jpeg', 'image/webp'],
-  video: ['video/mp4', 'video/webm'],
-  audio: ['audio/mpeg', 'audio/mp4', 'audio/webm'],
-  activity: [
-    'application/pdf',
-    'text/plain',
-    'text/html',
-    'image/png',
-    'image/jpeg',
-  ],
-  other: [
-    'application/pdf',
-    'text/plain',
-    'text/html',
-    'image/png',
-    'image/jpeg',
-  ],
-};
 
 const contentDescriptions: Readonly<Record<string, string>> = {
   video: 'An MP4 or WebM video up to 100 MB.',
@@ -72,6 +48,19 @@ export const contentStates = {
   rights_lapsed: { label: 'Rights not current', tone: 'attention' },
   placement_missing: { label: 'Missing from a lesson', tone: 'attention' },
 } as const;
+
+export const deliveryModes: Record<string, string> = {
+  onsite: 'On site',
+  online_live: 'Live online',
+  self_paced: 'Self-paced',
+  blended: 'Blended',
+  facilitated: 'Facilitated',
+};
+
+/** An import can be taken back until one of its courses leaves draft. */
+export function canDiscard(plan: CurriculumPlanImport) {
+  return plan.courses.every((course) => course.state === 'draft');
+}
 
 export type ImportedCourse = CurriculumPlanImport['courses'][number];
 type Blocker = ImportedCourse['release']['blockers'][number];
@@ -168,9 +157,14 @@ async function grantRights(
 export async function importCurriculumPlan(
   client: Client,
   headers: OrganizationHeaders,
-  input: { operationId: string; assetId: string },
+  input: {
+    operationId: string;
+    assetId: string;
+    /** Planned files that come with this plan, not from the revision before. */
+    replacedAssetKeys?: readonly string[];
+  },
 ) {
-  const { operationId, assetId } = input;
+  const { operationId, assetId, replacedAssetKeys } = input;
   const rightsGrantId = await grantRights(
     client,
     headers,
@@ -181,13 +175,23 @@ export async function importCurriculumPlan(
     return unwrap(
       await client.POST('/api/v1/curriculum/plan-imports', {
         headers,
-        body: { operationId, uploadId: assetId, rightsGrantId },
+        body: {
+          operationId,
+          uploadId: assetId,
+          rightsGrantId,
+          ...(replacedAssetKeys?.length
+            ? { replacedAssetKeys: [...replacedAssetKeys] }
+            : {}),
+        },
       }),
     );
   } catch (error) {
-    if (error instanceof ApiRequestError && error.body?.code === 'conflict') {
+    if (
+      error instanceof ApiRequestError &&
+      ['conflict', 'conflict_revision'].includes(error.body?.code ?? '')
+    ) {
       throw new Error(
-        'A plan with this package key is already imported. Open it below, or give the new plan its own package key.',
+        'Someone imported this plan, or another revision of it, after it was checked. Choose the file again to see what to do.',
       );
     }
     throw error;
@@ -277,4 +281,98 @@ export async function loadCurriculumContent(
       },
     ),
   );
+}
+
+/** Everything that would stop this plan from being imported, before it is. */
+export async function checkCurriculumPlan(
+  client: Client,
+  headers: OrganizationHeaders,
+  input: { operationId: string; plan: Record<string, unknown> },
+) {
+  return unwrap(
+    await client.POST('/api/v1/curriculum/plan-checks', {
+      headers,
+      body: input,
+    }),
+  );
+}
+
+/**
+ * Import a checked package: its plan, unless that is already imported, then
+ * every file it brings that is still to be loaded, a batch at a time. A retry
+ * with the same attempt continues where the last one stopped.
+ */
+export async function importCurriculumPackage(
+  client: Client,
+  headers: OrganizationHeaders,
+  input: {
+    operationId: string;
+    source: CurriculumPackage;
+    /** The import to continue, when this exact plan is already imported. */
+    importId: string | null;
+    attemptId: string;
+    transfer: (target: UploadTarget, file: Blob) => Promise<void>;
+    onStep?: (message: string) => void;
+    onImported?: (importId: string) => void;
+  },
+) {
+  const { operationId, source, attemptId, transfer, onStep } = input;
+  let importId = input.importId;
+  if (!importId) {
+    onStep?.('Uploading and checking the plan.');
+    const uploaded = await uploadDocument(client, headers, {
+      operationId,
+      file: source.planFile,
+      idempotencyKey: `curriculum-package-${attemptId}`,
+      purpose: {},
+      scans: true,
+      transfer,
+    });
+    if (!uploaded.assetId) throw new Error('The plan was not activated.');
+    onStep?.('Creating the course drafts.');
+    ({ importId } = await importCurriculumPlan(client, headers, {
+      operationId,
+      assetId: uploaded.assetId,
+      replacedAssetKeys: source.files.map((file) => file.assetKey),
+    }));
+  }
+  input.onImported?.(importId);
+  if (source.files.length === 0) return { importId, loaded: 0, skipped: 0 };
+  const plan = unwrap(
+    await client.GET('/api/v1/curriculum/plan-imports/{importId}', {
+      headers,
+      params: { path: { importId }, query: { operationId } },
+    }),
+  );
+  const items = new Map(plan.content.map((item) => [item.assetKey, item]));
+  const waiting = source.files.flatMap((file, index) => {
+    const item = items.get(file.assetKey);
+    return item?.loadable ? [{ file, index, item, size: file.size }] : [];
+  });
+  const batches = contentBatches(waiting);
+  for (const [number, batch] of batches.entries()) {
+    const selection = [];
+    for (const { file, item } of batch) {
+      selection.push({ item, file: await file.read() });
+    }
+    await loadCurriculumContent(client, headers, {
+      operationId,
+      plan,
+      selection,
+      // The file it starts with names a batch, so a retry repeats it exactly.
+      batchId: `${attemptId}-${batch[0]!.index}`,
+      transfer,
+      onStep: (message) =>
+        onStep?.(
+          batches.length > 1
+            ? `Batch ${number + 1} of ${batches.length}. ${message}`
+            : message,
+        ),
+    });
+  }
+  return {
+    importId,
+    loaded: waiting.length,
+    skipped: source.files.length - waiting.length,
+  };
 }

@@ -6,6 +6,22 @@ export function nextIncompleteActivity(
   return activities.find((activity) => activity.completedAt === null);
 }
 
+/**
+ * Activities in lesson and activity order, with units as the API lists them.
+ * Needed until migration 0282 makes the API list them in course order.
+ */
+export function inLessonOrder(
+  activities: readonly CurriculumActivity[],
+): CurriculumActivity[] {
+  const units = [...new Set(activities.map((activity) => activity.unitId))];
+  return [...activities].sort(
+    (a, b) =>
+      units.indexOf(a.unitId) - units.indexOf(b.unitId) ||
+      a.lessonPosition - b.lessonPosition ||
+      a.activityPosition - b.activityPosition,
+  );
+}
+
 /** A deep link may select only an activity returned in the authorized read. */
 export function selectCurriculumActivity(
   activities: readonly CurriculumActivity[],

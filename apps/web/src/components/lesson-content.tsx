@@ -6,6 +6,7 @@ import {
   Panel,
   QueryState,
   Stack,
+  Link as TextLink,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
@@ -13,6 +14,8 @@ import { readableCode } from '../lib/person-record.js';
 import { queryView } from '../lib/page-state.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { CoursePlannedWorkPanels } from './course-planned-work.js';
+import { SessionPlans } from './lesson-session-plans.js';
 import { OperationForm, formText } from './operation-form.js';
 
 function useLessonContent(courseVersionId: string) {
@@ -28,14 +31,21 @@ function useLessonContent(courseVersionId: string) {
       ),
   );
 }
-type Lesson = NonNullable<
-  ReturnType<typeof useLessonContent>['data']
->['items'][number];
+type LessonContent = NonNullable<ReturnType<typeof useLessonContent>['data']>;
+type Lesson = LessonContent['items'][number];
 
 const tooLong = (value: unknown) =>
   formText(value).trim().length > 20_000
     ? 'Use 20,000 characters or fewer.'
     : undefined;
+
+const linkProblem = (value: unknown) => {
+  const link = formText(value).trim();
+  return link && (link.length > 2_000 || !/^https:\/\/[^\s<>"]+$/.test(link))
+    ? 'Enter a full web address that starts with https://.'
+    : undefined;
+};
+const linkField = (activityId: string) => `${activityId}-link`;
 
 function LessonForm({
   lesson,
@@ -53,14 +63,24 @@ function LessonForm({
       compact
       draftKey={lesson.lessonId}
       fields={[
-        ...lesson.activities.map((activity) => ({
-          name: activity.activityId,
-          label: `${activity.title} (${readableCode(activity.kind)}): instructions`,
-          description: 'Learners read this.',
-          type: 'textarea' as const,
-          initialValue: activity.instructions ?? '',
-          validate: tooLong,
-        })),
+        ...lesson.activities.flatMap((activity) => [
+          {
+            name: activity.activityId,
+            label: `${activity.title} (${readableCode(activity.kind)}): instructions`,
+            description: 'Learners read this.',
+            type: 'textarea' as const,
+            initialValue: activity.instructions ?? '',
+            validate: tooLong,
+          },
+          {
+            name: linkField(activity.activityId),
+            label: `${activity.title}: link`,
+            description: 'A web page or video for learners to open. Optional.',
+            type: 'text' as const,
+            initialValue: activity.link ?? '',
+            validate: linkProblem,
+          },
+        ]),
         {
           name: 'teacherGuide',
           label: 'Teacher guide',
@@ -86,6 +106,9 @@ function LessonForm({
                 activityId: activity.activityId,
                 instructions:
                   formText(values[activity.activityId]).trim() || null,
+                link:
+                  formText(values[linkField(activity.activityId)]).trim() ||
+                  null,
               })),
             },
           }),
@@ -115,8 +138,13 @@ function Lessons({
         {writing && query.data && !editable ? (
           <Notice tone="info">
             This version is approved or published, so its lessons stay as they
-            are. Make a new version to change them.
+            are. To change an imported course, import the next revision of its
+            plan.
           </Notice>
+        ) : null}
+        {query.data ? <SessionPlans content={query.data} /> : null}
+        {writing ? (
+          <CoursePlannedWorkPanels courseVersionId={courseVersionId} />
         ) : null}
         {query.data?.items.map((lesson) => (
           <Panel
@@ -132,12 +160,26 @@ function Lessons({
               />
             ) : (
               <Stack>
+                {lesson.objectives.length ? (
+                  <section>
+                    <h4>Objectives</h4>
+                    <ul>
+                      {lesson.objectives.map((objective, index) => (
+                        <li key={index}>{objective}</li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
                 {lesson.activities.map((activity) => (
                   <section key={activity.activityId}>
                     <h4>{activity.title}</h4>
                     <p className="prompt-block">
-                      {activity.instructions ?? 'No instructions.'}
+                      {activity.instructions ??
+                        (activity.link ? '' : 'No instructions.')}
                     </p>
+                    {activity.link ? (
+                      <TextLink href={activity.link}>{activity.link}</TextLink>
+                    ) : null}
                   </section>
                 ))}
                 <section>
@@ -179,7 +221,7 @@ export function LessonContentDrawer({
       open={version !== null}
       size="wide"
       title="Lessons"
-      description={`Instructions and teacher guides of version ${version?.revision ?? ''}.`}
+      description={`Sessions, objectives, instructions and teacher guides of version ${version?.revision ?? ''}.`}
       onClose={onClose}
     >
       {version ? (

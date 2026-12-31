@@ -1,5 +1,8 @@
 import { previewCurriculumContentBatch } from './curriculum-import-preview.js';
-import { validateCurriculumPlan } from './curriculum-plan.js';
+import {
+  CurriculumPlanProblems,
+  reviewCurriculumPlan,
+} from './curriculum-plan.js';
 import { compileCurriculumScaffold } from './curriculum-scaffold.js';
 
 // Dependency contract: assembled by the application, never a private
@@ -29,7 +32,8 @@ export async function prepareManagedCurriculumScaffold(
     operationId,
     uploadId,
   );
-  const plan = validateCurriculumPlan(source.data);
+  const { plan, problems } = reviewCurriculumPlan(source.data);
+  if (!plan || problems.length) throw new CurriculumPlanProblems(problems);
   const compiled = compileCurriculumScaffold(plan, source.organizationId);
   return {
     sourceAssetId: source.assetId,

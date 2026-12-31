@@ -5677,7 +5677,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The lessons of a course version with their instructions and teacher guides. For its authors and for current staff of a class that uses it. Learners never receive the guides. */
+        /** @description The lessons of a course version with their instructions, links and teacher guides, and, when the course was imported from a plan, the objectives of each lesson and the sessions planned for each way of delivering the course. For its authors and for current staff of a class that uses it. Learners never receive the guides, objectives or session plans. */
         get: operations["listCourseLessonContent"];
         put?: never;
         post?: never;
@@ -5695,9 +5695,69 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Saves the instructions of the named activities and the teacher guide of one lesson, while its course version is a draft nobody has approved. Empty text removes it. */
+        /** @description Saves the instructions and links of the named activities and the teacher guide of one lesson, while its course version is a draft nobody has approved. Empty text removes it; a link left out stays as it is. */
         put: operations["writeLessonContent"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/curriculum/versions/{courseVersionId}/planned-work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The assignments, assessments and grading a course plans
+         * @description What the imported plan of a course version calls for: the assignments of each lesson with their rubrics, its assessments with every question and answer key, and the grading rules it recommends. Lessons without planned work are left out. Only for the authors of the course; class staff read the planned work of their class instead, without answer keys.
+         */
+        get: operations["getCoursePlannedWork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{classId}/planned-work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The work the course of a class plans, and what is set up
+         * @description The assignments and assessments the imported plan of the class’s course calls for, in teaching order, and the grading rules it recommends. An assignment is planned until a teacher adds it to the class; an assessment is given to the class with the usual administration command. For current teachers and graders of the class, and for the staff who set its grading rules. Questions and answer keys are not included.
+         */
+        get: operations["getClassPlannedWork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{classId}/planned-work/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add planned assignments to a class as drafts
+         * @description Creates a draft for each named planned assignment, with its planned title and instructions. A teacher then sets the due date and publishes it; when it is published with the planned points, the planned rubric is put on it. An assignment the class already has stays as it is, so the request can be repeated.
+         */
+        post: operations["addClassPlannedAssignments"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13629,9 +13689,29 @@ export interface paths {
         put?: never;
         /**
          * Import a curriculum plan as private course drafts
-         * @description Reads an activated curriculum-plan/v1 JSON upload whose instruction rights are granted, validates all of it, and creates its courses, units, lessons and activities as drafts in one transaction. Importing the same file again returns the original import; a different plan with the same package key is a conflict. First revision only. An imported course can be published once it is ready and its content is reviewed.
+         * @description Reads an activated curriculum-plan/v1 JSON upload whose instruction rights are granted, validates all of it, and creates its courses, units, lessons and activities as drafts in one transaction, with any activity instructions, links and teacher guides the plan holds. A refused plan names every problem found. Importing the same file again returns the original import. A plan with the same package key and the next revision becomes a new draft version of the same courses once a course of the revision before is published; published versions and the classes that use them stay as they are. Files the new revision still plans are carried over, except the asset keys named in replacedAssetKeys, which are to be loaded again. Any other plan with the same package key is a conflict. An imported course can be published once it is ready and its content is reviewed.
          */
         post: operations["importCurriculumPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/curriculum/plan-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a curriculum plan before importing it
+         * @description Finds everything an import of this curriculum-plan/v1 plan would refuse, before any file is uploaded, and writes nothing. Lists at most 200 problems and 200 warnings; problemCount is the full number. A warning does not stop an import. The disposition is new for a first import, revise when the plan would become a new version of courses already imported, with what it changes, and replay when this exact plan is the newest import, which importId names. Needs the same authority as an import. Files and their rights are checked when they are uploaded.
+         */
+        post: operations["checkCurriculumPlan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13652,6 +13732,26 @@ export interface paths {
         get: operations["getCurriculumPlanImport"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/curriculum/plan-imports/{importId}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard an imported curriculum plan that is still a draft
+         * @description Deletes the draft courses of an import, with any changes made to them, and frees its package key and revision so a corrected plan can be imported. Earlier published versions of the same courses stay. Refused once any course of the import was published, or while anything else uses one of its drafts. The import record, uploaded files and their rights are kept. Discarding it again changes nothing.
+         */
+        post: operations["discardCurriculumPlanImport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -74483,10 +74583,19 @@ export interface operations {
                 content: {
                     "application/json": {
                         editable: boolean;
+                        deliveryPlans: {
+                            mode: string;
+                            sessions: {
+                                title: string;
+                                minutes: number;
+                                lessonIds: string[];
+                            }[];
+                        }[];
                         items: {
                             lessonId: string;
                             unitTitle: string;
                             title: string;
+                            objectives: string[];
                             teacherGuide: string | null;
                             revision: string | null;
                             activities: {
@@ -74494,6 +74603,7 @@ export interface operations {
                                 title: string;
                                 kind: string;
                                 instructions: string | null;
+                                link: string | null;
                             }[];
                         }[];
                     };
@@ -74630,6 +74740,7 @@ export interface operations {
                     activities: {
                         activityId: string;
                         instructions: string | null;
+                        link?: string | null;
                     }[];
                 };
             };
@@ -74643,6 +74754,466 @@ export interface operations {
                 content: {
                     "application/json": {
                         lessonId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getCoursePlannedWork: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                courseVersionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        grading: {
+                            settings: {
+                                /**
+                                 * @description Every point counts the same, or each category counts for its weight.
+                                 * @enum {string}
+                                 */
+                                method: "total_points" | "weighted_categories";
+                                categories: {
+                                    key: string;
+                                    name: string;
+                                    weight: number | null;
+                                    dropLowest: number;
+                                    kinds: ("assignment" | "assessment" | "offline_work" | "participation" | "presentation" | "other")[];
+                                }[];
+                                /**
+                                 * @description Missing work: the teacher decides, counts as zero, counts as missingPercent, or is left out.
+                                 * @enum {string}
+                                 */
+                                missing: "block" | "zero" | "percent" | "exclude";
+                                missingPercent: number | null;
+                                missingGraceDays: number;
+                                /** @enum {string} */
+                                ungraded: "block" | "exclude";
+                                /** @enum {string} */
+                                undated: "block" | "exclude";
+                            };
+                            bands: {
+                                label: string;
+                                minPercent: number;
+                            }[];
+                        } | null;
+                        lessons: {
+                            lessonId: string;
+                            title: string;
+                            assignments: {
+                                title: string;
+                                instructions: string;
+                                points: string;
+                                gradeCategory: string | null;
+                                rubric: {
+                                    title: string;
+                                    description: string | null;
+                                    points: string;
+                                }[];
+                            }[];
+                            assessments: {
+                                title: string;
+                                /** @enum {string} */
+                                purpose: "assessed" | "formative";
+                                points: string;
+                                gradeCategory: string | null;
+                                questions: {
+                                    prompt: string;
+                                    kind: string;
+                                    instructions: string | null;
+                                    options: string[];
+                                    answers: string[];
+                                    criteria: string | null;
+                                    points: string;
+                                }[];
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getClassPlannedWork: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        grading: {
+                            settings: {
+                                /**
+                                 * @description Every point counts the same, or each category counts for its weight.
+                                 * @enum {string}
+                                 */
+                                method: "total_points" | "weighted_categories";
+                                categories: {
+                                    key: string;
+                                    name: string;
+                                    weight: number | null;
+                                    dropLowest: number;
+                                    kinds: ("assignment" | "assessment" | "offline_work" | "participation" | "presentation" | "other")[];
+                                }[];
+                                /**
+                                 * @description Missing work: the teacher decides, counts as zero, counts as missingPercent, or is left out.
+                                 * @enum {string}
+                                 */
+                                missing: "block" | "zero" | "percent" | "exclude";
+                                missingPercent: number | null;
+                                missingGraceDays: number;
+                                /** @enum {string} */
+                                ungraded: "block" | "exclude";
+                                /** @enum {string} */
+                                undated: "block" | "exclude";
+                            };
+                            bands: {
+                                label: string;
+                                minPercent: number;
+                            }[];
+                        } | null;
+                        gradingConfigured: boolean;
+                        assignments: {
+                            assignmentId: string;
+                            lessonTitle: string;
+                            title: string;
+                            instructions: string;
+                            points: string;
+                            gradeCategory: string | null;
+                            rubric: {
+                                title: string;
+                                description: string | null;
+                                points: string;
+                            }[];
+                            /** @enum {string} */
+                            state: "planned" | "draft" | "published" | "closed" | "withdrawn";
+                        }[];
+                        assessments: {
+                            assessmentVersionId: string;
+                            lessonTitle: string;
+                            title: string;
+                            /** @enum {string} */
+                            purpose: "assessed" | "formative";
+                            points: string;
+                            gradeCategory: string | null;
+                            questionCount: number;
+                            administrationCount: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    addClassPlannedAssignments: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    assignmentIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        addedAssignmentIds: string[];
                     };
                 };
             };
@@ -152036,6 +152607,7 @@ export interface operations {
                     operationId: string;
                     uploadId: string;
                     rightsGrantId: string;
+                    replacedAssetKeys?: string[];
                 };
             };
         };
@@ -152049,6 +152621,202 @@ export interface operations {
                     "application/json": {
                         importId: string;
                         replayed: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    checkCurriculumPlan: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    operationId: string;
+                    plan: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        valid: boolean;
+                        problemCount: number;
+                        problems: {
+                            path: string;
+                            message: string;
+                        }[];
+                        warnings: {
+                            path: string;
+                            message: string;
+                        }[];
+                        /** @enum {string} */
+                        disposition: "new" | "revise" | "replay";
+                        /** Format: uuid */
+                        importId: string | null;
+                        changes: {
+                            courses: {
+                                added: string[];
+                                changed: string[];
+                                removed: string[];
+                            };
+                            modules: {
+                                added: string[];
+                                changed: string[];
+                                removed: string[];
+                            };
+                            lessons: {
+                                added: string[];
+                                changed: string[];
+                                removed: string[];
+                            };
+                            assets: {
+                                added: string[];
+                                changed: string[];
+                                removed: string[];
+                            };
+                        } | null;
                     };
                 };
             };
@@ -152222,6 +152990,8 @@ export interface operations {
                             unitCount: number;
                             lessonCount: number;
                             activityCount: number;
+                            assignmentCount: number;
+                            assessmentCount: number;
                             release: {
                                 contentDigest: string;
                                 ready: boolean;
@@ -152316,6 +153086,167 @@ export interface operations {
             };
             /** @description Default Response */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    discardCurriculumPlanImport: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    operationId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        importId: string;
+                        replayed: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

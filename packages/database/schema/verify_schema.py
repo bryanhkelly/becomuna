@@ -810,6 +810,9 @@ WHERE extname = 'btree_gist';
         signature("on site_compliance_documents expires_on where archived_at is null and expires_on is not null"),
         # Forward 0265 lists a student's current emergency contacts in call order.
         signature("on emergency_contacts learner_id operation_id call_order where ended_at is null"),
+        # Forward 0278 finds the audit entries of a class and of a program version.
+        signature("on audit_events ((details -> 'request') ->> 'classId') where action = any (array['set_registration', 'set_class_age_policy'])"),
+        signature("on audit_events ((details -> 'request') ->> 'programVersionId') where object_type = 'program_command' and ((details -> 'request') ->> 'programVersionId') is not null"),
     }
     got_scheduling = {signature(definition) for definition in scheduling_indexes}
     if got_scheduling != expected_scheduling:

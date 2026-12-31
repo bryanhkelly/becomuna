@@ -45,6 +45,7 @@ export function AssignmentAuthoringPanel({
   classId,
   reload,
   initialDraft,
+  plannedPoints,
   assignments,
   onPublished,
 }: {
@@ -53,6 +54,8 @@ export function AssignmentAuthoringPanel({
   assignments: readonly StaffAssignment[];
   reload: () => Promise<void>;
   initialDraft?: StaffAssignment | undefined;
+  /** The points the course plans for this draft. */
+  plannedPoints?: string | undefined;
   onPublished: () => void;
 }) {
   const { client, headers } = useScopedSdk();
@@ -73,7 +76,7 @@ export function AssignmentAuthoringPanel({
     recovered?.instructions ?? started.instructions,
   );
   const [dueAt, setDueAt] = useState(recovered?.dueAt ?? started.dueAt);
-  const [maxPoints, setMaxPoints] = useState('100');
+  const [maxPoints, setMaxPoints] = useState(plannedPoints ?? '100');
   const [draft, setDraft] = useState<
     { assignmentId: string; revisionId: string; revision: number } | undefined
   >(initialDraft);

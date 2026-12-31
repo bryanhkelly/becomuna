@@ -412,8 +412,8 @@ export function fileStore(): {
  * document version. Returns the document and its first version.
  */
 export async function uploadDocument(
-  api: Api,
-  files: ReturnType<typeof fileStore>,
+  api: Pick<Api, 'client'>,
+  files: { serve: (bytes: Uint8Array, contentType: string) => void },
   input: {
     organizationId: string;
     operationId: string;
@@ -473,4 +473,250 @@ export async function uploadDocument(
     documentId: document.data?.documentId ?? '',
     versionId: document.data?.versionId ?? '',
   };
+}
+
+/** Someone signs up and creates a site in a new organization of their own. */
+export async function foundSite(
+  api: Pick<DisposableApi, 'client' | 'credentials'>,
+  mailbox: ReturnType<typeof accountMailbox>,
+  input: { email: string; siteName: string },
+) {
+  api.credentials.replace('');
+  const sent = await api.client.POST('/api/v1/site-signups', {
+    body: {
+      ...input,
+      givenName: 'Ada',
+      familyName: 'Lovelace',
+      timezone: 'America/New_York',
+      siteKind: 'physical',
+    },
+  });
+  ok('site signup', sent, 202);
+  const challengeId = sent.data?.challengeId ?? '';
+  const created = await api.client.POST(
+    '/api/v1/site-signups/{challengeId}/completion',
+    {
+      params: { path: { challengeId } },
+      body: {
+        email: input.email,
+        code: await mailbox.codeFor(challengeId),
+        accessCode: 'Site-Founder-2026!',
+      },
+    },
+  );
+  ok('site signup completion', created, 201);
+  assert.ok(created.data);
+  const { credential, personId, site } = created.data;
+  return {
+    credential: credential ?? '',
+    personId,
+    organizationId: site.organizationId,
+    operationId: site.operationId,
+    siteId: site.siteId,
+  };
+}
+
+/** A site asks to launch, and a platform operator approves it. */
+export async function approveLaunch(
+  api: Pick<DisposableApi, 'client' | 'credentials'>,
+  site: Awaited<ReturnType<typeof foundSite>>,
+  operator: { credential: string },
+): Promise<void> {
+  const { organizationId, operationId, siteId } = site;
+  api.credentials.replace(site.credential);
+  const asked = await api.client.POST(
+    '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launch-approval/requests',
+    {
+      headers: contextHeaders(organizationId),
+      params: { path: { organizationId, operationId, siteId } },
+      body: { idempotencyKey: `launch-request-${siteId}` },
+    },
+  );
+  ok('launch request', asked, 200);
+  api.credentials.replace(operator.credential);
+  const decided = await api.client.POST(
+    '/api/v1/platform/launch-approvals/{applicationId}/decision',
+    {
+      params: { path: { applicationId: asked.data?.applicationId ?? '' } },
+      body: {
+        decision: 'approved',
+        note: null,
+        idempotencyKey: `launch-decision-${siteId}`,
+      },
+    },
+  );
+  ok('launch decision', decided, 200);
+  api.credentials.replace(site.credential);
+}
+
+/** The organization the bootstrap gives its first platform operator. */
+export const PLATFORM_ORGANIZATION = 'f1000000-0000-4000-8000-000000000001';
+
+/** Signs in the platform operator that every installation starts with. */
+export async function platformOperator(
+  api: Pick<DisposableApi, 'signIn'>,
+): Promise<{ credential: string; personId: string }> {
+  const { credential = '', personId } = await api.signIn(
+    'staff-a',
+    PLATFORM_ORGANIZATION,
+  );
+  return { credential, personId };
+}
+
+/** An administrator grants an organization-wide role, and its holder accepts. */
+export async function giveOrganizationRole(
+  api: Pick<DisposableApi, 'client' | 'credentials'>,
+  input: {
+    organizationId: string;
+    roleCode: RoleGrant['roleCode'];
+    administrator: { credential: string };
+    person: { credential: string; personId: string };
+  },
+): Promise<void> {
+  const headers = contextHeaders(input.organizationId);
+  const assignmentId = randomUUID();
+  api.credentials.replace(input.administrator.credential);
+  const granted = await api.client.POST(
+    '/api/v1/organizations/{organizationId}/role-assignments',
+    {
+      headers,
+      params: { path: { organizationId: input.organizationId } },
+      body: {
+        assignmentId,
+        personId: input.person.personId,
+        roleCode: input.roleCode,
+        scopeKind: 'organization',
+        scopeId: input.organizationId,
+      },
+    },
+  );
+  ok(`grant ${input.roleCode}`, granted, 201);
+  api.credentials.replace(input.person.credential);
+  const accepted = await api.client.POST(
+    '/api/v1/role-assignments/{assignmentId}/acceptance',
+    { headers, params: { path: { assignmentId } } },
+  );
+  ok(`accept ${input.roleCode}`, accepted, 200);
+}
+
+/**
+ * Puts a teacher in charge of a class the way an administrator does: a teacher
+ * role at the operation, which the teacher accepts, a place on its staff, and
+ * the class itself. Returns the role assignment.
+ */
+export async function appointTeacher(
+  api: Pick<DisposableApi, 'client' | 'credentials'>,
+  input: {
+    organizationId: string;
+    operationId: string;
+    classId: string;
+    administrator: { credential: string };
+    teacher: { credential: string; personId: string };
+  },
+): Promise<string> {
+  const { organizationId, operationId, classId, teacher } = input;
+  const headers = contextHeaders(organizationId);
+  const roleAssignmentId = randomUUID();
+  api.credentials.replace(input.administrator.credential);
+  const granted = await api.client.POST(
+    '/api/v1/organizations/{organizationId}/role-assignments',
+    {
+      headers,
+      params: { path: { organizationId } },
+      body: {
+        assignmentId: roleAssignmentId,
+        personId: teacher.personId,
+        roleCode: 'teacher',
+        scopeKind: 'operation',
+        scopeId: operationId,
+      },
+    },
+  );
+  ok('grant teacher', granted, 201);
+  api.credentials.replace(teacher.credential);
+  const accepted = await api.client.POST(
+    '/api/v1/role-assignments/{assignmentId}/acceptance',
+    { headers, params: { path: { assignmentId: roleAssignmentId } } },
+  );
+  ok('accept teacher', accepted, 200);
+  api.credentials.replace(input.administrator.credential);
+  const placed = await api.client.POST(
+    '/api/v1/organizations/{organizationId}/operations/{operationId}/staff-assignments',
+    {
+      headers,
+      params: { path: { organizationId, operationId } },
+      body: {
+        assignmentId: randomUUID(),
+        personId: teacher.personId,
+        role: 'teacher',
+        validFrom: day(-1),
+      },
+    },
+  );
+  ok('staff placement', placed, 200);
+  const assigned = await api.client.POST(
+    '/api/v1/classes/{classId}/staff-assignments',
+    {
+      headers,
+      params: { path: { classId } },
+      body: {
+        personId: teacher.personId,
+        assignmentId: randomUUID(),
+        role: 'teacher',
+        validFrom: day(0),
+      },
+    },
+  );
+  ok('class staff', assigned, 200);
+  return roleAssignmentId;
+}
+
+/**
+ * Lets a class's teacher grade one learner: the administrator files the policy
+ * that allows it, then grants the teacher access to that learner's gradebook.
+ */
+export async function allowGrading(
+  api: Pick<DisposableApi, 'client' | 'credentials'>,
+  files: Parameters<typeof uploadDocument>[1],
+  input: {
+    organizationId: string;
+    operationId: string;
+    classEnrollmentId: string;
+    administrator: { credential: string };
+    teacherId: string;
+    roleAssignmentId: string;
+    key: string;
+  },
+): Promise<string> {
+  const { organizationId, operationId } = input;
+  api.credentials.replace(input.administrator.credential);
+  const { versionId } = await uploadDocument(api, files, {
+    organizationId,
+    operationId,
+    title: 'Grading policy',
+    bytes: Buffer.from(
+      '%PDF-1.4\nTeachers grade the learners in their class.\n',
+    ),
+    key: `${input.key}-policy`,
+  });
+  const granted = await api.client.POST(
+    '/api/v1/organizations/{organizationId}/operations/{operationId}/learner-gradebook-grants',
+    {
+      headers: contextHeaders(organizationId),
+      params: { path: { organizationId, operationId } },
+      body: {
+        classEnrollmentId: input.classEnrollmentId,
+        granteeId: input.teacherId,
+        roleAssignmentId: input.roleAssignmentId,
+        permission: 'write_gradebook',
+        evidenceVersionId: versionId,
+        validTo: day(20),
+        attestation:
+          'This teacher grades this learner under the attached grading policy.',
+        idempotencyKey: `${input.key}-grading`,
+      },
+    },
+  );
+  ok('grading access', granted, 200);
+  return granted.data?.grantId ?? '';
 }

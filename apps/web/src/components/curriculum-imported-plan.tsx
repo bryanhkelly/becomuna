@@ -1,4 +1,5 @@
 import {
+  ActionDialog,
   Button,
   CheckboxField,
   DirectoryTable,
@@ -13,22 +14,68 @@ import {
   StatusBadge,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
+import { contentBatchMaximumFiles } from '../lib/curriculum-package.js';
 import {
+  canDiscard,
   contentAccept,
   contentFileDescription,
-  contentBatchMaximumFiles,
   contentStates,
+  deliveryModes,
   type CurriculumPlanImport as PlanImport,
 } from '../lib/curriculum-plan-import.js';
 
-const deliveryModes: Record<string, string> = {
-  onsite: 'On site',
-  online_live: 'Live online',
-  self_paced: 'Self-paced',
-  blended: 'Blended',
-  facilitated: 'Facilitated',
-};
 const contentPage = 50;
+
+/** Take back an import that has a mistake, while all of it is a draft. */
+export function DiscardImport({
+  plan,
+  pending,
+  onDiscard,
+}: {
+  plan: PlanImport;
+  pending: boolean;
+  onDiscard: () => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  if (!canDiscard(plan)) {
+    return plan.courses.some((course) => course.state === 'published') ? (
+      <p>
+        To change a published course, correct its plan, set the revision to{' '}
+        {plan.revision + 1} and import it above. Classes keep the version they
+        use until you move them.
+      </p>
+    ) : null;
+  }
+  return (
+    <>
+      <p>
+        Found a mistake in the plan? Discard this import, then upload the
+        corrected plan with the same package key.
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={pending}
+        onClick={() => setAsking(true)}
+      >
+        Discard import
+      </Button>
+      <ActionDialog
+        open={asking}
+        title={`Discard ${plan.title}?`}
+        description="This deletes its draft courses and any changes made to them. It cannot be undone. Versions already published stay, and so do your uploaded files, but the corrected plan needs its content loaded again."
+        confirmLabel="Discard import"
+        destructive
+        pending={pending}
+        onConfirm={() => {
+          setAsking(false);
+          onDiscard();
+        }}
+        onClose={() => setAsking(false)}
+      />
+    </>
+  );
+}
 
 /** The courses an import created and the state of everything it planned. */
 export function ImportedPlanSummary({
@@ -58,7 +105,17 @@ export function ImportedPlanSummary({
             key={course.courseVersionId}
             title={course.title}
             href={courseHref(course.courseId)}
-            detail={`${course.unitCount} units · ${course.lessonCount} lessons · ${course.activityCount} activities`}
+            detail={[
+              `${course.unitCount} units`,
+              `${course.lessonCount} lessons`,
+              `${course.activityCount} activities`,
+              ...(course.assignmentCount
+                ? [`${course.assignmentCount} assignments`]
+                : []),
+              ...(course.assessmentCount
+                ? [`${course.assessmentCount} assessments`]
+                : []),
+            ].join(' · ')}
           >
             {course.deliveryPlans.map((delivery) =>
               delivery.requiredCount > 0 ? (

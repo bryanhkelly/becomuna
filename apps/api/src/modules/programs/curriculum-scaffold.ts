@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { deterministicId } from '../../foundation/identity.js';
 import { previewCurriculumImport } from './curriculum-import-preview.js';
+import { compilePlannedWork } from './curriculum-plan-work.js';
 import { validateCurriculumPlan } from './curriculum-plan.js';
 
 /**
@@ -41,12 +42,16 @@ export function compileCurriculumScaffold(input: unknown, publisherId: string) {
               id: deterministicId([...lessonScope, 'lesson']),
               title: lesson.title,
               objectives: lesson.objectives,
+              teacherGuide: lesson.teacherGuide,
               plannedAssetKeys: lesson.assetKeys,
+              ...compilePlannedWork(scope, lesson),
               activities: (lesson.activities ?? []).map((activity) => ({
                 externalKey: activity.key,
                 id: deterministicId([...lessonScope, 'activity', activity.key]),
                 title: activity.title,
                 kind: activity.kind,
+                instructions: activity.instructions,
+                link: activity.link,
                 plannedAssetKeys: activity.assetKeys,
                 assetId: null,
                 linkId: null,
@@ -64,6 +69,18 @@ export function compileCurriculumScaffold(input: unknown, publisherId: string) {
       revision: plan.revision,
       plannedAssetKeys: course.assetKeys ?? [],
       deliveryPlans: course.deliveryPlans,
+      grading: course.grading,
+      itemBank: course.moduleKeys.some((moduleKey) =>
+        modules
+          .get(moduleKey)!
+          .lessonKeys.some(
+            (lessonKey) =>
+              (!selected || selected.has(lessonKey)) &&
+              lessons.get(lessonKey)!.assessments,
+          ),
+      )
+        ? { id: deterministicId([...scope, 'item-bank']), title: plan.title }
+        : undefined,
       units,
     };
   });

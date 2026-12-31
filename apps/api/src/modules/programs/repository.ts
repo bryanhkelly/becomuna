@@ -1286,6 +1286,17 @@ export function publishCurriculum(
   );
 }
 
+/** Publish the assessments an imported course plans, once each. */
+export function publishCurriculumAssessments(
+  sql: Sql,
+  input: Command & { operationId: string; courseVersionId: string },
+) {
+  return sql.query<{ published: number }>(
+    'SELECT becomuna_auth.publish_curriculum_assessments($1,$2,$3,$4) AS published',
+    [input.sessionId, input.digest, input.operationId, input.courseVersionId],
+  );
+}
+
 export function adoptCurriculum(
   sql: Sql,
   input: Command & {
@@ -1737,6 +1748,96 @@ export function scaffoldCurriculumPlan(
   );
 }
 
+/** Link the files of the revision before into a new one that still plans them (migration 0284). */
+export function carryCurriculumPlanContent(
+  sql: Sql,
+  input: Command & {
+    operationId: string;
+    importId: string;
+    replacedAssetKeys: readonly string[];
+  },
+) {
+  return sql.query<{ carried: number }>(
+    'SELECT becomuna_auth.carry_curriculum_plan_content($1,$2,$3,$4,$5) AS carried',
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.importId,
+      input.replacedAssetKeys,
+    ],
+  );
+}
+
+/** Write the plan's instructions, links and teacher guides into its new drafts. */
+export async function writeScaffoldLessonContent(
+  sql: Sql,
+  command: Command,
+  courses: readonly {
+    courseVersionId: string;
+    units: readonly {
+      lessons: readonly {
+        id: string;
+        teacherGuide: string | undefined;
+        activities: readonly {
+          id: string;
+          instructions: string | undefined;
+          link: string | undefined;
+        }[];
+      }[];
+    }[];
+  }[],
+) {
+  for (const course of courses) {
+    const written = course.units
+      .flatMap((unit) => unit.lessons)
+      .map((lesson) => ({
+        ...lesson,
+        activities: lesson.activities.filter(
+          (item) => item.instructions ?? item.link,
+        ),
+      }))
+      .filter((lesson) => lesson.teacherGuide ?? lesson.activities.length);
+    if (!written.length) continue;
+    const { rows } = await sql.query<{ lesson_id: string; revision: string }>(
+      'SELECT DISTINCT lesson_id, revision FROM becomuna_auth.course_lesson_content_with_revision($1)',
+      [course.courseVersionId],
+    );
+    const revisions = new Map(rows.map((row) => [row.lesson_id, row.revision]));
+    for (const lesson of written) {
+      const linked = lesson.activities.some((item) => item.link);
+      if (linked) {
+        await sql.query(
+          'SELECT becomuna_auth.write_lesson_details($1,$2,$3,$4,$5,$6,$7,$8)',
+          [
+            command.sessionId,
+            command.digest,
+            lesson.id,
+            lesson.teacherGuide ?? '',
+            lesson.activities.map((item) => item.id),
+            lesson.activities.map((item) => item.instructions ?? ''),
+            lesson.activities.map((item) => item.link ?? ''),
+            revisions.get(lesson.id),
+          ],
+        );
+        continue;
+      }
+      await sql.query(
+        'SELECT becomuna_auth.write_lesson_content_checked($1,$2,$3,$4,$5,$6,$7)',
+        [
+          command.sessionId,
+          command.digest,
+          lesson.id,
+          lesson.teacherGuide ?? '',
+          lesson.activities.map((item) => item.id),
+          lesson.activities.map((item) => item.instructions),
+          revisions.get(lesson.id),
+        ],
+      );
+    }
+  }
+}
+
 export function fulfillCurriculumContent(
   sql: Sql,
   input: Command & {
@@ -1804,6 +1905,16 @@ export function readCurriculumPlanRelease(
 ) {
   return sql.query<CurriculumPlanReleaseRow>(
     'SELECT * FROM becomuna_auth.read_curriculum_plan_release($1,$2,$3,$4)',
+    [input.sessionId, input.digest, input.operationId, input.importId],
+  );
+}
+
+export function discardCurriculumPlanImport(
+  sql: Sql,
+  input: Command & { operationId: string; importId: string },
+) {
+  return sql.query<{ import_id: string; replayed: boolean }>(
+    'SELECT import_id, replayed FROM becomuna_auth.discard_curriculum_plan_import($1,$2,$3,$4)',
     [input.sessionId, input.digest, input.operationId, input.importId],
   );
 }

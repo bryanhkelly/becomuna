@@ -1,7 +1,20 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { accountMailbox } from './support/builders.js';
+import {
+  accountMailbox,
+  approveLaunch,
+  foundSite,
+  giveOrganizationRole,
+  offerProgram,
+  openClass,
+  platformOperator,
+} from './support/builders.js';
+import {
+  curriculumAuthor,
+  curriculumStore,
+  exampleFiles,
+  examplePlan,
+} from './support/curriculum-package.js';
 import {
   disposableRun,
   startDisposableApi,
@@ -14,90 +27,40 @@ void test(
   "An organization lists its own curriculum and opens a course with its versions, units and class adoptions; other organizations' courses stay hidden",
   disposableRun,
   async () => {
+    const store = curriculumStore();
     let api: DisposableApi | undefined;
     try {
       const mailbox = accountMailbox();
       api = await startDisposableApi({
         database: DATABASE,
         poolMax: 2,
-        app: mailbox.options,
+        app: { ...store.options, ...mailbox.options },
       });
       const { client, credentials } = api;
-      const psql = api.database.read;
-      const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+      store.start();
 
-      /** A new person signs up and creates a site in a new organization. */
-      const signUp = async (email: string, siteName: string) => {
-        const sent = await client.POST('/api/v1/site-signups', {
-          body: {
-            email,
-            givenName: 'Ada',
-            familyName: 'Lovelace',
-            siteName,
-            timezone: 'America/New_York',
-            siteKind: 'physical',
-          },
+      // Two organizations, each with a founder who also authors curriculum.
+      const harbor = await foundSite(api, mailbox, {
+        email: 'harbor@example.test',
+        siteName: 'Harbor Site',
+      });
+      const other = await foundSite(api, mailbox, {
+        email: 'other@example.test',
+        siteName: 'Other Site',
+      });
+      for (const founder of [other, harbor]) {
+        await giveOrganizationRole(api, {
+          organizationId: founder.organizationId,
+          roleCode: 'registrar',
+          administrator: founder,
+          person: founder,
         });
-        assert.equal(sent.response.status, 202);
-        const challengeId = sent.data?.challengeId ?? '';
-        await settle();
-        const created = await client.POST(
-          '/api/v1/site-signups/{challengeId}/completion',
-          {
-            params: { path: { challengeId } },
-            body: {
-              email,
-              code: mailbox.codes.get(challengeId) ?? '',
-              accessCode: 'Curriculum-Reads-2026!',
-            },
-          },
-        );
-        assert.equal(created.response.status, 201);
-        assert.ok(created.data);
-        return created.data;
-      };
-      /** The only person holding a role in an organization: its founder. */
-      const founderOf = (organizationId: string) =>
-        psql(
-          `SELECT DISTINCT ra.person_id FROM role_assignments ra
-           JOIN entity_refs er ON er.id=ra.scope_id
-           WHERE er.organization_id='${organizationId}' AND er.kind='organization'`,
-        );
-      /** Grant a synthetic role with the given permissions in an organization. */
-      const grant = (
-        personId: string,
-        organizationId: string,
-        role: string,
-        permissions: string[],
-      ) =>
-        psql(
-          `SELECT becomuna_auth.ensure_role('${role}','${role}');
-           ${permissions
-             .map(
-               (permission) =>
-                 `SELECT becomuna_auth.ensure_role_permission(becomuna_auth.ensure_role('${role}','${role}'),'${permission}');`,
-             )
-             .join('\n')}
-           INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-             SELECT gen_random_uuid(),'${personId}',r.id,er.id,now()-interval '1 day'
-             FROM roles r, entity_refs er
-             WHERE r.code='${role}' AND er.organization_id='${organizationId}'
-               AND er.kind='organization';`,
-        );
-
-      // Two organizations, each with a founder.
-      const harbor = await signUp('harbor@example.test', 'Harbor Site');
-      const other = await signUp('other@example.test', 'Other Site');
-      const harborOrg = harbor.site.organizationId;
-      const operationId = harbor.site.operationId;
-      const otherOrg = other.site.organizationId;
+      }
+      await approveLaunch(api, harbor, await platformOperator(api));
+      const harborOrg = harbor.organizationId;
+      const operationId = harbor.operationId;
+      const otherOrg = other.organizationId;
       const harborHeaders = { 'X-Becomuna-Organization': harborOrg };
-      const harborFounder = founderOf(harborOrg);
-      // The founder also authors curriculum for the organization.
-      grant(harborFounder, harborOrg, 'test_curriculum_author', [
-        'write_catalog',
-      ]);
-      credentials.replace(harbor.credential ?? '');
 
       /** Author, review and publish a one-unit course through the API. */
       const publishCourse = async (title: string, code: string) => {
@@ -163,77 +126,27 @@ void test(
         return { courseId: draft.data.courseId, courseVersionId };
       };
 
-      const workshop = await publishCourse(
-        'Workshop curriculum',
-        'AI-WORKSHOP',
-      );
       const garden = await publishCourse('Garden basics', 'GARDEN-1');
       const robotics = await publishCourse('Robotics club', 'ROBO');
 
-      // A second revision of the workshop course is still a draft.
-      const revisionTwo = randomUUID();
-      psql(
-        `INSERT INTO course_versions(id,course_id,revision,title,state,created_at)
-           VALUES ('${revisionTwo}','${workshop.courseId}',2,'Workshop curriculum','draft',now()+interval '1 minute');
-         INSERT INTO course_units(id,course_version_id,title,position)
-           VALUES ('${randomUUID()}','${revisionTwo}','Only unit',1);`,
-      );
-
-      // A class in the organization's own operation adopts the workshop.
-      const authorizationId = randomUUID();
-      psql(
-        `INSERT INTO operating_authorizations(id,operation_id,issuer_id,kind,valid_from,state)
-           VALUES ('${authorizationId}','${operationId}','${harborOrg}','institutional',now()-interval '1 day','approved')`,
-      );
-      const offering = await client.POST('/api/v1/offerings/publications', {
-        headers: harborHeaders,
-        body: {
-          operationId,
-          programTitle: 'Community workshops',
-          offeringTitle: 'Workshop offering',
-          description: 'Noncredit community delivery.',
-          revision: 1,
-          creditEligible: false,
-          idempotencyKey: 'org-curriculum-offering',
-        },
+      // The example package: its first revision is published and used by a
+      // class; its second, taught in two units, is still a draft.
+      const author = curriculumAuthor(api, store, harbor);
+      const plan = examplePlan();
+      const imported = await author.importPlan(await author.uploadJson(plan));
+      assert.ok(imported.data, JSON.stringify(imported.error));
+      await author.loadFiles(imported.data.importId, 'files', exampleFiles());
+      const workshop = await author.release(imported.data.importId);
+      const { deploymentId } = await offerProgram(api, {
+        operationId,
+        title: 'Community workshops',
+        key: 'org-curriculum',
       });
-      assert.equal(
-        offering.response.status,
-        200,
-        JSON.stringify(offering.error),
-      );
-      const deployment = await client.POST('/api/v1/deployments', {
-        headers: harborHeaders,
-        body: {
-          operationId,
-          offeringVersionId: offering.data?.offeringVersionId ?? '',
-          authorizationId,
-          name: 'Workshop delivery',
-          startsAt: new Date(Date.now() - 60_000).toISOString(),
-          endsAt: new Date(Date.now() + 86_400_000).toISOString(),
-          idempotencyKey: 'org-curriculum-deployment',
-        },
+      const { classId } = await openClass(api, {
+        deploymentId,
+        title: 'Tuesday workshop',
+        key: 'org-curriculum',
       });
-      assert.equal(
-        deployment.response.status,
-        200,
-        JSON.stringify(deployment.error),
-      );
-      const placed = await client.POST('/api/v1/classes', {
-        headers: harborHeaders,
-        body: {
-          deploymentId: deployment.data?.deploymentId ?? '',
-          title: 'Tuesday workshop',
-          deliveryMode: 'self_paced',
-          capacity: 10,
-          startsAt: null,
-          endsAt: null,
-          sessionCount: 0,
-          idempotencyKey: 'org-curriculum-class',
-        },
-      });
-      assert.equal(placed.response.status, 200, JSON.stringify(placed.error));
-      const classId = placed.data?.classId ?? '';
       const adopted = await client.POST(
         '/api/v1/classes/{classId}/curriculum-adoptions',
         {
@@ -246,15 +159,53 @@ void test(
         },
       );
       assert.equal(adopted.response.status, 200, JSON.stringify(adopted.error));
-
-      // Another organization publishes a course of its own.
-      const foreignCourse = randomUUID();
-      psql(
-        `INSERT INTO courses(id,publisher_id,title,code)
-           VALUES ('${foreignCourse}','${otherOrg}','Workshop elsewhere','AI-WORKSHOP');
-         INSERT INTO course_versions(id,course_id,revision,title,state)
-           VALUES ('${randomUUID()}','${foreignCourse}',1,'Workshop elsewhere','draft');`,
+      const revised = await author.importPlan(
+        await author.uploadJson({
+          ...plan,
+          revision: 2,
+          modules: plan.lessons.map((lesson, index) => ({
+            key: `unit-${index + 1}`,
+            title: lesson.title,
+            lessonKeys: [lesson.key],
+          })),
+          courses: plan.courses.map((course) => ({
+            ...course,
+            moduleKeys: ['unit-1', 'unit-2'],
+          })),
+        }),
       );
+      assert.ok(revised.data, JSON.stringify(revised.error));
+      const revisionTwo =
+        (await author.view(revised.data.importId)).courses[0]
+          ?.courseVersionId ?? '';
+      const workshopCode = `CP-${workshop.courseId}`;
+
+      // Another organization drafts a course of its own, with a used code.
+      credentials.replace(other.credential);
+      const foreignDraft = await client.POST('/api/v1/curriculum/drafts', {
+        headers: { 'X-Becomuna-Organization': otherOrg },
+        body: {
+          operationId: other.operationId,
+          title: 'Garden elsewhere',
+          code: 'GARDEN-1',
+          revision: 1,
+          units: [
+            {
+              title: 'Only unit',
+              lessons: [
+                {
+                  title: 'Only lesson',
+                  activities: [{ title: 'Read', kind: 'reading' }],
+                },
+              ],
+            },
+          ],
+          idempotencyKey: 'org-curriculum-elsewhere',
+        },
+      });
+      assert.ok(foreignDraft.data, JSON.stringify(foreignDraft.error));
+      const foreignCourse = foreignDraft.data.courseId;
+      credentials.replace(harbor.credential);
 
       const list = async (
         query: { limit?: number; cursor?: string; search?: string } = {},
@@ -273,7 +224,7 @@ void test(
       assert.ok(all.data);
       assert.deepEqual(
         all.data.items.map((item) => item.code),
-        ['AI-WORKSHOP', 'ROBO', 'GARDEN-1'],
+        [workshopCode, 'ROBO', 'GARDEN-1'],
       );
       assert.equal(all.data.nextCursor, null);
       const workshopCard = all.data.items[0];
@@ -282,15 +233,15 @@ void test(
         { ...workshopCard, updatedAt: undefined },
         {
           courseId: workshop.courseId,
-          title: 'Workshop curriculum',
-          code: 'AI-WORKSHOP',
+          title: 'Example: Air quality basics',
+          code: workshopCode,
           latestVersionId: revisionTwo,
           latestRevision: 2,
           latestState: 'draft',
           publishedVersionId: workshop.courseVersionId,
           publishedRevision: 1,
           versionCount: 2,
-          unitCount: 1,
+          unitCount: 2,
           updatedAt: undefined,
         },
       );
@@ -320,7 +271,7 @@ void test(
       assert.equal(first.response.status, 200);
       assert.deepEqual(
         first.data?.items.map((item) => item.code),
-        ['AI-WORKSHOP', 'ROBO'],
+        [workshopCode, 'ROBO'],
       );
       assert.ok(first.data?.nextCursor);
       const second = await list({ limit: 2, cursor: first.data.nextCursor });
@@ -345,8 +296,8 @@ void test(
       assert.equal(detail.response.headers.get('cache-control'), 'no-store');
       assert.ok(detail.data);
       assert.equal(detail.data.courseId, workshop.courseId);
-      assert.equal(detail.data.title, 'Workshop curriculum');
-      assert.equal(detail.data.code, 'AI-WORKSHOP');
+      assert.equal(detail.data.title, 'Example: Air quality basics');
+      assert.equal(detail.data.code, workshopCode);
       assert.equal(detail.data.publisherId, harborOrg);
       assert.ok(detail.data.publisherName.length > 0);
       assert.deepEqual(
@@ -370,7 +321,10 @@ void test(
           unit.lessonCount,
           unit.activityCount,
         ]),
-        [['Only unit', 1, 0, 0]],
+        [
+          ['Read the Air Quality Index', 1, 1, 4],
+          ['Make a smoke-day plan', 2, 1, 2],
+        ],
       );
       assert.deepEqual(detail.data.adoptions, [
         {
@@ -423,8 +377,12 @@ void test(
 
       // A member of the organization without curriculum library authority
       // is refused.
-      grant(founderOf(otherOrg), harborOrg, 'test_member', ['read_directory']);
-      credentials.replace(other.credential ?? '');
+      await giveOrganizationRole(api, {
+        organizationId: harborOrg,
+        roleCode: 'guardian',
+        administrator: harbor,
+        person: other,
+      });
       const refused = await client.GET(
         '/api/v1/organizations/{organizationId}/curriculum',
         {
@@ -448,6 +406,7 @@ void test(
       credentials.replace('');
       assert.equal((await list()).response.status, 401);
     } finally {
+      store.stop();
       await api?.close();
     }
   },
