@@ -2,6 +2,8 @@
 
 Date: 2026-12-31. Base revision `cc7b5e26c`. Measurement only: no application code changed, no migration written, no production service touched.
 
+> **Correction, same day.** These times come from PostgreSQL 16. Production and CI run 18, which keeps the plans of SQL functions between calls. On 18.7 with the same data most of the slow reads below are much faster, and fix 1 in the ranked list gives nothing. Use the times in [round 1](2026-12-31-database-query-round-1.md). The lists of repeated requests and of lists cut short do not depend on the version.
+
 ## Meaningful changes
 
 - Added `scripts/load-performance-volume.sql`. It fills an empty disposable database with one large organization (40 sites, 200 operations, 2,000 classes, 20,000 learners, 400 teachers and a year of attendance, work, grades and messages), 8 small organizations and 40 tiny ones. It refuses a database not named `becomuna_test_…`. `-v scale=0.1` loads a tenth of the large one.
