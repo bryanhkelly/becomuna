@@ -3064,6 +3064,16 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0300-registration-deadlines and recorded its artifact checksum",
       "skippedMessage": "skipped 0300-registration-deadlines; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0301-record-documents",
+      "sql": "0301-record-documents.sql",
+      "modelSha256": "45fdda837420bc46591aa063681088954f5eec103bf88b47d6236f210598f4fa",
+      "schemaSha256": "c336ffa003932a2c71d60047b078bd94178ea3aa5fc1dff5204b9bea944c21dd",
+      "artifact": "../forward/0301-record-documents.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0301-record-documents and recorded its artifact checksum",
+      "skippedMessage": "skipped 0301-record-documents; recorded checksum matches the forward artifact"
     }
   ]
 }
