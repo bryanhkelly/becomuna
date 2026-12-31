@@ -4,7 +4,7 @@ Date: 2026-12-31. Third and last slice of phase 1 of the [curriculum to classroo
 
 ## Meaningful changes
 
-Migration `0311-course-details` (a provisional number, release first):
+Migration `0311-course-details` (release first):
 
 - Course versions, classes and assessments record their language. Everything there is becomes English. A class takes the language of the course it adopts.
 - A course version can hold a description, whom it is for, what to know first, estimated minutes, recommended credit and whether AI helped write it. A way to teach it can hold its estimated minutes, and a blended one where each session is.

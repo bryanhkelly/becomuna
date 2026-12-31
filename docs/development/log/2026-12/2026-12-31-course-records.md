@@ -4,7 +4,7 @@ Date: 2026-12-31. First slice of phase 1 of the [curriculum to classroom design]
 
 ## Meaningful changes
 
-Migration `0309-course-records` (a provisional number, release first):
+Migration `0309-course-records` (release first):
 
 - Seven tables hold what a course version teaches: `lesson_objectives`, `course_delivery_plans`, `course_plan_sessions`, `course_plan_session_lessons`, `lesson_planned_assignments`, `lesson_planned_assessments` and `course_grading_plans`. Until now this sat inside the import record, so only an imported course could have it.
 - An import writes the records. `course_version_plan` builds the plan from them in the same shape, so every class, teacher and author read stays as it was. The API and its contract do not change.
@@ -28,7 +28,7 @@ On a disposable PostgreSQL 16:
 
 ## Remaining work
 
-- Before `0293` reaches primary, run the copy on a branch of the primary database and show the product owner the result.
+- The product owner approved the copy on primary on 2026-12-31. No course version existed there at the time.
 - The rest of phase 1: the facilitator's guide and staff files; then course details, required lessons, answer explanations and the goals a question checks, with one validator.
 
 ## References

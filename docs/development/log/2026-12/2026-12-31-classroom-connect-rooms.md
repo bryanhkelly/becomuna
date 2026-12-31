@@ -29,7 +29,7 @@ Migration `0306-classroom-connect-rooms` adds four tables and functions and chan
 
 - Not looked at in a browser.
 - Somebody who no longer teaches a class still leads its earlier sessions for attendance while they hold the teaching role; only the Work queue leaves them out. There is also no time limit outside supervised sessions, and nothing stops staff who are learners in the session from recording themselves. These wait for the combined attendance rules.
-- A supervised session still needs a reason for each attendance entry. A change to make it optional waits for the product owner's confirmation.
+- Only an absence needs a reason, as the product owner decided on 2026-12-31.
 - Substitutes and people running rooms find the session under their sessions and through a notice; the personal calendar still shows teaching from the class's own staff only.
 - A person who selected one site does not find a session whose rooms are at several sites until they choose all sites.
 - Explanations typed while disconnected are not kept on the device; only the marks are.

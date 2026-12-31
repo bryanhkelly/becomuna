@@ -1,14 +1,14 @@
 # Attendance by the people who hold the session
 
-Date: 2026-12-31. The product owner approved the [curriculum to classroom design](../../intake/curriculum-to-classroom/DESIGN.md) with "approved, start with the attendance fix", set the correction deadline to four days, and asked that fixtures stop "doing things outside of the system and apis". Based on main at `59f880e5`. Built on the design's branch and not merged.
+Date: 2026-12-31. The product owner approved the [curriculum to classroom design](../../intake/curriculum-to-classroom/DESIGN.md) with "approved, start with the attendance fix", set the correction deadline to four days, and asked that fixtures stop "doing things outside of the system and apis". Based on main at `59f880e5`. Built on the design's branch and merged in release eight.
 
 ## Meaningful changes
 
-Migration `0308-session-staff-attendance` (a provisional number, release first) and its API and screens:
+Migration `0308-session-staff-attendance` (release first), the attendance functions of `0306-classroom-connect-rooms`, where both pieces of work were combined, and the API and screens:
 
 - A teacher, instructor or facilitator on a session's staff records and corrects its attendance with only their own role, while they are assigned to the class, until 96 hours after the session ends. One function decides this for every attendance read and command, the Work list included.
 - A registrar, an administrator or the site's leader corrects it at any time. Nobody records their own.
-- A facilitated session still needs its exact run. In this version it also needs a reason for each entry, which is to go: see [Where the rules come from](#where-the-rules-come-from).
+- A facilitated session still needs its exact run. An absence needs a reason; see [Where the rules come from](#where-the-rules-come-from).
 - `GET /api/v1/class-sessions/{occurrenceId}` reads one session for the people on its staff.
 - "Add a supplement" is off the curriculum page until teacher additions are built. It saved only a title that no screen showed. The operation stays.
 
@@ -22,7 +22,7 @@ Migration `0308-session-staff-attendance` (a provisional number, release first) 
 | Four days to correct                                         | The product owner on 2026-12-31: "should be 4 days. what about something happening on friday". It is counted as 96 hours from the end, so a Friday class closes at the same time on Tuesday |
 | The office corrects afterwards                               | Section 8 of the approved design                                                                                                                                                            |
 | Nobody records their own                                     | Not stated by the owner. Added here as a safeguard                                                                                                                                          |
-| A reason for each entry                                      | An existing rule, kept by this version. The product owner on 2026-12-31: "no reason needed". The coordinator removes it when combining this with Classroom Connect                          |
+| Only an absence needs a reason                               | The product owner on 2026-12-31: "missing attendance should have a reason. but if they were there. no reason should be necessary". Applied when this was combined with Classroom Connect    |
 
 ## What the wider role allows
 

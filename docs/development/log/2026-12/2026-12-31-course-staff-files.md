@@ -4,7 +4,7 @@ Date: 2026-12-31. Second slice of phase 1 of the [curriculum to classroom design
 
 ## Meaningful changes
 
-Migration `0310-course-staff-files` (a provisional number, release first):
+Migration `0310-course-staff-files` (release first):
 
 - A lesson can have a facilitator's guide beside its teacher's. Existing guides become the teacher's.
 - A lesson can have files for staff, in their own table, `lesson_staff_files`. They are never part of an activity.
