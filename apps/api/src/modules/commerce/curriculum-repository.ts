@@ -135,6 +135,68 @@ export function readCurriculumPurchases(
   );
 }
 
+export interface CurriculumPaymentRow extends QueryResultRow {
+  payment_id: string;
+  order_id: string;
+  buyer_organization_id: string;
+  seller_organization_id: string;
+  paid: string;
+  currency: string;
+  settled_at: Date | null;
+  refundable: string;
+  refunds: {
+    refundId: string;
+    amount: string;
+    state: string;
+    occurredAt: string;
+    reconciled: string;
+  }[];
+}
+
+export function readCurriculumPurchasePayments(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    limit: number,
+    after: string | null,
+  ],
+) {
+  return sql.query<CurriculumPaymentRow>(
+    `SELECT payment_id, order_id, buyer_organization_id, seller_organization_id, paid::text, currency, settled_at, refundable::text, refunds
+     FROM becomuna_auth.read_curriculum_purchase_payments($1, $2, $3, $4, $5)`,
+    values,
+  );
+}
+
+export interface CurriculumRefundRow extends QueryResultRow {
+  refund_id: string;
+  payment_reference: string;
+  amount: string;
+  currency: string;
+  minor_units: number;
+  state: string;
+}
+
+export function requestCurriculumRefund(
+  sql: Sql,
+  values: readonly [
+    sessionId: string,
+    digest: string,
+    organizationId: string,
+    orderId: string,
+    refundId: string,
+    amount: string | null,
+  ],
+) {
+  return sql.query<CurriculumRefundRow>(
+    `SELECT refund_id, payment_reference, amount::text, currency, minor_units, state
+     FROM becomuna_auth.request_curriculum_refund($1, $2, $3, $4, $5, $6)`,
+    values,
+  );
+}
+
 export interface FulfillmentRow extends QueryResultRow {
   order_id: string;
   line_id: string;

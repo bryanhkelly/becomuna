@@ -20,6 +20,12 @@ export function stripeDouble() {
     string,
     { refundId: string; payment: string; amount: number }
   >();
+  /** How Stripe answers the next refund requests. */
+  const refundRequests = {
+    answer: 'accepted' as 'accepted' | 'declined' | 'lost',
+    /** Refund ids Stripe was asked for, in order, repeats included. */
+    received: [] as string[],
+  };
   const checkouts: URLSearchParams[] = [];
   const disputes = new Map<string, Record<string, unknown>>();
   // Stripe Connect: one connected seller account, transfers and reversals.
@@ -130,6 +136,31 @@ export function stripeDouble() {
         }),
       );
     }
+    if (url === 'https://api.stripe.com/v1/refunds' && body) {
+      const refundId = body.get('metadata[becomuna_refund_id]') ?? '';
+      const payment = body.get('payment_intent') ?? '';
+      const amount = Number(body.get('amount'));
+      refundRequests.received.push(refundId);
+      if (refundRequests.answer === 'declined')
+        return Promise.resolve(new Response('{}', { status: 400 }));
+      // The same request again returns the refund it already made.
+      const reference =
+        [...refunds].find(([, sent]) => sent.refundId === refundId)?.[0] ??
+        're_test_' + String(refunds.size + 1);
+      refunds.set(reference, { refundId, payment, amount });
+      if (refundRequests.answer === 'lost')
+        return Promise.reject(new TypeError('connection lost'));
+      return Promise.resolve(
+        Response.json({
+          id: reference,
+          amount,
+          currency: 'usd',
+          payment_intent: payment,
+          status: 'pending',
+          metadata: { becomuna_refund_id: refundId },
+        }),
+      );
+    }
     const refundReference = url.split('/refunds/')[1];
     if (refundReference) {
       const refund = refunds.get(refundReference);
@@ -203,7 +234,15 @@ export function stripeDouble() {
       }),
     );
   };
-  return { intents, refunds, checkouts, disputes, connect, request };
+  return {
+    intents,
+    refunds,
+    refundRequests,
+    checkouts,
+    disputes,
+    connect,
+    request,
+  };
 }
 
 /** A provider event about a payment or a refund, signed as Stripe signs it. */

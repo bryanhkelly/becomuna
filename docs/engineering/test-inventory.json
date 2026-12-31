@@ -1308,9 +1308,9 @@
     {
       "path": "apps/api/tests/integration/launch-workflows.test.ts",
       "layer": "business_workflow",
-      "rawWriteBaseline": 5,
+      "rawWriteBaseline": 4,
       "ownHarness": false,
-      "note": "Keeps five labelled writes: a community event that is not yet an interest event, a person's consent to audience follow-up with its scope, a refund request on an organization's purchase (see missingOperations), and an abandoned upload moved into the past."
+      "note": "Keeps four labelled writes: a community event that is not yet an interest event, a person's consent to audience follow-up with its scope (see missingOperations), and an abandoned upload moved into the past."
     },
     {
       "path": "apps/api/tests/integration/launch-workspace.test.ts",
@@ -1485,6 +1485,12 @@
       "rawWriteBaseline": 0,
       "ownHarness": false,
       "note": "A program from its author's setup to each learner's certificate, with progress and refusals."
+    },
+    {
+      "path": "apps/api/tests/integration/curriculum-refunds.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false
     },
     {
       "path": "apps/api/tests/integration/curriculum-plan-usage.test.ts",
@@ -1671,12 +1677,6 @@
       "module": "reporting",
       "need": "Issue a report from reviewed metric observations, pinning the observations it reports. No command writes report_issuances today.",
       "blocks": ["session_assessment_reporting.sql report readback"]
-    },
-    {
-      "capability": "Refund of an organization's curriculum purchase",
-      "module": "commerce",
-      "need": "Let the seller's finance staff request a refund of a purchase made by an organization. requestPersonalPurchaseRefund refuses every order without a person as buyer, though provider refunds and reconciliation already handle both.",
-      "blocks": ["launch-workflows refund rows"]
     },
     {
       "capability": "Consent to audience follow-up",
