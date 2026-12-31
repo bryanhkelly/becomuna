@@ -5625,7 +5625,12 @@ try {
     await family.getByText('Course-change request sent.').waitFor();
     await family.keyboard.press('Escape');
     await changeDrawer.waitFor({ state: 'hidden' });
-    await family.getByText(/^Add.*, Family robotics \(open\)/).waitFor();
+    await family.getByText(/^Add.*, Family robotics$/).waitFor();
+    await family
+      .getByRole('main')
+      .getByText('Waiting for a decision', { exact: true })
+      .first()
+      .waitFor();
     // Two absence notices, one for a past day and one for later, so
     // the queue has overdue and waiting work of more than one kind.
     execFileSync(
@@ -5831,7 +5836,11 @@ try {
     await registrarPage
       .getByRole('button', { name: 'Record decision' })
       .click();
-    await registrarPage.getByText(/Family robotics \(declined\)/).waitFor();
+    await registrarPage
+      .getByRole('tabpanel')
+      .getByText('Declined', { exact: true })
+      .first()
+      .waitFor();
 
     await openChild('/family/health', 'health', 'Mila Harbor');
     await family
@@ -5849,7 +5858,9 @@ try {
     await family.getByText('Health update sent for review.').waitFor();
     await family.keyboard.press('Escape');
     await healthDrawer.waitFor({ state: 'hidden' });
-    await family.getByText(/Browser peanut allergy \(pending\)/).waitFor();
+    await family
+      .getByText(/Browser peanut allergy \(Waiting for a decision\)/)
+      .waitFor();
     await visitSchoolPage(
       registrarPage,
       'registrar',
@@ -5870,7 +5881,9 @@ try {
       .getByRole('button', { name: 'Record health review' })
       .click();
     await registrarPage
-      .getByText(/Browser peanut allergy \(returned\)/)
+      .getByRole('tabpanel')
+      .getByText('Changes asked for', { exact: true })
+      .first()
       .waitFor();
     await family.reload();
     await family.getByText(/School note: Please add the care plan\./).waitFor();
