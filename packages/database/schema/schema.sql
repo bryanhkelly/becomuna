@@ -134914,7 +134914,12 @@ BEGIN
       SELECT count(*)::integer AS learners,
         (count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM session_attendance a WHERE a.participant_id=sp.id AND a.is_current)))::integer AS missing
       FROM session_participants sp JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
-      WHERE sp.session_id=s.id AND (becomuna_auth.takes_session_attendance(s.id,ce.id)
+      WHERE sp.session_id=s.id AND ((becomuna_auth.takes_session_attendance(s.id,ce.id)
+          -- Somebody who no longer teaches the class is not reminded.
+          AND (EXISTS (SELECT 1 FROM class_staff_assignments ca WHERE ca.class_id=s.class_id AND ca.person_id=v_actor
+              AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now()))
+            OR EXISTS (SELECT 1 FROM session_staff_substitutions x WHERE x.session_id=s.id AND x.incoming_id=v_actor)
+            OR EXISTS (SELECT 1 FROM session_room_staff rs WHERE rs.session_id=s.id AND rs.person_id=v_actor AND rs.ended_at IS NULL)))
         OR (becomuna_auth.effective_grant(ce.person_id,s.operation_id,s.deployment_id,s.class_id,'write_attendance')
           AND EXISTS (SELECT 1 FROM session_staff ss WHERE ss.session_id=s.id AND ss.person_id=v_actor
             AND ss.role IN ('teacher','instructor','facilitator'))))) n

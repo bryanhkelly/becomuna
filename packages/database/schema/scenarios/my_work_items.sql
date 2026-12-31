@@ -82,7 +82,8 @@ SELECT pg_temp.k(160+n),pg_temp.k(150+n),'none',pg_temp.k(71),pg_temp.k(50) FROM
 INSERT INTO evaluation_revisions(id,evaluation_id,class_enrollment_id,class_id,administration_key,revision,state,evaluator_id,recorded_at,disposition,released_at)
 VALUES (pg_temp.k(175),pg_temp.k(165),pg_temp.k(71),pg_temp.k(50),'none',1,'finalized',pg_temp.k(2),now(),'excused',now());
 
--- An ended online session with two learners; the teacher may record one.
+-- An ended online session with two learners. Who leads it records both; the
+-- grant for one of them adds nothing.
 INSERT INTO calendars(id,operation_id,name,timezone) VALUES (pg_temp.k(180),pg_temp.k(1),'Working calendar','UTC');
 INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state) VALUES
  (pg_temp.k(181),pg_temp.k(180),'Yesterday''s session','instruction',now()-interval '27 hours',now()-interval '26 hours','scheduled'),
@@ -160,7 +161,7 @@ BEGIN
   SELECT string_agg(i->>'kind',' ') AS kinds INTO r FROM pg_temp.read(6,NULL,101,NULL,pg_temp.k(1),true) w,jsonb_array_elements(w.items) i;
   PERFORM pg_temp.expect('registrar of one site',r.kinds,'transfers');
   SELECT w.items->0 AS item INTO r FROM pg_temp.read(2) w;
-  PERFORM pg_temp.expect('learners the teacher may record',concat_ws('/',r.item->>'count',r.item->>'total'),'1/1');
+  PERFORM pg_temp.expect('learners the teacher may record',concat_ws('/',r.item->>'count',r.item->>'total'),'2/2');
   SELECT string_agg(w.items::text,'') AS body INTO r FROM pg_temp.read(6) w;
   PERFORM pg_temp.expect('no reason is shown',(r.body LIKE '%PRIVATE%')::text,'false');
   SELECT w.items->0 AS item INTO r FROM pg_temp.read(4,'field-trips') w;
@@ -213,6 +214,8 @@ BEGIN
   PERFORM pg_temp.expect('learner after sending',pg_temp.seen(1),'assignments/overdue/missing assignments/upcoming/due');
   PERFORM pg_temp.expect('teacher after a second submission',pg_temp.seen(2),'session-attendance/overdue grade/waiting grade/waiting');
   PERFORM becomuna_auth.record_attendance(pg_temp.k(32),'working-items-scenario-digest-value-2',pg_temp.k(184),pg_temp.k(186),NULL,'present');
+  PERFORM pg_temp.expect('teacher with one learner left',pg_temp.seen(2),'session-attendance/overdue grade/waiting grade/waiting');
+  PERFORM becomuna_auth.record_attendance(pg_temp.k(32),'working-items-scenario-digest-value-2',pg_temp.k(185),pg_temp.k(187),NULL,'absent');
   PERFORM pg_temp.expect('teacher after attendance',pg_temp.seen(2),'grade/waiting grade/waiting');
   PERFORM pg_temp.read(4);
   PERFORM becomuna_auth.decide_guardian_course_change(pg_temp.k(34),'working-items-scenario-digest-value-4',pg_temp.k(202),'approved');

@@ -21,11 +21,15 @@ Migration `0301-classroom-connect-rooms` adds four tables and functions and chan
 - `session-attendance-roles.test.ts`: a teacher, an instructor and a facilitator record, and see the same in the site roster and the Work queue, with a teaching role and no grant for any learner. An assistant, a tutor, a grader and a teacher of the program who is not in the session are refused.
 - `scenarios/classroom_connect_rooms.sql`: how long a room's learners are visible, what an ended approval, place or role takes away, and who counts as booked.
 - `session-rooms.test.tsx` and `class-room-measures.test.ts`: marks kept through a lost connection, a refused mark, a substitute who is booked, a late record, and the wording of numbers.
-- CHECKS
+- `my_work_items.sql` and `attendance-site-verification-scenario.sql` expected attendance by a grant for each learner. They now expect it from whoever leads the session, and that it ends with the role.
+- Also run: the integration tests for instruction delivery, launch and room actions, schedule clashes and room supervisors; the web, SDK and API unit tests; lint, type check, schema, migration, documentation, architecture and Brentwood checks. The documentation check reports one difference: `STATE.json` still names 0301 as the next migration, which the coordinator updates.
+- Not run: the full integration suite and the browser suite.
 
 ## Remaining work
 
-- Not looked at in a browser, and the browser suite was not run.
+- Not looked at in a browser.
+- Somebody who no longer teaches a class still leads its earlier sessions for attendance while they hold the teaching role; only the Work queue leaves them out. There is also no time limit outside supervised sessions, and nothing stops staff who are learners in the session from recording themselves. These wait for the combined attendance rules.
+- A supervised session still needs a reason for each attendance entry. A change to make it optional waits for the product owner's confirmation.
 - Substitutes and people running rooms find the session under their sessions and through a notice; the personal calendar still shows teaching from the class's own staff only.
 - A person who selected one site does not find a session whose rooms are at several sites until they choose all sites.
 - Explanations typed while disconnected are not kept on the device; only the marks are.
