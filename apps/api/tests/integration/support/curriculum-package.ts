@@ -20,6 +20,15 @@ export const examplePlanBytes = packageFile('plan.json');
 export const examplePlan = (): CurriculumPlan =>
   validateCurriculumPlan(JSON.parse(examplePlanBytes.toString()));
 
+/** The five community class packages, as they are uploaded. */
+export const communityClassPlans = [
+  'ai-everyday',
+  'air-health-ambassadors',
+  'diabetes-management',
+  'emergency-preparedness',
+  'small-business',
+].map((name) => packageFile(`../shcu-${name}/plan.json`));
+
 export interface PlannedFile {
   assetKey: string;
   bytes: Buffer;
@@ -185,6 +194,26 @@ export function curriculumStore() {
     },
   };
 }
+
+/**
+ * The imported courses whose records do not say what their plan says, read
+ * straight from the database. Files, activities and guides have their own.
+ */
+export const coursesUnlikeTheirPlan = (
+  database: Pick<DisposableApi['database'], 'read'>,
+) =>
+  database.read(
+    `SELECT coalesce(string_agg(c.value->>'courseVersionId',','),'')
+       FROM curriculum_imports i
+       CROSS JOIN LATERAL jsonb_array_elements(i.report->'compiled'->'candidates') c
+      WHERE i.format='curriculum-plan/v1' AND i.state='imported'
+        AND becomuna_auth.course_version_plan((c.value->>'courseVersionId')::uuid) IS DISTINCT FROM
+          (c.value-'itemBank'-'code'-'plannedAssetKeys')||jsonb_build_object('units',(
+            SELECT jsonb_agg(u.value||jsonb_build_object('lessons',(
+                SELECT jsonb_agg(l.value-'plannedAssetKeys'-'activities'-'teacherGuide' ORDER BY l.ordinality)
+                  FROM jsonb_array_elements(u.value->'lessons') WITH ORDINALITY l)) ORDER BY u.ordinality)
+              FROM jsonb_array_elements(c.value->'units') WITH ORDINALITY u))`,
+  );
 
 export interface ManagedFile {
   uploadId: string;

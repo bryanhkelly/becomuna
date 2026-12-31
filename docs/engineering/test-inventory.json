@@ -1047,6 +1047,13 @@
       "note": "Which letter each student is due, who is told, and coding why a student left; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/course_records.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Course records change only in a draft and are not readable by the app role; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/program_pathways.sql",
       "layer": "database_function",
       "disposition": "keep",

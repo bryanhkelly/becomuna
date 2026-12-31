@@ -15,6 +15,8 @@ import {
   platformOperator,
 } from './support/builders.js';
 import {
+  communityClassPlans,
+  coursesUnlikeTheirPlan,
   curriculumAuthor,
   curriculumStore,
   exampleFiles,
@@ -151,14 +153,37 @@ void test(
         as(founder);
       });
 
-      // Nothing reaches the question bank before the course is published.
-      const banked = () =>
+      // Questions and quizzes wait in the question bank as drafts until the
+      // course is published.
+      const banked = (state = 'published') =>
         database.read(
           `SELECT (SELECT count(*) FROM item_banks WHERE owner_id='${organizationId}')||' '||
-             (SELECT count(*) FROM item_versions WHERE state='published')||' '||
-             (SELECT count(*) FROM assessment_versions WHERE state='published')`,
+             (SELECT count(*) FROM item_versions v JOIN assessment_items i ON i.id=v.item_id
+                JOIN item_banks b ON b.id=i.bank_id
+               WHERE v.state='${state}' AND b.owner_id='${organizationId}')||' '||
+             (SELECT count(*) FROM assessment_versions v JOIN assessments a ON a.id=v.assessment_id
+               WHERE v.state='${state}' AND a.owner_id='${organizationId}')`,
         );
-      assert.equal(banked(), '0 0 0');
+      assert.equal(banked(), '1 0 0');
+      assert.equal(banked('draft'), '1 5 1');
+      assert.equal(coursesUnlikeTheirPlan(database), '');
+      // So do the records of every community class, in an organization of its own.
+      as(stranger);
+      const visitor = curriculumAuthor(api, store, stranger);
+      for (const bytes of communityClassPlans) {
+        accepted(
+          await visitor.importPlan(
+            await visitor.upload(bytes, 'application/json'),
+          ),
+        );
+      }
+      assert.equal(coursesUnlikeTheirPlan(database), '');
+      const theirs = database.read(
+        `SELECT count(*) FROM courses WHERE publisher_id='${stranger.organizationId}'`,
+      );
+      assert.equal(theirs, String(communityClassPlans.length));
+      as(founder);
+
       await author.loadFiles(importId, 'files', exampleFiles());
       await author.release(importId);
       assert.equal(banked(), '1 5 1');
@@ -704,10 +729,17 @@ void test(
                 },
           ),
         };
-        const third = accepted(
-          await author.importPlan(await author.uploadJson(changed)),
-        );
+        const changedFile = await author.uploadJson(changed);
+        const mistaken = accepted(await author.importPlan(changedFile));
+        assert.equal(banked('draft'), '1 1 1');
+        // Discarding it takes back only what no other course plans.
+        accepted(await author.discard(mistaken.importId));
+        assert.equal(banked('draft'), '1 0 0');
+        assert.equal(banked(), '1 5 1');
+        const third = accepted(await author.importPlan(changedFile));
         await author.release(third.importId);
+        assert.equal(banked('draft'), '1 0 0');
+        assert.equal(coursesUnlikeTheirPlan(database), '');
         // One new question and one new quiz; classes keep the ones they have.
         assert.equal(banked(), '1 6 2');
       });

@@ -70,7 +70,7 @@ Migration `0283-lesson-links-and-plans` lets an activity hold an `https` link be
 
 Migration `0285-curriculum-planned-work` lets a plan hold assignments with rubrics, assessments with questions and answer keys, and recommended grading rules:
 
-- Publishing the course puts its assessments, as published versions, in one item bank per package, owned by the organization. Unchanged questions and assessments are reused by the next revision; a changed one is a new version.
+- An import puts its assessments as drafts, and publishing the course publishes them, in one item bank per package, owned by the organization. Unchanged questions and assessments are reused by the next revision; a changed one is a new version.
 - `getCoursePlannedWork` shows authors all of it with the answers. `getClassPlannedWork` shows a class's teachers and graders, and the staff who set its grading rules, the same work without questions or answers, and what the class already has.
 - `addClassPlannedAssignments` creates drafts in the class. Publishing one with its planned points puts the planned rubric on it, once. The planned grading category follows for assignments and for assessments when the class's grading rules have it.
 - Planned grading rules only fill in the grading form. A person saves them.
@@ -93,8 +93,7 @@ Follow the [ingestion execution brief](../development/intake/curriculum-ingestio
 - A class that has started cannot move to a newer version.
 - A package zip is at most 4 GB and 2,000 files.
 - Readings, guides, transcripts and assessments load as PDF, text or HTML. Videos load as MP4 or WebM, audio as MP3, MP4 or WebM, images as PNG, JPEG or WebP, presentations as PDF or PowerPoint, and captions as WebVTT or plain text. A reading activity can hold a reading, guide, transcript, captions or assessment. A video activity can hold a video or audio file. Exercise, discussion, project, practice and other activities can hold a presentation, image, guide, assessment, activity, other file or reading.
-- Planned assignments and grading rules are read from the import record. A course written by hand cannot plan work for its classes.
-- Lesson objectives and delivery sessions are read from the import record, not from native lesson or schedule records, so they can only be changed with a plan revision.
+- Goals, sessions, planned work and grading rules are records of the course version (migration `0293-course-records`, not applied to primary), written by an import. There is no form for them yet, so a course written by hand still cannot have them.
 - No primary migration or publishing is authorized by this document.
 
 See [learning and instruction](LEARNING-AND-INSTRUCTION.md), [knowledge production persistence](../engineering/KNOWLEDGE-PRODUCTION-PERSISTENCE.md), and [application implementation](../application/APP-02-IMPLEMENTATION.md).

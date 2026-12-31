@@ -2984,6 +2984,17 @@
       "releaseFirst": true,
       "appliedMessage": "applied 0292-session-staff-attendance and recorded its artifact checksum",
       "skippedMessage": "skipped 0292-session-staff-attendance; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0293-course-records",
+      "sql": "0293-course-records.sql",
+      "modelSha256": "7c432cad879e6e47240b5bb81f1d647aaf27013e20639b64f9aa785630ad8796",
+      "schemaSha256": "e8ed8b42c6454b64057606c8172655d2e4af6525a2b97983786fc0c2d938533f",
+      "artifact": "../forward/0293-course-records.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0293-course-records and recorded its artifact checksum",
+      "skippedMessage": "skipped 0293-course-records; recorded checksum matches the forward artifact"
     }
   ]
 }
