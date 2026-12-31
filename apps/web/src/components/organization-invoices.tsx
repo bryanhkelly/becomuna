@@ -8,6 +8,7 @@ import {
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { codeLabel, formatDate } from '../lib/format.js';
+import { formatAmount } from '../lib/learner-purchase.js';
 import { useOrganizationInvoices } from '../lib/organization-queries.js';
 import { queryView } from '../lib/page-state.js';
 import { publisherHubPath } from '../lib/publisher-hub.js';
@@ -66,13 +67,14 @@ export function OrganizationInvoices({
             id: 'total',
             title: 'Total',
             align: 'end',
-            render: (invoice) => `${invoice.currency} ${invoice.total}`,
+            render: (invoice) => formatAmount(invoice.total, invoice.currency),
           },
           {
             id: 'outstanding',
             title: 'Outstanding',
             align: 'end',
-            render: (invoice) => `${invoice.currency} ${invoice.outstanding}`,
+            render: (invoice) =>
+              formatAmount(invoice.outstanding, invoice.currency),
           },
           {
             id: 'issued',

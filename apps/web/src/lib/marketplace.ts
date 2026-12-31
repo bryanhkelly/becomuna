@@ -1,5 +1,6 @@
 import { iterateCollection } from '@becomuna/sdk';
 import { unwrap } from './api.js';
+import { formatPrice } from './learner-purchase.js';
 import { useSdkQuery } from './query.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
 import type { MarketplaceListing } from './curriculum-marketplace-purchase.js';
@@ -17,9 +18,7 @@ export function marketplaceListingPath(listingId: string) {
 export function listingPrice(
   listing: Pick<MarketplaceListing, 'currency' | 'unitAmount'>,
 ) {
-  return Number(listing.unitAmount) === 0
-    ? 'Free'
-    : `${listing.currency} ${listing.unitAmount}`;
+  return formatPrice(listing.unitAmount, listing.currency);
 }
 
 export type MarketplaceSort = 'recommended' | 'title' | 'price';
