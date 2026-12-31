@@ -28,6 +28,7 @@ import { PersonRoomSupervision } from './person-room-supervision.js';
 import { recordField, ScopeSelector } from '../record-selectors.js';
 import { recordPath } from '../../lib/record-routes.js';
 import { classStaffingPath } from '../../lib/class-staffing.js';
+import { localDateTimeInstant } from '../../lib/personal-calendar.js';
 
 const staffRoles = [
   'teacher',
@@ -46,7 +47,7 @@ const staffRoleOptions = staffRoles.map((value) => ({
 
 function isoInstant(value: unknown) {
   const text = formText(value);
-  return text ? new Date(text).toISOString() : '';
+  return text ? localDateTimeInstant(text) : '';
 }
 
 function period(from: string | null, to: string | null) {

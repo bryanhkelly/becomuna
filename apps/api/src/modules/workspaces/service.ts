@@ -910,6 +910,7 @@ export function createWorkspaceService(database: Database) {
               state: row.record_state,
               startsAt: row.starts_at.toISOString(),
               endsAt: row.ends_at.toISOString(),
+              timezone: row.timezone,
             })),
             nextCursor: page.nextCursor,
           };

@@ -2180,6 +2180,12 @@
                         "siteRunsOperation": {
                           "type": "boolean"
                         },
+                        "timeZone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "roles": {
                           "type": "array",
                           "items": {
@@ -3044,6 +3050,12 @@
                         },
                         "siteRunsOperation": {
                           "type": "boolean"
+                        },
+                        "timeZone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "roles": {
                           "type": "array",
@@ -4808,6 +4820,12 @@
                         "siteRunsOperation": {
                           "type": "boolean"
                         },
+                        "timeZone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "roles": {
                           "type": "array",
                           "items": {
@@ -5644,6 +5662,12 @@
                         },
                         "siteRunsOperation": {
                           "type": "boolean"
+                        },
+                        "timeZone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "roles": {
                           "type": "array",
@@ -6661,6 +6685,12 @@
                         "siteRunsOperation": {
                           "type": "boolean"
                         },
+                        "timeZone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "roles": {
                           "type": "array",
                           "items": {
@@ -7223,6 +7253,12 @@
                         },
                         "siteRunsOperation": {
                           "type": "boolean"
+                        },
+                        "timeZone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "roles": {
                           "type": "array",
@@ -8835,6 +8871,12 @@
                         "siteRunsOperation": {
                           "type": "boolean"
                         },
+                        "timeZone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "roles": {
                           "type": "array",
                           "items": {
@@ -9466,6 +9508,12 @@
                         },
                         "siteRunsOperation": {
                           "type": "boolean"
+                        },
+                        "timeZone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "roles": {
                           "type": "array",
@@ -267341,7 +267389,8 @@
                           "title",
                           "state",
                           "startsAt",
-                          "endsAt"
+                          "endsAt",
+                          "timezone"
                         ],
                         "properties": {
                           "id": {
@@ -267397,6 +267446,9 @@
                           "endsAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "timezone": {
+                            "type": "string"
                           }
                         }
                       }

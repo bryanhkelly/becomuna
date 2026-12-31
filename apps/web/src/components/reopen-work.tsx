@@ -1,7 +1,9 @@
+import { momentOfInput } from '../lib/calendar-time.js';
 import { DisclosureSection } from '@becomuna/brentwood';
 import { unwrap } from '../lib/api.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from './operation-form.js';
+import { localDateTimeInstant } from '../lib/personal-calendar.js';
 
 /**
  * Lets one learner submit again: returns the work they sent, or accepts work
@@ -47,7 +49,7 @@ export function ReopenWork({
             type: 'datetime-local',
             required: true,
             validate: (value) =>
-              Date.parse(formText(value)) > Date.now()
+              (momentOfInput(value)?.getTime() ?? 0) > Date.now()
                 ? undefined
                 : 'Choose a time that is still ahead.',
           },
@@ -65,7 +67,7 @@ export function ReopenWork({
                 body: {
                   ...(submissionId ? { submissionId } : {}),
                   note: formText(values.note).trim(),
-                  submitBy: new Date(formText(values.submitBy)).toISOString(),
+                  submitBy: localDateTimeInstant(formText(values.submitBy)),
                   idempotencyKey: values.idempotencyKey,
                 },
               },

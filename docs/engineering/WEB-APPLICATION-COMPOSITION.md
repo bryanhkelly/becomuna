@@ -31,7 +31,14 @@ Use `useSdkMutation` or the shared `OperationForm` for a single logical command.
 
 ## Dates
 
-Use `formatDate`, `formatDateTime`, `formatMonth` and `viewerTimeZone` from `lib/format.ts` for date display. Date-only values are civil dates and do not shift with viewer timezone. Supply an authoritative site/event timezone when returned by the API; otherwise instant display follows viewer locale and zone. Invalid site zones use explicit ISO display, not an invented zone. Business scheduling calculations, input conversion, and stored dates remain in their canonical domain logic.
+[Time zones](../product/SCHEDULING-AND-CALENDAR.md#time-zones) says whose clock decides what. On a screen:
+
+- Show dates with `formatDate`, `formatDateTime` and `viewerTimeZone` from `lib/format.ts`. Date-only values are civil dates and never shift. An invalid zone shows an explicit ISO time, not an invented zone.
+- Work out days, ranges and typed times with `lib/calendar-time.ts`: `today`, `dayOf`, `addDays`, `startOfDay`, `dayRange`, `momentAt` and `momentOfInput`. Each takes a zone and uses the reader's when none is given. Pass `workspaceTimeZone(workspace)` for the institution's day and the record's own `timezone` for an event.
+- Show an event that may be elsewhere with `scheduledTimes` or `timeThere` from `lib/calendar-span.ts`. They add the time there only when its clock differs from the reader's.
+- A form that takes a time in a zone other than the reader's says so in the field's description.
+
+Do not use `getDate`, `setHours`, `getDay` or `toISOString().slice(0, 10)` to find a day, nor add 24 hours to reach the next one: a day has 23 or 25 hours when clocks change.
 
 ## Verification
 

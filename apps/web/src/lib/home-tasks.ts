@@ -1,8 +1,8 @@
 import type { DashboardTask, ScheduleEntry } from '@becomuna/brentwood';
 import { calendarEntryPath } from './calendar-navigation.js';
-import { dailyAgenda, localDayRange } from './daily-agenda.js';
+import { addDays, dayOf, dayRange } from './calendar-time.js';
+import { dailyAgenda } from './daily-agenda.js';
 import { formatDateTime } from './format.js';
-import { localDateKey } from './school-operations.js';
 
 /** One thing that needs the person, and where they do it. */
 export type HomeTask = DashboardTask & { href: string };
@@ -21,13 +21,9 @@ export function homeReads(reads: readonly Read[]) {
   };
 }
 
-/** Whole local days around today, as a half-open range. */
+/** The reader's whole days around today, as a half-open range. */
 export function localDaysRange(now: Date, before: number, after: number) {
-  const day = (offset: number) =>
-    localDayRange(
-      new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset),
-    );
-  return { startsAt: day(-before).startsAt, endsAt: day(after).endsAt };
+  return dayRange(addDays(dayOf(now), -before), before + after + 1);
 }
 
 type CalendarItem = {
@@ -45,7 +41,7 @@ export function scheduleEntries(
 ): ScheduleEntry[] {
   return dailyAgenda(items, range).map((item) => ({
     id: `${item.source}:${item.id}`,
-    date: localDateKey(new Date(item.startsAt)),
+    date: dayOf(item.startsAt),
     title: item.title,
     timeLabel: `${formatDateTime(item.startsAt)} – ${formatDateTime(item.endsAt)}`,
     recordHref: calendarEntryPath(`${item.source}:${item.id}`),

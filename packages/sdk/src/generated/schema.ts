@@ -17060,6 +17060,7 @@ export interface operations {
                             siteName: string | null;
                             siteScoped: boolean;
                             siteRunsOperation?: boolean;
+                            timeZone?: string | null;
                             roles: string[];
                             capabilities: string[];
                             operationIds: string[];
@@ -17352,6 +17353,7 @@ export interface operations {
                             siteName: string | null;
                             siteScoped: boolean;
                             siteRunsOperation?: boolean;
+                            timeZone?: string | null;
                             roles: string[];
                             capabilities: string[];
                             operationIds: string[];
@@ -18018,6 +18020,7 @@ export interface operations {
                             siteName: string | null;
                             siteScoped: boolean;
                             siteRunsOperation?: boolean;
+                            timeZone?: string | null;
                             roles: string[];
                             capabilities: string[];
                             operationIds: string[];
@@ -18466,6 +18469,7 @@ export interface operations {
                             siteName: string | null;
                             siteScoped: boolean;
                             siteRunsOperation?: boolean;
+                            timeZone?: string | null;
                             roles: string[];
                             capabilities: string[];
                             operationIds: string[];
@@ -18650,6 +18654,7 @@ export interface operations {
                             siteName: string | null;
                             siteScoped: boolean;
                             siteRunsOperation?: boolean;
+                            timeZone?: string | null;
                             roles: string[];
                             capabilities: string[];
                             operationIds: string[];
@@ -18825,6 +18830,7 @@ export interface operations {
                             siteName: string | null;
                             siteScoped: boolean;
                             siteRunsOperation?: boolean;
+                            timeZone?: string | null;
                             roles: string[];
                             capabilities: string[];
                             operationIds: string[];
@@ -19439,6 +19445,7 @@ export interface operations {
                             siteName: string | null;
                             siteScoped: boolean;
                             siteRunsOperation?: boolean;
+                            timeZone?: string | null;
                             roles: string[];
                             capabilities: string[];
                             operationIds: string[];
@@ -19633,6 +19640,7 @@ export interface operations {
                             siteName: string | null;
                             siteScoped: boolean;
                             siteRunsOperation?: boolean;
+                            timeZone?: string | null;
                             roles: string[];
                             capabilities: string[];
                             operationIds: string[];
@@ -118084,6 +118092,7 @@ export interface operations {
                             startsAt: string;
                             /** Format: date-time */
                             endsAt: string;
+                            timezone: string;
                         }[];
                         nextCursor: string | null;
                     };

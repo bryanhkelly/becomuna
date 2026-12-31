@@ -1,3 +1,4 @@
+import { momentOfInput } from '../lib/calendar-time.js';
 import {
   ActionDialog,
   Button,
@@ -14,7 +15,11 @@ import {
 } from '../lib/class-grade-queries.js';
 import { formatDateTime } from '../lib/format.js';
 import { gradeNumber } from '../lib/grading.js';
-import { editedInstant, localDateTimeInput } from '../lib/personal-calendar.js';
+import {
+  editedInstant,
+  localDateTimeInput,
+  localDateTimeInstant,
+} from '../lib/personal-calendar.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -320,7 +325,7 @@ function GiveToLearner({
                   description:
                     'This assignment is past its due date, so this learner needs a date of their own.',
                   validate: (value) =>
-                    Date.parse(formText(value)) > Date.now()
+                    (momentOfInput(value)?.getTime() ?? 0) > Date.now()
                       ? undefined
                       : 'Choose a time that is still ahead.',
                 },
@@ -348,9 +353,9 @@ function GiveToLearner({
                   classEnrollmentId: formText(values['learner']),
                   ...(pastDue
                     ? {
-                        submitBy: new Date(
+                        submitBy: localDateTimeInstant(
                           formText(values['submitBy']),
-                        ).toISOString(),
+                        ),
                       }
                     : {}),
                   ...(note ? { note } : {}),

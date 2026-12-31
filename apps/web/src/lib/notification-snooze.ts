@@ -1,5 +1,6 @@
 import type { ProductNotificationLink } from '@becomuna/brentwood';
 import type { ComponentProps } from 'react';
+import { addDays, dayOf, momentAt } from './calendar-time.js';
 
 /** What the feed's menu can ask for, as the design system names it. */
 export type ManagementAction = Parameters<
@@ -21,5 +22,5 @@ export function snoozeUntil(
   if (action === 'resume') return null;
   if (action === 'snooze') return new Date(now.getTime() + 60 * 60_000);
   if (action !== 'snooze-tomorrow') return undefined;
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 8);
+  return momentAt(addDays(dayOf(now), 1), '08:00');
 }

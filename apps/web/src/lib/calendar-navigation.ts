@@ -1,5 +1,5 @@
 import { decodeUuidPathParam, type PersonalCalendarEvent } from '@becomuna/sdk';
-import { multiDaySpan } from './calendar-span.js';
+import { scheduledTimes } from './calendar-span.js';
 import { recordLink, type RecordLink } from './record-routes.js';
 
 /**
@@ -140,32 +140,30 @@ const workspaceActivity = {
   due: 'assignment',
 } as const;
 
-/** A workspace calendar occurrence as a Brentwood schedule entry, in viewer-local time. */
+/**
+ * A workspace calendar occurrence as a Brentwood schedule entry, on the
+ * reader's day and clock. An event elsewhere also says the time there.
+ */
 export function workspaceCalendarEntry(
   event: PersonalCalendarEvent,
   sourceLabel: string,
 ) {
-  const start = new Date(event.startsAt);
-  const end = new Date(event.endsAt);
-  const time = new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-  const pad = (part: number) => String(part).padStart(2, '0');
+  const { there, ...times } = scheduledTimes(
+    event.startsAt,
+    event.endsAt,
+    event.source === 'due'
+      ? 'due'
+      : event.source === 'closure'
+        ? 'all-day'
+        : 'timed',
+    event.timezone,
+  );
   const destination = calendarEventDestination(event);
   return {
     id: `${event.source}:${event.id}`,
-    date: `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`,
     title: event.title,
-    timeLabel:
-      event.source === 'due'
-        ? `Due ${time.format(start)}`
-        : event.source === 'closure'
-          ? 'All day'
-          : `${time.format(start)} – ${time.format(end)}`,
-    ...(event.source === 'due' || event.source === 'closure'
-      ? {}
-      : (multiDaySpan(event.startsAt, event.endsAt) ?? {})),
+    ...times,
+    ...(there ? { description: there } : {}),
     sourceLabel,
     record: {
       kind:
@@ -180,16 +178,6 @@ export function workspaceCalendarEntry(
       occurrenceId: event.id,
     },
     ...(destination ? { recordHref: destination.href } : {}),
-    // Same-day timed occurrences take their place on the week and day hour grid.
-    ...(event.source !== 'due' &&
-    event.source !== 'closure' &&
-    start.toDateString() === end.toDateString() &&
-    end > start
-      ? {
-          startMinute: start.getHours() * 60 + start.getMinutes(),
-          endMinute: end.getHours() * 60 + end.getMinutes(),
-        }
-      : {}),
     activity: workspaceActivity[event.source],
     ...(event.state === 'scheduled'
       ? {}

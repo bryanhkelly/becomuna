@@ -1,3 +1,4 @@
+import { today, workspaceTimeZone } from '../lib/calendar-time.js';
 import {
   Button,
   DirectoryTable,
@@ -22,7 +23,6 @@ import { downloadCsv } from '../lib/person-directory-export.js';
 import { toCsv } from '../lib/person-record.js';
 import { useSdkQuery } from '../lib/query.js';
 import { options } from '../lib/school-office.js';
-import { localDateKey } from '../lib/school-operations.js';
 import {
   letterCounts,
   letterMethods,
@@ -55,7 +55,7 @@ export function AttendanceLetters({
   canWrite: boolean;
   canSetUp: boolean;
 }) {
-  const { client, headers, scopeKey } = useScopedSdk();
+  const { client, headers, scopeKey, session } = useScopedSdk();
   const confirmation = useCommandConfirmation();
   const [setUp, setSetUp] = useState(false);
   const [dueOffset, setDueOffset] = useState(0);
@@ -274,7 +274,7 @@ export function AttendanceLetters({
               variant="outline"
               onClick={() =>
                 downloadCsv(
-                  `attendance-letters-${localDateKey(new Date())}.csv`,
+                  `attendance-letters-${today(workspaceTimeZone(session?.workspace))}.csv`,
                   toCsv(letterRows(letters)),
                 )
               }
@@ -330,7 +330,7 @@ function LetterDrawer({
   refresh: readonly (() => Promise<void>)[];
   onClose: () => void;
 }) {
-  const { client, headers } = useScopedSdk();
+  const { client, headers, session } = useScopedSdk();
   const params = { path: { letterId: letter.letterId } };
   const missed = `${days(letter.missedDays)} missed`;
   return (
@@ -374,7 +374,7 @@ function LetterDrawer({
                 },
                 {
                   ...dateField('sentOn', 'Day sent', true),
-                  initialValue: localDateKey(new Date()),
+                  initialValue: today(workspaceTimeZone(session?.workspace)),
                 },
               ]}
               submitLabel="Record copy"

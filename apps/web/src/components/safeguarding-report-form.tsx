@@ -1,3 +1,4 @@
+import { momentOfInput } from '../lib/calendar-time.js';
 import { formatDateTime } from '../lib/format.js';
 import {
   Button,
@@ -68,11 +69,11 @@ export function SafeguardingReportForm({ target }: { target: ReportTarget }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const accepted = await send(() => {
-      const time = new Date(observedAt);
+      const time = momentOfInput(observedAt);
       if (
         !category ||
         !source ||
-        !Number.isFinite(time.getTime()) ||
+        !time ||
         time.getTime() > Date.now() + 300_000 ||
         !observation.trim() ||
         !actionTaken.trim() ||

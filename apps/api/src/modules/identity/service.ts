@@ -321,7 +321,13 @@ export function createIdentityService(
           purpose: null,
           participation: await repository.actorParticipation(sql),
         },
-        projected,
+        {
+          ...projected,
+          timeZone: await repository.workspaceTimeZone(
+            sql,
+            projected.workspace,
+          ),
+        },
       ),
     };
   }
@@ -926,7 +932,11 @@ export function createIdentityService(
         credential,
         true,
         async (sql, principal) =>
-          sessionView(principal, await repository.actorParticipation(sql)),
+          sessionView(
+            principal,
+            await repository.actorParticipation(sql),
+            await repository.workspaceTimeZone(sql, principal.workspace),
+          ),
         organizationId,
       );
     },
@@ -975,6 +985,7 @@ export function createIdentityService(
           });
           const row = requireVisibleResult(selected.rows);
           const workspaces = await repository.listWorkspaces(sql);
+          const projected = projectWorkspace(workspaces.rows, organizationId);
           return {
             credential: next.credential,
             sessionId: row.session_id,
@@ -995,7 +1006,13 @@ export function createIdentityService(
                 purpose: row.purpose,
                 participation: await repository.actorParticipation(sql),
               },
-              projectWorkspace(workspaces.rows, organizationId),
+              {
+                ...projected,
+                timeZone: await repository.workspaceTimeZone(
+                  sql,
+                  projected.workspace,
+                ),
+              },
             ),
           };
         },
@@ -1300,6 +1317,7 @@ interface SessionFacts {
 function sessionView(
   principal: Principal,
   participation: repository.Participation,
+  timeZone: string | null,
 ): Record<string, unknown> {
   return sessionBody(
     {
@@ -1321,13 +1339,18 @@ function sessionView(
     {
       workspace: principal.workspace,
       organizations: principal.organizations,
+      timeZone,
     },
   );
 }
 
 function sessionBody(
   facts: SessionFacts,
-  projected: { workspace: Workspace; organizations: OrganizationChoice[] },
+  projected: {
+    workspace: Workspace;
+    organizations: OrganizationChoice[];
+    timeZone: string | null;
+  },
 ): Record<string, unknown> {
   const workspace = {
     state: projected.workspace.state,
@@ -1339,6 +1362,7 @@ function sessionBody(
     siteName: projected.workspace.siteName,
     siteScoped: projected.workspace.siteScoped,
     siteRunsOperation: projected.workspace.siteRunsOperation,
+    timeZone: projected.timeZone,
     roles: projected.workspace.roles,
     // A guardian is offered the family pages, and someone who enrolled
     // themself the learner pages, in every workspace and without one: both

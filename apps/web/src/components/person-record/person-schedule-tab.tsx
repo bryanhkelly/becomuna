@@ -1,3 +1,4 @@
+import { dayRange, today } from '../../lib/calendar-time.js';
 import {
   Notice,
   Panel,
@@ -43,10 +44,8 @@ export function PersonScheduleTab({
   const { organizationId, personId } = record;
   // The window is fixed when the tab opens, so the query key stays stable.
   const [range] = useState(() => {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(start.getTime() + windowDays * 86_400_000);
-    return { start: start.toISOString(), end: end.toISOString() };
+    const { startsAt, endsAt } = dayRange(today(), windowDays);
+    return { start: startsAt, end: endsAt };
   });
   const headers = useMemo(
     () => ({ 'x-becomuna-organization': organizationId }),

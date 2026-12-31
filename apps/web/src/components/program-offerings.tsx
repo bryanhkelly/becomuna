@@ -4,6 +4,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { recordPath } from '../lib/record-routes.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formText, OperationForm } from './operation-form.js';
+import { localDateTimeInstant } from '../lib/personal-calendar.js';
 
 /** Publishes another offering of a program that exists. */
 export function AddOfferingDrawer({
@@ -133,8 +134,7 @@ export function OfferProgramDrawer({
               validate: (value, values) =>
                 formText(value) &&
                 formText(values['startsAt']) &&
-                new Date(formText(value)) <=
-                  new Date(formText(values['startsAt']))
+                formText(value) <= formText(values['startsAt'])
                   ? 'The end must follow the start.'
                   : undefined,
             },
@@ -167,10 +167,8 @@ export function OfferProgramDrawer({
                   operationId,
                   offeringVersionId: offering.versionId,
                   name: formText(values['name']).trim(),
-                  startsAt: new Date(
-                    formText(values['startsAt']),
-                  ).toISOString(),
-                  endsAt: new Date(formText(values['endsAt'])).toISOString(),
+                  startsAt: localDateTimeInstant(formText(values['startsAt'])),
+                  endsAt: localDateTimeInstant(formText(values['endsAt'])),
                   ...(siteIds.length ? { siteIds } : {}),
                   idempotencyKey: formText(values['idempotencyKey']),
                 },

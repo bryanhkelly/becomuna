@@ -1,3 +1,4 @@
+import { dayRange, isDay } from './calendar-time.js';
 import type { ClassroomState } from './classroom-state.js';
 
 export interface ClassroomEvidenceSession {
@@ -10,19 +11,7 @@ export interface ClassroomEvidenceSession {
 
 /** A local calendar interval, not a fixed number of hours across DST. */
 export function classroomEvidencePeriod(start: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return null;
-  const from = new Date(start + 'T00:00:00');
-  if (
-    !Number.isFinite(from.getTime()) ||
-    from.getFullYear() !== Number(start.slice(0, 4)) ||
-    from.getMonth() + 1 !== Number(start.slice(5, 7)) ||
-    from.getDate() !== Number(start.slice(8, 10))
-  ) {
-    return null;
-  }
-  const to = new Date(from);
-  to.setDate(to.getDate() + 28);
-  return { startsAt: from.toISOString(), endsAt: to.toISOString() };
+  return isDay(start) ? dayRange(start, 28) : null;
 }
 
 export function classroomEvidenceSessions<T extends ClassroomEvidenceSession>(

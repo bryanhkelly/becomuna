@@ -1,3 +1,4 @@
+import { momentOfInput } from '../lib/calendar-time.js';
 import {
   DirectoryTable,
   EmptyState,
@@ -209,8 +210,8 @@ function ScopedCredentialGrantAdministration({
           const attestation = formText(values['attestation']).trim();
           if (attestation.length < 20)
             throw new Error('Provide the institutional duty attestation.');
-          const validTo = new Date(formText(values['validTo']));
-          if (!Number.isFinite(validTo.getTime()) || validTo <= new Date())
+          const validTo = momentOfInput(values['validTo']);
+          if (!validTo || validTo <= new Date())
             throw new Error('Choose a future expiration.');
           return unwrap(
             await client.POST(

@@ -1,3 +1,4 @@
+import { momentOfInput } from '../lib/calendar-time.js';
 import { type QueryViewState } from '@becomuna/brentwood';
 import {
   PersonalStudentCarePage as PersonalStudentCareView,
@@ -57,9 +58,8 @@ function requiredText(value: string): string {
 }
 
 function dateValue(value: string): string {
-  const date = new Date(requiredText(value));
-  if (!Number.isFinite(date.getTime()))
-    throw new Error('Enter a valid date and time.');
+  const date = momentOfInput(requiredText(value));
+  if (!date) throw new Error('Enter a valid date and time.');
   return date.toISOString();
 }
 

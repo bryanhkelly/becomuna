@@ -1,3 +1,4 @@
+import { dayOf, daysBetween } from './calendar-time.js';
 import type { paths } from '@becomuna/sdk';
 import type { MessageClassTone, MessageRow } from '@becomuna/brentwood/pages';
 import { formatDate, formatDateTime } from './format.js';
@@ -75,17 +76,13 @@ export function classTone(
   return tones[index % tones.length] ?? 'blue';
 }
 
-const dayMs = 86_400_000;
-
 /** The heading a message sits under, in the reader's own time zone. */
 export function dayGroup(value: string | null, now = new Date()): string {
   if (!value) return 'No messages yet';
-  const day = formatDate(new Date(value));
-  if (day === formatDate(now)) return 'Today';
-  if (day === formatDate(new Date(now.getTime() - dayMs))) return 'Yesterday';
-  return now.getTime() - Date.parse(value) < 7 * dayMs
-    ? 'Last 7 days'
-    : 'Earlier';
+  const days = daysBetween(dayOf(value), dayOf(now));
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  return days < 7 ? 'Last 7 days' : 'Earlier';
 }
 
 export function shortTime(value: string | null, now = new Date()): string {

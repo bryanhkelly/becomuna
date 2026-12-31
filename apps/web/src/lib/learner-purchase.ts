@@ -1,3 +1,4 @@
+import { momentOfInput } from './calendar-time.js';
 import type { PurchaseReceiptDetails } from '@becomuna/brentwood/pages';
 import type { paths } from '@becomuna/sdk';
 import { formatDate } from './format.js';
@@ -135,9 +136,8 @@ export function priceAmountInput(value: string): string {
 /** Interpret a datetime-local value in the viewer's zone; blank means now. */
 export function priceInstant(value: string, label: string): string | null {
   if (!value.trim()) return null;
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime()))
-    throw new Error(`Choose a valid ${label}.`);
+  const date = momentOfInput(value);
+  if (!date) throw new Error(`Choose a valid ${label}.`);
   return date.toISOString();
 }
 

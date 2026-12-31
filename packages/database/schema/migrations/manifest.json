@@ -2942,6 +2942,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0288-program-pathways and recorded its artifact checksum",
       "skippedMessage": "skipped 0288-program-pathways; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0289-institution-time-zones",
+      "sql": "0289-institution-time-zones.sql",
+      "modelSha256": "384c0dde34fb2afb161f6c456ca81f7c5208de05ecc914a02c92378660996612",
+      "schemaSha256": "7fae6715bdfdbb16fe47363a8596c3f9f20f7bb15c3c301cc6f765fd3136f5b6",
+      "artifact": "../forward/0289-institution-time-zones.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0289-institution-time-zones and recorded its artifact checksum",
+      "skippedMessage": "skipped 0289-institution-time-zones; recorded checksum matches the forward artifact"
     }
   ]
 }

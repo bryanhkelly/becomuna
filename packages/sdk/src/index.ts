@@ -313,6 +313,8 @@ export interface PersonalCalendarEvent {
   source: PersonalCalendarSource;
   classId?: string;
   deliveryMode?: string;
+  /** The zone of the place the event happens in. */
+  timezone?: string;
 }
 
 /**
@@ -367,6 +369,7 @@ export async function loadPersonalCalendar(
       source: row.source,
       ...(row.classId ? { classId: row.classId } : {}),
       ...(row.deliveryMode ? { deliveryMode: row.deliveryMode } : {}),
+      timezone: row.timezone,
     }));
   return {
     items: items.sort(

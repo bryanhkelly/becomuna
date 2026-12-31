@@ -24,6 +24,7 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { CollectionState } from './collection-state.js';
 import { CurriculumPurchasesPanel } from './curriculum-purchases-panel.js';
 import { OperationForm } from './operation-form.js';
+import { localDateTimeInstant } from '../lib/personal-calendar.js';
 
 /** What the organization already has: licenses it holds and orders it made. */
 export function HeldCurriculum({
@@ -343,7 +344,7 @@ function DirectLicenseForm({
           validate: (value, values) =>
             formText(value) &&
             formText(values['validFrom']) &&
-            new Date(formText(value)) <= new Date(formText(values['validFrom']))
+            formText(value) <= formText(values['validFrom'])
               ? 'The end must follow the start.'
               : undefined,
         },
@@ -367,8 +368,8 @@ function DirectLicenseForm({
             body: {
               courseVersionId: formText(values['courseVersionId']).trim(),
               licenseeId: organizationId,
-              validFrom: new Date(formText(values['validFrom'])).toISOString(),
-              validTo: end ? new Date(end).toISOString() : null,
+              validFrom: localDateTimeInstant(formText(values['validFrom'])),
+              validTo: end ? localDateTimeInstant(end) : null,
               idempotencyKey: values.idempotencyKey,
             },
           }),

@@ -1,12 +1,8 @@
-const dayMs = 24 * 60 * 60 * 1000;
-
-function isoDay(value: number) {
-  return new Date(value).toISOString().slice(0, 10);
-}
+import { addDays, today } from './calendar-time.js';
 
 /** From a year back to 400 days ahead, inside the 800-day read limit. */
-export function schoolCalendarRange(now = Date.now()) {
-  return { from: isoDay(now - 365 * dayMs), to: isoDay(now + 400 * dayMs) };
+export function schoolCalendarRange(day = today()) {
+  return { from: addDays(day, -365), to: addDays(day, 400) };
 }
 
 export function schoolPeriodLabel(

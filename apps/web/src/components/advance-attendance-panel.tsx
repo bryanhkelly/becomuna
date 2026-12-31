@@ -1,3 +1,10 @@
+import {
+  addDays,
+  daysBetween,
+  isDay,
+  today,
+  workspaceTimeZone,
+} from '../lib/calendar-time.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   DirectoryTable,
@@ -27,19 +34,9 @@ type Day =
 type Summary =
   paths['/api/v1/daily-attendance/period-summary']['get']['responses'][200]['content']['application/json']['items'][number];
 
-function dayString(offset = 0) {
-  const day = new Date();
-  day.setDate(day.getDate() + offset);
-  return [
-    day.getFullYear(),
-    String(day.getMonth() + 1).padStart(2, '0'),
-    String(day.getDate()).padStart(2, '0'),
-  ].join('-');
-}
-
 function validRange(from: string, to: string) {
-  const days = (Date.parse(to) - Date.parse(from)) / 86400000;
-  return Number.isInteger(days) && days >= 0 && days <= 30;
+  const days = isDay(from) && isDay(to) ? daysBetween(from, to) : -1;
+  return days >= 0 && days <= 30;
 }
 
 function dayKey(day: Day) {
@@ -54,8 +51,8 @@ export function PersonalAdvanceAttendance({
   canSubmit: boolean;
 }) {
   const { client, headers, scopeKey, session } = useScopedSdk();
-  const [from, setFrom] = useState(() => dayString());
-  const [to, setTo] = useState(() => dayString(14));
+  const [from, setFrom] = useState(() => today());
+  const [to, setTo] = useState(() => addDays(today(), 14));
   const [selectedKey, setSelectedKey] = useState('');
   const rangeValid = validRange(from, to);
   const upcoming = useSdkQuery(
@@ -386,10 +383,11 @@ export function AttendancePeriodSummary({
 }: {
   operationId: string;
 }) {
-  const { client, headers, scopeKey } = useScopedSdk();
-  const [from, setFrom] = useState(() => dayString(-6));
-  const [to, setTo] = useState(() => dayString());
-  const valid = validRange(from, to) && to <= dayString();
+  const { client, headers, scopeKey, session } = useScopedSdk();
+  const schoolDay = today(workspaceTimeZone(session?.workspace));
+  const [from, setFrom] = useState(() => addDays(schoolDay, -6));
+  const [to, setTo] = useState(schoolDay);
+  const valid = validRange(from, to) && to <= schoolDay;
   const summary = useSdkQuery(
     `${scopeKey}:attendance-summary:${operationId}:${from}:${to}`,
     async (signal) => {
@@ -412,7 +410,7 @@ export function AttendancePeriodSummary({
         <Input
           type="date"
           value={from}
-          max={dayString()}
+          max={schoolDay}
           onChange={(event) => setFrom(event.target.value)}
         />
       </Field>
@@ -420,7 +418,7 @@ export function AttendancePeriodSummary({
         <Input
           type="date"
           value={to}
-          max={dayString()}
+          max={schoolDay}
           onChange={(event) => setTo(event.target.value)}
         />
       </Field>
