@@ -44,7 +44,7 @@ export function ProgramLearnerProgress({
   return (
     <Panel
       title="Learner progress"
-      description="Past due means a due date or the last day of their class has passed. Stalled means nothing under way and nothing finished for 30 days."
+      description="Past due means a due date or the last day of their class has passed. Behind their plan means a day they planned has passed and they have not started. Stalled means nothing under way, nothing planned and nothing finished for 30 days."
     >
       <QueryState
         state={queryView(query, 'Loading learner progress.')}

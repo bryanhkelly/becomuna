@@ -1,5 +1,6 @@
-import { EmptyState, QueryState, Stack } from '@becomuna/brentwood';
+import { EmptyState, Notice, QueryState, Stack } from '@becomuna/brentwood';
 import { useMemo } from 'react';
+import { useMyEnrollmentDeferrals } from '../../lib/admission-follow-up.js';
 import { useEnrollmentPlacements } from '../../lib/enrollment-queries.js';
 import {
   programEnrollmentGroups,
@@ -14,6 +15,9 @@ import { useOptionalSdkQuery } from '../../lib/query.js';
 import { recordPath } from '../../lib/record-routes.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { RecordLinks } from '../person-record-links.js';
+import { formatDay } from '../enrollment-deferral.js';
+import { EarlierLearning } from './earlier-learning.js';
+import { EnrollmentPlan } from './enrollment-plan.js';
 import { EnrollmentHistoryPanel } from './enrollment-history-panel.js';
 import { LearnerRequirementAction } from './learner-requirement-action.js';
 import { PathwayPanel } from './pathway-panel.js';
@@ -38,6 +42,7 @@ export function ProgramProgress({
   const { client, context, scopeKey } = useScopedSdk();
   const enrollments = useMyProgramPathways();
   const placements = useEnrollmentPlacements();
+  const deferrals = useMyEnrollmentDeferrals();
   const participation = useOptionalSdkQuery(
     !family,
     `${scopeKey}:program-progress:participation`,
@@ -77,6 +82,11 @@ export function ProgramProgress({
               key={enrollment.enrollmentId}
               pathway={enrollment}
               refresh={enrollments.refetch}
+              returnsOn={
+                deferrals.data?.items.find(
+                  (item) => item.enrollmentId === enrollment.enrollmentId,
+                )?.returnOn
+              }
               placements={
                 placementsByEnrollment.get(enrollment.enrollmentId) ?? []
               }
@@ -120,12 +130,15 @@ function ownStepHref(step: PathwayStep): string | undefined {
 function EnrollmentProgress({
   pathway,
   refresh,
+  returnsOn,
   placements,
   family,
   mayReadGrades,
 }: {
   pathway: Pathway;
   refresh: () => Promise<void>;
+  /** The day a paused enrollment is expected to go on. */
+  returnsOn: string | undefined;
   placements: ProgramEnrollmentGroup['placements'];
   family: boolean;
   mayReadGrades: boolean;
@@ -134,6 +147,11 @@ function EnrollmentProgress({
   const outcomes = useEnrollmentOutcomeOptions(pathway.enrollmentId, true);
   return (
     <Stack>
+      {returnsOn ? (
+        <Notice tone="info">
+          {`Paused until ${formatDay(returnsOn)}. Everything finished or recognized so far still counts. Class places were given up, so choose classes again after the break.`}
+        </Notice>
+      ) : null}
       <PathwayPanel
         title={`${name} requirements`}
         pathway={pathway}
@@ -147,6 +165,18 @@ function EnrollmentProgress({
             }}
           />
         )}
+      />
+      {pathway.state === 'pending' || pathway.state === 'active' ? (
+        <EnrollmentPlan
+          enrollmentId={pathway.enrollmentId}
+          steps={pathway.steps}
+          refresh={refresh}
+        />
+      ) : null}
+      <EarlierLearning
+        enrollmentId={pathway.enrollmentId}
+        steps={pathway.steps}
+        refresh={refresh}
       />
       {placements.length && (!family || mayReadGrades) ? (
         <RecordLinks

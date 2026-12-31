@@ -579,6 +579,7 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
       operationId: id,
     },
     { type: 'prospect_asked', prospectId: id, operationId: id },
+    { type: 'recognition_requested', recognitionId: id, operationId: id },
     {
       type: 'admission_decided',
       applicationId: id,
@@ -614,16 +615,24 @@ void test('email titles and purposes in SQL match the SDK vocabulary', () => {
       requestId: id,
       family: false,
     },
-    ...(['satisfied', 'waived', 'cancelled', 'expired'] as const).map(
-      (state) => ({
-        type: 'requirement_changed' as const,
-        assignmentId: id,
-        enrollmentId: id,
-        requirementId: id,
-        state,
-        family: false,
-      }),
-    ),
+    ...(
+      [
+        'satisfied',
+        'waived',
+        'cancelled',
+        'expired',
+        'recognized',
+        'not_recognized',
+        'recognition_ended',
+      ] as const
+    ).map((state) => ({
+      type: 'requirement_changed' as const,
+      assignmentId: id,
+      enrollmentId: id,
+      requirementId: id,
+      state,
+      family: false,
+    })),
     {
       type: 'assessment_scorer_appointed',
       scoringAssignmentId: id,

@@ -599,6 +599,46 @@ const programRefusals: readonly (readonly [string, string])[] = [
     'requirement is already in use',
     'Learners or other requirements already depend on this, so it cannot change here. Offer a new version of the program to change it.',
   ],
+  ['requirement is not open', 'This requirement already counts as met.'],
+  [
+    'earlier learning is not described',
+    'Say what was learned and where, and a finish date that is not in the future.',
+  ],
+  [
+    'earlier learning is unavailable',
+    'This class or recognition no longer counts. Refresh the page and choose again.',
+  ],
+  [
+    'earlier learning is already being looked at',
+    'The school is already looking at earlier learning for this requirement.',
+  ],
+  [
+    'someone else decides about this learner',
+    'Someone else at the school must decide about you or your family.',
+  ],
+  ['recognition decision is not valid', 'Write down the reason.'],
+  [
+    'recognition needs evidence',
+    'Add a file, or confirm that you saw the original papers.',
+  ],
+  [
+    'recognition is no longer open',
+    'This request was already decided, so its files stay as they are.',
+  ],
+  [
+    'recognition file is not valid',
+    'Choose a PDF, PNG, JPEG or WebP file up to 25 MB.',
+  ],
+  ['too many recognition files', 'Add up to 10 files.'],
+  [
+    'plan is not valid',
+    'Choose days from today on, for requirements still to do.',
+  ],
+  [
+    'plan puts a later class first',
+    'One of these days is before a class that has to come first.',
+  ],
+  ['enrollment is not current', 'This enrollment has ended.'],
   [
     'requirement section is not empty',
     'Move or remove the requirements in this section first.',
@@ -766,7 +806,7 @@ const completionRefusals: readonly (readonly [string, string])[] = [
   ],
   [
     'completion award must be revoked first',
-    'Revoke the certificate or badge issued for this completion first.',
+    'Revoke the certificate or badge that rests on this first.',
   ],
   [
     'completion is already relied on',

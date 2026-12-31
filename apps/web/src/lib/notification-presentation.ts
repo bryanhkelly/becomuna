@@ -171,6 +171,8 @@ export function notificationDestination(
       }`;
     case 'prospect_asked':
       return atRequest(enrollmentQueuePath('inquiries'), subject.prospectId);
+    case 'recognition_requested':
+      return enrollmentQueuePath('recognition');
     case 'admission_submitted':
     case 'admission_offer_responded':
       return `/enrollments?application=${encodeURIComponent(subject.applicationId)}`;
@@ -508,6 +510,8 @@ function notificationBody(
     }
     case 'prospect_asked':
       return 'Someone asked about a program or wants to hear from you. Answer them, and write down what you did.';
+    case 'recognition_requested':
+      return 'A learner asks to count learning they did elsewhere. Look at what they sent, then decide.';
     case 'admission_submitted':
       return `An application${toProgram} is ready for review.`;
     case 'admission_offer_responded':
@@ -527,6 +531,12 @@ function notificationBody(
         ? `The registrar needs more information for the application${toProgram} for ${learner}.`
         : `The registrar needs more information for your application${toProgram}.`;
     case 'requirement_changed':
+      if (subject.state === 'recognized')
+        return `Learning ${subject.family ? learner : 'you'} did elsewhere now counts toward a requirement${inProgram}.`;
+      if (subject.state === 'not_recognized')
+        return `The school did not count the earlier learning${subject.family ? ` of ${learner}` : ''} toward a requirement${inProgram}. The program shows why.`;
+      if (subject.state === 'recognition_ended')
+        return `Earlier learning${subject.family ? ` of ${learner}` : ''} no longer counts toward a requirement${inProgram}. The program shows why.`;
       return subject.family
         ? `A requirement${inProgram} for ${learner} changed.`
         : `A requirement${inProgram} changed.`;
@@ -725,6 +735,8 @@ function actionLabel(subject: NotificationSubject): string {
     case 'class_seat_offered':
       return 'Open registration';
     case 'prospect_asked':
+      return 'See who asked';
+    case 'recognition_requested':
       return 'See who asked';
     case 'admission_submitted':
     case 'admission_offer_responded':

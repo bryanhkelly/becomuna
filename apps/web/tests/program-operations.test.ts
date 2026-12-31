@@ -30,6 +30,7 @@ void test('enrollment queues follow the authority each one needs', () => {
     'applications',
     'waitlists',
     'deferred',
+    'recognition',
     'progress',
     'guardians',
     'course-changes',

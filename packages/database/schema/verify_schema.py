@@ -159,6 +159,8 @@ PRIVATE_EVIDENCE = {"learner_class_positions", "class_session_patterns", "class_
     "writing_help_requests",
     # Forward 0306 rooms of a class session: governed functions only.
     "session_room_staff", "session_room_learners", "session_room_updates", "session_staff_substitutions",
+    # Forward 0312 learning done elsewhere and a learner's plan: restricted commands only.
+    "requirement_recognitions", "requirement_recognition_files", "enrollment_plan_steps",
     # Forward 0238 family purchase retries: restricted commands only.
     "material_purchase_retry_keys",
 }
@@ -166,6 +168,9 @@ PRIVATE_EVIDENCE = {"learner_class_positions", "class_session_patterns", "class_
 # policy, so no role reads it except through a function that bypasses the rule.
 FORCED_PRIVATE = {"communication_thread_records"}
 EXPECTED_TRIGGERS = {
+    # Forward 0306: people hear about a recognition, and one may finish a program.
+    ("requirement_recognitions", "requirement_recognitions_notify"),
+    ("requirement_recognitions", "requirement_recognition_issues_awards"),
     # Forward 0303: enrollment staff hear that someone asked.
     ("prospect_inquiries", "prospect_inquiries_notify"),
     ("website_form_submissions", "website_form_submissions_notify"),
@@ -854,6 +859,8 @@ WHERE extname = 'btree_gist';
         signature("on verified_learning_time attendance_id where is_current"),
         # Forward 0303 finds a person by the address they verified.
         signature("on person_contacts lower(btrim(value)) where kind = 'email' and verified_at is not null"),
+        # Forward 0306 lists the requests that wait for a decision.
+        signature("on requirement_recognitions operation_id created_at where state = 'requested'"),
     }
     got_scheduling = {signature(definition) for definition in scheduling_indexes}
     if got_scheduling != expected_scheduling:

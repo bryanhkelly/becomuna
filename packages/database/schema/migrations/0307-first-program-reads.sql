@@ -8,7 +8,7 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0306-classroom-connect-rooms'
-      AND model_sha256='250cf66d2c82c12d4c72ea6681571c378a08bbc16cc30cf37ce253baaea2dccc'
+      AND model_sha256='88c059913ea072483d38d8ac3ec8c79409578ffd7d0d2fc72a681378047fb987'
       AND schema_sha256='450dd58fc93eb00f1c8d32f3f1168162ac49a97e08cf6a1d0fb6a43dd7b9503c'
   ) THEN
     RAISE EXCEPTION '0307-first-program-reads requires the 0306-classroom-connect-rooms ledger row';

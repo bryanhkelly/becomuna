@@ -105,6 +105,7 @@ import type { SiteMediaSigner } from './modules/launch/contracts.js';
 import { registerLaunchRoutes } from './modules/launch/routes.js';
 import { registerCurriculumPlanImportRoutes } from './modules/programs/curriculum-plan-import-routes.js';
 import { registerApplicationDocumentRoutes } from './modules/files/application-document-files.js';
+import { registerRecognitionFileRoutes } from './modules/files/recognition-files.js';
 import { registerMyDocumentRoutes } from './modules/files/my-documents.js';
 import { registerLearnerRequestRoutes } from './modules/learning/learner-request-routes.js';
 import { registerMyLearningRoutes } from './modules/learning/my-learning-routes.js';
@@ -113,6 +114,7 @@ import { registerCoursePlannedWorkRoutes } from './modules/programs/planned-work
 import { registerAssessmentResultRoutes } from './modules/learning/assessment-result-routes.js';
 import { registerClassPlannedWorkRoutes } from './modules/learning/planned-work-routes.js';
 import { registerPathwayRoutes } from './modules/programs/pathway-routes.js';
+import { registerRecognitionRoutes } from './modules/programs/recognition-routes.js';
 import { registerProgramSupportRoutes } from './modules/programs/program-support-routes.js';
 import { registerApplicationReferenceRoutes } from './modules/programs/application-reference-routes.js';
 import { registerAdmissionFollowUpRoutes } from './modules/programs/admission-follow-up-routes.js';
@@ -807,6 +809,7 @@ export async function createApp(
   registerAdmissionRecordRoutes(app, database);
   registerAdmissionFollowUpRoutes(app, database);
   registerPathwayRoutes(app, database);
+  registerRecognitionRoutes(app, database);
   registerProgramSupportRoutes(app, database);
   registerApplicationReferenceRoutes(app, database);
   registerLessonContentRoutes(app, database);
@@ -816,6 +819,7 @@ export async function createApp(
   registerLearnerRequestRoutes(app, database);
   registerMyLearningRoutes(app, database);
   registerApplicationDocumentRoutes(app, database, fileStorage, fileScanner);
+  registerRecognitionFileRoutes(app, database, fileStorage, fileScanner);
   registerMyDocumentRoutes(app, database);
   registerWritingHelpRoutes(
     app,

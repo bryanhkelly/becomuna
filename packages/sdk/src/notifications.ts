@@ -304,8 +304,21 @@ export type NotificationSubject =
       assignmentId: string;
       enrollmentId: string;
       requirementId: string;
-      state: 'satisfied' | 'waived' | 'cancelled' | 'expired';
+      state:
+        | 'satisfied'
+        | 'waived'
+        | 'cancelled'
+        | 'expired'
+        | 'recognized'
+        | 'not_recognized'
+        | 'recognition_ended';
       family: boolean;
+    }
+  | {
+      /** A learner asked to count learning done elsewhere, for enrollment staff. */
+      type: 'recognition_requested';
+      recognitionId: string;
+      operationId: string;
     }
   | {
       type: 'assessment_scorer_appointed';
@@ -746,6 +759,12 @@ export const notificationTypes: Readonly<
     producerKey: { field: 'event', value: 'requirement.changed' },
     category: 'Learning',
     messageClass: 'transactional',
+  },
+  recognition_requested: {
+    kind: 'workflow',
+    producerKey: { field: 'event', value: 'requirement.recognition.requested' },
+    category: 'Learning',
+    messageClass: 'action_required',
   },
   assessment_scorer_appointed: {
     kind: 'workflow',
@@ -1276,6 +1295,13 @@ export function classifyNotification(notification: {
         }
       : undefined;
   }
+  if (kind === 'workflow' && event === 'requirement.recognition.requested') {
+    const recognitionId = text(payload['recognitionId']);
+    const operationId = text(payload['operationId']);
+    return recognitionId && operationId
+      ? { type: 'recognition_requested', recognitionId, operationId }
+      : undefined;
+  }
   if (kind === 'workflow' && event === 'requirement.changed') {
     const assignmentId = text(payload['assignmentId']);
     const enrollmentId = text(payload['enrollmentId']);
@@ -1285,6 +1311,9 @@ export function classifyNotification(notification: {
       'waived',
       'cancelled',
       'expired',
+      'recognized',
+      'not_recognized',
+      'recognition_ended',
     ] as const);
     return assignmentId && enrollmentId && requirementId && state
       ? {
@@ -1561,6 +1590,9 @@ const requirementTitles = {
   waived: 'Program requirement waived',
   cancelled: 'Program requirement removed',
   expired: 'Program requirement expired',
+  recognized: 'Earlier learning recognized',
+  not_recognized: 'Earlier learning not recognized',
+  recognition_ended: 'Recognition of earlier learning ended',
 } as const;
 
 const sessionStaffTitles: Record<SessionStaffChange, string> = {
@@ -1686,6 +1718,8 @@ export function notificationTitle(subject: NotificationSubject): string {
       return 'More information needed for an application';
     case 'requirement_changed':
       return requirementTitles[subject.state];
+    case 'recognition_requested':
+      return 'Earlier learning to look at';
     case 'assessment_scorer_appointed':
       return 'You were asked to score an assessment';
     case 'assessment_access_granted':

@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   credentialLine,
+  openSteps,
   pathwayGroups,
   pathwaySummary,
   progressDetail,
+  progressLabels,
   setupDetail,
   setupGroups,
   stepDetail,
@@ -29,6 +31,9 @@ const step = (values: Partial<PathwayStep>): PathwayStep => ({
   registrationOpen: false,
   dueOn: null,
   completedOn: null,
+  plannedOn: null,
+  recognizedFrom: null,
+  recognizedOn: null,
   ...values,
 });
 
@@ -45,7 +50,7 @@ void test('a pathway reads as required steps, then each choice', () => {
       step({ title: 'Media skills', sectionId: 's' }),
     ],
   };
-  assert.equal(pathwaySummary(pathway), '2 of 4 requirements completed');
+  assert.equal(pathwaySummary(pathway), '2 of 4 requirements met');
   assert.deepEqual(
     pathwayGroups(pathway).map((group) => [
       group.title,
@@ -92,6 +97,53 @@ void test('a step says what is happening and what comes first', () => {
   );
 });
 
+void test('recognized learning never reads as a class taken here', () => {
+  const recognized = step({
+    status: 'recognized',
+    recognizedFrom: 'Harbor College',
+    recognizedOn: '2027-01-20',
+    classStartsOn: '2027-03-01',
+    plannedOn: '2027-04-01',
+  });
+  assert.equal(stepLabel(recognized), 'Recognized');
+  assert.equal(
+    stepDetail(recognized),
+    'Learned at Harbor College · Recognized Jan 20, 2027',
+  );
+  assert.deepEqual(openSteps([recognized, step({ title: 'Next' })]).length, 1);
+});
+
+void test('a planned day is shown with what is still open', () => {
+  assert.equal(
+    stepDetail(step({ plannedOn: '2027-04-05' })),
+    'No class is open for registration yet · Planned for Apr 5, 2027',
+  );
+});
+
+void test('staff read who paused and who is behind their plan', () => {
+  const item = {
+    enrollmentId: 'e',
+    personId: 'p',
+    givenName: 'Dana',
+    familyName: 'Reyes',
+    status: 'paused' as const,
+    met: 1,
+    needed: 4,
+    lastCompletedOn: null,
+    enrolledOn: null,
+    currentTitle: null,
+    lateTitle: null,
+    returnsOn: '2027-05-03',
+    plannedTitle: 'Air health',
+    plannedOn: '2027-05-10',
+  };
+  assert.equal(
+    progressDetail(item),
+    '1 of 4 requirements met · Expected back May 3, 2027 · Planned: Air health, May 10, 2027',
+  );
+  assert.equal(progressLabels[item.status], 'Paused');
+});
+
 void test('a choice already made advertises nothing', () => {
   assert.equal(
     stepDetail(step({ status: 'not_needed', classStartsOn: '2027-01-18' })),
@@ -131,8 +183,11 @@ void test('staff read progress and what a learner is late with', () => {
       enrolledOn: '2027-01-18',
       currentTitle: 'Air health',
       lateTitle: 'Air health',
+      returnsOn: null,
+      plannedTitle: null,
+      plannedOn: null,
     }),
-    '1 of 4 requirements completed · Past due: Air health · Enrolled Jan 18, 2027',
+    '1 of 4 requirements met · Past due: Air health · Enrolled Jan 18, 2027',
   );
 });
 
