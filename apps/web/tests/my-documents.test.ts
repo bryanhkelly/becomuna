@@ -89,6 +89,15 @@ void test('each document opens the record it belongs to', () => {
     [item('class-material'), '/learning/classes/c?view=curriculum&activity=r'],
     [item('student-work'), '/teaching/classes/c?view=assignments&assignment=r'],
     [
+      item('assignment-attachment'),
+      '/teaching/classes/c?view=assignments&assignment=r',
+    ],
+    [item('class-curriculum'), '/teaching/classes/c?view=curriculum'],
+    [
+      item('uploaded-document', staff),
+      '/organizations/o/operations/p/sites/s/launches/r',
+    ],
+    [
       item('site-document', staff),
       '/organizations/o/sites/s/settings/documents',
     ],
@@ -107,6 +116,11 @@ void test('a reader without the page of a record gets no link to it', () => {
     'class-material',
   ] as const) {
     assert.equal(documentRecordPath(item(source), nobody), null, source);
+    // Kept by itself, not for a launch.
+    assert.equal(
+      documentRecordPath(item('uploaded-document', { siteId: null }), everyone),
+      null,
+    );
     if (source === 'official-record' || source === 'credential')
       assert.equal(
         documentRecordPath(item(source, { personId: 'kid' }), {
@@ -133,6 +147,11 @@ void test('every file opens through the download of its own record', async () =>
       'POST /api/v1/classes/c/curriculum/activities/r/files/d/download',
     'student-work':
       'POST /api/v1/classes/c/submission-revisions/v/files/d/download',
+    'assignment-attachment':
+      'POST /api/v1/classes/c/staff-assignments/r/files/d/download',
+    'class-curriculum':
+      'POST /api/v1/classes/c/staff-curriculum/activities/r/files/d/download',
+    'uploaded-document': 'POST /api/v1/files/document-versions/d/download',
     'site-document':
       'GET /api/v1/organizations/o/sites/s/compliance-documents/d/file',
   };

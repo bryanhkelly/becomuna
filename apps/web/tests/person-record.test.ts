@@ -87,6 +87,7 @@ void test('one person with several roles shows every applicable section once', (
     'access',
     'teaching',
     'learning',
+    'documents',
     'schedule',
     'relationships',
     'activity',
@@ -108,6 +109,7 @@ void test('revoked roles do not open teaching or learning sections', () => {
   });
   assert.deepEqual(personRecordTabs(person), [
     'access',
+    'documents',
     'schedule',
     'relationships',
     'activity',

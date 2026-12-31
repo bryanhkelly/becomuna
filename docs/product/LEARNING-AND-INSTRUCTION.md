@@ -53,3 +53,7 @@ Start with [learning-journeys integration scenarios](../../apps/api/tests/integr
 ## Limitations
 
 Validate complete role-specific browser mutations rather than treating route coverage as full learning acceptance. Review [active development state](../development/STATE.json) before assigning work.
+
+## Documents
+
+A document is found in two places: in Documents, and on the record it belongs to. A person's record and a class's staff page each have a Documents section with the files the reader may already open, and an empty section reads the same whether there are none or the reader may open none. Everyone who writes a class's assignments opens each other's files on them, drafts included, and the released files of its curriculum. A document staff uploaded opens for the person who uploaded it, who may add a newer version, and for whoever may open the launch it is a source of. Someone who only sees it in a list of choices cannot open it. Files keep the name they were sent with from migration 0301 on. An unchecked or rejected file is never offered. No rule deletes a stored document after a time; only uploads that were never finished are cleaned up.

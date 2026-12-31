@@ -50,7 +50,14 @@ export type RecordRef =
   | { kind: 'own-records' }
   | { kind: 'child-records'; learnerId: string }
   | { kind: 'purchased-files' }
-  | { kind: 'site-documents'; organizationId: string; siteId: string };
+  | { kind: 'site-documents'; organizationId: string; siteId: string }
+  | {
+      kind: 'launch';
+      organizationId: string;
+      operationId: string;
+      siteId: string;
+      launchId: string;
+    };
 
 export type RecordKind = RecordRef['kind'];
 
@@ -99,6 +106,7 @@ const recordLabels: Record<RecordKind, string> = {
   'child-records': 'Academic records',
   'purchased-files': 'Purchased files',
   'site-documents': 'Site documents',
+  launch: 'Launch',
 };
 
 const segment = encodeURIComponent;
@@ -284,6 +292,16 @@ export function recordPath(ref: RecordRef): string {
           organizationId: ref.organizationId,
           siteId: ref.siteId,
           section: 'documents',
+        },
+      );
+    case 'launch':
+      return classifiedPath(
+        '/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId',
+        {
+          organizationId: ref.organizationId,
+          operationId: ref.operationId,
+          siteId: ref.siteId,
+          launchId: ref.launchId,
         },
       );
   }

@@ -83,6 +83,7 @@ export type PersonRecordTab =
   | 'teaching'
   | 'learning'
   | 'support'
+  | 'documents'
   | 'schedule'
   | 'relationships'
   | 'activity';
@@ -114,7 +115,7 @@ export function personRecordTabs(
   )
     tabs.push('learning');
   if (options.support && tabs.includes('learning')) tabs.push('support');
-  tabs.push('schedule', 'relationships', 'activity');
+  tabs.push('documents', 'schedule', 'relationships', 'activity');
   return tabs;
 }
 
