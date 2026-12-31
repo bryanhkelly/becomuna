@@ -12,6 +12,7 @@ import {
 import {
   projectLearningClasses,
   projectMyLearning,
+  nextTask,
   resumeCard,
 } from '../src/lib/my-learning-presentation.js';
 
@@ -153,6 +154,25 @@ void test('the notice names the first thing that cannot wait', () => {
   assert.equal(first({ dueAt: '2027-01-20T12:30:00Z' }), 'a');
   assert.equal(first({ dueAt: '2027-01-25T12:00:00Z' }), undefined);
   assert.equal(first({}), undefined);
+});
+
+void test('the next task opens what cannot wait, unless the page already does', () => {
+  const now = new Date('2027-01-20T12:00:00Z');
+  const totals = (overdue: number) =>
+    ({ overdue }) as Parameters<typeof nextTask>[0]['totals'];
+  const late = work('a', { overdue: true });
+  const task = nextTask({ work: [late], totals: totals(2) }, undefined, now);
+  assert.equal(task?.title, 'Work a');
+  assert.equal(task?.status?.label, 'Overdue');
+  assert.match(task?.detail ?? '', /First of 2 overdue$/);
+  const today = work('b', { dueAt: '2027-01-20T12:30:00Z' });
+  const dueToday = nextTask({ work: [today], totals: totals(0) }, '', now);
+  assert.equal(dueToday?.status?.label, 'Due today');
+  assert.equal(
+    nextTask({ work: [today], totals: totals(0) }, dueToday?.action.href, now),
+    undefined,
+  );
+  assert.equal(nextTask({ work: [], totals: totals(0) }, '', now), undefined);
 });
 
 void test('lessons done: work that waits is next, then nothing', () => {

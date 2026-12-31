@@ -2,13 +2,10 @@ import { useAddressNames } from '../lib/use-address-name.js';
 import { Button, Inline, Link, PageSection } from '@becomuna/brentwood';
 import { MyLearningPage as BrentwoodMyLearningPage } from '@becomuna/brentwood/pages';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import {
-  MyLearningOverview,
-  NextNotice,
-} from '../components/my-learning-overview.js';
+import { MyLearningOverview } from '../components/my-learning-overview.js';
 import { ProgramProgress } from '../components/program-requirements/program-progress.js';
 import { LearnerRecordsSection } from '../components/learner-records-section.js';
-import { resumeCard } from '../lib/my-learning-presentation.js';
+import { nextTask, resumeCard } from '../lib/my-learning-presentation.js';
 import { useMyLearningClasses } from '../lib/my-learning-queries.js';
 import { queryFailure } from '../lib/collection-view.js';
 import { useUrlChoice } from '../lib/url-state.js';
@@ -31,6 +28,7 @@ export function MyLearningPage() {
   const items = learning.data?.items ?? [];
   const summary = learning.data?.summary;
   const resume = summary && resumeCard(summary);
+  const task = summary && nextTask(summary, resume?.resumeHref);
   useAddressNames(learning.data?.items);
   const destination = (item: (typeof items)[number]) =>
     item.status.category === 'active'
@@ -49,12 +47,11 @@ export function MyLearningPage() {
           Refresh
         </Button>
       }
+      {...(task ? { nextTask: task } : {})}
       {...(resume ? { resume } : {})}
       {...(summary
         ? {
-            relatedNavigation: (
-              <NextNotice summary={summary} resumeHref={resume?.resumeHref} />
-            ),
+            totals: summary.totals,
             overview: <MyLearningOverview summary={summary} />,
           }
         : {})}

@@ -7,32 +7,19 @@ import {
   Stack,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
-import { hasWorkspaceExperience } from '@becomuna/sdk';
-import { useEffect, useRef, useState } from 'react';
-import { unwrap } from '../lib/api.js';
-import { requestErrorMessage } from '../lib/api-error.js';
+import { useState } from 'react';
 import { formatDate } from '../lib/format.js';
 import {
   documentCanBeRead,
   documentFile,
   documentIsSaved,
   documentOrigin,
-  documentRecordPath,
-  openDocument,
-  type DocumentGroup,
-  type DocumentsPage as DocumentsRead,
   type MyDocument,
 } from '../lib/my-documents.js';
 import { queryView } from '../lib/page-state.js';
-import {
-  isQueryEpochCurrent,
-  scopedResourceKey,
-  useQueryEpoch,
-  useSdkQuery,
-} from '../lib/query.js';
-import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useDocuments } from '../lib/use-documents.js';
+import { DocumentReading } from './document-reading.js';
 import { UploadedDocumentVersions } from './uploaded-document.js';
-import { WritingHelp, type WritingChoice } from './writing-help.js';
 import { useGuardedNavigate } from './unsaved-changes-guard.js';
 
 const columns: DirectoryColumn<MyDocument>[] = [
@@ -55,108 +42,32 @@ const columns: DirectoryColumn<MyDocument>[] = [
   },
 ];
 
-const readingChoices: readonly WritingChoice[] = [
-  { action: 'summary', label: 'Summarize it' },
-  { action: 'key_points', label: 'List the key points' },
-  { action: 'to_do', label: 'List what it asks someone to do' },
-  { action: 'plain_language', label: 'Say it in plain language' },
-];
-
 /**
- * Files the reader may already open, newest first: all of them on Documents,
- * or those of one person or class on that record. Both are the same read, so a
- * record never lists a file its reader could not find in Documents.
+ * The files of one person or class on that record, newest first. It is the
+ * same read as Documents, so a record never lists a file its reader could not
+ * find there.
  */
 export function DocumentList({
-  group = '',
-  search = '',
   personId,
   classId,
 }: {
-  group?: DocumentGroup | '';
-  search?: string;
   personId?: string;
   classId?: string;
 }) {
-  const { client, headers, session, scopeKey } = useScopedSdk();
   const navigate = useGuardedNavigate();
-  const epoch = useQueryEpoch();
-  const [pages, setPages] = useState(1);
-  const [opening, setOpening] = useState<string>();
-  const [problem, setProblem] = useState<string>();
   const [versionsOf, setVersionsOf] = useState<MyDocument>();
   const [reading, setReading] = useState<MyDocument>();
-  const onRecord = Boolean(personId ?? classId);
-  const documents = useSdkQuery(
-    scopedResourceKey(scopeKey, 'my-documents', [
-      group,
-      search,
-      personId ?? '',
-      classId ?? '',
-    ]),
-    async (signal) => {
-      const items = new Map<string, MyDocument>();
-      let read: DocumentsRead | undefined;
-      for (let page = 0; page < pages; page += 1) {
-        read = unwrap(
-          await client.GET('/api/v1/me/documents', {
-            headers,
-            signal,
-            params: {
-              query: {
-                limit: 50,
-                ...(group ? { group } : {}),
-                ...(search ? { query: search } : {}),
-                ...(personId ? { personId } : {}),
-                ...(classId ? { classId } : {}),
-                ...(read?.nextCursor ? { cursor: read.nextCursor } : {}),
-              },
-            },
-          }),
-        );
-        for (const item of read.items) items.set(item.key, item);
-        if (!read.nextCursor) break;
-      }
-      return { items: [...items.values()], more: Boolean(read?.nextCursor) };
-    },
-  );
-  // The list already on screen stays while a longer one is read.
-  const shown = useRef(pages);
-  const { refetch } = documents;
-  useEffect(() => {
-    if (shown.current === pages) return;
-    shown.current = pages;
-    void refetch().catch(() => undefined);
-  }, [pages, refetch]);
-
-  const recordOf = (item: MyDocument) =>
-    session
-      ? documentRecordPath(item, {
-          personId: session.context.representedPersonId,
-          learner: hasWorkspaceExperience(session.workspace, 'learner'),
-          family: hasWorkspaceExperience(session.workspace, 'family'),
-        })
-      : null;
-  const open = async (item: MyDocument) => {
-    if (opening) return;
-    setOpening(item.key);
-    setProblem(undefined);
-    try {
-      await openDocument(item, { client, headers }, () =>
-        isQueryEpochCurrent(epoch),
-      );
-    } catch (error) {
-      setProblem(
-        requestErrorMessage(
-          error,
-          `${item.title} could not be opened. Try again.`,
-        ),
-      );
-    } finally {
-      setOpening(undefined);
-    }
-  };
-  const rows = documents.data?.items ?? [];
+  const {
+    documents,
+    rows,
+    more,
+    showMore,
+    refetch,
+    recordOf,
+    open,
+    opening,
+    problem,
+  } = useDocuments({ personId, classId });
   return (
     <Stack>
       {problem ? (
@@ -184,7 +95,7 @@ export function DocumentList({
             label: (item) => (documentIsSaved(item) ? 'Download' : 'Open file'),
             allowed: () => true,
             disabled: () => opening !== undefined,
-            onClick: (item) => void open(item),
+            onClick: open,
           },
           {
             id: 'record',
@@ -219,27 +130,17 @@ export function DocumentList({
         ]}
         empty={
           <EmptyState
-            title={
-              search
-                ? 'No documents match'
-                : onRecord
-                  ? 'No documents you can open here'
-                  : 'No documents here yet'
-            }
-            description={
-              search
-                ? 'Try another word or choose All.'
-                : 'Files appear here once you can open them.'
-            }
+            title="No documents you can open here"
+            description="Files appear here once you can open them."
           />
         }
         pagination={
-          documents.data?.more ? (
+          more ? (
             <Button
               type="button"
               variant="secondary"
               disabled={documents.loading}
-              onClick={() => setPages((current) => current + 1)}
+              onClick={showMore}
             >
               {documents.loading ? 'Loading more' : 'Show more'}
             </Button>
@@ -261,25 +162,10 @@ export function DocumentList({
           />
         ) : null}
       </Drawer>
-      <Drawer
-        title={reading?.title ?? 'Document'}
-        description="A summary, the key points, what to do, or plainer words."
-        open={Boolean(reading)}
-        size="wide"
+      <DocumentReading
+        document={reading}
         onClose={() => setReading(undefined)}
-      >
-        {reading?.organizationId ? (
-          <WritingHelp
-            key={reading.documentId}
-            organizationId={reading.organizationId}
-            target={{ kind: 'document', subjectId: reading.documentId }}
-            title="Help me read this"
-            startOpen
-            choices={readingChoices}
-            parts={[{ name: 'text', label: 'Result', text: '' }]}
-          />
-        ) : null}
-      </Drawer>
+      />
     </Stack>
   );
 }

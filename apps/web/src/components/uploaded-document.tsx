@@ -12,7 +12,7 @@ import { messageOf } from '../lib/error-message.js';
 import { fileName } from '../lib/file-label.js';
 import { formatDate } from '../lib/format.js';
 import { openUploadedDocument } from '../lib/my-documents.js';
-import { scopedResourceKey, useSdkQuery } from '../lib/query.js';
+import { scopedResourceKey, useOptionalSdkQuery } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { DocumentUploadForm } from './document-choice.js';
 
@@ -33,6 +33,23 @@ export function useOpenUploadedDocument() {
   return { open, problem };
 }
 
+/** Every version of a document the reader uploaded, newest first. */
+export function useUploadedDocumentVersions(versionId: string | undefined) {
+  const { client, headers, scopeKey } = useScopedSdk();
+  return useOptionalSdkQuery(
+    versionId !== undefined,
+    scopedResourceKey(scopeKey, 'uploaded-document', [versionId ?? '']),
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/files/document-versions/{versionId}', {
+          headers,
+          signal,
+          params: { path: { versionId: versionId ?? '' } },
+        }),
+      ),
+  );
+}
+
 /** The versions of a document the reader uploaded, and a way to add one. */
 export function UploadedDocumentVersions({
   versionId,
@@ -43,20 +60,9 @@ export function UploadedDocumentVersions({
   organizationId: string;
   onAdded: () => void;
 }) {
-  const { client, headers, scopeKey } = useScopedSdk();
   const [adding, setAdding] = useState(false);
   const { open, problem } = useOpenUploadedDocument();
-  const versions = useSdkQuery(
-    scopedResourceKey(scopeKey, 'uploaded-document', [versionId]),
-    async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/files/document-versions/{versionId}', {
-          headers,
-          signal,
-          params: { path: { versionId } },
-        }),
-      ),
-  );
+  const versions = useUploadedDocumentVersions(versionId);
   const { data, refetch } = versions;
   const newest = data?.items[0];
   return (

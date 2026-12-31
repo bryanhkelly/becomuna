@@ -706,7 +706,8 @@ export function workKindChoices(
     .filter((kind) => counts.get(kind) || kind === chosen)
     .map((kind) => ({
       id: kind,
-      label: `${workKinds[kind].title} (${counts.get(kind) ?? 0})`,
+      label: workKinds[kind].title,
+      count: counts.get(kind) ?? 0,
     }));
 }
 
@@ -718,8 +719,8 @@ const urgencies: readonly { id: WorkUrgency; title: string }[] = [
 ];
 
 /**
- * The items under their headings, in the order they were read. A heading
- * counts everything waiting, including what is not shown yet.
+ * The items by urgency, in the order they were read. The total counts
+ * everything waiting, including what is not shown yet.
  */
 export function workByUrgency(
   items: readonly WorkItem[],
@@ -736,11 +737,30 @@ export function workByUrgency(
           {
             id: urgency,
             title,
-            heading: `${title} (${Math.max(totals?.[urgency] ?? 0, tasks.length)})`,
+            total: Math.max(totals?.[urgency] ?? 0, tasks.length),
             tasks,
           },
         ]
       : [];
+  });
+}
+
+const summaryLabels: Record<
+  WorkUrgency,
+  { label: string; tone: 'attention' | 'info' | 'neutral' }
+> = {
+  overdue: { label: 'overdue', tone: 'attention' },
+  today: { label: 'due today', tone: 'info' },
+  upcoming: { label: 'upcoming', tone: 'neutral' },
+  waiting: { label: 'waiting', tone: 'neutral' },
+};
+
+/** How much is waiting of each urgency, for all work or one kind of it. */
+export function workSummary({ counts, kinds }: WorkCounts, chosen?: WorkKind) {
+  const totals = chosen ? kinds.find((entry) => entry.kind === chosen) : counts;
+  return urgencies.flatMap(({ id: urgency }) => {
+    const value = totals?.[urgency] ?? 0;
+    return value ? [{ id: urgency, value, ...summaryLabels[urgency] }] : [];
   });
 }
 

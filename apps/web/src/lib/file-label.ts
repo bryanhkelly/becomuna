@@ -14,7 +14,8 @@ const kinds: Readonly<Record<string, string>> = {
   'text/plain': 'text file',
 };
 
-function sizeLabel(bytes: number): string {
+/** One way to say a size, so a file reads the same everywhere. */
+export function sizeLabel(bytes: number): string {
   if (bytes < 1024) return `${bytes} bytes`;
   const kilobytes = bytes / 1024;
   return kilobytes < 1024

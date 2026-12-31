@@ -1,35 +1,29 @@
 import {
-  Button,
-  EmptyState,
-  Field,
-  Inline,
-  Notice,
   PageSection,
   QueryState,
   RecordList,
   RecordRow,
-  Select,
-  Stack,
-  StatusBadge,
 } from '@becomuna/brentwood';
-import { TeachingDashboardPage as WorkQueueView } from '@becomuna/brentwood/pages';
+import { WorkQueuePage as WorkQueueView } from '@becomuna/brentwood/pages';
 import { iterateCollection } from '@becomuna/sdk';
 import { useSearchParams } from 'react-router-dom';
 import { TutoringArrangementDrawer } from '../components/tutoring-arrangement.js';
 import { useGuardedNavigate } from '../components/unsaved-changes-guard.js';
 import { unwrap } from '../lib/api.js';
+import { codeLabel } from '../lib/format.js';
 import { navigationContext } from '../navigation-model.js';
 import { useOptionalSdkQuery } from '../lib/query.js';
+import { queryView } from '../lib/page-state.js';
 import { recordPath } from '../lib/record-routes.js';
 import { useUrlChoice } from '../lib/url-state.js';
 import { SavedViews } from '../components/saved-views.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { recordWindow } from '../lib/window-state.js';
 import {
   workByUrgency,
   workKindChoices,
   workKindIds,
   workKindName,
+  workSummary,
   type WorkKind,
 } from '../lib/work-items.js';
 import { useWorkItems } from '../lib/work-item-queries.js';
@@ -52,8 +46,6 @@ export function WorkQueuePage() {
   const all = useWorkItems();
   const narrowed = useWorkItems(type || undefined, type !== '');
   const work = type ? narrowed : all;
-  const failed = work.error != null;
-  const loading = work.loading && !work.data;
   const choices = workKindChoices(
     work.data ?? all.data ?? work.list,
     type || undefined,
@@ -101,158 +93,107 @@ export function WorkQueuePage() {
   return (
     <WorkQueueView
       frameId="main-content"
-      mode="instructor"
-      title="Work queue"
-      subtitle="What is waiting for you, in one place."
-      metrics={[]}
-      related={
-        <Stack gap="relaxed">
-          {failed ? (
-            <Stack>
-              <Notice tone="attention">
-                {work.data
-                  ? 'This list could not be updated, so it may be out of date.'
-                  : 'What is waiting for you could not be loaded.'}
-              </Notice>
-              <Inline>
-                <Button
-                  variant="secondary"
-                  onClick={() => void work.refetch().catch(() => undefined)}
-                >
-                  Try again
-                </Button>
-              </Inline>
-            </Stack>
-          ) : null}
-          {type || choices.length > 1 ? (
-            <Field label="Show">
-              <Select
-                value={type}
-                onChange={(event) =>
-                  setType(event.target.value as WorkKind | '')
-                }
-              >
-                <option value="">All work</option>
-                {choices.map((choice) => (
-                  <option key={choice.id} value={choice.id}>
-                    {choice.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          ) : null}
-          <SavedViews list="work" />
-          {sections.map((section) => (
-            <PageSection
-              key={section.id}
-              title={section.heading}
-              headingLevel="h3"
-              gap="compact"
-            >
-              <RecordList label={section.title} presentation="plain">
-                {section.tasks.map((item) => (
-                  <RecordRow
-                    key={item.id}
-                    title={item.title}
-                    detail={[
-                      workKindName(item.kind),
-                      item.description,
-                      item.dueLabel,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                    status={
-                      item.status ? (
-                        <StatusBadge tone={item.tone ?? 'neutral'}>
-                          {item.status}
-                        </StatusBadge>
-                      ) : undefined
-                    }
-                    actions={
-                      <Button
-                        variant="outline"
-                        aria-label={`${item.actionLabel}: ${item.title}`}
-                        onClick={() => open(items.indexOf(item))}
-                      >
-                        {item.actionLabel}
-                      </Button>
-                    }
-                  />
-                ))}
-              </RecordList>
-            </PageSection>
-          ))}
-          {work.list.more ? (
-            <Stack gap="compact">
-              <Notice tone="info">
-                {`Showing the first ${items.length} of ${waiting}.`}
-              </Notice>
-              <Inline>
-                <Button
-                  variant="secondary"
-                  disabled={work.loading}
-                  onClick={work.showMore}
-                >
-                  {work.loading ? 'Loading more' : 'Show more'}
-                </Button>
-              </Inline>
-            </Stack>
-          ) : null}
-          {loading ? (
-            <QueryState loading="Checking what is waiting." />
-          ) : !sections.length && !failed ? (
-            <EmptyState
-              title={
-                type
-                  ? 'Nothing of this kind is waiting for you'
-                  : 'Nothing is waiting for you'
-              }
-            />
-          ) : null}
-          <TutoringArrangementDrawer
-            entitlementId={search.get('tutoring')}
-            onClose={() =>
-              setSearch(
-                (current) => {
-                  const next = new URLSearchParams(current);
-                  next.delete('tutoring');
-                  return next;
-                },
-                { replace: true },
-              )
-            }
-          />
-        </Stack>
+      summary={workSummary(work.list, type || undefined)}
+      kinds={choices}
+      kind={type}
+      onKindChange={(kind) =>
+        setType(workKindIds.find((item) => item === kind) ?? '')
       }
-      {...(scorerOnly
+      savedViews={<SavedViews list="work" />}
+      state={queryView(
+        work,
+        'Checking what is waiting.',
+        'What is waiting for you could not be loaded.',
+      )}
+      onRetry={() => void work.refetch().catch(() => undefined)}
+      groups={sections.map((section) => ({
+        id: section.id,
+        title: section.title,
+        total: section.total,
+        items: section.tasks.map((item) => ({
+          id: item.id,
+          title: item.title,
+          kind: workKindName(item.kind),
+          ...(item.description ? { detail: item.description } : {}),
+          ...(item.dueLabel ? { due: item.dueLabel } : {}),
+          ...(item.status
+            ? {
+                status: { label: item.status, tone: item.tone ?? 'neutral' },
+              }
+            : {}),
+          action: {
+            label: item.actionLabel ?? 'Open',
+            onSelect: () => open(items.indexOf(item)),
+          },
+        })),
+      }))}
+      {...(work.list.more
         ? {
-            teachingClasses: {
-              presentation: 'gradebooks' as const,
-              onRetry: () => void classes.refetch(),
-              state: recordWindow(
-                classes,
-                (data) =>
-                  data.items.map((item) => ({
-                    id: item.id,
-                    title: item.title,
-                    href: recordPath({
-                      kind: 'class',
-                      classId: item.id,
-                      view: { as: 'teaching', tab: 'grades' },
-                    }),
-                    status: { label: item.state, tone: 'neutral' as const },
-                    delivery: item.deliveryMode,
-                    starts: '',
-                  })),
-                'Class gradebooks could not be loaded.',
-                (data) =>
-                  data.complete
-                    ? undefined
-                    : 'Additional classes may exist beyond these results.',
-              ),
+            more: {
+              shown: items.length,
+              total: waiting,
+              onMore: work.showMore,
+              loading: work.loading,
             },
           }
         : {})}
+      {...(scorerOnly
+        ? {
+            related: (
+              <PageSection
+                title="Class gradebooks"
+                {...(classes.data?.complete === false
+                  ? {
+                      description:
+                        'Additional classes may exist beyond these results.',
+                    }
+                  : {})}
+              >
+                <QueryState
+                  state={queryView(
+                    classes,
+                    'Loading class gradebooks.',
+                    'Class gradebooks could not be loaded.',
+                  )}
+                  onRetry={() => void classes.refetch()}
+                >
+                  <RecordList
+                    label="Class gradebooks"
+                    empty="No class gradebooks yet"
+                  >
+                    {(classes.data?.items ?? []).map((item) => (
+                      <RecordRow
+                        key={item.id}
+                        title={item.title}
+                        href={recordPath({
+                          kind: 'class',
+                          classId: item.id,
+                          view: { as: 'teaching', tab: 'grades' },
+                        })}
+                        detail={codeLabel(item.state)}
+                      />
+                    ))}
+                  </RecordList>
+                </QueryState>
+              </PageSection>
+            ),
+          }
+        : {})}
+      overlays={
+        <TutoringArrangementDrawer
+          entitlementId={search.get('tutoring')}
+          onClose={() =>
+            setSearch(
+              (current) => {
+                const next = new URLSearchParams(current);
+                next.delete('tutoring');
+                return next;
+              },
+              { replace: true },
+            )
+          }
+        />
+      }
     />
   );
 }

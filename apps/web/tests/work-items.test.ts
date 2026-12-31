@@ -5,6 +5,7 @@ import {
   summarizeWork,
   workByUrgency,
   workKindChoices,
+  workSummary,
   workKindIds,
   workTask,
   type WorkItem,
@@ -238,22 +239,34 @@ void test('headings follow the urgency and count work not shown yet', () => {
     ],
   };
   assert.deepEqual(
-    workByUrgency(items, counts).map((section) => section.heading),
-    ['Overdue (3)', 'Today (1)', 'Upcoming (1)', 'Waiting (151)'],
+    workByUrgency(items, counts).map(({ title, total }) => [title, total]),
+    [
+      ['Overdue', 3],
+      ['Today', 1],
+      ['Upcoming', 1],
+      ['Waiting', 151],
+    ],
   );
   assert.deepEqual(
     workByUrgency(items.slice(0, 1), counts, 'transfers').map(
-      (section) => section.heading,
+      ({ title, total }) => [title, total],
     ),
-    ['Overdue (3)'],
+    [['Overdue', 3]],
   );
   assert.deepEqual(
-    workKindChoices(counts, 'excuses').map((choice) => choice.label),
+    workKindChoices(counts, 'excuses').map(({ label, count: n }) => [label, n]),
     [
-      'Applications to review (151)',
-      'Absence calls (1)',
-      'Excuse requests (0)',
-      'Records transfers (4)',
+      ['Applications to review', 151],
+      ['Absence calls', 1],
+      ['Excuse requests', 0],
+      ['Records transfers', 4],
+    ],
+  );
+  assert.deepEqual(
+    workSummary(counts, 'transfers').map(({ value, label }) => [value, label]),
+    [
+      [3, 'overdue'],
+      [1, 'upcoming'],
     ],
   );
 });

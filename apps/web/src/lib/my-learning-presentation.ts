@@ -1,11 +1,17 @@
-import type { MyLearningClass as LearningCard } from '@becomuna/brentwood/pages';
+import type {
+  MyLearningClass as LearningCard,
+  MyLearningNextTask,
+} from '@becomuna/brentwood/pages';
 import { formatDate, formatDateTimeRange } from './format.js';
 import type { Collection, LearningClass } from './learner-data.js';
 import {
+  cannotWait,
   classDates,
   classToResume,
   dueLine,
   nextStep,
+  workHref,
+  workStatus,
   type MyLearning,
 } from './my-learning.js';
 import { deliveryLabels } from './program-detail.js';
@@ -111,6 +117,48 @@ export function resumeCard(summary: Pick<MyLearning, 'classes' | 'work'>) {
       ? { activityMeta: `Next due: ${due.title}. ${dueLine(due)}.` }
       : {}),
     ...(next.label === 'Start here' ? { resumeLabel: 'Start learning' } : {}),
+  };
+}
+
+/**
+ * The one thing that cannot wait, with where it is done, unless the page
+ * already offers to go on with exactly that.
+ */
+export function nextTask(
+  summary: Pick<MyLearning, 'work' | 'totals'>,
+  resumeHref: string | undefined,
+  now = new Date(),
+): MyLearningNextTask | undefined {
+  const first = cannotWait(summary, now);
+  if (!first) return undefined;
+  const { overdue } = summary.totals;
+  const href = workHref(first);
+  if (!overdue && href === resumeHref) return undefined;
+  const status = first.need === 'started' ? undefined : workStatus(first);
+  return {
+    title: first.title,
+    detail: [
+      first.kind === 'assignment' ? 'Assignment' : 'Quiz or test',
+      first.classTitle,
+      dueLine(first),
+      overdue > 1 ? `First of ${overdue} overdue` : '',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    status:
+      status ??
+      (first.overdue
+        ? { label: 'Overdue', tone: 'attention' }
+        : { label: 'Due today', tone: 'attention' }),
+    action: {
+      label:
+        first.need === 'started'
+          ? 'Continue'
+          : first.kind === 'assignment'
+            ? 'Open assignment'
+            : 'Open quiz',
+      href,
+    },
   };
 }
 
