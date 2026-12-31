@@ -17,7 +17,7 @@ Date: 2026-12-31. The product owner directed: "do 3-7 now", for five recommended
 - `curriculum-package.test.tsx` reads the zip the checker makes from the same package, including damaged and mismatched ones.
 - The product owner does not want fixtures, so there is no fixture scenario for 0283 and 0284. That test refuses a learner the staff reads. Not covered by a kept test: another organization carrying files, and publishing an older draft after a later revision.
 - Not exercised: the browser journey, real storage and malware scanning, primary, or any deployment.
-- Merged after release four, with its migrations renumbered `0281` to `0284`. On the merged tree the API integration suite passed (138 tests), as did the full browser suite (10 personas, 60 destinations, 222 persona-route checks) and the unit tests (web 750, API 499). The operation evidence check then asked for a refused discard; the usage test now shows that a learner may not discard an import.
+- Merged after release four, with its migrations renumbered `0281` to `0284`. On that merged tree, before the tests moved to the example package, the API integration suite passed (138 tests), as did the full browser suite (10 personas, 60 destinations, 222 persona-route checks) and the unit tests (web 750, API 499). The operation evidence check then asked for a refused discard; the usage test now shows that a learner may not discard an import.
 
 ## Remaining work
 

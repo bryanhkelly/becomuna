@@ -676,39 +676,11 @@
       "note": "Migration 0067 knowledge production commands."
     },
     {
-      "path": "packages/database/schema/scenarios/curriculum_plan_import.sql",
+      "path": "packages/database/schema/scenarios/curriculum_plan_boundaries.sql",
       "layer": "database_function",
       "disposition": "keep",
       "dependents": [],
-      "note": "Commands and projections under the application role; rolls back."
-    },
-    {
-      "path": "packages/database/schema/scenarios/curriculum_plan_release.sql",
-      "layer": "database_function",
-      "disposition": "keep",
-      "dependents": [],
-      "note": "Commands and projections under the application role; rolls back."
-    },
-    {
-      "path": "packages/database/schema/scenarios/class_curriculum_order.sql",
-      "layer": "database_function",
-      "disposition": "keep",
-      "dependents": [],
-      "note": "Commands and projections under the application role; rolls back."
-    },
-    {
-      "path": "packages/database/schema/scenarios/curriculum_plan_content_kinds.sql",
-      "layer": "database_function",
-      "disposition": "keep",
-      "dependents": [],
-      "note": "Commands and projections under the application role; rolls back."
-    },
-    {
-      "path": "packages/database/schema/scenarios/curriculum_plan_discard.sql",
-      "layer": "database_function",
-      "disposition": "keep",
-      "dependents": [],
-      "note": "Commands and projections under the application role; rolls back."
+      "note": "Privileges and content-kind rules the API cannot show; creates no rows."
     },
     {
       "path": "packages/database/schema/scenarios/organization_event_registration.sql",
@@ -1519,7 +1491,7 @@
     {
       "path": "apps/api/tests/integration/organization-curriculum.test.ts",
       "layer": "business_workflow",
-      "rawWriteBaseline": 6,
+      "rawWriteBaseline": 1,
       "ownHarness": false,
       "note": ""
     },

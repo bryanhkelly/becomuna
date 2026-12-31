@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import type { FileStorage } from '../../src/modules/files/storage.js';
 import {
   accountMailbox,
   createAccount,
@@ -10,6 +8,13 @@ import {
   offerProgram,
   openClass,
 } from './support/builders.js';
+import {
+  curriculumAuthor,
+  curriculumStore,
+  exampleFiles,
+  examplePlan,
+  examplePlanBytes,
+} from './support/curriculum-package.js';
 import {
   disposableRun,
   startDisposableApi,
@@ -21,80 +26,21 @@ const HARBOR = {
   operationId: 'f1000000-0000-4000-8000-000000000006',
   staffId: 'f1000000-0000-4000-8000-000000000026',
 };
-const PACKAGE = new URL(
-  '../../../../scripts/shcu/curriculum/example-air-quality/',
-  import.meta.url,
-);
-const packageFile = (name: string) => readFileSync(new URL(name, PACKAGE));
-
-interface Plan {
-  packageKey: string;
-  title: string;
-  lessons: { teacherGuide: string; objectives: string[] }[];
-  assets: { key: string; kind: string }[];
-}
-interface ContentMap {
-  content: { assetKey: string; file: string | null }[];
-}
-
 void test(
   'The example curriculum package goes from upload to a published course, into a class, and a learner reads its instructions, opens its files and completes an activity; a revision of the plan then reaches only a class that has not started',
   disposableRun,
   async () => {
-    const stored = new Map<string, Buffer>();
-    const location = 'https://storage.test/';
-    const fileStorage: FileStorage = {
-      key: (object) => `${object.organizationId}/${object.assetId}`,
-      createUpload: (object) => ({
-        url: location + object.sha256,
-        headers: { 'Content-Type': object.contentType },
-        expiresInSeconds: 180,
-      }),
-      createDownload: (object) => location + object.sha256,
-      deleteAbandonedObject: () => Promise.resolve(),
-      verifyUpload: (object) =>
-        stored.get(object.sha256)?.length === object.size
-          ? Promise.resolve()
-          : Promise.reject(new Error('Stored object mismatch')),
-    };
-    // The API reads stored JSON over HTTP; only this address is answered here.
-    const realFetch = globalThis.fetch;
-    globalThis.fetch = (input, init) => {
-      const url = input instanceof Request ? input.url : String(input);
-      if (!url.startsWith(location)) return realFetch(input, init);
-      const bytes = stored.get(url.slice(location.length));
-      return Promise.resolve(
-        bytes
-          ? new Response(new Uint8Array(bytes), {
-              headers: {
-                'content-type': 'application/json',
-                'content-length': String(bytes.length),
-              },
-            })
-          : new Response(null, { status: 404 }),
-      );
-    };
+    const store = curriculumStore();
     const mailbox = accountMailbox();
     let api: DisposableApi | undefined;
     try {
       api = await startDisposableApi({
         database: 'becomuna_test_curriculum_plan_usage',
         poolMax: 2,
-        app: {
-          fileStorage,
-          fileScanner: {
-            scan: (object) =>
-              Promise.resolve({
-                provider: 'fixture-scanner',
-                reference: 'fixture-receipt',
-                sha256: object.sha256,
-                verdict: 'clean',
-              }),
-          },
-          ...mailbox.options,
-        },
+        app: { ...store.options, ...mailbox.options },
       });
-      const { client, credentials } = api;
+      store.start();
+      const { client, credentials, database } = api;
 
       const { organizationId, operationId, staffId } = HARBOR;
       const headers = { 'X-Becomuna-Organization': organizationId };
@@ -114,74 +60,16 @@ void test(
         ],
       });
 
-      const upload = async (bytes: Buffer, contentType: string) => {
-        const digest = createHash('sha256').update(bytes).digest('hex');
-        stored.set(digest, bytes);
-        const begun = await client.POST('/api/v1/files/uploads/batch', {
-          headers,
-          body: {
-            operationId,
-            files: [
-              {
-                contentType,
-                size: bytes.length,
-                sha256: digest,
-                idempotencyKey: 'usage-' + randomUUID(),
-              },
-            ],
-          },
-        });
-        const uploadId = begun.data?.items[0]?.uploadId ?? '';
-        const target = { headers, params: { path: { operationId, uploadId } } };
-        await client.POST(
-          '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
-          target,
-        );
-        const activated = await client.POST(
-          '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
-          target,
-        );
-        assert.equal(activated.data?.assetId, uploadId);
-        const granted = await client.POST('/api/v1/curriculum/rights', {
-          headers,
-          body: {
-            operationId,
-            assetId: uploadId,
-            idempotencyKey: 'usage-rights-' + uploadId,
-          },
-        });
-        assert.ok(granted.data, JSON.stringify(granted.error));
-        return { uploadId, digest, rightsGrantId: granted.data.grantId };
-      };
-      const uploadJson = (value: unknown) =>
-        upload(Buffer.from(JSON.stringify(value)), 'application/json');
-      const importPlan = (
-        file: { uploadId: string; rightsGrantId: string },
-        replacedAssetKeys?: string[],
-      ) =>
-        client.POST('/api/v1/curriculum/plan-imports', {
-          headers,
-          body: {
-            operationId,
-            uploadId: file.uploadId,
-            rightsGrantId: file.rightsGrantId,
-            ...(replacedAssetKeys ? { replacedAssetKeys } : {}),
-          },
-        });
+      const author = curriculumAuthor(api, store, HARBOR);
+      const { uploadJson, importPlan, discard, upload } = author;
       const check = async (value: object) => {
-        const { data, error } = await client.POST(
-          '/api/v1/curriculum/plan-checks',
-          {
-            headers,
-            body: { operationId, plan: value as Record<string, unknown> },
-          },
-        );
+        const { data, error } = await author.check(value);
         assert.ok(data, JSON.stringify(error));
         return data;
       };
 
-      const planBytes = packageFile('plan.json');
-      const plan = JSON.parse(planBytes.toString()) as Plan;
+      const planBytes = examplePlanBytes;
+      const plan = examplePlan();
 
       // Every problem is listed at once, before anything is uploaded.
       const broken = await check({
@@ -218,12 +106,6 @@ void test(
       assert.match(hopeless.error?.message ?? '', /m1-l1-reading is required/);
 
       // A mistake found after importing is corrected by discarding the import.
-      const discard = (id: string) =>
-        client.POST('/api/v1/curriculum/plan-imports/{importId}/discard', {
-          headers,
-          params: { path: { importId: id } },
-          body: { operationId },
-        });
       const mistaken = await uploadJson({ ...plan, title: 'Wrong title' });
       const first = await importPlan(mistaken);
       const firstId = first.data?.importId ?? '';
@@ -237,6 +119,20 @@ void test(
         replayed: false,
       });
       assert.equal((await discard(firstId)).data?.replayed, true);
+      // It is gone from every reader; the record and the file stay.
+      assert.equal((await author.read(firstId)).response.status, 404);
+      assert.deepEqual((await author.list()).data?.items, []);
+      assert.equal(
+        database.read(
+          `SELECT i.state||' '||(i.report#>>'{plan,title}')||' '||
+             (SELECT count(*) FROM assets WHERE id='${mistaken.uploadId}')||' '||
+             (SELECT count(*) FROM curriculum_external_refs WHERE import_id=i.id)||' '||
+             (SELECT count(*) FROM domain_events WHERE aggregate_id=i.id
+               AND event_kind='curriculum_plan.discarded')
+           FROM curriculum_imports i WHERE i.id='${firstId}'`,
+        ),
+        'rejected Wrong title 1 0 1',
+      );
       // The very same file can be imported again, as a new import.
       const again = await importPlan(mistaken);
       assert.equal(again.data?.replayed, false, JSON.stringify(again.error));
@@ -248,14 +144,7 @@ void test(
       const imported = await importPlan(planFile);
       assert.ok(imported.data, JSON.stringify(imported.error));
       const { importId } = imported.data;
-      const view = async () => {
-        const read = await client.GET(
-          '/api/v1/curriculum/plan-imports/{importId}',
-          { headers, params: { path: { importId }, query: { operationId } } },
-        );
-        assert.ok(read.data, JSON.stringify(read.error));
-        return read.data;
-      };
+      const view = () => author.view(importId);
       const draft = await view();
       const courseVersionId = draft.courses[0]?.courseVersionId ?? '';
 
@@ -362,88 +251,13 @@ void test(
       );
 
       // Load every file the package has. The optional video has none yet.
-      const files = (
-        JSON.parse(packageFile('content-map.json').toString()) as ContentMap
-      ).content.flatMap(({ assetKey, file }) =>
-        file ? [{ assetKey, bytes: packageFile(file) }] : [],
-      );
-      const assets = [];
-      for (const { assetKey, bytes } of files) {
-        const file = await upload(bytes, 'text/html');
-        assets.push({
-          assetKey,
-          kind: plan.assets.find((asset) => asset.key === assetKey)?.kind,
-          assetId: file.uploadId,
-          digest: file.digest,
-          rightsGrantId: file.rightsGrantId,
-        });
-      }
-      const batch = await uploadJson({
-        schemaVersion: 'curriculum-content-batch/v1',
-        packageKey: plan.packageKey,
-        planRevision: 1,
-        planDigest: draft.planDigest,
-        batchKey: 'first',
-        assets,
-      });
-      const loaded = await client.POST(
-        '/api/v1/curriculum/plan-imports/{importId}/content-batches',
-        {
-          headers,
-          params: { path: { importId } },
-          body: {
-            operationId,
-            uploadId: batch.uploadId,
-            rightsGrantId: batch.rightsGrantId,
-          },
-        },
-      );
-      assert.equal(loaded.data?.contentCount, 3, JSON.stringify(loaded.error));
-
-      const publish = async (target: string) => {
-        const read = await client.GET(
-          '/api/v1/curriculum/plan-imports/{importId}',
-          {
-            headers,
-            params: { path: { importId: target }, query: { operationId } },
-          },
-        );
-        const course = read.data?.courses[0];
-        assert.equal(course?.release.ready, true, JSON.stringify(read));
-        const path = {
-          importId: target,
-          courseVersionId: course.courseVersionId,
-        };
-        const approved = await client.POST(
-          '/api/v1/curriculum/plan-imports/{importId}/courses/{courseVersionId}/reviews',
-          {
-            headers,
-            params: { path },
-            body: {
-              operationId,
-              decision: 'approved',
-              contentDigest: course.release.contentDigest,
-              idempotencyKey: 'usage-review',
-            },
-          },
-        );
-        assert.ok(approved.data, JSON.stringify(approved.error));
-        const published = await client.POST('/api/v1/curriculum/publications', {
-          headers,
-          body: {
-            operationId,
-            courseVersionId: course.courseVersionId,
-            idempotencyKey: `usage-publish-${course.courseVersionId}`,
-          },
-        });
-        assert.ok(published.data, JSON.stringify(published.error));
-        return course;
-      };
+      const files = exampleFiles();
+      await author.loadFiles(importId, 'first', files);
       assert.match(
         (await check({ ...plan, revision: 2 })).problems[0]?.message ?? '',
         /none of its courses is published/,
       );
-      await publish(importId);
+      await author.release(importId);
       const late = await discard(importId);
       assert.equal(late.response.status, 422);
       assert.match(late.error?.message ?? '', /was published/);
@@ -551,7 +365,7 @@ void test(
             },
           );
           assert.ok(file.data, JSON.stringify(file.error));
-          opened.push(stored.get(file.data.url.slice(location.length)));
+          opened.push(store.open(file.data.url));
         }
       }
       assert.deepEqual(
@@ -603,6 +417,16 @@ void test(
         ...plan,
         revision: 2,
         title: 'Air quality basics, corrected',
+        // Its lessons are now taught in two units.
+        modules: plan.lessons.map((lesson, index) => ({
+          key: `unit-${index + 1}`,
+          title: `Unit ${index + 1}`,
+          lessonKeys: [lesson.key],
+        })),
+        courses: plan.courses.map((course) => ({
+          ...course,
+          moduleKeys: ['unit-1', 'unit-2'],
+        })),
         lessons: plan.lessons.map((lesson, index) =>
           index ? lesson : { ...lesson, objectives: ['Read the index'] },
         ),
@@ -632,18 +456,9 @@ void test(
         [same.valid, same.disposition, same.importId],
         [true, 'replay', revised.data.importId],
       );
-      const revision = await client.GET(
-        '/api/v1/curriculum/plan-imports/{importId}',
-        {
-          headers,
-          params: {
-            path: { importId: revised.data.importId },
-            query: { operationId },
-          },
-        },
-      );
+      const revision = await author.view(revised.data.importId);
       assert.deepEqual(
-        revision.data?.content.map((item) => [item.assetKey, item.state]),
+        revision.content.map((item) => [item.assetKey, item.state]),
         [
           ['m1-l1-reading', 'planned'],
           ['m1-l1-video', 'planned'],
@@ -651,14 +466,11 @@ void test(
           ['m1-l2-plan-template', 'loaded'],
         ],
       );
-      assert.equal(
-        revision.data.courses[0]?.courseId,
-        draft.courses[0]?.courseId,
-      );
+      assert.equal(revision.courses[0]?.courseId, draft.courses[0]?.courseId);
       // A draft reaches no class.
       const early = await adopt(
         laterClassId,
-        revision.data.courses[0]?.courseVersionId ?? '',
+        revision.courses[0]?.courseVersionId ?? '',
       );
       assert.equal(early.response.status, 422);
       // Taking the revision back leaves the published version alone.
@@ -666,7 +478,7 @@ void test(
       assert.equal((await view()).courses[0]?.state, 'published');
       const settled = await importPlan(revisionFile);
       assert.ok(settled.data, JSON.stringify(settled.error));
-      const newer = await publish(settled.data.importId);
+      const newer = await author.release(settled.data.importId);
 
       // A class with recorded work keeps its version; one that has not
       // started may move.
@@ -691,8 +503,45 @@ void test(
       assert.equal(await used(laterClassId), newer.courseVersionId);
       credentials.replace(learner.credential ?? '');
       assert.ok((await listed())[0]?.completedAt);
+
+      // Only its own people read a class's activities. They come in unit,
+      // lesson and activity order, each once, however long a page is.
+      const pageOf = (limit: number, cursor?: string) =>
+        client.GET('/api/v1/classes/{classId}/curriculum/activities', {
+          params: {
+            path: { classId: laterClassId },
+            query: { limit, ...(cursor ? { cursor } : {}) },
+          },
+        });
+      assert.equal((await pageOf(50)).data?.items.length ?? 0, 0);
+      const joinedLater = await client.POST('/api/v1/class-enrollments', {
+        body: {
+          classId: laterClassId,
+          personId: learner.personId,
+          creditMode: 'noncredit',
+          idempotencyKey: 'usage-join-later',
+        },
+      });
+      assert.ok(joinedLater.data, JSON.stringify(joinedLater.error));
+      for (const limit of [1, 2, 5, 50]) {
+        const seen: { title: string; activityId: string }[] = [];
+        let cursor: string | undefined;
+        do {
+          const page = await pageOf(limit, cursor);
+          assert.ok(page.data, JSON.stringify(page.error));
+          seen.push(...page.data.items);
+          cursor = page.data.nextCursor ?? undefined;
+        } while (cursor);
+        assert.deepEqual(
+          seen.map(({ title }) => title),
+          activities.map(({ title }) => title),
+        );
+        // Ordering by id would have given something else.
+        const ids = seen.map(({ activityId }) => activityId);
+        assert.notDeepEqual([...ids].sort(), ids);
+      }
     } finally {
-      globalThis.fetch = realFetch;
+      store.stop();
       await api?.close();
     }
   },

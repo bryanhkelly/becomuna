@@ -474,3 +474,113 @@ export async function uploadDocument(
     versionId: document.data?.versionId ?? '',
   };
 }
+
+/** Someone signs up and creates a site in a new organization of their own. */
+export async function foundSite(
+  api: Pick<DisposableApi, 'client' | 'credentials'>,
+  mailbox: ReturnType<typeof accountMailbox>,
+  input: { email: string; siteName: string },
+) {
+  api.credentials.replace('');
+  const sent = await api.client.POST('/api/v1/site-signups', {
+    body: {
+      ...input,
+      givenName: 'Ada',
+      familyName: 'Lovelace',
+      timezone: 'America/New_York',
+      siteKind: 'physical',
+    },
+  });
+  ok('site signup', sent, 202);
+  const challengeId = sent.data?.challengeId ?? '';
+  const created = await api.client.POST(
+    '/api/v1/site-signups/{challengeId}/completion',
+    {
+      params: { path: { challengeId } },
+      body: {
+        email: input.email,
+        code: await mailbox.codeFor(challengeId),
+        accessCode: 'Site-Founder-2026!',
+      },
+    },
+  );
+  ok('site signup completion', created, 201);
+  assert.ok(created.data);
+  const { credential, personId, site } = created.data;
+  return {
+    credential: credential ?? '',
+    personId,
+    organizationId: site.organizationId,
+    operationId: site.operationId,
+    siteId: site.siteId,
+  };
+}
+
+/** A site asks to launch, and a platform operator approves it. */
+export async function approveLaunch(
+  api: Pick<DisposableApi, 'client' | 'credentials'>,
+  site: Awaited<ReturnType<typeof foundSite>>,
+  operator: { credential: string },
+): Promise<void> {
+  const { organizationId, operationId, siteId } = site;
+  api.credentials.replace(site.credential);
+  const asked = await api.client.POST(
+    '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launch-approval/requests',
+    {
+      headers: contextHeaders(organizationId),
+      params: { path: { organizationId, operationId, siteId } },
+      body: { idempotencyKey: `launch-request-${siteId}` },
+    },
+  );
+  ok('launch request', asked, 200);
+  api.credentials.replace(operator.credential);
+  const decided = await api.client.POST(
+    '/api/v1/platform/launch-approvals/{applicationId}/decision',
+    {
+      params: { path: { applicationId: asked.data?.applicationId ?? '' } },
+      body: {
+        decision: 'approved',
+        note: null,
+        idempotencyKey: `launch-decision-${siteId}`,
+      },
+    },
+  );
+  ok('launch decision', decided, 200);
+  api.credentials.replace(site.credential);
+}
+
+/** An administrator grants an organization-wide role, and its holder accepts. */
+export async function giveOrganizationRole(
+  api: Pick<DisposableApi, 'client' | 'credentials'>,
+  input: {
+    organizationId: string;
+    roleCode: RoleGrant['roleCode'];
+    administrator: { credential: string };
+    person: { credential: string; personId: string };
+  },
+): Promise<void> {
+  const headers = contextHeaders(input.organizationId);
+  const assignmentId = randomUUID();
+  api.credentials.replace(input.administrator.credential);
+  const granted = await api.client.POST(
+    '/api/v1/organizations/{organizationId}/role-assignments',
+    {
+      headers,
+      params: { path: { organizationId: input.organizationId } },
+      body: {
+        assignmentId,
+        personId: input.person.personId,
+        roleCode: input.roleCode,
+        scopeKind: 'organization',
+        scopeId: input.organizationId,
+      },
+    },
+  );
+  ok(`grant ${input.roleCode}`, granted, 201);
+  api.credentials.replace(input.person.credential);
+  const accepted = await api.client.POST(
+    '/api/v1/role-assignments/{assignmentId}/acceptance',
+    { headers, params: { path: { assignmentId } } },
+  );
+  ok(`accept ${input.roleCode}`, accepted, 200);
+}

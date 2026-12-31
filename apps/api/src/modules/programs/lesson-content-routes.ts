@@ -114,7 +114,7 @@ export function registerLessonContentRoutes(
         true,
         async (sql) => {
           const version = [request.params.courseVersionId];
-          // Migration 0277 follows the release that reads it.
+          // Migration 0283 follows the release that reads it.
           if (await hasLessonDetails(sql)) {
             const { rows } = await sql.query<ContentRow>(
               'SELECT * FROM becomuna_auth.course_lesson_details($1)',

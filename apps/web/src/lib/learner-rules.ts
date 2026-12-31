@@ -8,7 +8,7 @@ export function nextIncompleteActivity(
 
 /**
  * Activities in lesson and activity order, with units as the API lists them.
- * Needed until migration 0276 makes the API list them in course order.
+ * Needed until migration 0282 makes the API list them in course order.
  */
 export function inLessonOrder(
   activities: readonly CurriculumActivity[],

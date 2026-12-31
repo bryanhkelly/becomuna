@@ -41,7 +41,7 @@ export const RAW_WRITE_CEILINGS = {
   'apps/api/tests/integration/learning-journeys.test.ts': 26,
   'apps/api/tests/integration/marketplace-sites.test.ts': 8,
   'apps/api/tests/integration/my-sites.test.ts': 1,
-  'apps/api/tests/integration/organization-curriculum.test.ts': 6,
+  'apps/api/tests/integration/organization-curriculum.test.ts': 1,
   'apps/api/tests/integration/organization-journeys.test.ts': 9,
   'apps/api/tests/integration/phase02-closure.test.ts': 6,
   'apps/api/tests/integration/private-messages.test.ts': 20,
