@@ -90,6 +90,12 @@ Migration `0311-course-details` (not applied to primary) lets a course say more 
 - A lesson with `required: false` may be left out. A delivery plan can estimate its minutes, and a blended session can say whether it is online or in the room.
 - A question can hold an `explanation` and name the `objectives` it checks. `listMyAssessmentResults` gives a learner the explanation with a released result, never the answer key.
 
+Migration `0313-documents-and-course-versions` (not applied to primary) gives a published course written by hand its next version:
+
+- On the course, Start a new version opens its units, lessons and activities as they are. The author renames, removes and adds. Every lesson and activity that stays keeps its guides, instructions, links, files, objectives, planned work and session plans.
+- The result is a draft that is written, reviewed and published like any other. The version before it does not change, and no class moves.
+- An imported course is refused: its next version comes from the next revision of its plan.
+
 Curriculum Studio's Import curriculum plan step takes one zip file with the plan, `content-map.json` and the files, or a plan on its own. It checks the package, shows every problem, asks once for the rights, then imports the plan and loads the files in batches. A file can still be loaded by hand later.
 
 ## Acceptance
@@ -103,7 +109,8 @@ Follow the [ingestion execution brief](../development/intake/curriculum-ingestio
 - Until migration `0282-class-curriculum-order` is applied, a class lists its activities by id. The learner page restores lesson and activity order, but not unit order.
 - Readiness covers a whole course. A course with several delivery plans is not published for one of them alone.
 - Export is not implemented.
-- A course written by hand, not imported, still cannot get a new version from Curriculum Studio once it is published.
+- A new version starts from the course's newest version once it is published, and one draft at a time. A course without a code cannot have one.
+- A course written by hand still cannot have staff files, or a description, audience and expected minutes, without a package.
 - Program requirements that name a course version keep that version when a newer one is published.
 - A class that has started cannot move to a newer version.
 - A package zip is at most 4 GB and 2,000 files.
