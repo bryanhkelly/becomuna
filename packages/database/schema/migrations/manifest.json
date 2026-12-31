@@ -3069,7 +3069,7 @@
       "version": "0301-classroom-connect-rooms",
       "sql": "0301-classroom-connect-rooms.sql",
       "modelSha256": "7d57040f47c42f0dbb596f6fdac9a5a6ffe55f7a2a666684880a49a6e691b551",
-      "schemaSha256": "29b037371dcaa9ca02cea54fb3f847462cee6206c037dc6b507e81a635f095dc",
+      "schemaSha256": "4af850ffa8e25069fb237d39c9664d1d16bdb78d7ac52a95d7f1ad24200224ee",
       "artifact": "../forward/0301-classroom-connect-rooms.sql",
       "recordChecksums": true,
       "releaseFirst": true,

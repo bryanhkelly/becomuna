@@ -8,7 +8,7 @@ Coordinate facilitated instruction across presenter, room and learner devices.
 
 ## Actors
 
-Assigned primary facilitator, teacher, participants and authorized device users.
+The session's teacher, instructor or primary facilitator, a substitute for one session, the person in charge of a room, participants and authorized device users.
 
 ## Capabilities
 
@@ -34,6 +34,17 @@ Implementation status: adult voluntary departure is enforced in duty check-out a
 
 Site devices and online video (migrations `0133-site-device-administration` and `0132-native-livekit-media`, not yet applied to primary): a site device manager (`manage_devices`, granted to organization administrators and site leaders) registers a classroom device in Site settings, suspends, reactivates or retires it, and revises the site device policy against its current revision. Suspending or retiring a device ends its open connections; retirement is final. A registered device pairs only by proving the device key it was registered with, so a copied device id is not enough. An organization manager activates Becomuna-hosted online video for the organization once the hosting binding is configured. A Class Session's assigned teacher or a delivery manager then adds or removes online video for the session; an online session holds one current meeting, native or external. Participants receive a short-lived join credential from the canonical API; a media connection is not attendance, and revoking the organization's activation closes every room. Closing a room in Becomuna also closes it at LiveKit (migration `0168-native-media-enforcement`): when online video is removed, the organization's activation is revoked or the session's or event's calendar entry is cancelled, the restricted realtime worker ends the provider room within seconds, and it disconnects anyone whose connection was revoked while the room stays open. Until the worker reaches LiveKit, the work stays queued and is retried with backoff. An organization manager sees this month's participant minutes of hosted video (migration `0170-native-media-usage`, measured from provider joins and leaves in UTC months) and may set a monthly limit: from 80% of it the settings show a warning, and once it is reached new joins are refused while people already connected stay connected. A Class Session's assigned teacher or a delivery manager can record themselves (camera, microphone and shared screen, never the learners) in its online video while the session is in progress (migration `0174-native-meeting-recording`, registered, not applied to primary), in the workspace they selected; enrolled learners in the session see who is being recorded. Only the people who may record list and download its recordings, which are stored privately and deleted 90 days after they end. Recording the whole session, learners included, is not offered until a consent rule for minors exists.
 
+## One class in several rooms
+
+A class session can reserve rooms at several sites (migration `0301-classroom-connect-rooms`). It needs no built-in video: the call is an outside meeting link, and the page never claims that a room is on it.
+
+- **People.** Whoever may schedule the class puts one or more people in charge of each room, replaces them, also while the session runs, and puts a substitute in place of its teacher. A person in charge of a room has a place in the program and a role that runs rooms or teaches. Where a minor is expected they also need the approval as room supervisor above. Room duty, check-in and pickup of a supervised session are unchanged and stay separate. A substitute gets one session and neither the class nor its grades.
+- **Learners.** A learner is in one of the rooms or online. A later session keeps the last place. Whoever leads the session sees all of them; a person in charge sees only their own room, from one day before the session until two days after, and only while they may still run it. Somebody who only schedules sees numbers of places, and names and marks only where they already may.
+- **Room status.** Connection, equipment and calls for help are what a person in the room reported, shown with name and time, and marked as old after 15 minutes. "Here now" means their page made contact in the last 90 seconds.
+- **Attendance.** The teacher of the session records anyone's, a person in charge that of their room. Nobody is marked by a device or a place.
+- **Recovery.** Marks made without a connection wait on that device and are sent once. A session that was never opened is recorded within 14 days by whoever led it, except a supervised one.
+- **Comparison.** The teachers of a class compare its rooms from the latest 40 finished sessions. A grade counts only where they may open that learner's grades.
+
 ## Lifecycle
 
 Schedule occurrence, plan activities from the adopted curriculum, rehearse authorized video, start run, open pairing, present synchronized media, release activity, collect responses, disconnect/close, finish run.
@@ -55,7 +66,7 @@ Learning, scheduling, attendance and communications.
 
 ## Acceptance
 
-Start with [instruction-delivery integration scenarios](../../apps/api/tests/integration/instruction-delivery.test.ts), the [business scenario index](../scenarios/README.md) and relevant canonical database scenarios. Verify actual business outcomes, denied operations, persisted readback, replay/corrections and applicable browser workflows. Use the existing capability registry for evidence status.
+Start with [instruction-delivery integration scenarios](../../apps/api/tests/integration/instruction-delivery.test.ts), [rooms](../../apps/api/tests/integration/classroom-connect-rooms.test.ts), [substitutes](../../apps/api/tests/integration/session-substitutes.test.ts), the [business scenario index](../scenarios/README.md) and relevant canonical database scenarios. Verify actual business outcomes, denied operations, persisted readback, replay/corrections and applicable browser workflows. Use the existing capability registry for evidence status.
 
 ## Limitations
 

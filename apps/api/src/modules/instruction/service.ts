@@ -1121,7 +1121,12 @@ export function createInstructionService(database: Database) {
             principal.workspace.state !== 'resolved' ||
             !principal.workspace.operationIds.includes(path.operationId) ||
             principal.workspace.siteId !== path.siteId ||
-            !principal.workspace.capabilities.includes('read_attendance')
+            // Teachers read the learners of their own sessions here; the
+            // database leaves out everybody else.
+            !['read_attendance', 'manage_delivery', 'facilitate_room'].some(
+              (permission) =>
+                principal.workspace.capabilities.includes(permission),
+            )
           ) {
             throw new ApiError(
               403,

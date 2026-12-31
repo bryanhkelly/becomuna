@@ -38,7 +38,7 @@ export interface TwoRoomClass {
   ) => T;
   staff: { organizationId: string; operationId: string };
   classId: string;
-  /** One place each, at two sites. */
+  /** At two sites, with one place each unless a test asks for more. */
   north: string;
   south: string;
   /** Schedules the class and teaches nothing. */
@@ -58,12 +58,21 @@ export interface TwoRoomClass {
   addAda: () => Promise<string>;
   recordAdaAsAdult: () => Promise<unknown>;
   person: (givenName: string) => Promise<Account>;
+  /** A role at the program and a place on its staff; no access to a learner. */
+  hire: (
+    person: Account,
+    roleCode: 'teacher' | 'room_facilitator',
+  ) => Promise<void>;
   /** Lets the teacher grade one learner. */
   letTeacherGrade: (classEnrollmentId: string) => Promise<void>;
 }
 
 export async function openTwoRoomClass(
   database: string,
+  {
+    deliveryMode = 'blended',
+    places = 1,
+  }: { deliveryMode?: 'blended' | 'onsite'; places?: number } = {},
 ): Promise<TwoRoomClass> {
   const mailbox = accountMailbox();
   const files = fileStore();
@@ -116,8 +125,8 @@ export async function openTwoRoomClass(
     );
     const rooms: string[] = [];
     for (const [siteId, name, capacity] of [
-      [NORTH_SITE, 'North room', 1],
-      [southSite, 'South room', 1],
+      [NORTH_SITE, 'North room', places],
+      [southSite, 'South room', places],
     ] as const) {
       await giveSiteAddress(api, { organizationId: ORGANIZATION, siteId });
       const spaceId = randomUUID();
@@ -145,7 +154,7 @@ export async function openTwoRoomClass(
         body: {
           deploymentId,
           title: 'Listening well',
-          deliveryMode: 'blended',
+          deliveryMode,
           sessionCount: 1,
           startsAt: minutes(-300),
           endsAt: minutes(20 * 24 * 60),
@@ -335,6 +344,7 @@ export async function openTwoRoomClass(
       addAda,
       recordAdaAsAdult,
       person,
+      hire,
       letTeacherGrade,
     };
   } catch (error) {

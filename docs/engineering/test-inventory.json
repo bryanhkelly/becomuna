@@ -1252,6 +1252,13 @@
       "note": ""
     },
     {
+      "path": "apps/api/tests/integration/session-attendance-roles.test.ts",
+      "layer": "api_integration",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": ""
+    },
+    {
       "path": "apps/api/tests/integration/session-substitutes.test.ts",
       "layer": "api_integration",
       "rawWriteBaseline": 0,

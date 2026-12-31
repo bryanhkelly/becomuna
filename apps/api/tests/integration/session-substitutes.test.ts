@@ -207,17 +207,21 @@ void test(
         }),
       );
 
-      // Yesterday's class took place without the internet. A session cannot be
-      // scheduled in the past, so the clock of this one is turned back.
-      const missed = await school.session('Offline', 48 * 60, 49 * 60);
-      api.database.admin(
-        `UPDATE calendar_events SET starts_at=starts_at-interval '3 days',ends_at=ends_at-interval '3 days' WHERE id='${missed.eventId}'`,
-      );
-      // Ann was in the class then. Bo joined today.
-      api.database.admin(
-        `UPDATE class_enrollments SET starts_at=starts_at-interval '3 days' WHERE id='${ann}'`,
-      );
+      // A class takes place without the internet; nobody can open it.
+      const missed = await school.session('Offline', 0.05, 0.1);
+      await delay(7000);
+      // Ada joins afterwards, so she was not in it.
+      await school.addAda();
+      as(coordinator);
       const missedPath = { path: { occurrenceId: missed.occurrenceId } };
+      const planned = ok(
+        'the offline session',
+        await client.GET('/api/v1/class-sessions/{occurrenceId}/rooms', {
+          headers,
+          params: missedPath,
+        }),
+      );
+      const record = { startedAt: planned.startsAt, endedAt: planned.endsAt };
       const held = (
         body: Partial<{ runId: string; startedAt: string; endedAt: string }>,
       ) =>
@@ -226,8 +230,7 @@ void test(
           params: missedPath,
           body: {
             runId: randomUUID(),
-            startedAt: minutes(-24 * 60 + 5),
-            endedAt: minutes(-23 * 60 + 10),
+            ...record,
             reason: 'The internet was down.',
             ...body,
           },
@@ -235,16 +238,12 @@ void test(
       assert.equal((await held({})).response.status, 404);
       as(teacher);
       assert.equal(
-        (await held({ startedAt: minutes(-40 * 60) })).response.status,
+        (await held({ startedAt: minutes(-3 * 60) })).response.status,
         422,
       );
-      const record = {
-        runId: randomUUID(),
-        startedAt: minutes(-24 * 60 + 5),
-        endedAt: minutes(-23 * 60 + 10),
-      };
-      ok('held', await held(record));
-      ok('held again', await held(record));
+      const runOnce = { runId: randomUUID() };
+      ok('held', await held(runOnce));
+      ok('held again', await held(runOnce));
       assert.equal((await held({})).response.status, 422);
       const recorded = ok(
         'the recorded session',
@@ -258,8 +257,9 @@ void test(
       assert.deepEqual(
         recorded.learners
           .filter((item) => item.participantId)
-          .map((item) => item.classEnrollmentId),
-        [ann],
+          .map((item) => item.classEnrollmentId)
+          .sort(),
+        [...school.enrollments].sort(),
       );
       const wasThere =
         recorded.learners.find((item) => item.classEnrollmentId === ann)
