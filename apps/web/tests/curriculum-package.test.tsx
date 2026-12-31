@@ -302,5 +302,8 @@ void test('teachers see how the lessons spread over sessions', () => {
 void test('writing curriculum says which school or program is missing', () => {
   assert.equal(curriculumSchoolNeeded('one', 0), undefined);
   assert.match(curriculumSchoolNeeded('', 2) ?? '', /Choose one/);
-  assert.match(curriculumSchoolNeeded('', 0) ?? '', /add an operation/);
+  assert.match(
+    curriculumSchoolNeeded('', 0) ?? '',
+    /add one under Operations on the organization page/,
+  );
 });

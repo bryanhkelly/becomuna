@@ -6,6 +6,13 @@ import { OperationForm } from '../src/components/operation-form.js';
 import { discardUnsavedChanges } from '../src/lib/unsaved-changes.js';
 
 const dom = installTestDom();
+const dialogPrototype = dom.window.HTMLDialogElement.prototype;
+dialogPrototype.showModal = function showModal(this: HTMLDialogElement) {
+  this.open = true;
+};
+dialogPrototype.close = function close(this: HTMLDialogElement) {
+  this.open = false;
+};
 const { act, cleanup, fireEvent, render, waitFor, within } =
   await import('@testing-library/react');
 afterEach(cleanup);
