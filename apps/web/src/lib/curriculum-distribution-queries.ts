@@ -5,7 +5,10 @@ import type {
   RevenueShare,
   SupplierPayable,
 } from './curriculum-distribution.js';
-import type { CurriculumPurchase } from './curriculum-purchases.js';
+import type {
+  CurriculumPayment,
+  CurriculumPurchase,
+} from './curriculum-purchases.js';
 import { distributionPartners } from './curriculum-distribution-input.js';
 import { useSdkQuery } from './query.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
@@ -205,6 +208,36 @@ export function useCurriculumPurchases(organizationId: string, enabled = true) {
         ),
       };
     },
+  );
+}
+
+/** Online payments of this organization's curriculum orders, bought or sold,
+ * with their refunds. Finance reads them. */
+export function useCurriculumPayments(organizationId: string, enabled = true) {
+  const { client, scopeKey } = useScopedSdk();
+  const headers = { 'x-becomuna-organization': organizationId };
+  return useSdkQuery(
+    `${scopeKey}:curriculum-purchase-payments:${organizationId}:${enabled}`,
+    async (signal) =>
+      enabled
+        ? iterateCollection<CurriculumPayment>(
+            async (cursor) =>
+              unwrap(
+                await client.GET(
+                  '/api/v1/organizations/{organizationId}/curriculum-purchase-payments',
+                  {
+                    headers,
+                    signal,
+                    params: {
+                      path: { organizationId },
+                      query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                    },
+                  },
+                ),
+              ),
+            { maxPages: orderPages, signal },
+          )
+        : empty,
   );
 }
 

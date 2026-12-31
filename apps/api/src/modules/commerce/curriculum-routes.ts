@@ -151,6 +151,32 @@ const purchaseReadbackSchema = recordSchemaOf({
   paymentReady: booleanSchema,
 });
 
+const refundState = {
+  type: 'string',
+  enum: ['pending', 'settled', 'failed', 'cancelled'],
+} as const;
+
+const purchasePaymentSchema = recordSchemaOf({
+  paymentId: uuidSchema,
+  orderId: uuidSchema,
+  buyerOrganizationId: uuidSchema,
+  sellerOrganizationId: uuidSchema,
+  paid: decimalText,
+  currency: textSchema,
+  settledAt: nullableInstant,
+  refundable: decimalText,
+  refunds: {
+    type: 'array',
+    items: recordSchemaOf({
+      refundId: uuidSchema,
+      amount: decimalText,
+      state: refundState,
+      occurredAt: nullableInstant,
+      reconciled: decimalText,
+    }),
+  },
+});
+
 const fulfillmentSchema = recordSchemaOf({
   orderId: uuidSchema,
   lineId: uuidSchema,
@@ -333,6 +359,87 @@ export function registerCurriculumCommerceRoutes(
         organizationCredential(request, organizationId),
         organizationId.toLowerCase(),
         orderId.toLowerCase(),
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/organizations/:organizationId/curriculum-purchases/:orderId/refunds',
+    {
+      schema: {
+        operationId: 'requestCurriculumRefund',
+        tags: ['Commerce'],
+        summary: 'Request a refund of curriculum another organization bought',
+        description:
+          'Seller finance returns what the buyer organization paid online, through the payment provider. Omit amount to refund everything still refundable. Before the license is issued only the whole payment can be refunded. The refund settles only from a verified provider event; reconcile the settled refund to update the invoice and, once nothing is left paid, end the license.',
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({
+          organizationId: uuidSchema,
+          orderId: uuidSchema,
+        }),
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['idempotencyKey'],
+          properties: {
+            amount: {
+              type: 'string',
+              pattern: '^[0-9]{1,12}(\\.[0-9]{1,6})?$',
+            },
+            idempotencyKey: idempotencyKeySchema,
+          },
+        },
+        response: {
+          200: recordSchemaOf({
+            orderId: uuidSchema,
+            refundId: uuidSchema,
+            amount: decimalText,
+            currency: textSchema,
+            state: refundState,
+          }),
+          ...errors,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { organizationId, orderId } = request.params;
+      assertIdempotencyKey(request, request.body.idempotencyKey);
+      return service.requestCurriculumRefund(
+        organizationCredential(request, organizationId),
+        organizationId.toLowerCase(),
+        orderId.toLowerCase(),
+        request.body,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/curriculum-purchase-payments',
+    {
+      schema: {
+        operationId: 'listCurriculumPurchasePayments',
+        tags: ['Commerce'],
+        summary: 'Online payments of curriculum orders, with their refunds',
+        description:
+          'Finance view, for the selling and the buying organization, of what was paid online for curriculum orders, what can still be refunded and the state of each refund.',
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({ organizationId: uuidSchema }),
+        querystring: pageQuerySchema,
+        response: {
+          200: collectionSchemaOf(purchasePaymentSchema),
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { organizationId } = request.params;
+      return service.listCurriculumPurchasePayments(
+        organizationCredential(request, organizationId),
+        organizationId.toLowerCase(),
+        request.query,
       );
     },
   );

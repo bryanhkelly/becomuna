@@ -17,6 +17,8 @@ import {
 } from '../../foundation/http.js';
 import { ApiError } from '../../foundation/errors.js';
 import * as repository from './curriculum-repository.js';
+import { abandonPersonalPurchaseRefund } from './repository.js';
+import { requireRefundProvider, sendRefund } from './provider-refund.js';
 import {
   type PaymentProvider,
   PaymentProviderError,
@@ -56,6 +58,11 @@ export interface ProposeCurriculumDistributionBody {
 export interface SubmitCurriculumPurchaseBody {
   agreementId: string;
   priceId: string;
+  idempotencyKey: string;
+}
+
+export interface RequestCurriculumRefundBody {
+  amount?: string;
   idempotencyKey: string;
 }
 
@@ -198,6 +205,26 @@ function projectPurchaseReadback(
     validTo: instant(row.valid_to),
     licenseEffective: row.license_effective,
     paymentReady: row.payment_ready,
+  };
+}
+
+function projectPurchasePayment(row: repository.CurriculumPaymentRow) {
+  return {
+    paymentId: row.payment_id,
+    orderId: row.order_id,
+    buyerOrganizationId: row.buyer_organization_id,
+    sellerOrganizationId: row.seller_organization_id,
+    paid: numericText(row.paid),
+    currency: row.currency,
+    settledAt: instant(row.settled_at),
+    refundable: numericText(row.refundable),
+    refunds: row.refunds.map((refund) => ({
+      refundId: refund.refundId,
+      amount: numericText(refund.amount),
+      state: refund.state,
+      occurredAt: instant(refund.occurredAt),
+      reconciled: numericText(refund.reconciled),
+    })),
   };
 }
 
@@ -414,6 +441,79 @@ export function createCurriculumCommerceService(
         }
         throw error;
       }
+    },
+    /** Seller finance refunds curriculum another organization paid for
+     * online. The license ends only when the settled refund is reconciled. */
+    async requestCurriculumRefund(
+      credential: string,
+      organizationId: string,
+      orderId: string,
+      body: RequestCurriculumRefundBody,
+    ) {
+      const provider = requireRefundProvider(paymentProvider);
+      const requested = await inOrganization(
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const result = await repository.requestCurriculumRefund(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            orderId,
+            deterministicId([
+              'curriculum-refund',
+              principal.actorPersonId,
+              orderId,
+              body.idempotencyKey,
+            ]),
+            body.amount ?? null,
+          ]);
+          return requireMutationResult(result.rows);
+        },
+      );
+      const state = await sendRefund(provider, requested, () =>
+        inOrganization(credential, organizationId, false, (sql, principal) =>
+          abandonPersonalPurchaseRefund(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            refundId: requested.refund_id,
+          }),
+        ),
+      );
+      return {
+        orderId,
+        refundId: requested.refund_id,
+        amount: numericText(requested.amount),
+        currency: requested.currency,
+        state,
+      };
+    },
+    listCurriculumPurchasePayments(
+      credential: string,
+      organizationId: string,
+      query: PageQuery,
+    ) {
+      return inOrganization(
+        credential,
+        organizationId,
+        true,
+        async (sql, principal) => {
+          const { limit, fetchLimit, after } = pageInput(query);
+          const result = await repository.readCurriculumPurchasePayments(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            fetchLimit,
+            after,
+          ]);
+          const page = pageOf(result.rows, limit, (row) => row.payment_id);
+          return {
+            items: page.items.map(projectPurchasePayment),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
     listCurriculumPurchases(
       credential: string,

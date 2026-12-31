@@ -34,7 +34,7 @@ Date: 2026-12-31. The product owner asked to replace fixtures in the remaining a
 These writes stay because nothing in the product reaches the state. `launch-workflows` also moves an abandoned upload a day into the past, which no operation should do. Two others, finishing a launch and retiring a room, were [built the same day](2026-12-31-finish-launch-and-retire-room.md).
 
 - An organization cannot author its own program blueprint, though programs can start from one (`program-configuration`).
-- Finance can't request a refund of an organization's purchase, only of a person's (`launch-workflows`).
+- Finance couldn't request a refund of an organization's purchase, only of a person's (`launch-workflows`). [Refunding an organization's curriculum purchase](2026-12-31-curriculum-purchase-refunds.md) adds it.
 - Nothing records a person's consent to marketing or audience follow-up, which capturing website interest and adding a prospect both require (`launch-workflows`).
 - A launch interest event needs a community event that has none, and every operation that schedules one creates it (`launch-workflows`).
 - No role a school can give only reads the catalog (`program-record-measures`).

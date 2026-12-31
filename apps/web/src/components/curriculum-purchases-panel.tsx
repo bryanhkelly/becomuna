@@ -6,7 +6,7 @@ import {
   RecordRow,
   StatusBadge,
 } from '@becomuna/brentwood';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import {
@@ -18,16 +18,26 @@ import {
   supplierPayableAnchor,
 } from '../lib/curriculum-distribution-input.js';
 import {
+  useCurriculumPayments,
   useCurriculumPurchases,
   useOrganizationNames,
   useSupplierPayables,
 } from '../lib/curriculum-distribution-queries.js';
 import { formatDateTime } from '../lib/format.js';
-import { checkoutDestination, formatPrice } from '../lib/learner-purchase.js';
+import {
+  checkoutDestination,
+  formatPrice,
+  isZeroAmount,
+} from '../lib/learner-purchase.js';
 import { organizationRecordLink } from '../lib/person-record-links.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { CollectionState } from './collection-state.js';
+import {
+  PurchaseRefunds,
+  RefundDrawer,
+  useRefundReconciliation,
+} from './purchase-refunds.js';
 
 const actionLabels = {
   invoice: ['Issue invoice', 'Issuing invoice…'],
@@ -136,7 +146,7 @@ const sides = {
   seller: {
     title: 'Curriculum orders',
     description:
-      'Orders for curriculum your organization offers. Issue the invoice, then issue the license once it is paid. Becomuna pays you and the supplier after the payout hold.',
+      "Orders for curriculum your organization offers. Issue the invoice, then issue the license once it is paid. A refund goes back to the buyer's payment method; once the provider confirms it, reconcile it to update the invoice. Becomuna pays you and the supplier after the payout hold.",
     empty: 'No curriculum orders',
     emptyDescription: 'Orders from other organizations appear here.',
     partner: 'Sold to ',
@@ -145,21 +155,46 @@ const sides = {
 
 /** One side of the organization's curriculum orders, newest first, with the
  * one next step that side takes: the seller invoices and fulfills, the buyer
- * pays through hosted checkout. Finance reads it; finance authority acts. */
+ * pays through hosted checkout. Finance reads it, with any refunds; finance
+ * authority acts, and the seller's refunds a payment. */
 export function CurriculumPurchasesPanel({
   organizationId,
   side,
   canAct,
+  canReadPayments,
   actions,
 }: {
   organizationId: string;
   side: 'buyer' | 'seller';
   canAct: boolean;
+  canReadPayments: boolean;
   actions?: ReactNode;
 }) {
   const purchases = useCurriculumPurchases(organizationId);
   const payables = useSupplierPayables(organizationId);
+  const payments = useCurriculumPayments(organizationId, canReadPayments);
   const names = useOrganizationNames(organizationId);
+  const { client } = useScopedSdk();
+  const refresh = () =>
+    Promise.all([
+      purchases.refetch(),
+      payments.refetch(),
+      payables.refetch(),
+    ]).then(() => undefined);
+  const reconciliation = useRefundReconciliation({
+    organizationId,
+    description:
+      'Apply this settled refund to the invoice. When the purchase is fully refunded, the buyer loses its license.',
+    refresh,
+  });
+  const [refunding, setRefunding] = useState<string>();
+  const paid = new Map(
+    (payments.data?.items ?? []).map((payment) => [payment.orderId, payment]),
+  );
+  const refund = refunding ? paid.get(refunding) : undefined;
+  const wholeOnly =
+    purchases.data?.items.find((item) => item.orderId === refunding)
+      ?.lineState === 'open';
   const payableOrders = new Set(
     (payables.data?.items ?? []).map((payable) => payable.orderId),
   );
@@ -167,11 +202,26 @@ export function CurriculumPurchasesPanel({
   const orders = (purchases.data?.items ?? [])
     .map((purchase) => ({
       purchase,
-      stage: curriculumPurchaseStage(purchase, organizationId),
+      stage: curriculumPurchaseStage(
+        purchase,
+        organizationId,
+        paid.get(purchase.orderId),
+      ),
     }))
     .filter(({ stage }) => stage.role === side);
   return (
     <Panel title={copy.title} description={copy.description} actions={actions}>
+      {reconciliation.notice}
+      {payments.error != null ? (
+        <Notice tone="attention">
+          Refunds could not be loaded, so an order may look further along than
+          it is.
+        </Notice>
+      ) : payments.data?.complete === false ? (
+        <Notice tone="attention">
+          Refunds of some orders could not be loaded.
+        </Notice>
+      ) : null}
       <CollectionState
         query={purchases}
         itemCount={orders.length}
@@ -186,6 +236,8 @@ export function CurriculumPurchasesPanel({
               side === 'buyer'
                 ? purchase.sellerOrganizationId
                 : purchase.buyerOrganizationId;
+            const payment = paid.get(purchase.orderId);
+            const acts = canAct && side === 'seller';
             return (
               <RecordRow
                 key={purchase.orderId}
@@ -220,13 +272,43 @@ export function CurriculumPurchasesPanel({
                     ) : null}
                   </>
                 }
+                actions={
+                  acts && payment && !isZeroAmount(payment.refundable) ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setRefunding(purchase.orderId)}
+                    >
+                      Refund
+                    </Button>
+                  ) : undefined
+                }
               >
+                {payment ? (
+                  <PurchaseRefunds
+                    refunds={payment.refunds}
+                    currency={payment.currency}
+                    {...(acts
+                      ? {
+                          reconcile: {
+                            pending: reconciliation.pending,
+                            onReconcile: (refundId: string) =>
+                              reconciliation.confirm(
+                                purchase.orderId,
+                                refundId,
+                              ),
+                          },
+                        }
+                      : {})}
+                  />
+                ) : null}
                 {canAct && stage.action ? (
                   <PurchaseAction
                     organizationId={organizationId}
                     purchase={purchase}
                     action={stage.action}
-                    onDone={() => purchases.refetch()}
+                    onDone={refresh}
                   />
                 ) : null}
               </RecordRow>
@@ -234,6 +316,32 @@ export function CurriculumPurchasesPanel({
           })}
         </RecordList>
       </CollectionState>
+      {reconciliation.dialog}
+      <RefundDrawer
+        orderId={refunding}
+        description={
+          refund && !isZeroAmount(refund.refundable)
+            ? wholeOnly
+              ? `Returns ${formatPrice(refund.refundable, refund.currency)}, the whole payment, and the license will not be issued.`
+              : `Paid ${formatPrice(refund.paid, refund.currency)} on ${formatDateTime(refund.settledAt)}. Up to ${formatPrice(refund.refundable, refund.currency)} can be refunded. The buyer keeps its license until all of it is refunded.`
+            : undefined
+        }
+        wholeOnly={wholeOnly}
+        refresh={refresh}
+        onRequest={async (orderId, body) =>
+          unwrap(
+            await client.POST(
+              '/api/v1/organizations/{organizationId}/curriculum-purchases/{orderId}/refunds',
+              {
+                headers: { 'x-becomuna-organization': organizationId },
+                params: { path: { organizationId, orderId } },
+                body,
+              },
+            ),
+          )
+        }
+        onClose={() => setRefunding(undefined)}
+      />
     </Panel>
   );
 }

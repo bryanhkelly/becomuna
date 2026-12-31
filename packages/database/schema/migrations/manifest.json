@@ -2922,6 +2922,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0286-finish-launch-and-retire-room and recorded its artifact checksum",
       "skippedMessage": "skipped 0286-finish-launch-and-retire-room; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0287-curriculum-purchase-refunds",
+      "sql": "0287-curriculum-purchase-refunds.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "c09aac37b18e78b7b4b35084091a899f05d01bdb83cad83dade0119a8a06e11c",
+      "artifact": "../forward/0287-curriculum-purchase-refunds.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0287-curriculum-purchase-refunds and recorded its artifact checksum",
+      "skippedMessage": "skipped 0287-curriculum-purchase-refunds; recorded checksum matches the forward artifact"
     }
   ]
 }
