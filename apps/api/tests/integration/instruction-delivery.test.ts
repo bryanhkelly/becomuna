@@ -2194,20 +2194,34 @@ void test(
         200,
       );
       const conflictId = 'f3000000-0000-4000-8000-000000000028';
+      // The same teacher has both classes, so this one names the clash.
+      const clash = await client.GET(
+        '/api/v1/classes/{classId}/schedule-check',
+        {
+          params: {
+            path: { classId: IDS.conflictClass },
+            query: { startsAt: futureStart, endsAt: futureEnd },
+          },
+        },
+      );
+      assert.equal(clash.data?.clashes[0]?.title, 'Reschedule journey');
+      const conflicting = (acceptedClashes: string[]) =>
+        client.POST('/api/v1/classes/{classId}/sessions', {
+          params: { path: { classId: IDS.conflictClass } },
+          body: {
+            occurrenceId: conflictId,
+            eventId: 'f3000000-0000-4000-8000-000000000029',
+            calendarId: IDS.calendar,
+            title: 'Room conflict journey',
+            startsAt: futureStart,
+            endsAt: futureEnd,
+            acceptedClashes,
+          },
+        });
+      assert.equal((await conflicting([])).response.status, 409);
       assert.equal(
-        (
-          await client.POST('/api/v1/classes/{classId}/sessions', {
-            params: { path: { classId: IDS.conflictClass } },
-            body: {
-              occurrenceId: conflictId,
-              eventId: 'f3000000-0000-4000-8000-000000000029',
-              calendarId: IDS.calendar,
-              title: 'Room conflict journey',
-              startsAt: futureStart,
-              endsAt: futureEnd,
-            },
-          })
-        ).response.status,
+        (await conflicting(clash.data?.clashes.map((item) => item.key) ?? []))
+          .response.status,
         200,
       );
       assert.equal(

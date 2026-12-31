@@ -2962,6 +2962,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0290-curriculum-purchase-refunds and recorded its artifact checksum",
       "skippedMessage": "skipped 0290-curriculum-purchase-refunds; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0291-class-schedule-clashes",
+      "sql": "0291-class-schedule-clashes.sql",
+      "modelSha256": "384c0dde34fb2afb161f6c456ca81f7c5208de05ecc914a02c92378660996612",
+      "schemaSha256": "e58e01e2bc5f351dd8368c4c7b171c75cc5cece0473b2b728d5356f5ff015c5e",
+      "artifact": "../forward/0291-class-schedule-clashes.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0291-class-schedule-clashes and recorded its artifact checksum",
+      "skippedMessage": "skipped 0291-class-schedule-clashes; recorded checksum matches the forward artifact"
     }
   ]
 }

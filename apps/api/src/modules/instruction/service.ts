@@ -21,9 +21,10 @@ import {
   requireVisibleResult,
 } from '../../foundation/errors.js';
 import { instant, pageOf, pageInput } from '../../foundation/http.js';
+import { requireSchedulableClass } from './class-schedule-service.js';
 import * as repository from './repository.js';
 
-function classItem(row: repository.ClassRow) {
+function classItem(row: repository.ClassRow, zones: Map<string, string>) {
   return {
     id: row.id,
     title: row.title,
@@ -31,6 +32,7 @@ function classItem(row: repository.ClassRow) {
     deliveryMode: row.delivery_mode,
     startsAt: instant(row.starts_at),
     endsAt: instant(row.ends_at),
+    timezone: zones.get(row.id) ?? null,
   };
 }
 
@@ -923,13 +925,9 @@ export function createInstructionService(database: Database) {
         false,
         async (sql, principal) => {
           const scope = requireAdministrativeScope(principal);
-          const result = await repository.changeOccurrence(
-            sql,
-            scope,
-            occurrenceId,
-            body,
-            cancel,
-          );
+          const result = await (
+            cancel ? repository.cancelOccurrence : repository.moveOccurrence
+          )(sql, scope, occurrenceId, body);
           return {
             occurrenceId: instructionReceipt(result.rows[0]?.id, occurrenceId),
             state: cancel ? 'cancelled' : 'scheduled',
@@ -1564,8 +1562,13 @@ export function createInstructionService(database: Database) {
             }
           }
           const page = pageOf(visible, limit, (row) => row.id);
+          const zones = await repository.timeZones(
+            sql,
+            'class',
+            page.items.map((row) => row.id),
+          );
           return {
-            items: page.items.map((row) => classItem(row)),
+            items: page.items.map((row) => classItem(row, zones)),
             nextCursor: page.nextCursor,
           };
         },
@@ -1707,6 +1710,11 @@ export function createInstructionService(database: Database) {
             cursor = batch.rows[batch.rows.length - 1]?.session_id ?? cursor;
           }
           const page = pageOf(visible, limit, (row) => row.session_id);
+          const zones = await repository.timeZones(
+            sql,
+            'session',
+            page.items.map((row) => row.session_id),
+          );
           return {
             items: page.items.map((row) => ({
               id: row.session_id,
@@ -1720,6 +1728,7 @@ export function createInstructionService(database: Database) {
               actualEnd: instant(row.actual_end),
               operationId: row.operation_id,
               siteId: row.site_id,
+              timezone: zones.get(row.session_id) ?? null,
             })),
             nextCursor: page.nextCursor,
           };
@@ -1731,8 +1740,13 @@ export function createInstructionService(database: Database) {
       return withSessionSql(database, credential, true, async (sql) => {
         const rows = await repository.learningClasses(sql, fetchLimit, after);
         const page = pageOf(rows.rows, limit, (row) => row.enrollment_id);
+        const zones = await repository.timeZones(
+          sql,
+          'class',
+          page.items.map((row) => row.id),
+        );
         return {
-          items: page.items.map((row) => classItem(row)),
+          items: page.items.map((row) => classItem(row, zones)),
           nextCursor: page.nextCursor,
         };
       });
@@ -1776,9 +1790,12 @@ export function createInstructionService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
+          // The people of the class, and staff who place its sessions.
           const access = await repository.classAccess(sql, classId);
-          const row = requireVisibleResult(access.rows);
-          if (!row.as_learner) {
+          const row = access.rows[0];
+          if (!row) {
+            await requireSchedulableClass(sql, principal, classId);
+          } else if (!row.as_learner) {
             await requireTeacherWorkspace(sql, principal, classId);
           }
           const rows = await repository.schedule(
@@ -1798,6 +1815,7 @@ export function createInstructionService(database: Database) {
               endsAt: instant(item.scheduled_end),
               actualStart: instant(item.actual_start),
               actualEnd: instant(item.actual_end),
+              timezone: item.time_zone,
             })),
             nextCursor: page.nextCursor,
           };
@@ -1834,6 +1852,11 @@ export function createInstructionService(database: Database) {
             cursor = batch.rows[99]!.assignment_id;
           }
           const page = pageOf(visible, limit, (row) => row.assignment_id);
+          const zones = await repository.timeZones(
+            sql,
+            'duty',
+            page.items.map((row) => row.assignment_id),
+          );
           return {
             items: page.items.map((row) => ({
               id: row.assignment_id,
@@ -1845,6 +1868,7 @@ export function createInstructionService(database: Database) {
               endsAt: instant(row.ends_at),
               assignedAt: instant(row.assigned_at),
               releasedAt: instant(row.released_at),
+              timezone: zones.get(row.assignment_id) ?? null,
             })),
             nextCursor: page.nextCursor,
           };

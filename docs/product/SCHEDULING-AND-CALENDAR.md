@@ -58,6 +58,15 @@ Every time is stored as a moment. The question is whose clock turns it into a da
 
 One helper per layer: `lib/calendar-time.ts` in the web application, and `operation_local_date`, `operation_latest_date`, `event_time_zone` and `workspace_time_zone` in the database (migration `0289-institution-time-zones`, registered, not applied to primary). The session says its workspace's zone as `workspace.timeZone`, and calendar reads say each entry's as `timezone`.
 
+### Clashes when a class session is placed or moved
+
+Staff who may schedule a class (`write_catalog` for it) are warned before a session is saved, whether it is new or moved:
+
+- A teacher, facilitator or assistant of the class who is already teaching or booked at that time. The other class is named only to someone who may schedule it too; any other booking says only that the person is booked.
+- A closure of the school that overlaps the session.
+
+They may go ahead with the clashes they were shown, and each is recorded with who accepted it. A clash that appears in between stops the request. A room already reserved, and a session that overlaps another of the same class, are always refused. The check is the one appointments use for invitees (`calendar_person_bookings`, migration `0291-class-schedule-clashes`). The same staff may read the class's schedule; its roster has its own permission.
+
 ## Lifecycle
 
 Schedule, reserve, reschedule or cancel; create/run conference or meeting association; independently read back.

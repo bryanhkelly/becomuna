@@ -2263,7 +2263,26 @@ void test(
         const start = Date.now() + 35 * 86_400_000;
         const at = (minutes: number) =>
           new Date(start + minutes * 60_000).toISOString();
-        const schedule = (from: number, to: number, title: string) =>
+        // A class over the teacher's conference is allowed once it was shown.
+        const conferenceKeys = async (from: number, to: number) => {
+          const check = await client.GET(
+            '/api/v1/classes/{classId}/schedule-check',
+            {
+              params: {
+                path: { classId: IDS.reading },
+                query: { startsAt: at(from), endsAt: at(to) },
+              },
+            },
+          );
+          assert.equal(check.data?.clashes.length, 1);
+          return check.data.clashes.map((clash) => clash.key);
+        };
+        const schedule = (
+          from: number,
+          to: number,
+          title: string,
+          acceptedClashes: string[] = [],
+        ) =>
           scheduleSession(api, {
             organizationId: IDS.harbor,
             operationId: IDS.harborOperation,
@@ -2276,6 +2295,7 @@ void test(
               title,
               startsAt: at(from),
               endsAt: at(to),
+              acceptedClashes,
             },
           });
         const createSeries = async (name: string) => {
@@ -2333,7 +2353,12 @@ void test(
         assert.equal(later.response.status, 201);
         await publish(own);
         // A class is still scheduled over a conference already offered.
-        const moved = await schedule(110, 170, 'Later reading session');
+        const moved = await schedule(
+          110,
+          170,
+          'Later reading session',
+          await conferenceKeys(110, 170),
+        );
 
         // Someone who does not staff that class can meet during it.
         await signIn('staff-a');
@@ -2398,7 +2423,12 @@ void test(
         assert.equal(await clashes(), 0);
         await schedule(140, 200, 'Class after the conference');
         assert.equal(await clashes(), 0, 'back to back is not a clash');
-        const over = await schedule(115, 130, 'Class over the conference');
+        const over = await schedule(
+          115,
+          130,
+          'Class over the conference',
+          await conferenceKeys(115, 130),
+        );
         assert.equal(await clashes(), 1);
         const cleared = await client.POST(
           '/api/v1/class-sessions/{occurrenceId}/cancel',

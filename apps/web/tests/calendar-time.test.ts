@@ -4,6 +4,7 @@ import {
   inStartOrder,
   scheduledTimes,
   timeThere,
+  withTimeThere,
 } from '../src/lib/calendar-span.js';
 import {
   addDays,
@@ -25,6 +26,7 @@ import {
 } from '../src/lib/calendar-time.js';
 import { localDayRange } from '../src/lib/daily-agenda.js';
 import { setDisplayPreferences } from '../src/lib/format.js';
+import { clashText } from '../src/lib/class-clashes.js';
 import { localDaysRange } from '../src/lib/home-tasks.js';
 import { lastDay } from '../src/lib/child-release.js';
 import { futureInstant } from '../src/lib/future-instant.js';
@@ -323,5 +325,47 @@ void test('class sessions are listed in the order they happen', () => {
       '2027-01-19T02:00:00.000Z',
       null,
     ],
+  );
+});
+
+void test('the time there is added only when the clocks differ', () => {
+  const start = '2027-01-19T01:00:00.000Z';
+  const end = '2027-01-19T03:00:00.000Z';
+  reader('America/Denver');
+  const near = withTimeThere('Class', start, end, 'America/Denver');
+  assert.equal(near, 'Class');
+  assert.match(
+    withTimeThere('Class', start, end, 'Asia/Kolkata'),
+    /^Class \(.*6:30.AM – 8:30.AM .+\)$/,
+  );
+});
+
+void test('a clash says who and what, and never describes a private booking', () => {
+  const clash = {
+    key: 'k',
+    kind: 'staff' as const,
+    personName: 'Grace Teacher',
+    title: null,
+    startsAt: null,
+    endsAt: null,
+    timezone: null,
+  };
+  const zone = 'America/Denver';
+  assert.equal(clashText(clash, zone), 'Grace Teacher is already booked then.');
+  assert.match(
+    clashText(
+      {
+        ...clash,
+        title: 'Essays',
+        startsAt: '2027-01-19T01:00:00.000Z',
+        endsAt: '2027-01-19T03:00:00.000Z',
+      },
+      zone,
+    ),
+    /^Grace Teacher is teaching Essays, Jan 18, 2027.*6:00.PM – 8:00.PM\.$/,
+  );
+  assert.equal(
+    clashText({ ...clash, kind: 'closure', title: 'Founders day' }, zone),
+    'Founders day: no classes that day.',
   );
 });

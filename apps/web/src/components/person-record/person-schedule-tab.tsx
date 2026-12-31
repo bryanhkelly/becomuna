@@ -1,3 +1,4 @@
+import { withTimeThere } from '../../lib/calendar-span.js';
 import { dayRange, today } from '../../lib/calendar-time.js';
 import {
   Notice,
@@ -99,7 +100,12 @@ export function PersonScheduleTab({
                 key={`${item.sourceKind}:${item.eventId}`}
                 title={item.title}
                 lead={formatDateTime(item.startsAt)}
-                context={sourceLabels[item.sourceKind] ?? item.sourceKind}
+                context={withTimeThere(
+                  sourceLabels[item.sourceKind] ?? item.sourceKind,
+                  item.startsAt,
+                  item.endsAt,
+                  item.timezone,
+                )}
                 {...(item.classId
                   ? {
                       href: recordPath({

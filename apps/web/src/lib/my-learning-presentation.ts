@@ -63,12 +63,14 @@ export function projectMyLearning(
     complete: classes.complete,
     items: classes.items.map((item) => {
       const matches = states.get(item.id);
+      const zone = item.timezone ? { timeZone: item.timezone } : {};
       return {
         id: item.id,
         title: item.title,
         dates: [
-          formatDate(item.startsAt),
-          item.endsAt ? formatDate(item.endsAt) : '',
+          // A class's first and last days are days at its school.
+          formatDate(item.startsAt, zone),
+          item.endsAt ? formatDate(item.endsAt, zone) : '',
         ]
           .filter(Boolean)
           .join(' to '),

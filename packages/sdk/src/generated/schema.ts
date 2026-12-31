@@ -2194,6 +2194,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/classes/{classId}/schedule-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["checkClassSessionTime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organizationId}/people/{personId}/room-supervision": {
         parameters: {
             query?: never;
@@ -40432,6 +40448,143 @@ export interface operations {
             };
         };
     };
+    checkClassSessionTime: {
+        parameters: {
+            query: {
+                startsAt: string;
+                endsAt: string;
+                /** @description The session being moved. */
+                occurrenceId?: string;
+            };
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        clashes: {
+                            /** @description Names this clash when it is accepted. */
+                            key: string;
+                            /** @enum {string} */
+                            kind: "staff" | "closure";
+                            /** @description The teacher who is already teaching or booked. */
+                            personName: string | null;
+                            /** @description The other class or the closure. Null for a booking the caller may not see. */
+                            title: string | null;
+                            /** Format: date-time */
+                            startsAt: string | null;
+                            /** Format: date-time */
+                            endsAt: string | null;
+                            timezone: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     getPersonRoomSupervision: {
         parameters: {
             query?: never;
@@ -41242,6 +41395,7 @@ export interface operations {
                             startsAt: string | null;
                             /** Format: date-time */
                             endsAt: string | null;
+                            timezone: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -41335,6 +41489,7 @@ export interface operations {
                             startsAt: string | null;
                             /** Format: date-time */
                             endsAt: string | null;
+                            timezone: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -41509,6 +41664,7 @@ export interface operations {
                             actualStart: string | null;
                             /** Format: date-time */
                             actualEnd: string | null;
+                            timezone: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -42524,6 +42680,7 @@ export interface operations {
                             assignedAt: string;
                             /** Format: date-time */
                             releasedAt: string | null;
+                            timezone: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -43375,6 +43532,8 @@ export interface operations {
                     startsAt: string;
                     /** Format: date-time */
                     endsAt: string;
+                    /** @description Keys of the clashes the caller has seen and accepts. A clash that is not named refuses the request; accepted ones are recorded. */
+                    acceptedClashes?: string[];
                 };
             };
         };
@@ -43707,6 +43866,8 @@ export interface operations {
                     startsAt: string;
                     /** Format: date-time */
                     endsAt: string;
+                    /** @description Keys of the clashes the caller has seen and accepts. A clash that is not named refuses the request; accepted ones are recorded. */
+                    acceptedClashes?: string[];
                 };
             };
         };
@@ -47108,6 +47269,7 @@ export interface operations {
                             actualEnd: string | null;
                             operationId: string;
                             siteId: string | null;
+                            timezone: string | null;
                         }[];
                         nextCursor: string | null;
                     };

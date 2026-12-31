@@ -16,6 +16,7 @@ const course = (id: string): LearningClass => ({
   deliveryMode: 'self_paced',
   startsAt: null,
   endsAt: null,
+  timezone: null,
 });
 
 const placement = (
@@ -101,4 +102,19 @@ void test('learning sections put active classes first without inventing enrollme
       ['other', ['unknown']],
     ],
   );
+});
+
+void test("a class's first and last days are days at its school", () => {
+  const { items } = projectMyLearning({
+    complete: true,
+    items: [
+      {
+        ...course('a'),
+        startsAt: '2027-01-18T07:00:00.000Z',
+        endsAt: '2027-03-06T06:59:00.000Z',
+        timezone: 'America/Denver',
+      },
+    ],
+  });
+  assert.equal(items[0]?.dates, 'Jan 18, 2027 to Mar 5, 2027');
 });

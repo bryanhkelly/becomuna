@@ -727,6 +727,13 @@ function translateKnownDatabaseError(error: unknown): ApiError {
   if (code === '23P01' && conferenceConflict) {
     return new ApiError(409, 'conflict', conferenceConflict[1]);
   }
+  if (message.includes('class session clash not accepted')) {
+    return new ApiError(
+      409,
+      'schedule_clash',
+      'A teacher is already booked then, or the school is closed. Look at the clashes before you go ahead.',
+    );
+  }
 
   const minorConflict = minorConflicts.find(([text]) => message.includes(text));
   if (code === '23505' && minorConflict) {
