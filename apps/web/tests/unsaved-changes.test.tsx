@@ -195,7 +195,7 @@ void test('leaving a dirty form asks first; staying keeps the draft, discarding 
   assert.equal(hasUnsavedChanges(), false);
 });
 
-test('a starting value that moves on under an untouched form is not an edit', () => {
+void test('a starting value that moves on under an untouched form is not an edit', () => {
   const opened = { startsAt: '2026-12-31T09:00' };
   const aMinuteLater = [
     { name: 'startsAt', label: 'Starts', initialValue: '2026-12-31T09:01' },
