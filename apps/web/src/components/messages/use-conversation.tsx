@@ -2,8 +2,14 @@ import { Button, type MenuItem } from '@becomuna/brentwood';
 import type { MessagePane } from '@becomuna/brentwood/pages';
 import { useState } from 'react';
 import { requestErrorMessage } from '../../lib/api-error.js';
-import { unwrap } from '../../lib/api.js';
+import { putToStorage, unwrap } from '../../lib/api.js';
 import { formatDateTime } from '../../lib/format.js';
+import {
+  openMessageFile,
+  sendMessageFiles,
+  type ChosenFile,
+  type MessageFile,
+} from '../../lib/message-files.js';
 import {
   defined,
   isDiscussion,
@@ -18,6 +24,7 @@ import { readDeviceDraft } from '../../lib/device-draft-storage.js';
 import { useUnsavedChangesRegistration } from '../../lib/unsaved-changes.js';
 import {
   useDiscussionStates,
+  useMessageFiles,
   useMessagePolling,
   usePrivateContext,
   useThreadMessages,
@@ -30,6 +37,7 @@ import {
 } from '../../lib/conversation-read-receipt.js';
 import { useConversationReadReceipt } from '../../lib/use-conversation-read-receipt.js';
 import { withRecord } from './conversation-notice.js';
+import { MessageFileButtons, MessageFileChoice } from './message-files.js';
 import { MessageReasonForm } from './message-reason-form.js';
 
 type Tool = 'report' | 'hide' | 'concern';
@@ -59,16 +67,25 @@ export function useConversation(input: {
   useMessagePolling(history, Boolean(thread));
   const privateThread = thread?.threadKind === 'private' && !thread.classId;
   const context = usePrivateContext(privateThread ? threadId : undefined);
+  const files = useMessageFiles(privateThread ? threadId : undefined);
   const discussions = useDiscussionStates(
     thread?.canModerate && isDiscussion(thread)
       ? (thread.classId ?? undefined)
       : undefined,
   );
+  useMessagePolling(files, privateThread);
   // Drafts stay with their conversation while the reader looks at another.
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
   const body = drafts[threadId] ?? '';
   const setBody = (value: string) =>
     setDrafts((prior) => ({ ...prior, [threadId]: value }));
+  // Files wait here until their message is sent; they are not kept on the device.
+  const [waiting, setWaiting] = useState<
+    Readonly<Record<string, readonly ChosenFile[]>>
+  >({});
+  const chosenFiles = waiting[threadId] ?? [];
+  const setFiles = (next: readonly ChosenFile[]) =>
+    setWaiting((prior) => ({ ...prior, [threadId]: next }));
   const draftKey = useDeviceDraftKey('message-reply')(threadId);
   if (threadId && drafts[threadId] === undefined)
     setBody(readDeviceDraft<{ body: string }>(draftKey, '')?.body ?? '');
@@ -81,10 +98,12 @@ export function useConversation(input: {
   const chosen = tool ? active?.messageId : undefined;
   const reply = useSdkMutation(threadId);
   const command = useSdkMutation(threadId);
+  const opening = useSdkMutation(threadId);
   const [owner] = useState(() => Symbol('message-reply'));
   useUnsavedChangesRegistration(
     owner,
-    Object.values(drafts).some((draft) => draft.trim() !== ''),
+    Object.values(drafts).some((draft) => draft.trim() !== '') ||
+      Object.values(waiting).some((list) => list.length > 0),
   );
 
   useKeepDeviceDraft(owner, draftKey, '', { body }, body.trim() !== '');
@@ -290,27 +309,54 @@ export function useConversation(input: {
     const text = body.trim();
     if (!text) return;
     void reply.execute(
-      async (idempotencyKey) =>
-        unwrap(
+      async (idempotencyKey) => {
+        const fileIds = await sendMessageFiles(
+          chosenFiles,
+          { client, headers, threadId },
+          putToStorage,
+        );
+        return unwrap(
           await client.POST(
             '/api/v1/me/communication-threads/{threadId}/messages',
             {
               headers,
               params: { path },
-              body: { body: text, idempotencyKey },
+              body: {
+                body: text,
+                ...(fileIds.length ? { fileIds } : {}),
+                idempotencyKey,
+              },
             },
           ),
-        ),
+        );
+      },
       {
-        intent: text,
-        onAccepted: () => setBody(''),
-        refresh: [history.refetch, refresh],
+        intent: JSON.stringify([text, chosenFiles.map((item) => item.key)]),
+        onAccepted: () => {
+          setBody('');
+          setFiles([]);
+        },
+        refresh: [history.refetch, files.refetch, refresh],
       },
     );
   };
   const commandProblem = command.error
     ? requestErrorMessage(command.error, 'That could not be saved.')
-    : undefined;
+    : opening.error
+      ? requestErrorMessage(opening.error, 'The file could not be opened.')
+      : undefined;
+  const filesOf = new Map<string, MessageFile[]>();
+  for (const file of files.data?.items ?? [])
+    filesOf.set(file.messageId, [...(filesOf.get(file.messageId) ?? []), file]);
+  const openFile = (file: MessageFile) =>
+    void opening.execute(() =>
+      openMessageFile(file.fileId, { client, headers, threadId }),
+    );
+  const notAllFiles = files.error
+    ? 'Files in this conversation could not be loaded.'
+    : files.data?.complete === false
+      ? 'Only the newest files of this conversation are shown.'
+      : undefined;
 
   const messagesById = new Map(
     messages.map((message) => [message.messageId, message]),
@@ -344,12 +390,14 @@ export function useConversation(input: {
               tone: 'info' as const,
               text: `You blocked ${peer.peerName}. Neither of you can send messages to the other.`,
             }
-          : history.data.complete
-            ? undefined
-            : {
+          : !history.data.complete || notAllFiles
+            ? {
                 tone: 'info' as const,
-                text: 'Only part of this conversation could be loaded.',
-              },
+                text: history.data.complete
+                  ? notAllFiles
+                  : 'Only part of this conversation could be loaded.',
+              }
+            : undefined,
     ),
     messages: messages.map((message) => {
       const parent = message.replyToId
@@ -370,7 +418,17 @@ export function useConversation(input: {
           parent && !parent.hidden
             ? { author: parent.authorName, excerpt: parent.body.slice(0, 120) }
             : undefined,
-        actions: messageTool(message),
+        actions: filesOf.has(message.messageId) ? (
+          <>
+            <MessageFileButtons
+              files={filesOf.get(message.messageId) ?? []}
+              onOpen={openFile}
+            />
+            {messageTool(message)}
+          </>
+        ) : (
+          messageTool(message)
+        ),
       });
     }),
     followUp: {
@@ -393,6 +451,13 @@ export function useConversation(input: {
               void refresh();
             }
           }}
+        />
+      ) : thread.canPost && files.data?.canSend ? (
+        <MessageFileChoice
+          key={threadId}
+          files={chosenFiles}
+          onChange={setFiles}
+          disabled={reply.pending}
         />
       ) : undefined,
     composer: thread.canPost
