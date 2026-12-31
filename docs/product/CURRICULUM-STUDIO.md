@@ -83,6 +83,7 @@ Follow the [ingestion execution brief](../development/intake/curriculum-ingestio
 
 ## Limitations
 
+- A proposed design for curriculum builders, staff-only files, commissioning and class set-up waits for approval: [from curriculum to classroom](../development/intake/curriculum-to-classroom/DESIGN.md).
 - A course imported before that check, whose plan requires content that cannot be loaded, stays unpublishable until it is discarded and corrected.
 - Until migration `0282-class-curriculum-order` is applied, a class lists its activities by id. The learner page restores lesson and activity order, but not unit order.
 - Readiness covers a whole course. A course with several delivery plans is not published for one of them alone.
