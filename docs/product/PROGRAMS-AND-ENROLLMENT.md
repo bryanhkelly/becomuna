@@ -56,6 +56,8 @@ One evaluator, `becomuna_auth.program_pathway_items`, says where a learner stand
 
 Enrollment staff see everyone in a program on its Learner progress tab: on track, past due (a due date or the last day of their class has passed), stalled (nothing under way and nothing finished for 30 days), not started, finished or left.
 
+**Drafts from AI.** In Program Studio a program author can ask for a draft of the description of a new program and of the page's headline, summary, highlights, what people will learn and what they need. It is made from the saved answers of the studio, the text on the page and their note, and lists figures they did not give. It fills the page only when they put it there; saving, review and publishing are unchanged. Applications are never sent: what one still misses comes from its checklist.
+
 ## Lifecycle
 
 Publish curriculum/offering, deploy with authorization, open registration, reserve/claim or waitlist, enroll, transfer or withdraw with lineage.

@@ -90,6 +90,12 @@ import { registerOpenBadgeRoutes } from './modules/files/open-badge-routes.js';
 import { registerOrganizationLogoRoutes } from './modules/files/organization-logo-files.js';
 import type { FileStorage } from './modules/files/storage.js';
 import { loadLaunchConversationAssistant } from './launch-conversation-assistant.js';
+import { registerWritingHelpRoutes } from './modules/ai/writing-help-routes.js';
+import type { WritingAssistant } from './modules/ai/writing-help-service.js';
+import {
+  createDocumentTextReader,
+  loadWritingAssistant,
+} from './writing-help-assistant.js';
 import type { LaunchConversationAssistant } from './modules/launch/conversation-service.js';
 import { loadDomainProvider } from './modules/launch/domain-configuration.js';
 import type { DomainProvider } from './modules/launch/domain-provider.js';
@@ -245,6 +251,8 @@ export interface AppOverrides {
   webPushPublicKey?: string | null;
   /** Launch Studio's assistant; null turns it off. Read from the environment when omitted. */
   launchAssistant?: LaunchConversationAssistant | null;
+  /** Writing help for staff; null turns it off. Read from the environment when omitted. */
+  writingAssistant?: WritingAssistant | null;
   /** Connects sites' own domains; null turns it off. Read from the environment when omitted. */
   domainProvider?: DomainProvider | null;
   siteAddressDomain?: string;
@@ -807,6 +815,14 @@ export async function createApp(
   registerMyLearningRoutes(app, database);
   registerApplicationDocumentRoutes(app, database, fileStorage, fileScanner);
   registerMyDocumentRoutes(app, database);
+  registerWritingHelpRoutes(
+    app,
+    database,
+    overrides.writingAssistant === undefined
+      ? loadWritingAssistant()
+      : overrides.writingAssistant,
+    fileStorage ? createDocumentTextReader(fileStorage) : undefined,
+  );
   registerRecordConnectionRoutes(app, database);
   registerConferenceRoutes(app, database);
   registerPeopleRoutes(app, database);

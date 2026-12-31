@@ -755,6 +755,21 @@ function translateKnownDatabaseError(error: unknown): ApiError {
     );
   }
 
+  if (message.includes('writing help daily limit reached')) {
+    return new ApiError(
+      429,
+      'writing_help_limit_reached',
+      'No more drafts can be made here today. Try again tomorrow, or write it yourself.',
+    );
+  }
+  if (message.includes('writing help is already working')) {
+    return new ApiError(
+      409,
+      'writing_help_working',
+      'Your last draft is still being written. Wait a moment, then ask again.',
+    );
+  }
+
   if (code === '42501' || message.includes('invalid command session')) {
     if (message.includes('invalid command session')) {
       return new ApiError(

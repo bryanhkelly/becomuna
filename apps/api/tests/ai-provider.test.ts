@@ -64,25 +64,28 @@ void test('Gloo returns normalized evidence', async () => {
 });
 
 void test('refused or incomplete output fails', async () => {
-  for (const response of [
-    { ...output, status: 'incomplete' },
-    { ...output, output: [] },
-    {
-      ...output,
-      output: [
-        {
-          type: 'message',
-          content: [{ type: 'refusal', text: 'Not available' }],
-        },
-      ],
-    },
-  ]) {
+  for (const [response, code] of [
+    [{ ...output, status: 'incomplete' }, 'incomplete'],
+    [{ ...output, output: [] }, 'incomplete'],
+    [
+      {
+        ...output,
+        output: [
+          {
+            type: 'message',
+            content: [{ type: 'refusal', text: 'Not available' }],
+          },
+        ],
+      },
+      'refused',
+    ],
+  ] as const) {
     const provider = createGlooProvider(config, () =>
       Promise.resolve(Response.json(response)),
     );
     await assert.rejects(provider.complete(input), {
       name: 'AiProviderError',
-      code: 'incomplete',
+      code,
     });
   }
 });

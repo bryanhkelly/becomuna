@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { after, afterEach, test } from 'node:test';
 import type { ReactNode } from 'react';
+import type { MyDocument } from '../src/lib/my-documents.js';
 import { installTestDom } from './dom.js';
 
 const dom = installTestDom();
@@ -40,6 +41,7 @@ const { createMemoryRouter, RouterProvider } = await import('react-router-dom');
 const { ApiContextProvider } = await import('../src/lib/api-context.js');
 const { SessionProvider, useSession } = await import('../src/lib/session.js');
 const { clearQueryCache } = await import('../src/lib/query.js');
+const { documentCanBeRead } = await import('../src/lib/my-documents.js');
 const { DocumentList } = await import('../src/components/document-list.js');
 const { DocumentsPage } = await import('../src/pages/documents-page.js');
 
@@ -369,4 +371,36 @@ void test('a document uploaded from Documents joins the list', async () => {
   fireEvent.click(submit);
   await view.findByText('Fire plan is in your documents.');
   await view.findByText('Fire plan');
+});
+
+void test('only a readable document kept for the organization can be summarized', async () => {
+  const word =
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const uploaded = (n: number, change: object = {}) =>
+    file(n, {
+      source: 'uploaded-document',
+      group: 'organization',
+      contentType: word,
+      organizationId: ADA,
+      ...change,
+    });
+  assert.equal(documentCanBeRead(uploaded(1) as MyDocument), true);
+  for (const other of [
+    uploaded(2, { contentType: 'application/pdf' }),
+    uploaded(3, { personId: ADA }),
+    file(4, { source: 'student-work', contentType: word }),
+    file(5, { source: 'application-document', contentType: word }),
+  ])
+    assert.equal(documentCanBeRead(other as MyDocument), false);
+
+  const { view } = open({
+    items: [uploaded(1)],
+    staff: { organizationId: ADA, capabilities: ['manage_organization'] },
+    answers: {
+      '/writing-help': () => ({ available: false, provider: null, left: 0 }),
+    },
+  });
+  await view.findByText('Essay 1');
+  fireEvent.click(view.getByRole('button', { name: /^Summarize/ }));
+  await view.findByText(/Help from AI is not turned on here yet/);
 });

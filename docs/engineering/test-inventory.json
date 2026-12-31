@@ -1117,6 +1117,13 @@
       "note": "Which emails people who ask about a program get and when they stop, what a source counts as, and who reads it; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/writing_help.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "A text that names a learner or their family is found and never sent; daily limits and one draft at a time; rolls back."
+    },
+    {
       "path": "packages/database/schema/candidates/attendance-operations-scenario.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1583,6 +1590,13 @@
       "rawWriteBaseline": 0,
       "ownHarness": false,
       "note": "Teachers see who falls behind, give extra days, write down follow-ups and use lesson plans again; learners and other teachers are refused."
+    },
+    {
+      "path": "apps/api/tests/integration/writing-help.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "Staff ask for drafts of lesson plans, programs, website text and documents from a scripted provider; names, limits, refusals and no provider are said plainly, and learners are refused."
     },
     {
       "path": "apps/api/tests/integration/program-pathways.test.ts",

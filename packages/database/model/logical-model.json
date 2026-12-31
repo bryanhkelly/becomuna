@@ -56609,6 +56609,174 @@
       "verbs": "Place planned sessions on dates; choose in person or online; move lessons along",
       "history": "Current plan of the session; a cancelled session keeps its row",
       "security": "No direct table access; read and written through functions that check who may schedule the class."
+    },
+    "writing_help_requests": {
+      "domain": "01 Foundation",
+      "meaning": "A draft a member of staff asked for while writing, how it went and what came back",
+      "introduced_by_forward": "0305-writing-help.sql",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "subject_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "input_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'pending'"
+        },
+        {
+          "name": "operation_key",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "request_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "model",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "result",
+          "type": "jsonb",
+          "nullable": true
+        },
+        {
+          "name": "artifact_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "input_tokens",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "output_tokens",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "failure",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "settled_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "operation_key"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "writing_help_requests_kind_check",
+          "kind": "check",
+          "expression": "kind IN ('program','lesson_plan','website','document')"
+        },
+        {
+          "name": "writing_help_requests_state_check",
+          "kind": "check",
+          "expression": "state IN ('pending','submitted','completed','failed','uncertain')"
+        },
+        {
+          "name": "writing_help_requests_subject_check",
+          "kind": "check",
+          "expression": "kind = 'program' OR subject_id IS NOT NULL"
+        },
+        {
+          "name": "writing_help_requests_digest_check",
+          "kind": "check",
+          "expression": "input_digest ~ '^[a-f0-9]{64}$' AND (request_digest IS NULL OR request_digest ~ '^[a-f0-9]{64}$') AND (artifact_digest IS NULL OR artifact_digest ~ '^[a-f0-9]{64}$')"
+        },
+        {
+          "name": "writing_help_requests_dispatch_check",
+          "kind": "check",
+          "expression": "num_nonnulls(operation_key, request_digest, provider, model) IN (0, 4) AND (state NOT IN ('submitted','completed') OR operation_key IS NOT NULL)"
+        },
+        {
+          "name": "writing_help_requests_settled_check",
+          "kind": "check",
+          "expression": "(state IN ('pending','submitted')) = (settled_at IS NULL) AND (state = 'completed') = (result IS NOT NULL) AND (state = 'completed') = (artifact_digest IS NOT NULL) AND (state IN ('failed','uncertain')) = (failure IS NOT NULL) AND (failure IS NULL OR failure ~ '^[a-z_]{1,60}$')"
+        },
+        {
+          "name": "writing_help_requests_tokens_check",
+          "kind": "check",
+          "expression": "coalesce(input_tokens, 0) >= 0 AND coalesce(output_tokens, 0) >= 0"
+        }
+      ],
+      "constraints": [
+        "What was sent is never kept, only its digest",
+        "subject_id names a program, class, site or document version by kind and is checked when the draft is asked for"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "writing_help_requests_organization_idx",
+          "columns": [
+            "organization_id",
+            "created_at"
+          ]
+        },
+        {
+          "name": "writing_help_requests_actor_idx",
+          "columns": [
+            "actor_id",
+            "created_at"
+          ]
+        }
+      ],
+      "verbs": "Ask for a draft, send it once, and record how it went",
+      "history": "One row per request; a settled request never changes",
+      "security": "No direct table access; only the person who asked reads or moves a request, after proving they may write that text."
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

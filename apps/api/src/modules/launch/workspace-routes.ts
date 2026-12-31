@@ -309,7 +309,7 @@ export function registerLaunchWorkspaceRoutes(
         body: { ...words(4000), minLength: 1 },
         idempotencyKey: idempotencyKeySchema,
       }),
-      statuses: [429],
+      statuses: [422, 429],
     }),
     (request) =>
       conversations.post(credential(request), request.params, request.body),
