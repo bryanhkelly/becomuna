@@ -1737,7 +1737,28 @@ export function scaffoldCurriculumPlan(
   );
 }
 
-/** Write the plan's instructions and teacher guides into its new drafts. */
+/** Link the files of the revision before into a new one that still plans them (migration 0278). */
+export function carryCurriculumPlanContent(
+  sql: Sql,
+  input: Command & {
+    operationId: string;
+    importId: string;
+    replacedAssetKeys: readonly string[];
+  },
+) {
+  return sql.query<{ carried: number }>(
+    'SELECT becomuna_auth.carry_curriculum_plan_content($1,$2,$3,$4,$5) AS carried',
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.importId,
+      input.replacedAssetKeys,
+    ],
+  );
+}
+
+/** Write the plan's instructions, links and teacher guides into its new drafts. */
 export async function writeScaffoldLessonContent(
   sql: Sql,
   command: Command,
@@ -1747,7 +1768,11 @@ export async function writeScaffoldLessonContent(
       lessons: readonly {
         id: string;
         teacherGuide: string | undefined;
-        activities: readonly { id: string; instructions: string | undefined }[];
+        activities: readonly {
+          id: string;
+          instructions: string | undefined;
+          link: string | undefined;
+        }[];
       }[];
     }[];
   }[],
@@ -1757,7 +1782,9 @@ export async function writeScaffoldLessonContent(
       .flatMap((unit) => unit.lessons)
       .map((lesson) => ({
         ...lesson,
-        activities: lesson.activities.filter((item) => item.instructions),
+        activities: lesson.activities.filter(
+          (item) => item.instructions ?? item.link,
+        ),
       }))
       .filter((lesson) => lesson.teacherGuide ?? lesson.activities.length);
     if (!written.length) continue;
@@ -1767,6 +1794,23 @@ export async function writeScaffoldLessonContent(
     );
     const revisions = new Map(rows.map((row) => [row.lesson_id, row.revision]));
     for (const lesson of written) {
+      const linked = lesson.activities.some((item) => item.link);
+      if (linked) {
+        await sql.query(
+          'SELECT becomuna_auth.write_lesson_details($1,$2,$3,$4,$5,$6,$7,$8)',
+          [
+            command.sessionId,
+            command.digest,
+            lesson.id,
+            lesson.teacherGuide ?? '',
+            lesson.activities.map((item) => item.id),
+            lesson.activities.map((item) => item.instructions ?? ''),
+            lesson.activities.map((item) => item.link ?? ''),
+            revisions.get(lesson.id),
+          ],
+        );
+        continue;
+      }
       await sql.query(
         'SELECT becomuna_auth.write_lesson_content_checked($1,$2,$3,$4,$5,$6,$7)',
         [

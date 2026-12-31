@@ -189,8 +189,8 @@ BEGIN
   -- A draft something else refers to keeps the whole import.
   RESET ROLE;
   BEGIN
-    INSERT INTO course_versions(id,course_id,revision,title,state)
-      VALUES(gen_random_uuid(),course_two,2,'Second revision','draft');
+    INSERT INTO curriculum_supplements(id,operation_id,course_version_id,author_id,title)
+      VALUES(gen_random_uuid(),operation_id_new,version_two,actor,'Local addition');
     SET LOCAL ROLE becomuna_app;
     BEGIN
       PERFORM becomuna_auth.discard_curriculum_plan_import(sess,repeat('b',64),operation_id_new,import_id_new);
@@ -201,7 +201,7 @@ BEGIN
       OR (SELECT state FROM curriculum_imports WHERE id=import_id_new)<>'imported' THEN
       RAISE EXCEPTION 'a refused discard changed the import';
     END IF;
-    RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='undo second revision';
+    RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='undo supplement';
   EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL; END;
 
   -- One published course keeps the whole import.

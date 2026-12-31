@@ -1,150 +1,129 @@
-// Check a curriculum package folder before anyone uploads it.
+// Check a curriculum package folder and make the zip file a person uploads.
 //
-//   npx tsx scripts/check-curriculum-package.mjs <folder>
+//   npx tsx scripts/check-curriculum-package.mjs <folder> [zip file]
 //
 // The folder holds plan.json, content-map.json and the content files. The plan
-// is checked by the importer's own validator and compiler. Nothing is uploaded.
+// is checked by the importer's own validator and the zip by the reader the
+// upload screen uses. Every problem is listed. Nothing is uploaded.
+import { Buffer, File } from 'node:buffer';
 import console from 'node:console';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, resolve, sep } from 'node:path';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
 import process from 'node:process';
-import {
-  activityHolds,
-  unloadableRequiredContent,
-} from '../apps/api/src/modules/programs/curriculum-plan.ts';
+import { crc32, deflateRawSync } from 'node:zlib';
+import { reviewCurriculumPlan } from '../apps/api/src/modules/programs/curriculum-plan.ts';
 import { compileCurriculumScaffold } from '../apps/api/src/modules/programs/curriculum-scaffold.ts';
-
-const MiB = 1024 * 1024;
-const document = ['.pdf', '.txt', '.html'];
-// Mirrors the file types of migration 0185-curriculum-plan-content-kinds.
-const extensions = {
-  reading: document,
-  guide: document,
-  transcript: document,
-  assessment: document,
-  captions: ['.vtt', '.txt'],
-  presentation: ['.pdf', '.pptx'],
-  image: ['.png', '.jpg', '.jpeg', '.webp'],
-  video: ['.mp4', '.webm'],
-  audio: ['.mp3', '.m4a', '.webm'],
-  activity: [...document, '.png', '.jpg', '.jpeg'],
-  other: [...document, '.png', '.jpg', '.jpeg'],
-};
+import { readCurriculumPackage } from '../apps/web/src/lib/curriculum-package.ts';
 
 const folder = resolve(process.argv[2] ?? '.');
-const errors = [];
-const pending = [];
-const readJson = (name) => JSON.parse(readFileSync(join(folder, name), 'utf8'));
+const output = process.argv[3];
 
-let plan;
-let compiled;
-let map;
+/** An ordinary zip of these files. */
+function zip(files) {
+  const parts = [];
+  const directory = [];
+  let offset = 0;
+  for (const { name, bytes } of files) {
+    const encoded = Buffer.from(name);
+    const packed = deflateRawSync(bytes);
+    const shared = Buffer.alloc(26);
+    shared.writeUInt16LE(20, 0);
+    shared.writeUInt16LE(0x0800, 2); // UTF-8 names
+    shared.writeUInt16LE(8, 4);
+    shared.writeUInt16LE(0x21, 8); // 1980-01-01, so equal files make equal zips
+    shared.writeUInt32LE(crc32(bytes), 10);
+    shared.writeUInt32LE(packed.length, 14);
+    shared.writeUInt32LE(bytes.length, 18);
+    shared.writeUInt16LE(encoded.length, 22);
+    const place = Buffer.alloc(14);
+    place.writeUInt32LE(offset, 10);
+    parts.push(Buffer.from('PK\x03\x04', 'latin1'), shared, encoded, packed);
+    directory.push(
+      Buffer.from('PK\x01\x02\x14\x00', 'latin1'),
+      shared,
+      place,
+      encoded,
+    );
+    offset += 4 + shared.length + encoded.length + packed.length;
+  }
+  const listing = Buffer.concat(directory);
+  const end = Buffer.alloc(22);
+  end.write('PK\x05\x06', 'latin1');
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(listing.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...parts, listing, end]);
+}
+
+const names = readdirSync(folder, { recursive: true, withFileTypes: true })
+  .filter((entry) => entry.isFile() && !entry.name.startsWith('.'))
+  .map((entry) => join(entry.parentPath, entry.name))
+  .map((path) => relative(folder, path).split(sep).join('/'))
+  .filter(
+    (name) =>
+      ['plan.json', 'content-map.json'].includes(name) ||
+      name.startsWith('content/'),
+  )
+  .sort();
+const bytes = zip(
+  names.map((name) => ({ name, bytes: readFileSync(join(folder, name)) })),
+);
+
+const problems = [];
+let source;
+let review;
 try {
-  plan = readJson('plan.json');
-  map = readJson('content-map.json');
-  // The publisher only affects record ids, not the checks or the digest.
-  compiled = compileCurriculumScaffold(
-    plan,
-    '00000000-0000-4000-8000-000000000000',
+  source = await readCurriculumPackage(new File([bytes], 'package.zip'));
+  for (const file of source.files) await file.read();
+  review = reviewCurriculumPlan(source.plan);
+  problems.push(
+    ...source.problems,
+    ...review.problems.map(({ path, message }) => `${path}: ${message}.`),
   );
+  if (!names.includes('content-map.json')) {
+    problems.push('content-map.json is missing.');
+  }
 } catch (error) {
-  console.error(`Not valid: ${error.message}`);
+  problems.push(error.message);
+}
+if (problems.length) {
+  console.error(problems.map((problem) => `- ${problem}`).join('\n'));
   process.exit(1);
 }
 
-if (plan.revision !== 1) errors.push('Only revision 1 can be imported.');
-for (const { lessonKey } of compiled.blockers) {
-  errors.push(`Lesson ${lessonKey} has no activities.`);
+const { plan } = review;
+// The publisher only affects record ids, not the checks or the digest.
+const { planDigest } = compileCurriculumScaffold(
+  plan,
+  '00000000-0000-4000-8000-000000000000',
+);
+console.log(`${plan.packageKey}: revision ${plan.revision} can be imported.`);
+if (plan.revision > 1) {
+  console.log(
+    `Revision ${plan.revision - 1} must already be imported and published.`,
+  );
 }
-const kinds = new Map(plan.assets.map((asset) => [asset.key, asset.kind]));
-const placed = new Set();
-for (const lesson of plan.lessons) {
-  for (const activity of lesson.activities ?? []) {
-    for (const key of activity.assetKeys) {
-      placed.add(key);
-      if (!activityHolds(activity.kind, kinds.get(key))) {
-        errors.push(
-          `${key} is a ${kinds.get(key)}; the ${activity.kind} activity ${lesson.key}/${activity.key} cannot hold it.`,
-        );
-      }
-    }
-  }
+console.log(`Plan digest: ${planDigest}`);
+for (const warning of [
+  ...source.warnings,
+  ...review.warnings.map(({ message }) => `${message}.`),
+]) {
+  console.log(`Note: ${warning}`);
 }
-for (const key of kinds.keys()) {
-  if (!placed.has(key)) errors.push(`${key} is not placed in any activity.`);
-}
-const required = new Set();
-for (const course of compiled.candidates) {
-  for (const delivery of course.deliveryPlans) {
-    for (const key of delivery.requiredAssetKeys) required.add(key);
-  }
-}
-errors.push(...unloadableRequiredContent(plan).map((problem) => `${problem}.`));
-
-if (map.packageKey !== plan.packageKey) {
-  errors.push('content-map.json names a different packageKey.');
-}
-const mapped = new Set();
-const files = [];
-for (const { assetKey, file, origin, rights } of map.content) {
-  const kind = kinds.get(assetKey);
-  if (!kind) {
-    errors.push(`content-map.json names unknown asset ${assetKey}.`);
-    continue;
-  }
-  if (mapped.has(assetKey)) errors.push(`${assetKey} is mapped twice.`);
-  mapped.add(assetKey);
-  if (!['original', 'third-party'].includes(origin) || !rights?.trim()) {
-    errors.push(`${assetKey} needs an origin and a rights statement.`);
-  }
-  if (!file) {
-    pending.push(assetKey);
-    continue;
-  }
-  const path = resolve(folder, file);
-  if (!path.startsWith(folder + sep)) {
-    errors.push(`${assetKey} points outside the package.`);
-  } else if (!extensions[kind].includes(extname(file).toLowerCase())) {
-    errors.push(`${file} is not a file type a ${kind} can use.`);
-  } else if (!existsSync(path)) {
-    pending.push(assetKey);
-  } else {
-    const { size } = statSync(path);
-    if (size < 1 || size > 100 * MiB) {
-      errors.push(`${file} must have content and be at most 100 MiB.`);
-    }
-    files.push({ assetKey, file, size });
-  }
-}
-for (const key of kinds.keys()) {
-  if (!mapped.has(key)) errors.push(`${key} is missing from content-map.json.`);
-}
-
-if (errors.length) {
-  console.error(errors.map((error) => `- ${error}`).join('\n'));
-  process.exit(1);
-}
-
-const batches = [];
-let room = 0;
-for (const item of files) {
-  const last = batches.at(-1);
-  if (!last || last.length === 20 || item.size > room) {
-    batches.push([item]);
-    room = 200 * MiB - item.size;
-  } else {
-    last.push(item);
-    room -= item.size;
-  }
-}
-console.log(`${plan.packageKey}: the plan can be imported.`);
-console.log(`Plan digest: ${compiled.planDigest}`);
-batches.forEach((batch, index) => {
-  console.log(`Upload batch ${index + 1}:`);
-  for (const { assetKey, file } of batch) console.log(`  ${assetKey}: ${file}`);
-});
-for (const key of pending) {
+const required = new Set(
+  plan.courses.flatMap((course) =>
+    course.deliveryPlans.flatMap((delivery) => delivery.requiredAssetKeys),
+  ),
+);
+const present = new Set(source.files.map((file) => file.assetKey));
+for (const { key } of plan.assets) {
+  if (present.has(key)) continue;
   console.log(
     `No file yet: ${key}${required.has(key) ? ' (required, so its course cannot be published)' : ' (optional)'}`,
   );
+}
+if (output) {
+  writeFileSync(output, bytes);
+  console.log(`Zip file: ${resolve(output)}`);
 }

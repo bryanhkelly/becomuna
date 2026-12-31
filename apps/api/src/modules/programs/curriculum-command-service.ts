@@ -6,7 +6,9 @@ import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { previewCurriculumImport } from './curriculum-import-preview.js';
 import {
-  unloadableRequiredContent,
+  CurriculumPlanProblems,
+  type CurriculumPlanProblem,
+  reviewCurriculumPlan,
   validateCurriculumPlan,
 } from './curriculum-plan.js';
 import {
@@ -14,6 +16,7 @@ import {
   prepareManagedCurriculumScaffold,
   verifyManagedCurriculumBatch,
 } from './curriculum-managed-import.js';
+import { hasLessonDetails } from './lesson-details.js';
 import * as repository from './repository.js';
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
@@ -22,6 +25,15 @@ const request = z.strictObject({
   uploadId: z.uuid(),
   rightsGrantId: z.uuid(),
 });
+const importRequest = request.extend({
+  replacedAssetKeys: z.array(z.string()).max(10_000).optional(),
+});
+const checkRequest = z.strictObject({
+  operationId: z.uuid(),
+  plan: z.unknown(),
+});
+/** The most problems one answer lists; the total is always given. */
+const listedProblems = 200;
 const batchRequest = request.extend({ planImportId: z.uuid() });
 const readRequest = z.strictObject({
   operationId: z.uuid(),
@@ -153,6 +165,50 @@ export function parseNativeCurriculumPlan(input: unknown, importId: string) {
 }
 
 type NativeCurriculumPlan = ReturnType<typeof parseNativeCurriculumPlan>;
+
+/** Where a plan stands against the newest import of its package. */
+function checkRevision(
+  proposed: number,
+  planDigest: string | null,
+  latest: NativeCurriculumPlan | null,
+): {
+  disposition: 'new' | 'revise' | 'replay';
+  problems: CurriculumPlanProblem[];
+} {
+  const problem = (message: string) => [{ path: 'revision', message }];
+  if (!latest) {
+    return {
+      disposition: 'new',
+      problems:
+        proposed === 1
+          ? []
+          : problem(
+              'No plan with this package key is imported yet, so its revision must be 1',
+            ),
+    };
+  }
+  const { revision } = latest;
+  if (proposed === revision && planDigest === latest.planDigest) {
+    return { disposition: 'replay', problems: [] };
+  }
+  if (!latest.courses.some((course) => course.state !== 'draft')) {
+    return {
+      disposition: 'revise',
+      problems: problem(
+        `Revision ${revision} of this package is imported and none of its courses is published. Discard that import first, and keep the revision at ${revision}`,
+      ),
+    };
+  }
+  return {
+    disposition: 'revise',
+    problems:
+      proposed === revision + 1
+        ? []
+        : problem(
+            `Revision ${revision} of this package is already imported, so a changed plan must be revision ${revision + 1}`,
+          ),
+  };
+}
 
 function contentState(item: NativeCurriculumPlan['inventory'][number]) {
   if (!item.receiptPresent) return 'planned' as const;
@@ -294,11 +350,27 @@ async function checked<T>(subject: string, work: () => Promise<T>) {
         fields,
       );
     }
+    if (error instanceof CurriculumPlanProblems) {
+      const { problems } = error;
+      const more = problems.length - 1;
+      throw refused(
+        `${subject} is not valid at ${problems[0]?.path ?? 'plan'}: ${error.message}.${more ? ` ${more} more ${more === 1 ? 'problem' : 'problems'} found.` : ''}`,
+        problemFields(problems),
+      );
+    }
     if (error instanceof Error) {
       throw refused(`${subject} is not valid. ${error.message}.`);
     }
     throw error;
   }
+}
+
+function problemFields(problems: readonly CurriculumPlanProblem[]) {
+  const fields: Record<string, string[]> = {};
+  for (const { path, message } of problems.slice(0, listedProblems)) {
+    (fields[path] ??= []).push(message);
+  }
+  return fields;
 }
 
 /**
@@ -359,6 +431,74 @@ export function createCurriculumCommandService(
           createdAt: new Date(row.created_at).toISOString(),
         })),
         nextCursor: null,
+      };
+    },
+    /** Everything an import of this plan would refuse. Writes nothing. */
+    async check(credential: string, input: unknown) {
+      const body = checkRequest.parse(input);
+      const { plan, problems, warnings } = reviewCurriculumPlan(body.plan);
+      const identity = z
+        .object({
+          packageKey: z.string(),
+          revision: z.number().int().positive(),
+        })
+        .safeParse(body.plan).data;
+      const latest = await withCommandAttributionBoundary(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const query = {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            operationId: body.operationId,
+          };
+          // Also decides whether this person may import here at all.
+          const { rows } = await repository.listCurriculumPlanImports(
+            sql,
+            query,
+          );
+          const newest = rows
+            .filter((row) => row.package_key === identity?.packageKey)
+            .sort((left, right) => right.revision - left.revision)[0];
+          if (!newest) return null;
+          const { receipt } = requireVisibleResult(
+            (
+              await repository.readCurriculumPlan(sql, {
+                ...query,
+                importId: newest.import_id,
+              })
+            ).rows,
+          );
+          return parseNativeCurriculumPlan(receipt, newest.import_id);
+        },
+      );
+      const found = [...problems];
+      let disposition: 'new' | 'revise' | 'replay' = 'new';
+      let importId: string | null = null;
+      let changes:
+        ReturnType<typeof previewCurriculumImport>['changes'] | null = null;
+      if (identity) {
+        const lineage = checkRevision(
+          identity.revision,
+          plan && previewCurriculumImport(plan).planDigest,
+          latest,
+        );
+        found.push(...lineage.problems);
+        disposition = lineage.disposition;
+        if (disposition === 'replay') importId = latest?.importId ?? null;
+        if (plan && disposition === 'revise' && !lineage.problems.length) {
+          changes = previewCurriculumImport(plan, latest?.plan).changes;
+        }
+      }
+      return {
+        valid: found.length === 0,
+        problemCount: found.length,
+        problems: found.slice(0, listedProblems),
+        warnings: warnings.slice(0, listedProblems),
+        disposition,
+        importId,
+        changes,
       };
     },
     async view(credential: string, input: unknown) {
@@ -440,7 +580,7 @@ export function createCurriculumCommandService(
       return { importId: discarded.import_id, replayed: discarded.replayed };
     },
     async scaffold(credential: string, input: unknown) {
-      const body = request.parse(input);
+      const { replacedAssetKeys = [], ...body } = importRequest.parse(input);
       const prepared = await checked('The plan', () =>
         prepareManagedCurriculumScaffold(
           files,
@@ -449,23 +589,6 @@ export function createCurriculumCommandService(
           body.uploadId,
         ),
       );
-      if (prepared.plan.revision !== 1) {
-        throw refused(
-          'Only the first revision of a plan can be imported. Set the revision to 1.',
-        );
-      }
-      const blocker = prepared.compiled.blockers[0];
-      if (blocker) {
-        throw refused(
-          `Every lesson needs at least one activity. Lesson ${blocker.lessonKey} in course ${blocker.courseKey} has none.`,
-        );
-      }
-      const unloadable = unloadableRequiredContent(prepared.plan);
-      if (unloadable.length) {
-        throw refused(`${unloadable[0]}.`, {
-          requiredAssetKeys: unloadable.slice(0, 20),
-        });
-      }
       const receipt = await withCommandAttributionBoundary(
         database,
         credential,
@@ -475,6 +598,18 @@ export function createCurriculumCommandService(
             sessionId: principal.sessionId,
             digest: principal.digest,
           };
+          if (
+            prepared.plan.lessons.some((lesson) =>
+              lesson.activities?.some((activity) => activity.link),
+            ) &&
+            !(await hasLessonDetails(sql))
+          ) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'Plans with links cannot be imported yet. Try again later.',
+            );
+          }
           const scaffolded = writeReceipt.parse(
             requireVisibleResult(
               (
@@ -496,6 +631,15 @@ export function createCurriculumCommandService(
               command,
               prepared.compiled.candidates,
             );
+            // Files the new revision still plans need not be loaded again.
+            if (prepared.plan.revision > 1) {
+              await repository.carryCurriculumPlanContent(sql, {
+                ...command,
+                operationId: body.operationId,
+                importId: scaffolded.importId,
+                replacedAssetKeys,
+              });
+            }
           }
           return scaffolded;
         },

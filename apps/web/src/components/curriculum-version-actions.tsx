@@ -37,7 +37,7 @@ const copy = {
   adopt: {
     title: 'Use in a class',
     description:
-      'Uses this version for one class. Learners already in the class keep their current version.',
+      'Uses this version for one class. A class that already uses another version of this course can change only before any work is recorded in it.',
     submit: 'Use in this class',
     done: 'The class uses this version.',
   },

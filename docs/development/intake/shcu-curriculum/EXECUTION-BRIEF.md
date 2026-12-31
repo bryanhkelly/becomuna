@@ -6,30 +6,31 @@ One folder per program under `scripts/shcu/curriculum/`, each ready for a person
 
 ## Package folder
 
-| File               | Purpose                                                                     |
-| ------------------ | --------------------------------------------------------------------------- |
-| `plan.json`        | The curriculum, in the `curriculum-plan/v1` format. This is uploaded first. |
-| `content-map.json` | Which file fills each planned asset, where it came from, and its rights.    |
-| `content/`         | The files learners open. Commit only files written for SHCU.                |
+| File               | Purpose                                                                  |
+| ------------------ | ------------------------------------------------------------------------ |
+| `plan.json`        | The curriculum, in the `curriculum-plan/v1` format.                      |
+| `content-map.json` | Which file fills each planned asset, where it came from, and its rights. |
+| `content/`         | The files learners open. Commit only files written for SHCU.             |
 
-`content-map.json` is for this workflow only; Becomuna does not read it. Leave `file` as `null` until a file exists. Keep third-party downloads out of Git and record their URL in `sources.json`.
+The checker turns the folder into one zip file, and a person uploads that. Becomuna uses `content-map.json` to match each file to its asset and shows its `rights` text to the person who confirms them. Leave `file` as `null` until a file exists. Keep third-party downloads out of Git and record their URL in `sources.json`.
 
 ## Plan format
 
 The schema is strict: an unknown field is refused. The authority is `apps/api/src/modules/programs/curriculum-plan.ts`.
 
-| Record   | Fields                                                                                                       |
-| -------- | ------------------------------------------------------------------------------------------------------------ |
-| Plan     | `schemaVersion`, `packageKey`, `revision`, `title`, `modules`, `lessons`, `assets`, `courses`                |
-| Module   | `key`, `title`, `lessonKeys` (at least one)                                                                  |
-| Lesson   | `key`, `title`, `objectives` (1 to 50), `assetKeys`, `activities` (1 to 200), optional `teacherGuide`        |
-| Activity | `key`, `title`, `kind`, `assetKeys` (each must also be in the lesson's `assetKeys`), optional `instructions` |
-| Asset    | `key`, `title`, `kind`                                                                                       |
-| Course   | `key`, `title`, `moduleKeys`, `deliveryPlans`, optional `lessonKeys` (a subset) and `assetKeys`              |
-| Delivery | `key`, `mode`, `sessions`, `requiredAssetKeys`, `optionalAssetKeys` (an asset cannot be in both)             |
-| Session  | `key`, `title`, `minutes` (1 to 1440), `lessonKeys`                                                          |
+| Record   | Fields                                                                                                                  |
+| -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Plan     | `schemaVersion`, `packageKey`, `revision`, `title`, `modules`, `lessons`, `assets`, `courses`                           |
+| Module   | `key`, `title`, `lessonKeys` (at least one)                                                                             |
+| Lesson   | `key`, `title`, `objectives` (1 to 50), `assetKeys`, `activities` (1 to 200), optional `teacherGuide`                   |
+| Activity | `key`, `title`, `kind`, `assetKeys` (each must also be in the lesson's `assetKeys`), optional `instructions` and `link` |
+| Asset    | `key`, `title`, `kind`                                                                                                  |
+| Course   | `key`, `title`, `moduleKeys`, `deliveryPlans`, optional `lessonKeys` (a subset) and `assetKeys`                         |
+| Delivery | `key`, `mode`, `sessions`, `requiredAssetKeys`, `optionalAssetKeys` (an asset cannot be in both)                        |
+| Session  | `key`, `title`, `minutes` (1 to 1440), `lessonKeys`                                                                     |
 
-- `revision` is `1`. Later revisions cannot be imported yet.
+- `revision` is `1` for a new package. To change a published course, add 1 each time and keep the same `packageKey`.
+- `link` is one full `https://` address of at most 2,000 characters.
 - Keys use letters, digits, `.`, `_` and `-`, start with a letter or digit, and are at most 128 characters. Titles are at most 300 characters.
 - `instructions` is what the learner reads with the activity. `teacherGuide` is for staff only; learners never receive it. Each is plain text of at most 20,000 characters.
 - `mode` is `onsite`, `online_live`, `self_paced`, `blended` or `facilitated`. A `self_paced` plan has no sessions.
@@ -52,14 +53,14 @@ The schema is strict: an unknown field is refused. The authority is `apps/api/sr
 | `audio`                                        | MP3, MP4 audio, WebM      |
 | `captions`                                     | WebVTT, TXT               |
 
-A file is at most 100 MiB. An upload batch is at most 20 files and 200 MiB; the checker prints the batches.
+A file is at most 100 MiB. An upload batch is at most 20 files and 200 MiB; Becomuna splits larger packages by itself.
 
 ## Rules that are easy to get wrong
 
-1. **An import is corrected by discarding it.** Until one of its courses is published, a person can discard the import and upload the corrected plan under the same package key; content is then loaded again. After that, a published course cannot change. For a trial, use a package key that starts with `example-`.
+1. **An import is corrected by discarding it.** Until one of its courses is published, a person can discard the import and upload the corrected plan under the same package key; content is then loaded again. After that, upload the corrected plan with the next `revision`: it becomes a new version of the course, and unchanged files come along. Classes that already use the old version keep it. For a trial, use a package key that starts with `example-`.
 2. **Every lesson needs an activity**, although the schema lets you omit them. The importer refuses the whole plan otherwise.
 3. **Place every asset in an activity that can hold it.** The importer refuses a plan whose required content could never load.
-4. **To link to a web page or video, add an activity whose `instructions` are only its `https://` address.** Learners see it as a link. An address inside a sentence stays plain text. Use kind `other` and no assets, as the example does.
+4. **To link to a web page or video, give an activity a `link`.** Say what to do there in its `instructions`; an address inside instructions stays plain text. Use kind `other` when the activity has no file, as the example does.
 5. **A YouTube address is not a video asset.** A video asset needs an MP4 or WebM file that SHCU may redistribute.
 6. **Make every video optional** unless its file and rights are already in hand. A missing required file blocks the course.
 7. **All delivery plans must be ready before a course can be published.** Start with one `onsite` plan and add others only if they will be used.
@@ -128,9 +129,10 @@ Start from `sources.json`. The entries came from web search; `pageRead` says whe
 
 The person needs the registrar role for the whole organization. An administrator can grant it.
 
-1. In an organization-wide SHCU workspace, open Curriculum Studio, then Import curriculum plan. Upload `plan.json` and confirm the rights.
-2. Load the content files in the batches the checker printed.
-3. Open each file, follow its links, then approve and publish the course.
+1. Make the zip file: `npx tsx scripts/check-curriculum-package.mjs <folder> <name>.zip`.
+2. In an organization-wide SHCU workspace, open Curriculum Studio, then Import curriculum plan, and choose the zip file. Becomuna checks it and lists every problem.
+3. Confirm the rights and import. The files load by themselves.
+4. Open each file, follow its links, then approve and publish the course.
 
 Try `example-air-quality` first, preferably outside production, because a published course cannot be deleted.
 

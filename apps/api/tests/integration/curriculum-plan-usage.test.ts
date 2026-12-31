@@ -29,7 +29,8 @@ const packageFile = (name: string) => readFileSync(new URL(name, PACKAGE));
 
 interface Plan {
   packageKey: string;
-  lessons: { teacherGuide: string }[];
+  title: string;
+  lessons: { teacherGuide: string; objectives: string[] }[];
   assets: { key: string; kind: string }[];
 }
 interface ContentMap {
@@ -37,7 +38,7 @@ interface ContentMap {
 }
 
 void test(
-  'The example curriculum package goes from upload to a published course, into a class, and a learner reads its instructions, opens its files and completes an activity',
+  'The example curriculum package goes from upload to a published course, into a class, and a learner reads its instructions, opens its files and completes an activity; a revision of the plan then reaches only a class that has not started',
   disposableRun,
   async () => {
     const stored = new Map<string, Buffer>();
@@ -154,18 +155,55 @@ void test(
       };
       const uploadJson = (value: unknown) =>
         upload(Buffer.from(JSON.stringify(value)), 'application/json');
-      const importPlan = (file: { uploadId: string; rightsGrantId: string }) =>
+      const importPlan = (
+        file: { uploadId: string; rightsGrantId: string },
+        replacedAssetKeys?: string[],
+      ) =>
         client.POST('/api/v1/curriculum/plan-imports', {
           headers,
           body: {
             operationId,
             uploadId: file.uploadId,
             rightsGrantId: file.rightsGrantId,
+            ...(replacedAssetKeys ? { replacedAssetKeys } : {}),
           },
         });
+      const check = async (value: object) => {
+        const { data, error } = await client.POST(
+          '/api/v1/curriculum/plan-checks',
+          {
+            headers,
+            body: { operationId, plan: value as Record<string, unknown> },
+          },
+        );
+        assert.ok(data, JSON.stringify(error));
+        return data;
+      };
 
       const planBytes = packageFile('plan.json');
       const plan = JSON.parse(planBytes.toString()) as Plan;
+
+      // Every problem is listed at once, before anything is uploaded.
+      const broken = await check({
+        ...plan,
+        revision: 2,
+        title: '',
+        assets: plan.assets.slice(1),
+      });
+      assert.equal(broken.valid, false);
+      assert.deepEqual(
+        broken.problems.map((problem) => problem.path),
+        ['title', 'lessons.0.assetKeys.0', 'revision'],
+      );
+      assert.match(
+        (await check({ ...plan, revision: 2 })).problems[0]?.message ?? '',
+        /revision must be 1/,
+      );
+      const clean = await check(plan);
+      assert.deepEqual(
+        [clean.valid, clean.disposition, clean.warnings],
+        [true, 'new', []],
+      );
 
       // Required content that could never load is refused before any import.
       const hopeless = await importPlan(
@@ -233,7 +271,77 @@ void test(
         written?.map((lesson) => lesson.teacherGuide),
         plan.lessons.map((lesson) => lesson.teacherGuide),
       );
+      // Objectives, sessions and links from the plan are there for teachers.
+      assert.deepEqual(
+        written?.map((lesson) => lesson.objectives),
+        plan.lessons.map((lesson) => lesson.objectives),
+      );
+      assert.deepEqual((await lessons()).data?.deliveryPlans, [
+        {
+          mode: 'onsite',
+          sessions: [
+            {
+              title: 'Session 1: Read the air',
+              minutes: 60,
+              lessonIds: [written?.[0]?.lessonId],
+            },
+            {
+              title: 'Session 2: Plan for smoke',
+              minutes: 60,
+              lessonIds: [written?.[1]?.lessonId],
+            },
+          ],
+        },
+      ]);
+      assert.equal(
+        written?.[0]?.activities[2]?.link,
+        'https://www.youtube.com/watch?v=x8fcyfPhbjc',
+      );
       const second = written?.[1];
+      // One activity's link: unsafe addresses and a stale save are refused,
+      // a link left out stays, and an empty one goes.
+      const saveLink = async (
+        expectedRevision: string | null,
+        link?: string | null,
+      ) => {
+        const lesson = written?.[0];
+        const saved = await client.PUT(
+          '/api/v1/curriculum/lessons/{lessonId}/content',
+          {
+            headers,
+            params: { path: { lessonId: lesson?.lessonId ?? '' } },
+            body: {
+              teacherGuide: lesson?.teacherGuide ?? null,
+              expectedRevision,
+              activities: [
+                {
+                  activityId: lesson?.activities[2]?.activityId ?? '',
+                  instructions: lesson?.activities[2]?.instructions ?? null,
+                  ...(link === undefined ? {} : { link }),
+                },
+              ],
+            },
+          },
+        );
+        const now = (await lessons()).data?.items[0];
+        return {
+          status: saved.response.status,
+          revision: now?.revision ?? null,
+          link: now?.activities[2]?.link,
+        };
+      };
+      const original = written?.[0]?.activities[2]?.link ?? '';
+      const token = written?.[0]?.revision ?? null;
+      for (const unsafe of ['http://example.org', 'javascript:alert(1)']) {
+        assert.equal((await saveLink(token, unsafe)).status, 400);
+      }
+      const removed = await saveLink(token, null);
+      assert.deepEqual([removed.status, removed.link], [200, null]);
+      assert.equal((await saveLink(token, original)).status, 409);
+      const restored = await saveLink(removed.revision, original);
+      const untouched = await saveLink(restored.revision);
+      assert.deepEqual([untouched.status, untouched.link], [200, original]);
+
       const edited = await client.PUT(
         '/api/v1/curriculum/lessons/{lessonId}/content',
         {
@@ -292,31 +400,50 @@ void test(
       );
       assert.equal(loaded.data?.contentCount, 3, JSON.stringify(loaded.error));
 
-      const release = (await view()).courses[0]?.release;
-      assert.equal(release?.ready, true, JSON.stringify(release));
-      const approved = await client.POST(
-        '/api/v1/curriculum/plan-imports/{importId}/courses/{courseVersionId}/reviews',
-        {
+      const publish = async (target: string) => {
+        const read = await client.GET(
+          '/api/v1/curriculum/plan-imports/{importId}',
+          {
+            headers,
+            params: { path: { importId: target }, query: { operationId } },
+          },
+        );
+        const course = read.data?.courses[0];
+        assert.equal(course?.release.ready, true, JSON.stringify(read));
+        const path = {
+          importId: target,
+          courseVersionId: course.courseVersionId,
+        };
+        const approved = await client.POST(
+          '/api/v1/curriculum/plan-imports/{importId}/courses/{courseVersionId}/reviews',
+          {
+            headers,
+            params: { path },
+            body: {
+              operationId,
+              decision: 'approved',
+              contentDigest: course.release.contentDigest,
+              idempotencyKey: 'usage-review',
+            },
+          },
+        );
+        assert.ok(approved.data, JSON.stringify(approved.error));
+        const published = await client.POST('/api/v1/curriculum/publications', {
           headers,
-          params: { path: { importId, courseVersionId } },
           body: {
             operationId,
-            decision: 'approved',
-            contentDigest: release?.contentDigest ?? '',
-            idempotencyKey: 'usage-review',
+            courseVersionId: course.courseVersionId,
+            idempotencyKey: `usage-publish-${course.courseVersionId}`,
           },
-        },
+        });
+        assert.ok(published.data, JSON.stringify(published.error));
+        return course;
+      };
+      assert.match(
+        (await check({ ...plan, revision: 2 })).problems[0]?.message ?? '',
+        /none of its courses is published/,
       );
-      assert.ok(approved.data, JSON.stringify(approved.error));
-      const published = await client.POST('/api/v1/curriculum/publications', {
-        headers,
-        body: {
-          operationId,
-          courseVersionId,
-          idempotencyKey: 'usage-publish',
-        },
-      });
-      assert.ok(published.data, JSON.stringify(published.error));
+      await publish(importId);
       const late = await discard(importId);
       assert.equal(late.response.status, 422);
       assert.match(late.error?.message ?? '', /was published/);
@@ -332,16 +459,26 @@ void test(
         title: 'Air quality basics',
         key: 'usage',
       });
-      const adopted = await client.POST(
-        '/api/v1/classes/{classId}/curriculum-adoptions',
-        {
+      const { classId: laterClassId } = await openClass(api, {
+        deploymentId,
+        title: 'Air quality basics, next month',
+        key: 'usage-later',
+      });
+      const adopt = (inClass: string, version: string) =>
+        client.POST('/api/v1/classes/{classId}/curriculum-adoptions', {
           headers,
-          params: { path: { classId } },
-          body: { courseVersionId, idempotencyKey: 'usage-adopt' },
-        },
-      );
-      assert.ok(adopted.data, JSON.stringify(adopted.error));
+          params: { path: { classId: inClass } },
+          body: {
+            courseVersionId: version,
+            idempotencyKey: `usage-adopt-${inClass}-${version}`,
+          },
+        });
+      for (const id of [classId, laterClassId]) {
+        const adopted = await adopt(id, courseVersionId);
+        assert.ok(adopted.data, JSON.stringify(adopted.error));
+      }
 
+      const staff = credentials.accessToken() ?? '';
       const learner = await createAccount(api, mailbox, {
         email: 'learner@example.test',
         purpose: 'personal',
@@ -382,6 +519,19 @@ void test(
       assert.deepEqual(activities[0]?.configuration, {
         instructions: 'Read the page, then find the color for an index of 120.',
       });
+      // A link and its instructions both reach the learner.
+      assert.deepEqual(activities[2]?.configuration, {
+        link: 'https://www.youtube.com/watch?v=x8fcyfPhbjc',
+        instructions:
+          'Watch the first five minutes. Write down the parts you would need.',
+      });
+      // Objectives, sessions and plan checks are for staff.
+      assert.equal((await lessons()).data, undefined);
+      const refused = await client.POST('/api/v1/curriculum/plan-checks', {
+        headers,
+        body: { operationId, plan: { ...plan } },
+      });
+      assert.equal(refused.response.status, 404);
       // Learners never receive the teacher guide.
       assert.equal((await lessons()).response.status, 404);
 
@@ -441,6 +591,102 @@ void test(
         },
       );
       assert.ok(completed.data, JSON.stringify(completed.error));
+      assert.ok((await listed())[0]?.completedAt);
+
+      // The published course is corrected with the plan's next revision. Its
+      // files come along, except the one that is to be loaded again.
+      credentials.replace(staff);
+      const corrected = {
+        ...plan,
+        revision: 2,
+        title: 'Air quality basics, corrected',
+        lessons: plan.lessons.map((lesson, index) =>
+          index ? lesson : { ...lesson, objectives: ['Read the index'] },
+        ),
+      };
+      assert.match(
+        (await check({ ...corrected, revision: 1 })).problems[0]?.message ?? '',
+        /must be revision 2/,
+      );
+      const checked = await check(corrected);
+      assert.deepEqual(
+        [checked.valid, checked.disposition, checked.changes?.lessons],
+        [
+          true,
+          'revise',
+          { added: [], changed: ['m1-l1-read-the-aqi'], removed: [] },
+        ],
+      );
+      const skipped = await importPlan(
+        await uploadJson({ ...corrected, revision: 3 }),
+      );
+      assert.equal(skipped.response.status, 409);
+      const revisionFile = await uploadJson(corrected);
+      const revised = await importPlan(revisionFile, ['m1-l1-reading']);
+      assert.ok(revised.data, JSON.stringify(revised.error));
+      const same = await check(corrected);
+      assert.deepEqual(
+        [same.valid, same.disposition, same.importId],
+        [true, 'replay', revised.data.importId],
+      );
+      const revision = await client.GET(
+        '/api/v1/curriculum/plan-imports/{importId}',
+        {
+          headers,
+          params: {
+            path: { importId: revised.data.importId },
+            query: { operationId },
+          },
+        },
+      );
+      assert.deepEqual(
+        revision.data?.content.map((item) => [item.assetKey, item.state]),
+        [
+          ['m1-l1-reading', 'planned'],
+          ['m1-l1-video', 'planned'],
+          ['m1-l1-worksheet', 'loaded'],
+          ['m1-l2-plan-template', 'loaded'],
+        ],
+      );
+      assert.equal(
+        revision.data.courses[0]?.courseId,
+        draft.courses[0]?.courseId,
+      );
+      // A draft reaches no class.
+      const early = await adopt(
+        laterClassId,
+        revision.data.courses[0]?.courseVersionId ?? '',
+      );
+      assert.equal(early.response.status, 422);
+      // Taking the revision back leaves the published version alone.
+      assert.ok((await discard(revised.data.importId)).data);
+      assert.equal((await view()).courses[0]?.state, 'published');
+      const settled = await importPlan(revisionFile);
+      assert.ok(settled.data, JSON.stringify(settled.error));
+      const newer = await publish(settled.data.importId);
+
+      // A class with recorded work keeps its version; one that has not
+      // started may move.
+      const kept = await adopt(classId, newer.courseVersionId);
+      assert.equal(kept.response.status, 422);
+      assert.match(kept.error?.message ?? '', /already started/);
+      const moved = await adopt(laterClassId, newer.courseVersionId);
+      assert.ok(moved.data, JSON.stringify(moved.error));
+      assert.equal(
+        (await adopt(laterClassId, newer.courseVersionId)).data
+          ?.courseVersionId,
+        newer.courseVersionId,
+      );
+      const used = async (id: string) =>
+        (
+          await client.GET('/api/v1/classes/{classId}/curriculum', {
+            headers,
+            params: { path: { classId: id } },
+          })
+        ).data?.courseVersionId;
+      assert.equal(await used(classId), courseVersionId);
+      assert.equal(await used(laterClassId), newer.courseVersionId);
+      credentials.replace(learner.credential ?? '');
       assert.ok((await listed())[0]?.completedAt);
     } finally {
       globalThis.fetch = realFetch;

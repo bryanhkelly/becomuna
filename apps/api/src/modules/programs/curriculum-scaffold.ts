@@ -49,6 +49,7 @@ export function compileCurriculumScaffold(input: unknown, publisherId: string) {
                 title: activity.title,
                 kind: activity.kind,
                 instructions: activity.instructions,
+                link: activity.link,
                 plannedAssetKeys: activity.assetKeys,
                 assetId: null,
                 linkId: null,

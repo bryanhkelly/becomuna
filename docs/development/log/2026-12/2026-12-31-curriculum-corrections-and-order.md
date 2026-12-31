@@ -20,7 +20,7 @@ Date: 2026-12-31. The product owner directed: "fix the unit order and allow corr
 
 - Apply 0275 to primary before the API release that uses it, and 0276 after that release. Both follow 0274, which was not yet applied to primary. Each needs the product owner's authorization.
 - Remove `inLessonOrder` from the web app once 0276 is on primary.
-- Changing a published course still needs plan revisions.
+- Changing a published course: see [the follow-up](2026-12-31-curriculum-packages-and-revisions.md).
 
 ## References
 

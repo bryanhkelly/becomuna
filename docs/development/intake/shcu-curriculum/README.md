@@ -13,4 +13,4 @@ Give one agent one package. The packages do not depend on each other.
 - [Execution brief](EXECUTION-BRIEF.md): the format, the rules, the catalog of packages and the acceptance checks.
 - [Sources](sources.json): documents and videos found so far, with what is known about reuse.
 - [Worked example](../../../../scripts/shcu/curriculum/example-air-quality/plan.json): a small package that passes the checker.
-- [Checker](../../../../scripts/check-curriculum-package.mjs): runs the importer's own validator, then checks files and placement.
+- [Checker](../../../../scripts/check-curriculum-package.mjs): runs the importer's own validator, lists every problem, and makes the zip file to upload.

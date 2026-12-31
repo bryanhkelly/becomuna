@@ -12,6 +12,8 @@ import {
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import type { SchemaTypes } from '../../foundation/schema-types.js';
+import { activityLinkMaximum, activityLinkPattern } from './curriculum-plan.js';
+import { hasLessonDetails } from './lesson-details.js';
 
 /** What a lesson says: instructions learners read and a guide for teachers. */
 
@@ -38,6 +40,12 @@ interface ContentRow {
   instructions: string | null;
   editable: boolean;
   revision?: string;
+  link?: string | null;
+  objectives?: string[] | null;
+}
+interface PlannedDelivery {
+  mode: string;
+  sessions: { title: string; minutes: number; lessonIds: string[] }[];
 }
 
 export function registerLessonContentRoutes(
@@ -53,18 +61,33 @@ export function registerLessonContentRoutes(
         operationId: 'listCourseLessonContent',
         tags: ['Programs'],
         description:
-          'The lessons of a course version with their instructions and teacher guides. For its authors and for current staff of a class that uses it. Learners never receive the guides.',
+          'The lessons of a course version with their instructions, links and teacher guides, and, when the course was imported from a plan, the objectives of each lesson and the sessions planned for each way of delivering the course. For its authors and for current staff of a class that uses it. Learners never receive the guides, objectives or session plans.',
         security,
         params: recordSchemaOf({ courseVersionId: uuidSchema }),
         response: {
           200: recordSchemaOf({
             editable: { type: 'boolean' },
+            deliveryPlans: {
+              type: 'array',
+              items: recordSchemaOf({
+                mode: { type: 'string' },
+                sessions: {
+                  type: 'array',
+                  items: recordSchemaOf({
+                    title: { type: 'string' },
+                    minutes: { type: 'integer', minimum: 1 },
+                    lessonIds: { type: 'array', items: uuidSchema },
+                  }),
+                },
+              }),
+            },
             items: {
               type: 'array',
               items: recordSchemaOf({
                 lessonId: uuidSchema,
                 unitTitle: { type: 'string' },
                 title: { type: 'string' },
+                objectives: { type: 'array', items: { type: 'string' } },
                 teacherGuide: nullableText,
                 revision: nullableText,
                 activities: {
@@ -74,6 +97,7 @@ export function registerLessonContentRoutes(
                     title: { type: 'string' },
                     kind: { type: 'string' },
                     instructions: nullableText,
+                    link: nullableText,
                   }),
                 },
               }),
@@ -84,22 +108,29 @@ export function registerLessonContentRoutes(
       },
     },
     async (request) => {
-      const { rows } = await withSessionSql(
+      const { rows, deliveryPlans } = await withSessionSql(
         database,
         bearerCredential(request.headers.authorization),
         true,
         async (sql) => {
-          const checked = (
-            await sql.query<{ available: boolean }>(
-              "SELECT to_regprocedure('becomuna_auth.course_lesson_content_with_revision(uuid)') IS NOT NULL AS available",
-            )
-          ).rows[0]?.available;
-          return sql.query<ContentRow>(
-            checked
-              ? 'SELECT * FROM becomuna_auth.course_lesson_content_with_revision($1)'
-              : 'SELECT * FROM becomuna_auth.course_lesson_content($1)',
-            [request.params.courseVersionId],
+          const version = [request.params.courseVersionId];
+          // Migration 0277 follows the release that reads it.
+          if (await hasLessonDetails(sql)) {
+            const { rows } = await sql.query<ContentRow>(
+              'SELECT * FROM becomuna_auth.course_lesson_details($1)',
+              version,
+            );
+            const planned = await sql.query<{ plans: PlannedDelivery[] }>(
+              'SELECT becomuna_auth.course_delivery_plans($1) AS plans',
+              version,
+            );
+            return { rows, deliveryPlans: planned.rows[0]?.plans ?? [] };
+          }
+          const { rows } = await sql.query<ContentRow>(
+            'SELECT * FROM becomuna_auth.course_lesson_content_with_revision($1)',
+            version,
           );
+          return { rows, deliveryPlans: [] };
         },
       );
       if (!rows.length)
@@ -110,6 +141,7 @@ export function registerLessonContentRoutes(
           lessonId: string;
           unitTitle: string;
           title: string;
+          objectives: string[];
           teacherGuide: string | null;
           revision: string | null;
           activities: {
@@ -117,6 +149,7 @@ export function registerLessonContentRoutes(
             title: string;
             kind: string;
             instructions: string | null;
+            link: string | null;
           }[];
         }
       >();
@@ -125,6 +158,7 @@ export function registerLessonContentRoutes(
           lessonId: row.lesson_id,
           unitTitle: row.unit_title,
           title: row.lesson_title,
+          objectives: row.objectives ?? [],
           teacherGuide: row.teacher_guide,
           revision: row.revision ?? null,
           activities: [],
@@ -136,10 +170,12 @@ export function registerLessonContentRoutes(
             title: row.activity_title,
             kind: row.activity_kind,
             instructions: row.instructions,
+            link: row.link ?? null,
           });
       }
       return {
         editable: rows[0]?.editable === true,
+        deliveryPlans,
         items: [...lessons.values()],
       };
     },
@@ -152,7 +188,7 @@ export function registerLessonContentRoutes(
         operationId: 'writeLessonContent',
         tags: ['Programs'],
         description:
-          'Saves the instructions of the named activities and the teacher guide of one lesson, while its course version is a draft nobody has approved. Empty text removes it.',
+          'Saves the instructions and links of the named activities and the teacher guide of one lesson, while its course version is a draft nobody has approved. Empty text removes it; a link left out stays as it is.',
         security,
         params: recordSchemaOf({ lessonId: uuidSchema }),
         body: recordSchemaOf({
@@ -165,10 +201,19 @@ export function registerLessonContentRoutes(
           activities: {
             type: 'array',
             maxItems: 200,
-            items: recordSchemaOf({
-              activityId: uuidSchema,
-              instructions: longText,
-            }),
+            items: recordSchemaOf(
+              {
+                activityId: uuidSchema,
+                instructions: longText,
+                link: {
+                  type: 'string',
+                  nullable: true,
+                  maxLength: activityLinkMaximum,
+                  pattern: activityLinkPattern,
+                },
+              },
+              ['link'],
+            ),
           },
         }),
         response: { 200: recordSchemaOf({ lessonId: uuidSchema }), ...errors },
@@ -182,11 +227,6 @@ export function registerLessonContentRoutes(
         bearerCredential(request.headers.authorization),
         false,
         async (sql, principal) => {
-          const checked = (
-            await sql.query<{ available: boolean }>(
-              "SELECT to_regprocedure('becomuna_auth.write_lesson_content_checked(uuid,text,uuid,text,uuid[],text[],text)') IS NOT NULL AS available",
-            )
-          ).rows[0]?.available;
           const args = [
             principal.sessionId,
             principal.digest,
@@ -195,11 +235,29 @@ export function registerLessonContentRoutes(
             activities.map((item) => item.activityId),
             activities.map((item) => item.instructions),
           ];
+          if (await hasLessonDetails(sql)) {
+            return sql.query(
+              'SELECT becomuna_auth.write_lesson_details($1,$2,$3,$4,$5,$6,$7,$8)',
+              [
+                ...args,
+                // Unknown keeps the link; empty removes it.
+                activities.map((item) =>
+                  item.link === undefined ? null : (item.link ?? ''),
+                ),
+                expectedRevision,
+              ],
+            );
+          }
+          if (activities.some((item) => item.link)) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'Links cannot be saved yet. Try again later.',
+            );
+          }
           return sql.query(
-            checked
-              ? 'SELECT becomuna_auth.write_lesson_content_checked($1,$2,$3,$4,$5,$6,$7)'
-              : 'SELECT becomuna_auth.write_lesson_content($1,$2,$3,$4,$5,$6)',
-            checked ? [...args, expectedRevision] : args,
+            'SELECT becomuna_auth.write_lesson_content_checked($1,$2,$3,$4,$5,$6,$7)',
+            [...args, expectedRevision],
           );
         },
       );

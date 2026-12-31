@@ -131,6 +131,35 @@ const importSchema = recordSchemaOf({
   },
 });
 
+const problemList = {
+  type: 'array',
+  maxItems: 200,
+  items: recordSchemaOf({ path: text, message: text }),
+} as const;
+const keyList = { type: 'array', items: text } as const;
+const keyChanges = recordSchemaOf({
+  added: keyList,
+  changed: keyList,
+  removed: keyList,
+});
+const checkSchema = recordSchemaOf({
+  valid: flag,
+  problemCount: count,
+  problems: problemList,
+  warnings: problemList,
+  disposition: { type: 'string', enum: ['new', 'revise', 'replay'] },
+  importId: { type: ['string', 'null'], format: 'uuid' },
+  changes: {
+    ...recordSchemaOf({
+      courses: keyChanges,
+      modules: keyChanges,
+      lessons: keyChanges,
+      assets: keyChanges,
+    }),
+    nullable: true,
+  },
+});
+
 const managedFile = {
   operationId: uuidSchema,
   uploadId: uuidSchema,
@@ -189,9 +218,19 @@ export function registerCurriculumPlanImportRoutes(
         tags: ['Programs'],
         summary: 'Import a curriculum plan as private course drafts',
         description:
-          'Reads an activated curriculum-plan/v1 JSON upload whose instruction rights are granted, validates all of it, and creates its courses, units, lessons and activities as drafts in one transaction, with any activity instructions and teacher guides the plan holds. A plan is refused when content it requires could never be loaded. Importing the same file again returns the original import; a different plan with the same package key is a conflict until the earlier import is discarded. First revision only. An imported course can be published once it is ready and its content is reviewed.',
+          'Reads an activated curriculum-plan/v1 JSON upload whose instruction rights are granted, validates all of it, and creates its courses, units, lessons and activities as drafts in one transaction, with any activity instructions, links and teacher guides the plan holds. A refused plan names every problem found. Importing the same file again returns the original import. A plan with the same package key and the next revision becomes a new draft version of the same courses once a course of the revision before is published; published versions and the classes that use them stay as they are. Files the new revision still plans are carried over, except the asset keys named in replacedAssetKeys, which are to be loaded again. Any other plan with the same package key is a conflict. An imported course can be published once it is ready and its content is reviewed.',
         security,
-        body: recordSchemaOf(managedFile),
+        body: recordSchemaOf(
+          {
+            ...managedFile,
+            replacedAssetKeys: {
+              type: 'array',
+              maxItems: 10000,
+              items: { type: 'string', maxLength: 128 },
+            },
+          },
+          ['replacedAssetKeys'],
+        ),
         response: {
           200: recordSchemaOf({ importId: uuidSchema, replayed: flag }),
           ...writeErrors,
@@ -200,6 +239,29 @@ export function registerCurriculumPlanImportRoutes(
     },
     async (request) =>
       service.scaffold(organizationWideCredential(request), request.body),
+  );
+
+  app.post(
+    '/api/v1/curriculum/plan-checks',
+    {
+      // A plan is at most 8 MB; the rest is the envelope around it.
+      bodyLimit: 8_100_000,
+      schema: {
+        operationId: 'checkCurriculumPlan',
+        tags: ['Programs'],
+        summary: 'Check a curriculum plan before importing it',
+        description:
+          'Finds everything an import of this curriculum-plan/v1 plan would refuse, before any file is uploaded, and writes nothing. Lists at most 200 problems and 200 warnings; problemCount is the full number. A warning does not stop an import. The disposition is new for a first import, revise when the plan would become a new version of courses already imported, with what it changes, and replay when this exact plan is the newest import, which importId names. Needs the same authority as an import. Files and their rights are checked when they are uploaded.',
+        security,
+        body: recordSchemaOf({
+          operationId: uuidSchema,
+          plan: { type: 'object', additionalProperties: true },
+        }),
+        response: { 200: checkSchema, ...writeErrors },
+      },
+    },
+    async (request) =>
+      service.check(organizationWideCredential(request), request.body),
   );
 
   app.get(
@@ -234,7 +296,7 @@ export function registerCurriculumPlanImportRoutes(
         tags: ['Programs'],
         summary: 'Discard an imported curriculum plan that is still a draft',
         description:
-          'Deletes the draft courses of an import, with any changes made to them, and frees its package key so a corrected plan can be imported. Refused once any course of the import was published, or while anything else uses one of its drafts. The import record, uploaded files and their rights are kept. Discarding it again changes nothing.',
+          'Deletes the draft courses of an import, with any changes made to them, and frees its package key and revision so a corrected plan can be imported. Earlier published versions of the same courses stay. Refused once any course of the import was published, or while anything else uses one of its drafts. The import record, uploaded files and their rights are kept. Discarding it again changes nothing.',
         security,
         params: recordSchemaOf({ importId: uuidSchema }),
         body: recordSchemaOf({ operationId: uuidSchema }),

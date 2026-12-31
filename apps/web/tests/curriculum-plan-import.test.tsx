@@ -157,7 +157,7 @@ void test('importing confirms rights with a key that follows the file, so a retr
   for (const code of ['conflict', 'conflict_revision']) {
     await assert.rejects(
       importCurriculumPlan(fakeClient(code).client, {}, input),
-      /already imported.*discard it/,
+      /after it was checked/,
     );
   }
 });

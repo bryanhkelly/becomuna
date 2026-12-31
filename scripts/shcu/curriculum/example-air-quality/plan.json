@@ -38,7 +38,8 @@
           "title": "Watch on the web: DIY air cleaner",
           "kind": "other",
           "assetKeys": [],
-          "instructions": "https://www.youtube.com/watch?v=x8fcyfPhbjc"
+          "link": "https://www.youtube.com/watch?v=x8fcyfPhbjc",
+          "instructions": "Watch the first five minutes. Write down the parts you would need."
         },
         {
           "key": "practice",

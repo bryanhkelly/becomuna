@@ -14,22 +14,16 @@ import {
   StatusBadge,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
+import { contentBatchMaximumFiles } from '../lib/curriculum-package.js';
 import {
   canDiscard,
   contentAccept,
   contentFileDescription,
-  contentBatchMaximumFiles,
   contentStates,
+  deliveryModes,
   type CurriculumPlanImport as PlanImport,
 } from '../lib/curriculum-plan-import.js';
 
-const deliveryModes: Record<string, string> = {
-  onsite: 'On site',
-  online_live: 'Live online',
-  self_paced: 'Self-paced',
-  blended: 'Blended',
-  facilitated: 'Facilitated',
-};
 const contentPage = 50;
 
 /** Take back an import that has a mistake, while all of it is a draft. */
@@ -43,7 +37,15 @@ export function DiscardImport({
   onDiscard: () => void;
 }) {
   const [asking, setAsking] = useState(false);
-  if (!canDiscard(plan)) return null;
+  if (!canDiscard(plan)) {
+    return plan.courses.some((course) => course.state === 'published') ? (
+      <p>
+        To change a published course, correct its plan, set the revision to{' '}
+        {plan.revision + 1} and import it above. Classes keep the version they
+        use until you move them.
+      </p>
+    ) : null;
+  }
   return (
     <>
       <p>
@@ -61,7 +63,7 @@ export function DiscardImport({
       <ActionDialog
         open={asking}
         title={`Discard ${plan.title}?`}
-        description="This deletes its draft courses and any changes made to them. It cannot be undone. Your uploaded files are kept, but you will need to load content again after importing the corrected plan."
+        description="This deletes its draft courses and any changes made to them. It cannot be undone. Versions already published stay, and so do your uploaded files, but the corrected plan needs its content loaded again."
         confirmLabel="Discard import"
         destructive
         pending={pending}
