@@ -28,6 +28,10 @@ Who may use the curriculum Marketplace (migration 0205):
 
 An ordered license belongs to the whole organization. Paying an invoice needs finance permission. A draft site does not count as a second site; when a second one opens, the first leader keeps ordering and stops selling. The server answers what applies through `GET /organizations/{organizationId}/marketplace-access`.
 
+**An organization's own courses** (migration `0313-first-program`). An organization that owns a course can offer it to others itself, for free, with "Offer a course for free" in the Publisher hub. No second organization is needed. A paid offer still needs a distributor and a revenue share, because each sale is divided between two organizations. A free order has no invoice or payment: the owner issues the license under Sales and payouts, and the other organization then chooses "Use in a class" next to it. Its class gets the sessions, quizzes, staff guides and staff files of the course. Staff of the class open the staff material through the license; learners cannot.
+
+The courses that Becomuna owns belong to an operation of the platform organization, of the kind "Online learning", because every file belongs to an operation. It needs no site. A person who administers both organizations does each half in that organization's workspace.
+
 ## Lifecycle
 
 Publish authorized profile, request service, match engagement, complete with receipt; reuse scheduling or launch commands explicitly.

@@ -29,6 +29,7 @@ Session attendance rules (migration `0306-classroom-connect-rooms`; one function
 - A registrar, an administrator or the site's leader may correct it at any time.
 - Nobody records their own attendance.
 - An absence, excused or not, needs a reason. Someone who was there (present, late or partial) needs none.
+- Whoever takes, reads or corrects a learner's attendance reads the reason given for an absence, on the session page and the site list (migration `0313-first-program`). The learner and their family do not see it there. It is no place for health details, and the form says so.
 - A facilitated session still needs its exact run.
 
 Front desk rules:
