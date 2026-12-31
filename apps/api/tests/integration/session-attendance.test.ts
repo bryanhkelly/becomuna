@@ -359,7 +359,14 @@ void test(
         const waiting = await toRecord(occurrenceId);
         assert.deepEqual([waiting?.count, waiting?.total], [1, 2]);
         const mark = randomUUID();
-        ok(await record(joan, 'absent', { revisionId: mark }));
+        // Only an absence needs a reason.
+        await refused(record(joan, 'absent', { revisionId: mark }), 422);
+        ok(
+          await record(joan, 'absent', {
+            revisionId: mark,
+            explanation: 'Her family wrote that she is ill.',
+          }),
+        );
         assert.equal(await toRecord(occurrenceId), undefined);
 
         // The office corrects it, and every earlier entry stays.
@@ -369,7 +376,12 @@ void test(
           [theirs.closesAt, theirs.verificationOpen],
           [null, true],
         );
-        ok(await record(joan, 'excused', { expectedHead: mark }));
+        ok(
+          await record(joan, 'excused', {
+            expectedHead: mark,
+            explanation: 'A doctor’s note came in.',
+          }),
+        );
         as(teacher);
         const entries = await history(occurrenceId);
         assert.deepEqual(
@@ -498,22 +510,24 @@ void test(
         const runId = await open(occurrenceId);
         const [ada, joan] = await roster(occurrenceId);
 
-        // The exact run and a reason, as before.
+        // The exact run, and a reason only for an absence.
         await refused(record(ada, 'present'), 403, 404);
-        await refused(record(ada, 'present', { runId }), 422);
-        const explanation = 'Seen in the room at the start.';
+        await refused(record(ada, 'absent', { runId }), 422);
         const first = randomUUID();
         ok(
           await record(ada, 'present', {
             revisionId: first,
             runId,
-            explanation,
           }),
         );
-        ok(await record(joan, 'late', { runId, explanation }));
+        ok(await record(joan, 'late', { runId }));
         as(otherTeacher);
         await refused(
-          record(ada, 'absent', { expectedHead: first, runId, explanation }),
+          record(ada, 'absent', {
+            expectedHead: first,
+            runId,
+            explanation: 'Not seen.',
+          }),
           403,
           404,
         );
@@ -549,7 +563,6 @@ void test(
             revisionId: second,
             expectedHead: first,
             runId,
-            explanation,
           }),
         );
 

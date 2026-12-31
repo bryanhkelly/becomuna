@@ -213,12 +213,16 @@ void test(
         title: 'Air quality basics',
         key: 'dates',
         deliveryMode: 'onsite',
+        sessionCount: 0,
+        startsInDays: 0,
       });
       const { classId: writing } = await openClass(api, {
         deploymentId,
         title: 'Writing',
         key: 'dates-writing',
         deliveryMode: 'online_live',
+        sessionCount: 0,
+        startsInDays: 0,
       });
       const adopted = await client.POST(
         '/api/v1/classes/{classId}/curriculum-adoptions',
@@ -532,6 +536,8 @@ void test(
             title: 'Pottery',
             key: 'dates-pottery',
             deliveryMode: 'onsite',
+            sessionCount: 0,
+            startsInDays: 0,
           });
           const pottery = await client.POST(
             '/api/v1/classes/{classId}/staff-assignments',
