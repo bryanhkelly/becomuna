@@ -153420,6 +153420,385 @@
         }
       }
     },
+    "/api/v1/deployments/{deploymentId}/application-dates": {
+      "put": {
+        "operationId": "setApplicationDates",
+        "summary": "Set when a running program takes applications",
+        "tags": [
+          "Programs"
+        ],
+        "description": "For enrollment staff. Null means no limit. Outside the dates a new or unsent application is refused; one already sent goes on. Checked against the revision the program shows.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "opensAt",
+                  "closesAt",
+                  "expectedRevision"
+                ],
+                "properties": {
+                  "opensAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "closesAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "expectedRevision": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "path",
+            "name": "deploymentId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-organization",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-operation",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "in": "header",
+            "name": "x-becomuna-site",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "opensAt",
+                    "closesAt",
+                    "revision"
+                  ],
+                  "properties": {
+                    "opensAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "closesAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/program-pathways": {
       "get": {
         "operationId": "listMyProgramPathways",
@@ -171145,12 +171524,14 @@
                               "deployment.created",
                               "deployment.class_added",
                               "deployment.application_changed",
+                              "deployment.application_dates_set",
                               "class.created",
                               "class.curriculum_chosen",
                               "class.staff_added",
                               "class.staff_ended",
                               "class.registration_opened",
                               "class.registration_closed",
+                              "class.placed_after_closing",
                               "class.age_policy_changed",
                               "class.credits_set",
                               "curriculum.version_created",
@@ -336826,6 +337207,7 @@
                     "creditEligible",
                     "takesApplications",
                     "applicationsOpen",
+                    "applicationDates",
                     "classes"
                   ],
                   "properties": {
@@ -336884,6 +337266,39 @@
                     },
                     "applicationsOpen": {
                       "type": "boolean"
+                    },
+                    "applicationDates": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": false,
+                      "required": [
+                        "opensAt",
+                        "closesAt",
+                        "timeZone",
+                        "revision"
+                      ],
+                      "properties": {
+                        "opensAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "closesAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "timeZone": {
+                          "type": "string"
+                        },
+                        "revision": {
+                          "type": "integer"
+                        }
+                      }
                     },
                     "classes": {
                       "type": "array",
@@ -337087,7 +337502,8 @@
                     "remaining",
                     "sessionCount",
                     "creditEligible",
-                    "entitlementRequired"
+                    "entitlementRequired",
+                    "dates"
                   ],
                   "properties": {
                     "classId": {
@@ -337148,6 +337564,35 @@
                     },
                     "entitlementRequired": {
                       "type": "boolean"
+                    },
+                    "dates": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": false,
+                      "required": [
+                        "opensAt",
+                        "closesAt",
+                        "timeZone"
+                      ],
+                      "properties": {
+                        "opensAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "closesAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "timeZone": {
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -337268,6 +337713,31 @@
                       "invited",
                       "open"
                     ]
+                  },
+                  "dates": {
+                    "type": "object",
+                    "description": "When registration opens and closes; null for no limit. Without dates, a closing time already set stays.",
+                    "additionalProperties": false,
+                    "required": [
+                      "opensAt",
+                      "closesAt"
+                    ],
+                    "properties": {
+                      "opensAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "date-time"
+                      },
+                      "closesAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "date-time"
+                      }
+                    }
                   },
                   "idempotencyKey": {
                     "type": "string",
@@ -378382,7 +378852,7 @@
                     },
                     "offerings": {
                       "type": "array",
-                      "description": "Where the program can be joined now: offerings whose registration is open to anyone, or that take applications.",
+                      "description": "Where the program can be joined: offerings whose registration is open to anyone, or that take applications, now or on other dates.",
                       "items": {
                         "type": "object",
                         "additionalProperties": false,
@@ -378393,7 +378863,13 @@
                           "startsAt",
                           "endsAt",
                           "registrationClosesAt",
-                          "takesApplications"
+                          "registrationOpen",
+                          "registrationOpensAt",
+                          "takesApplications",
+                          "applicationsOpen",
+                          "applicationsOpenAt",
+                          "applicationsCloseAt",
+                          "timeZone"
                         ],
                         "properties": {
                           "deploymentId": {
@@ -378430,8 +378906,41 @@
                             ],
                             "format": "date-time"
                           },
+                          "registrationOpen": {
+                            "type": "boolean"
+                          },
+                          "registrationOpensAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
                           "takesApplications": {
                             "type": "boolean"
+                          },
+                          "applicationsOpen": {
+                            "type": "boolean"
+                          },
+                          "applicationsOpenAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "applicationsCloseAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "timeZone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         }
                       }

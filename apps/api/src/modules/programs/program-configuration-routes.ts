@@ -1414,7 +1414,7 @@ export function registerProgramConfigurationRoutes(
             offerings: {
               type: 'array',
               description:
-                'Where the program can be joined now: offerings whose registration is open to anyone, or that take applications.',
+                'Where the program can be joined: offerings whose registration is open to anyone, or that take applications, now or on other dates.',
               items: recordSchemaOf({
                 deploymentId: uuidSchema,
                 organizationName: text,
@@ -1422,7 +1422,13 @@ export function registerProgramConfigurationRoutes(
                 startsAt: { ...instantSchema, nullable: true },
                 endsAt: { ...instantSchema, nullable: true },
                 registrationClosesAt: { ...instantSchema, nullable: true },
+                registrationOpen: { type: 'boolean' },
+                registrationOpensAt: { ...instantSchema, nullable: true },
                 takesApplications: { type: 'boolean' },
+                applicationsOpen: { type: 'boolean' },
+                applicationsOpenAt: { ...instantSchema, nullable: true },
+                applicationsCloseAt: { ...instantSchema, nullable: true },
+                timeZone: { ...text, nullable: true },
               }),
             },
             settings: {

@@ -622,4 +622,51 @@ export function registerAdmissionFollowUpRoutes(
       );
     },
   );
+
+  const optionalTime = { ...timestamp, nullable: true } as const;
+  app.put(
+    '/api/v1/deployments/:deploymentId/application-dates',
+    {
+      schema: {
+        operationId: 'setApplicationDates',
+        tags,
+        security,
+        summary: 'Set when a running program takes applications',
+        description:
+          'For enrollment staff. Null means no limit. Outside the dates a new or unsent application is refused; one already sent goes on. Checked against the revision the program shows.',
+        params: recordSchemaOf({ deploymentId: uuidSchema }),
+        body: recordSchemaOf({
+          opensAt: optionalTime,
+          closesAt: optionalTime,
+          expectedRevision: { type: 'integer', minimum: 0 },
+        }),
+        response: {
+          200: recordSchemaOf({
+            opensAt: optionalTime,
+            closesAt: optionalTime,
+            revision: { type: 'integer', minimum: 1 },
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request) => {
+      const { opensAt, closesAt, expectedRevision } = request.body;
+      const saved = await command<{ revision: number }>(
+        request.headers.authorization,
+        'SELECT becomuna_auth.set_application_window($1,$2,$3,$4,$5,$6) AS revision',
+        [
+          request.params.deploymentId.toLowerCase(),
+          expectedRevision,
+          opensAt,
+          closesAt,
+        ],
+      );
+      return {
+        opensAt: instant(opensAt),
+        closesAt: instant(closesAt),
+        revision: saved.revision,
+      };
+    },
+  );
 }

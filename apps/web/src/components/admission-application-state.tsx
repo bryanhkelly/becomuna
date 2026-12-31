@@ -1,6 +1,6 @@
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { Stack } from '@becomuna/brentwood';
+import { Notice, Stack } from '@becomuna/brentwood';
 import type { DiscoveryDetailAdmission } from '@becomuna/brentwood/pages';
 import type { paths } from '@becomuna/sdk';
 import { useState, type ReactNode } from 'react';
@@ -14,6 +14,11 @@ import { commandState } from '../lib/page-state.js';
 import { useAdmissionHistory } from '../lib/admission-queries.js';
 import { canSubmitInitialApplication } from '../lib/admission-state.js';
 import { formatDateTime } from '../lib/format.js';
+import {
+  openDatesText,
+  opensLater,
+  type OpenDates,
+} from '../lib/registration-dates.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSession } from '../lib/session.js';
 import { useEnrollmentApplicants } from '../lib/use-enrollment-applicants.js';
@@ -24,6 +29,8 @@ type ApplicationReceipt =
 interface AdmissionScope {
   deploymentId: string;
   submissionOpen: boolean;
+  /** When applications open and close, if the program has dates. */
+  dates: OpenDates | null;
   /** The opportunity's name, for the applicant workspace. */
   opportunity: string;
   children: (admission: DiscoveryDetailAdmission) => ReactNode;
@@ -35,6 +42,7 @@ interface AdmissionScope {
 export function AdmissionState({
   deploymentId,
   submissionOpen,
+  dates,
   opportunity,
   children,
 }: AdmissionScope) {
@@ -59,6 +67,7 @@ export function AdmissionState({
       key={`${scopeKey}:${deploymentId}`}
       deploymentId={deploymentId}
       submissionOpen={submissionOpen}
+      dates={dates}
       opportunity={opportunity}
     >
       {children}
@@ -69,6 +78,7 @@ export function AdmissionState({
 function ApplicationState({
   deploymentId,
   submissionOpen,
+  dates,
   opportunity,
   children,
 }: AdmissionScope) {
@@ -94,6 +104,7 @@ function ApplicationState({
     : 'you';
   const applications = history.data?.items ?? [];
   const approval = useProgramApproval({ deploymentId }, !selectedPerson);
+  const datesText = openDatesText('Applications', dates);
   const canSubmit = canSubmitInitialApplication({
     submissionOpen,
     authorized: allowed && !approval.blocked,
@@ -183,6 +194,16 @@ function ApplicationState({
     onSubmit: () => void submit(),
     workspace: (
       <Stack>
+        {/* Nobody who already sent theirs needs to hear that it closed. */}
+        {datesText &&
+        (submissionOpen || !applications.some((item) => item.submittedAt)) ? (
+          <Notice tone={submissionOpen ? 'info' : 'attention'}>
+            {datesText}
+            {submissionOpen || opensLater(dates)
+              ? ''
+              : ' Contact the school if you still want to apply.'}
+          </Notice>
+        ) : null}
         <ProgramApproval approval={approval} />
         {approval.blocked && !applications.length ? null : (
           <AdmissionApplicantWorkspace
@@ -191,6 +212,7 @@ function ApplicationState({
             applicantName={applicantName}
             opportunity={opportunity}
             submissionOpen={submissionOpen}
+            closedExplained={Boolean(datesText)}
           />
         )}
       </Stack>

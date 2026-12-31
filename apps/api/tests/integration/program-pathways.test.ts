@@ -865,6 +865,71 @@ void test(
       );
       as(hana);
       ok('claims the held seat', await claim());
+
+      // -- Back from a deferral, the order of classes still holds -------------
+      const iris = await person('Iris', 'Lund');
+      ok('iris joins prepare', await join(iris, 'prepare'));
+      const { enrollmentId: irisEnrollment } = await pathwayOf(iris);
+      await api.signIn('staff-a');
+      const deferral = ok(
+        'deferral',
+        await client.POST('/api/v1/enrollment-deferrals', {
+          body: {
+            enrollmentId: irisEnrollment,
+            returnOn: new Date(Date.now() + 20 * 86_400_000)
+              .toISOString()
+              .slice(0, 10),
+            reason: 'Caring for a parent.',
+            idempotencyKey: 'iris-defers',
+          },
+        }),
+      );
+      assert.equal(deferral.classesEnded, 1);
+      const joinTeach = (key: string) =>
+        client.POST('/api/v1/class-enrollments', {
+          body: {
+            personId: iris.personId,
+            classId: classes.teach,
+            creditMode: 'noncredit',
+            idempotencyKey: key,
+          },
+        });
+      as(iris);
+      refused(
+        'back by joining the later class',
+        await joinTeach('iris-back-early'),
+        422,
+        plainReason,
+      );
+      await api.signIn('staff-a');
+      ok(
+        'the deferral ends',
+        await client.POST('/api/v1/enrollment-deferrals/{deferralId}/end', {
+          params: { path: { deferralId: deferral.deferralId } },
+        }),
+      );
+      refused(
+        'placed by staff',
+        await joinTeach('iris-by-staff'),
+        422,
+        plainReason,
+      );
+      const waitingStep = (await pathwayOf(iris)).steps.find(
+        (step) => step.requirementId === prepare,
+      );
+      await api.signIn('staff-a');
+      ok(
+        'waive it',
+        await client.POST(
+          '/api/v1/learner-requirement-assignments/{assignmentId}/transitions',
+          {
+            params: { path: { assignmentId: waitingStep?.assignmentId ?? '' } },
+            body: { expectedState: 'assigned', nextState: 'waived' },
+          },
+        ),
+      );
+      as(iris);
+      ok('iris is back', await joinTeach('iris-is-back'));
     } finally {
       await api.close();
     }

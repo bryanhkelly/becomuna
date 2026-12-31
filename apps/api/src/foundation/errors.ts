@@ -500,6 +500,30 @@ const curriculumRefundRefusals: readonly (readonly [string, string])[] = [
 
 const programRefusals: readonly (readonly [string, string])[] = [
   [
+    'repeat authorization required',
+    'This person was in this class before. The school has to allow them to take it again.',
+  ],
+  [
+    'applications have not opened yet',
+    'Applications for this program have not opened yet. Its page shows when they open.',
+  ],
+  [
+    'registration is closed',
+    'Registration for this class is closed. Contact the school if you still want to join.',
+  ],
+  [
+    'registration has not opened yet',
+    'Registration for this class has not opened yet. Its page shows when it opens.',
+  ],
+  [
+    'closing comes after opening',
+    'Choose a closing time that is later than the opening time.',
+  ],
+  [
+    'program takes no applications',
+    'People join this program without applying. Set the dates on its classes.',
+  ],
+  [
     'applications are closed',
     'Applications for this program are closed. Contact the school if you still want to apply.',
   ],

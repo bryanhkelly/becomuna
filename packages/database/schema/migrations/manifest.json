@@ -3053,6 +3053,17 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0299-institution-day-checks and recorded its artifact checksum",
       "skippedMessage": "skipped 0299-institution-day-checks; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0300-registration-deadlines",
+      "sql": "0300-registration-deadlines.sql",
+      "modelSha256": "dcc7f24f8fc172f50fcfac20bd50f6fe863f46319b7d067514ba3db627cf11e7",
+      "schemaSha256": "b3134f75bf437d506ecd162681bdd1ab29ddccfd19db9745c6fb6822f41747d0",
+      "artifact": "../forward/0300-registration-deadlines.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0300-registration-deadlines and recorded its artifact checksum",
+      "skippedMessage": "skipped 0300-registration-deadlines; recorded checksum matches the forward artifact"
     }
   ]
 }

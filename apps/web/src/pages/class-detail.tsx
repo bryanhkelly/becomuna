@@ -37,6 +37,12 @@ import { useRecentDestinationScope } from '../lib/recent-destination-scope.js';
 import { useRecordRecentDestination } from '../lib/recent-destinations.js';
 import { historyTab } from '../components/record-history.js';
 import { RelatedRecords } from '../components/related-records.js';
+import {
+  deadlineText,
+  openDateFields,
+  opensLater,
+  readOpenDates,
+} from '../lib/registration-dates.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { localDateTimeInstant } from '../lib/personal-calendar.js';
 
@@ -174,6 +180,11 @@ export function ClassDetailPage() {
   }, [staffPersonId, query.data]);
 
   const data = query.data;
+  const registrationDates = data?.registration.dates;
+  // Registration that opens later is open as far as staff are concerned.
+  const registrationSet =
+    data?.registration.windowState === 'open' ||
+    data?.registration.windowState === 'scheduled';
   const scheduledSession = choiceField(
     { name: 'occurrenceId', label: 'Session', required: true },
     session?.workspace.organizationId ?? '',
@@ -310,13 +321,18 @@ export function ClassDetailPage() {
           form: (
             <OperationForm
               compact
+              draftKey={JSON.stringify([
+                registrationSet,
+                data?.registration.audience,
+                registrationDates,
+              ])}
               fields={[
                 {
                   name: 'open',
                   label: 'Registration open',
                   required: true,
                   type: 'checkbox',
-                  initialValue: data?.registration.windowState === 'open',
+                  initialValue: registrationSet,
                 },
                 {
                   name: 'audience',
@@ -338,22 +354,41 @@ export function ClassDetailPage() {
                     { value: 'open', label: 'Anyone' },
                   ],
                 },
+                ...(registrationDates
+                  ? openDateFields({
+                      timeZone: registrationDates.timeZone,
+                      // Registration that closed starts over without dates.
+                      opensAt: registrationSet
+                        ? registrationDates.opensAt
+                        : null,
+                      closesAt: registrationSet
+                        ? registrationDates.closesAt
+                        : null,
+                    })
+                  : []),
               ]}
               submitLabel="Set registration"
-              onSubmit={async (values) =>
-                unwrap(
+              onSubmit={async (values) => {
+                const open = Boolean(values['open']);
+                const read =
+                  open && registrationDates
+                    ? readOpenDates(values, registrationDates.timeZone)
+                    : undefined;
+                if (read && 'error' in read) throw new Error(read.error);
+                return unwrap(
                   await api.POST('/api/v1/classes/{classId}/registration', {
                     params: { path: { classId } },
                     headers: apiHeaders(context),
                     body: {
-                      open: Boolean(values['open']),
+                      open,
                       audience: String(values['audience']) as
                         'enrolled' | 'invited' | 'open',
+                      ...(read ? { dates: read } : {}),
                       idempotencyKey: String(values['idempotencyKey']),
                     },
                   }),
-                )
-              }
+                );
+              }}
               refresh={[query.refetch]}
             />
           ),
@@ -766,9 +801,39 @@ export function ClassDetailPage() {
                   },
                   facts: [
                     {
-                      label: 'Window state',
-                      value: data.registration.windowState || 'Not configured',
+                      label: 'Registration',
+                      value:
+                        data.registration.windowState === 'open'
+                          ? 'Open'
+                          : data.registration.windowState === 'scheduled'
+                            ? 'Opens later'
+                            : 'Not open',
                     },
+                    ...(registrationDates?.opensAt &&
+                    opensLater(registrationDates)
+                      ? [
+                          {
+                            label: 'Registration opens',
+                            value: deadlineText(
+                              registrationDates.opensAt,
+                              registrationDates.timeZone,
+                            ),
+                          },
+                        ]
+                      : []),
+                    ...(registrationDates?.closesAt
+                      ? [
+                          {
+                            label: registrationSet
+                              ? 'Registration closes'
+                              : 'Registration closed',
+                            value: deadlineText(
+                              registrationDates.closesAt,
+                              registrationDates.timeZone,
+                            ),
+                          },
+                        ]
+                      : []),
                     {
                       label: 'Audience',
                       value: data.registration.audience || 'Not configured',

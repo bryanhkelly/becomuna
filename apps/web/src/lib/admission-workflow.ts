@@ -182,12 +182,17 @@ export function reviewItemKind(item: {
 }
 
 /** The applicant's next step, in the wording the family journey uses. */
-export function applicantNextStep(application: {
-  state: string;
-  decision: string | null;
-  offerState: string | null;
-}): string {
+export function applicantNextStep(
+  application: {
+    state: string;
+    decision: string | null;
+    offerState: string | null;
+  },
+  submissionOpen = true,
+): string {
   const { state, decision, offerState } = application;
+  if (state === 'draft' && !submissionOpen)
+    return 'You have not sent this application, and applications are not open now.';
   if (state === 'draft')
     return 'Your application is a draft. Answer any request from the school below, then submit it.';
   if (state === 'submitted')

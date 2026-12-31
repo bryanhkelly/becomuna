@@ -55580,6 +55580,82 @@
       "verbs": "Create the sessions of a weekly pattern",
       "history": "Immutable",
       "security": "No direct table access; written only through create_class_session_pattern."
+    },
+    "application_windows": {
+      "domain": "03 LMS and participation",
+      "meaning": "When a running program takes applications",
+      "introduced_by_forward": "0300-registration-deadlines.sql",
+      "columns": [
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "references": "deployments.id"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "opens_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "closes_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "1"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "application_windows_order_check",
+          "kind": "check",
+          "expression": "closes_at > opens_at"
+        },
+        {
+          "name": "application_windows_revision_check",
+          "kind": "check",
+          "expression": "revision > 0"
+        }
+      ],
+      "constraints": [
+        "Without a row, or without a date, that side has no limit"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "application_windows_updated_by_idx",
+          "columns": [
+            "updated_by"
+          ]
+        }
+      ],
+      "verbs": "Set the dates",
+      "history": "The current dates; every change is in the audit record",
+      "security": "No direct table access; staff who write enrollment set them, whoever may open the program reads them"
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -56061,6 +56137,7 @@
     "organization_announcements": "module",
     "message_templates": "module",
     "learner_class_positions": "module",
-    "class_session_patterns": "module"
+    "class_session_patterns": "module",
+    "application_windows": "module"
   }
 }

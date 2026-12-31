@@ -14,6 +14,7 @@ import type {
 import type { ComponentProps } from 'react';
 import { Link } from 'react-router-dom';
 import { formatDate } from '../lib/format.js';
+import { deadlineText, opensLater } from '../lib/registration-dates.js';
 import type { loadDeployment } from '../lib/learner-data.js';
 import { learningDestination } from '../lib/learning-destination.js';
 
@@ -46,7 +47,10 @@ export function programApplicationPage(
       },
     };
   const open = deployment.applicationsOpen;
-  const { timezone } = deployment;
+  const { applicationDates: dates } = deployment;
+  const timeZone = deployment.timezone || dates?.timeZone;
+  const day = (at: string | null | undefined) =>
+    formatDate(at, { ...(timeZone ? { timeZone } : {}), empty: 'Not set' });
   const classes = deployment.classes.filter((item) => item.state === 'active');
   return {
     frameId: 'main-content',
@@ -67,21 +71,39 @@ export function programApplicationPage(
         subtitle: 'Apply first. Once you are admitted, you choose a class.',
         status: open
           ? { label: 'Applications open', tone: 'success' }
-          : { label: 'Applications closed', tone: 'neutral' },
+          : {
+              label: opensLater(deployment.applicationDates)
+                ? 'Applications not open yet'
+                : 'Applications closed',
+              tone: 'neutral',
+            },
         availability: [
+          ...(dates?.opensAt && opensLater(dates)
+            ? [
+                {
+                  label: 'Applications open',
+                  value: deadlineText(dates.opensAt, dates.timeZone),
+                },
+              ]
+            : []),
+          ...(dates?.closesAt
+            ? [
+                {
+                  label:
+                    open || opensLater(dates)
+                      ? 'Applications close'
+                      : 'Applications closed',
+                  value: deadlineText(dates.closesAt, dates.timeZone),
+                },
+              ]
+            : []),
           {
             label: 'Starts',
-            value: formatDate(deployment.startsAt, {
-              timeZone: timezone,
-              empty: 'Not set',
-            }),
+            value: day(deployment.startsAt),
           },
           {
             label: 'Ends',
-            value: formatDate(deployment.endsAt, {
-              timeZone: timezone,
-              empty: 'Not set',
-            }),
+            value: day(deployment.endsAt),
           },
           { label: 'Classes', value: classes.length },
         ],
