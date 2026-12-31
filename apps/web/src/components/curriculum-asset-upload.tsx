@@ -122,7 +122,7 @@ export function CurriculumAssetUpload({
           Cancel upload
         </Button>
       ) : null}
-      {!context.operationId ? <p>Choose a workspace first.</p> : null}
+      {!context.operationId ? <p>Choose a school or program first.</p> : null}
       {assetId ? (
         <Notice tone="success" announcement="polite">
           Asset activated. Grant content rights separately before use.

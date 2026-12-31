@@ -197,7 +197,8 @@ void test('a recoverable form comes back after its tab closed, without private f
   assert.ok(storage.getItem(key));
   fireEvent.click(second.getByRole('button', { name: 'Save record' }));
   await second.findByText('Changes saved.');
-  assert.equal(storage.getItem(key), null);
+  // The draft goes in an effect that may run just after the message appears.
+  await waitFor(() => assert.equal(storage.getItem(key), null));
   second.unmount();
 
   // Choosing to leave without saving gives the draft up.

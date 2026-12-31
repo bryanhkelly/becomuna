@@ -104,7 +104,7 @@ export function CurriculumPackageImport({
         disabled={!operationId || checking || command.pending}
         onFileChange={(selected) => void choose(selected)}
       />
-      {!operationId ? <p>Choose a workspace first.</p> : null}
+      {!operationId ? <p>Choose a school or program first.</p> : null}
       {checking ? <Spinner label="Checking the package." /> : null}
       {error ? (
         <Notice tone="danger" announcement="assertive">

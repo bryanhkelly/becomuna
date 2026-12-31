@@ -17,6 +17,7 @@ import {
   importCurriculumPackage,
   type CurriculumPlanCheck,
 } from '../src/lib/curriculum-plan-import.js';
+import { curriculumSchoolNeeded } from '../src/lib/curriculum-school.js';
 import { listZip } from '../src/lib/zip-reader.js';
 
 const dom = installTestDom();
@@ -275,4 +276,10 @@ void test('teachers see how the lessons spread over sessions', () => {
   assert.ok(view.getByText('Session plan: On site'));
   assert.ok(view.getByText('60 minutes · Read the Air Quality Index'));
   assert.equal(view.queryByText(/Self-paced/), null);
+});
+
+void test('writing curriculum says which school or program is missing', () => {
+  assert.equal(curriculumSchoolNeeded('one', 0), undefined);
+  assert.match(curriculumSchoolNeeded('', 2) ?? '', /Choose one/);
+  assert.match(curriculumSchoolNeeded('', 0) ?? '', /add an operation/);
 });

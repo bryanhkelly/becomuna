@@ -9,6 +9,7 @@ import { OperationForm } from '../components/operation-form';
 import { choiceField } from '../components/record-choice.js';
 import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
+import { curriculumSchoolNeeded } from '../lib/curriculum-school.js';
 import { curriculumPath } from '../lib/organization-curriculum.js';
 
 export function CurriculumPage() {
@@ -18,14 +19,18 @@ export function CurriculumPage() {
 
 function CurriculumWorkspace() {
   const { context, configured, client: api } = useApiContext();
+  const { operations } = useSession();
   const [assetId, setAssetId] = useState('');
-  if (!configured)
+  const unavailable = configured
+    ? curriculumSchoolNeeded(context.operationId, operations.length)
+    : 'Sign in to work on curriculum.';
+  if (unavailable)
     return (
       <CurriculumLibraryView
         frameId="main-content"
         title="Create curriculum"
         subtitle="Upload its files, set their rights and write the draft. Review, publishing and use in classes happen on the curriculum itself."
-        unavailable="Sign in to work on curriculum."
+        unavailable={unavailable}
       />
     );
 
