@@ -27,7 +27,7 @@ Session attendance rules (migration `0292-session-staff-attendance`, a provision
 - A teacher, instructor or facilitator on a session's staff records and corrects its attendance while they are assigned to the class, until four days (96 hours) after the session ends. An assistant does not.
 - A registrar, an administrator or the site's leader may correct it at any time.
 - Nobody records their own attendance.
-- A facilitated session still needs its exact run and a reason for each entry. The page offers the last reason again for the next learner.
+- A facilitated session still needs its exact run and a reason for each entry. The reason is to be removed.
 
 Front desk rules:
 

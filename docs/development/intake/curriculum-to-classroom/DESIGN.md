@@ -243,7 +243,7 @@ The rule: a teacher, instructor or facilitator **on the staff of that session** 
 - It covers that session's attendance only, not a school's official daily attendance, which stays with the office.
 - An assistant, tutor or grader does not record it.
 - Corrections keep the earlier entry. The deadline is 96 hours after the session ends. After it, only a registrar, administrator or site leader corrects it.
-- Room presence, supervision and pickup rules do not change. A `facilitated` class still needs its approved facilitator checked in and a stated reason for each entry. The reason should become one per session, not one per learner.
+- Room presence, supervision and pickup rules do not change. A `facilitated` class still needs its approved facilitator checked in. No entry needs a reason (reported on 2026-12-31 as the owner's correction; today's version still asks for one).
 - Completion stays with a teacher, registrar or administrator.
 
 ## 9. What a teacher can change

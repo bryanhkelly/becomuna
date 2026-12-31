@@ -8,11 +8,31 @@ Migration `0292-session-staff-attendance` (a provisional number, release first) 
 
 - A teacher, instructor or facilitator on a session's staff records and corrects its attendance with only their own role, while they are assigned to the class, until 96 hours after the session ends. One function decides this for every attendance read and command, the Work list included.
 - A registrar, an administrator or the site's leader corrects it at any time. Nobody records their own.
-- A facilitated session still needs its exact run and a reason for each entry. The session page offers the last reason again for the next learner.
+- A facilitated session still needs its exact run. In this version it also needs a reason for each entry, which is to go: see [Where the rules come from](#where-the-rules-come-from).
 - `GET /api/v1/class-sessions/{occurrenceId}` reads one session for the people on its staff.
 - "Add a supplement" is off the curriculum page until teacher additions are built. It saved only a title that no screen showed. The operation stays.
 
-`fixtures/instruction_delivery.sql` is deleted. `support/delivery.ts` does its work through the API: real roles, rooms, classes, approved room supervisors, the device policy and pickup collectors. `instruction-delivery.test.ts` now writes nothing directly either: it had also inserted a custody hold and a birth date. The office and the teacher are now separate people, as they are in a school.
+`fixtures/instruction_delivery.sql` is deleted. `support/delivery.ts` does its work through the API: real roles, rooms, classes, approved room supervisors, the device policy and pickup collectors. `instruction-delivery.test.ts` now writes nothing directly either: it had also inserted a custody hold and a birth date. The office and the teacher are now separate people, as they are in a school. The only other user of the file was `run_scenarios.py`, for the classroom rehearsal media scenario, which now makes the role and room it needs.
+
+## Where the rules come from
+
+| Rule                                                         | Source                                                                                                                                                                                                                                |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The session's staff record it with no grant for each learner | Section 8 of the design, approved by the product owner on 2026-12-31: "approved, start with the attendance fix". Earlier the owner wrote "yes, room facilitators take attendance"                                                     |
+| Four days to correct                                         | The product owner on 2026-12-31: "should be 4 days. what about something happening on friday". It is counted as 96 hours from the end, so a Friday class closes at the same time on Tuesday                                           |
+| The office corrects afterwards                               | Section 8 of the approved design                                                                                                                                                                                                      |
+| Nobody records their own                                     | Not stated by the owner. Added here as a safeguard                                                                                                                                                                                    |
+| A reason for each entry                                      | An existing rule, kept by the design. The integration coordinator reports that the owner has since said no entry needs a reason, facilitated sessions included. The coordinator removes it when combining this with Classroom Connect |
+
+## What the wider role allows
+
+`room_facilitator` gains `manage_delivery`. Where the role exists, the migration adds one `role_permissions` row. It changes no person's role assignment, but everyone who holds the role gets the permission. Every database function that checks it also asks for a place on that session's or class's staff, so with it a facilitator can, only where they are on the staff:
+
+- open, run and finish the session, plan and release its activities, rehearse it, and use its conversation;
+- record and read its attendance, and join its online meeting;
+- manage the class's study groups and see their meetings on the calendar.
+
+It does not let them schedule or cancel sessions, reserve rooms or assign staff, which need `write_catalog`, or lead class discussions and messages, which need a teacher or instructor.
 
 ## What the fixture was hiding
 
