@@ -17,7 +17,7 @@ Migrations 0292 to 0300 and their application code, integrated on one revision w
 
 ## Remaining work
 
-- 0300 is release first: it goes to primary after its API release is live.
+- None. 0300 was applied after its API release was live; see [release seven](2026-12-31-release-seven.md).
 
 ## References
 
