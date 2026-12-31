@@ -34,7 +34,7 @@ Date: 2026-12-31. The product owner asked whether the plan format holds everythi
 ## Remaining work
 
 - The coordinator applies `0285` to primary before the API release that uses it.
-- Other areas still have tests that build their own data. They follow one area at a time.
+- Other areas follow in [test setup through the API](2026-12-31-test-setup-through-the-api.md).
 
 ## References
 
