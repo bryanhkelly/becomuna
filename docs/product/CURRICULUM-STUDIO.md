@@ -49,6 +49,8 @@ Migration `0180-curriculum-plan-import` and four Programs operations implement a
 - `loadCurriculumPlanContent` links a batch of up to 20 planned files (200 MiB in all) to every activity the plan places them in, all or nothing, after checking stored bytes and rights. A file loads when its kind and stored type can be delivered and every planned activity can hold that kind.
 - `getCurriculumPlanImport` and `listCurriculumPlanImports` read back courses, delivery requirements and the state of each planned item: planned, loaded, rights not current, or missing from a lesson. Loaded is not editorial approval.
 
+An imported course is reviewed and published with its import, for the exact content shown. The course's own page does the same from Record a review and Publish.
+
 Migration `0182-curriculum-plan-release` adds readiness, review and publication:
 
 - A course is **ready** when every delivery plan's required content is loaded, placed in its lessons and rights-current, and the rights to the plan are current. Missing optional content does not block it. The read lists what blocks each course.

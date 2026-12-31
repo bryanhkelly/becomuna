@@ -63,6 +63,39 @@ export function canDiscard(plan: CurriculumPlanImport) {
 }
 
 export type ImportedCourse = CurriculumPlanImport['courses'][number];
+
+/** The import a draft version came from, looking at the newest import first.
+ * A version written by hand has none. */
+export async function importedCourseOf(
+  client: Client,
+  headers: OrganizationHeaders,
+  {
+    operationId,
+    courseVersionId,
+    signal,
+  }: { operationId: string; courseVersionId: string; signal?: AbortSignal },
+): Promise<{ importId: string; course: ImportedCourse } | null> {
+  const options = { headers, ...(signal ? { signal } : {}) };
+  const { items } = unwrap(
+    await client.GET('/api/v1/curriculum/plan-imports', {
+      ...options,
+      params: { query: { operationId } },
+    }),
+  );
+  for (const { importId } of items) {
+    const { courses } = unwrap(
+      await client.GET('/api/v1/curriculum/plan-imports/{importId}', {
+        ...options,
+        params: { path: { importId }, query: { operationId } },
+      }),
+    );
+    const course = courses.find(
+      (item) => item.courseVersionId === courseVersionId,
+    );
+    if (course) return { importId, course };
+  }
+  return null;
+}
 type Blocker = ImportedCourse['release']['blockers'][number];
 
 /** What must change before a course can be approved, in the author's words. */
