@@ -14,6 +14,7 @@ Date: 2026-12-31. Base revision `b9fdba121`.
 - Full browser suite at `34f1b7281`: 10 personas, 60 destinations, 222 persona-route checks.
 - All database scenarios passed on the merged chain of 280 migrations.
 - Web 742 and API 495 unit tests, lint, type checks, `migrations:check`, `docs:check`, `db:verify`, `architecture:check` and `features:check` passed.
+- GitHub's `verify` failed on `1fd25bca9` at `db:apply`: `verify_schema.py` lists every approved partial index, and the two that `0278-related-records-and-history` adds to `audit_events` were missing from it. The database was right and the list is now complete. The steps the failure skipped passed locally on the corrected tree: reporting, graduation candidate, migration and seed, catalog equivalence, build, renderer, PDF, foundation and smoke.
 
 ## Remaining work
 
