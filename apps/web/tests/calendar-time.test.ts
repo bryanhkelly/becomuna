@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
-import { scheduledTimes, timeThere } from '../src/lib/calendar-span.js';
+import {
+  inStartOrder,
+  scheduledTimes,
+  timeThere,
+} from '../src/lib/calendar-span.js';
 import {
   addDays,
   clockAt,
@@ -283,5 +287,41 @@ void test("an organization event sits on the reader's day and says the time ther
   assert.match(
     plain(entry.description)!,
     /Jan 18, 2027, 10:00 PM – 12:30 AM Los Angeles time$/,
+  );
+});
+
+void test('a closed day is the day where it was declared, for every reader', () => {
+  const day = (startsAt: string, endsAt: string) =>
+    scheduledTimes(startsAt, endsAt, 'all-day', 'America/Los_Angeles');
+  for (const zone of ['Pacific/Honolulu', 'America/New_York', 'Asia/Tokyo']) {
+    reader(zone);
+    assert.deepEqual(day('2027-01-19T08:00:00Z', '2027-01-20T08:00:00Z'), {
+      date: '2027-01-19',
+      timeLabel: 'All day',
+    });
+    // Three days, over the start of daylight saving time.
+    assert.deepEqual(day('2027-03-13T08:00:00Z', '2027-03-16T07:00:00Z'), {
+      date: '2027-03-13',
+      timeLabel: 'All day',
+      endDate: '2027-03-15',
+    });
+  }
+});
+
+void test('class sessions are listed in the order they happen', () => {
+  const at = (startsAt: string | null) => ({ startsAt });
+  assert.deepEqual(
+    inStartOrder([
+      at(null),
+      at('2027-01-19T02:00:00.000Z'),
+      at('2026-12-31T18:00:00-08:00'),
+      at('2027-01-01T01:00:00.000Z'),
+    ]).map((item) => item.startsAt),
+    [
+      '2027-01-01T01:00:00.000Z',
+      '2026-12-31T18:00:00-08:00',
+      '2027-01-19T02:00:00.000Z',
+      null,
+    ],
   );
 });

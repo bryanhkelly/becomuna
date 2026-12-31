@@ -278,7 +278,7 @@ export function OrganizationEventPage() {
                   dateStyle: 'full',
                 }),
               },
-              { label: 'Time zone', value: event.timezone },
+              { label: 'Time zone', value: timeZoneLabel(event.timezone) },
               ...(series.data
                 ? [
                     {

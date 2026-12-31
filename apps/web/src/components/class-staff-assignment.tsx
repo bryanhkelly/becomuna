@@ -11,6 +11,7 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { OperationForm, formText } from './operation-form.js';
 import { OperationReceipt } from './operation-receipt.js';
 import { personField } from './record-selectors.js';
+import { timeZoneLabel } from '../lib/calendar-time.js';
 import { localDateTimeInstant } from '../lib/personal-calendar.js';
 
 /** The Class Administration staffing slot owns one governed assignment command. */
@@ -18,10 +19,13 @@ export function ClassStaffAssignment({
   classId,
   handoffPersonId,
   refresh,
+  timeZone,
 }: {
   classId: string;
   handoffPersonId: string;
   refresh: () => Promise<void>;
+  /** The clock of the place the class is in. */
+  timeZone: string;
 }) {
   const { client: api, context, session, scopeKey } = useScopedSdk();
   const personPageOrganization = usePersonPageOrganization();
@@ -113,6 +117,7 @@ export function ClassStaffAssignment({
             label: 'Valid from',
             required: true,
             type: 'datetime-local',
+            description: `In ${timeZoneLabel(timeZone)}.`,
           },
           {
             name: 'validTo',
@@ -138,9 +143,12 @@ export function ClassStaffAssignment({
                   | 'tutor'
                   | 'assistant'
                   | 'grader',
-                validFrom: localDateTimeInstant(formText(values['validFrom'])),
+                validFrom: localDateTimeInstant(
+                  formText(values['validFrom']),
+                  timeZone,
+                ),
                 validTo: formText(values['validTo'])
-                  ? localDateTimeInstant(formText(values['validTo']))
+                  ? localDateTimeInstant(formText(values['validTo']), timeZone)
                   : null,
               },
             }),

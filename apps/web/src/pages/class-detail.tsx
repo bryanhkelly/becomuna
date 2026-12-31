@@ -1,3 +1,4 @@
+import { inStartOrder } from '../lib/calendar-span.js';
 import { timeZoneLabel, workspaceTimeZone } from '../lib/calendar-time.js';
 import { usePersonPageOrganization } from '../lib/person-names.js';
 import { useAddressName } from '../lib/use-address-name.js';
@@ -325,6 +326,7 @@ export function ClassDetailPage() {
             <ClassStaffAssignment
               classId={classId}
               handoffPersonId={staffPersonId}
+              timeZone={placeZone}
               refresh={query.refetch}
             />
           ),
@@ -820,21 +822,23 @@ export function ClassDetailPage() {
                         }
                       : {}),
                     empty: { title: 'No scheduled occurrences' },
-                    rows: (data.schedule?.items ?? []).map((row) => ({
-                      id: row.id,
-                      name: row.title || 'Class session',
-                      ...(instructional
-                        ? { href: classOccurrenceLink(row.id).href }
-                        : {}),
-                      status: { label: row.state, tone: 'neutral' as const },
-                      planned: row.startsAt
-                        ? `${formatDateTime(row.startsAt, { timeZone: placeZone })} to ${row.endsAt ? formatDateTime(row.endsAt, { timeZone: placeZone }) : 'unspecified'}`
-                        : 'Not scheduled',
-                      actual: row.actualStart
-                        ? `${formatDateTime(row.actualStart, { timeZone: placeZone })}${row.actualEnd ? ` to ${formatDateTime(row.actualEnd, { timeZone: placeZone })}` : ''}`
-                        : 'Not started',
-                      occurrence: row.id,
-                    })),
+                    rows: inStartOrder(data.schedule?.items ?? []).map(
+                      (row) => ({
+                        id: row.id,
+                        name: row.title || 'Class session',
+                        ...(instructional
+                          ? { href: classOccurrenceLink(row.id).href }
+                          : {}),
+                        status: { label: row.state, tone: 'neutral' as const },
+                        planned: row.startsAt
+                          ? `${formatDateTime(row.startsAt, { timeZone: placeZone })} to ${row.endsAt ? formatDateTime(row.endsAt, { timeZone: placeZone }) : 'unspecified'}`
+                          : 'Not scheduled',
+                        actual: row.actualStart
+                          ? `${formatDateTime(row.actualStart, { timeZone: placeZone })}${row.actualEnd ? ` to ${formatDateTime(row.actualEnd, { timeZone: placeZone })}` : ''}`
+                          : 'Not started',
+                        occurrence: row.id,
+                      }),
+                    ),
                   },
                   tracks: {
                     description:

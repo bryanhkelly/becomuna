@@ -40,6 +40,15 @@ export function timeThere(
   return `${label}${endsAt > startsAt ? ` – ${formatTime(endsAt, { timeZone })}` : ''} ${timeZoneLabel(timeZone)}`;
 }
 
+/** Sessions in the order they happen; those without a time come last. */
+export function inStartOrder<T extends { startsAt: string | null }>(
+  items: readonly T[],
+): T[] {
+  const at = (item: T) =>
+    item.startsAt ? Date.parse(item.startsAt) : Number.MAX_SAFE_INTEGER;
+  return [...items].sort((a, b) => at(a) - at(b));
+}
+
 /** Where a calendar shows an occurrence: the reader's day, clock and grid place. */
 export function scheduledTimes(
   startsAt: string,
@@ -54,8 +63,14 @@ export function scheduledTimes(
   endMinute?: number;
   there?: string;
 } {
+  // A whole day is the day where it was declared, wherever the reader is.
+  if (kind === 'all-day') {
+    const zone = timeZone ?? undefined;
+    const date = clockAt(startsAt, zone).date;
+    const { endDate } = multiDaySpan(startsAt, endsAt, zone) ?? {};
+    return { date, timeLabel: 'All day', ...(endDate ? { endDate } : {}) };
+  }
   const start = clockAt(startsAt);
-  if (kind === 'all-day') return { date: start.date, timeLabel: 'All day' };
   const there = timeThere(startsAt, endsAt, timeZone);
   const elsewhere = there ? { there } : {};
   if (kind === 'due')
