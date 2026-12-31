@@ -1,0 +1,24 @@
+# Release nine: the first program, how people join, documents and course versions
+
+Migrations 0313 to 0315 and their application code, integrated on one revision. The slices have their own entries; this one records the integration.
+
+## Meaningful changes
+
+- Three branches written side by side are one release: the first program from registration to certificate (0313), registration policies and program invitations (0314), documents, files on messages and the next version of a course (0315).
+- Registration and program pages show when and where a class meets and also how someone joins the program. Both slices changed the same pages; each class in a program that takes applications keeps its dates.
+- No function is replaced by more than one of the three migrations, and none changes an existing row, except the currency USD, which 0313 adds where it is missing.
+
+## Verification
+
+- Typecheck, contract, SDK, schema, migration, architecture, documentation and Brentwood checks pass on the integrated revision.
+
+## Remaining work
+
+- Apply 0313 to 0315 to primary after this release is live.
+- My Learning, the work list and the approved Brentwood pages follow in the next release.
+
+## References
+
+- [The first program without gaps](2026-12-31-first-program-gaps.md)
+- [How people get into a program](2026-12-31-registration-policies.md)
+- [Documents and course versions](2026-12-31-documents-and-course-versions.md)
