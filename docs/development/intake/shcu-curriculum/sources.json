@@ -1,0 +1,243 @@
+{
+  "searchedOn": "2026-12-31",
+  "note": "Found by web search. pageRead is false where nobody has opened the page, so treat its title, contents and terms as unconfirmed.",
+  "sources": [
+    {
+      "id": "cdc-kickstart",
+      "topics": ["diabetes"],
+      "type": "video",
+      "title": "Diabetes Kickstart video series",
+      "publisher": "CDC",
+      "url": "https://www.cdc.gov/diabetes/diabetes-tv/diabetes-kickstart.html",
+      "useFor": "Short videos on healthy eating and monitoring.",
+      "reuse": "Not confirmed. Federal source; check the page and any third-party images.",
+      "pageRead": false,
+      "access": "The site refused an automated request on 2026-12-31. A person must open this page."
+    },
+    {
+      "id": "cdc-kickstart-handouts",
+      "topics": ["diabetes"],
+      "type": "document",
+      "title": "Diabetes Kickstart handouts",
+      "publisher": "CDC",
+      "url": "https://cdc.gov/diabetes/diabetes-tv/kickstart-handouts.html",
+      "useFor": "Handouts that go with the Kickstart videos.",
+      "reuse": "Not confirmed. Federal source; check the page and any third-party images.",
+      "pageRead": false,
+      "access": "The site refused an automated request on 2026-12-31. A person must open this page."
+    },
+    {
+      "id": "cdc-dsmes-tools",
+      "topics": ["diabetes"],
+      "type": "document",
+      "title": "DSMES Health Literacy Tool: Tools for Learning",
+      "publisher": "CDC",
+      "url": "https://www.cdc.gov/diabetes-toolkit/php/health-literacy-tool/tools-for-learning.html",
+      "useFor": "Writing diabetes material in plain language.",
+      "reuse": "Not confirmed. Federal source; check the page and any third-party images.",
+      "pageRead": false,
+      "access": "The site refused an automated request on 2026-12-31. A person must open this page."
+    },
+    {
+      "id": "cdc-road-to-health",
+      "topics": ["diabetes"],
+      "type": "document",
+      "title": "Road to Health Toolkit",
+      "publisher": "CDC",
+      "url": "https://www.cdc.gov/diabetes/php/toolkits/road-to-health.html",
+      "useFor": "Facilitation ideas. Check whether it covers prevention rather than management.",
+      "reuse": "Not confirmed. Federal source; check the page and any third-party images.",
+      "pageRead": false,
+      "access": "The site refused an automated request on 2026-12-31. A person must open this page."
+    },
+    {
+      "id": "cdc-reuse",
+      "topics": ["diabetes"],
+      "type": "policy",
+      "title": "Use of Agency Materials",
+      "publisher": "CDC",
+      "url": "https://cdc.gov/other/agencymaterials.html",
+      "useFor": "Reuse terms for CDC material.",
+      "reuse": "Search summary, partly from a mirror: most content is public domain, credit is required, content may not be altered, and the logo is excluded.",
+      "pageRead": false,
+      "access": "The site refused an automated request on 2026-12-31. A person must open this page."
+    },
+    {
+      "id": "fema-cert-ig",
+      "topics": ["emergency"],
+      "type": "document",
+      "title": "CERT Basic Training Instructor Guide, 2019",
+      "publisher": "FEMA",
+      "url": "https://www.ready.gov/sites/default/files/2019.CERT_.Basic_.IG_.FINAL_.508c.pdf",
+      "useFor": "Background on fire safety and utility controls (unit 6), household preparedness (unit 1) and team roles (unit 2).",
+      "reuse": "Opened 2026-12-31. A text search of the guide found no reuse licence for the guide itself; it tells instructors to obtain releases for copyrighted materials they add. Ask FEMA or link only.",
+      "pageRead": true
+    },
+    {
+      "id": "fema-ttt",
+      "topics": ["emergency"],
+      "type": "document",
+      "title": "CERT Train-the-Trainer, FA P-2061, August 2019",
+      "publisher": "FEMA",
+      "url": "https://pueblo.gpo.gov/Publications/pdfs/FA-P-2061.pdf",
+      "useFor": "How to teach adults and run practice teaching.",
+      "reuse": "Not confirmed. Federal source; check the page and any third-party images.",
+      "pageRead": false
+    },
+    {
+      "id": "fema-cert-videos",
+      "topics": ["emergency"],
+      "type": "video",
+      "title": "CERT training videos (2012 archive list)",
+      "publisher": "FEMA",
+      "url": "https://webarchive.library.unt.edu/web/20121007013208/http://www.citizencorps.gov/cert/videos",
+      "useFor": "The 2019 instructor guide recommends Fire Safety: The CERT Member’s Role (18 minutes), CERT Training: Safety in the Post-Disaster Environment (32), CERT Training: Disaster Psychology (43) and CERT Triage: Handling Mass Casualty Situations (23), and gives www.fema.gov/cert as the download page. This link is a 2012 archive.",
+      "reuse": "Not confirmed. Federal source; check the page and any third-party images.",
+      "pageRead": false
+    },
+    {
+      "id": "epa-sensor-education",
+      "topics": ["air", "after-school", "summer"],
+      "type": "document",
+      "title": "Educational resources related to air sensor technology",
+      "publisher": "EPA",
+      "url": "https://www.epa.gov/air-sensor-toolbox/educational-resources-related-air-sensor-technology",
+      "useFor": "Lesson plans for grades K-5, 3-8 and 6 and up.",
+      "reuse": "Not confirmed. Federal source; check the page and any third-party images.",
+      "pageRead": false
+    },
+    {
+      "id": "epa-wildfires",
+      "topics": ["air"],
+      "type": "document",
+      "title": "Wildfires and Indoor Air Quality",
+      "publisher": "EPA",
+      "url": "https://epa.gov/emergencies-iaq/wildfires-and-indoor-air-quality-iaq",
+      "useFor": "Smoke days and cleaner indoor air.",
+      "reuse": "Not confirmed. Federal source; check the page and any third-party images.",
+      "pageRead": false
+    },
+    {
+      "id": "epa-diy-infographic",
+      "topics": ["air"],
+      "type": "document",
+      "title": "DIY Air Cleaner to Reduce Wildfire Smoke Indoors",
+      "publisher": "EPA",
+      "url": "https://epa.gov/indoor-air-quality-iaq/diy-air-cleaner-reduce-wildfire-smoke-indoors-infographic",
+      "useFor": "Box-fan air cleaner demonstration, with its fan safety advice.",
+      "reuse": "Not confirmed. Federal source; check the page and any third-party images.",
+      "pageRead": false
+    },
+    {
+      "id": "epa-diy-video",
+      "topics": ["air"],
+      "type": "video",
+      "title": "EPA DIY air cleaner video",
+      "publisher": "EPA, as listed by the Virginia Department of Health",
+      "url": "https://www.youtube.com/watch?v=x8fcyfPhbjc",
+      "useFor": "Link from the smoke-day reading. Confirm the channel is EPA’s.",
+      "reuse": "Not confirmed.",
+      "pageRead": false
+    },
+    {
+      "id": "airnow-coco",
+      "topics": ["air", "after-school", "summer"],
+      "type": "video",
+      "title": "Why is Coco Red?",
+      "publisher": "AirNow",
+      "url": "https://www.airnow.gov/education/",
+      "useFor": "Air quality for younger children, in English and Spanish. The page address is a guess; confirm where the video lives.",
+      "reuse": "Not confirmed.",
+      "pageRead": false
+    },
+    {
+      "id": "fdic-mssb",
+      "topics": ["business"],
+      "type": "document",
+      "title": "Money Smart for Small Business",
+      "publisher": "FDIC and SBA",
+      "url": "https://www.fdic.gov/consumer-resource-center/money-smart-small-business",
+      "useFor": "13 modules, each with an instructor guide, participant guide and slides.",
+      "reuse": "Not confirmed. Federal source; check the page and any third-party images.",
+      "pageRead": false,
+      "access": "The site refused an automated request on 2026-12-31. A person must open this page."
+    },
+    {
+      "id": "gcf-ai",
+      "topics": ["ai"],
+      "type": "document",
+      "title": "The AI Revolution",
+      "publisher": "GCFGlobal",
+      "url": "https://edu.gcfglobal.org/en/the-ai-revolution",
+      "useFor": "Self-paced lessons and a quiz for beginners.",
+      "reuse": "Not confirmed.",
+      "pageRead": false
+    },
+    {
+      "id": "senior-planet-ai",
+      "topics": ["ai"],
+      "type": "document",
+      "title": "AI Guide for Older Adults",
+      "publisher": "Senior Planet from AARP",
+      "url": "https://cms.seniorplanet.org/wp-content/uploads/2024/11/AI-Guide-for-Older-Adults_Dig.pdf",
+      "useFor": "Plain-language explanations for older adults.",
+      "reuse": "Not confirmed. A related Senior Planet handout is copyrighted, so link only.",
+      "pageRead": false
+    },
+    {
+      "id": "mit-day-of-ai",
+      "topics": ["ai", "after-school", "summer"],
+      "type": "document",
+      "title": "Day of AI curriculum",
+      "publisher": "MIT RAISE",
+      "url": "https://raise.mit.edu/resources/",
+      "useFor": "K-12 lessons and slides on AI.",
+      "reuse": "Conflicting reports: CC BY-SA and CC BY-NC-SA 4.0.",
+      "pageRead": false
+    },
+    {
+      "id": "creative-computing",
+      "topics": ["after-school", "summer"],
+      "type": "document",
+      "title": "Creative Computing Curriculum",
+      "publisher": "Harvard Graduate School of Education",
+      "url": "https://creativecomputing.gse.harvard.edu/creative-computing-curriculum",
+      "useFor": "Scratch lessons for the coding sessions.",
+      "reuse": "Conflicting reports: CC BY-SA 4.0 and CC BY-NC-SA 4.0.",
+      "pageRead": false
+    },
+    {
+      "id": "nasa-planets",
+      "topics": ["after-school", "summer"],
+      "type": "document",
+      "title": "PLANETS out-of-school units",
+      "publisher": "Northern Arizona University, funded by NASA",
+      "url": "https://science.nasa.gov/sciact-team/planets/",
+      "useFor": "Space Hazards (grades 3-5), Water in Extreme Environments and Remote Sensing (grades 6-8), with educator guides and videos.",
+      "reuse": "Free to download; no licence found.",
+      "pageRead": false
+    },
+    {
+      "id": "nasa-living-working",
+      "topics": ["after-school", "summer"],
+      "type": "document",
+      "title": "Living and Working in Space module",
+      "publisher": "NASA",
+      "url": "https://www.nasa.gov/wp-content/uploads/2019/08/nosl-grc-ps-01984-living-working-module.pdf",
+      "useFor": "Out-of-school activities for the space sessions.",
+      "reuse": "Not confirmed. Federal source; check the page and any third-party images.",
+      "pageRead": false
+    },
+    {
+      "id": "nasa-first-woman",
+      "topics": ["summer"],
+      "type": "document",
+      "title": "First Woman Camp Book",
+      "publisher": "NASA",
+      "url": "https://nasa.gov/wp-content/uploads/2023/06/artemis-first-woman-camp-book-508.pdf",
+      "useFor": "Camp activities for summer week 1.",
+      "reuse": "Not confirmed. Federal source; check the page and any third-party images.",
+      "pageRead": false
+    }
+  ]
+}

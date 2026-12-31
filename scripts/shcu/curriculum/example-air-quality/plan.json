@@ -1,0 +1,119 @@
+{
+  "schemaVersion": "curriculum-plan/v1",
+  "packageKey": "example-air-quality",
+  "revision": 1,
+  "title": "Example: Air quality basics",
+  "modules": [
+    {
+      "key": "m1-know-your-air",
+      "title": "Know your air",
+      "lessonKeys": ["m1-l1-read-the-aqi", "m1-l2-smoke-day-plan"]
+    }
+  ],
+  "lessons": [
+    {
+      "key": "m1-l1-read-the-aqi",
+      "title": "Read the Air Quality Index",
+      "objectives": [
+        "Find today's Air Quality Index for a Hayward ZIP code",
+        "Explain what the index color means for one group that is more sensitive to air pollution"
+      ],
+      "assetKeys": ["m1-l1-reading", "m1-l1-worksheet", "m1-l1-video"],
+      "activities": [
+        {
+          "key": "read",
+          "title": "Read: What the index tells you",
+          "kind": "reading",
+          "assetKeys": ["m1-l1-reading"]
+        },
+        {
+          "key": "watch",
+          "title": "Watch: Air quality explainer",
+          "kind": "video",
+          "assetKeys": ["m1-l1-video"]
+        },
+        {
+          "key": "practice",
+          "title": "Practice: Check the air where you live",
+          "kind": "practice",
+          "assetKeys": ["m1-l1-worksheet"]
+        }
+      ]
+    },
+    {
+      "key": "m1-l2-smoke-day-plan",
+      "title": "Make a smoke-day plan",
+      "objectives": ["Write a one-page plan for a household on a smoky day"],
+      "assetKeys": ["m1-l2-plan-template"],
+      "activities": [
+        {
+          "key": "discuss",
+          "title": "Discuss: Who needs help first on a smoky day?",
+          "kind": "discussion",
+          "assetKeys": []
+        },
+        {
+          "key": "project",
+          "title": "Project: Our smoke-day plan",
+          "kind": "project",
+          "assetKeys": ["m1-l2-plan-template"]
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "key": "m1-l1-reading",
+      "title": "What the Air Quality Index tells you",
+      "kind": "reading"
+    },
+    {
+      "key": "m1-l1-video",
+      "title": "Air quality explainer video",
+      "kind": "video"
+    },
+    {
+      "key": "m1-l1-worksheet",
+      "title": "Check the air where you live",
+      "kind": "activity"
+    },
+    {
+      "key": "m1-l2-plan-template",
+      "title": "Household smoke-day plan",
+      "kind": "activity"
+    }
+  ],
+  "courses": [
+    {
+      "key": "air-quality-basics",
+      "title": "Example: Air quality basics",
+      "moduleKeys": ["m1-know-your-air"],
+      "deliveryPlans": [
+        {
+          "key": "onsite",
+          "mode": "onsite",
+          "sessions": [
+            {
+              "key": "s1",
+              "title": "Session 1: Read the air",
+              "minutes": 60,
+              "lessonKeys": ["m1-l1-read-the-aqi"]
+            },
+            {
+              "key": "s2",
+              "title": "Session 2: Plan for smoke",
+              "minutes": 60,
+              "lessonKeys": ["m1-l2-smoke-day-plan"]
+            }
+          ],
+          "requiredAssetKeys": [
+            "m1-l1-reading",
+            "m1-l1-worksheet",
+            "m1-l2-plan-template"
+          ],
+          "optionalAssetKeys": ["m1-l1-video"]
+        }
+      ]
+    }
+  ]
+}

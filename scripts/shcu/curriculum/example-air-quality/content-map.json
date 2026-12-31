@@ -1,0 +1,33 @@
+{
+  "packageKey": "example-air-quality",
+  "content": [
+    {
+      "assetKey": "m1-l1-reading",
+      "file": "content/m1-l1-reading.html",
+      "origin": "original",
+      "sourceIds": ["airnow-coco"],
+      "rights": "Written for SHCU. Links to the source; copies none of it."
+    },
+    {
+      "assetKey": "m1-l1-worksheet",
+      "file": "content/m1-l1-worksheet.html",
+      "origin": "original",
+      "sourceIds": [],
+      "rights": "Written for SHCU."
+    },
+    {
+      "assetKey": "m1-l1-video",
+      "file": null,
+      "origin": "third-party",
+      "sourceIds": ["airnow-coco"],
+      "rights": "Not cleared. Optional, so it does not block the course."
+    },
+    {
+      "assetKey": "m1-l2-plan-template",
+      "file": "content/m1-l2-plan-template.html",
+      "origin": "original",
+      "sourceIds": [],
+      "rights": "Written for SHCU."
+    }
+  ]
+}
