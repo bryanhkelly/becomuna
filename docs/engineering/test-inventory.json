@@ -1068,6 +1068,13 @@
       "note": "Earlier classes first on every way in, where a learner stands and who may read it; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/prior_learning.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Recognized learning in the pathway and behind a certificate, plans, pauses and what is kept on return, and who may read it; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/institution_time_zones.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1604,6 +1611,13 @@
       "rawWriteBaseline": 0,
       "ownHarness": false,
       "note": "A program from its author's setup to each learner's certificate, with progress and refusals."
+    },
+    {
+      "path": "apps/api/tests/integration/prior-learning.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "A learner asks to count earlier learning with a file, staff decide, a completed class counts in another program, a plan and a pause, a parent acting for a teenager, and refusals."
     },
     {
       "path": "apps/api/tests/integration/curriculum-refunds.test.ts",

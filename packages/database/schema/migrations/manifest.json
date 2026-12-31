@@ -3114,6 +3114,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0305-writing-help and recorded its artifact checksum",
       "skippedMessage": "skipped 0305-writing-help; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0306-prior-learning",
+      "sql": "0306-prior-learning.sql",
+      "modelSha256": "89fd04fc2f054587422d118c706306a0cb36eae2e25d830e4369264d46be70e3",
+      "schemaSha256": "62f28eaf36ab5d9a11428b224fa9315689fb9d4e7564535574f11c4bd1c9b942",
+      "artifact": "../forward/0306-prior-learning.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0306-prior-learning and recorded its artifact checksum",
+      "skippedMessage": "skipped 0306-prior-learning; recorded checksum matches the forward artifact"
     }
   ]
 }
