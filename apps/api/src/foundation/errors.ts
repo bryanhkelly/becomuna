@@ -97,6 +97,22 @@ const curriculumImportRefusals: [string, string][] = [
     'A later revision of this course is imported. Publish that one instead.',
   ],
   [
+    'this course comes from an imported plan',
+    'This course was imported from a plan. Import the next revision of its plan to make a new version.',
+  ],
+  [
+    'this course already has a draft',
+    'This course already has a draft. Finish that one first.',
+  ],
+  [
+    'this course has a later version',
+    'This course has a later version. Start the new one from that.',
+  ],
+  [
+    'this course has no code',
+    'This course has no course code, so it cannot get a new version.',
+  ],
+  [
     'this class has started its curriculum',
     'This class has already started its curriculum, so it keeps the version it uses.',
   ],
@@ -630,6 +646,22 @@ const programRefusals: readonly (readonly [string, string])[] = [
     'Choose a PDF, PNG, JPEG or WebP file up to 25 MB.',
   ],
   ['too many recognition files', 'Add up to 10 files.'],
+  [
+    'this conversation takes no files',
+    'Files can be sent only in an open private conversation between two adults.',
+  ],
+  [
+    'message file is not valid',
+    'Choose a PDF, PNG, JPEG or WebP file up to 25 MB.',
+  ],
+  [
+    'message files are not valid',
+    'A file is no longer ready to send. Choose it again.',
+  ],
+  [
+    'too many unsent message files',
+    'You added many files today without sending them. Try again tomorrow.',
+  ],
   [
     'plan is not valid',
     'Choose days from today on, for requirements still to do.',

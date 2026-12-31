@@ -404,6 +404,48 @@ void test(
       assert.equal(held?.mayChooseName, true);
       const code = held?.verificationCode ?? '';
 
+      // Staff who may list the award open its file, before the learner has and
+      // after. Its author, who holds no grant for the learner, does not.
+      const staffFile = (id = issuanceId) =>
+        client.GET('/api/v1/credential-issuances/{issuanceId}/file', {
+          params: { path: { issuanceId: id } },
+        });
+      const listedFor = async (
+        query: { personId: string } | { classId: string },
+      ) =>
+        (
+          await client.GET('/api/v1/me/documents', {
+            headers,
+            params: { query },
+          })
+        ).data?.items
+          .filter((item) => item.source === 'issued-credential')
+          .map((item) => [item.documentId, item.title]);
+      const award = [[issuanceId, 'Foundations of listening']];
+      const { personId } = learner;
+      as(issuer);
+      const early = await staffFile();
+      assert.equal(early.response.status, 200, JSON.stringify(early.error));
+      assert.equal(early.data?.contentType, 'application/pdf');
+      assert.match(
+        Buffer.from(early.data?.contentBase64 ?? '', 'base64').toString(
+          'latin1',
+        ),
+        /^%PDF[^]*\/Subtype\s*\/Image/,
+      );
+      assert.equal(early.response.headers.get('cache-control'), 'no-store');
+      assert.deepEqual(await listedFor({ personId }), award);
+      assert.deepEqual(await listedFor({ classId }), award);
+      for (const other of [author, learner]) {
+        as(other);
+        assert.equal((await staffFile()).response.status, 404);
+      }
+      as(author);
+      assert.deepEqual(await listedFor({ classId }), []);
+      api.credentials.replace('');
+      assert.equal((await staffFile()).response.status, 401);
+      as(learner);
+
       // The certificate keeps the logo it was issued with after the school
       // removes it.
       await api.signIn('staff-a');
@@ -422,6 +464,8 @@ void test(
       ).toString('latin1');
       assert.match(pdf, /^%PDF/);
       assert.match(pdf, /\/Subtype\s*\/Image/);
+      as(issuer);
+      assert.equal((await staffFile()).data?.sha256, file.data?.sha256);
 
       // Signed out, the code answers without naming the learner, and nothing
       // else about them is there.
@@ -483,6 +527,8 @@ void test(
         200,
         JSON.stringify(withdrawn.error),
       );
+      assert.equal((await staffFile()).response.status, 404);
+      assert.deepEqual(await listedFor({ personId }), []);
       const after = await check(code);
       assert.equal(after.data?.status, 'revoked');
       assert.equal(after.data?.recipientName, null);
@@ -606,6 +652,14 @@ void test(
         return (bits[0] ?? 0) >> 7 === 1;
       };
       const unnamed = await openBadge();
+      as(issuer);
+      const staffBadge = await staffFile(badgeId);
+      assert.equal(staffBadge.data?.contentType, 'image/svg+xml');
+      assert.doesNotMatch(
+        Buffer.from(staffBadge.data?.contentBase64 ?? '', 'base64').toString(),
+        /openbadges:credential/,
+      );
+      api.credentials.replace('');
       assert.equal(unnamed.name, 'Good listener');
       assert.equal(unnamed.credentialSubject.identifier, undefined);
       assert.doesNotMatch(JSON.stringify(unnamed), /Lena|Quill|example\.test"/);

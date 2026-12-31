@@ -1393,7 +1393,12 @@
         "reserveRecognitionFile",
         "finishRecognitionFile",
         "downloadRecognitionFile",
-        "removeRecognitionFile"
+        "removeRecognitionFile",
+        "downloadIssuedCredential",
+        "listMessageFiles",
+        "reserveMessageFile",
+        "finishMessageFile",
+        "downloadMessageFile"
       ],
       "dependency_ids": ["AUTH-01", "AUTH-05", "REL-01"],
       "consumers": [
@@ -1447,7 +1452,12 @@
           "reserveRecognitionFile",
           "finishRecognitionFile",
           "downloadRecognitionFile",
-          "removeRecognitionFile"
+          "removeRecognitionFile",
+          "downloadIssuedCredential",
+          "listMessageFiles",
+          "reserveMessageFile",
+          "finishMessageFile",
+          "downloadMessageFile"
         ]
       }
     },

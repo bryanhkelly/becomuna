@@ -105,10 +105,12 @@ import type { SiteMediaSigner } from './modules/launch/contracts.js';
 import { registerLaunchRoutes } from './modules/launch/routes.js';
 import { registerCurriculumPlanImportRoutes } from './modules/programs/curriculum-plan-import-routes.js';
 import { registerApplicationDocumentRoutes } from './modules/files/application-document-files.js';
+import { registerMessageFileRoutes } from './modules/files/message-files.js';
 import { registerRecognitionFileRoutes } from './modules/files/recognition-files.js';
 import { registerMyDocumentRoutes } from './modules/files/my-documents.js';
 import { registerLearnerRequestRoutes } from './modules/learning/learner-request-routes.js';
 import { registerMyLearningRoutes } from './modules/learning/my-learning-routes.js';
+import { registerCourseVersionRoutes } from './modules/programs/course-version-routes.js';
 import { registerLessonContentRoutes } from './modules/programs/lesson-content-routes.js';
 import { registerCoursePlannedWorkRoutes } from './modules/programs/planned-work-routes.js';
 import { registerAssessmentResultRoutes } from './modules/learning/assessment-result-routes.js';
@@ -813,6 +815,7 @@ export async function createApp(
   registerProgramSupportRoutes(app, database);
   registerApplicationReferenceRoutes(app, database);
   registerLessonContentRoutes(app, database);
+  registerCourseVersionRoutes(app, database);
   registerCoursePlannedWorkRoutes(app, database);
   registerClassPlannedWorkRoutes(app, database);
   registerAssessmentResultRoutes(app, database);
@@ -820,6 +823,7 @@ export async function createApp(
   registerMyLearningRoutes(app, database);
   registerApplicationDocumentRoutes(app, database, fileStorage, fileScanner);
   registerRecognitionFileRoutes(app, database, fileStorage, fileScanner);
+  registerMessageFileRoutes(app, database, fileStorage, fileScanner);
   registerMyDocumentRoutes(app, database);
   registerWritingHelpRoutes(
     app,

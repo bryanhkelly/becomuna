@@ -57582,6 +57582,97 @@
       "history": "Current plan only",
       "security": "No direct table access; the learner, whoever enrolls for them and enrollment staff through functions"
     },
+    "communication_message_files": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "A file sent in a private conversation between adults",
+      "introduced_by_forward": "0313-documents-and-course-versions.sql",
+      "columns": [
+        {
+          "name": "upload_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "references": "file_upload_intents.id"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "thread_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "communication_threads.id"
+        },
+        {
+          "name": "message_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "communication_messages.id"
+        },
+        {
+          "name": "file_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "scan_provider",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "scan_reference",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "scanned_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "communication_message_files_name_check",
+          "kind": "check",
+          "expression": "btrim(file_name) <> '' AND char_length(file_name) <= 255"
+        },
+        {
+          "name": "communication_message_files_scan_check",
+          "kind": "check",
+          "expression": "num_nonnulls(scan_provider, scan_reference, scanned_at) IN (0, 3)"
+        },
+        {
+          "name": "communication_message_files_sent_check",
+          "kind": "check",
+          "expression": "message_id IS NULL OR scanned_at IS NOT NULL"
+        }
+      ],
+      "constraints": [
+        "Only between two known adults, never about a child, and never a shared asset"
+      ],
+      "index_candidates": [],
+      "structured_indexes": [
+        {
+          "name": "communication_message_files_thread_idx",
+          "columns": [
+            "thread_id"
+          ]
+        },
+        {
+          "name": "communication_message_files_message_idx",
+          "columns": [
+            "message_id"
+          ]
+        }
+      ],
+      "verbs": "Add, send and open",
+      "history": "A sent file stays with its message",
+      "security": "No direct table access; read by those in the conversation"
+    },
     "lesson_objectives": {
       "domain": "02 Distribution and curriculum",
       "meaning": "What a learner can do after a lesson, one goal per row",

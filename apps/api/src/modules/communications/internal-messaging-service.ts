@@ -14,6 +14,7 @@ export type InboxPage = Page & { sessionRunId?: string };
 export type PostMessage = {
   body: string;
   replyToId?: string;
+  fileIds?: string[];
   idempotencyKey: string;
 };
 export type ThreadMark = { followUp?: boolean; unread?: boolean };
@@ -141,6 +142,12 @@ export function createInternalMessagingService(database: Database) {
           threadId,
           body.idempotencyKey,
         ]);
+        if (body.fileIds && !(await repository.takesMessageFiles(sql)))
+          throw new ApiError(
+            503,
+            'unavailable',
+            'Files cannot be sent yet. Try again later.',
+          );
         const result = await repository.postMessage(
           sql,
           [...context(principal), threadId],
@@ -148,6 +155,7 @@ export function createInternalMessagingService(database: Database) {
           deterministicId(['internal-message-sent', messageId]),
           body.body,
           body.replyToId ?? null,
+          body.fileIds,
         );
         return receipt(result.rows, messageId);
       });

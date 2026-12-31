@@ -1068,6 +1068,13 @@
       "note": "Course records change only in a draft and are not readable by the app role; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/documents_and_course_versions.sql",
+      "layer": "database_integrity",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Message files follow the ages known now and their message; the next version of a course starts only from its newest published one; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/program_pathways.sql",
       "layer": "database_function",
       "disposition": "keep",
@@ -1639,6 +1646,20 @@
       "rawWriteBaseline": 0,
       "ownHarness": false,
       "note": "Documents found from Documents, a person and a class; class staff, launch and owner access to files, with refusals."
+    },
+    {
+      "path": "apps/api/tests/integration/curriculum-revision.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "The next version of a course written by hand, what it keeps, the class that stays on the earlier one, and who is refused."
+    },
+    {
+      "path": "apps/api/tests/integration/message-files.test.ts",
+      "layer": "business_workflow",
+      "rawWriteBaseline": 0,
+      "ownHarness": false,
+      "note": "Files between two adults in a private conversation; outsiders and conversations with a learner under 18 are refused."
     },
     {
       "path": "apps/api/tests/integration/teaching-follow-up.test.ts",

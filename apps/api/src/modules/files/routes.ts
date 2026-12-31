@@ -99,6 +99,28 @@ const params = {
   properties: { operationId: uuidSchema, uploadId: uuidSchema },
 } as const;
 
+const awardFile = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'issuanceId',
+    'filename',
+    'contentType',
+    'sha256',
+    'contentBase64',
+  ],
+  properties: {
+    issuanceId: uuidSchema,
+    filename: { type: 'string' },
+    contentType: {
+      type: 'string',
+      enum: ['application/pdf', 'image/svg+xml'],
+    },
+    sha256: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+    contentBase64: { type: 'string' },
+  },
+} as const;
+
 export function registerFileUploadRoutes(
   server: FastifyInstance,
   database: Database,
@@ -141,27 +163,7 @@ export function registerFileUploadRoutes(
           },
         },
         response: {
-          200: {
-            type: 'object',
-            additionalProperties: false,
-            required: [
-              'issuanceId',
-              'filename',
-              'contentType',
-              'sha256',
-              'contentBase64',
-            ],
-            properties: {
-              issuanceId: uuidSchema,
-              filename: { type: 'string' },
-              contentType: {
-                type: 'string',
-                enum: ['application/pdf', 'image/svg+xml'],
-              },
-              sha256: { type: 'string', pattern: '^[a-f0-9]{64}$' },
-              contentBase64: { type: 'string' },
-            },
-          },
+          200: awardFile,
           ...errors,
         },
       },
@@ -175,6 +177,34 @@ export function registerFileUploadRoutes(
         issuanceId,
         request.query.operationId,
         request.query.learnerId,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/credential-issuances/:issuanceId/file',
+    {
+      schema: {
+        operationId: 'downloadIssuedCredential',
+        tags: ['Files'],
+        summary: 'Open the file of an issued certificate or badge',
+        description:
+          'The certificate or badge as its learner gets it, for staff who may list it: those who issue or revoke credentials of the class or program and hold a grant for the learner. One that was revoked, replaced or has expired is not found. A badge comes without the credential signed for its learner.',
+        security,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['issuanceId'],
+          properties: { issuanceId: uuidSchema },
+        },
+        response: { 200: awardFile, ...errors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return awards.downloadIssued(
+        bearerCredential(request.headers.authorization),
+        request.params.issuanceId.toLowerCase(),
       );
     },
   );

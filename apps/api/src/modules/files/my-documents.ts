@@ -37,6 +37,8 @@ const documentSources = [
   'student-work',
   'site-document',
   'uploaded-document',
+  'issued-credential',
+  'course-plan-file',
 ] as const;
 
 interface MyDocumentRow {
@@ -113,7 +115,7 @@ const documentProjection = recordSchemaOf({
   recordId: {
     ...uuidSchema,
     description:
-      'The record it belongs to: the application, assignment, activity, material or launch; otherwise the document itself.',
+      'The record it belongs to: the application, assignment, activity, material or launch; the import a course plan’s file was loaded with; otherwise the document itself.',
   },
   personId: {
     ...nullableId,
@@ -125,6 +127,10 @@ const documentProjection = recordSchemaOf({
   deploymentId: nullableId,
   classId: nullableId,
   siteId: nullableId,
+  assetKey: {
+    ...nullableText,
+    description: 'What a course plan calls the file. Its download takes this.',
+  },
   revisionId: {
     ...nullableId,
     description: 'The version of a learner’s work the file was sent with.',
@@ -193,6 +199,11 @@ export function createMyDocumentsService(database: Database) {
               classId: row.class_id,
               siteId: row.site_id,
               revisionId: row.revision_id,
+              // The key ends with it: course-plan-file:<import>:<asset key>.
+              assetKey:
+                row.source === 'course-plan-file'
+                  ? row.item_key.split(':').slice(2).join(':')
+                  : null,
             })),
             nextCursor:
               rows.length > limit && last
@@ -220,7 +231,7 @@ export function registerMyDocumentRoutes(
         tags: ['Files'],
         summary: 'The documents the signed-in person may open',
         description:
-          'The person’s own documents, those of a child they are guardian of or released to them, files of the classes they are in or teach, and those of the organization they are working in. Each is listed only while its own download would give it to this person. Newest first. Guardianship and custody papers, and anything from health, safeguarding or support, are never listed.',
+          'The person’s own documents, those of a child they are guardian of or released to them, files of the classes they are in or teach, and those of the organization they are working in. Each is listed only while its own download would give it to this person. The certificates staff may open are listed only for one person or class. Newest first. Guardianship and custody papers, and anything from health, safeguarding or support, are never listed.',
         security: [{ bearerAuth: [] }],
         querystring: {
           type: 'object',
