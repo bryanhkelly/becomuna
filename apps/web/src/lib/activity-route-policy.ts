@@ -589,6 +589,15 @@ export const activityRoutePolicies = {
     policy: 'restricted',
     pageId: 'restricted.surface',
   },
+  // What a person asks is theirs alone.
+  '/ask': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
+  '/platform/ask': {
+    policy: 'restricted',
+    pageId: 'restricted.surface',
+  },
   '/platform/launch-approvals': {
     policy: 'restricted',
     pageId: 'restricted.surface',

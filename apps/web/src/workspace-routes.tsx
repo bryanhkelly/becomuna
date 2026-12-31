@@ -90,6 +90,8 @@ import {
   PublicDocumentPage,
   OverviewPage,
   PlatformAccountsPage,
+  AskPage,
+  AskSettingsPage,
   LaunchApprovalsPage,
   RegistrationPage,
   RegistrarPage,
@@ -882,6 +884,15 @@ export const workspaceRoutes: readonly WorkspaceRouteDefinition[] = [
     element: (
       <PermittedRoute capability="administer_accounts">
         <PlatformAccountsPage />
+      </PermittedRoute>
+    ),
+  },
+  { path: '/ask', element: <AskPage /> },
+  {
+    path: '/platform/ask',
+    element: (
+      <PermittedRoute capability="manage_ask_settings">
+        <AskSettingsPage />
       </PermittedRoute>
     ),
   },

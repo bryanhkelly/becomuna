@@ -339,6 +339,16 @@ export const OverviewPage = lazy(() =>
     default: module.OverviewPage,
   })),
 );
+export const AskPage = lazy(() =>
+  import('./pages/ask-page.js').then((module) => ({
+    default: module.AskPage,
+  })),
+);
+export const AskSettingsPage = lazy(() =>
+  import('./pages/ask-settings-page.js').then((module) => ({
+    default: module.AskSettingsPage,
+  })),
+);
 export const LaunchApprovalsPage = lazy(() =>
   import('./pages/launch-approvals-page.js').then((module) => ({
     default: module.LaunchApprovalsPage,

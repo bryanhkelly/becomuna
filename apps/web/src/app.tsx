@@ -51,6 +51,9 @@ import { IdleSessionWarning } from './components/idle-session-warning.js';
 import { usePersonalActivityCollection } from './lib/personal-activity-collection.js';
 import { NotificationLink } from './components/notification-link.js';
 import { NavigationSearch } from './components/navigation-search.js';
+import { AskButton, AskPanel } from './components/ask/ask-panel.js';
+import { AskProvider } from './components/ask/ask-provider.js';
+import { useAsk } from './lib/ask-context.js';
 import { isPersonalContext } from './lib/personal-context.js';
 
 import {
@@ -642,6 +645,17 @@ const accountDestinations: Record<string, string> = {
 };
 
 function AuthenticatedShell({ children }: { children: ReactNode }) {
+  const { scopeKey } = useSession();
+  return (
+    <AskProvider key={scopeKey}>
+      <WorkspaceShell>{children}</WorkspaceShell>
+    </AskProvider>
+  );
+}
+
+function WorkspaceShell({ children }: { children: ReactNode }) {
+  const ask = useAsk();
+  const [dock, setDock] = useState<HTMLElement | null>(null);
   const { session, signOut, scopeKey } = useSession();
   const location = useLocation();
   const navigate = useGuardedNavigate();
@@ -699,9 +713,13 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
           }
         : {})}
       context={<ContextControls />}
+      supportPanelRef={setDock}
+      supportPanelOccupied={ask.open && location.pathname !== '/ask'}
+      onSupportPanelRequest={() => ask.setOpen(false)}
       actions={
         <>
           <NavigationSearch session={session} />
+          <AskButton />
           <NotificationLink key={scopeKey} />
         </>
       }
@@ -750,6 +768,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
         />
       }
     >
+      <AskPanel dock={dock} />
       <UrgentAlertBanner key={`${scopeKey}:urgent-alert`} />
       <WorkRunBar />
       <AccountPreferencesProvider>{children}</AccountPreferencesProvider>
