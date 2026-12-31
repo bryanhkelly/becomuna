@@ -14,7 +14,11 @@ Admissions, with writing to an applicant. Migration `0288-admission-to-class`, n
 
 ## Verification
 
-VERIFICATION
+- `admission-to-class.test.ts` walks one adult program through the API as the restricted role: site and program set up, public page, account, application, message and reply, decision, an open condition, offer, class, deferral, waitlist, a lapsed seat, first study session and the counts. Every new operation has an accepted and a refused request. Only the moment a seat hold runs out is set directly in the database.
+- `admission_to_class.sql` covers what needs a child: only the guardian with enrollment authority is written to, and both hear about a seat.
+- Passed: formatting and lint on changed files, typecheck, `db:verify`, `db:apply`, `architecture:check`, `features:check`, `brentwood:check`, `brentwood:pages`, 759 web, 78 SDK and 505 API unit tests, the web build, and ten existing integration files that touch the same functions, one at a time. In `reference-workflows` two steps that make a PDF failed on this machine; its browser build is older than the one the pinned Playwright asks for.
+- `migrations:check` and all of the above ran with the migration numbered `0286`, because the runner allows no gap. It then took its reserved number `0288`, so `migrations:check` and `docs:check` fail on the sequence until it is chained after its predecessors.
+- Not run: the whole integration suite, the whole scenario runner and the browser suite.
 
 ## Remaining work
 

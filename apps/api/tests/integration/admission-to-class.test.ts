@@ -356,14 +356,14 @@ void test(
       assert.equal(joined.response.status, 200, JSON.stringify(joined.error));
 
       // The class has one seat, so Noor and then Omar wait.
-      const wait = (personId: string, offerId: string) =>
+      const wait = (personId: string, offerId: string, key = 'wait') =>
         client.POST('/api/v1/waitlist-entries', {
           body: {
             personId,
             classId,
             creditMode: 'noncredit',
             admissionOfferId: offerId,
-            idempotencyKey: `${personId}-wait`,
+            idempotencyKey: `${personId}-${key}`,
           },
         });
       as(noor);
@@ -484,19 +484,46 @@ void test(
 
       // Noor lets it lapse; the regular pass offers it to Omar, once.
       lapseSeatHold(read, noorId);
-      const sender = sendingDatabase(api.database);
-      try {
-        assert.deepEqual((await runReminderPass(sender)).failures, []);
-        await runReminderPass(sender);
-      } finally {
-        await sender.close();
-      }
+      const passOn = async () => {
+        const sender = sendingDatabase(api.database);
+        try {
+          assert.deepEqual((await runReminderPass(sender)).failures, []);
+          await runReminderPass(sender);
+        } finally {
+          await sender.close();
+        }
+      };
+      await passOn();
       as(omar);
       const omarNotices = await notices();
       assert.equal(omarNotices.length, 1);
+
+      // He misses it too, joins the line again, and the registrar offers it.
+      lapseSeatHold(read, omarId);
+      await passOn();
+      as(omar);
+      const again = await wait(omarId, omarOffer, 'again');
+      assert.equal(again.response.status, 200, JSON.stringify(again.error));
+      as(registrar);
+      const offeredSeat = await offerSeat('seat-by-hand');
+      assert.equal(
+        offeredSeat.response.status,
+        200,
+        JSON.stringify(offeredSeat.error),
+      );
+      assert.equal(offeredSeat.data?.personName, 'Omar Rivera');
+      assert.ok(
+        Date.parse(offeredSeat.data?.heldUntil ?? '') >
+          Date.now() + 2.9 * 86_400_000,
+      );
+      as(omar);
+      assert.equal((await notices()).length, 2);
       const held = await registration(omarId);
       const reservationId =
-        held.data?.waitlistEntries[0]?.reservations[0]?.reservationId ?? '';
+        held.data?.waitlistEntries
+          .find((item) => item.state === 'offered')
+          ?.reservations.find((item) => item.state === 'held')?.reservationId ??
+        '';
       const claimed = await client.POST(
         '/api/v1/seat-reservations/{reservationId}/claim',
         {

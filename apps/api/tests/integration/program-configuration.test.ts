@@ -1304,8 +1304,14 @@ void test(
         'Young makers design, build and test robots together.',
       );
       assert.equal(shown.data?.settings.pricing.priceModel, 'free');
-      // Someone reading the page joins where registration is open to anyone.
-      assert.deepEqual(shown.data?.offerings, []);
+      // It takes applications, so it is listed before a class opens to anyone.
+      assert.deepEqual(
+        shown.data?.offerings.map((item) => [
+          item.deploymentId,
+          item.takesApplications,
+        ]),
+        [[deploymentId, true]],
+      );
       const joinable = await client.POST(
         '/api/v1/classes/{classId}/registration',
         {
