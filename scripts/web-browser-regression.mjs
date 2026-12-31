@@ -7384,9 +7384,16 @@ try {
       .getByText(/2 of 2 sessions left · Your school is finding a tutor/)
       .waitFor();
     // One search finds pages and the records each person may open.
+    // The registrar opened this record before, so it is named once, among the
+    // recent ones, and not again under People.
     for (const [searcher, name, heading, opens] of [
       [family, 'guardian', 'My Family', /\/family\?learnerId=/],
-      [registrarPage, 'registrar', 'People', /\/organizations\/.+\/people\//],
+      [
+        registrarPage,
+        'registrar',
+        'Recently opened',
+        /\/organizations\/.+\/people\//,
+      ],
     ]) {
       await searcher
         .getByRole('button', { name: 'Search', exact: true })
