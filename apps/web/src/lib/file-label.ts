@@ -22,10 +22,7 @@ function sizeLabel(bytes: number): string {
     : `${(kilobytes / 1024).toFixed(1)} MB`;
 }
 
-/**
- * What a stored file is, in words. Uploads keep their type and size but not
- * the name the file had on someone's device.
- */
+/** What a stored file is, in words. */
 export function fileLabel(contentType: string, size?: number): string {
   const kind =
     kinds[contentType] ??
@@ -38,3 +35,13 @@ export function fileLabel(contentType: string, size?: number): string {
           : 'file');
   return size === undefined ? kind : `${kind}, ${sizeLabel(size)}`;
 }
+
+/**
+ * "essay.pdf (PDF, 2 KB)". A file sent before names were kept has none, so
+ * its place says which one it is.
+ */
+export const fileName = (
+  file: { fileName: string | null; contentType: string; size?: number },
+  otherwise: string,
+) =>
+  `${file.fileName ?? otherwise} (${fileLabel(file.contentType, file.size)})`;

@@ -8,6 +8,7 @@ import {
 } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
 import { useState } from 'react';
+import { fileName } from '../lib/file-label.js';
 import { requestErrorMessage } from '../lib/api-error.js';
 import { unwrap } from '../lib/api.js';
 import { commentPlace } from '../lib/comment-text.js';
@@ -35,7 +36,11 @@ export function SubmissionComments({
   classId: string;
   revisionId: string;
   responseText: string | null;
-  attachments: readonly { assetId: string; contentType: string }[];
+  attachments: readonly {
+    assetId: string;
+    contentType: string;
+    fileName: string | null;
+  }[];
 }) {
   const { client, headers, scopeKey } = useScopedSdk();
   const params = { path: { classId, revisionId } };
@@ -154,7 +159,7 @@ export function SubmissionComments({
               required: true,
               options: attachments.map((file, index) => ({
                 value: file.assetId,
-                label: `Attachment ${String(index + 1)} (${file.contentType})`,
+                label: fileName(file, `Attachment ${String(index + 1)}`),
               })),
               initialValue: attachments[0]?.assetId ?? '',
             },

@@ -502,7 +502,7 @@ export function CurriculumPanel({
                 ) : null}
                 {selected.assetIds.length ? (
                   <div className="action-row">
-                    {selected.assetIds.map((assetId) => (
+                    {selected.assetIds.map((assetId, index) => (
                       <Button
                         key={assetId}
                         type="button"
@@ -511,7 +511,9 @@ export function CurriculumPanel({
                           openResource(selected.activityId, assetId)
                         }
                       >
-                        Open file
+                        {selected.assetIds.length > 1
+                          ? `Open file ${index + 1}`
+                          : 'Open file'}
                       </Button>
                     ))}
                   </div>
