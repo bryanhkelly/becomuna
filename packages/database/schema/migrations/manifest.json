@@ -2932,6 +2932,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0287-workspace-items-by-grant and recorded its artifact checksum",
       "skippedMessage": "skipped 0287-workspace-items-by-grant; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0288-work-queue-learning-hours",
+      "sql": "0288-work-queue-learning-hours.sql",
+      "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
+      "schemaSha256": "292040d431b583f164664c3611c8cd52daaa7b44183b62c7a213cc1303d82914",
+      "artifact": "../forward/0288-work-queue-learning-hours.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0288-work-queue-learning-hours and recorded its artifact checksum",
+      "skippedMessage": "skipped 0288-work-queue-learning-hours; recorded checksum matches the forward artifact"
     }
   ]
 }

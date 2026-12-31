@@ -813,6 +813,10 @@ WHERE extname = 'btree_gist';
         # Forward 0278 finds the audit entries of a class and of a program version.
         signature("on audit_events ((details -> 'request') ->> 'classId') where action = any (array['set_registration', 'set_class_age_policy'])"),
         signature("on audit_events ((details -> 'request') ->> 'programVersionId') where object_type = 'program_command' and ((details -> 'request') ->> 'programVersionId') is not null"),
+        # Forward 0288 finds attendance that was corrected since, and the hours
+        # decided about a mark.
+        signature("on session_attendance participant_id where not is_current"),
+        signature("on verified_learning_time attendance_id where is_current"),
     }
     got_scheduling = {signature(definition) for definition in scheduling_indexes}
     if got_scheduling != expected_scheduling:
