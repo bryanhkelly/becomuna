@@ -54,6 +54,14 @@ export interface LaunchConversationAssistant {
   }>;
 }
 
+/** The words inside a value, whatever its shape. */
+const everyWord = (value: unknown): string =>
+  typeof value === 'string'
+    ? value
+    : value && typeof value === 'object'
+      ? Object.values(value).map(everyWord).join(' ')
+      : '';
+
 const HISTORY = 60;
 const TASK = 'launch.conversation/v1';
 
@@ -276,6 +284,16 @@ export function createLaunchConversationService(
           const messageId = identify('launch-message', ...key);
           const replyId = identify('launch-reply', ...key);
           const stream = await readStream(sql, scope);
+          const isNamed = async (texts: readonly string[]) =>
+            (await conversations.findTextsNamingALearner(sql, command, texts))
+              .rows[0]?.named ?? texts.map(() => true);
+          if (available && (await isNamed([body.body]))[0]) {
+            throw new ApiError(
+              422,
+              'message_names_a_learner',
+              'This names someone who learns here, has applied, or belongs to their family. Take the name out: the assistant may not be told about them.',
+            );
+          }
           await conversations.postMessage(sql, command, scope.workstream, {
             id: messageId,
             replyId,
@@ -297,17 +315,27 @@ export function createLaunchConversationService(
           const history = turns.filter(
             (turn) => turn.sequence < reply.sequence && turn.body !== null,
           );
+          // Someone named earlier may have joined since; that is left out too.
+          const fields = Object.entries(stream.fields);
+          const named = await isNamed([
+            ...history.map((turn) => turn.body as string),
+            ...fields.map(([, field]) => everyWord(field)),
+          ]);
           const context: ConversationContext = {
             launchId: scope.launchId,
             workstream: scope.workstream,
             baseBriefRevision: stream.brief_revision,
             site,
-            fields: stream.fields,
+            fields: Object.fromEntries(
+              fields.filter((_, index) => !named[history.length + index]),
+            ),
             decidedPaths: stream.decided_paths,
-            turns: history.map((turn) => ({
-              author: turn.author,
-              body: turn.body as string,
-            })),
+            turns: history
+              .filter((_, index) => !named[index])
+              .map((turn) => ({
+                author: turn.author,
+                body: turn.body as string,
+              })),
           };
           return { replyId, actorId: principal.actorPersonId, context };
         },

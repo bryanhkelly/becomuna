@@ -137,7 +137,7 @@ export function createResponsesProvider(
         .filter((item) => item.type === 'message')
         .flatMap((item) => item.content ?? []);
       if (content.some((item) => item.type === 'refusal'))
-        throw new AiProviderError('incomplete');
+        throw new AiProviderError('refused');
       const text = content
         .filter((item) => item.type === 'output_text')
         .map((item) => item.text ?? '')

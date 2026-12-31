@@ -2,7 +2,7 @@
 
 Becomuna applications request registered work, not a provider or model. The AI execution foundation supplies typed job admission, centralized routing, provider adapters and execution provenance. Consuming domains retain source rights, prompts, semantic validation, human approval and release.
 
-This document describes implemented internal contracts and migration `0074-ai-job-execution-durability`. It does not activate an HTTP endpoint, deployed worker, provider connection, external egress or production service.
+This document describes implemented internal contracts and migration `0074-ai-job-execution-durability`. The durable runs of 0074 have no HTTP endpoint, deployed worker or provider connection. Two interactive consumers use the same gateway, routing and provider adapters with a dispatch record of their own: Launch Studio conversations and [writing help](#writing-help).
 
 ## Job registration and consumers
 
@@ -66,6 +66,18 @@ Provider identity and actual model are checked against the pinned registration. 
 Routine telemetry contains safe operation/request identities, job and route versions, provider/model/reference, reservation and duration. It excludes prompts, source text, credentials and tenant/domain rights context.
 
 Existing Knowledge-to-Product evaluation and bounded repair remain domain-owned. Composite-job contracts validate dependencies and cycles, fence stale lease completion, expose independent ready children and preserve accepted siblings during failed-child resume. Execution-admission contracts enforce deadlines, backpressure, tenant/provider caps and reserved interactive capacity. The pure contracts are not a substitute for the restricted durable command tests.
+
+## Writing help
+
+`writing.help/v1` (`apps/api/src/modules/ai/writing-help-task.ts`) drafts text for a person who is writing it: a lesson plan, a program's page, a website's text, or a summary, key points, tasks or plain wording of a document they may open. `platform-assistant.ts` runs it and Launch Studio's job through the one gateway with the provider set for the server; there is no other way to a provider.
+
+It does not use the durable runs of 0074, because admitting one needs a provider connection, a budget and a rights grant for every organization and a worker login that no environment has. Migration 0303 records each request instead: reserved, claimed with its exact operation before dispatch, then completed, failed or uncertain, never sent twice.
+
+- **Who may ask.** Whoever may already write that text: a program author, a teacher of the class, whoever manages the site, or someone who may open the document. Documents that are evidence about a person are never among them.
+- **What is sent.** The words in the form, the person's note, saved facts of the program (never its class or people) or the first 30,000 characters of a Word or plain text document. Nothing names the person or the organization unless they wrote it.
+- **What is never sent.** The parts of a lesson plan for learners who need more help or are ready for more. Email addresses, telephone numbers and identity numbers are taken out. A text with the full name of a learner, applicant, enquirer or a member of their family is refused before dispatch, and the person confirms that nothing is about one. A nickname, a first name alone or a description without a name cannot be recognized; that is what the confirmation is for.
+- **What comes back.** Only the fields asked for, within the length the form takes. For public text and documents, figures that were not in the input are listed to check. The draft fills a form only when the person puts it there, and is saved only with that form.
+- **Limits.** One draft at a time, 40 a day for a person and 200 for an organization, at most 4,000 output tokens each. Tokens the provider reports are kept with the request; the text that was sent is not, only its digest.
 
 ## Extension and open activation gates
 

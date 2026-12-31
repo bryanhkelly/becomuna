@@ -160,8 +160,8 @@ The consuming domain must authorize and minimize input, validate generated
 output against its own contract, and record provenance before publishing or
 applying any result.
 
-Launch Studio's section conversations are the one consumer activated by this
-configuration. With `GLOO_API_KEY` and `GLOO_MODEL` set, the API sends a
+Launch Studio's section conversations and writing help are the two consumers
+activated by this configuration. With `GLOO_API_KEY` and `GLOO_MODEL` set, the API sends a
 section's brief, its definitions, the site's name and delivery and the
 section's recent conversation to Gloo from the server, never from the browser,
 and records each reply's model, request digest and artifact digest on the
@@ -169,7 +169,17 @@ conversation turn. A suggested answer becomes an assistant proposal that a
 person must add to the brief. Each organization is limited to 200 replies in
 any 24 hours, enforced by the database. Without the configuration the
 conversation records the person's message, marks the reply unavailable and
-points them to the section's form; nothing else changes.
+points them to the section's form; nothing else changes. A message that names
+a learner, an applicant or their family is refused, and earlier turns and brief
+answers that do are left out of what is sent.
+
+Writing help sends what a member of staff has written in a form, a few saved
+facts of the program or the words of their own document, and returns a draft.
+See [AI execution contracts](../../engineering/AI-EXECUTION.md#writing-help)
+for what is and is not sent. The database limits it to 40 drafts for a person
+and 200 for an organization in any 24 hours. These limits count requests, not
+money: set a spending limit with the provider before adding a key. Without the
+configuration no draft can be asked for and the screens say so.
 
 ## Generation workers (not activated)
 

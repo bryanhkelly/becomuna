@@ -79,6 +79,18 @@ export function postMessage(
   );
 }
 
+/** Which texts name a learner, an applicant or their family, in order. */
+export function findTextsNamingALearner(
+  sql: Sql,
+  input: WorkspaceCommand,
+  texts: readonly string[],
+) {
+  return sql.query<{ named: boolean[] }>(
+    'SELECT becomuna_auth.launch_texts_naming_a_learner($1,$2,$3,$4,$5,$6,$7::text[]) AS named',
+    [...command(input), texts],
+  );
+}
+
 export function claimReply(
   sql: Sql,
   input: WorkspaceCommand,

@@ -32,6 +32,8 @@ What a teacher does differently for a learner is chosen from a fixed list, with 
 
 A lesson plan belongs to the teacher who wrote it. It can be shared with the teachers of the organization, who read, use and copy it; only its author changes or removes it, and sessions that use a removed plan keep it. A session has at most one plan and one note on how it went.
 
+A teacher can ask AI for a draft of any part of a lesson plan while writing it. The draft stands beside their own text and goes into the plan only when they put it there and save. What is written for learners who need more help or are ready for more is never sent, and a text that names a learner is refused.
+
 ## Lifecycle
 
 Assign staff, schedule/open and finish live instruction or start/record/end self-paced study; record durable completion against pinned activity.
@@ -63,3 +65,5 @@ Validate complete role-specific browser mutations rather than treating route cov
 ## Documents
 
 A document is found in two places: in Documents, and on the record it belongs to. A person's record and a class's staff page each have a Documents section with the files the reader may already open, and an empty section reads the same whether there are none or the reader may open none. Everyone who writes a class's assignments opens each other's files on them, drafts included, and the released files of its curriculum. A document staff uploaded opens for the person who uploaded it, who may add a newer version, and for whoever may open the launch it is a source of. Someone who only sees it in a list of choices cannot open it. Files keep the name they were sent with from migration 0301 on. An unchecked or rejected file is never offered. No rule deletes a stored document after a time; only uploads that were never finished are cleaned up.
+
+Someone who uploaded a Word or plain text document for the organization can ask AI for a summary, its key points, what it asks someone to do, or plainer words. The result is a draft to read against the document and is not kept with it. A document that is evidence about a person, one that names a learner, an applicant or their family, and a PDF are not read.

@@ -94,7 +94,7 @@ void test('OpenAI denial, rate limit, malformed, empty, refusal and incomplete r
           { type: 'message', content: [{ type: 'refusal', text: 'no' }] },
         ],
       }),
-      'incomplete',
+      'refused',
     ],
   ] as const;
   for (const [response, code] of cases) {

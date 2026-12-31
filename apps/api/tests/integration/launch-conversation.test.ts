@@ -157,7 +157,7 @@ void test(
       // A message gets a reply and an assistant proposal; nothing is
       // written to the brief until the person accepts it.
       const identity: typeof path & {
-        workstream: 'site_identity' | 'delivery';
+        workstream: 'site_identity' | 'delivery' | 'network_affiliation';
       } = { ...path, workstream: 'site_identity' };
       const say = (text: string, key: string, target = identity) =>
         staff.POST(`${stream}/conversation/messages`, {
@@ -274,6 +274,15 @@ void test(
       await say('Are you there?', 'message-4');
       assert.equal(fixture.calls.length, calls);
 
+      // A message that names a learner is neither kept nor sent.
+      const named = await say('Ask LEARNER, Ada to open.', 'message-5');
+      assert.equal(named.response.status, 422);
+      assert.equal(
+        (named.error as { code?: string } | undefined)?.code,
+        'message_names_a_learner',
+      );
+      assert.equal(fixture.calls.length, calls);
+
       // A reply still in flight blocks another message in that section only.
       fixture.answer((_request, digest) => reply(digest, 'Delivery noted.'));
       const delivery = { ...path, workstream: 'delivery' as const };
@@ -326,6 +335,19 @@ void test(
         unanswered.data?.turns.at(-1)?.failure,
         'assistant_unavailable',
       );
+      // What was written while the assistant was off stays out of later
+      // requests where it names a learner.
+      await manual.POST(`${stream}/conversation/messages`, {
+        params: { path: network },
+        body: { body: 'Ada Learner knows them.', idempotencyKey: 'network-2' },
+      });
+      fixture.answer((request, digest) => {
+        assert.match(request.input, /We are independent/);
+        assert.doesNotMatch(request.input, /Ada/);
+        return reply(digest, 'Noted.');
+      });
+      const later = await say('Nothing to add.', 'network-3', network);
+      assert.equal(later.data?.turns.at(-1)?.state, 'completed');
 
       // Another organization sees nothing and cannot write.
       const outsider = await signIn('outsider', OTHER_ORGANIZATION);

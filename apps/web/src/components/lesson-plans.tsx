@@ -33,6 +33,7 @@ import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { CollectionState } from './collection-state.js';
 import { MutationNotice } from './mutation-notice.js';
 import { formText, OperationForm } from './operation-form.js';
+import { WritingHelp } from './writing-help.js';
 
 type Open =
   | { kind: 'session'; occurrenceId: string }
@@ -340,7 +341,8 @@ function PlanForm({
   refresh: () => Promise<void>;
   onSaved: (lessonPlanId: string) => void;
 }) {
-  const { client, headers } = useScopedSdk();
+  const { client, headers, session } = useScopedSdk();
+  const organizationId = session?.workspace.organizationId;
   const curriculum = useClassCurriculum(classId);
   const content = useLessonContent(
     from ? undefined : curriculum.data?.courseVersionId,
@@ -378,6 +380,25 @@ function PlanForm({
               ))}
             </Select>
           </Field>
+        ) : null
+      }
+      after={({ values, update, pending }) =>
+        organizationId ? (
+          <WritingHelp
+            organizationId={organizationId}
+            target={{ kind: 'lesson_plan', subjectId: classId }}
+            disabled={pending}
+            context={{ title: formText(values['title']) }}
+            notePlaceholder="Active listening for adults new to leading groups, 45 minutes"
+            parts={planParts.map(([name, label]) => ({
+              name,
+              label,
+              text: formText(values[name]),
+              use: (text) => update(name, text),
+              // Notes for some learners may be about one of them.
+              stays: name === 'support' || name === 'stretch',
+            }))}
+          />
         ) : null
       }
       fields={[
