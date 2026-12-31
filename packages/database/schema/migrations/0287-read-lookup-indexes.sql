@@ -1,4 +1,4 @@
-\echo 'Becomuna forward migration 0287-institution-time-zones'
+\echo 'Becomuna forward migration 0287-read-lookup-indexes'
 \set ON_ERROR_STOP on
 
 BEGIN;
@@ -11,19 +11,19 @@ BEGIN
       AND model_sha256='89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d'
       AND schema_sha256='52e192c04197fa0571f74142e442f91d3fd0daa84792bca9bfa250361660996e'
   ) THEN
-    RAISE EXCEPTION '0287-institution-time-zones requires the 0286-finish-launch-and-retire-room ledger row';
+    RAISE EXCEPTION '0287-read-lookup-indexes requires the 0286-finish-launch-and-retire-room ledger row';
   END IF;
   IF EXISTS (
-    SELECT 1 FROM public.becomuna_migration_history WHERE version='0287-institution-time-zones'
+    SELECT 1 FROM public.becomuna_migration_history WHERE version='0287-read-lookup-indexes'
   ) THEN
-    RAISE EXCEPTION '0287-institution-time-zones is already recorded; refusing to execute it again';
+    RAISE EXCEPTION '0287-read-lookup-indexes is already recorded; refusing to execute it again';
   END IF;
 END
 $$;
 
-\ir ../forward/0287-institution-time-zones.sql
+\ir ../forward/0287-read-lookup-indexes.sql
 
 INSERT INTO public.becomuna_migration_history(version,model_sha256,schema_sha256)
-VALUES ('0287-institution-time-zones',:'model_sha256',:'schema_sha256');
+VALUES ('0287-read-lookup-indexes',:'model_sha256',:'schema_sha256');
 
 COMMIT;

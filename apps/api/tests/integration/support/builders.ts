@@ -606,6 +606,33 @@ export async function platformOperator(
   return { credential, personId };
 }
 
+/**
+ * The signed-in administrator records an adult's birth date, which roles that
+ * open private records or money require.
+ */
+export async function recordAdult(
+  api: Pick<Api, 'client'>,
+  input: {
+    organizationId: string;
+    operationId: string;
+    personId: string;
+    displayName: string;
+  },
+): Promise<void> {
+  const { organizationId, operationId, personId, displayName } = input;
+  const recorded = await api.client.PUT(
+    '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles/{profileId}',
+    {
+      headers: contextHeaders(organizationId),
+      params: {
+        path: { organizationId, operationId, profileId: randomUUID() },
+      },
+      body: { personId, displayName, birthDate: '1990-05-04' },
+    },
+  );
+  ok('adult profile', recorded, 200);
+}
+
 /** An administrator grants a role in the organization, and its holder accepts. */
 export async function giveOrganizationRole(
   api: Pick<DisposableApi, 'client' | 'credentials'>,
@@ -767,8 +794,75 @@ export async function allowGrading(
 }
 
 /**
- * A supplier publishes a course and offers it, free, through a distributor,
- * which still has to accept the listing.
+ * A supplier and its distributor become partners and agree what part of each
+ * sale the supplier keeps. Returns the revenue share a paid listing names.
+ */
+export async function agreeRevenueShare(
+  api: Pick<DisposableApi, 'client' | 'credentials'>,
+  input: {
+    supplier: { credential: string; organizationId: string };
+    distributor: { credential: string; organizationId: string };
+    supplierShareBps: number;
+    key: string;
+  },
+): Promise<string> {
+  const { supplier, distributor, supplierShareBps, key } = input;
+  const relationshipId = randomUUID();
+  api.credentials.replace(supplier.credential);
+  const asked = await api.client.POST('/api/v1/affiliations', {
+    headers: contextHeaders(supplier.organizationId),
+    body: {
+      id: relationshipId,
+      typeCode: 'affiliated_with',
+      sourceOrganizationId: supplier.organizationId,
+      targetKind: 'organization',
+      targetId: distributor.organizationId,
+    },
+  });
+  ok('partner request', asked, 201);
+  api.credentials.replace(distributor.credential);
+  const joined = await api.client.POST(
+    '/api/v1/affiliations/{relationshipId}/acceptance',
+    {
+      headers: contextHeaders(distributor.organizationId),
+      params: { path: { relationshipId } },
+    },
+  );
+  ok('partner acceptance', joined, 200);
+  api.credentials.replace(supplier.credential);
+  const proposed = await api.client.POST(
+    '/api/v1/organizations/{organizationId}/curriculum-revenue-shares',
+    {
+      headers: contextHeaders(supplier.organizationId),
+      params: { path: { organizationId: supplier.organizationId } },
+      body: {
+        relationshipId,
+        supplierShareBps,
+        validTo: null,
+        idempotencyKey: `${key}-share`,
+      },
+    },
+  );
+  ok('revenue share', proposed, 200);
+  const agreementId = proposed.data?.agreementId ?? '';
+  api.credentials.replace(distributor.credential);
+  const accepted = await api.client.POST(
+    '/api/v1/organizations/{organizationId}/curriculum-revenue-shares/{agreementId}/decision',
+    {
+      headers: contextHeaders(distributor.organizationId),
+      params: {
+        path: { organizationId: distributor.organizationId, agreementId },
+      },
+      body: { decision: 'accepted' },
+    },
+  );
+  ok('revenue share acceptance', accepted, 200);
+  return agreementId;
+}
+
+/**
+ * A supplier publishes a course and offers it, free unless it is sold under a
+ * revenue share, through a distributor, which still has to accept the listing.
  */
 export async function proposeListing(
   api: Pick<DisposableApi, 'client' | 'credentials' | 'signIn'>,
@@ -777,6 +871,7 @@ export async function proposeListing(
     distributor: Awaited<ReturnType<typeof foundSite>>;
     title: string;
     key: string;
+    paid?: { amount: string; revenueShareAgreementId: string };
   },
 ): Promise<{ agreementId: string; priceId: string }> {
   const { supplier, distributor, title, key } = input;
@@ -826,7 +921,7 @@ export async function proposeListing(
         path: { organizationId: supplier.organizationId, offeringVersionId },
       },
       body: {
-        amount: '0.00',
+        amount: input.paid?.amount ?? '0.00',
         currency: 'USD',
         validFrom: null,
         idempotencyKey: `${key}-price`,
@@ -847,7 +942,7 @@ export async function proposeListing(
         priceId,
         mandateValidTo: null,
         licenseValidTo: null,
-        revenueShareAgreementId: null,
+        revenueShareAgreementId: input.paid?.revenueShareAgreementId ?? null,
         idempotencyKey: `${key}-listing`,
       },
     },

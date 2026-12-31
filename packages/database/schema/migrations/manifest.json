@@ -2924,14 +2924,44 @@
       "skippedMessage": "skipped 0286-finish-launch-and-retire-room; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0287-institution-time-zones",
-      "sql": "0287-institution-time-zones.sql",
+      "version": "0287-read-lookup-indexes",
+      "sql": "0287-read-lookup-indexes.sql",
       "modelSha256": "89cb14f23449e7561eff2e7c2def796ccd583189a056fccfc86216cb6c6c328d",
-      "schemaSha256": "714e5cf2bbb1bf36da002859d56dca8860044b794dd71598f48e88ebcda4a8f4",
-      "artifact": "../forward/0287-institution-time-zones.sql",
+      "schemaSha256": "0c759b42dff41acc874d6c6b85a2133582443cf00a7ab36069286efb8848853f",
+      "artifact": "../forward/0287-read-lookup-indexes.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0287-institution-time-zones and recorded its artifact checksum",
-      "skippedMessage": "skipped 0287-institution-time-zones; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0287-read-lookup-indexes and recorded its artifact checksum",
+      "skippedMessage": "skipped 0287-read-lookup-indexes; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0288-program-pathways",
+      "sql": "0288-program-pathways.sql",
+      "modelSha256": "384c0dde34fb2afb161f6c456ca81f7c5208de05ecc914a02c92378660996612",
+      "schemaSha256": "0de358836749a0652976a99544f3c001bbbfb411f5ef51418bde941380266fef",
+      "artifact": "../forward/0288-program-pathways.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0288-program-pathways and recorded its artifact checksum",
+      "skippedMessage": "skipped 0288-program-pathways; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0289-institution-time-zones",
+      "sql": "0289-institution-time-zones.sql",
+      "modelSha256": "384c0dde34fb2afb161f6c456ca81f7c5208de05ecc914a02c92378660996612",
+      "schemaSha256": "7fae6715bdfdbb16fe47363a8596c3f9f20f7bb15c3c301cc6f765fd3136f5b6",
+      "artifact": "../forward/0289-institution-time-zones.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0289-institution-time-zones and recorded its artifact checksum",
+      "skippedMessage": "skipped 0289-institution-time-zones; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0290-curriculum-purchase-refunds",
+      "sql": "0290-curriculum-purchase-refunds.sql",
+      "modelSha256": "384c0dde34fb2afb161f6c456ca81f7c5208de05ecc914a02c92378660996612",
+      "schemaSha256": "86cd00749b7334048dddca0a28a7bd1d28a9911b263cccf369782ad1f1e4dc89",
+      "artifact": "../forward/0290-curriculum-purchase-refunds.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0290-curriculum-purchase-refunds and recorded its artifact checksum",
+      "skippedMessage": "skipped 0290-curriculum-purchase-refunds; recorded checksum matches the forward artifact"
     }
   ]
 }

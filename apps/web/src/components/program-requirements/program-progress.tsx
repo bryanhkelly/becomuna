@@ -1,10 +1,6 @@
 import { EmptyState, QueryState, Stack } from '@becomuna/brentwood';
 import { useMemo } from 'react';
-import {
-  useEnrollmentPlacements,
-  useMyProgramEnrollments,
-  type MyProgramEnrollment,
-} from '../../lib/enrollment-queries.js';
+import { useEnrollmentPlacements } from '../../lib/enrollment-queries.js';
 import {
   programEnrollmentGroups,
   type ProgramEnrollmentGroup,
@@ -12,13 +8,15 @@ import {
 import { useEnrollmentOutcomeOptions } from '../../lib/learning-requirement-queries.js';
 import { collectPersonalClassPlacements } from '../../lib/learner-data.js';
 import { queryView } from '../../lib/page-state.js';
+import type { Pathway, PathwayStep } from '../../lib/program-pathway.js';
+import { useMyProgramPathways } from '../../lib/program-pathway-queries.js';
 import { useOptionalSdkQuery } from '../../lib/query.js';
 import { recordPath } from '../../lib/record-routes.js';
 import { useScopedSdk } from '../../lib/use-scoped-sdk.js';
 import { RecordLinks } from '../person-record-links.js';
 import { EnrollmentHistoryPanel } from './enrollment-history-panel.js';
-import { EnrollmentRequirementsPanel } from './enrollment-requirements-panel.js';
 import { LearnerRequirementAction } from './learner-requirement-action.js';
+import { PathwayPanel } from './pathway-panel.js';
 
 /**
  * A learner's, or a guardian's, program progress: each program enrollment's
@@ -38,7 +36,7 @@ export function ProgramProgress({
 }) {
   const family = learnerId !== undefined;
   const { client, context, scopeKey } = useScopedSdk();
-  const enrollments = useMyProgramEnrollments();
+  const enrollments = useMyProgramPathways();
   const placements = useEnrollmentPlacements();
   const participation = useOptionalSdkQuery(
     !family,
@@ -77,7 +75,8 @@ export function ProgramProgress({
           {items.map((enrollment) => (
             <EnrollmentProgress
               key={enrollment.enrollmentId}
-              enrollment={enrollment}
+              pathway={enrollment}
+              refresh={enrollments.refetch}
               placements={
                 placementsByEnrollment.get(enrollment.enrollmentId) ?? []
               }
@@ -100,29 +99,48 @@ export function ProgramProgress({
   );
 }
 
+/** The class a learner is in, or the registration page of one they may join. */
+function ownStepHref(step: PathwayStep): string | undefined {
+  if (!step.classId) return undefined;
+  if (
+    step.status === 'in_progress' ||
+    step.status === 'registered' ||
+    step.status === 'completed'
+  )
+    return recordPath({
+      kind: 'class',
+      classId: step.classId,
+      view: { as: 'learner' },
+    });
+  return step.registrationOpen && step.status === 'available'
+    ? `/register/${step.classId}`
+    : undefined;
+}
+
 function EnrollmentProgress({
-  enrollment,
+  pathway,
+  refresh,
   placements,
   family,
   mayReadGrades,
 }: {
-  enrollment: MyProgramEnrollment;
+  pathway: Pathway;
+  refresh: () => Promise<void>;
   placements: ProgramEnrollmentGroup['placements'];
   family: boolean;
   mayReadGrades: boolean;
 }) {
-  const name = enrollment.deploymentName;
-  const outcomes = useEnrollmentOutcomeOptions(enrollment.enrollmentId, true);
+  const name = pathway.deploymentName;
+  const outcomes = useEnrollmentOutcomeOptions(pathway.enrollmentId, true);
   return (
     <Stack>
-      <EnrollmentRequirementsPanel
-        enrollmentId={enrollment.enrollmentId}
-        offeringVersionId={undefined}
+      <PathwayPanel
         title={`${name} requirements`}
-        actions={({ assignment, title, refresh }) => (
+        pathway={pathway}
+        {...(family ? {} : { stepHref: ownStepHref })}
+        actions={(step) => (
           <LearnerRequirementAction
-            assignment={assignment}
-            title={title}
+            step={step}
             outcomes={outcomes.data ?? []}
             refresh={async () => {
               await Promise.all([refresh(), outcomes.refetch()]);
@@ -141,7 +159,7 @@ function EnrollmentProgress({
                     classId: item.classId,
                     view: {
                       as: 'family-grades',
-                      learnerId: enrollment.personId,
+                      learnerId: pathway.personId,
                     },
                   }),
                   label: `${item.classTitle} grades`,
@@ -160,7 +178,7 @@ function EnrollmentProgress({
         <p>Not yet placed in a class for this program.</p>
       )}
       <EnrollmentHistoryPanel
-        enrollmentId={enrollment.enrollmentId}
+        enrollmentId={pathway.enrollmentId}
         placements={placements}
       />
     </Stack>

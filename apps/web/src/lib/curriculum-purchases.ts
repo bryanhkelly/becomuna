@@ -1,7 +1,12 @@
 import type { paths } from '@becomuna/sdk';
+import { pendingReconciliation } from './learner-purchase.js';
 
 export type CurriculumPurchase =
   paths['/api/v1/organizations/{organizationId}/curriculum-purchases']['get']['responses'][200]['content']['application/json']['items'][number];
+
+/** What was paid online for one curriculum order, and its refunds. */
+export type CurriculumPayment =
+  paths['/api/v1/organizations/{organizationId}/curriculum-purchase-payments']['get']['responses'][200]['content']['application/json']['items'][number];
 
 /** The one next step this organization can take on a purchase. */
 export type CurriculumPurchaseAction = 'invoice' | 'pay' | 'fulfill' | null;
@@ -18,10 +23,12 @@ const zero = (value: string | null) =>
 
 /** Where a curriculum purchase stands for the organization viewing it, and
  * its next step. The server decides every step; this only chooses which one
- * to offer. The seller invoices and fulfills; the buyer pays. */
+ * to offer. The seller invoices and fulfills; the buyer pays. A payment on its
+ * way back, or returned before the license was issued, ends the steps. */
 export function curriculumPurchaseStage(
   purchase: CurriculumPurchase,
   organizationId: string,
+  payment?: CurriculumPayment,
 ): CurriculumPurchaseStage {
   const role =
     purchase.buyerOrganizationId === organizationId ? 'buyer' : 'seller';
@@ -30,7 +37,10 @@ export function curriculumPurchaseStage(
   if (purchase.orderState === 'cancelled') {
     return { role, label: 'Cancelled', tone: 'neutral', action: null };
   }
-  if (purchase.lineState === 'refunded') {
+  if (
+    purchase.lineState === 'refunded' ||
+    (!zero(purchase.refunded) && zero(purchase.netAllocated))
+  ) {
     return { role, label: 'Refunded', tone: 'neutral', action: null };
   }
   if (purchase.lineState === 'fulfilled') {
@@ -57,6 +67,15 @@ export function curriculumPurchaseStage(
           tone: 'info',
           action: null,
         };
+  }
+  if (
+    payment?.refunds.some(
+      ({ state, amount, reconciled }) =>
+        state === 'pending' ||
+        pendingReconciliation({ state, amount, reconciled }),
+    )
+  ) {
+    return { role, label: 'Refund in progress', tone: 'info', action: null };
   }
   if (!purchase.invoiceId) {
     return seller && !free && purchase.orderState === 'submitted'

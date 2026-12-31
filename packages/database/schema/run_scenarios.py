@@ -130,6 +130,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "school_year_rollover.sql",
     ROOT / "schema" / "scenarios" / "student_care_records.sql",
     ROOT / "schema" / "scenarios" / "attendance_letters_and_exit_codes.sql",
+    ROOT / "schema" / "scenarios" / "program_pathways.sql",
     ROOT / "schema" / "scenarios" / "institution_time_zones.sql",
 ]
 

@@ -15,6 +15,21 @@ import {
   disposableRun,
   startDisposableApi,
 } from './support/disposable-api.js';
+import {
+  accountMailbox,
+  approveLaunch,
+  foundSite,
+  giveOrganizationRole,
+  platformOperator,
+  recordAdult,
+} from './support/builders.js';
+import {
+  WEBHOOK_PATH,
+  openPaymentWorker,
+  signedPaymentEvent,
+  signedRefundEvent,
+  stripeDouble,
+} from './support/stripe.js';
 import type { DomainProvider } from '../../src/modules/launch/domain-provider.js';
 import { createDatabase } from '../../src/foundation/database.js';
 import { createAbandonedUploadRepository } from '../../src/modules/files/maintenance-repository.js';
@@ -36,14 +51,8 @@ const IDS = {
   staff: 'f1000000-0000-4000-8000-000000000026',
   outsider: 'f1000000-0000-4000-8000-000000000027',
   interestCalendarEvent: 'f5000000-0000-4000-8000-000000000004',
-  documentAsset: 'f5000000-0000-4000-8000-000000000001',
-  document: 'f5000000-0000-4000-8000-000000000002',
-  documentVersion: 'f5000000-0000-4000-8000-000000000003',
   audienceConsentScope: 'f5000000-0000-4000-8000-000000000005',
-  prospect: 'f5000000-0000-4000-8000-000000000006',
   audienceConsent: 'f5000000-0000-4000-8000-000000000007',
-  siteStoryConsentScope: 'f5000000-0000-4000-8000-000000000008',
-  siteStoryConsent: 'f5000000-0000-4000-8000-000000000009',
 } as const;
 
 function value<T extends object>(
@@ -84,10 +93,6 @@ async function listen(server: Server): Promise<number> {
 }
 
 void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
-  const digest = createHash('sha256')
-    .update('synthetic launch evidence')
-    .digest('hex');
-
   const evidenceBytes = Buffer.from('PLAT-03 institutional evidence');
   const evidenceDigest = createHash('sha256')
     .update(evidenceBytes)
@@ -135,22 +140,31 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     provision: domainReceipt,
     inspect: (_reference, hostname) => domainReceipt(hostname),
   };
+  const mailbox = accountMailbox();
+  const stripe = stripeDouble();
+  let paymentWorker: ReturnType<typeof openPaymentWorker> | undefined;
   const api = await startDisposableApi({
     database: DATABASE,
     poolMax: 2,
-    app: {
-      domainProvider,
-      siteAddressDomain: 'platform.example',
-      fileStorage,
-      fileScanner: {
-        scan: (object) =>
-          Promise.resolve({
-            provider: 'fixture-scanner',
-            reference: 'fixture-evidence-receipt',
-            sha256: object.sha256,
-            verdict: 'clean',
-          }),
-      },
+    app: (disposable) => {
+      paymentWorker = openPaymentWorker(disposable, stripe);
+      return {
+        ...mailbox.options,
+        paymentProvider: paymentWorker.provider,
+        paymentWebhookTarget: paymentWorker.webhookTarget,
+        domainProvider,
+        siteAddressDomain: 'platform.example',
+        fileStorage,
+        fileScanner: {
+          scan: (object) =>
+            Promise.resolve({
+              provider: 'fixture-scanner',
+              reference: 'fixture-evidence-receipt',
+              sha256: object.sha256,
+              verdict: 'clean',
+            }),
+        },
+      };
     },
   });
   const { client } = api;
@@ -158,18 +172,12 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
   const app = api.app;
   const signIn = (subject: string, organizationId?: string) =>
     api.signIn(subject, organizationId);
+  // Labelled prerequisites, each a state no operation reaches yet: a community
+  // event that is not already an interest event, and a person's consent to
+  // audience follow-up (see missingOperations in the test inventory).
   adminPsql(
     DATABASE,
-    `INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
-         VALUES('${IDS.documentAsset}','${IDS.organization}',
-           'ws06/synthetic-launch-evidence.pdf','application/pdf','${digest}','owned');
-       INSERT INTO documents(id,owner_id,title,classification)
-         VALUES('${IDS.document}','${IDS.organization}',
-           'Synthetic facility evidence','internal');
-       INSERT INTO document_versions(id,document_id,revision,asset_id,digest)
-         VALUES('${IDS.documentVersion}','${IDS.document}',1,
-           '${IDS.documentAsset}','${digest}');
-       INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+    `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
          VALUES('${IDS.interestCalendarEvent}',
            'f1000000-0000-4000-8000-000000000040',
            'Synthetic Harbor interest event','community_event',
@@ -177,24 +185,12 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
        INSERT INTO consent_scopes(id,controller_id,purpose,policy_version)
          VALUES('${IDS.audienceConsentScope}','${IDS.organization}',
            'interest','2026-ws06');
-       INSERT INTO prospects(id,owner_id,person_id,status)
-         VALUES('${IDS.prospect}','${IDS.organization}','${IDS.outsider}','new');
        INSERT INTO consents(
          id,subject_id,actor_id,purpose,policy_revision,decision,recorded_at,
          is_current,consent_scope_id
        ) VALUES(
          '${IDS.audienceConsent}','${IDS.outsider}','${IDS.outsider}',
          'interest','2026-ws06','granted',now(),true,'${IDS.audienceConsentScope}'
-       );
-       INSERT INTO consent_scopes(id,controller_id,purpose,policy_version)
-         VALUES('${IDS.siteStoryConsentScope}','${IDS.organization}',
-           'site_story','2026-ws06');
-       INSERT INTO consents(
-         id,subject_id,actor_id,purpose,policy_revision,decision,recorded_at,
-         is_current,consent_scope_id
-       ) VALUES(
-         '${IDS.siteStoryConsent}','${IDS.outsider}','${IDS.outsider}',
-         'site_story','2026-ws06','granted',now(),true,'${IDS.siteStoryConsentScope}'
        );`,
   );
   const harborHeaders = {
@@ -1290,6 +1286,20 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       },
     ];
     const featuredPeople = [{ ...released.profile, role: 'faculty' }];
+    const siteStoryDecision = async (granted: boolean, key: string) => {
+      const recorded = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/site-story-consent',
+        {
+          params: { path },
+          headers: harborHeaders,
+          body: { granted, idempotencyKey: key },
+        },
+      );
+      assert.equal(recorded.response.status, 200);
+      assert.equal(recorded.data?.granted, granted);
+      return text(recorded.data, 'consentId');
+    };
+    const siteStoryConsent = await siteStoryDecision(true, 'ws06-story-grant');
     const revision = await client.POST(
       '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions',
       {
@@ -1308,8 +1318,8 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
             featuredProfileSelections,
             siteStory: {
               title: 'A place to begin',
-              consentId: IDS.siteStoryConsent,
-              subjectId: IDS.outsider,
+              consentId: siteStoryConsent,
+              subjectId: IDS.staff,
             },
           },
           idempotencyKey: 'ws06-launch-website-revision',
@@ -1356,8 +1366,8 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       featuredProfileSelections,
       siteStory: {
         title: 'A place to begin',
-        consentId: IDS.siteStoryConsent,
-        subjectId: IDS.outsider,
+        consentId: siteStoryConsent,
+        subjectId: IDS.staff,
       },
     });
     assert.deepEqual(previewRead.data?.content, {
@@ -1445,7 +1455,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
         params: { path: { ...path, websiteId, revisionId } },
         headers: harborHeaders,
         body: {
-          evidenceId: IDS.documentVersion,
+          evidenceId: uploadedVersionId,
           idempotencyKey: 'ws06-website-review',
         },
       },
@@ -1739,16 +1749,29 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     // an open, open-audience registration window are disclosed.
     const harborDeployment = 'f1000000-0000-4000-8000-000000000010';
     const fieldsDeployment = 'f1000000-0000-4000-8000-000000000011';
-    const openWindows = [
-      'f1000000-0000-4000-8000-00000000ab01',
-      'f1000000-0000-4000-8000-00000000ab02',
-    ];
-    adminPsql(
-      DATABASE,
-      `INSERT INTO registration_windows(id,deployment_id,opens_at,closes_at,audience,eligibility,state)
-         VALUES('${openWindows[0]}','${harborDeployment}',now()-interval '1 day',now()+interval '9 days','open','{}','open'),
-               ('${openWindows[1]}','${fieldsDeployment}',now()-interval '1 day',NULL,'open','{}','open')`,
-    );
+    const fieldsHeaders = { 'X-Becomuna-Organization': IDS.otherOrganization };
+    const setRegistration = async (open: boolean) => {
+      for (const [subject, classId, headers] of [
+        ['teacher-b', 'f1000000-0000-4000-8000-000000000032', fieldsHeaders],
+        ['staff-a', 'f1000000-0000-4000-8000-000000000031', harborHeaders],
+      ] as const) {
+        await signIn(subject);
+        const changed = await client.POST(
+          '/api/v1/classes/{classId}/registration',
+          {
+            params: { path: { classId } },
+            headers,
+            body: {
+              open,
+              audience: 'open',
+              idempotencyKey: `ws06-offering-window-${open ? 'open' : 'close'}`,
+            },
+          },
+        );
+        assert.equal(changed.response.status, 200);
+      }
+    };
+    await setRegistration(true);
     const publicOfferings = await client.GET(
       '/api/v1/public/websites/{hostname}/offerings',
       { params: { path: { hostname: includedAddress } } },
@@ -1758,24 +1781,25 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       { params: { path: { hostname: 'unknown-launch.example.test' } } },
     );
     // Offering dates follow the owner organization's time zone.
-    const ownerZone = (zone: string) =>
-      adminPsql(
-        DATABASE,
-        `UPDATE organizations SET settings_timezone=${zone}
-           WHERE id=(SELECT w.owner_id FROM website_domains wd JOIN websites w ON w.id=wd.website_id
-                     WHERE wd.hostname='harbor-launch.example.test')`,
-      );
-    ownerZone("'America/Chicago'");
+    const ownerZone = await client.PUT(
+      '/api/v1/organizations/{organizationId}/settings',
+      {
+        params: { path: { organizationId: IDS.organization } },
+        headers: harborHeaders,
+        body: {
+          id: randomUUID(),
+          email: 'office@harbor.example.test',
+          timezone: 'America/Chicago',
+        },
+      },
+    );
+    assert.equal(ownerZone.response.status, 200);
     const zonedOfferings = await client.GET(
       '/api/v1/public/websites/{hostname}/offerings',
       { params: { path: { hostname: includedAddress } } },
     );
-    ownerZone('NULL');
     assert.equal(zonedOfferings.data?.timeZone, 'America/Chicago');
-    adminPsql(
-      DATABASE,
-      `DELETE FROM registration_windows WHERE id IN ('${openWindows[0]}','${openWindows[1]}')`,
-    );
+    await setRegistration(false);
     assert.equal(publicOfferings.response.status, 200);
     assert.equal(publicOfferings.data?.timeZone, 'UTC');
     assert.equal(unknownOfferings.response.status, 404);
@@ -1788,7 +1812,8 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       (item) => item.deploymentId === harborDeployment,
     );
     assert.equal(harborOffering?.action.path, `/discover/${harborDeployment}`);
-    assert.ok(harborOffering?.registrationClosesAt);
+    // Registration opened by a school stays open until the school closes it.
+    assert.equal(harborOffering?.registrationClosesAt, null);
     assert.deepEqual(Object.keys(harborOffering ?? {}).sort(), [
       'action',
       'creditEligible',
@@ -2307,16 +2332,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     );
 
     // Withdrawal must affect the next public read without rewriting history.
-    scalar(
-      `BEGIN;
-         UPDATE consents SET is_current=false WHERE id='${IDS.siteStoryConsent}';
-         INSERT INTO consents(id,subject_id,actor_id,purpose,policy_revision,
-           decision,recorded_at,consent_scope_id,supersedes_id)
-         VALUES(gen_random_uuid(),'${IDS.outsider}','${IDS.outsider}',
-           'site_story','2026-ws06','revoked',now(),
-           '${IDS.siteStoryConsentScope}','${IDS.siteStoryConsent}');
-         COMMIT;`,
-    );
+    await siteStoryDecision(false, 'ws06-story-withdrawal');
     const afterConsentWithdrawal = await client.GET(
       '/api/v1/public/websites/{hostname}',
       { params: { path: { hostname: includedAddress } } },
@@ -2365,6 +2381,26 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       ),
       { fields: ['name', 'email', 'audience', 'interest'] },
     );
+    // Signing up for a public event is what makes someone a prospect.
+    const signupEventId = await createWebsiteEvent('public', true);
+    await signIn('outsider');
+    const eventSignup = await client.POST(
+      '/api/v1/organization-events/{eventId}/registration',
+      { params: { path: { eventId: signupEventId } } },
+    );
+    assert.equal(eventSignup.response.status, 200);
+    await signIn('staff-a');
+    const prospects = await client.GET(
+      '/api/v1/organizations/{organizationId}/prospects',
+      {
+        params: { path: { organizationId: IDS.organization } },
+        headers: harborHeaders,
+      },
+    );
+    const prospectId = text(
+      prospects.data?.items.find((item) => item.personId === IDS.outsider),
+      'id',
+    );
     const deniedCapture = await client.POST(
       '/api/v1/public/website-forms/{formId}/versions/{versionId}/submissions',
       {
@@ -2375,7 +2411,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
           },
         },
         body: {
-          prospectId: IDS.prospect,
+          prospectId,
           consentId: '00000000-0000-4000-8000-000000000000',
           response: { audience: 'older-adults' },
           idempotencyKey: 'ws06-denied-interest-capture',
@@ -2394,7 +2430,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
           },
         },
         body: {
-          prospectId: IDS.prospect,
+          prospectId,
           consentId: IDS.audienceConsent,
           response: { audience: 'older-adults', interest: 'creative studio' },
           idempotencyKey: 'ws06-approved-interest-capture',
@@ -2942,7 +2978,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       scalar(
         `SELECT count(*) FROM publication_review_decisions
            WHERE website_revision_id='${revisionId}' AND decision='approved'
-             AND evidence_id='${IDS.documentVersion}'`,
+             AND evidence_id='${uploadedVersionId}'`,
       ),
       '1',
     );
@@ -2971,27 +3007,39 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     // The commercial journey is its own function: as one body the test is too
     // long for the type checker's control flow analysis when ESLint runs it.
     const commercialJourney = async () => {
-      // Commercial state is created only through the authenticated API. The
-      // existing disposable identities receive explicit organization finance
-      // roles here; no purchase, listing, price, or license is pre-seeded.
-      const distributor = 'f1000000-0000-4000-8000-000000000003';
+      // Commercial state is created only through the authenticated API: the
+      // seller signs up, and each side gives itself the finance role.
+      const seller = await foundSite(api, mailbox, {
+        email: 'seller@example.test',
+        siteName: 'Curriculum Exchange',
+      });
+      const operator = await platformOperator(api);
+      await approveLaunch(api, seller, operator);
+      const asSeller = () => credentials.replace(seller.credential);
+      const distributor = seller.organizationId;
       const distributorHeaders = { 'X-Becomuna-Organization': distributor };
       const buyerHeaders = { 'X-Becomuna-Organization': IDS.otherOrganization };
-      adminPsql(
-        DATABASE,
-        `INSERT INTO entity_refs(id,organization_id,kind)
-           VALUES(gen_random_uuid(),'${distributor}','organization');
-         INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-           SELECT gen_random_uuid(),v.person_id,r.id,e.id,now()
-           FROM (VALUES
-             ('${IDS.staff}'::uuid,'${IDS.organization}'::uuid,'finance'),
-             ('${IDS.outsider}'::uuid,'${IDS.otherOrganization}'::uuid,'finance'),
-             ('f1000000-0000-4000-8000-000000000025'::uuid,'${distributor}'::uuid,'finance'),
-             ('f1000000-0000-4000-8000-000000000025'::uuid,'${distributor}'::uuid,'organization_administrator')
-           ) v(person_id,organization_id,role_code)
-           JOIN roles r ON r.code=v.role_code
-           JOIN entity_refs e ON e.organization_id=v.organization_id AND e.kind='organization';`,
-      );
+      const { credential = '', personId } = await signIn('outsider');
+      const buyer = { credential, personId };
+      for (const [organizationId, operationId, person] of [
+        [distributor, seller.operationId, seller],
+        [IDS.organization, IDS.operation, operator],
+        [IDS.otherOrganization, IDS.otherOperation, buyer],
+      ] as const) {
+        credentials.replace(person.credential);
+        await recordAdult(api, {
+          organizationId,
+          operationId,
+          personId: person.personId,
+          displayName: 'Finance',
+        });
+        await giveOrganizationRole(api, {
+          organizationId,
+          roleCode: 'finance',
+          administrator: person,
+          person,
+        });
+      }
       await signIn('staff-a');
       const wholesale = await client.POST('/api/v1/offerings/publications', {
         headers: harborHeaders,
@@ -3073,7 +3121,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
         { params: { path: pricePath }, headers: buyerHeaders },
       );
       assert.equal(unauthorizedPrice.response.status, 404);
-      await signIn('finance-a');
+      asSeller();
       const acceptedListing = await client.POST(
         '/api/v1/organizations/{organizationId}/curriculum-listings/{agreementId}/acceptance',
         {
@@ -3142,7 +3190,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
         },
       );
       assert.equal(buyerFulfillment.response.status, 404);
-      await signIn('finance-a');
+      asSeller();
       const fulfilled = await client.POST(
         '/api/v1/organizations/{organizationId}/curriculum-purchases/{orderId}/fulfillment',
         {
@@ -3187,9 +3235,8 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       );
 
       // Paid commerce uses a separate authored version and commercial terms.
-      // Only the external provider facts below enter through the disposable
-      // harness; orders, invoices, allocations, licenses and earnings are SDK
-      // commands under the existing authenticated runtime role.
+      // The payment arrives as the provider's signed event, read back from a
+      // stand-in for Stripe; everything else is an SDK command.
       await signIn('staff-a');
       // Publish a dedicated, verified learning resource; do not reuse the
       // unrelated facility evidence or inject curriculum/rights records.
@@ -3377,7 +3424,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
         [200, 201].includes(affiliation.response.status),
         JSON.stringify(affiliation.error),
       );
-      await signIn('finance-a');
+      asSeller();
       const affiliationAccepted = await client.POST(
         '/api/v1/affiliations/{relationshipId}/acceptance',
         {
@@ -3406,7 +3453,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       );
       assert.equal(terms.response.status, 200, JSON.stringify(terms.error));
       const shareId = text(terms.data, 'agreementId');
-      await signIn('finance-a');
+      asSeller();
       const termsAccepted = await client.POST(
         '/api/v1/organizations/{organizationId}/curriculum-revenue-shares/{agreementId}/decision',
         {
@@ -3447,7 +3494,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
         JSON.stringify(paidListing.error),
       );
       const paidAgreementId = text(paidListing.data, 'agreementId');
-      await signIn('finance-a');
+      asSeller();
       const paidListingAccepted = await client.POST(
         '/api/v1/organizations/{organizationId}/curriculum-listings/{agreementId}/acceptance',
         {
@@ -3563,7 +3610,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       assert.equal(Number(freeRead['unitAmount']), 0);
       assert.equal(freeRead['licenseEffective'], true);
       assert.equal(freeRead['invoiceId'], null);
-      await signIn('finance-a');
+      asSeller();
       assert.deepEqual(await readPaidOrder(distributor), submittedRead);
       const pageOne = await readback(distributor, '?limit=1');
       assert.ok(Array.isArray(pageOne['items']));
@@ -3610,7 +3657,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
         },
       );
       assert.ok([403, 404].includes(deniedInvoice.response.status));
-      await signIn('finance-a');
+      asSeller();
       const paidInvoice = await client.POST(
         '/api/v1/purchases/{orderId}/invoice',
         {
@@ -3658,42 +3705,69 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
         [409, 422].includes(unpaid.response.status),
         JSON.stringify(unpaid.error),
       );
-      const paymentId = randomUUID();
-      adminPsql(
-        DATABASE,
-        `INSERT INTO payments(id,invoice_id,provider,external_id,amount,currency,state,settled_at,provider_account,request_key)
-           VALUES('${paymentId}','${paidInvoiceId}','synthetic','${paymentId}',100,'USD','settled',now(),'ws06-fixture',gen_random_uuid());`,
+      await signIn('outsider');
+      const checkout = await client.POST(
+        '/api/v1/organizations/{organizationId}/curriculum-purchases/{orderId}/checkout',
+        {
+          params: { path: { ...buyerPath, ...paidOrderPath } },
+          headers: buyerHeaders,
+        },
       );
-      const allocationBody = {
-        paymentId,
-        idempotencyKey: 'ws06-paid-allocation',
-      };
-      const allocate = () =>
-        client.POST('/api/v1/purchases/{orderId}/payment-allocations', {
+      assert.equal(
+        checkout.response.status,
+        200,
+        JSON.stringify(checkout.error),
+      );
+      assert.equal(checkout.data?.invoiceId, paidInvoiceId);
+      assert.equal(Number(checkout.data?.total), 100);
+      const deliver = async (event: ReturnType<typeof signedPaymentEvent>) =>
+        (
+          await app.inject({
+            method: 'POST',
+            url: WEBHOOK_PATH,
+            headers: event.headers,
+            payload: event.payload,
+          })
+        ).statusCode;
+      const paymentReference = 'pi_ws06_curriculum';
+      stripe.intents.set(paymentReference, {
+        orderId: paidOrderId,
+        amount: 10_000,
+        status: 'succeeded',
+      });
+      const paidEventSignal = signedPaymentEvent(
+        'evt_ws06_paid',
+        paymentReference,
+        paidOrderId,
+      );
+      // Nothing the provider did not sign counts as payment.
+      assert.equal(
+        await deliver({
+          ...paidEventSignal,
+          payload: paidEventSignal.payload.replace('evt_ws06', 'evt_forged'),
+        }),
+        401,
+      );
+      asSeller();
+      assert.equal(
+        Number((await readPaidOrder(distributor))['grossAllocated']),
+        0,
+      );
+      assert.equal(await deliver(paidEventSignal), 204);
+      assert.equal(await deliver(paidEventSignal), 204);
+      const paymentId = scalar(
+        `SELECT id FROM payments WHERE external_id='${paymentReference}'`,
+      );
+      // The payment was applied as it arrived, so none is left to allocate.
+      const allocateAgain = await client.POST(
+        '/api/v1/purchases/{orderId}/payment-allocations',
+        {
           params: { path: paidOrderPath },
           headers: distributorHeaders,
-          body: allocationBody,
-        });
-      const unverified = await allocate();
-      assert.ok(
-        [409, 422].includes(unverified.response.status),
-        JSON.stringify(unverified.error),
+          body: { paymentId, idempotencyKey: 'ws06-paid-allocation' },
+        },
       );
-      adminPsql(
-        DATABASE,
-        `INSERT INTO payment_provider_events(id,provider,provider_account,external_event_id,payment_id,verified_at,event_kind,payload_digest,state)
-           VALUES(gen_random_uuid(),'synthetic','ws06-fixture','${paymentId}','${paymentId}',now(),'payment.settled',repeat('a',64),'applied');`,
-      );
-      const allocation = await allocate();
-      assert.equal(
-        allocation.response.status,
-        200,
-        JSON.stringify(allocation.error),
-      );
-      assert.equal(allocation.data?.invoiceLineId, paidInvoiceLineId);
-      assert.equal(Number(allocation.data?.allocated), 100);
-      assert.equal(Number(allocation.data?.outstanding), 0);
-      assert.deepEqual((await allocate()).data, allocation.data);
+      assert.equal(allocateAgain.response.status, 422);
       const settledRead = await readPaidOrder(distributor);
       assert.equal(Number(settledRead['grossAllocated']), 100);
       assert.equal(Number(settledRead['netAllocated']), 100);
@@ -3976,7 +4050,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
         ),
         '1',
       );
-      await signIn('finance-a');
+      asSeller();
       const accrual = await client.POST(
         '/api/v1/organizations/{organizationId}/curriculum-supplier-payables/accrual',
         {
@@ -4020,13 +4094,29 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       );
       assert.equal(approvedPayable.data?.state, 'approved');
       const refund = async (amount: number, key: string) => {
-        const refundId = randomUUID();
-        adminPsql(
-          DATABASE,
-          `INSERT INTO refunds(id,payment_id,external_id,amount,state,occurred_at)
-             VALUES('${refundId}','${paymentId}','${refundId}',${amount},'settled',now());
-           INSERT INTO payment_provider_events(id,provider,provider_account,external_event_id,refund_id,verified_at,event_kind,payload_digest,state)
-             VALUES(gen_random_uuid(),'synthetic','ws06-fixture','${refundId}','${refundId}',now(),'refund.settled',repeat('b',64),'applied');`,
+        const requested = await client.POST(
+          '/api/v1/organizations/{organizationId}/curriculum-purchases/{orderId}/refunds',
+          {
+            params: { path: { organizationId: distributor, ...paidOrderPath } },
+            headers: distributorHeaders,
+            body: { amount: String(amount), idempotencyKey: `${key}-request` },
+          },
+        );
+        assert.equal(
+          requested.response.status,
+          200,
+          JSON.stringify(requested.error),
+        );
+        const refundId = text(requested.data, 'refundId');
+        const reference =
+          [...stripe.refunds].find(
+            ([, sent]) => sent.refundId === refundId,
+          )?.[0] ?? '';
+        assert.equal(
+          await deliver(
+            signedRefundEvent(`evt_ws06_refund_${amount}`, reference, refundId),
+          ),
+          204,
         );
         const body = { refundId, idempotencyKey: key };
         const result = await client.POST(
@@ -4062,7 +4152,7 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
       credentials.replace(text(paidLearnerSession, 'credential'));
       assert.equal((await readPaidActivities()).response.status, 200);
       assert.equal((await downloadPaidReading()).response.status, 200);
-      await signIn('finance-a');
+      asSeller();
       const revised = await reviewPayable(
         'reconcile',
         '42.00',
@@ -4283,5 +4373,6 @@ void test('API-E2E-08 WS06 minimum launch journey', disposableRun, async () => {
     }
   } finally {
     await api.close();
+    await paymentWorker?.database.close();
   }
 });

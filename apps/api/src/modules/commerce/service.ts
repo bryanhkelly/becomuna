@@ -16,6 +16,7 @@ import {
   pageInput,
 } from '../../foundation/http.js';
 import * as repository from './repository.js';
+import { requireRefundProvider, sendRefund } from './provider-refund.js';
 import { financePage, disputePage } from './finance-page-repository.js';
 import type { ProjectionPageQuery } from '../../foundation/projection-page.js';
 import {
@@ -1540,13 +1541,7 @@ export function createCommerceService(
       orderId: string,
       body: { amount?: string; idempotencyKey: string },
     ) {
-      if (!paymentProvider) {
-        throw new ApiError(
-          503,
-          'unavailable',
-          'Online refunds are unavailable.',
-        );
-      }
+      const provider = requireRefundProvider(paymentProvider);
       const requested = await withCommandAttributionBoundary(
         database,
         credential,
@@ -1568,37 +1563,8 @@ export function createCommerceService(
           return requireMutationResult(result.rows);
         },
       );
-      const amount = money(requested.amount);
-      const response = {
-        orderId,
-        refundId: requested.refund_id,
-        amount,
-        currency: requested.currency,
-        state: requested.state,
-      };
-      if (requested.state !== 'pending') return response;
-      try {
-        const receipt = await paymentProvider.createRefund({
-          refundId: requested.refund_id,
-          paymentReference: requested.payment_reference,
-          amountMinor: minorUnits(requested.amount, requested.minor_units),
-          currency: requested.currency.toLowerCase(),
-          idempotencyKey: `refund/${requested.refund_id}`,
-        });
-        return {
-          ...response,
-          state: receipt.state === 'failed' ? 'failed' : 'pending',
-        };
-      } catch (error) {
-        if (!(error instanceof PaymentProviderError)) throw error;
-        if (error.code === 'unconfirmed') {
-          throw new ApiError(
-            503,
-            'unavailable',
-            'The refund outcome is not confirmed yet. Retry with the same request.',
-          );
-        }
-        await withCommandAttributionBoundary(
+      const state = await sendRefund(provider, requested, () =>
+        withCommandAttributionBoundary(
           database,
           credential,
           false,
@@ -1608,13 +1574,15 @@ export function createCommerceService(
               digest: principal.digest,
               refundId: requested.refund_id,
             }),
-        );
-        throw new ApiError(
-          422,
-          'invalid_precondition',
-          'The payment provider declined this refund.',
-        );
-      }
+        ),
+      );
+      return {
+        orderId,
+        refundId: requested.refund_id,
+        amount: money(requested.amount),
+        currency: requested.currency,
+        state,
+      };
     },
   };
   return service;

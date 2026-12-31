@@ -42,6 +42,8 @@ The learner's name is off that page until the learner puts it there. For a minor
 
 An award is issued as soon as a completion that earns it is recorded, in the name of the person who approved it; a program award waits for every class it requires. A corrected completion replaces the award. A withdrawn award is never issued again automatically. Awards drafted before the `credential-verification` migration are still issued one at a time by staff, until a new version is approved. If an award's end date has passed or its named issuer is gone, the completion is still recorded and the skipped award is written to the audit history.
 
+A program award either lists the classes it requires, all of them, or follows the program's pathway: it is earned when the pathway is finished, whichever electives the learner chose. Both are drafted, approved by someone else, issued, corrected and verified the same way. Each issued award pins the completions it rests on. A pathway finished with only waived requirements has no completion to rest on, so nothing is issued.
+
 When a program names a related organization as issuer of its certificate or badge, the program's awards carry that name and say who delivered the program. The delivering organization still holds the record, and the named one gains no access to it. Once their relationship ends, new awards are refused and earlier ones keep their issuer. An outside issuer known only by name cannot issue here.
 
 A learner's certificates and badges page lists their awards from every school, whichever workspace is open, with a link to copy and LinkedIn's own form filled in. A school still sees only what it issued.

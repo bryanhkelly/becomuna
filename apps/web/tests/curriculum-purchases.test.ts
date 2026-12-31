@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  type CurriculumPayment,
   type CurriculumPurchase,
   curriculumPurchaseStage,
 } from '../src/lib/curriculum-purchases.js';
@@ -115,4 +116,54 @@ void test('fulfilled, refunded and cancelled orders offer nothing', () => {
       .action,
     null,
   );
+});
+
+void test('money on its way back stops the next step until it is applied', () => {
+  const order = purchase({
+    ...invoiced,
+    grossAllocated: '100.000000',
+    refunded: '0',
+    netAllocated: '100.000000',
+    invoiceOutstanding: '0',
+  });
+  const refund = (state: 'pending' | 'settled' | 'cancelled') =>
+    ({
+      refunds: [
+        {
+          refundId: 'refund',
+          amount: '100.000000',
+          state,
+          occurredAt: null,
+          reconciled: '0',
+        },
+      ],
+    }) as unknown as CurriculumPayment;
+  for (const state of ['pending', 'settled'] as const) {
+    const stage = curriculumPurchaseStage(order, seller, refund(state));
+    assert.equal(stage.label, 'Refund in progress');
+    assert.equal(stage.action, null);
+  }
+  // A refund the provider declined changes nothing.
+  assert.equal(
+    curriculumPurchaseStage(
+      { ...order, paymentReady: true },
+      seller,
+      refund('cancelled'),
+    ).action,
+    'fulfill',
+  );
+});
+
+void test('an order refunded before its license reads as refunded to both sides', () => {
+  const order = purchase({
+    ...invoiced,
+    grossAllocated: '100.000000',
+    refunded: '100.000000',
+    netAllocated: '0.000000',
+  });
+  for (const organization of [buyer, seller]) {
+    const stage = curriculumPurchaseStage(order, organization);
+    assert.equal(stage.label, 'Refunded');
+    assert.equal(stage.action, null);
+  }
 });

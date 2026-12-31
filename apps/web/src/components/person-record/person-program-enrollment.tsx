@@ -192,11 +192,11 @@ export function PersonProgramEnrollment({
           offeringVersionId={deployment.data?.offeringVersionId}
           {...(manages
             ? {
-                actions: ({ assignment, title, refresh }) => (
+                actions: ({ step, refresh }) => (
                   <AssignmentActions
-                    assignmentId={assignment.assignmentId}
-                    state={assignment.state}
-                    title={title}
+                    assignmentId={step.assignmentId}
+                    state={step.state}
+                    title={step.title}
                     outcomes={outcomeOptions}
                     refresh={refresh}
                   />

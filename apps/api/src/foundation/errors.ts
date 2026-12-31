@@ -450,7 +450,56 @@ const siteSetupRefusals: readonly (readonly [string, string])[] = [
   ],
 ];
 
+/** What finance can act on when an organization's refund is refused. */
+const curriculumRefundRefusals: readonly (readonly [string, string])[] = [
+  [
+    'no online payment to refund',
+    'This order has no online payment to refund.',
+  ],
+  [
+    'payment is disputed',
+    'The buyer disputed this payment with their bank. Wait for the decision before refunding it.',
+  ],
+  [
+    'license not issued for a part refund',
+    'Before the license is issued, only the whole payment can be refunded.',
+  ],
+  [
+    'refund exceeds refundable amount',
+    'That is more than can still be refunded.',
+  ],
+];
+
 const programRefusals: readonly (readonly [string, string])[] = [
+  [
+    'earlier program classes come first',
+    'Register for the earlier classes of this program first, or finish them. Your program shows which ones.',
+  ],
+  [
+    'requirement is already in use',
+    'Learners or other requirements already depend on this, so it cannot change here. Offer a new version of the program to change it.',
+  ],
+  [
+    'requirement section is not empty',
+    'Move or remove the requirements in this section first.',
+  ],
+  [
+    'requirements wait for each other',
+    'These requirements would wait for each other. Choose an earlier one.',
+  ],
+  [
+    'requirement arrangement is invalid',
+    'Choose a section and earlier requirements from this program.',
+  ],
+  ['too many requirement sections', 'A program can have up to 50 sections.'],
+  [
+    'program pathway has no classes',
+    'Add requirements, and at least one class that teaches one of them, before the certificate.',
+  ],
+  [
+    'program pathway is unfinished',
+    'This learner has not finished the program yet, or a class still needs its completion recorded.',
+  ],
   [
     'classes of this program meet at a site you left out',
     'Classes of this program meet at a site you left out. Move or cancel those sessions first, or keep the site.',
@@ -755,6 +804,7 @@ function translateKnownDatabaseError(error: unknown): ApiError {
       ...minorRefusals,
       ...schoolOfficeRefusals,
       ...siteSetupRefusals,
+      ...curriculumRefundRefusals,
       ...familySaleRefusals,
     ].find(([text]) => message.includes(text));
     if (completionRefusal) {

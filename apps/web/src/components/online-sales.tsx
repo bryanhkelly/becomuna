@@ -1,7 +1,5 @@
 import {
-  ActionDialog,
   Button,
-  Drawer,
   EmptyState,
   Notice,
   Panel,
@@ -19,17 +17,18 @@ import {
   checkoutDestination,
   formatPrice,
   isZeroAmount,
-  pendingReconciliation,
 } from '../lib/learner-purchase.js';
-import { formText } from '../lib/operation-draft.js';
 import { useMaterialSales } from '../lib/materials.js';
 import { useTutoringSales } from '../lib/tutoring.js';
 import { useOnlineSales } from '../lib/online-sales-queries.js';
 import { invalidateSdkResource } from '../lib/query.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
-import { MutationNotice } from './mutation-notice.js';
-import { OperationForm } from './operation-form.js';
+import {
+  PurchaseRefunds,
+  RefundDrawer,
+  useRefundReconciliation,
+} from './purchase-refunds.js';
 
 type Tone = 'success' | 'attention' | 'info' | 'neutral' | 'danger';
 
@@ -131,9 +130,6 @@ export function OnlineSalesPanel({
   const materials = useMaterialSales(organizationId);
   const tutoring = useTutoringSales(organizationId);
   const headers = { 'x-becomuna-organization': organizationId };
-  const reconciliation = useSdkMutation<unknown>(
-    JSON.stringify([scopeKey, organizationId]),
-  );
   const refreshSales = () =>
     Promise.all([
       invalidateSdkResource(scopeKey, 'online-sales', [organizationId]),
@@ -141,42 +137,20 @@ export function OnlineSalesPanel({
       invalidateSdkResource(scopeKey, 'tutoring-sales', [organizationId]),
     ]).then(() => undefined);
   const [refunding, setRefunding] = useState<string>();
-  const [confirming, setConfirming] = useState<{
-    orderId: string;
-    refundId: string;
-  }>();
+  const reconciliation = useRefundReconciliation({
+    organizationId,
+    description:
+      'Apply this settled refund to the invoice. When the purchase is fully refunded, the learner loses access to it.',
+    refresh: refreshSales,
+  });
   const sale = sales.data?.items.find((item) => item.orderId === refunding);
-
-  const reconcile = () => {
-    if (!confirming) return;
-    const { orderId, refundId } = confirming;
-    void reconciliation.execute(
-      async (idempotencyKey) =>
-        unwrap(
-          await client.POST('/api/v1/purchases/{orderId}/refund-allocations', {
-            headers,
-            params: { path: { orderId } },
-            body: { refundId, idempotencyKey },
-          }),
-        ),
-      {
-        intent: `reconcile:${refundId}`,
-        refresh: [refreshSales],
-        onAccepted: () => setConfirming(undefined),
-      },
-    );
-  };
 
   return (
     <Panel
       title="Online sales"
       description="Program places, tutoring and materials paid for online. A refund goes back to the original payment method. Once the provider confirms it, reconcile it to update the invoice; a full refund then ends the learner's access."
     >
-      <MutationNotice
-        error={reconciliation.error}
-        refreshError={reconciliation.refreshError}
-        accepted={reconciliation.accepted ? 'Refund reconciled.' : undefined}
-      />
+      {reconciliation.notice}
       {materials.data?.complete === false ||
       tutoring.data?.complete === false ? (
         <Notice tone="attention">
@@ -234,108 +208,42 @@ export function OnlineSalesPanel({
               ) : undefined
             }
           >
-            {item.refunds.length ? (
-              <RecordList label="Refunds" presentation="plain">
-                {item.refunds.map((refund) => (
-                  <RecordRow
-                    key={refund.refundId}
-                    title={`Refund ${formatPrice(refund.amount, item.currency)}`}
-                    status={
-                      <StatusBadge
-                        tone={
-                          refund.state === 'settled'
-                            ? 'success'
-                            : refund.state === 'pending'
-                              ? 'attention'
-                              : 'neutral'
-                        }
-                      >
-                        {readable(refund.state)}
-                      </StatusBadge>
-                    }
-                    actions={
-                      canAct && pendingReconciliation(refund) ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={reconciliation.pending}
-                          onClick={() =>
-                            setConfirming({
-                              orderId: item.orderId,
-                              refundId: refund.refundId,
-                            })
-                          }
-                        >
-                          Reconcile refund
-                        </Button>
-                      ) : undefined
-                    }
-                  />
-                ))}
-              </RecordList>
-            ) : undefined}
+            <PurchaseRefunds
+              refunds={item.refunds}
+              currency={item.currency}
+              {...(canAct
+                ? {
+                    reconcile: {
+                      pending: reconciliation.pending,
+                      onReconcile: (refundId: string) =>
+                        reconciliation.confirm(item.orderId, refundId),
+                    },
+                  }
+                : {})}
+            />
           </RecordRow>
         )}
       </FinanceList>
-      <ActionDialog
-        open={confirming !== undefined}
-        title="Reconcile refund"
-        description="Apply this settled refund to the invoice. When the purchase is fully refunded, the learner loses access to it."
-        confirmLabel="Reconcile refund"
-        pending={reconciliation.pending}
-        onConfirm={reconcile}
-        onClose={() => {
-          if (!reconciliation.pending) setConfirming(undefined);
-        }}
-      />
-      <Drawer
-        title="Refund a purchase"
-        {...(sale
-          ? {
-              description: `Paid ${formatPrice(sale.paid, sale.currency)} on ${formatDateTime(sale.settledAt)}. Up to ${formatPrice(sale.refundable, sale.currency)} can be refunded.`,
-            }
-          : {})}
-        open={refunding !== undefined}
+      {reconciliation.dialog}
+      <RefundDrawer
+        orderId={refunding}
+        description={
+          sale && !isZeroAmount(sale.refundable)
+            ? `Paid ${formatPrice(sale.paid, sale.currency)} on ${formatDateTime(sale.settledAt)}. Up to ${formatPrice(sale.refundable, sale.currency)} can be refunded.`
+            : undefined
+        }
+        refresh={refreshSales}
+        onRequest={async (orderId, body) =>
+          unwrap(
+            await client.POST('/api/v1/purchases/{orderId}/refunds', {
+              headers,
+              params: { path: { orderId } },
+              body,
+            }),
+          )
+        }
         onClose={() => setRefunding(undefined)}
-      >
-        {refunding ? (
-          <OperationForm
-            compact
-            draftKey={refunding}
-            fields={[
-              {
-                name: 'amount',
-                label: 'Amount (optional)',
-                description:
-                  'Leave blank to refund everything still refundable.',
-                validate: (value) =>
-                  !formText(value).trim() ||
-                  /^[0-9]{1,12}(\.[0-9]{1,2})?$/.test(formText(value).trim())
-                    ? undefined
-                    : 'Enter an amount such as 25 or 25.50.',
-              },
-            ]}
-            submitLabel="Request refund"
-            submitTone="danger"
-            successLabel="Refund requested. It completes when the payment provider confirms it."
-            refresh={[refreshSales]}
-            onSubmit={async (values) => {
-              const amount = formText(values['amount']).trim();
-              return unwrap(
-                await client.POST('/api/v1/purchases/{orderId}/refunds', {
-                  headers,
-                  params: { path: { orderId: refunding } },
-                  body: {
-                    ...(amount ? { amount } : {}),
-                    idempotencyKey: values.idempotencyKey,
-                  },
-                }),
-              );
-            }}
-          />
-        ) : null}
-      </Drawer>
+      />
     </Panel>
   );
 }

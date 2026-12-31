@@ -1,4 +1,4 @@
--- 0287-institution-time-zones: days and clock times follow the place they
+-- 0289-institution-time-zones: days and clock times follow the place they
 -- belong to, not the database's UTC day.
 -- 1. One rule for the zone of an event and for the day at an institution.
 -- 2. The signed-in person's workspace can say its own time zone, and the

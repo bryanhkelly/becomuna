@@ -1,6 +1,6 @@
 # Institution, site, event and reader time zones
 
-Dates, times and deadlines now follow one written rule for whose clock decides. Migration `0287-institution-time-zones`, not applied to primary.
+Dates, times and deadlines now follow one written rule for whose clock decides. Migration `0289-institution-time-zones`, not applied to primary.
 
 ## Meaningful changes
 
