@@ -209,6 +209,46 @@ void test('each role sees its approved menu, in the approved order', () => {
   }
 });
 
+void test('whoever leads keeps the leader’s menu with a registrar’s permissions too', () => {
+  const work = [
+    'read_directory',
+    'read_catalog',
+    'write_catalog',
+    'write_enrollment',
+    'read_attendance',
+    'write_attendance',
+    'read_academic_record',
+    'issue_academic_record',
+    'write_conference',
+    'write_event',
+    'read_gradebook',
+    'write_gradebook',
+    'read_submission',
+    'record_completion',
+    'manage_delivery',
+  ];
+  const labels = (role: string, capabilities: string[]) =>
+    menuDestinations(member([role], capabilities)).map((item) => item.label);
+  for (const [role, more] of [
+    ['site_leader', work],
+    ['organization_administrator', [...work, 'read_finance', 'write_finance']],
+  ] as const) {
+    const context = member([role], ['manage_organization', ...more]);
+    assert.deepEqual(workspaceRoles(context), ['site-leader']);
+    assert.deepEqual(
+      labels(role, ['manage_organization', ...more]),
+      labels(role, ['manage_organization']),
+    );
+  }
+  // A leader who also holds the registrar role has both.
+  assert.deepEqual(
+    workspaceRoles(
+      member(['site_leader', 'registrar'], ['manage_organization', ...work]),
+    ),
+    ['site-leader', 'registrar'],
+  );
+});
+
 void test('platform staff open their own Home, whatever else they manage', () => {
   const context = member(
     ['platform_operator', 'organization_administrator'],

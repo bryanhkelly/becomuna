@@ -2828,6 +2828,17 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0277-submitted-file-names and recorded its artifact checksum",
       "skippedMessage": "skipped 0277-submitted-file-names; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0278-administrators-highest-access",
+      "sql": "0278-administrators-highest-access.sql",
+      "modelSha256": "d7fefa18deaad862c1dfea4be4dd1d2bca802b2da9fd0890ccdf8db0bda6cd0d",
+      "schemaSha256": "a21093e4d8b57ff5f1c24ccca23c1d09b693d6233bc1f4d131fcaed4afcb46a8",
+      "artifact": "../forward/0278-administrators-highest-access.sql",
+      "recordChecksums": true,
+      "releaseFirst": true,
+      "appliedMessage": "applied 0278-administrators-highest-access and recorded its artifact checksum",
+      "skippedMessage": "skipped 0278-administrators-highest-access; recorded checksum matches the forward artifact"
     }
   ]
 }

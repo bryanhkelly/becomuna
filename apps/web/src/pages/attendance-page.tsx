@@ -24,6 +24,7 @@ import { useSession } from '../lib/session.js';
 import { localDateKey } from '../lib/school-operations.js';
 import { recordWindow } from '../lib/window-state.js';
 import { useUrlChoice } from '../lib/url-state.js';
+import { siteIsPartOfProgram } from '../lib/workspace-reach.js';
 
 type DailyAttendance =
   paths['/api/v1/daily-attendance']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -32,7 +33,7 @@ export function AttendancePage() {
   const { operationId, scopeKey, session } = useSession();
   // Site attendance is for site-scoped authority. A site that is only the
   // placement of an operation-wide role keeps the operation workspace.
-  if (session?.workspace.siteScoped && session.workspace.siteId) {
+  if (session?.workspace.siteId && siteIsPartOfProgram(session.workspace)) {
     return (
       <SiteSessionAttendancePage
         key={scopeKey}

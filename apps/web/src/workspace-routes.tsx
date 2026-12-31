@@ -441,7 +441,10 @@ function SharedClassPage() {
     session?.workspace,
     'instructional',
   );
-  if (administrative) return <ClassDetailPage />;
+  // A site leader runs the class without teaching it.
+  const manages =
+    session?.workspace.capabilities.includes('manage_organization') ?? false;
+  if (administrative || (manages && !instructional)) return <ClassDetailPage />;
   return instructional ? <StaffClassWorkspacePage /> : <ClassWorkspacePage />;
 }
 

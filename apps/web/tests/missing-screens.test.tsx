@@ -287,8 +287,15 @@ void test('a newer version is offered only for a document this person can update
   assert.equal(other.view.queryByLabelText(/^What is this file/), null);
   cleanup();
 
+  // Whoever runs the organization or the site need not ask a registrar.
+  const leader = open(action, { [own]: () => problem(404, 'not_found') }, [
+    'manage_organization',
+  ]);
+  await leader.view.findByRole('button', { name: 'Upload a document' });
+  cleanup();
+
   const reader = open(action, {});
-  await reader.view.findByText(/registrar role can upload it for you/);
+  await reader.view.findByText(/administrator or the site’s leader can upload/);
   assert.equal(reader.view.queryByRole('button'), null);
 });
 

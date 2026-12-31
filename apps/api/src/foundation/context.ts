@@ -49,6 +49,9 @@ export interface Workspace {
    * every role in scope is assigned to sites. Operation- and
    * organization-wide authority is never narrowed by an inferred site. */
   siteScoped: boolean;
+  /** A site leader's program runs at their site and nowhere else, so work on
+   * the whole program stays within the site. False unless `siteScoped`. */
+  siteRunsOperation: boolean;
   /** The site this request explicitly selected, if any. */
   selectedSiteId: string | null;
   roles: string[];
@@ -74,6 +77,8 @@ export interface WorkspaceRow extends QueryResultRow {
   /** The role assignment itself is scoped to the site. An operation-scoped
    * role is also listed at each site where the operation is placed. */
   site_scoped: boolean;
+  /** On a site leader's program rows: it runs at this site only. */
+  site_runs_operation?: boolean;
 }
 
 export interface RequestSelection {
@@ -259,6 +264,14 @@ export function projectWorkspace(
     scoped.length > 0 && scoped.every((row) => row.site_scoped);
   const siteScoped =
     activeSite !== undefined && (Boolean(requested.siteId) || siteConfined);
+  const siteRunsOperation =
+    siteScoped &&
+    scoped.some(
+      (row) =>
+        row.site_runs_operation === true &&
+        row.site_id === activeSite.siteId &&
+        row.operation_id === activeOperation?.operationId,
+    );
   const state =
     organizations.length === 0
       ? 'none'
@@ -278,6 +291,7 @@ export function projectWorkspace(
       siteId: activeSite?.siteId ?? null,
       siteName: activeSite?.name ?? null,
       siteScoped,
+      siteRunsOperation,
       selectedSiteId: requested.siteId ?? null,
       roles: [...new Set(scoped.map((row) => row.role_code))],
       capabilities: [...new Set(scoped.map((row) => row.permission_code))],
@@ -285,6 +299,12 @@ export function projectWorkspace(
       organizationWide: scoped.some((row) => !row.operation_id),
     },
   };
+}
+
+/** The workspace is one site of a program that also runs elsewhere, or of no
+ * chosen program, so work on the whole program is outside it. */
+export function siteIsPartOfOperation(workspace: Workspace): boolean {
+  return workspace.siteScoped && !workspace.siteRunsOperation;
 }
 
 function unique<T extends Record<string, unknown>>(
@@ -452,7 +472,42 @@ export async function listActorWorkspaces(
       }
     }
   }
-  return { rows: [...rows, ...expanded] };
+  return { rows: [...rows, ...expanded, ...(await ledOperations(sql, rows))] };
+}
+
+interface LedOperationRow extends QueryResultRow {
+  site_id: string;
+  operation_id: string;
+  operation_name: string;
+  whole: boolean;
+}
+
+/** A site leader's role names a site and no program. Their workspace also
+ * lists the programs at that site, so they can work in one. The role's own
+ * rows stay as they are. A database that has not given leaders this work yet
+ * has no such list and is not asked. */
+async function ledOperations(
+  sql: Sql,
+  rows: readonly WorkspaceRow[],
+): Promise<WorkspaceRow[]> {
+  const led = rows.filter(
+    (row) => row.role_code === 'site_leader' && row.site_id,
+  );
+  if (!led.some((row) => row.permission_code === 'write_enrollment')) return [];
+  const operations = await sql.query<LedOperationRow>(
+    `SELECT site_id, operation_id, operation_name, whole
+     FROM becomuna_auth.site_leader_operations()`,
+  );
+  return operations.rows.flatMap((operation) =>
+    led
+      .filter((row) => row.site_id === operation.site_id)
+      .map((row) => ({
+        ...row,
+        operation_id: operation.operation_id,
+        operation_name: operation.operation_name,
+        site_runs_operation: operation.whole,
+      })),
+  );
 }
 
 async function withPrincipal<T>(

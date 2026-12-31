@@ -119,6 +119,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "family_tutoring.sql",
     ROOT / "schema" / "scenarios" / "record_search.sql",
     ROOT / "schema" / "scenarios" / "my_documents.sql",
+    ROOT / "schema" / "scenarios" / "administrators_highest_access.sql",
     ROOT / "schema" / "scenarios" / "enrolled_learner_affiliation.sql",
     ROOT / "schema" / "scenarios" / "enrolled_learner_guardians.sql",
     ROOT / "schema" / "scenarios" / "site_class_enrollments.sql",

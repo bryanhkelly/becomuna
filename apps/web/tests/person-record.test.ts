@@ -343,6 +343,7 @@ function learnerWorkspace(
     organizationId?: string;
     operationId?: string | null;
     siteScoped?: boolean;
+    siteRunsOperation?: boolean;
     delegated?: boolean;
   } = {},
 ) {
@@ -359,6 +360,7 @@ function learnerWorkspace(
           ? 'operation-1'
           : overrides.operationId,
       siteScoped: overrides.siteScoped ?? false,
+      siteRunsOperation: overrides.siteRunsOperation ?? false,
       capabilities,
     },
   };
@@ -415,6 +417,17 @@ void test('learner administration derives from the effective personal workspace,
   assert.equal(site.programEnrollment, false);
   assert.equal(site.attendance, false);
   assert.equal(site.academic, false);
+  // A site leader's program that runs only at their site.
+  const leader = learnerWorkspaceAccess(
+    'org-1',
+    learnerWorkspace(
+      ['write_enrollment', 'read_academic_record', 'read_attendance'],
+      { siteScoped: true, siteRunsOperation: true },
+    ),
+  );
+  assert.equal(leader.programEnrollment, true);
+  assert.equal(leader.attendance, true);
+  assert.equal(leader.academic, true);
   assert.equal(learnerWorkspaceAccess('org-1', undefined).enrollment, false);
 });
 

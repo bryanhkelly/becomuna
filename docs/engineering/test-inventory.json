@@ -427,6 +427,13 @@
       "note": "The sharing and online session reads offer exactly what the 0270 commands accept; rolls back."
     },
     {
+      "path": "packages/database/schema/scenarios/administrators_highest_access.sql",
+      "layer": "database_function",
+      "disposition": "keep",
+      "dependents": [],
+      "note": "Which permissions administrators and site leaders have, and that a site leader's stop at the site and the organization; rolls back."
+    },
+    {
       "path": "packages/database/schema/scenarios/my_documents.sql",
       "layer": "database_integrity",
       "disposition": "keep",

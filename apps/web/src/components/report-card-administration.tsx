@@ -27,6 +27,7 @@ import {
   type GradingSettingsView,
   parseGradeBands,
 } from '../lib/grading.js';
+import { siteIsPartOfProgram } from '../lib/workspace-reach.js';
 
 type Period =
   paths['/api/v1/grading-periods']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -595,7 +596,7 @@ export function ReportCardAdministration({
   const [classId, setClassId] = useState('');
   const allowed = Boolean(
     operationId &&
-    !session?.workspace.siteScoped &&
+    !siteIsPartOfProgram(session?.workspace) &&
     session?.workspace.capabilities.includes('issue_academic_record'),
   );
   const schoolRange = schoolCalendarRange();

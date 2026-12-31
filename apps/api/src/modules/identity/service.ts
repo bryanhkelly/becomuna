@@ -1338,6 +1338,7 @@ function sessionBody(
     siteId: projected.workspace.siteId,
     siteName: projected.workspace.siteName,
     siteScoped: projected.workspace.siteScoped,
+    siteRunsOperation: projected.workspace.siteRunsOperation,
     roles: projected.workspace.roles,
     // A guardian is offered the family pages, and someone who enrolled
     // themself the learner pages, in every workspace and without one: both
