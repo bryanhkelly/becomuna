@@ -19,7 +19,7 @@ Date: 2026-12-31. Replacing test fixtures showed two states nothing in the produ
 - `launch-and-room-actions.test.ts` covers both on a disposable PostgreSQL 16: accepted, repeated and simultaneous requests, one audit record each, a missing approval, an open task, a booked room, a past session moved into a retired room, another organization, an unknown id, and that neither can be used afterwards.
 - `launch-and-room-actions.test.tsx` covers both screens, including that a refusal's reason is shown.
 - In a production web build against a disposable API, a founder was refused without approval, finished the launch once approved, retired the room, and saw both results.
-- Not exercised: the remaining integration suites, the scripted browser regression, CI, primary, or any deployment.
+- At integration the full API suite (150 tests), the full browser regression (10 personas, 60 destinations, 222 checks) and the unit tests (web 759, API 505) passed. `db:apply` first failed because `verify_schema.py` did not list the new trigger; it does now, and the check passes. `0286` was applied to primary at 2026-12-31 05:27:57 UTC, before this release (register).
 
 ## Limitations
 
@@ -30,7 +30,6 @@ Date: 2026-12-31. Replacing test fixtures showed two states nothing in the produ
 
 ## Remaining work
 
-- The coordinator renumbers the migration to `0293`, the id it allocated, behind `0286` to `0292` from other work, and applies it to primary before the API release that uses it.
 - [Test setup through the API](2026-12-31-test-setup-through-the-api.md) continues with `launch-workflows`.
 
 ## References
